@@ -73,6 +73,14 @@ type runOutcome struct {
 	handedOff     bool
 	handoffReason string
 	resolved      bool
+	// silent and notified are the human-paced outcomes: nothing to send, and a note left for the team.
+	silent        bool
+	silenceReason string
+	notified      bool
+	// previewNotes collects the notes a dry-run (preview) would have written.
+	previewNotes []string
+	// trace lists the paced tool calls in order, for previews.
+	trace []string
 	// calledTools holds each custom tool whose HTTP request was sent, once per tool name.
 	calledTools []calledTool
 }

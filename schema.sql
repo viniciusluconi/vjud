@@ -862,6 +862,9 @@ CREATE TABLE ai_assistants (
 	citations_enabled BOOLEAN NOT NULL DEFAULT false,
 	languages TEXT[] NOT NULL DEFAULT '{}',
 	enabled BOOLEAN NOT NULL DEFAULT true,
+	-- Human-paced mode (WhatsApp): business hours, reply delay, pause after an office message.
+	human_paced BOOLEAN NOT NULL DEFAULT false,
+	pacing JSONB NOT NULL DEFAULT '{}'::jsonb,
 	CONSTRAINT constraint_ai_assistants_on_tone CHECK (tone IN ('friendly', 'professional', 'neutral', 'casual')),
 	CONSTRAINT constraint_ai_assistants_on_response_length CHECK (response_length IN ('concise', 'balanced', 'detailed')),
 	CONSTRAINT constraint_ai_assistants_on_max_turns CHECK (max_turns > 0 AND max_turns <= 20)
@@ -885,7 +888,7 @@ CREATE TABLE ai_agent_events (
 	assistant_id INTEGER NOT NULL REFERENCES ai_assistants(id) ON DELETE CASCADE,
 	conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
 	type TEXT NOT NULL,
-	CONSTRAINT constraint_ai_agent_events_on_type CHECK (type IN ('handoff', 'resolve'))
+	CONSTRAINT constraint_ai_agent_events_on_type CHECK (type IN ('handoff', 'resolve', 'notify', 'silence'))
 );
 CREATE INDEX index_ai_agent_events_on_assistant_type_created ON ai_agent_events(assistant_id, type, created_at);
 CREATE INDEX index_ai_agent_events_on_conversation_id ON ai_agent_events(conversation_id);

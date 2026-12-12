@@ -257,6 +257,11 @@ type ToolFunction struct {
 	Parameters  types.JSONText `json:"parameters"`
 }
 
+// VolatileContextMarker splits a system prompt into a stable, cacheable part and a part that
+// changes on every call (date and time). Providers with prompt caching cache only what comes
+// before it; the others just replace it with a blank line.
+const VolatileContextMarker = "\n\n[[contexto-variavel]]\n"
+
 type PromptPayload struct {
 	SystemPrompt string `json:"system_prompt"`
 	UserPrompt   string `json:"user_prompt"`

@@ -181,7 +181,18 @@ func (m *Manager) processAgentToolCalls(ctx context.Context, run *pendingAgentRu
 		m.appendToolResult(run, toolCall, m.executeToolCall(ctx, run.Registry, toolCall))
 		run.NextToolCall++
 	}
+	stop := false
+	for _, toolCall := range run.ToolCalls {
+		if s, ok := run.Registry[toolCall.Function.Name].(RunStopper); ok && s.StopsRun() {
+			stop = true
+		}
+	}
 	run.ToolCalls = nil
+	if stop {
+		m.lo.Debug("ai run stopped by a tool")
+		result := completedAgentRun("")
+		return &result, nil
+	}
 	return nil, nil
 }
 

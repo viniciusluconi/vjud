@@ -1,20 +1,23 @@
 -- name: get-assistants
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 ORDER BY a.updated_at DESC;
 
 -- name: get-assistant
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 WHERE a.id = $1;
 
 -- name: get-assistant-by-user-id
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 WHERE a.user_id = $1;
@@ -29,13 +32,13 @@ VALUES ('ai_assistant', $1, '', true)
 RETURNING id;
 
 -- name: insert-assistant
-INSERT INTO ai_assistants (user_id, description, instructions, guardrails, tone, response_length, max_turns, fallback_team_id, enabled, expectation, handoff_enabled, languages, citations_enabled)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO ai_assistants (user_id, description, instructions, guardrails, tone, response_length, max_turns, fallback_team_id, enabled, expectation, handoff_enabled, languages, citations_enabled, human_paced, pacing)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING id;
 
 -- name: update-assistant
 UPDATE ai_assistants
-SET description = $2, instructions = $3, guardrails = $4, tone = $5, response_length = $6, max_turns = $7, fallback_team_id = $8, enabled = $9, expectation = $10, handoff_enabled = $11, languages = $12, citations_enabled = $13, updated_at = now()
+SET description = $2, instructions = $3, guardrails = $4, tone = $5, response_length = $6, max_turns = $7, fallback_team_id = $8, enabled = $9, expectation = $10, handoff_enabled = $11, languages = $12, citations_enabled = $13, human_paced = $14, pacing = $15, updated_at = now()
 WHERE id = $1;
 
 -- name: get-assistant-expectation-by-user-id
@@ -143,3 +146,45 @@ WHERE id = $1 AND status = 'approved';
 -- name: approve-faq-suggestion-if-pending
 UPDATE ai_faq_suggestions SET status = 'approved', reviewed_by_id = $2, reviewed_at = now(), updated_at = now()
 WHERE id = $1 AND status = 'pending';
+
+-- name: get-paced-assistant-user-ids
+-- User IDs of human-paced assistants: their conversations are scheduled by the pacing sweeper, not answered on arrival.
+SELECT a.user_id FROM ai_assistants a JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL WHERE a.human_paced;
+
+-- name: get-paced-candidates
+-- Open conversations assigned to the given assistant users whose latest public message is from the contact.
+SELECT c.id AS conversation_id, c.assigned_user_id, i.channel AS inbox_channel,
+       lm.id AS last_inbound_id, lm.created_at AS last_inbound_at,
+       (SELECT min(m.created_at) FROM conversation_messages m
+         WHERE m.conversation_id = c.id AND m.private = false AND m.type = 'incoming' AND m.sender_type = 'contact'
+           AND m.created_at > COALESCE((SELECT max(o.created_at) FROM conversation_messages o
+                                        WHERE o.conversation_id = c.id AND o.private = false AND o.type = 'outgoing'
+                                          AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)), to_timestamp(0))
+       ) AS first_pending_at,
+       (SELECT max(o.created_at) FROM conversation_messages o
+         WHERE o.conversation_id = c.id AND o.private = false AND o.type = 'outgoing'
+           AND NOT (o.meta ? 'ai_assistant_id')
+           AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)
+           AND NOT COALESCE((o.meta->>'continuity_email')::boolean, false)
+           AND (o.sender_id <> $2 OR COALESCE((o.meta->>'wa_business_app')::boolean, false))
+       ) AS last_office_at
+FROM conversations c
+JOIN conversation_statuses s ON s.id = c.status_id AND s.category = 'open'
+JOIN inboxes i ON i.id = c.inbox_id
+JOIN LATERAL (
+  SELECT m.id, m.type, m.sender_type, m.created_at FROM conversation_messages m
+  WHERE m.conversation_id = c.id AND m.private = false AND m.type IN ('incoming', 'outgoing')
+    AND NOT COALESCE((m.meta->>'is_csat')::boolean, false)
+  ORDER BY m.created_at DESC, m.id DESC LIMIT 1
+) lm ON true
+WHERE c.assigned_user_id = ANY($1::bigint[]) AND lm.type = 'incoming' AND lm.sender_type = 'contact';
+
+-- name: get-business-hours-calendar
+SELECT is_always_open, hours, holidays FROM business_hours WHERE id = $1;
+
+-- name: count-ai-turns-last-day
+-- Rolling 24-hour turn count for human-paced assistants, whose conversations run for weeks.
+SELECT count(*) FROM conversation_messages
+WHERE conversation_id = $1 AND sender_id = $2 AND type = 'outgoing' AND private = false
+  AND NOT COALESCE((meta->>'is_csat')::boolean, false)
+  AND created_at > now() - interval '24 hours';

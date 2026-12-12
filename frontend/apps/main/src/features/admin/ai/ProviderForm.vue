@@ -19,6 +19,7 @@
             </SelectContent>
           </Select>
           <p class="ui-description">{{ t('admin.ai.presetHint') }}</p>
+          <p v-if="isClaude" class="ui-description">{{ t('admin.ai.provider.claudeHint') }}</p>
         </div>
 
         <FormGrid class="provider-grid"
@@ -35,7 +36,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="base_url">
+          <FormField v-if="!isClaude" v-slot="{ componentField }" name="base_url">
             <FormItem>
               <FormLabel>{{ t('admin.ai.baseUrl') }}</FormLabel>
               <FormControl>
@@ -72,9 +73,11 @@
             <FormItem>
               <FormLabel>{{ t('admin.ai.reasoningEffort') }}</FormLabel>
               <FormControl>
-                <Input type="text" placeholder="none" v-bind="componentField" />
+                <Input type="text" :placeholder="isClaude ? 'medium' : 'none'" v-bind="componentField" />
               </FormControl>
-              <FormDescription>{{ t('admin.ai.reasoningEffortHint') }}</FormDescription>
+              <FormDescription>{{
+                isClaude ? t('admin.ai.provider.claudeEffortHint') : t('admin.ai.reasoningEffortHint')
+              }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>
@@ -91,7 +94,7 @@
         </FormGrid>
         <template v-if="showCompletionFields"
           ><FormGrid class="provider-grid"
-            ><FormField v-slot="{ componentField }" name="temperature">
+            ><FormField v-if="!isClaude" v-slot="{ componentField }" name="temperature">
               <FormItem>
                 <FormLabel>{{ t('admin.ai.temperature') }}</FormLabel>
                 <FormControl>
@@ -120,7 +123,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField, handleChange }" name="vision">
+          <FormField v-if="!isClaude" v-slot="{ componentField, handleChange }" name="vision">
             <FormItem class="col-span-full">
               <SwitchField
                 :title="t('admin.ai.vision')"
@@ -194,6 +197,9 @@ const formLoading = ref(false)
 const testLoading = ref(false)
 const hasApiKey = ref(false)
 const selectedPreset = ref('')
+// provider: 'anthropic' uses the native Claude client (official SDK); anything else is OpenAI-compatible.
+const provider = ref('openai')
+const isClaude = computed(() => provider.value === 'anthropic')
 
 // Sensible starting values shown when a provider has none saved yet.
 // Temperature stays blank: some models reject non-default values, so the provider default is the safe start.
@@ -213,9 +219,12 @@ const completionPresets = [
   },
   {
     value: 'anthropic',
-    label: 'Anthropic (Claude)',
-    base_url: 'https://api.anthropic.com/v1',
-    model: 'claude-sonnet-4-6'
+    label: 'Anthropic Claude (nativo)',
+    provider: 'anthropic',
+    base_url: '',
+    model: 'claude-opus-5-5',
+    reasoning_effort: 'medium',
+    max_tokens: '16000'
   },
   {
     value: 'openrouter',
@@ -271,8 +280,11 @@ const presets = computed(() => (props.showEmbeddingFields ? embeddingPresets : c
 const applyPreset = (value) => {
   const preset = presets.value.find((p) => p.value === value)
   if (!preset) return
+  provider.value = preset.provider || 'openai'
   form.setFieldValue('base_url', preset.base_url)
   form.setFieldValue('model', preset.model)
+  if (preset.reasoning_effort != null) form.setFieldValue('reasoning_effort', preset.reasoning_effort)
+  if (preset.max_tokens != null) form.setFieldValue('max_tokens', preset.max_tokens)
   if (props.showEmbeddingFields && preset.dimensions != null) {
     form.setFieldValue('dimensions', preset.dimensions)
   }
@@ -330,6 +342,8 @@ onMounted(async () => {
     const resp = await api.getAIConfig(props.type)
     const data = resp.data.data || {}
     hasApiKey.value = !!data.has_api_key
+    provider.value = data.provider === 'anthropic' ? 'anthropic' : 'openai'
+    if (provider.value === 'anthropic') selectedPreset.value = 'anthropic'
     // Defaults only seed a provider with nothing saved; on a saved one an absent value was cleared on purpose.
     const configured = !!(data.model || data.base_url || data.has_api_key)
     const seed = configured ? { temperature: '', maxTokens: '', dimensions: '' } : fieldDefaults
@@ -358,8 +372,9 @@ onMounted(async () => {
 
 const buildPayload = (values) => {
   const payload = {
+    provider: provider.value,
     model: values.model,
-    base_url: values.base_url || ''
+    base_url: isClaude.value ? '' : values.base_url || ''
   }
   payload.api_key = values.api_key || ''
   if (props.showCompletionFields) {

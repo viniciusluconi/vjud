@@ -84,6 +84,12 @@ type Tool interface {
 	Execute(ctx context.Context, args string) (string, error)
 }
 
+// RunStopper is a Tool that can end the agent run: once every tool call of the turn has run,
+// a stopper that reports true completes the run with no text and no further model call.
+type RunStopper interface {
+	StopsRun() bool
+}
+
 // searchArticlesTool is the built-in retrieval tool over embedded articles + snippets.
 type searchArticlesTool struct {
 	m *Manager

@@ -66,6 +66,12 @@ func (m *Manager) Run(ctx context.Context, workers int) {
 			m.worker(ctx)
 		}()
 	}
+	// Human-paced assistants are scheduled by the pacing sweeper instead of answering on arrival.
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.pacingSweeper(ctx)
+	}()
 	miners := min(workers, 2)
 	for range miners {
 		m.wg.Add(1)
@@ -119,6 +125,10 @@ func (m *Manager) HandleConversationEvent(conversationID, assigneeUserID int) {
 		return
 	}
 	if !m.isAssistantUser(assigneeUserID) {
+		return
+	}
+	// Human-paced assistants answer on the sweeper's schedule (quiet period, delay, business hours, pause).
+	if m.isPacedUser(assigneeUserID) {
 		return
 	}
 	m.enqueue(conversationID)
@@ -220,6 +230,10 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		return
 	}
 	if nonActionableCategories[conv.StatusCategory.String] {
+		return
+	}
+	if assistant.HumanPaced {
+		m.handlePaced(ctx, conv, assistant)
 		return
 	}
 
@@ -565,6 +579,9 @@ func (m *Manager) PreviewReply(ctx context.Context, assistantID int, message str
 	message = strings.TrimSpace(message)
 	if message == "" {
 		return "", nil, nil
+	}
+	if a.HumanPaced {
+		return m.previewPaced(ctx, a, message)
 	}
 	history := []aimodels.ChatMessage{{Role: aimodels.RoleUser, Content: message}}
 	var hits []aimodels.SearchResult

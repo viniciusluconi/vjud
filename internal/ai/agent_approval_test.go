@@ -161,3 +161,36 @@ func (t *approvalTestTool) displayName() string { return "Update balance" }
 func (t *approvalTestTool) toolID() int { return 1 }
 
 func (t *approvalTestTool) toolUpdatedAt() time.Time { return time.Unix(1, 0) }
+
+// stopTestTool ends the run from its second call on.
+type stopTestTool struct{ executions int }
+
+func (t *stopTestTool) Name() string               { return "nao_responder" }
+func (t *stopTestTool) Description() string        { return "Fica em silêncio." }
+func (t *stopTestTool) Parameters() types.JSONText { return types.JSONText(`{"type":"object"}`) }
+func (t *stopTestTool) StopsRun() bool             { return t.executions >= 2 }
+func (t *stopTestTool) Execute(context.Context, string) (string, error) {
+	t.executions++
+	return "registrado", nil
+}
+
+func TestRunStopperEndsRunWithoutAnotherModelCall(t *testing.T) {
+	m := newTestManager(t)
+	tool := &stopTestTool{}
+	call := func(id string) models.ChatCompletionResult {
+		return models.ChatCompletionResult{ToolCalls: []models.ToolCall{{ID: id, Type: "function", Function: models.ToolCallFunction{Name: tool.Name(), Arguments: `{}`}}}}
+	}
+	// The model keeps calling the silence tool; the run must end at the second call.
+	provider := &approvalTestProvider{responses: []models.ChatCompletionResult{call("c1"), call("c2"), call("c3"), call("c4")}}
+	run := &pendingAgentRun{Client: provider, Registry: map[string]Tool{tool.Name(): tool}, MaxSteps: 5}
+	result, err := m.continueAgentRun(t.Context(), run)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.Status != models.AgentRunCompleted || result.Content != "" {
+		t.Fatalf("result = %#v, want completed with no text", result)
+	}
+	if provider.calls != 2 || tool.executions != 2 {
+		t.Fatalf("model calls = %d, tool runs = %d; want 2 and 2", provider.calls, tool.executions)
+	}
+}
