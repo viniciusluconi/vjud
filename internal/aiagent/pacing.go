@@ -257,7 +257,9 @@ func decidePaced(st pacedState, cal calendar, p models.Pacing, whatsapp bool) pa
 		}
 	}
 	due := earliest
-	if open := cal.nextOpen(earliest); open.After(earliest) || movedToMorning {
+	if p.AnyTime {
+		// Replies go out at any hour; only the office pause moves them to the next business morning.
+	} else if open := cal.nextOpen(earliest); open.After(earliest) || movedToMorning {
 		due = open
 		movedToMorning = true
 	}
@@ -924,7 +926,10 @@ func buildPacedSystemPrompt(a models.Assistant, now time.Time, cal calendar) str
 func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message string) (string, []models.PreviewSource, error) {
 	loc := m.ai.WorkspaceLocation()
 	cal := m.loadCalendar(a.Pacing.BusinessHoursID)
-	now := previewNow(cal, time.Now())
+	now := time.Now()
+	if !a.Pacing.AnyTime {
+		now = previewNow(cal, now)
+	}
 	history := []aimodels.ChatMessage{{Role: aimodels.RoleUser, Content: "[" + formatPacedTime(now.Add(-5*time.Minute), loc) + " · " + labelContact + "]\n" + message}}
 	outcome := &runOutcome{}
 	tools := []ai.Tool{
@@ -1001,7 +1006,10 @@ func (m *Manager) PreviewConversation(ctx context.Context, assistantID int, cont
 	cal := m.loadCalendar(a.Pacing.BusinessHoursID)
 	now := at
 	if now.IsZero() {
-		now = previewNow(cal, time.Now())
+		now = time.Now()
+		if !a.Pacing.AnyTime {
+			now = previewNow(cal, now)
+		}
 	}
 	var history []aimodels.ChatMessage
 	if name := strings.TrimSpace(contactName); name != "" {

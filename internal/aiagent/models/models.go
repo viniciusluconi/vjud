@@ -138,6 +138,9 @@ type Pacing struct {
 	DelayMaxMinutes int `json:"delay_max_minutes"`
 	// MorningSpreadMinutes spreads replies to off-hours messages after the next opening.
 	MorningSpreadMinutes int `json:"morning_spread_minutes"`
+	// AnyTime lets the assistant reply at any hour, every day. The business hours then only set the
+	// office's working days: the deadlines the assistant promises and the pause after an office message.
+	AnyTime bool `json:"any_time"`
 	// OfficePauseDisabled turns off the pause until the next business day after an office message.
 	OfficePauseDisabled bool `json:"office_pause_disabled"`
 	// WindowGuardDisabled turns off the WhatsApp 24-hour customer service window check.

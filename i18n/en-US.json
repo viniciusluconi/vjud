@@ -1979,6 +1979,8 @@
   "admin.ai.assistant.pacing.delayMax": "Maximum wait (minutes)",
   "admin.ai.assistant.pacing.morningSpread": "Morning spread (minutes)",
   "admin.ai.assistant.pacing.delaysHint": "After the customer stops writing for the quiet time, the reply waits a random time between the minimum and the maximum. Replies to off-hours messages are spread over the first minutes after opening.",
+  "admin.ai.assistant.pacing.anyTime": "Reply at any time (24/7)",
+  "admin.ai.assistant.pacing.anyTimeHint": "The assistant also replies at night, on weekends and holidays. The business hours above then only define the office working days: the deadlines the assistant promises and the pause after an office message.",
   "admin.ai.assistant.pacing.officePause": "Pause when the office writes",
   "admin.ai.assistant.pacing.officePauseHint": "A message from the office (phone, WhatsApp Web or another agent) stops the assistant in that conversation until the next business day.",
   "admin.ai.assistant.pacing.windowGuard": "Respect WhatsApp's 24-hour window",

@@ -255,6 +255,17 @@
         </FormGrid>
         <p class="ui-description">{{ t('admin.ai.assistant.pacing.delaysHint') }}</p>
 
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_any_time">
+          <FormItem>
+            <SwitchField
+              :title="t('admin.ai.assistant.pacing.anyTime')"
+              :description="t('admin.ai.assistant.pacing.anyTimeHint')"
+              :checked="componentField.modelValue"
+              @update:checked="handleChange"
+            />
+          </FormItem>
+        </FormField>
+
         <FormField v-slot="{ componentField, handleChange }" name="pacing_office_pause">
           <FormItem>
             <SwitchField
@@ -445,6 +456,7 @@ const form = useForm({
       pacing_delay_min_minutes: z.coerce.number().int().min(0).max(120),
       pacing_delay_max_minutes: z.coerce.number().int().min(1).max(120),
       pacing_morning_spread_minutes: z.coerce.number().int().min(1).max(240),
+      pacing_any_time: z.boolean().optional(),
       pacing_office_pause: z.boolean().optional(),
       pacing_window_guard: z.boolean().optional()
     })
@@ -469,6 +481,7 @@ const form = useForm({
     pacing_delay_min_minutes: 3,
     pacing_delay_max_minutes: 10,
     pacing_morning_spread_minutes: 90,
+    pacing_any_time: false,
     pacing_office_pause: true,
     pacing_window_guard: true
   }
@@ -508,6 +521,7 @@ watch(
         pacing_delay_min_minutes: values.pacing?.delay_min_minutes ?? 3,
         pacing_delay_max_minutes: values.pacing?.delay_max_minutes || 10,
         pacing_morning_spread_minutes: values.pacing?.morning_spread_minutes || 90,
+        pacing_any_time: !!values.pacing?.any_time,
         pacing_office_pause: !values.pacing?.office_pause_disabled,
         pacing_window_guard: !values.pacing?.window_guard_disabled
       },
@@ -573,6 +587,7 @@ const onSubmit = form.handleSubmit(async (values) => {
         delay_min_minutes: Number(values.pacing_delay_min_minutes),
         delay_max_minutes: Number(values.pacing_delay_max_minutes),
         morning_spread_minutes: Number(values.pacing_morning_spread_minutes),
+        any_time: !!values.pacing_any_time,
         office_pause_disabled: !values.pacing_office_pause,
         window_guard_disabled: !values.pacing_window_guard
       }

@@ -272,3 +272,22 @@ func TestSilenceToolStopsOnlyOnRepeat(t *testing.T) {
 		t.Fatalf("second call must stop the run; stops=%v silent=%v trace=%v", tool.StopsRun(), out.silent, out.trace)
 	}
 }
+
+func TestAnyTimeRepliesOutsideBusinessHoursButKeepsOfficePause(t *testing.T) {
+	loc, _ := time.LoadLocation("America/Sao_Paulo")
+	cal := newCalendar(loc, false,
+		[]byte(`{"Monday":{"open":"08:00","close":"18:00"},"Tuesday":{"open":"08:00","close":"18:00"},"Wednesday":{"open":"08:00","close":"18:00"},"Thursday":{"open":"08:00","close":"18:00"},"Friday":{"open":"08:00","close":"18:00"}}`),
+		[]byte(`[]`))
+	p := models.Pacing{AnyTime: true, QuietSeconds: 120, DelayMinMinutes: 3, DelayMaxMinutes: 10, MorningSpreadMinutes: 90}
+	sat := time.Date(2026, 12, 12, 23, 10, 0, 0, loc)
+	d := decidePaced(pacedState{ConversationID: 7, LastInboundID: 70, LastInboundAt: sat}, cal, p, true)
+	if d.Due.Before(sat.Add(5*time.Minute)) || d.Due.After(sat.Add(13*time.Minute)) {
+		t.Fatalf("saturday night reply due %v, want 5-12 min after %v", d.Due, sat)
+	}
+	// After an office message the assistant still waits for the next business morning.
+	office := time.Date(2026, 12, 12, 22, 0, 0, 0, loc)
+	d = decidePaced(pacedState{ConversationID: 7, LastInboundID: 71, LastInboundAt: sat, LastOfficeAt: office}, cal, p, true)
+	if mon := time.Date(2026, 12, 14, 8, 0, 0, 0, loc); d.Due.Before(mon) || d.Due.After(mon.Add(90*time.Minute)) {
+		t.Fatalf("after an office message due %v, want monday 08:00-09:30", d.Due)
+	}
+}
