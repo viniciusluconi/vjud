@@ -229,8 +229,9 @@ export const useConversationStore = defineStore('conversation', () => {
   const conversations = reactive({
     data: [],
     listType: null,
-    status: persistedListStatus.value,
-    sortField: persistedListSortField.value,
+    // One flat list like WhatsApp: every status, latest activity first.
+    status: '',
+    sortField: 'newest',
     listFilters: [],
     viewID: 0,
     teamID: 0,

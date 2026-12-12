@@ -4,21 +4,21 @@
       <router-link
         :to="conversationRoute"
         :aria-current="isCurrent ? 'page' : undefined"
-        class="group relative block cursor-pointer px-3 py-3 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        class="group relative block cursor-pointer px-3 py-2.5 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         :class="{
           'bg-accent before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-r before:bg-primary': isCurrent,
           'bg-primary/5 can-hover:hover:bg-primary/10': isItemSelected && !isCurrent,
           'can-hover:hover:bg-accent/40': !isCurrent && !isItemSelected
         }"
       >
-        <div class="flex items-start gap-2">
-          <div class="relative flex-shrink-0 w-10 h-10">
+        <div class="flex items-center gap-3">
+          <div class="relative flex-shrink-0 w-12 h-12">
             <div
               class="transition-opacity"
               :class="avatarOpacityClass"
               :aria-hidden="showCheckbox"
             >
-              <Avatar class="w-10 h-10 rounded-full">
+              <Avatar class="w-12 h-12 rounded-full">
                 <AvatarImage
                   :src="conversation.contact.avatar_url || ''"
                   class="object-cover"
@@ -43,7 +43,7 @@
           </div>
 
           <!-- Content container -->
-          <div class="flex-1 min-w-0 space-y-1.5">
+          <div class="flex-1 min-w-0 space-y-0.5">
             <!-- Name + Subject group -->
             <div class="space-y-0.5">
               <!-- Contact name + channel + time -->
@@ -59,61 +59,19 @@
                   </TooltipTrigger>
                   <TooltipContent>{{ contactFullName }}</TooltipContent>
                 </Tooltip>
-                <div :class="INDICATOR_GROUP_CLASS">
-                  <Tooltip>
-                    <TooltipTrigger as-child>
-                      <component
-                        :is="channelIcon"
-                        class="size-3 shrink-0 text-muted-foreground"
-                        :size="12"
-                        :stroke-width="2"
-                        role="img"
-                        :aria-label="conversation.inbox_name"
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent>{{ conversation.inbox_name }}</TooltipContent>
-                  </Tooltip>
-                  <Tooltip v-if="nearestSlaDeadline">
-                    <TooltipTrigger as-child>
-                      <div role="img" :aria-label="`${t(nearestSlaDeadline.title)}: ${formatFullTimestamp(nearestSlaDeadline.dueAt)}`">
-                        <SlaBadge :dueAt="nearestSlaDeadline.dueAt" compact :showExtra="false" />
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <div v-for="deadline in pendingSlaDeadlines" :key="deadline.label" class="py-1">
-                        <p>{{ t(deadline.title) }}</p>
-                        <p>{{ formatFullTimestamp(deadline.dueAt) }}</p>
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                  <PriorityMarker :priority="conversation.priority" :size="12" />
-                  <Tooltip v-if="isAwaitingResponse">
-                    <TooltipTrigger as-child>
-                      <span class="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                        <span class="inline-flex size-3 shrink-0 items-center justify-center" aria-hidden="true">
-                          <Hourglass class="size-2.5" :size="10" :stroke-width="2.4" />
-                        </span>
-                        <span class="sr-only">{{ t('globals.terms.waiting') }}</span>
-                        <span>{{ relativeWaitingTime }}</span>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{{ t('globals.terms.waitingSince') }}</p>
-                      <p>{{ formatFullTimestamp(conversation.waiting_since) }}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <span v-if="isAwaitingResponse && conversation.last_message_at" class="text-xs text-muted-foreground" aria-hidden="true">·</span>
-                  <Tooltip v-if="conversation.last_message_at">
-                    <TooltipTrigger as-child>
-                      <span class="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                        {{ relativeLastMessageTime }}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{{ formatFullTimestamp(conversation.last_message_at) }}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
+                <Tooltip v-if="conversation.last_message_at">
+                  <TooltipTrigger as-child>
+                    <span
+                      class="shrink-0 whitespace-nowrap text-xs tabular-nums"
+                      :class="isUnread ? 'font-medium text-success' : 'text-muted-foreground'"
+                    >
+                      {{ lastMessageTime }}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{{ formatFullTimestamp(conversation.last_message_at) }}</p>
+                  </TooltipContent>
+                </Tooltip>
               </div>
 
               <!-- Subject -->
@@ -165,9 +123,9 @@
                 </Tooltip>
                 <div
                   v-if="isUnread"
-                  class="flex items-center justify-center w-5 h-5 bg-primary text-primary-foreground text-xs font-medium rounded-full flex-shrink-0"
+                  class="flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-white"
                 >
-                  {{ conversation.unread_message_count > 9 ? '9+' : conversation.unread_message_count }}
+                  {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
                 </div>
               </div>
             </div>
@@ -196,7 +154,7 @@ const INDICATOR_GROUP_CLASS = 'flex shrink-0 items-center gap-1'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import { Hourglass, Mail, Reply, MailOpen, SquareCheck, UserRoundCheck, Users } from 'lucide-vue-next'
+import { Mail, Reply, MailOpen, SquareCheck, UserRoundCheck, Users } from 'lucide-vue-next'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
@@ -205,8 +163,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger
 } from '@shared-ui/components/ui/context-menu'
-import SlaBadge from '@main/features/sla/SlaBadge.vue'
-import PriorityMarker from '@main/features/conversation/PriorityMarker.vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useConversationStore } from '@main/stores/conversation'
@@ -224,7 +180,7 @@ const usersStore = useUsersStore()
 const teamStore = useTeamStore()
 const appSettingsStore = useAppSettingsStore()
 const { canBulkAct } = useBulkActionPermissions()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps({
   conversation: Object,
@@ -274,8 +230,22 @@ const trimmedLastMessage = computed(() => {
 
 const conversationStatus = computed(() => conversationStore.statuses.find((status) => status.name === props.conversation.status))
 const isAwaitingResponse = computed(() => !!props.conversation.waiting_since && conversationStatus.value?.category === 'open')
-const relativeLastMessageTime = computed(() => props.conversation.last_message_at
-  ? getRelativeTime(props.conversation.last_message_at, now.value) : '')
+// WhatsApp-style time: clock time today, "Yesterday", the weekday within a week, else the date.
+const lastMessageTime = computed(() => {
+  const at = props.conversation.last_message_at
+  if (!at) return ''
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return ''
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOfDay(now.value) - startOfDay(date)) / 86400000)
+  if (days <= 0) return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  if (days === 1) return t('globals.terms.yesterday')
+  if (days < 7) {
+    const weekday = date.toLocaleDateString(locale.value, { weekday: 'long' })
+    return weekday.charAt(0).toUpperCase() + weekday.slice(1)
+  }
+  return date.toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' })
+})
 const relativeWaitingTime = computed(() => props.conversation.waiting_since
   ? getRelativeTime(props.conversation.waiting_since, now.value) : '')
 const assignedAgent = computed(() => usersStore.users.find((agent) =>

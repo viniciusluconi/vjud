@@ -6,73 +6,8 @@
       <h1 class="ui-heading min-w-0 truncate" :title="title">{{ title }}</h1>
     </div>
 
-    <!-- Bulk Action Toolbar (when items selected) -->
+    <!-- Bulk Action Toolbar (when items selected). The list itself has no filters or sorting. -->
     <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct" />
-
-    <!-- Filters (hidden when bulk selecting) -->
-    <div v-else class="flex shrink-0 items-center justify-between gap-2 border-b border-border p-2">
-      <!-- Status dropdown-menu, hidden when a view is selected as views are pre-filtered -->
-      <DropdownMenu v-if="!route.params.viewID">
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
-            <div class="min-w-0 truncate">
-              <span class="mr-1 tabular-nums">{{ conversationStore.conversations.total }}</span>
-              <span>{{ statusLabel(conversationStore.getListStatus) }}</span>
-            </div>
-            <ChevronDown class="size-3.5 shrink-0 opacity-50" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem
-            v-for="status in conversationStore.statusOptions"
-            :key="status.value"
-            @click="handleStatusChange(status)"
-          >
-            {{ status.label }}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <div v-else>
-        <Button type="button" variant="ghost" size="sm" class="text-xs">
-          <span class="tabular-nums">{{ conversationStore.conversations.total }}</span>
-        </Button>
-      </div>
-
-      <!-- Sort dropdown-menu -->
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
-            <span class="truncate" :title="conversationStore.getListSortField">{{
-              conversationStore.getListSortField
-            }}</span>
-            <ChevronDown class="size-3.5 shrink-0 opacity-50" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem @click="handleSortChange('oldest')">
-            {{ $t('conversation.sort.oldestActivity') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('newest')">
-            {{ $t('conversation.sort.newestActivity') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('started_first')">
-            {{ $t('conversation.sort.startedFirst') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('started_last')">
-            {{ $t('conversation.sort.startedLast') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('waiting_longest')">
-            {{ $t('conversation.sort.waitingLongest') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('next_sla_target')">
-            {{ $t('conversation.sort.nextSLATarget') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('priority_first')">
-            {{ $t('conversation.sort.priorityFirst') }}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
 
     <!-- Content -->
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -81,7 +16,6 @@
         key="empty"
         class="px-4 py-8"
         :title="t('conversation.noConversationsFound')"
-        :message="t('conversation.tryAdjustingFilters')"
         :icon="Inbox"
       />
 
@@ -151,20 +85,10 @@
 </template>
 
 <script setup>
-const FILTER_TRIGGER_CLASS = 'min-w-0 justify-start gap-1.5 px-2 text-xs'
-
 import { computed, watch } from 'vue'
-import { statusLabel } from '@main/utils/conversation-labels'
-import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Inbox, MessageCircleWarning, ChevronDown, Loader2 } from 'lucide-vue-next'
+import { Inbox, MessageCircleWarning, Loader2 } from 'lucide-vue-next'
 import { Button } from '@shared-ui/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@shared-ui/components/ui/dropdown-menu'
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
@@ -177,7 +101,6 @@ import ConversationListItemSkeleton from '@/features/conversation/list/Conversat
 const conversationStore = useConversationStore()
 const teamStore = useTeamStore()
 const { canBulkAct } = useBulkActionPermissions()
-const route = useRoute()
 const { t } = useI18n()
 
 watch(
@@ -190,23 +113,7 @@ watch(
 
 const hasSelection = computed(() => conversationStore.selectedCount > 0)
 
-const title = computed(() => {
-  const typeKey = route.meta?.typeKey?.(route)
-  if (typeKey) {
-    return t(typeKey)
-  }
-  const key = route.meta?.titleKey
-  if (!key) return ''
-  return t(key, route.meta?.titleCount || 1)
-})
-
-const handleStatusChange = (status) => {
-  conversationStore.setListStatus(status.name)
-}
-
-const handleSortChange = (order) => {
-  conversationStore.setListSortField(order)
-}
+const title = computed(() => t('globals.terms.conversation', 2))
 
 const hasConversations = computed(() => conversationStore.conversationsList.length !== 0)
 const hasErrored = computed(() => !!conversationStore.conversations.errorMessage)

@@ -114,7 +114,7 @@ const routes = [
       {
         path: '/inboxes/:type(assigned|unassigned|all|mentioned)?',
         name: 'inboxes',
-        redirect: '/inboxes/assigned',
+        redirect: '/inboxes/all',
         component: () => import('@main/layouts/inbox/InboxLayout.vue'),
         props: true,
         meta: { titleKey: 'globals.terms.inbox', hidePageHeader: true },
@@ -129,7 +129,7 @@ const routes = [
                 if (route.params.type === 'assigned') return 'conversation.myInbox'
                 if (route.params.type === 'mentioned') return 'conversation.mentions'
                 if (route.params.type === 'unassigned') return 'globals.terms.unassigned'
-                if (route.params.type === 'all') return 'globals.messages.all'
+                if (route.params.type === 'all') return 'globals.terms.conversation'
                 return ''
               }
             },
@@ -145,7 +145,7 @@ const routes = [
                     if (route.params.type === 'assigned') return 'conversation.myInbox'
                     if (route.params.type === 'mentioned') return 'conversation.mentions'
                     if (route.params.type === 'unassigned') return 'globals.terms.unassigned'
-                    if (route.params.type === 'all') return 'globals.messages.all'
+                    if (route.params.type === 'all') return 'globals.terms.conversation'
                     return ''
                   },
                   hidePageHeader: true
@@ -686,7 +686,7 @@ const routes = [
   {
     path: '/:pathMatch(.*)*',
     redirect: () => {
-      return '/inboxes/assigned'
+      return '/inboxes/all'
     }
   }
 ]
@@ -713,6 +713,34 @@ router.afterEach((to, from, failure) => {
   if (!failure) sessionStorage.removeItem(reloadKey)
 })
 
+// Conversations are one flat list, like WhatsApp: every other list route lands on it.
+const SINGLE_LIST_TYPE = 'all'
+const FOLDED_LIST_TYPES = ['assigned', 'unassigned', 'mentioned']
+const FOLDED_LIST_ROUTES = [
+  'team-inbox',
+  'team-inbox-conversation',
+  'view-inbox',
+  'view-inbox-conversation'
+]
+
+router.beforeEach((to) => {
+  const isInboxRoute = to.name === 'inbox' || to.name === 'inbox-conversation'
+  const folded =
+    (isInboxRoute && FOLDED_LIST_TYPES.includes(to.params.type)) ||
+    FOLDED_LIST_ROUTES.includes(to.name)
+  if (!folded) return true
+  if (to.params.uuid) {
+    return {
+      name: 'inbox-conversation',
+      params: { type: SINGLE_LIST_TYPE, uuid: to.params.uuid },
+      query: to.query,
+      hash: to.hash,
+      replace: true
+    }
+  }
+  return { name: 'inbox', params: { type: SINGLE_LIST_TYPE }, replace: true }
+})
+
 router.beforeEach((to, from, next) => {
   // Cancel in-flight requests.
   if (to.fullPath !== from.fullPath) {
@@ -725,7 +753,7 @@ router.beforeEach((to, from, next) => {
   const typeKey = typeof to.meta?.typeKey === 'function' ? to.meta.typeKey(to) : ''
   const titleKey = typeKey || to.meta?.titleKey
   const pageTitle = titleKey && i18n
-    ? i18n.global.t(titleKey, to.meta?.titleCount || 1)
+    ? i18n.global.t(titleKey, titleKey === 'globals.terms.conversation' ? 2 : to.meta?.titleCount || 1)
     : ''
   document.title = `${pageTitle} - ${siteName}`
   next()

@@ -110,11 +110,9 @@
             >
               <div
                 v-if="message.content_type === 'text' && sanitizedContent"
-                class="mb-1 native-html whitespace-pre-wrap"
+                class="native-html whitespace-pre-wrap"
                 :class="{ 'mb-3': message.attachments.length > 0 }"
-              >
-                {{ sanitizedContent }}
-              </div>
+              >{{ sanitizedContent }}</div>
               <div
                 v-else-if="message.content_type !== 'text' && sanitizedContent"
                 ref="messageContentEl"
@@ -128,7 +126,7 @@
                   :allowedSchemas="allowedSchemas"
                   :rewriteExternalLinks="rewriteMessageLink"
                   :allowed-css-properties="extendedCssProperties"
-                  class="mb-1 native-html break-words"
+                  class="native-html break-words"
                   :class="{ 'mb-3': message.attachments.length > 0 }"
                 />
               </div>
@@ -549,6 +547,9 @@ const showEnvelope = computed(() => {
 const STATUS_GAP_PX = 8
 // Something other than text (an image, a table) below the last text line.
 const STATUS_LAST_LINE_TOLERANCE_PX = 16
+// Sub-pixel slack: layout widths are fractional, so an exact fit can measure a hair short.
+const STATUS_FIT_SLACK_PX = 1
+const STATUS_SPACER_CLASS = 'status-spacer'
 
 const bubbleEl = ref(null)
 const statusEl = ref(null)
@@ -581,7 +582,9 @@ const canInlineStatus = computed(
 const lastLineRect = (root) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
-      node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+      node.textContent.trim() && !node.parentElement?.classList.contains(STATUS_SPACER_CLASS)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP
   })
   let last = null
   while (walker.nextNode()) last = walker.currentNode
@@ -602,9 +605,36 @@ const roomOnLastLine = (content) => {
   return { line, room: box.right - line.right }
 }
 
+const removeStatusSpacer = (root) => {
+  root?.querySelectorAll?.(`.${STATUS_SPACER_CLASS}`).forEach((el) => el.remove())
+}
+
+// insertStatusSpacer reserves room for the status icons after the last word, the way WhatsApp
+// does: when the last line is full, the browser moves the last word down and the icons follow it.
+const insertStatusSpacer = (root, width) => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.textContent.trim() && !node.parentElement?.classList.contains(STATUS_SPACER_CLASS)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP
+  })
+  let last = null
+  while (walker.nextNode()) last = walker.currentNode
+  if (!last?.parentNode) return false
+  // Inline with a word joiner, so the spacer can never wrap apart from the last word.
+  const spacer = document.createElement('span')
+  spacer.className = STATUS_SPACER_CLASS
+  spacer.setAttribute('aria-hidden', 'true')
+  spacer.textContent = '\u2060'
+  spacer.style.paddingLeft = `${Math.ceil(width)}px`
+  last.parentNode.insertBefore(spacer, last.nextSibling)
+  return true
+}
+
 let layoutToken = 0
 const layoutStatus = async () => {
   const token = ++layoutToken
+  removeStatusSpacer(contentWrapperEl.value)
   statusMarginTop.value = null
   bubbleMinWidth.value = null
   if (!canInlineStatus.value) return
@@ -619,21 +649,32 @@ const layoutStatus = async () => {
   let fit = roomOnLastLine(content)
   if (!fit) return
 
-  if (fit.room < need) {
+  if (fit.room + STATUS_FIT_SLACK_PX < need) {
     // Widen the bubble if its column has space, like WhatsApp does.
     const column = bubble.parentElement
     const siblings = Array.from(column.children).filter((el) => el !== bubble)
     const available =
       column.clientWidth - siblings.reduce((sum, el) => sum + el.offsetWidth + STATUS_GAP_PX, 0)
-    const width = bubble.offsetWidth + (need - fit.room)
-    if (width > available) return
-    bubbleMinWidth.value = Math.ceil(width)
-    await nextTick()
-    if (token !== layoutToken) return
-    fit = roomOnLastLine(content)
-    if (!fit || fit.room < need) {
+    const width = Math.ceil(
+      bubble.getBoundingClientRect().width + (need - fit.room) + STATUS_FIT_SLACK_PX
+    )
+    if (width <= available) {
+      bubbleMinWidth.value = width
+      await nextTick()
+      if (token !== layoutToken) return
+      fit = roomOnLastLine(content)
+    }
+    if (!fit || fit.room + STATUS_FIT_SLACK_PX < need) {
+      // No room to widen: let the last word wrap with the icons instead.
       bubbleMinWidth.value = null
-      return
+      await nextTick()
+      if (token !== layoutToken) return
+      if (!insertStatusSpacer(content, need)) return
+      fit = roomOnLastLine(content)
+      if (!fit || fit.room + STATUS_FIT_SLACK_PX < need) {
+        removeStatusSpacer(content)
+        return
+      }
     }
   }
 
@@ -646,6 +687,8 @@ let resizeObserver = null
 let resizeFrame = 0
 onMounted(() => {
   layoutStatus()
+  // Text measured with a fallback font is the wrong width once the web font arrives.
+  document.fonts?.ready?.then(() => layoutStatus())
   const column = bubbleEl.value?.parentElement
   if (!column || typeof ResizeObserver === 'undefined') return
   let lastWidth = column.clientWidth

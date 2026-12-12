@@ -278,7 +278,7 @@
 }
 
 .message-bubble {
-  @apply flex flex-col px-4 pt-2 pb-3 w-fit md:min-w-[30%] max-w-full border overflow-x-auto rounded-xl shadow-sm;
+  @apply flex flex-col px-4 py-2 w-fit max-w-full border overflow-x-auto rounded-xl shadow-sm;
 
   @media (max-width: 767px) {
     overflow-wrap: break-word;
@@ -286,6 +286,11 @@
 
   .native-html * {
     max-width: 100%;
+  }
+
+  // The last block's bottom margin would sit inside the bubble and push the text off-centre.
+  .native-html :is(p, ul, ol, blockquote, div):last-child {
+    margin-bottom: 0;
   }
 
   // Force pre blocks to wrap
