@@ -535,6 +535,12 @@ func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now t
 	incomplete := false
 	for _, a := range ags {
 		orvya.SortInstallments(a.Installments)
+		// A closed or canceled agreement next to the one agreement in progress on the same lawsuit is an
+		// older copy the office replaced: its installments are stale, so only the current one is described.
+		if a.Status != "OPEN" && openByLawsuit[a.LawsuitID] == 1 {
+			fmt.Fprintf(&b, "Acordo anterior do processo %s · %s · registrado em %s: substituído pelo acordo em andamento deste processo. Não use nem cite parcelas ou valores dele; vale só o acordo em andamento.\n", numberOf[a.LawsuitID], agreementStatusPT(a.Status), a.CreatedAt)
+			continue
+		}
 		problems := a.Problems
 		if openByLawsuit[a.LawsuitID] > 1 && a.Status == "OPEN" {
 			problems = append(problems, "mais de um acordo em andamento no mesmo processo")
