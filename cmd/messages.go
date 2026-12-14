@@ -105,6 +105,28 @@ func handleGetMessages(r *fastglue.Request) error {
 	})
 }
 
+// handleGetConversationSharedMedia returns the files and web addresses shared in a conversation, for its
+// "Media, links and docs" panel.
+func handleGetConversationSharedMedia(r *fastglue.Request) error {
+	var (
+		app   = r.Context.(*App)
+		uuid  = r.RequestCtx.UserValue("uuid").(string)
+		auser = r.RequestCtx.UserValue("user").(amodels.User)
+	)
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	if _, err := enforceConversationAccess(app, uuid, user); err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	shared, err := app.conversation.GetConversationSharedMedia(uuid)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(shared)
+}
+
 // handleGetMessage fetches a single from DB using the uuid.
 func handleGetMessage(r *fastglue.Request) error {
 	var (

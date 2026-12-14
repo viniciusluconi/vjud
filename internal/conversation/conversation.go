@@ -395,6 +395,8 @@ type queries struct {
 	GetMessage                         *sqlx.Stmt `query:"get-message"`
 	GetCSATMessages                    *sqlx.Stmt `query:"get-csat-messages"`
 	GetMessages                        string     `query:"get-messages"`
+	GetConversationSharedFiles         *sqlx.Stmt `query:"get-conversation-shared-files"`
+	GetConversationLinkMessages        *sqlx.Stmt `query:"get-conversation-link-messages"`
 	GetContactUnreadPreviewMessages    *sqlx.Stmt `query:"get-contact-unread-preview-messages"`
 	GetOutgoingPendingMessages         *sqlx.Stmt `query:"get-outgoing-pending-messages"`
 	GetMessageSourceIDs                *sqlx.Stmt `query:"get-message-source-ids"`

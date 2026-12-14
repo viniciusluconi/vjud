@@ -1497,3 +1497,47 @@ WHERE id = $1;
 
 -- name: assign-proactive-team
 UPDATE conversations SET assigned_team_id = NULLIF($2, 0) WHERE id = $1;
+
+-- name: get-conversation-shared-files
+-- The files sent and received in a conversation, newest first, for its "Media, links and docs" panel.
+-- Notes, email inline images and deleted messages are left out.
+SELECT
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   md.filename AS name,
+   md.content_type,
+   md.uuid,
+   COALESCE(md.size, 0) AS size,
+   COALESCE(md.disposition::text, '') AS disposition
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+JOIN media md ON md.model_type = 'messages' AND md.model_id = m.id
+WHERE m.conversation_id = (SELECT id FROM conversations WHERE uuid = $1 LIMIT 1)
+AND NOT m.private
+AND m.type IN ('incoming', 'outgoing')
+AND md.disposition IS DISTINCT FROM 'inline'
+AND m.meta->>'deleted_at' IS NULL
+ORDER BY m.created_at DESC, m.id DESC, md.filename
+LIMIT $2;
+
+-- name: get-conversation-link-messages
+-- The messages with a web address in a conversation, newest first, for the same panel.
+SELECT
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   m.text_content
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+WHERE m.conversation_id = (SELECT id FROM conversations WHERE uuid = $1 LIMIT 1)
+AND NOT m.private
+AND m.type IN ('incoming', 'outgoing')
+AND m.text_content ~* '(https?://|www\.)[^[:space:]]'
+AND m.meta->>'deleted_at' IS NULL
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $2;

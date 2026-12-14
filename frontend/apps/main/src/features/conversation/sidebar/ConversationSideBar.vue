@@ -1,35 +1,60 @@
 <template>
-  <Tabs v-model="activeTab" class="flex h-full min-h-0 flex-col" @keydown.capture="copilotPointerOpened = false">
-    <div class="flex h-14 shrink-0 items-center border-b border-border px-3">
-      <TabsList class="h-full w-full justify-start gap-6 rounded-none bg-transparent p-0">
-        <TabsTrigger value="details" :class="SIDEBAR_TAB_CLASS">{{ $t('copilot.details') }}</TabsTrigger>
-        <TabsTrigger value="copilot" :class="SIDEBAR_TAB_CLASS" @pointerdown="copilotPointerOpened = activeTab !== 'copilot'">{{ COPILOT_NAME }}</TabsTrigger>
-      </TabsList>
-    </div>
+  <!-- WhatsApp Web's contact info drawer: a header with close (or back from a list) and the title,
+       then the contact, "Media, links and docs" and the conversation's own sections, without tabs. -->
+  <div class="flex h-full min-h-0 flex-col bg-background">
+    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-2">
+      <Button
+        v-if="view === 'details'"
+        type="button"
+        variant="ghost"
+        :class="PANEL_HEADER_BUTTON_CLASS"
+        :aria-label="t('globals.messages.close')"
+        @click="emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)"
+      >
+        <X aria-hidden="true" />
+      </Button>
+      <Button
+        v-else
+        ref="backButton"
+        type="button"
+        variant="ghost"
+        :class="PANEL_HEADER_BUTTON_CLASS"
+        :aria-label="t('globals.messages.back')"
+        @click="goBack"
+      >
+        <ArrowLeft aria-hidden="true" />
+      </Button>
+      <!-- The media list names itself with its tabs, as WhatsApp's does. -->
+      <h2 class="min-w-0 flex-1 truncate text-base leading-6" :class="{ 'sr-only': view === 'media' }">
+        {{ title }}
+      </h2>
+      <Tooltip v-if="view === 'details'">
+        <TooltipTrigger as-child>
+          <Button
+            ref="sectionEditorButton"
+            type="button"
+            variant="ghost"
+            :class="PANEL_HEADER_BUTTON_CLASS"
+            :aria-label="t('globals.messages.reorderSections')"
+            :aria-pressed="editingSections"
+            @click="toggleSectionEditor"
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('globals.messages.reorderSections') }}</TooltipContent>
+      </Tooltip>
+    </header>
 
-    <TabsContent value="details" class="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <ConversationSideBarContact class="border-b border-border p-4">
-        <template #actions>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                ref="sectionEditorButton"
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground focus-visible:text-foreground lg:h-7 lg:w-7 [&_svg]:size-3.5"
-                :aria-label="t('globals.messages.reorderSections')"
-                :aria-pressed="editingSections"
-                @click="toggleSectionEditor"
-              >
-                <Pencil aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ t('globals.messages.reorderSections') }}</TooltipContent>
-          </Tooltip>
-        </template>
-      </ConversationSideBarContact>
-      <div v-if="editingSections" class="space-y-3 border-b border-border p-4">
+    <div
+      v-if="view === 'details'"
+      class="panel-view min-h-0 flex-1 overflow-y-auto overscroll-contain"
+    >
+      <ConversationSideBarContact @open-copilot="openCopilot" />
+      <div :class="PANEL_DIVIDER_CLASS" />
+      <SharedMediaSummary @open="openMedia" />
+
+      <div v-if="editingSections" class="space-y-3 border-t border-border p-4">
         <Draggable
           v-model="editableSections"
           item-key="id"
@@ -43,7 +68,7 @@
           class="space-y-1"
         >
           <template #item="{ element: section, index }">
-              <li class="group/reorder flex items-center gap-2 rounded-md border border-border bg-background p-2">
+            <li class="group/reorder flex items-center gap-2 rounded-xl border border-border bg-background p-2">
               <span class="drag-handle cursor-move text-muted-foreground" aria-hidden="true">
                 <GripVertical class="size-4" />
               </span>
@@ -65,152 +90,192 @@
           </Button>
         </div>
       </div>
-      <Accordion v-show="!editingSections" type="multiple" collapsible v-model="accordionState">
-        <AccordionItem
-          v-for="section in visibleSections"
-          :key="section.id"
-          :value="section.id"
-          class="accordion-item"
-        >
-          <AccordionTrigger class="accordion-trigger">{{ section.label }}</AccordionTrigger>
 
-          <AccordionContent v-if="section.id === 'actions'" class="accordion-content--actions">
-            <div>
-              <SelectAgentCombobox
-                v-model="conversationStore.current.assigned_user_id"
-                include-none
-                current-user-first
-                block-away-reassigning
-                @select="selectAgent"
-              />
-            </div>
+      <template v-else>
+        <section v-for="section in visibleSections" :key="section.id" :aria-label="section.label">
+          <div :class="PANEL_DIVIDER_CLASS" />
 
-            <div>
-              <SelectTeamCombobox
-                :model-value="conversationStore.current.assigned_team_id"
-                include-none
-                @select="selectTeam"
-              />
-            </div>
+          <!-- Assignment as WhatsApp's setting rows: the setting, and its value underneath. -->
+          <div v-if="section.id === 'actions'" class="space-y-0.5 px-2 py-2">
+            <SelectAgentCombobox
+              v-model="conversationStore.current.assigned_user_id"
+              include-none
+              current-user-first
+              block-away-reassigning
+              @select="selectAgent"
+            >
+              <template #trigger="{ selected }">
+                <button type="button" :class="PANEL_ROW_CLASS">
+                  <UserRound :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span>{{ t('globals.terms.agent', 1) }}</span>
+                    <span :class="ROW_VALUE_CLASS">{{ agentLabel(selected) }}</span>
+                  </span>
+                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                </button>
+              </template>
+            </SelectAgentCombobox>
 
-            <div>
-              <SelectComboBox
-                v-model="conversationStore.current.priority_id"
-                :items="priorityOptions"
-                :placeholder="t('placeholders.selectPriority')"
-                @select="selectPriority"
-                type="priority"
-              />
-            </div>
+            <SelectTeamCombobox
+              :model-value="conversationStore.current.assigned_team_id"
+              include-none
+              @select="selectTeam"
+            >
+              <template #trigger="{ selected }">
+                <button type="button" :class="PANEL_ROW_CLASS">
+                  <Users :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span>{{ t('globals.terms.team', 1) }}</span>
+                    <span :class="ROW_VALUE_CLASS">
+                      <span v-if="selected?.emoji" class="mr-1">{{ selected.emoji }}</span>{{ optionLabel(selected) }}
+                    </span>
+                  </span>
+                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                </button>
+              </template>
+            </SelectTeamCombobox>
 
-            <div v-if="conversationStore.current">
-              <SelectTagCombobox
-                multiple
-                compact
-                keep-open-on-select
-                :model-value="conversationStore.current.tags || []"
-                @update:modelValue="onTagsChange"
-              >
-                <template #action>
-                  <Tooltip>
-                    <TooltipTrigger as-child>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        class="h-7 w-7 text-muted-foreground"
-                        :aria-label="t('conversation.sidebar.suggestTags')"
-                        :disabled="isSuggestingTags"
-                        @click="suggestTags"
-                      >
-                        <Loader2 v-if="isSuggestingTags" class="animate-spin" aria-hidden="true" />
-                        <Sparkles v-else aria-hidden="true" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{{ t('conversation.sidebar.suggestTags') }}</TooltipContent>
-                  </Tooltip>
-                </template>
-              </SelectTagCombobox>
-              <div v-if="tagSuggestions.length" class="mt-2 flex flex-wrap items-center gap-1">
-                <Button
-                  v-for="suggestion in tagSuggestions"
-                  :key="suggestion"
-                  type="button"
-                  variant="secondary"
-                  size="xs"
-                  class="max-w-full gap-1 px-2 text-xs"
-                  @click="applySuggestedTag(suggestion)"
+            <SelectComboBox
+              v-model="conversationStore.current.priority_id"
+              :items="priorityOptions"
+              :placeholder="t('placeholders.selectPriority')"
+              type="priority"
+              @select="selectPriority"
+            >
+              <template #trigger="{ selected }">
+                <button type="button" :class="PANEL_ROW_CLASS">
+                  <Flag :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span>{{ t('globals.terms.priority', 1) }}</span>
+                    <span :class="ROW_VALUE_CLASS">{{ optionLabel(selected) }}</span>
+                  </span>
+                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                </button>
+              </template>
+            </SelectComboBox>
+
+            <div v-if="conversationStore.current" class="flex items-start gap-4 rounded-xl px-4 py-2">
+              <Tag :class="[PANEL_ICON_CLASS, 'mt-2']" aria-hidden="true" />
+              <div class="min-w-0 flex-1">
+                <SelectTagCombobox
+                  multiple
+                  compact
+                  keep-open-on-select
+                  :model-value="conversationStore.current.tags || []"
+                  @update:modelValue="onTagsChange"
                 >
-                  <Plus class="h-3 w-3" aria-hidden="true" />
-                  <span class="truncate">{{ suggestion }}</span>
-                </Button>
+                  <template #action>
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          class="h-7 w-7 text-muted-foreground"
+                          :aria-label="t('conversation.sidebar.suggestTags')"
+                          :disabled="isSuggestingTags"
+                          @click="suggestTags"
+                        >
+                          <Loader2 v-if="isSuggestingTags" class="animate-spin" aria-hidden="true" />
+                          <Sparkles v-else aria-hidden="true" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{{ t('conversation.sidebar.suggestTags') }}</TooltipContent>
+                    </Tooltip>
+                  </template>
+                </SelectTagCombobox>
+                <div v-if="tagSuggestions.length" class="mt-2 flex flex-wrap items-center gap-1">
+                  <Button
+                    v-for="suggestion in tagSuggestions"
+                    :key="suggestion"
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    class="max-w-full gap-1 px-2 text-xs"
+                    @click="applySuggestedTag(suggestion)"
+                  >
+                    <Plus class="h-3 w-3" aria-hidden="true" />
+                    <span class="truncate">{{ suggestion }}</span>
+                  </Button>
+                </div>
               </div>
             </div>
-          </AccordionContent>
+          </div>
 
-          <AccordionContent v-else-if="section.id === 'information'" class="accordion-content">
-            <ConversationInfo />
-          </AccordionContent>
-
-          <AccordionContent
-            v-else-if="section.id === 'contact_attributes'"
-            class="accordion-content"
-          >
-            <CustomAttributes
-              :loading="conversationStore.current.loading"
-              :attributes="customAttributeStore.contactAttributeOptions"
-              :customAttributes="conversationStore.current?.contact?.custom_attributes || {}"
-              @update:setattributes="updateContactCustomAttributes"
-            />
-          </AccordionContent>
-
-          <AccordionContent v-else-if="section.id === 'page_visits'" class="accordion-content">
-            <ConversationSideBarPageVisits />
-          </AccordionContent>
-
-          <AccordionContent v-else-if="section.id === 'contact_notes'" class="accordion-content">
+          <!-- The notes carry their own heading, next to "New note". -->
+          <div v-else-if="section.id === 'contact_notes'" class="px-6 pb-4 pt-2">
             <ContactNotes :contact-id="conversationStore.current.contact.id" compact />
-          </AccordionContent>
+          </div>
 
-          <AccordionContent
-            v-else-if="section.id === 'previous_conversations'"
-            class="accordion-content"
-          >
-            <PreviousConversations />
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
-    </TabsContent>
+          <template v-else>
+            <h3 :class="PANEL_HEADING_CLASS">{{ section.label }}</h3>
+            <div class="px-6 pb-4 pt-1">
+              <ConversationInfo v-if="section.id === 'information'" />
+              <CustomAttributes
+                v-else-if="section.id === 'contact_attributes'"
+                :loading="conversationStore.current.loading"
+                :attributes="customAttributeStore.contactAttributeOptions"
+                :customAttributes="conversationStore.current?.contact?.custom_attributes || {}"
+                @update:setattributes="updateContactCustomAttributes"
+              />
+              <ConversationSideBarPageVisits v-else-if="section.id === 'page_visits'" />
+              <PreviousConversations v-else-if="section.id === 'previous_conversations'" />
+            </div>
+          </template>
+        </section>
+      </template>
+    </div>
 
-    <TabsContent value="copilot" class="flex-1 min-h-0 mt-0" :class="{ 'copilot-entry': copilotPointerOpened }">
+    <div v-else-if="view === 'media'" class="panel-view flex min-h-0 flex-1 flex-col">
+      <SharedMediaPanel @retry="loadSharedMedia" />
+    </div>
+
+    <div v-else class="panel-view min-h-0 flex-1">
       <CopilotPanel />
-    </TabsContent>
-  </Tabs>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { Sparkles, Loader2, Plus, Pencil, GripVertical } from 'lucide-vue-next'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
+import {
+  ArrowLeft,
+  ChevronDown,
+  Flag,
+  GripVertical,
+  Loader2,
+  Pencil,
+  Plus,
+  Sparkles,
+  Tag,
+  UserRound,
+  Users,
+  X
+} from 'lucide-vue-next'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useConversationStore } from '@/stores/conversation'
 import { useUserStore } from '@/stores/user'
+import { useSharedMediaStore } from '@/stores/sharedMedia'
 import { COPILOT_NAME } from '@/constants/copilot'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger
-} from '@shared-ui/components/ui/accordion'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@shared-ui/components/ui/tabs'
 import ConversationInfo from './ConversationInfo.vue'
 import ConversationSideBarContact from '@/features/conversation/sidebar/ConversationSideBarContact.vue'
 import CopilotPanel from '@/features/conversation/sidebar/CopilotPanel.vue'
+import SharedMediaPanel from './SharedMediaPanel.vue'
+import SharedMediaSummary from './SharedMediaSummary.vue'
+import { useSharedFileOpener } from './useSharedFileOpener'
+import {
+  PANEL_DIVIDER_CLASS,
+  PANEL_HEADER_BUTTON_CLASS,
+  PANEL_HEADING_CLASS,
+  PANEL_ICON_CLASS,
+  PANEL_ROW_CLASS
+} from './panelStyles'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@/constants/emitterEvents.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { useI18n } from 'vue-i18n'
-import { useStorage, usePreferredReducedMotion } from '@vueuse/core'
+import { useStorage, usePreferredReducedMotion, watchDebounced } from '@vueuse/core'
 import Draggable from 'vuedraggable'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
 import CustomAttributes from '@/features/conversation/sidebar/CustomAttributes.vue'
@@ -225,17 +290,102 @@ import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
 import { TAG_ACTION } from '@/constants/conversation'
 import api from '@/api'
 
-const SIDEBAR_TAB_CLASS = 'h-full rounded-none border-b-2 border-transparent px-0 text-xs font-normal focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:shadow-none'
+const ROW_VALUE_CLASS = 'truncate text-sm leading-5 text-muted-foreground'
+const ROW_CHEVRON_CLASS = 'size-4 shrink-0 text-muted-foreground'
+
+const props = defineProps({
+  // Shown as a drawer over the conversation (narrow screens) rather than beside it.
+  drawer: { type: Boolean, default: false }
+})
 
 const customAttributeStore = useCustomAttributeStore()
 const emitter = useEmitter()
 const conversationStore = useConversationStore()
 const userStore = useUserStore()
-const accordionState = useStorage('conversation-sidebar-accordion', [])
-const activeTab = useStorage('conversation-sidebar-tab', 'details')
-const copilotPointerOpened = ref(false)
+const sharedMedia = useSharedMediaStore()
 const { t } = useI18n()
 customAttributeStore.fetchCustomAttributes()
+
+// The drawer shows the contact, or one of the lists it opens: Juno is kept across visits, as its
+// tab was; "Media, links and docs" closes with the panel.
+const panelTab = useStorage('conversation-sidebar-tab', 'details')
+const mediaOpen = ref(false)
+const view = computed(() => {
+  if (panelTab.value === 'copilot') return 'copilot'
+  return mediaOpen.value ? 'media' : 'details'
+})
+const title = computed(() => {
+  if (view.value === 'copilot') return COPILOT_NAME
+  if (view.value === 'media') return t('conversation.sidebar.sharedMedia')
+  return t('conversation.sidebar.contactInfo')
+})
+const backButton = ref(null)
+const focusBack = async () => {
+  await nextTick()
+  backButton.value?.$el?.focus()
+}
+const openCopilot = () => {
+  panelTab.value = 'copilot'
+  focusBack()
+}
+const openMedia = () => {
+  mediaOpen.value = true
+  focusBack()
+}
+const goBack = () => {
+  panelTab.value = 'details'
+  mediaOpen.value = false
+}
+
+// The conversation's files and links, loaded while the panel is open.
+const panelOpen = useStorage('conversationSidebarOpen', true)
+const visible = computed(() => props.drawer || panelOpen.value)
+const loadSharedMedia = () => {
+  const uuid = conversationStore.current?.uuid
+  if (uuid) sharedMedia.load(uuid)
+}
+watch(
+  [() => conversationStore.current?.uuid, visible],
+  ([uuid, isVisible]) => {
+    if (uuid && isVisible) sharedMedia.load(uuid)
+  },
+  { immediate: true }
+)
+// A file or link the list does not have yet, sent or received in the thread, reloads it.
+const LINK_PATTERN = /(https?:\/\/|www\.)\S/i
+const latestSharedMessageUUID = computed(() => {
+  let latest = null
+  for (const message of conversationStore.conversationMessages || []) {
+    if (message.private || !['incoming', 'outgoing'].includes(message.type)) continue
+    const hasFile = (message.attachments || []).some((a) => a.disposition !== 'inline')
+    if (!hasFile && !LINK_PATTERN.test(message.text_content || '')) continue
+    if (!latest || new Date(message.created_at) > new Date(latest.created_at)) latest = message
+  }
+  return latest?.uuid || ''
+})
+watchDebounced(
+  latestSharedMessageUUID,
+  (uuid) => {
+    if (!uuid || !visible.value || sharedMedia.conversationUUID !== conversationStore.current?.uuid) return
+    const known =
+      sharedMedia.files.some((file) => file.message_uuid === uuid) ||
+      sharedMedia.links.some((link) => link.message_uuid === uuid)
+    if (!known) loadSharedMedia()
+  },
+  { debounce: 800 }
+)
+
+const opener = useSharedFileOpener({ drawer: computed(() => props.drawer) })
+provide('openSharedFile', opener.open)
+provide('goToSharedMessage', opener.goToMessage)
+provide('sharedSenderName', opener.senderName)
+
+const agentLabel = (selected) => {
+  if (!selected || selected.value === 'none') return t('globals.terms.none')
+  const isMe = String(selected.value) === String(userStore.userID)
+  return isMe ? `${selected.label} (${t('globals.terms.you')})` : selected.label
+}
+const optionLabel = (selected) => selected?.label || t('globals.terms.none')
 
 const sections = computed(() => [
   { id: 'actions', label: t('globals.terms.action', 2) },
@@ -440,37 +590,27 @@ const updateContactCustomAttributes = async (attributes) => {
 </script>
 
 <style scoped>
-.copilot-entry {
-  @apply transition-opacity duration-100 ease-out;
+/* The lists slide in from the side and the contact comes back, as in WhatsApp's drawer. */
+.panel-view {
+  animation: panel-view-in 160ms ease-out;
+}
 
-  @starting-style {
-    opacity: 0.85;
+@keyframes panel-view-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(12px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .copilot-entry {
-    transition-duration: 60ms;
+  .panel-view {
+    animation-name: panel-view-fade;
+  }
 
-    @starting-style {
-      opacity: 0.95;
+  @keyframes panel-view-fade {
+    from {
+      opacity: 0.85;
     }
   }
-}
-
-:deep(.accordion-item) {
-  @apply border-b border-border last:border-b-0;
-}
-
-:deep(.accordion-trigger) {
-  @apply rounded-none px-4 py-3 text-sm font-medium can-hover:hover:bg-accent/40 hover:no-underline;
-}
-
-:deep(.accordion-content) {
-  @apply p-4;
-}
-
-:deep(.accordion-content--actions) {
-  @apply space-y-3 p-4;
 }
 </style>

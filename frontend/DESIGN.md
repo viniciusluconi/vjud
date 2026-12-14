@@ -182,6 +182,33 @@ A file that cannot be read shows "Prévia indisponível" with a download button.
 
 PDF.js draws PDFs, and docx-preview draws Word files inside a frame that runs no script and loads nothing from outside.
 
+## Contact panel
+
+Follow WhatsApp Web's contact info for the panel beside a conversation. It has no tabs.
+
+Its 56px header matches the conversation header. It holds a 40px round close button and "Dados do contato" in 16px text.
+A list opened from the panel replaces the close button with a back arrow. On the right, a pencil reorders the sections.
+
+The contact sits in the middle: a 96px photo, the name in 20px medium text, and the number in 15px muted text.
+Under them are 48px round actions with a hairline border and a 12px label: Juno, and Contato when the agent can open contacts.
+
+Sections are separated by 1px dividers, inset 16px.
+Rows are inset 8px from the panel and are 48px tall with `rounded-xl` corners. They have 16px side padding, a 20px muted icon, a 16px gap, and 16px text.
+Rows that open something get `--chat-hover`.
+Assignment rows show the setting with its value under it in 14px muted text, and a chevron.
+Section headings are 14px muted text, 24px from the edge.
+
+"Mídia, links e docs" shows its count and a chevron, then a strip of the newest files.
+The strip has three to six square tiles with 8px corners and 8px gaps, as many as fit at 80px or wider.
+The list has three tabs, Mídia, Documentos and Links, with a 3px `primary` underline on the open one.
+Items are newest first and grouped under "Este mês", "Mês passado", then the month and year.
+Media is a grid of square tiles at least 88px wide, with 4px gaps.
+Documents use the bubble's document card. Links use a card with the site and address over the message's text.
+Each document and link shows the sender in `primary` above it, the date under it, and "Ir para a mensagem" on hover.
+Pictures open in the photo viewer, videos in the player, PDFs and Word files in the document viewer, and other files download.
+On narrow screens the panel is a drawer, and it closes before a file opens.
+The lists include no private notes, voice messages, audio files or stickers, and no inline email images.
+
 ## Shared utilities
 
 | Utility | Style |

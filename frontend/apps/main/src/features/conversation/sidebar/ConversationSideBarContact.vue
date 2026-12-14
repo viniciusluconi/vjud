@@ -1,179 +1,191 @@
 <template>
-  <div class="min-w-0 space-y-2 text-sm">
-    <div class="flex justify-between items-start">
-      <div class="relative shrink-0">
-        <Avatar class="size-14">
-          <AvatarImage :src="conversation?.contact?.avatar_url || ''" />
-          <AvatarFallback>
-            {{ conversation?.contact?.first_name?.toUpperCase().substring(0, 2) }}
-          </AvatarFallback>
+  <div class="min-w-0">
+    <!-- WhatsApp's contact info: the photo, name and number in the middle, then round actions. -->
+    <div class="flex flex-col items-center px-6 pb-5 pt-7 text-center">
+      <div class="relative">
+        <Avatar class="size-24">
+          <AvatarImage :src="contact?.avatar_url || ''" class="object-cover" />
+          <AvatarFallback class="text-2xl">{{ initials }}</AvatarFallback>
         </Avatar>
         <StatusDot
           v-if="isLivechat"
           :status="contactStatus"
           size="lg"
-          class="absolute -bottom-[3px] -right-[3px]"
+          class="absolute bottom-1.5 right-1.5"
         />
       </div>
-      <div class="flex items-center gap-1">
-        <slot name="actions" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="h-11 w-11 text-muted-foreground hover:text-foreground focus-visible:text-foreground lg:h-7 lg:w-7 [&_svg]:size-3.5"
-          :aria-label="t('globals.terms.collapse')"
-          @click="emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)"
-        >
-          <ViewVerticalIcon aria-hidden="true" />
-        </Button>
-      </div>
-    </div>
-
-    <div class="min-h-6 flex items-center gap-2">
-      <router-link
-        v-if="userStore.can('contacts:read') && conversation?.contact_id"
-        :to="{ name: 'contact-detail', params: { id: conversation.contact_id } }"
-        class="flex min-w-0 items-center gap-2 hover:underline cursor-pointer"
+      <h3 class="mt-4 max-w-full text-xl font-medium leading-7 [overflow-wrap:anywhere]">
+        {{ conversationStore.currentContactName }}
+      </h3>
+      <p
+        v-if="subtitle"
+        class="mt-0.5 max-w-full text-[15px] leading-5 text-muted-foreground [overflow-wrap:anywhere]"
       >
-        <span class="min-w-0 font-medium [overflow-wrap:anywhere]">
-          {{ conversation?.contact?.first_name + ' ' + conversation?.contact?.last_name }}
-        </span>
-        <ExternalLink size="16" class="text-muted-foreground flex-shrink-0" />
-      </router-link>
-      <span v-else class="min-w-0 font-medium [overflow-wrap:anywhere]">
-        {{ conversation?.contact?.first_name + ' ' + conversation?.contact?.last_name }}
-      </span>
-    </div>
-    <div class="flex gap-2 items-center">
-      <Mail size="16" class="text-muted-foreground flex-shrink-0" />
-      <Tooltip v-if="isLivechat">
-        <TooltipTrigger as-child>
-          <ShieldCheck v-if="isVerified" size="14" class="flex-shrink-0 text-success" />
-          <ShieldQuestion v-else size="14" class="flex-shrink-0 text-warning-600" />
-        </TooltipTrigger>
-        <TooltipContent>{{
-          isVerified ? t('contact.identityVerified') : t('contact.identityNotVerified')
-        }}</TooltipContent>
-      </Tooltip>
-      <template v-if="conversation?.contact?.email">
-        <span class="sidebar-value min-w-0 truncate" :title="conversation.contact.email">
-          {{ conversation.contact.email }}
-        </span>
-        <CopyButton
-          :text="conversation.contact.email"
-          class="h-6 w-6 shrink-0 [&_svg]:h-3.5 [&_svg]:w-3.5"
-        />
-      </template>
-      <span v-else class="sidebar-label">
-        {{ t('conversation.sidebar.notAvailable') }}
-      </span>
-    </div>
-    <div class="flex gap-2 items-center">
-      <Phone size="16" class="text-muted-foreground flex-shrink-0" />
-      <span class="sidebar-value min-w-0 [overflow-wrap:anywhere]">
-        {{ phoneNumber }}
-      </span>
-    </div>
-    <div class="flex gap-2 items-center" v-if="conversation?.contact?.external_user_id">
-      <IdCard size="16" class="text-muted-foreground flex-shrink-0" />
-      <span class="sidebar-value min-w-0 [overflow-wrap:anywhere]">
-        {{ conversation.contact.external_user_id }}
-      </span>
-    </div>
-    <div
-      v-for="identity in conversation?.contact?.channel_identities"
-      :key="identity.channel + identity.identifier"
-      class="flex gap-2 items-center"
-    >
-      <WhatsAppIcon
-        v-if="identity.channel === 'whatsapp'"
-        class="size-4 text-muted-foreground flex-shrink-0"
-      />
-      <IdCard v-else size="16" class="text-muted-foreground flex-shrink-0" />
-      <span class="sidebar-value break-all">
-        {{ identity.channel === 'whatsapp' ? '+' + identity.identifier : identity.identifier }}
-      </span>
-    </div>
-
-    <!-- Livechat visitor info -->
-    <template v-if="isLivechat">
-      <div v-if="conversation?.contact?.country" class="flex gap-2 items-center">
-        <Globe size="16" class="text-muted-foreground flex-shrink-0" />
-        <span class="sidebar-value">{{ countryName }}</span>
-      </div>
-      <div v-if="conversation?.meta?.ip" class="flex gap-2 items-center">
-        <Monitor size="16" class="text-muted-foreground flex-shrink-0" />
-        <span class="sidebar-value break-all">{{ conversation.meta.ip }}</span>
-      </div>
-      <div v-if="conversation?.meta?.user_agent" class="flex gap-2 items-center">
-        <Smartphone size="16" class="text-muted-foreground flex-shrink-0" />
-        <span class="sidebar-value break-all">{{ parsedUA }}</span>
-      </div>
-    </template>
-
-    <!-- Context Links -->
-    <template v-if="contextLinks.length > 0">
-      <div
-        v-for="app in contextLinks"
-        :key="app.id"
-        class="flex gap-2 items-center cursor-pointer group"
-        @click="openContextLink(app)"
-      >
-        <ExternalLink size="16" class="text-muted-foreground flex-shrink-0" />
-        <span
-          class="sidebar-value group-hover:underline"
-          :class="{ 'text-muted-foreground': loadingAppId === app.id }"
+        {{ subtitle }}
+      </p>
+      <div class="mt-5 flex justify-center gap-3">
+        <button type="button" :class="ACTION_CLASS" @click="emit('open-copilot')">
+          <span :class="ACTION_CIRCLE_CLASS"><JunoIcon class="text-primary" /></span>
+          {{ COPILOT_NAME }}
+        </button>
+        <router-link
+          v-if="userStore.can('contacts:read') && conversation?.contact_id"
+          :to="{ name: 'contact-detail', params: { id: conversation.contact_id } }"
+          :class="ACTION_CLASS"
         >
-          {{ app.name }}
-        </span>
+          <span :class="ACTION_CIRCLE_CLASS"><UserRound aria-hidden="true" /></span>
+          {{ t('globals.terms.contact', 1) }}
+        </router-link>
       </div>
+    </div>
+
+    <!-- The rest of what is known about them, one row each with its icon. -->
+    <template v-if="hasDetails">
+      <div :class="PANEL_DIVIDER_CLASS" />
+      <ul class="px-2 py-2">
+        <li v-if="(email && phoneNumber) || isLivechat" :class="DETAIL_ROW_CLASS">
+          <Mail :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <span v-if="email" class="min-w-0 flex-1 truncate" :title="email">{{ email }}</span>
+          <span v-else class="min-w-0 flex-1 text-muted-foreground">
+            {{ t('conversation.sidebar.notAvailable') }}
+          </span>
+          <Tooltip v-if="isLivechat">
+            <TooltipTrigger as-child>
+              <ShieldCheck v-if="isVerified" class="size-4 shrink-0 text-success" />
+              <ShieldQuestion v-else class="size-4 shrink-0 text-warning-600" />
+            </TooltipTrigger>
+            <TooltipContent>
+              {{ isVerified ? t('contact.identityVerified') : t('contact.identityNotVerified') }}
+            </TooltipContent>
+          </Tooltip>
+          <CopyButton
+            v-if="email"
+            :text="email"
+            class="h-8 w-8 shrink-0 can-hover:opacity-0 can-hover:group-hover/detail:opacity-100 focus-visible:opacity-100 [&_svg]:h-4 [&_svg]:w-4"
+          />
+        </li>
+        <li v-if="contact?.external_user_id" :class="DETAIL_ROW_CLASS">
+          <IdCard :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ contact.external_user_id }}</span>
+        </li>
+        <li
+          v-for="identity in otherIdentities"
+          :key="identity.channel + identity.identifier"
+          :class="DETAIL_ROW_CLASS"
+        >
+          <WhatsAppIcon v-if="identity.channel === 'whatsapp'" :class="PANEL_ICON_CLASS" />
+          <IdCard v-else :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <span class="min-w-0 flex-1 break-all">
+            {{ identity.channel === 'whatsapp' ? '+' + identity.identifier : identity.identifier }}
+          </span>
+        </li>
+
+        <!-- Livechat visitor info -->
+        <template v-if="isLivechat">
+          <li v-if="contact?.country" :class="DETAIL_ROW_CLASS">
+            <Globe :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <span class="min-w-0 flex-1">{{ countryName }}</span>
+          </li>
+          <li v-if="conversation?.meta?.ip" :class="DETAIL_ROW_CLASS">
+            <Monitor :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <span class="min-w-0 flex-1 break-all">{{ conversation.meta.ip }}</span>
+          </li>
+          <li v-if="conversation?.meta?.user_agent" :class="DETAIL_ROW_CLASS">
+            <Smartphone :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <span class="min-w-0 flex-1 break-all">{{ parsedUA }}</span>
+          </li>
+        </template>
+
+        <!-- Context Links -->
+        <li v-for="app in contextLinks" :key="app.id">
+          <button
+            type="button"
+            :class="PANEL_ROW_CLASS"
+            :aria-busy="loadingAppId === app.id"
+            @click="openContextLink(app)"
+          >
+            <ExternalLink :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate" :class="{ 'text-muted-foreground': loadingAppId === app.id }">
+              {{ app.name }}
+            </span>
+          </button>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, onMounted } from 'vue'
-import { ViewVerticalIcon } from '@radix-icons/vue'
-import { Button } from '@shared-ui/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import StatusDot from '@shared-ui/components/StatusDot.vue'
 import CopyButton from '@/components/button/CopyButton.vue'
 import {
   Mail,
-  Phone,
   ExternalLink,
   IdCard,
   Globe,
   Monitor,
   Smartphone,
   ShieldCheck,
-  ShieldQuestion
+  ShieldQuestion,
+  UserRound
 } from 'lucide-vue-next'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
+import { COPILOT_NAME } from '@main/constants/copilot'
+import { getInitials } from '@shared-ui/utils/string.js'
+import JunoIcon from './JunoIcon.vue'
+import { PANEL_DIVIDER_CLASS, PANEL_ICON_CLASS, PANEL_ROW_CLASS } from './panelStyles'
 import countries from '@shared-ui/constants/countries.js'
-import { useEmitter } from '@/composables/useEmitter'
-import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useConversationStore } from '@/stores/conversation'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+
+// WhatsApp's actions under the name: a round button over its label.
+const ACTION_CLASS =
+  'group/action flex w-16 flex-col items-center gap-1.5 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const ACTION_CIRCLE_CLASS =
+  'flex size-12 items-center justify-center rounded-full border border-border bg-background transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-5'
+const DETAIL_ROW_CLASS =
+  'group/detail flex min-h-12 items-center gap-4 rounded-xl px-4 py-2 text-[15px] leading-5'
+
+const emit = defineEmits(['open-copilot'])
 const conversationStore = useConversationStore()
-const emitter = useEmitter()
 const conversation = computed(() => conversationStore.current)
+const contact = computed(() => conversation.value?.contact)
 const { t } = useI18n()
 const userStore = useUserStore()
 
+const initials = computed(() => {
+  const first = contact.value?.first_name || ''
+  const last = contact.value?.last_name || ''
+  return (last ? getInitials(first, last) : first.substring(0, 2)).toUpperCase()
+})
+const email = computed(() => contact.value?.email || '')
+
 const phoneNumber = computed(() => {
-  const countryCodeValue = conversation.value?.contact?.phone_number_country_code || ''
-  const number = conversation.value?.contact?.phone_number || t('conversation.sidebar.notAvailable')
-  if (!countryCodeValue) return number
+  const number = contact.value?.phone_number || ''
+  const countryCodeValue = contact.value?.phone_number_country_code || ''
+  if (!number || !countryCodeValue) return number
 
   const country = countries.find((c) => c.iso_2 === countryCodeValue)
   if (!country) return number
   return `${country.calling_code} ${number}`
 })
+
+// Under the name WhatsApp shows the number; without one, the email.
+const subtitle = computed(() => phoneNumber.value || email.value)
+
+// A WhatsApp identity that is the same number as the one under the name is not repeated.
+const digits = (value) => String(value || '').replace(/\D/g, '')
+const otherIdentities = computed(() =>
+  (contact.value?.channel_identities || []).filter(
+    (identity) =>
+      !(identity.channel === 'whatsapp' && phoneNumber.value && digits(identity.identifier) === digits(phoneNumber.value))
+  )
+)
 
 const countryName = computed(() => {
   const code = conversation.value?.contact?.country
@@ -201,6 +213,15 @@ const parsedUA = computed(() => {
 
 const contextLinks = ref([])
 const loadingAppId = ref(null)
+
+const hasDetails = computed(
+  () =>
+    (!!email.value && !!phoneNumber.value) ||
+    isLivechat.value ||
+    !!contact.value?.external_user_id ||
+    otherIdentities.value.length > 0 ||
+    contextLinks.value.length > 0
+)
 
 onMounted(async () => {
   try {

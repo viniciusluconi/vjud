@@ -367,8 +367,9 @@
   color: color-mix(in srgb, hsl(var(--primary)) 45%, white);
 }
 
-// WhatsApp's text formatting inside a message.
-.message-bubble {
+// WhatsApp's text formatting inside a message, and under a link in the contact panel's list.
+.message-bubble,
+.shared-link-text {
   .wa-quote {
     display: block;
     margin: 0.125rem 0;

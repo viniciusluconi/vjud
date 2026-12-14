@@ -354,6 +354,9 @@ const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
 const getForwardTargets = (params) => http.get('/api/v1/conversations/forward-targets', { params })
 const getConversationMessages = (uuid, params) =>
   http.get(`/api/v1/conversations/${uuid}/messages`, { params, abortOnRoute: true })
+// The files and links shared in a conversation, for the contact panel's "Media, links and docs".
+const getConversationSharedMedia = (uuid) =>
+  http.get(`/api/v1/conversations/${uuid}/shared-media`, { abortOnRoute: true })
 const sendMessage = (uuid, data) =>
   http.post(`/api/v1/conversations/${uuid}/messages`, data, {
     headers: {
@@ -736,6 +739,7 @@ export default {
   getOverviewTagDistribution,
   getConversationMessage,
   getConversationMessages,
+  getConversationSharedMedia,
   getConversationTranscript,
   getTranscriptTemplate,
   getCurrentUser,

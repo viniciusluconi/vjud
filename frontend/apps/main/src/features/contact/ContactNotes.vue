@@ -1,8 +1,9 @@
 <template>
   <div class="w-full space-y-4 relative">
     <!-- Header -->
-    <div class="flex items-center mb-4" :class="compact ? 'justify-end' : 'justify-between'">
-      <span v-if="!compact" class="ui-heading">
+    <!-- In the conversation's contact panel the title is a section heading, as in WhatsApp. -->
+    <div class="flex items-center justify-between" :class="compact ? 'min-h-8 gap-2' : 'mb-4'">
+      <span :class="compact ? 'text-sm text-muted-foreground' : 'ui-heading'">
         {{ $t('globals.terms.note', 2) }}
       </span>
       <Button

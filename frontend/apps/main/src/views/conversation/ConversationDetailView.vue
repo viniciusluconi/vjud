@@ -62,9 +62,12 @@
         :aria-describedby="undefined"
       >
         <SheetTitle class="sr-only">{{ $t('globals.terms.contact') }}</SheetTitle>
-        <ConversationSideBar />
+        <ConversationSideBar drawer />
       </SheetContent>
     </Sheet>
+
+    <!-- Photos and videos opened from the contact panel, outside it so a drawer can close first. -->
+    <SharedMediaViewers />
   </div>
 </template>
 
@@ -76,6 +79,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import Conversation from '@main/features/conversation/Conversation.vue'
 import ConversationSideBar from '@main/features/conversation/sidebar/ConversationSideBar.vue'
+import SharedMediaViewers from '@main/features/conversation/sidebar/SharedMediaViewers.vue'
 import { Sheet, SheetContent, SheetTitle } from '@shared-ui/components/ui/sheet'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@shared-ui/components/ui/resizable'
 
