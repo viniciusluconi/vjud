@@ -1,6 +1,11 @@
 <template>
   <!-- Chat channels get the WhatsApp Web style composer, email and fullscreen keep the full editor. -->
-  <div v-if="isChatLayout" class="flex flex-col">
+  <div
+    v-if="isChatLayout"
+    class="flex flex-col"
+    data-suggestion-anchor
+    @keydown.escape.exact="cancelReplyOnEscape"
+  >
     <div
       v-if="messageType === 'private_note'"
       class="mb-1.5 flex items-center gap-1.5 px-3 text-xs font-medium text-muted-foreground"
@@ -51,6 +56,9 @@
       @toggleMessageType="toggleMessageType"
       @toggleFullscreen="toggleFullscreen"
     >
+      <template v-if="replyQuote" #header>
+        <ComposerReplyPreview :quote="replyQuote" @cancel="cancelReply" />
+      </template>
       <Editor
         ref="editorRef"
         class="chat-composer-editor"
@@ -64,7 +72,12 @@
   </div>
 
   <!-- Set fixed width only when not in fullscreen. -->
-  <div v-else class="flex flex-col h-full" :class="{ 'max-h-[600px]': !isFullscreen }">
+  <div
+    v-else
+    class="flex flex-col h-full"
+    :class="{ 'max-h-[600px]': !isFullscreen }"
+    data-suggestion-anchor
+  >
     <!-- Message type toggle -->
     <div
       class="flex items-center justify-between"
@@ -296,9 +309,14 @@ import { useEmitter } from '@main/composables/useEmitter'
 import ReplyBoxAttachmentPreview from '@/features/conversation/message/attachment/ReplyBoxAttachmentPreview.vue'
 import MacroActionsPreview from '@/features/conversation/MacroActionsPreview.vue'
 import ReplyBoxMenuBar from '@/features/conversation/ReplyBoxMenuBar.vue'
+import ComposerReplyPreview from '@/features/conversation/ComposerReplyPreview.vue'
+import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useI18n } from 'vue-i18n'
 import { validateEmail } from '@shared-ui/utils/string'
 import { useMacroStore } from '@main/stores/macro'
+import { createQuickReplySource } from '@main/features/conversation/quickReplies'
+import { closedSuggestionList } from '@main/components/editor/suggestionRenderer'
+import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'
 import {
   createLatestConversationSuggestionFetcher,
@@ -366,6 +384,39 @@ const getConversationSuggestions = async (query) => {
   return messageType.value === messageTypeAtRequest ? suggestions : []
 }
 
+// "/" in the composer lists the macros that carry a message, narrowed by the shortcut typed after it.
+const findQuickReplies = createQuickReplySource(macroStore.searchQuickReplies)
+
+const getQuickReplies = async (query) => {
+  try {
+    return await findQuickReplies(query, macroStore.currentView)
+  } catch {
+    return []
+  }
+}
+
+const getQuickReplyContent = async (reply) => {
+  try {
+    return await macroStore.fetchMacroContent(reply.id)
+  } catch (error) {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      variant: 'destructive',
+      description: handleHTTPError(error).message
+    })
+    return ''
+  }
+}
+
+// A picked reply counts as an applied macro, so its actions run and its use is counted when the reply goes.
+// One without actions leaves a macro the agent already applied in place. The message is in the editor already.
+const stageQuickReply = (reply) => {
+  if (conversationStore.getMacro(MACRO_CONTEXT.REPLY)?.id && !reply.actions?.length) return
+  conversationStore.setMacro(
+    { ...JSON.parse(JSON.stringify(reply)), message_content: '' },
+    MACRO_CONTEXT.REPLY
+  )
+}
+
 // Handle mentions changed from editor
 const handleMentionsChanged = (newMentions) => {
   mentions.value = newMentions
@@ -374,6 +425,20 @@ const handleMentionsChanged = (newMentions) => {
 const toggleMessageType = () => {
   if (props.isGenerating || !props.canSendReply || !props.canSendPrivateNote) return
   messageType.value = messageType.value === 'private_note' ? 'reply' : 'private_note'
+}
+
+// The message the agent is answering, quoted above the input until sent or cancelled.
+const messageActions = useMessageActionsStore()
+const replyQuote = computed(() => messageActions.getReplyTo(conversationStore.current?.uuid))
+const cancelReply = () => {
+  messageActions.cancelReply(conversationStore.current?.uuid)
+  focus()
+}
+// Escape drops the quote, as in WhatsApp, unless it only closed a suggestion list.
+const cancelReplyOnEscape = (event) => {
+  if (!replyQuote.value || closedSuggestionList(event)) return
+  event.preventDefault()
+  cancelReply()
 }
 
 const props = defineProps({
@@ -473,8 +538,12 @@ const editorProps = computed(() => ({
   enableMentions: messageType.value === 'private_note',
   enableConversationReferences: messageType.value === 'private_note',
   enableInlineImages: conversationStore.current.inbox_channel === 'email',
+  whatsappFormatting: isWhatsAppReply.value,
+  enableQuickReplies: true,
   getSuggestions,
-  getConversationSuggestions
+  getConversationSuggestions,
+  getQuickReplies,
+  getQuickReplyContent
 }))
 
 const editorListeners = {
@@ -482,7 +551,8 @@ const editorListeners = {
   send: () => handleSend(),
   mentionsChanged: (value) => handleMentionsChanged(value),
   filesDropped: (files) => handleFilesDropped(files),
-  toggleMessageType: () => toggleMessageType()
+  toggleMessageType: () => toggleMessageType(),
+  quickReplyPicked: (reply) => stageQuickReply(reply)
 }
 
 const toggleFullscreen = () => {

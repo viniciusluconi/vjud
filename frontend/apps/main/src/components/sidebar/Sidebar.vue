@@ -164,8 +164,8 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
 <template>
   <SidebarProvider
     ref="sidebarProviderRef"
-    class="relative h-full min-h-0 gap-1 overflow-hidden has-[[data-collapsible=offcanvas]]:gap-0"
-    style="--sidebar-width: 14rem"
+    class="relative h-full min-h-0 overflow-hidden"
+    style="--sidebar-width: 16rem"
     :default-open="sidebarOpen"
     v-on:update:open="sidebarOpen = $event"
   >
@@ -323,7 +323,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
     </template>
 
     <!-- Main Content Area -->
-    <SidebarInset class="bg-canvas !min-h-0 !h-full">
+    <SidebarInset class="bg-background !min-h-0 !h-full">
       <slot></slot>
     </SidebarInset>
   </SidebarProvider>
@@ -349,7 +349,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
 
 <style scoped>
 :deep(.sidebar-secondary) {
-  @apply absolute inset-y-0 h-full overflow-hidden rounded-xl border border-sidebar-border;
+  @apply absolute inset-y-0 h-full overflow-hidden border-r border-sidebar-border;
 }
 
 :deep(.group\/sidebar-wrapper) {

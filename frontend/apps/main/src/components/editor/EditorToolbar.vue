@@ -96,66 +96,69 @@
       </TooltipTrigger>
       <TooltipContent>{{ $t('editor.tooltip.strikethrough') }}</TooltipContent>
     </Tooltip>
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          :aria-label="$t('editor.tooltip.underline')"
-          @click.prevent="editor?.chain().focus().toggleUnderline().run()"
-          :class="{ 'bg-secondary': editor?.isActive('underline') }"
-        >
-          <UnderlineIcon size="14" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{{ $t('editor.tooltip.underline') }}</TooltipContent>
-    </Tooltip>
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          :aria-label="$t('editor.tooltip.bulletList')"
-          @click.prevent="editor?.chain().focus().toggleBulletList().run()"
-          :class="{ 'bg-secondary': editor?.isActive('bulletList') }"
-        >
-          <List size="14" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{{ $t('editor.tooltip.bulletList') }}</TooltipContent>
-    </Tooltip>
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          :aria-label="$t('editor.tooltip.orderedList')"
-          @click.prevent="editor?.chain().focus().toggleOrderedList().run()"
-          :class="{ 'bg-secondary': editor?.isActive('orderedList') }"
-        >
-          <ListOrdered size="14" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{{ $t('editor.tooltip.orderedList') }}</TooltipContent>
-    </Tooltip>
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          :aria-label="$t('globals.terms.link')"
-          @click.prevent="emit('openLink')"
-          :class="{ 'bg-secondary': editor?.isActive('link') }"
-        >
-          <LinkIcon size="14" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{{ $t('globals.terms.link') }}</TooltipContent>
-    </Tooltip>
+    <!-- A WhatsApp reply keeps to the marks WhatsApp draws: bold, italic and strikethrough, no underline. -->
+    <template v-if="!whatsapp">
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            :aria-label="$t('editor.tooltip.underline')"
+            @click.prevent="editor?.chain().focus().toggleUnderline().run()"
+            :class="{ 'bg-secondary': editor?.isActive('underline') }"
+          >
+            <UnderlineIcon size="14" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('editor.tooltip.underline') }}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            :aria-label="$t('editor.tooltip.bulletList')"
+            @click.prevent="editor?.chain().focus().toggleBulletList().run()"
+            :class="{ 'bg-secondary': editor?.isActive('bulletList') }"
+          >
+            <List size="14" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('editor.tooltip.bulletList') }}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            :aria-label="$t('editor.tooltip.orderedList')"
+            @click.prevent="editor?.chain().focus().toggleOrderedList().run()"
+            :class="{ 'bg-secondary': editor?.isActive('orderedList') }"
+          >
+            <ListOrdered size="14" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('editor.tooltip.orderedList') }}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            :aria-label="$t('globals.terms.link')"
+            @click.prevent="emit('openLink')"
+            :class="{ 'bg-secondary': editor?.isActive('link') }"
+          >
+            <LinkIcon size="14" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('globals.terms.link') }}</TooltipContent>
+      </Tooltip>
+    </template>
     <template v-if="showArticleTools">
       <DropdownMenu v-if="editor?.isActive('codeBlock')">
         <Tooltip>
@@ -378,7 +381,9 @@ const props = defineProps({
   editor: { type: Object, default: null },
   showArticleTools: { type: Boolean, default: false },
   showAi: { type: Boolean, default: false },
-  enableInlineImages: { type: Boolean, default: false }
+  enableInlineImages: { type: Boolean, default: false },
+  // Only the formatting WhatsApp can show.
+  whatsapp: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['openLink', 'openYoutube', 'openImage', 'aiGenerationChange'])

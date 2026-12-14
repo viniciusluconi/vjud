@@ -7,6 +7,7 @@
         <FormControl>
           <Input type="text" placeholder="" v-bind="componentField" />
         </FormControl>
+        <FormDescription>{{ t('admin.macro.nameHelp') }}</FormDescription>
         <FormMessage />
       </FormItem>
     </FormField>
@@ -144,6 +145,7 @@ import { Spinner } from '@shared-ui/components/ui/spinner/index.js'
 import { Input } from '@shared-ui/components/ui/input/index.js'
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,

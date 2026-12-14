@@ -4,7 +4,7 @@
       <div
         v-for="attachment in allAttachments"
         :key="attachment.uuid || attachment.tempId"
-        class="flex items-center bg-background border rounded-md transition-colors duration-150 hover:bg-accent/50 group px-2 gap-2"
+        class="flex items-center bg-background border rounded-md transition-colors duration-150 hover:bg-[var(--chat-hover)] group px-2 gap-2"
       >
         <div class="flex items-center space-x-1 py-1">
           <DotLoader v-if="attachment.loading"/>

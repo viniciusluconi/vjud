@@ -1,23 +1,33 @@
 <template>
-  <SidebarMenuItem v-for="item in items" :key="item.key">
-    <Tooltip>
-      <TooltipTrigger as-child>
-        <SidebarMenuButton asChild :isActive="item.isActive">
+  <template v-if="variant === 'rail'">
+    <li v-for="item in shownItems" :key="item.key">
+      <Tooltip>
+        <TooltipTrigger as-child>
           <router-link
             :to="item.to"
             :aria-label="item.label"
             :aria-current="item.isActive ? 'page' : undefined"
+            :class="railButtonClass(item.isActive)"
           >
-            <component :is="item.icon" aria-hidden="true" />
-            <span v-if="variant === 'drawer'">{{ item.label }}</span>
+            <component :is="item.icon" aria-hidden="true" :stroke-width="railIconStroke(item.isActive)" />
           </router-link>
-        </SidebarMenuButton>
-      </TooltipTrigger>
-      <TooltipContent v-if="variant === 'rail'" side="right">
-        <p>{{ item.label }}</p>
-      </TooltipContent>
-    </Tooltip>
-  </SidebarMenuItem>
+        </TooltipTrigger>
+        <TooltipContent side="right" :side-offset="8">
+          <p>{{ item.label }}</p>
+        </TooltipContent>
+      </Tooltip>
+    </li>
+  </template>
+  <template v-else>
+    <SidebarMenuItem v-for="item in shownItems" :key="item.key">
+      <SidebarMenuButton asChild :isActive="item.isActive">
+        <router-link :to="item.to" :aria-current="item.isActive ? 'page' : undefined">
+          <component :is="item.icon" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </router-link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  </template>
 </template>
 
 <script setup>
@@ -25,15 +35,18 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import { Inbox, Shield, FileLineChart, BookUser } from 'lucide-vue-next'
+import { ChartNoAxesColumn, MessageSquareText, Settings, UsersRound } from 'lucide-vue-next'
 import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
 import { useUserStore } from '@main/stores/user'
+import { railButtonClass, railIconStroke } from './railButton'
 
-defineProps({
+const props = defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).
-  variant: { type: String, default: 'rail' }
+  variant: { type: String, default: 'rail' },
+  // Item keys to show, in their usual order. All of them when not given.
+  only: { type: Array, default: null }
 })
 
 const route = useRoute()
@@ -53,7 +66,7 @@ const items = computed(() =>
   [
     {
       key: 'inboxes',
-      icon: Inbox,
+      icon: MessageSquareText,
       label: t('globals.terms.inbox', 2),
       to: inboxTarget.value,
       isActive: route.path.startsWith('/inboxes'),
@@ -61,7 +74,7 @@ const items = computed(() =>
     },
     {
       key: 'contacts',
-      icon: BookUser,
+      icon: UsersRound,
       label: t('globals.terms.contact', 2),
       to: { name: 'contacts' },
       isActive: route.path.startsWith('/contacts'),
@@ -69,7 +82,7 @@ const items = computed(() =>
     },
     {
       key: 'reports',
-      icon: FileLineChart,
+      icon: ChartNoAxesColumn,
       label: t('globals.terms.report', 2),
       to: { name: 'reports' },
       isActive: route.path.startsWith('/reports'),
@@ -77,12 +90,16 @@ const items = computed(() =>
     },
     {
       key: 'admin',
-      icon: Shield,
+      icon: Settings,
       label: t('globals.terms.admin'),
       to: { name: userStore.can('general_settings:manage') ? 'general' : 'admin' },
       isActive: route.path.startsWith('/admin'),
       show: userStore.hasAdminTabPermissions
     }
   ].filter((item) => item.show)
+)
+
+const shownItems = computed(() =>
+  props.only ? items.value.filter((item) => props.only.includes(item.key)) : items.value
 )
 </script>

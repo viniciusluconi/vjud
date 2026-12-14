@@ -2,7 +2,7 @@
   <div>
     <div
       v-if="messageType !== 'private_note' && !windowOpen"
-      class="mx-2 mt-2 box p-3 flex items-center justify-between gap-3 border-destructive/40 bg-destructive/5"
+      class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-destructive/40"
     >
       <div class="flex items-start gap-2 text-sm">
         <TriangleAlert class="size-4 mt-0.5 text-destructive shrink-0" />
@@ -14,7 +14,7 @@
     </div>
     <div
       v-else-if="messageType !== 'private_note' && windowClosingSoon"
-      class="mx-2 mt-2 box px-3 py-2 flex items-center gap-2 text-sm border-border"
+      class="mx-2 my-2 box px-3 py-2 flex items-center gap-2 text-sm border-border"
     >
       <Lightbulb class="size-4 text-muted-foreground shrink-0" />
       <span>{{ $t('conversation.whatsapp.windowClosing', { time: windowExpiresIn }) }}</span>

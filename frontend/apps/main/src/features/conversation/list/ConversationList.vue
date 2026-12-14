@@ -33,13 +33,13 @@
             <EllipsisVertical aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="min-w-52">
-          <DropdownMenuItem class="gap-2" @click="router.push(searchRoute)">
-            <Search class="size-4 text-muted-foreground" aria-hidden="true" />
+        <DropdownMenuContent align="end" class="min-w-56">
+          <DropdownMenuItem @click="router.push(searchRoute)">
+            <Search aria-hidden="true" />
             {{ t('search.advancedSearch') }}
           </DropdownMenuItem>
-          <DropdownMenuItem class="gap-2" @click="shortcutsDialog.show">
-            <Keyboard class="size-4 text-muted-foreground" aria-hidden="true" />
+          <DropdownMenuItem @click="shortcutsDialog.show">
+            <Keyboard aria-hidden="true" />
             {{ t('navigation.keyboardShortcuts') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -52,7 +52,7 @@
         v-model="searchTerm"
         :placeholder="t('conversation.search')"
         :clear-label="t('globals.messages.clearSearch')"
-        input-class="h-10 rounded-full border-transparent bg-muted shadow-none focus-visible:ring-2 max-lg:h-11"
+        input-class="h-10 rounded-full border-transparent bg-[var(--chat-hover)] shadow-none focus-visible:ring-2 max-lg:h-11"
         @keydown.esc="searchTerm = ''"
       />
     </div>
@@ -66,7 +66,7 @@
       <router-link
         v-if="canSearchEverywhere"
         :to="searchRoute"
-        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-accent/50"
+        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-4 text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
       >
         <span
           class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
@@ -114,7 +114,6 @@
           :currentConversation="conversationStore.current"
           :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
           :selectable="!isSearching"
-          class="transition-colors duration-200"
         />
       </div>
 
@@ -201,7 +200,7 @@ import ConversationListItemSkeleton from '@/features/conversation/list/Conversat
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
 
 const HEADER_BUTTON_CLASS =
-  'h-10 w-10 shrink-0 rounded-full text-muted-foreground [&_svg]:size-5 max-lg:h-11 max-lg:w-11'
+  'h-10 w-10 shrink-0 rounded-full text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground [&_svg]:size-5 max-lg:h-11 max-lg:w-11'
 // The full search page needs at least this many characters.
 const MIN_FULL_SEARCH_LENGTH = 3
 

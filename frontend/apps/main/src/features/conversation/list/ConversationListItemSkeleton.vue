@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-3 rounded-lg px-3 py-2.5" aria-hidden="true">
+  <div class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-4" aria-hidden="true">
     <div class="skel-bar size-12 shrink-0 rounded-full" />
 
     <div class="min-w-0 flex-1 space-y-2">

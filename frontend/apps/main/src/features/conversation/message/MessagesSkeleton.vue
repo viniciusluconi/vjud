@@ -1,43 +1,25 @@
 <template>
-  <div class="py-2 space-y-5">
-    <div v-for="(row, idx) in rows" :key="idx">
-      <div
-        v-if="row.showName"
-        class="mb-1 flex items-center gap-2"
-        :class="row.outgoing ? 'justify-end pr-10' : 'pl-10'"
-      >
-        <div class="skel-bar h-3 w-24 rounded-sm" />
-        <div class="skel-bar h-3 w-12 rounded-sm" />
-      </div>
-
-      <div class="flex flex-row gap-2 w-full" :class="{ 'justify-end': row.outgoing }">
-        <template v-if="!row.outgoing">
-          <div v-if="row.showAvatar" class="skel-bar w-8 h-8 rounded-full flex-shrink-0" />
-          <div v-else class="w-8 flex-shrink-0" />
-        </template>
-
-        <div class="w-4/5" :class="{ 'flex justify-end': row.outgoing }">
+  <div class="py-2">
+    <div
+      v-for="(row, idx) in rows"
+      :key="idx"
+      class="flex w-full"
+      :class="[row.outgoing ? 'justify-end' : 'justify-start', idx === 0 ? '' : row.first ? 'mt-3' : 'mt-0.5']"
+    >
+      <div class="w-[85%] lg:w-[65%]" :class="{ 'flex justify-end': row.outgoing }">
+        <div
+          class="flex flex-col gap-2 rounded-[7.5px] px-2.5 py-2"
+          :class="row.outgoing ? 'chat-bubble-out' : 'chat-bubble-in'"
+          :style="{ width: row.width }"
+        >
           <div
-            class="skel-bubble flex flex-col gap-2 px-4 pt-3 pb-3 rounded-md border border-border shadow-sm"
-            :style="{ width: row.width }"
-          >
-            <div
-              v-for="(lineW, n) in row.lines"
-              :key="n"
-              class="skel-bar h-3 rounded-sm"
-              :style="{ width: lineW }"
-            />
-          </div>
+            v-for="(lineW, n) in row.lines"
+            :key="n"
+            class="skel-bar h-3 rounded-sm"
+            :style="{ width: lineW }"
+          />
+          <div class="skel-bar h-2 w-8 self-end rounded-sm" />
         </div>
-
-        <template v-if="row.outgoing">
-          <div v-if="row.showAvatar" class="skel-bar w-8 h-8 rounded-full flex-shrink-0" />
-          <div v-else class="w-8 flex-shrink-0" />
-        </template>
-      </div>
-
-      <div v-if="row.showTime" class="mt-1" :class="row.outgoing ? 'pr-10' : 'pl-10'">
-        <div class="skel-bar h-2.5 w-16 rounded-sm" :class="{ 'ml-auto': row.outgoing }" />
       </div>
     </div>
   </div>
@@ -50,15 +32,16 @@ const props = defineProps({
   count: { type: Number, default: 8 },
 })
 
+// Runs of bubbles from each side; `first` starts a run.
 const pattern = [
-  { outgoing: false, showAvatar: true, showName: true, width: '58%', lines: ['100%', '78%'], showTime: true },
-  { outgoing: false, showAvatar: false, showName: false, width: '42%', lines: ['100%'], showTime: false },
-  { outgoing: true, showAvatar: true, showName: true, width: '66%', lines: ['100%', '92%', '60%'], showTime: true },
-  { outgoing: false, showAvatar: true, showName: true, width: '72%', lines: ['100%', '85%'], showTime: true },
-  { outgoing: true, showAvatar: true, showName: true, width: '50%', lines: ['100%'], showTime: true },
-  { outgoing: true, showAvatar: false, showName: false, width: '38%', lines: ['100%'], showTime: false },
-  { outgoing: false, showAvatar: true, showName: true, width: '60%', lines: ['100%', '70%'], showTime: true },
-  { outgoing: true, showAvatar: true, showName: true, width: '54%', lines: ['100%', '88%'], showTime: true },
+  { outgoing: false, first: true, width: '58%', lines: ['100%', '78%'] },
+  { outgoing: false, first: false, width: '42%', lines: ['100%'] },
+  { outgoing: true, first: true, width: '66%', lines: ['100%', '92%', '60%'] },
+  { outgoing: false, first: true, width: '72%', lines: ['100%', '85%'] },
+  { outgoing: true, first: true, width: '50%', lines: ['100%'] },
+  { outgoing: true, first: false, width: '38%', lines: ['100%'] },
+  { outgoing: false, first: true, width: '60%', lines: ['100%', '70%'] },
+  { outgoing: true, first: true, width: '54%', lines: ['100%', '88%'] }
 ]
 
 const rows = computed(() => {
@@ -74,9 +57,6 @@ const rows = computed(() => {
 .skel-bar {
   background-color: hsl(var(--muted));
   animation: skel-pulse 2.4s ease-in-out infinite;
-}
-.skel-bubble {
-  background-color: hsl(var(--muted) / 0.35);
 }
 @keyframes skel-pulse {
   0%, 100% { opacity: 1; }

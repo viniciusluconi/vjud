@@ -16,7 +16,7 @@
       <ResizablePanel
         :order="1"
         :min-size="55"
-        class="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
+        class="min-w-0 overflow-hidden bg-card"
       >
         <Conversation :details-open="useDetailsDrawer ? sheetSidebarOpen : sidebarOpen" />
       </ResizablePanel>
@@ -25,7 +25,7 @@
       <ResizableHandle
         v-if="!useDetailsDrawer"
         v-show="sidebarOpen"
-        class="w-1 bg-transparent after:w-1 can-hover:hover:after:bg-border"
+        class="w-px bg-border after:w-1.5 can-hover:hover:after:bg-border"
         :aria-label="$t('copilot.details')"
         @dragging="resizingSidebar = $event"
         @keydown.capture="onSidebarResizeKey"
@@ -43,7 +43,7 @@
         :min-size="240"
         :collapsible="true"
         :collapsed-size="0"
-        class="min-w-0 overflow-hidden rounded-xl border border-border bg-background data-[state=collapsed]:border-0"
+        class="min-w-0 overflow-hidden bg-background"
         @collapse="onSidebarCollapse"
         @expand="onSidebarExpand"
       >

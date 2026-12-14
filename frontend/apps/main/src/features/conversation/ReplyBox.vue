@@ -145,7 +145,7 @@
       class="flex flex-col relative"
       :class="
         isChatLayout
-          ? 'border-t border-border bg-muted px-2 py-2 md:px-4 md:py-2.5'
+          ? 'px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5'
           : [
               'bg-card text-card-foreground box m-2 px-2 pt-2',
               { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
@@ -200,6 +200,7 @@ import { useDraftManager } from '@main/composables/useDraftManager'
 import api from '@main/api'
 import { useI18n } from 'vue-i18n'
 import { useConversationStore } from '@main/stores/conversation'
+import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useInboxStore } from '@main/stores/inbox'
 import { useNotificationStore } from '@main/stores/notification'
 import {
@@ -227,6 +228,7 @@ import { permissions as perms } from '@main/constants/permissions.js'
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
+const messageActions = useMessageActionsStore()
 const notificationStore = useNotificationStore()
 const inboxStore = useInboxStore()
 const emitter = useEmitter()
@@ -616,6 +618,9 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
         ? buildWhatsAppReplyParts(savedContent, mediaFiles.value)
         : [{ content: savedContent, attachments: mediaFiles.value }]
 
+    // The quoted message goes with the first part, the one WhatsApp shows the quote on.
+    const replyTo = messageActions.getReplyTo(convUUID)
+
     tempUUIDs = parts.map((part, i) =>
       conversationStore.addPendingMessage(
         convUUID,
@@ -624,12 +629,13 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
         author,
         part.attachments,
         i === 0 ? textContent.value : '',
-        meta
+        i === 0 && replyTo ? { ...meta, reply_to: replyTo } : meta
       )
     )
 
     // Clear editor immediately.
     htmlContent.value = ''
+    if (replyTo) messageActions.cancelReply(convUUID)
 
     isSending.value = true
     for (const [i, part] of parts.entries()) {
@@ -644,7 +650,8 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
           bcc: parsedBCC,
           to: parsedTo,
           echo_id: isPrivate ? '' : tempUUIDs[i],
-          send_from: isPrivate ? '' : sendFrom.value
+          send_from: isPrivate ? '' : sendFrom.value,
+          reply_to: i === 0 && replyTo ? replyTo.uuid : undefined
         })
 
         if (isPrivate && response?.data?.data) {
@@ -660,6 +667,7 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
           if (sentIDs.size) setMediaFiles(mediaFiles.value.filter((f) => !sentIDs.has(f.id)))
           if (i === 0) htmlContent.value = savedContent
         }
+        if (i === 0) messageActions.restoreReply(convUUID, replyTo)
         emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
           variant: 'destructive',
           description: handleHTTPError(error).message

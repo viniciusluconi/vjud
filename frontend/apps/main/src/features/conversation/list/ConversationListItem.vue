@@ -1,160 +1,170 @@
 <template>
   <ContextMenu>
     <ContextMenuTrigger asChild>
+      <!-- A WhatsApp Web row: 72px, rounded, grey under the pointer, a chevron for its menu. -->
       <router-link
         :to="conversationRoute"
         :aria-current="isCurrent ? 'page' : undefined"
-        class="group relative block cursor-pointer rounded-lg px-3 py-2.5 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        :class="{
-          'bg-accent': isCurrent,
-          'bg-primary/5 can-hover:hover:bg-primary/10': isItemSelected && !isCurrent,
-          'can-hover:hover:bg-accent/50': !isCurrent && !isItemSelected
-        }"
+        class="group relative flex h-[72px] cursor-pointer items-center gap-[15px] rounded-lg pl-[13px] pr-4 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        :class="rowClass"
       >
-        <div class="flex items-center gap-3">
-          <div class="relative flex-shrink-0 w-12 h-12">
-            <div
-              class="transition-opacity"
-              :class="avatarOpacityClass"
-              :aria-hidden="showCheckbox"
+        <div class="relative size-12 flex-shrink-0">
+          <Avatar
+            class="size-12 rounded-full"
+            :class="{ 'opacity-0': showCheckbox }"
+            :aria-hidden="showCheckbox"
+          >
+            <AvatarImage :src="conversation.contact.avatar_url || ''" class="object-cover" />
+            <AvatarFallback>
+              {{ conversation.contact.first_name.substring(0, 2).toUpperCase() }}
+            </AvatarFallback>
+          </Avatar>
+          <!-- Checkboxes show once a conversation is selected, from the row's menu. -->
+          <div
+            v-if="showCheckbox"
+            class="absolute inset-0 flex items-center justify-center"
+            @click.prevent.stop="handleCheckboxClick"
+          >
+            <Checkbox
+              :checked="isItemSelected"
+              :aria-label="t('conversation.bulkActions.selectConversation')"
+              class="size-5"
+            />
+          </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3
+              class="min-w-0 truncate text-base font-normal leading-[22px] text-foreground"
+              :title="contactFullName"
             >
-              <Avatar class="w-12 h-12 rounded-full">
-                <AvatarImage
-                  :src="conversation.contact.avatar_url || ''"
-                  class="object-cover"
-                />
-                <AvatarFallback>
-                  {{ conversation.contact.first_name.substring(0, 2).toUpperCase() }}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-            <div
-              v-if="canSelect"
-              class="absolute inset-0 items-center justify-center"
-              :class="showCheckbox ? 'flex' : 'hidden can-hover:group-hover:flex'"
-              @click.prevent.stop="handleCheckboxClick"
+              {{ contactFullName }}
+            </h3>
+            <span
+              v-if="conversation.last_message_at"
+              class="shrink-0 whitespace-nowrap text-xs tabular-nums"
+              :class="isUnread ? 'font-medium text-success' : 'text-muted-foreground'"
+              :title="formatFullTimestamp(conversation.last_message_at)"
             >
-              <Checkbox
-                :checked="isItemSelected"
-                :aria-label="t('conversation.bulkActions.selectConversation')"
-                class="w-5 h-5"
-              />
-            </div>
+              {{ lastMessageTime }}
+            </span>
           </div>
 
-          <!-- Content container -->
-          <div class="flex-1 min-w-0 space-y-0.5">
-            <!-- Name + Subject group -->
-            <div class="space-y-0.5">
-              <!-- Contact name + channel + time -->
-              <div class="flex items-baseline justify-between gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <h3
-                      class="ui-subheading truncate min-w-0"
-                      :class="isUnread ? 'font-semibold' : 'font-medium'"
-                    >
-                      {{ contactFullName }}
-                    </h3>
-                  </TooltipTrigger>
-                  <TooltipContent>{{ contactFullName }}</TooltipContent>
-                </Tooltip>
-                <Tooltip v-if="conversation.last_message_at">
-                  <TooltipTrigger as-child>
-                    <span
-                      class="shrink-0 whitespace-nowrap text-xs tabular-nums"
-                      :class="isUnread ? 'font-medium text-success' : 'text-muted-foreground'"
-                    >
-                      {{ lastMessageTime }}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{{ formatFullTimestamp(conversation.last_message_at) }}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
+          <p
+            v-if="showSubject && conversation.subject"
+            class="truncate text-xs text-muted-foreground"
+          >
+            {{ conversation.subject }}
+          </p>
 
-              <!-- Subject -->
-              <p
-                v-if="showSubject && conversation.subject"
-                class="text-xs text-muted-foreground truncate"
-              >
-                {{ conversation.subject }}
-              </p>
-            </div>
-
-            <!-- Message preview + unread count -->
-            <div class="flex items-center justify-between gap-2">
-              <p
-                class="text-sm flex-1 min-w-0 truncate"
-                :class="isUnread ? 'text-foreground font-medium' : 'text-muted-foreground'"
-              >
-                <template v-if="isTyping">
-                  <span class="italic text-foreground">{{ $t('globals.terms.typing') }}</span>
-                </template>
-                <template v-else-if="hasDraftForConversation && !isCurrent">
-                  <span class="font-medium text-foreground">{{ $t('globals.terms.draft') }}:</span>
-                  {{ draftPreview }}
-                </template>
-                <template v-else>
-                  <Reply
-                    class="size-3 text-success inline-block align-[-2px] mr-0.5"
+          <div class="flex items-center gap-1">
+            <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
+              <template v-if="isTyping">
+                <span class="text-success">{{ $t('globals.terms.typing') }}</span>
+              </template>
+              <template v-else-if="hasDraftForConversation && !isCurrent">
+                <span class="text-success">{{ $t('globals.terms.draft') }}:</span>
+                {{ draftPreview }}
+              </template>
+              <template v-else>
+                <Reply
+                  v-if="conversation.last_message_sender === 'agent'"
+                  class="mr-0.5 inline-block size-3.5 align-[-2px]"
+                  :stroke-width="2"
+                  aria-hidden="true"
+                />{{ trimmedLastMessage }}
+              </template>
+            </p>
+            <Tooltip v-if="conversation.assigned_user_id || conversation.assigned_team_id">
+              <TooltipTrigger as-child>
+                <span
+                  class="flex size-5 shrink-0 items-center justify-center text-muted-foreground"
+                  role="img"
+                  :aria-label="ownerLabel"
+                >
+                  <Avatar
+                    v-if="assignedAgent || (!conversation.assigned_user_id && assignedTeam)"
+                    :shape="assignedAgent ? 'circle' : 'square'"
+                    class="size-5 text-[9px]"
+                  >
+                    <AvatarImage
+                      v-if="assignedAgent"
+                      :src="assignedAgent.avatar_url || ''"
+                      class="object-cover"
+                    />
+                    <AvatarFallback>{{ ownerInitials }}</AvatarFallback>
+                  </Avatar>
+                  <component
+                    :is="ownerIcon"
+                    v-else
+                    class="size-3"
                     :size="12"
                     :stroke-width="2"
-                    v-if="conversation.last_message_sender === 'agent'"
-                  />{{ trimmedLastMessage }}
-                </template>
-              </p>
-              <div
-                v-if="conversation.assigned_user_id || conversation.assigned_team_id || isUnread"
-                :class="INDICATOR_GROUP_CLASS"
-              >
-                <Tooltip v-if="conversation.assigned_user_id || conversation.assigned_team_id">
-                  <TooltipTrigger as-child>
-                    <span class="flex size-5 shrink-0 items-center justify-center text-muted-foreground" role="img" :aria-label="ownerLabel">
-                      <Avatar v-if="assignedAgent || (!conversation.assigned_user_id && assignedTeam)" :shape="assignedAgent ? 'circle' : 'square'" class="size-5 text-[9px]">
-                        <AvatarImage v-if="assignedAgent" :src="assignedAgent.avatar_url || ''" class="object-cover" />
-                        <AvatarFallback>{{ ownerInitials }}</AvatarFallback>
-                      </Avatar>
-                      <component :is="ownerIcon" v-else class="size-3" :size="12" :stroke-width="2" aria-hidden="true" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{{ ownerLabel }}</TooltipContent>
-                </Tooltip>
-                <div
-                  v-if="isUnread"
-                  class="flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-white"
-                >
-                  {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
-                </div>
-              </div>
+                    aria-hidden="true"
+                  />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{{ ownerLabel }}</TooltipContent>
+            </Tooltip>
+            <span
+              v-if="isUnread"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-white"
+            >
+              {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
+            </span>
+            <!-- As in WhatsApp, the chevron slides in under the pointer and opens the row's menu. -->
+            <div
+              v-if="hasRowMenu"
+              class="flex shrink-0 justify-end overflow-hidden transition-[width] duration-150"
+              :class="menuOpen ? 'w-6' : 'w-0 can-hover:group-hover:w-6 group-focus-within:w-6'"
+              @click.prevent.stop
+            >
+              <DropdownMenu v-model:open="menuOpen">
+                <DropdownMenuTrigger as-child>
+                  <button
+                    type="button"
+                    class="flex size-6 shrink-0 items-center justify-end text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-label="t('globals.messages.moreActions')"
+                  >
+                    <ChevronDown class="-mr-[5px] size-5" :stroke-width="1.75" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" class="min-w-56">
+                  <DropdownMenuItem v-if="canSelect && !showCheckbox" @click="handleSelect">
+                    <SquareCheck aria-hidden="true" />
+                    {{ t('conversation.bulkActions.selectConversation') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem v-if="!isUnread" @click="handleMarkAsUnread">
+                    <MessageSquareDot aria-hidden="true" />
+                    {{ t('globals.messages.markAsUnread') }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-
           </div>
         </div>
       </router-link>
     </ContextMenuTrigger>
-    <ContextMenuContent>
-      <!-- Long press is the only way to reach the first checkbox on touch. -->
+    <ContextMenuContent v-if="hasRowMenu" class="min-w-56">
+      <!-- Long press is the only way to reach the menu on touch. -->
       <ContextMenuItem v-if="canSelect && !showCheckbox" @click="handleSelect">
-        <SquareCheck class="w-4 h-4 mr-2" />
-        {{ $t('conversation.bulkActions.selectConversation') }}
+        <SquareCheck aria-hidden="true" />
+        {{ t('conversation.bulkActions.selectConversation') }}
       </ContextMenuItem>
-      <ContextMenuItem @click="handleMarkAsUnread">
-        <MailOpen class="w-4 h-4 mr-2" />
-        {{ $t('globals.messages.markAsUnread') }}
+      <ContextMenuItem v-if="!isUnread" @click="handleMarkAsUnread">
+        <MessageSquareDot aria-hidden="true" />
+        {{ t('globals.messages.markAsUnread') }}
       </ContextMenuItem>
     </ContextMenuContent>
   </ContextMenu>
 </template>
 
 <script setup>
-const INDICATOR_GROUP_CLASS = 'flex shrink-0 items-center gap-1'
-
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import { Mail, Reply, MailOpen, SquareCheck, UserRoundCheck, Users } from 'lucide-vue-next'
+import { ChevronDown, Mail, MessageSquareDot, Reply, SquareCheck, UserRoundCheck, Users } from 'lucide-vue-next'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
@@ -163,6 +173,12 @@ import {
   ContextMenuItem,
   ContextMenuTrigger
 } from '@shared-ui/components/ui/context-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@shared-ui/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useConversationStore } from '@main/stores/conversation'
@@ -323,10 +339,16 @@ const showCheckbox = computed(() => {
   return isItemSelected.value || conversationStore.selectedCount > 0
 })
 
-const avatarOpacityClass = computed(() => {
-  if (showCheckbox.value) return 'opacity-0'
-  if (canSelect.value) return 'opacity-100 can-hover:group-hover:opacity-0'
-  return 'opacity-100'
+const menuOpen = ref(false)
+
+// Marking a conversation unread only means something once it has been read.
+const hasRowMenu = computed(() => (canSelect.value && !showCheckbox.value) || !isUnread.value)
+
+const rowClass = computed(() => {
+  if (isCurrent.value) return 'bg-[var(--chat-selected)]'
+  if (isItemSelected.value) return 'bg-primary/5 can-hover:hover:bg-primary/10'
+  if (menuOpen.value) return 'bg-[var(--chat-hover)]'
+  return 'can-hover:hover:bg-[var(--chat-hover)]'
 })
 
 const handleCheckboxClick = (event) => {

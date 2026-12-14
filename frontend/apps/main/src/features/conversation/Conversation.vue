@@ -62,12 +62,12 @@
               <MoreHorizontal class="w-4 h-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" class="min-w-56">
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 {{ t('conversation.downloadTranscript') }}
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
+              <DropdownMenuSubContent class="min-w-56">
                 <DropdownMenuItem @click="downloadTranscript('txt')">
                   {{ t('globals.terms.plainText') }}
                 </DropdownMenuItem>
@@ -94,11 +94,14 @@
       <WhatsAppComposer v-if="isWhatsAppChannel && canCompose" />
       <ReplyBox v-else-if="canCompose" />
     </div>
+
+    <ForwardMessageDialog />
   </div>
 </template>
 
 <script setup>
-const MOBILE_ICON_BUTTON_CLASS = 'w-11 h-11 lg:w-8 lg:h-8 p-0'
+const MOBILE_ICON_BUTTON_CLASS =
+  'size-11 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-5'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
@@ -121,6 +124,7 @@ import countries from '@shared-ui/constants/countries.js'
 import MessageList from '@/features/conversation/message/MessageList.vue'
 import ReplyBox from './ReplyBox.vue'
 import WhatsAppComposer from './WhatsAppComposer.vue'
+import ForwardMessageDialog from './ForwardMessageDialog.vue'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents.js'
 import { useEmitter } from '@main/composables/useEmitter'

@@ -30,10 +30,15 @@
       :accept="attachmentAccept"
       @change="handleFileUpload"
     />
+    <!-- Replying, the pill opens into a rounded box with the quoted message above the input, as in WhatsApp. -->
     <div
-      class="relative flex min-h-11 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-card px-1.5 py-1 shadow-sm max-md:min-h-12"
-      :class="pillClass"
+      class="relative flex min-h-[52px] min-w-0 flex-1 flex-col bg-card p-1.5 shadow-[0_0_3px_rgba(0,0,0,0.06),0_2px_6px_rgba(0,0,0,0.05)]"
+      :class="[$slots.header ? 'rounded-[20px]' : 'rounded-[26px]', pillClass]"
     >
+      <div v-if="$slots.header" class="pb-1">
+        <slot name="header" />
+      </div>
+      <div class="flex min-w-0 items-end">
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger as-child>
@@ -45,49 +50,44 @@
                 :class="[CHAT_ICON_BUTTON_CLASS, '[&[data-state=open]>svg]:rotate-45']"
                 :aria-label="$t('globals.terms.more')"
               >
-                <Plus class="!size-5 transition-transform" />
+                <Plus class="!size-6 transition-transform" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
           <TooltipContent>{{ $t('globals.terms.more') }}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent side="top" align="start" :side-offset="10" class="min-w-56">
-          <DropdownMenuItem class="gap-2" @click="triggerFileUpload">
-            <Paperclip class="size-4 text-muted-foreground" />
+          <DropdownMenuItem @click="triggerFileUpload">
+            <Paperclip />
             {{ $t('globals.messages.attachFile') }}
           </DropdownMenuItem>
-          <DropdownMenuItem v-if="showWhatsAppTemplate" class="gap-2" @click="openTemplatePicker">
-            <WhatsAppIcon class="size-4 text-muted-foreground" />
+          <DropdownMenuItem v-if="showWhatsAppTemplate" @click="openTemplatePicker">
+            <WhatsAppIcon />
             {{ $t('globals.messages.sendTemplate') }}
           </DropdownMenuItem>
-          <DropdownMenuItem class="gap-2" @click="openMacroPicker">
-            <Zap class="size-4 text-muted-foreground" />
+          <DropdownMenuItem @click="openMacroPicker">
+            <Zap />
             {{ $t('actions.applyMacro') }}
           </DropdownMenuItem>
           <DropdownMenuItem
             v-if="showGenerateReply"
-            class="gap-2"
             :disabled="isGenerating"
             @click="emit('generateReply')"
           >
-            <Sparkles class="size-4 text-muted-foreground" />
+            <Sparkles />
             {{ $t('replyBox.generateReply') }}
           </DropdownMenuItem>
           <DropdownMenuSeparator v-if="canToggleMessageType || showSendButton" />
           <DropdownMenuItem
             v-if="canToggleMessageType"
-            class="gap-2"
             :disabled="isGenerating"
             @click="emit('toggleMessageType')"
           >
-            <component
-              :is="isPrivateNote ? MessageSquare : StickyNote"
-              class="size-4 text-muted-foreground"
-            />
+            <component :is="isPrivateNote ? MessageSquare : StickyNote" />
             {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
           </DropdownMenuItem>
-          <DropdownMenuItem class="gap-2" @click="emit('toggleFullscreen')">
-            <Maximize2 class="size-4 text-muted-foreground" />
+          <DropdownMenuItem @click="emit('toggleFullscreen')">
+            <Maximize2 />
             {{ $t('globals.terms.expand') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -104,7 +104,7 @@
             :aria-pressed="isEmojiPickerVisible"
             @click="toggleEmojiPicker"
           >
-            <Smile class="!size-5" />
+            <Smile class="!size-6" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
@@ -114,20 +114,22 @@
       </div>
       <Loader2
         v-if="isGenerating"
-        class="mb-2.5 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
+        class="mb-3 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
       />
+      <!-- Empty, the send icon rests plain where WhatsApp keeps its microphone; with text it fills a circle. -->
       <Button
         v-if="showSendButton"
         type="button"
         size="icon"
-        class="size-9 shrink-0 rounded-full shadow-none transition-opacity max-md:size-10 disabled:opacity-40"
+        class="size-10 shrink-0 rounded-full shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
         :aria-label="$t('globals.messages.send')"
         :disabled="!enableSend"
         :isLoading="isSending"
         @click="handleSend"
       >
-        <SendHorizontal class="!size-[18px]" />
+        <SendHorizontal class="!size-5" fill="currentColor" :stroke-width="1.5" />
       </Button>
+      </div>
     </div>
   </div>
 
@@ -263,7 +265,7 @@
 const ICON_BUTTON_CLASS =
   'border-border/70 bg-background px-2 py-2 text-muted-foreground shadow-none max-md:min-h-11 max-md:min-w-11'
 const CHAT_ICON_BUTTON_CLASS =
-  'size-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground max-md:size-10'
+  'size-10 shrink-0 rounded-full text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
 
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { onClickOutside } from '@vueuse/core'

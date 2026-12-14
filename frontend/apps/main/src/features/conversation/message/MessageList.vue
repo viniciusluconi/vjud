@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col relative h-full">
     <div ref="threadEl" class="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]" @scroll="handleScroll">
-      <div ref="contentEl" class="min-h-full px-4 pb-10 relative">
+      <div ref="contentEl" class="min-h-full px-4 pb-10 relative lg:px-[4%]">
         <MessagesSkeleton :count="10" v-if="conversationStore.messages.loading" />
 
         <TransitionGroup
@@ -14,19 +14,21 @@
             v-for="row in messageRows"
             :key="row.message.render_key || row.message.uuid"
             :data-message-uuid="row.message.uuid"
+            :data-created-at="row.message.created_at"
+            :data-day-start="row.showDaySeparator || null"
             :class="[row.spacingClass, { 'my-2': row.message.type === 'activity' }]"
           >
             <DaySeparator
               v-if="row.showDaySeparator"
               :date="row.message.created_at"
-              class="mb-4"
+              variant="pill"
+              class="mb-3"
             />
             <div v-if="!row.message.private && row.message.type !== 'activity'">
               <MessageBubble
                 :message="row.message"
                 :direction="row.message.type"
                 :group-with-prev="row.groupWithPrev"
-                :group-with-next="row.groupWithNext"
               />
             </div>
             <div v-else-if="row.message.type === 'outgoing' && row.message.private">
@@ -34,7 +36,6 @@
                 :message="row.message"
                 direction="outgoing"
                 :group-with-prev="row.groupWithPrev"
-                :group-with-next="row.groupWithNext"
               />
             </div>
             <div v-else-if="row.message.type === 'activity'">
@@ -45,11 +46,27 @@
         <div ref="readMarkerEl" class="h-px" />
       </div>
 
-      <!-- Typing indicator -->
-      <div v-if="conversationStore.conversation.isTyping" class="px-4 pb-4">
-        <TypingIndicator />
+      <!-- Typing indicator, in a received bubble -->
+      <div v-if="conversationStore.conversation.isTyping" class="px-4 pb-4 lg:px-[4%]">
+        <TypingIndicator class="chat-bubble-in message-bubble" />
       </div>
     </div>
+
+    <!-- As in WhatsApp, the day of the messages at the top floats over them while scrolling back. -->
+    <Transition
+      enter-active-class="transition-opacity duration-150"
+      enter-from-class="opacity-0"
+      leave-active-class="transition-opacity duration-300"
+      leave-to-class="opacity-0"
+    >
+      <DaySeparator
+        v-if="floatingDateVisible && floatingDate && !olderSpinner"
+        :date="floatingDate"
+        variant="pill"
+        class="pointer-events-none absolute inset-x-0 top-2 z-10"
+        aria-hidden="true"
+      />
+    </Transition>
 
     <div
       v-if="olderSpinner"
@@ -77,8 +94,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, provide } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
 import { useConversationRead } from '@main/composables/useConversationRead'
 import MessageBubble from './MessageBubble.vue'
@@ -103,8 +121,14 @@ const MENTION_SETTLE_FRAMES = 3
 const MENTION_MAX_ANCHOR_FRAMES = 90
 const HIGHLIGHT_MS = 2500
 const OLDER_MESSAGES_SCROLL_DISTANCE = 48
+// The floating date fades this long after the scrolling stops, as in WhatsApp.
+const FLOATING_DATE_IDLE_MS = 1500
+// Where the floating date sits, from the top of the view, and how tall a day chip is.
+const FLOATING_DATE_ZONE_PX = 32
+const DAY_CHIP_PX = 24
 
 const route = useRoute()
+const { t } = useI18n()
 
 const conversationStore = useConversationStore()
 const userStore = useUserStore()
@@ -147,13 +171,61 @@ const assignToSelf = () => {
   conversationStore.updateAssignee('user', { assignee_id: userStore.userID })
 }
 
-const { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll: handleStickyScroll } =
+const { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll: handleStickyScroll, isAutoScrolling } =
   useStickyScroll(threadEl, contentEl, {
     skipAutoScroll: () => loadingOlder.value,
     onArriveBottom: () => { unReadMessages.value = 0 }
   })
 
+const floatingDate = ref('')
+const floatingDateVisible = ref(false)
+let floatingDateTimer = 0
+let floatingDateFrame = 0
+
+const hideFloatingDate = () => {
+  clearTimeout(floatingDateTimer)
+  floatingDateVisible.value = false
+}
+
+// Shows the day of the topmost visible message while the agent scrolls the conversation,
+// unless that day's own chip is in view up there already.
+const updateFloatingDate = () => {
+  if (floatingDateFrame) return
+  floatingDateFrame = requestAnimationFrame(() => {
+    floatingDateFrame = 0
+    const thread = threadEl.value
+    const rows = contentEl.value?.querySelectorAll('[data-created-at]')
+    if (!thread || !rows?.length) return hideFloatingDate()
+
+    // Rows are in order, so find the first one still showing under the floating date.
+    const zoneBottom = thread.scrollTop + FLOATING_DATE_ZONE_PX
+    let lo = 0
+    let hi = rows.length - 1
+    let top = null
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      if (rows[mid].offsetTop + rows[mid].offsetHeight > zoneBottom) {
+        top = rows[mid]
+        hi = mid - 1
+      } else {
+        lo = mid + 1
+      }
+    }
+    if (!top) return hideFloatingDate()
+    if (top.dataset.dayStart !== undefined && top.offsetTop > thread.scrollTop - DAY_CHIP_PX) {
+      return hideFloatingDate()
+    }
+
+    floatingDate.value = top.dataset.createdAt
+    floatingDateVisible.value = true
+    clearTimeout(floatingDateTimer)
+    floatingDateTimer = setTimeout(hideFloatingDate, FLOATING_DATE_IDLE_MS)
+  })
+}
+
 const handleScroll = () => {
+  // Opening the conversation or a new message scrolls it too; only the agent's own scrolling shows the date.
+  if (!isAutoScrolling()) updateFloatingDate()
   handleStickyScroll()
   if (
     openScrollDone &&
@@ -168,6 +240,44 @@ const handleScrollToBottom = () => {
   hasUserScrolled.value = false
   scrollToBottom()
 }
+
+// How many times a click on a quote may load older pages, or wait for a load under way, to find the quoted message.
+const QUOTE_MAX_ATTEMPTS = 40
+const QUOTE_WAIT_MS = 100
+
+const findMessageRow = (uuid) =>
+  threadEl.value?.querySelector(`[data-message-uuid="${CSS.escape(uuid)}"]`) || null
+
+// jumpToMessage scrolls to a quoted message and flashes it, as WhatsApp does when a quote is clicked.
+const jumpToMessage = async (uuid) => {
+  const conversationUUID = conversationStore.current?.uuid
+  let row = findMessageRow(uuid)
+  for (let attempt = 0; !row && attempt < QUOTE_MAX_ATTEMPTS; attempt++) {
+    if (!conversationStore.currentConversationHasMoreMessages) break
+    if (loadingOlder.value || conversationStore.messages.fetching) {
+      await new Promise((resolve) => setTimeout(resolve, QUOTE_WAIT_MS))
+    } else {
+      await loadMore()
+      await nextTick()
+    }
+    if (conversationUUID !== conversationStore.current?.uuid) return
+    row = findMessageRow(uuid)
+  }
+  if (!row) {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { description: t('conversation.reply.notFoundInChat') })
+    return
+  }
+  hasUserScrolled.value = true
+  scrollToOffset(Math.max(0, row.offsetTop - threadEl.value.clientHeight * MENTION_TOP_OFFSET_RATIO))
+  row.classList.remove('highlight-quoted')
+  // Restart the flash when the same message is opened twice.
+  void row.offsetWidth
+  row.classList.add('highlight-quoted')
+  setTimeout(() => row.classList.remove('highlight-quoted'), HIGHLIGHT_MS)
+}
+provide('jumpToMessage', jumpToMessage)
+// The quote above the composer opens its message the same way.
+const scrollToMessageHandler = ({ uuid } = {}) => uuid && jumpToMessage(uuid)
 
 const applyOpenScroll = () => {
   const thread = threadEl.value
@@ -220,10 +330,14 @@ const newMessageHandler = (data) => {
 
 onMounted(() => {
   emitter.on(EMITTER_EVENTS.NEW_MESSAGE, newMessageHandler)
+  emitter.on(EMITTER_EVENTS.SCROLL_TO_MESSAGE, scrollToMessageHandler)
 })
 
 onUnmounted(() => {
   emitter.off(EMITTER_EVENTS.NEW_MESSAGE, newMessageHandler)
+  emitter.off(EMITTER_EVENTS.SCROLL_TO_MESSAGE, scrollToMessageHandler)
+  clearTimeout(floatingDateTimer)
+  cancelAnimationFrame(floatingDateFrame)
 })
 
 watch(
@@ -235,6 +349,7 @@ watch(
     openScrollDone = false
     readReady.value = false
     showAssignNudge.value = false
+    hideFloatingDate()
   }
 )
 
@@ -264,8 +379,8 @@ watch(
   }
 )
 
-const GROUP_WINDOW_MS = 60_000
-
+// Consecutive messages from one sender on one day form a run, as in WhatsApp: only the
+// first bubble of a run has a tail and names its author.
 const canGroup = (a, b) => {
   if (!a || !b) return false
   if (a.type === 'activity' || b.type === 'activity') return false
@@ -277,14 +392,13 @@ const canGroup = (a, b) => {
   const bSenderId = b.author?.id ?? b.sender_id
   if (!aSenderId || aSenderId !== bSenderId) return false
 
-  const aBucket = Math.floor(new Date(a.created_at).getTime() / GROUP_WINDOW_MS)
-  const bBucket = Math.floor(new Date(b.created_at).getTime() / GROUP_WINDOW_MS)
-  return aBucket === bBucket
+  return isSameDay(new Date(a.created_at), new Date(b.created_at))
 }
 
+// WhatsApp spacing: bubbles of one run nearly touch, a new run starts a little further down.
 const getSpacingClass = (index, groupWithPrev) => {
   if (index === 0) return 'pt-4'
-  return groupWithPrev ? 'mt-1' : 'mt-4'
+  return groupWithPrev ? 'mt-0.5' : 'mt-3'
 }
 
 const loadMore = async () => {
@@ -341,11 +455,9 @@ const messageRows = computed(() => {
   const messages = conversationStore.conversationMessages
   return messages.map((message, index) => {
     const groupWithPrev = canGroup(messages[index - 1], message)
-    const groupWithNext = canGroup(message, messages[index + 1])
     return {
       message,
       groupWithPrev,
-      groupWithNext,
       spacingClass: getSpacingClass(index, groupWithPrev),
       showDaySeparator:
         index === 0 ||
@@ -373,6 +485,20 @@ const messageRows = computed(() => {
 
 :global(.dark .highlight-mention::after) {
   background-color: rgb(250 204 21 / 0.2);
+}
+
+/* A quoted message flashes in the palette's selection colour when its quote is clicked. */
+.highlight-quoted {
+  position: relative;
+}
+
+.highlight-quoted::after {
+  content: '';
+  position: absolute;
+  inset: -2px -16px;
+  background-color: hsl(var(--primary) / 0.14);
+  pointer-events: none;
+  animation: highlightFade 2.5s ease-out forwards;
 }
 
 @keyframes highlightFade {

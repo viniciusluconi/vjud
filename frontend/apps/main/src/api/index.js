@@ -344,6 +344,14 @@ const retryMessage = (cuuid, uuid) =>
   http.put(`/api/v1/conversations/${cuuid}/messages/${uuid}/retry`)
 const deleteMessage = (cuuid, uuid) =>
   http.delete(`/api/v1/conversations/${cuuid}/messages/${uuid}`)
+// An empty emoji takes the reaction back.
+const reactToMessage = (cuuid, uuid, emoji) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/reaction`, { emoji })
+const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
+    conversation_uuids: conversationUUIDs
+  })
+const getForwardTargets = (params) => http.get('/api/v1/conversations/forward-targets', { params })
 const getConversationMessages = (uuid, params) =>
   http.get(`/api/v1/conversations/${uuid}/messages`, { params, abortOnRoute: true })
 const sendMessage = (uuid, data) =>
@@ -760,6 +768,9 @@ export default {
   createConversation,
   sendMessage,
   retryMessage,
+  reactToMessage,
+  forwardMessage,
+  getForwardTargets,
   deleteMessage,
   createUser,
   createInbox,

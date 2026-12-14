@@ -81,7 +81,7 @@ const showGettingStarted = computed(() => !hasInboxes.value || !hasAgents.value)
 
 <style scoped>
 .placeholder-container {
-  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-xl border border-border bg-card;
+  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center bg-card;
 }
 
 .getting-started-wrapper {

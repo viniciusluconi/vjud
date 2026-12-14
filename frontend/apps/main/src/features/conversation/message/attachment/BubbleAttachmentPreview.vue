@@ -1,41 +1,72 @@
 <template>
-  <div class="flex flex-row flex-wrap gap-2 break-all">
-    <BubbleAttachmentItem
-      v-for="attachment in attachments"
+  <div class="flex flex-col gap-1">
+    <MediaGrid
+      v-if="groups.media.length > 0"
+      :items="groups.media"
+      :sticker="sticker"
+      :shade="shadeMedia"
+      @open="openMedia"
+      @resize="emit('resize')"
+    />
+    <AudioAttachment
+      v-for="attachment in groups.audio"
       :key="attachment.uuid"
       :attachment="attachment"
-      @preview="openLightbox"
+      :outgoing="outgoing"
+      :avatar-url="avatarUrl"
+      :avatar-initials="avatarInitials"
     />
-  </div>
+    <DocumentAttachment
+      v-for="attachment in groups.documents"
+      :key="attachment.uuid"
+      :attachment="attachment"
+    />
 
-  <ImageLightbox
-    v-model="lightboxOpen"
-    :images="imageAttachments"
-    :start-index="lightboxIndex"
-  />
+    <ImageLightbox v-model="pictureViewerOpen" :images="pictures" :start-index="pictureIndex" />
+    <VideoLightbox v-model="videoViewerOpen" :url="videoUrl" />
+  </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import BubbleAttachmentItem from '@/features/conversation/message/attachment/BubbleAttachmentItem.vue'
+import { computed, ref } from 'vue'
 import ImageLightbox from '@/components/ImageLightbox.vue'
+import AudioAttachment from './AudioAttachment.vue'
+import DocumentAttachment from './DocumentAttachment.vue'
+import MediaGrid from './MediaGrid.vue'
+import VideoLightbox from './VideoLightbox.vue'
+import { groupAttachments, isPicture } from './attachmentKinds'
 
 const props = defineProps({
-  attachments: { type: Array, required: true }
+  attachments: { type: Array, required: true },
+  outgoing: { type: Boolean, default: false },
+  // A sticker is drawn without a bubble.
+  sticker: { type: Boolean, default: false },
+  // The bubble draws its time over the media, so the media darkens its bottom.
+  shadeMedia: { type: Boolean, default: false },
+  // Whose photo a voice message shows.
+  avatarUrl: { type: String, default: '' },
+  avatarInitials: { type: String, default: '' }
 })
+const emit = defineEmits(['resize'])
 
-const isImage = (attachment) => (attachment.content_type || '').startsWith('image/')
+const groups = computed(() => groupAttachments(props.attachments))
+const pictures = computed(() => groups.value.media.filter(isPicture))
 
-const imageAttachments = computed(() =>
-  (props.attachments || []).filter(isImage)
-)
+const pictureViewerOpen = ref(false)
+const pictureIndex = ref(0)
+const videoViewerOpen = ref(false)
+const videoUrl = ref('')
 
-const lightboxOpen = ref(false)
-const lightboxIndex = ref(0)
-
-const openLightbox = (attachment) => {
-  const idx = imageAttachments.value.findIndex((a) => a.uuid === attachment.uuid)
-  lightboxIndex.value = idx >= 0 ? idx : 0
-  lightboxOpen.value = true
+const openMedia = (attachment) => {
+  if (!isPicture(attachment)) {
+    videoUrl.value = attachment.url
+    videoViewerOpen.value = true
+    return
+  }
+  pictureIndex.value = Math.max(
+    pictures.value.findIndex((picture) => picture.uuid === attachment.uuid),
+    0
+  )
+  pictureViewerOpen.value = true
 }
 </script>

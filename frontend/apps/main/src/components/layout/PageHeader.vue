@@ -1,8 +1,8 @@
 <template>
   <div v-if="!isHidden" class="shrink-0">
-    <div class="flex h-14 shrink-0 items-center gap-3 px-3">
+    <div class="flex h-14 shrink-0 items-center gap-2 pl-2 pr-4">
       <SidebarTrigger class="cursor-pointer" />
-      <h1 class="ui-heading min-w-0 truncate">
+      <h1 class="min-w-0 truncate text-xl font-bold text-foreground">
         {{ title }}
       </h1>
     </div>

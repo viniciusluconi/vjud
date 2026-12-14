@@ -1,0 +1,109 @@
+<template>
+  <!-- WhatsApp's quote: a bar in the author's colour, the author, then up to three lines of the message. -->
+  <component
+    :is="interactive ? 'button' : 'div'"
+    :type="interactive ? 'button' : undefined"
+    class="chat-quote flex min-w-0 overflow-hidden rounded-[7.5px] text-left"
+    :class="{ 'cursor-pointer transition-[filter] hover:brightness-[0.97] dark:hover:brightness-110': interactive }"
+    :aria-label="interactive ? ariaLabel : undefined"
+    @click="interactive && emit('open', quote.uuid)"
+  >
+    <span class="w-1 shrink-0" :class="isBusiness ? 'bg-primary' : 'bg-success'" aria-hidden="true" />
+    <!-- WhatsApp's padding around a name line and up to three lines of text (82px). -->
+    <span
+      class="flex min-w-0 flex-1 flex-col justify-center pb-2 pl-2 pr-3 pt-1"
+      :class="{ 'min-h-[52px]': compact }"
+    >
+      <span
+        v-if="name"
+        class="truncate text-[12.8px] font-medium leading-[22px]"
+        :class="isBusiness ? 'text-primary' : 'text-success'"
+      >
+        {{ name }}
+      </span>
+      <span
+        class="flex min-w-0 items-start gap-1 text-[13.2px] leading-5 text-muted-foreground"
+        :class="{ italic: quote.missing }"
+      >
+        <component :is="mediaIcon" v-if="mediaIcon" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span
+          class="min-w-0 break-words [overflow-wrap:anywhere]"
+          :class="compact ? 'line-clamp-2' : 'line-clamp-3'"
+          v-html="body"
+        />
+      </span>
+    </span>
+    <img
+      v-if="thumbnailURL"
+      :src="thumbnailURL"
+      alt=""
+      class="w-[54px] shrink-0 self-stretch object-cover"
+      :class="compact ? 'min-h-[52px]' : 'max-h-[94px]'"
+      loading="lazy"
+    />
+  </component>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Camera, FileText, Mic, Sticker, Video } from 'lucide-vue-next'
+import { useConversationStore } from '@main/stores/conversation'
+import { useUserStore } from '@main/stores/user'
+import { formatWhatsAppText } from './whatsappFormat.js'
+import { businessName, nonInlineAttachments, PARTICIPANT_AGENT } from './messageActions.js'
+import { isPicture, isVideo } from './attachment/attachmentKinds.js'
+
+const props = defineProps({
+  quote: { type: Object, required: true },
+  // Clicking the quote opens the quoted message in the chat.
+  interactive: { type: Boolean, default: true },
+  // Above the composer, two lines as in WhatsApp.
+  compact: { type: Boolean, default: false }
+})
+const emit = defineEmits(['open'])
+
+const { t } = useI18n()
+const conversationStore = useConversationStore()
+const userStore = useUserStore()
+
+const isBusiness = computed(() => props.quote.from === PARTICIPANT_AGENT)
+
+const name = computed(() => {
+  if (isBusiness.value) {
+    return businessName(
+      { userID: userStore.userID, authorID: props.quote.user_id, author: props.quote.author },
+      { you: t('globals.terms.you'), business: t('conversation.reactions.business') }
+    )
+  }
+  if (props.quote.from) return conversationStore.currentContactName?.trim() || props.quote.author || ''
+  return ''
+})
+
+const MEDIA_ICONS = { image: Camera, video: Video, audio: Mic, sticker: Sticker, document: FileText }
+const mediaIcon = computed(() => (props.quote.missing ? null : MEDIA_ICONS[props.quote.media] || null))
+
+const label = computed(() => {
+  if (props.quote.missing) return t('conversation.reply.missing')
+  if (props.quote.text) return props.quote.text
+  if (props.quote.media === 'document') return props.quote.file_name || t('conversation.media.document')
+  return props.quote.media ? t(`conversation.media.${props.quote.media}`) : ''
+})
+
+// The text keeps WhatsApp's *bold* and _italic_, escaped before the marks are applied.
+const body = computed(() => (props.quote.text && !props.quote.missing ? formatWhatsAppText(label.value) : escapeHTML(label.value)))
+
+const escapeHTML = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+// A picture or video shows a small square of itself on the right, while it is in the loaded chat.
+const thumbnailURL = computed(() => {
+  if (!['image', 'video', 'sticker'].includes(props.quote.media) || !props.quote.uuid) return ''
+  const original = conversationStore.conversationMessages?.find((m) => m.uuid === props.quote.uuid)
+  const file = nonInlineAttachments(original).find((a) => isPicture(a) || isVideo(a))
+  if (!file) return ''
+  return isPicture(file) ? file.url : file.thumb_url || ''
+})
+
+const ariaLabel = computed(() => [name.value, label.value].filter(Boolean).join(': '))
+</script>

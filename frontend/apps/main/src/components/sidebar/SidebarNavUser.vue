@@ -1,7 +1,27 @@
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <SidebarMenuButton size="default" class="p-0">
+      <button
+        v-if="variant === 'rail'"
+        type="button"
+        :class="railButtonClass(false)"
+        :aria-label="userStore.getFullName"
+      >
+        <span class="relative flex shrink-0">
+          <Avatar class="size-8">
+            <AvatarImage :src="userStore.avatar" alt="" />
+            <AvatarFallback class="text-xs">
+              {{ userStore.getInitials }}
+            </AvatarFallback>
+          </Avatar>
+          <StatusDot
+            :status="userStore.user.availability_status"
+            size="sm"
+            class="absolute bottom-0 right-0"
+          />
+        </span>
+      </button>
+      <SidebarMenuButton v-else size="default" class="p-0">
         <div class="relative flex shrink-0">
           <Avatar class="h-8 w-8">
             <AvatarImage :src="userStore.avatar" alt="U" />
@@ -29,7 +49,7 @@
       :side-offset="8"
       :align-offset="isMobile ? 0 : 40"
     >
-      <DropdownMenuLabel class="font-normal space-y-2 px-2">
+      <DropdownMenuLabel class="font-normal space-y-2 px-4">
         <!-- User header -->
         <div class="flex items-center gap-2 py-1.5 text-left text-sm">
           <Avatar class="h-8 w-8">
@@ -144,6 +164,7 @@ import {
   Sun
 } from 'lucide-vue-next'
 import { useUserStore } from '@main/stores/user'
+import { railButtonClass } from './railButton'
 import { useIsMobile } from '@shared-ui/composables'
 import { useRouter } from 'vue-router'
 import { useKeyboardShortcutsDialog } from '@main/composables/useKeyboardShortcutsDialog'
@@ -157,6 +178,11 @@ const THEME_OPTIONS = [
   { value: 'light', label: 'globals.terms.light', icon: Sun },
   { value: 'dark', label: 'globals.terms.dark', icon: Moon }
 ]
+
+defineProps({
+  // 'rail' shows only the avatar, as the last button of the desktop rail.
+  variant: { type: String, default: 'drawer' }
+})
 
 const isMobile = useIsMobile()
 const { store: themePreference } = useColorMode()
