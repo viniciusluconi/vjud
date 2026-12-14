@@ -66,8 +66,9 @@ const isMobile = useIsMobile()
 const isSearchRoute = computed(() => route.name === 'search')
 const panelGroupRef = ref(null)
 const { width: panelGroupWidth } = useElementSize(panelGroupRef)
+// Room for the WhatsApp-style header and search box.
 const listMinSize = computed(() =>
-  panelGroupWidth.value > 0 ? Math.min(45, (240 / panelGroupWidth.value) * 100) : 20
+  panelGroupWidth.value > 0 ? Math.min(45, (280 / panelGroupWidth.value) * 100) : 20
 )
 
 // Every detail route is its list route's name plus `-conversation`.

@@ -40,7 +40,6 @@
         @create-view="createView"
         @edit-view="editView"
         @delete-view="deleteView"
-        @create-conversation="openCreateConversation()"
       >
         <div
           class="flex h-full min-h-0 flex-col overflow-hidden rounded-xl"

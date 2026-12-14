@@ -4,11 +4,11 @@
       <router-link
         :to="conversationRoute"
         :aria-current="isCurrent ? 'page' : undefined"
-        class="group relative block cursor-pointer px-3 py-2.5 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        class="group relative block cursor-pointer rounded-lg px-3 py-2.5 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         :class="{
-          'bg-accent before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-r before:bg-primary': isCurrent,
+          'bg-accent': isCurrent,
           'bg-primary/5 can-hover:hover:bg-primary/10': isItemSelected && !isCurrent,
-          'can-hover:hover:bg-accent/40': !isCurrent && !isItemSelected
+          'can-hover:hover:bg-accent/50': !isCurrent && !isItemSelected
         }"
       >
         <div class="flex items-center gap-3">
@@ -29,7 +29,7 @@
               </Avatar>
             </div>
             <div
-              v-if="canBulkAct"
+              v-if="canSelect"
               class="absolute inset-0 items-center justify-center"
               :class="showCheckbox ? 'flex' : 'hidden can-hover:group-hover:flex'"
               @click.prevent.stop="handleCheckboxClick"
@@ -136,7 +136,7 @@
     </ContextMenuTrigger>
     <ContextMenuContent>
       <!-- Long press is the only way to reach the first checkbox on touch. -->
-      <ContextMenuItem v-if="canBulkAct && !showCheckbox" @click="handleSelect">
+      <ContextMenuItem v-if="canSelect && !showCheckbox" @click="handleSelect">
         <SquareCheck class="w-4 h-4 mr-2" />
         {{ $t('conversation.bulkActions.selectConversation') }}
       </ContextMenuItem>
@@ -185,8 +185,12 @@ const { t, locale } = useI18n()
 const props = defineProps({
   conversation: Object,
   currentConversation: Object,
-  contactFullName: String
+  contactFullName: String,
+  // Off while the list is filtered by a search: bulk actions would reach hidden rows too.
+  selectable: { type: Boolean, default: true }
 })
+
+const canSelect = computed(() => canBulkAct.value && props.selectable)
 
 const handleMarkAsUnread = () => {
   conversationStore.markAsUnread(props.conversation.uuid)
@@ -315,13 +319,13 @@ const isItemSelected = computed(() => {
 })
 
 const showCheckbox = computed(() => {
-  if (!canBulkAct.value) return false
+  if (!canSelect.value) return false
   return isItemSelected.value || conversationStore.selectedCount > 0
 })
 
 const avatarOpacityClass = computed(() => {
   if (showCheckbox.value) return 'opacity-0'
-  if (canBulkAct.value) return 'opacity-100 can-hover:group-hover:opacity-0'
+  if (canSelect.value) return 'opacity-100 can-hover:group-hover:opacity-0'
   return 'opacity-100'
 })
 

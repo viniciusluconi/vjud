@@ -13,7 +13,6 @@ import {
 } from '@shared-ui/components/ui/collapsible'
 import BetaBadge from '@main/components/BetaBadge.vue'
 import SidebarSectionHeader from './SidebarSectionHeader.vue'
-import { Button } from '@shared-ui/components/ui/button'
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +27,7 @@ import {
   SidebarProvider
 } from '@shared-ui/components/ui/sidebar'
 import { useAppSettingsStore } from '@main/stores/appSettings'
-import { ChevronRight, Search, Plus, MessagesSquare } from 'lucide-vue-next'
+import { ChevronRight } from 'lucide-vue-next'
 
 import {
   DropdownMenu,
@@ -57,7 +56,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@main/stores/user'
 import { useConversationStore } from '@main/stores/conversation'
 import { navIconMap } from '@main/constants/navIcons'
-import { useInboxNavigation } from '@main/composables/useInboxNavigation'
+import { useIsMobile } from '@shared-ui/composables'
 
 defineProps({
   userTeams: { type: Array, default: () => [] },
@@ -69,7 +68,8 @@ const conversationStore = useConversationStore()
 const settingsStore = useAppSettingsStore()
 const route = useRoute()
 const { t } = useI18n()
-const emit = defineEmits(['createView', 'editView', 'deleteView', 'createConversation'])
+const isMobile = useIsMobile()
+const emit = defineEmits(['createView', 'editView', 'deleteView'])
 
 const isActiveParent = (parentHref) => {
   return route.path.startsWith(parentHref)
@@ -106,8 +106,6 @@ const handleDeleteView = () => {
     viewToDelete.value = null
   }
 }
-
-const { navigateToInbox, navigateToTeamInbox, navigateToViewInbox } = useInboxNavigation()
 
 const filteredAdminNavItems = computed(() => filterNavItems(adminNavItems, userStore.can))
 const filteredReportsNavItems = computed(() => filterNavItems(reportsNavItems, userStore.can))
@@ -313,42 +311,12 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
       </Sidebar>
     </template>
 
-    <!-- Inbox sidebar -->
-    <template v-if="route.path && isInboxRoute(route.path)">
+    <!-- Inbox: the conversation list carries its own header, search and new conversation,
+         as in WhatsApp. Phones still need a drawer for the app navigation and the user menu. -->
+    <template v-if="isMobile && route.path && isInboxRoute(route.path)">
       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarSectionHeader :title="t('globals.terms.inbox')">
-          <template #actions>
-            <Button variant="ghost" size="icon" as-child class="size-8 text-muted-foreground">
-              <router-link :to="{ name: 'search' }" :aria-label="t('globals.terms.search')">
-                <Search size="18" stroke-width="2.5" aria-hidden="true" />
-              </router-link>
-            </Button>
-          </template>
-        </SidebarSectionHeader>
-
         <SidebarContent>
           <MobileDrawerNav />
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton @click="emit('createConversation')">
-                  <Plus />
-                  <span>{{ t('conversation.newConversation') }}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  :isActive="isActiveParent('/inboxes/all')"
-                  @click="navigateToInbox('all')"
-                >
-                  <MessagesSquare />
-                  <span class="flex-1 truncate">
-                    {{ t('globals.terms.conversation', 2) }}
-                  </span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
         </SidebarContent>
         <MobileDrawerFooter />
       </Sidebar>

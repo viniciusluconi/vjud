@@ -1,22 +1,100 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <!-- Header -->
-    <div class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
-      <SidebarTrigger class="cursor-pointer" />
-      <h1 class="ui-heading min-w-0 truncate" :title="title">{{ title }}</h1>
+    <!-- Header, laid out as WhatsApp's chat list: title, then new conversation and menu. -->
+    <div class="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2 max-lg:pl-1">
+      <SidebarTrigger v-if="isMobile" class="cursor-pointer" />
+      <h1 class="min-w-0 flex-1 truncate text-xl font-bold text-foreground" :title="title">
+        {{ title }}
+      </h1>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="HEADER_BUTTON_CLASS"
+            :aria-label="t('conversation.newConversation')"
+            @click="openNewConversation"
+          >
+            <MessageSquarePlus aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('conversation.newConversation') }}</TooltipContent>
+      </Tooltip>
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="HEADER_BUTTON_CLASS"
+            :aria-label="t('globals.messages.moreActions')"
+          >
+            <EllipsisVertical aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="min-w-52">
+          <DropdownMenuItem class="gap-2" @click="router.push(searchRoute)">
+            <Search class="size-4 text-muted-foreground" aria-hidden="true" />
+            {{ t('search.advancedSearch') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="gap-2" @click="shortcutsDialog.show">
+            <Keyboard class="size-4 text-muted-foreground" aria-hidden="true" />
+            {{ t('navigation.keyboardShortcuts') }}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
 
-    <!-- Bulk Action Toolbar (when items selected). The list itself has no filters or sorting. -->
-    <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct" />
+    <!-- Search: filters the conversations already loaded, as you type. -->
+    <div class="shrink-0 px-3 pb-2">
+      <SearchInput
+        v-model="searchTerm"
+        :placeholder="t('conversation.search')"
+        :clear-label="t('globals.messages.clearSearch')"
+        input-class="h-10 rounded-full border-transparent bg-muted shadow-none focus-visible:ring-2 max-lg:h-11"
+        @keydown.esc="searchTerm = ''"
+      />
+    </div>
+
+    <!-- Bulk Action Toolbar (when items selected). Selection is off while searching. -->
+    <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct && !isSearching" />
 
     <!-- Content -->
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+      <!-- The full search also finds conversations that are not loaded in the list. -->
+      <router-link
+        v-if="canSearchEverywhere"
+        :to="searchRoute"
+        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-accent/50"
+      >
+        <span
+          class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
+          aria-hidden="true"
+        >
+          <Search class="size-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-medium">{{ t('conversation.searchEverywhere') }}</span>
+          <span class="block truncate text-muted-foreground">“{{ trimmedSearchTerm }}”</span>
+        </span>
+      </router-link>
+
       <EmptyList
         v-if="showEmpty"
         key="empty"
         class="px-4 py-8"
         :title="t('conversation.noConversationsFound')"
         :icon="Inbox"
+      />
+
+      <EmptyList
+        v-if="showNoMatches"
+        key="no-matches"
+        class="px-4 py-8"
+        :title="t('globals.messages.noResultsFor', { query: trimmedSearchTerm })"
+        message=""
+        :icon="SearchX"
       />
 
       <EmptyList
@@ -28,17 +106,14 @@
         :icon="MessageCircleWarning"
       />
 
-      <div
-        v-if="!hasErrored && !conversationStore.conversations.loading"
-        class="divide-y divide-border"
-        :class="{ 'border-b border-border': hasConversations }"
-      >
+      <div v-if="!hasErrored && !conversationStore.conversations.loading">
         <ConversationListItem
-          v-for="conversation in conversationStore.conversationsList"
+          v-for="conversation in visibleConversations"
           :key="conversation.uuid"
           :conversation="conversation"
           :currentConversation="conversationStore.current"
           :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
+          :selectable="!isSearching"
           class="transition-colors duration-200"
         />
       </div>
@@ -49,7 +124,11 @@
 
       <!-- Load More -->
       <div
-        v-if="!hasErrored && (conversationStore.conversations.hasMore || hasConversations)"
+        v-if="
+          !isSearching &&
+          !hasErrored &&
+          (conversationStore.conversations.hasMore || hasConversations)
+        "
         class="flex justify-center items-center p-5"
       >
         <Button
@@ -85,21 +164,53 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Inbox, MessageCircleWarning, Loader2 } from 'lucide-vue-next'
+import {
+  EllipsisVertical,
+  Inbox,
+  Keyboard,
+  Loader2,
+  MessageCircleWarning,
+  MessageSquarePlus,
+  Search,
+  SearchX
+} from 'lucide-vue-next'
 import { Button } from '@shared-ui/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@shared-ui/components/ui/dropdown-menu'
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
+import SearchInput from '@shared-ui/components/SearchInput.vue'
+import { useIsMobile } from '@shared-ui/composables'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
+import { useEmitter } from '@/composables/useEmitter'
+import { useKeyboardShortcutsDialog } from '@/composables/useKeyboardShortcutsDialog'
+import { EMITTER_EVENTS } from '@/constants/emitterEvents'
 import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
 import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
+import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
+
+const HEADER_BUTTON_CLASS =
+  'h-10 w-10 shrink-0 rounded-full text-muted-foreground [&_svg]:size-5 max-lg:h-11 max-lg:w-11'
+// The full search page needs at least this many characters.
+const MIN_FULL_SEARCH_LENGTH = 3
 
 const conversationStore = useConversationStore()
 const teamStore = useTeamStore()
+const router = useRouter()
+const emitter = useEmitter()
+const isMobile = useIsMobile()
+const shortcutsDialog = useKeyboardShortcutsDialog()
 const { canBulkAct } = useBulkActionPermissions()
 const { t } = useI18n()
 
@@ -111,17 +222,48 @@ watch(
   { immediate: true }
 )
 
-const hasSelection = computed(() => conversationStore.selectedCount > 0)
-
 const title = computed(() => t('globals.terms.conversation', 2))
+
+const searchTerm = ref('')
+const trimmedSearchTerm = computed(() => searchTerm.value.trim())
+const isSearching = computed(() => trimmedSearchTerm.value.length > 0)
+const visibleConversations = computed(() => {
+  const list = conversationStore.conversationsList
+  if (!isSearching.value) return list
+  return list.filter((conversation) => conversationMatchesSearch(conversation, trimmedSearchTerm.value))
+})
+const canSearchEverywhere = computed(
+  () => trimmedSearchTerm.value.length >= MIN_FULL_SEARCH_LENGTH && !hasErrored.value
+)
+const searchRoute = computed(() => ({
+  name: 'search',
+  query: isSearching.value ? { q: trimmedSearchTerm.value } : {}
+}))
+
+// Bulk actions apply to every selected conversation, hidden ones included: start searching with none.
+watch(isSearching, (searching) => {
+  if (searching) conversationStore.clearSelection()
+})
+
+const openNewConversation = () => emitter.emit(EMITTER_EVENTS.OPEN_CREATE_CONVERSATION, {})
+
+const hasSelection = computed(() => conversationStore.selectedCount > 0)
 
 const hasConversations = computed(() => conversationStore.conversationsList.length !== 0)
 const hasErrored = computed(() => !!conversationStore.conversations.errorMessage)
 const showEmpty = computed(
   () =>
+    !isSearching.value &&
     !hasConversations.value &&
     !hasErrored.value &&
     !conversationStore.conversations.loading &&
     conversationStore.conversations.initialized
+)
+const showNoMatches = computed(
+  () =>
+    isSearching.value &&
+    visibleConversations.value.length === 0 &&
+    !hasErrored.value &&
+    !conversationStore.conversations.loading
 )
 </script>
