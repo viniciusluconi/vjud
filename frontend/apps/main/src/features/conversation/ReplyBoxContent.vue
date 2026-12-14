@@ -6,6 +6,26 @@
     data-suggestion-anchor
     @keydown.escape.exact="cancelReplyOnEscape"
   >
+    <!-- Kept mounted while hidden: the editor's move into its caption box needs the box in place. -->
+    <MediaSendPreview
+      v-show="mediaPreviewOpen"
+      :open="mediaPreviewOpen"
+      :items="mediaItems"
+      :captionTarget="captionTargetId"
+      :privateNote="messageType === 'private_note'"
+      :sending="isSending || sendWhenUploaded"
+      :accept="attachAccept"
+      @send="handleSend"
+      @remove="(item) => emit('removeMedia', item)"
+      @discard="discardMedia"
+      @addFiles="handleFilesDropped"
+      @emojiSelect="handleEmojiSelect"
+    >
+      <template v-if="replyQuote" #quote>
+        <ComposerReplyPreview :quote="replyQuote" class="mb-2" @cancel="cancelReply" />
+      </template>
+    </MediaSendPreview>
+
     <div
       v-if="messageType === 'private_note'"
       class="mb-1.5 flex items-center gap-1.5 px-3 text-xs font-medium text-muted-foreground"
@@ -30,14 +50,6 @@
       class="mb-2"
     />
 
-    <ReplyBoxAttachmentPreview
-      v-if="uploadedFiles.length > 0 || uploadingFiles.length > 0"
-      :attachments="uploadedFiles"
-      :uploadingFiles="uploadingFiles"
-      :onDelete="handleOnFileDelete"
-      class="mb-2"
-    />
-
     <ReplyBoxMenuBar
       variant="chat"
       :pillClass="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
@@ -56,18 +68,23 @@
       @toggleMessageType="toggleMessageType"
       @toggleFullscreen="toggleFullscreen"
     >
-      <template v-if="replyQuote" #header>
+      <template v-if="replyQuote && !mediaPreviewOpen" #header>
         <ComposerReplyPreview :quote="replyQuote" @cancel="cancelReply" />
       </template>
-      <Editor
-        ref="editorRef"
-        class="chat-composer-editor"
-        v-model:htmlContent="htmlContent"
-        v-model:textContent="textContent"
-        v-bind="editorProps"
-        :placeholder="t('globals.terms.typeMessage')"
-        v-on="editorListeners"
-      />
+      <!-- With files staged, the same editor becomes the caption on WhatsApp's send screen. -->
+      <Teleport defer :to="`#${captionTargetId}`" :disabled="!mediaPreviewOpen">
+        <Editor
+          ref="editorRef"
+          class="chat-composer-editor"
+          v-model:htmlContent="htmlContent"
+          v-model:textContent="textContent"
+          v-bind="editorProps"
+          :placeholder="
+            mediaPreviewOpen ? t('conversation.media.addCaption') : t('globals.terms.typeMessage')
+          "
+          v-on="editorListeners"
+        />
+      </Teleport>
     </ReplyBoxMenuBar>
   </div>
 
@@ -310,6 +327,8 @@ import ReplyBoxAttachmentPreview from '@/features/conversation/message/attachmen
 import MacroActionsPreview from '@/features/conversation/MacroActionsPreview.vue'
 import ReplyBoxMenuBar from '@/features/conversation/ReplyBoxMenuBar.vue'
 import ComposerReplyPreview from '@/features/conversation/ComposerReplyPreview.vue'
+import MediaSendPreview from '@/features/conversation/MediaSendPreview.vue'
+import { WHATSAPP_MEDIA_ACCEPT } from '@/features/conversation/whatsappMedia'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useI18n } from 'vue-i18n'
 import { validateEmail } from '@shared-ui/utils/string'
@@ -459,6 +478,11 @@ const props = defineProps({
     required: false,
     default: () => []
   },
+  // The staged files as the send screen lists them, uploaded or still uploading.
+  mediaItems: {
+    type: Array,
+    default: () => []
+  },
   isDraftLoading: {
     type: Boolean,
     required: false,
@@ -486,6 +510,8 @@ const emit = defineEmits([
   'inlineImageUpload',
   'fileDelete',
   'filesDropped',
+  'removeMedia',
+  'discardMedia',
   'aiGenerationChange',
   'generateReply'
 ])
@@ -503,6 +529,44 @@ const isCramped = useIsComposerCramped()
 const emitter = useEmitter()
 const { t } = useI18n()
 const recipientId = useId()
+
+// WhatsApp's send screen opens over the conversation while files are staged, and steps aside
+// while the message goes out.
+const mediaPreviewOpen = computed(
+  () => isChatLayout.value && props.mediaItems.length > 0 && !props.isSending
+)
+const captionTargetId = `media-caption-${useId().replace(/[^\w-]/g, '')}`
+const attachAccept = computed(() => (isWhatsAppReply.value ? WHATSAPP_MEDIA_ACCEPT : undefined))
+
+// Sent before its files finish uploading, the message waits for them, as WhatsApp never makes
+// the agent wait to press send.
+const sendWhenUploaded = ref(false)
+watch(
+  () => props.uploadingFiles.length,
+  (count) => {
+    if (count > 0 || !sendWhenUploaded.value) return
+    sendWhenUploaded.value = false
+    // Nothing left to send when every waiting file was taken back or failed.
+    if (props.uploadedFiles.length > 0) handleSend()
+  }
+)
+watch(
+  () => [props.mediaItems.length, conversationStore.current?.uuid],
+  ([count], [, previousUUID] = []) => {
+    if (count === 0 || conversationStore.current?.uuid !== previousUUID) sendWhenUploaded.value = false
+  }
+)
+
+const discardMedia = () => {
+  sendWhenUploaded.value = false
+  emit('discardMedia')
+}
+
+// The caption takes the focus when the send screen opens, the bar gets it back when it closes.
+watch(mediaPreviewOpen, async () => {
+  await nextTick()
+  if (!props.isDraftLoading) editorRef.value?.focus()
+})
 const insertContent = ref(null)
 const editorRef = ref(null)
 const ccInputRef = ref(null)
@@ -611,6 +675,10 @@ const validateBeforeSend = async () => {
  * Send the reply or private note
  */
 const handleSend = async () => {
+  if (isChatLayout.value && props.uploadingFiles.length > 0) {
+    sendWhenUploaded.value = true
+    return
+  }
   if (!(await validateBeforeSend())) return
   emit('send')
 }

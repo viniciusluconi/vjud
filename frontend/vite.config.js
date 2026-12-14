@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
+import fs from 'fs'
 import path from 'path'
 import autoprefixer from 'autoprefixer'
 import tailwind from 'tailwindcss'
@@ -8,6 +9,40 @@ import vue from '@vitejs/plugin-vue'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
+
+// PDF.js fetches these by name, from one folder, when a PDF needs them: the fonts PDFs leave out,
+// the decoders for JPEG 2000 and JBIG2 scans, colour profiles and the CJK character maps.
+// They are copied next to the build's assets, and served from the package while developing.
+// The QuickJS engine only runs scripts in PDF forms, which the app never does.
+const PDFJS_ASSETS_URL = '/assets/pdfjs/'
+const PDFJS_ASSET_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
+const PDFJS_TYPES = { '.wasm': 'application/wasm', '.js': 'text/javascript', '.ttf': 'font/ttf' }
+
+function pdfjsAssets() {
+  const source = path.dirname(require.resolve('pdfjs-dist/package.json'))
+  const wanted = (file) => !path.basename(file).startsWith('quickjs')
+  return {
+    name: 'libredesk-pdfjs-assets',
+    configureServer(server) {
+      server.middlewares.use(PDFJS_ASSETS_URL, (req, res, next) => {
+        const name = decodeURIComponent((req.url || '').split('?')[0]).replace(/^\/+/, '')
+        const file = path.join(source, name)
+        const inside = PDFJS_ASSET_DIRS.some((dir) => file.startsWith(path.join(source, dir) + path.sep))
+        if (!inside || !wanted(file) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next()
+        res.setHeader('Content-Type', PDFJS_TYPES[path.extname(file)] || 'application/octet-stream')
+        fs.createReadStream(file).pipe(res)
+      })
+    },
+    writeBundle(options) {
+      for (const dir of PDFJS_ASSET_DIRS) {
+        fs.cpSync(path.join(source, dir), path.join(options.dir, PDFJS_ASSETS_URL, dir), {
+          recursive: true,
+          filter: wanted
+        })
+      }
+    }
+  }
+}
 
 export default defineConfig(({ mode, command }) => {
   const isWidget = mode === 'widget'
@@ -119,7 +154,7 @@ export default defineConfig(({ mode, command }) => {
         },
       },
     },
-    plugins: [vue()],
+    plugins: [vue(), ...(isWidget ? [] : [pdfjsAssets()])],
     // `root` is the app dir, which would hide the tests living in the other app and in shared-ui.
     test: {
       dir: path.resolve(__dirname),

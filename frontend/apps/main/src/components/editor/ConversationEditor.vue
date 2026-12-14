@@ -120,6 +120,15 @@ const { editor, extractMentions, focus } = useTextEditor({
   onOtherFiles: (files) => emit('filesDropped', files)
 })
 
+// The placeholder is drawn as a decoration, which is only redrawn on a transaction.
+watch(
+  () => props.placeholder,
+  () => {
+    const view = editor.value?.view
+    if (view && !editor.value.isDestroyed) view.dispatch(view.state.tr)
+  }
+)
+
 // Pointer-events alone still lets an already-focused editor take keystrokes.
 watch(
   () => props.disabled,

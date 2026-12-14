@@ -20,6 +20,7 @@
       v-for="attachment in groups.documents"
       :key="attachment.uuid"
       :attachment="attachment"
+      @open="openDocument"
     />
 
     <ImageLightbox v-model="pictureViewerOpen" :images="pictures" :start-index="pictureIndex" />
@@ -35,6 +36,8 @@ import DocumentAttachment from './DocumentAttachment.vue'
 import MediaGrid from './MediaGrid.vue'
 import VideoLightbox from './VideoLightbox.vue'
 import { groupAttachments, isPicture } from './attachmentKinds'
+import { useConversationStore } from '@main/stores/conversation'
+import { useDocumentViewerStore } from '@main/stores/documentViewer'
 
 const props = defineProps({
   attachments: { type: Array, required: true },
@@ -45,7 +48,10 @@ const props = defineProps({
   shadeMedia: { type: Boolean, default: false },
   // Whose photo a voice message shows.
   avatarUrl: { type: String, default: '' },
-  avatarInitials: { type: String, default: '' }
+  avatarInitials: { type: String, default: '' },
+  // The message the files came in and who sent it, for the document viewer's header and actions.
+  message: { type: Object, default: null },
+  senderName: { type: String, default: '' }
 })
 const emit = defineEmits(['resize'])
 
@@ -56,6 +62,20 @@ const pictureViewerOpen = ref(false)
 const pictureIndex = ref(0)
 const videoViewerOpen = ref(false)
 const videoUrl = ref('')
+
+const conversationStore = useConversationStore()
+const documentViewer = useDocumentViewerStore()
+
+const openDocument = (attachment) => {
+  documentViewer.open({
+    attachment,
+    message: props.message,
+    conversationUUID: conversationStore.current?.uuid || '',
+    senderName: props.senderName,
+    avatarUrl: props.avatarUrl,
+    avatarInitials: props.avatarInitials
+  })
+}
 
 const openMedia = (attachment) => {
   if (!isPicture(attachment)) {

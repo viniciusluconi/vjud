@@ -1,85 +1,117 @@
 <template>
-  <!-- WhatsApp's document: the file in a darker box, its type and size underneath. -->
-  <div class="w-[330px] max-w-full">
-    <!-- One even box, as in WhatsApp: a neutral shade of the bubble that keeps its colour under the pointer. -->
-    <div class="flex items-center gap-1 rounded-[6px] bg-black/[0.04] p-1 pr-2 dark:bg-white/[0.06]">
-      <a
-        :href="attachment.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="flex min-w-0 flex-1 items-center gap-3 rounded-[5px] px-2 py-2"
-        :title="attachment.name"
-      >
-        <svg
-          viewBox="0 0 26 32"
-          class="h-8 w-[26px] shrink-0"
-          :class="iconColor"
-          aria-hidden="true"
+  <!-- WhatsApp's document: a card with the file's icon, name, and pages, type and size underneath.
+       A PDF or Word file opens in the viewer, any other file downloads, as in WhatsApp. -->
+  <button
+    ref="buttonEl"
+    type="button"
+    class="block w-[330px] max-w-full rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    :title="title"
+    data-status-ignore
+    @click="open"
+  >
+    <!-- A PDF shows the top of its first page, drawn once the card comes into view. -->
+    <span
+      v-if="showsStrip"
+      class="block h-[100px] w-full rounded-t-[6px] bg-black/[0.04] bg-cover bg-no-repeat dark:bg-white/[0.06]"
+      :style="strip ? { backgroundImage: `url(${strip.image})`, backgroundPosition: '0 0' } : undefined"
+      aria-hidden="true"
+    />
+    <span
+      class="flex items-center bg-black/[0.04] px-[19px] py-[13px] dark:bg-white/[0.06]"
+      :class="showsStrip ? 'rounded-b-[6px]' : 'rounded-[6px]'"
+    >
+      <DocumentIcon :file="attachment" class="h-[30px] w-[26px] shrink-0" />
+      <span class="mx-2.5 flex min-w-0 flex-1 flex-col">
+        <span class="line-clamp-2 break-words text-[14.2px] leading-[19px]">
+          {{ attachment.name }}
+        </span>
+        <span
+          class="flex flex-wrap items-center py-[3px] text-[11px] leading-[15px] text-muted-foreground"
         >
-          <path
-            fill="currentColor"
-            d="M3 0h14.5L26 8.5V29a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3Z"
-          />
-          <path fill="white" fill-opacity="0.45" d="M17.5 0v6a2.5 2.5 0 0 0 2.5 2.5h6Z" />
-          <text
-            v-if="label"
-            x="13"
-            y="25"
-            text-anchor="middle"
-            fill="white"
-            font-size="7"
-            font-weight="700"
-          >
-            {{ label }}
-          </text>
-        </svg>
-        <span class="min-w-0 flex-1 truncate text-sm leading-5">{{ attachment.name }}</span>
-      </a>
-      <a
-        :href="downloadUrl(attachment.url)"
-        class="flex size-8 shrink-0 items-center justify-center rounded-full border border-muted-foreground/40 text-muted-foreground transition-colors hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/10"
-        :title="t('globals.terms.download')"
-        :aria-label="t('globals.terms.download')"
-      >
-        <ArrowDown class="size-4" />
-      </a>
-    </div>
-    <!-- Last text of the file, so the bubble's time and ticks sit on this line. -->
-    <p class="mt-1 truncate px-1 text-[11px] leading-4 text-muted-foreground">{{ meta }}</p>
-  </div>
+          <template v-for="(part, index) in meta" :key="index">
+            <span v-if="index > 0" class="mx-1" aria-hidden="true">•</span>
+            <span>{{ part }}</span>
+          </template>
+        </span>
+      </span>
+    </span>
+  </button>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown } from 'lucide-vue-next'
 import { downloadUrl } from '@shared-ui/utils/file'
-import { fileExtension, formatFileSize } from './attachmentKinds'
+import { pdfStrip } from '@main/features/conversation/document/pdf'
+import DocumentIcon from './DocumentIcon.vue'
+import { documentMeta, documentViewerKind, isPdf } from './documentKinds'
+
+// Larger PDFs keep the plain card: drawing their first page could mean fetching all of them.
+const STRIP_MAX_BYTES = 25 * 1024 * 1024
 
 const props = defineProps({
   attachment: { type: Object, required: true }
 })
+const emit = defineEmits(['open'])
 
 const { t, locale } = useI18n()
 
-const extension = computed(() => fileExtension(props.attachment.name))
-const label = computed(() => extension.value.slice(0, 4).toUpperCase())
+const viewable = computed(() => !!documentViewerKind(props.attachment))
 
-// The colours WhatsApp gives each kind of document.
-const ICON_COLORS = [
-  [['pdf'], 'text-red-500'],
-  [['doc', 'docx', 'odt', 'rtf', 'txt'], 'text-blue-500'],
-  [['xls', 'xlsx', 'ods', 'csv'], 'text-green-600'],
-  [['ppt', 'pptx', 'odp', 'key'], 'text-orange-500'],
-  [['zip', 'rar', '7z', 'tar', 'gz'], 'text-amber-600']
-]
-const iconColor = computed(
-  () =>
-    ICON_COLORS.find(([extensions]) => extensions.includes(extension.value))?.[1] ||
-    'text-muted-foreground'
+// WhatsApp names what a click does: "Mostrar «file»" or "Baixar «file»".
+const title = computed(() =>
+  t(viewable.value ? 'conversation.document.show' : 'conversation.document.download', {
+    name: props.attachment.name
+  })
 )
+
+// The first page's top and the page count, once read; null when the PDF could not be read.
+const buttonEl = ref(null)
+const strip = ref(undefined)
+const wantsStrip = computed(
+  () =>
+    isPdf(props.attachment) &&
+    !!props.attachment.url &&
+    (props.attachment.size || 0) <= STRIP_MAX_BYTES
+)
+const showsStrip = computed(() => wantsStrip.value && strip.value !== null)
+
+let observer = null
+onMounted(() => {
+  if (!wantsStrip.value || !buttonEl.value) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      const { uuid, url } = props.attachment
+      pdfStrip(uuid || url, url).then((result) => (strip.value = result))
+    },
+    { rootMargin: '200px 0px' }
+  )
+  observer.observe(buttonEl.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 const meta = computed(() =>
-  [label.value, formatFileSize(props.attachment.size, locale.value)].filter(Boolean).join(' • ')
+  documentMeta(props.attachment, {
+    pages: strip.value?.pages || 0,
+    locale: locale.value,
+    pageLabel: (count) => t('conversation.document.pages', { count }, count)
+  })
 )
+
+const download = () => {
+  const link = document.createElement('a')
+  link.href = downloadUrl(props.attachment.url)
+  link.download = props.attachment.name || ''
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
+const open = () => {
+  if (viewable.value) emit('open', props.attachment)
+  else download()
+}
 </script>

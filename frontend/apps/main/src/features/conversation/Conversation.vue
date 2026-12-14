@@ -89,13 +89,19 @@
     </div>
 
     <!-- Messages & reply box, on one wallpaper so the notices above the composer share it -->
-    <div class="chat-wallpaper flex min-h-0 flex-1 flex-col overflow-hidden">
+    <!-- Files dragged over the messages and the composer show WhatsApp's drop mask. -->
+    <div
+      class="chat-wallpaper relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      v-on="fileDrop.handlers"
+    >
       <MessageList class="min-h-0 flex-1 overflow-y-auto" />
       <WhatsAppComposer v-if="isWhatsAppChannel && canCompose" />
       <ReplyBox v-else-if="canCompose" />
+      <FileDropMask v-if="fileDrop.isDragging.value" />
     </div>
 
     <ForwardMessageDialog />
+    <DocumentViewer />
   </div>
 </template>
 
@@ -125,6 +131,9 @@ import MessageList from '@/features/conversation/message/MessageList.vue'
 import ReplyBox from './ReplyBox.vue'
 import WhatsAppComposer from './WhatsAppComposer.vue'
 import ForwardMessageDialog from './ForwardMessageDialog.vue'
+import FileDropMask from './FileDropMask.vue'
+import DocumentViewer from './document/DocumentViewer.vue'
+import { useFileDrop } from './useFileDrop'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents.js'
 import { useEmitter } from '@main/composables/useEmitter'
@@ -145,6 +154,12 @@ const isMobile = useIsMobile()
 const canCompose = computed(
   () => userStore.can(perms.MESSAGES_WRITE) || userStore.can(perms.MESSAGES_WRITE_PRIVATE)
 )
+
+// Files dropped on the conversation go to its composer, as attachments for the next message.
+const fileDrop = useFileDrop({
+  enabled: () => canCompose.value && !!conversationStore.current,
+  onDrop: (files) => emitter.emit(EMITTER_EVENTS.REPLY_BOX_ADD_FILES, files)
+})
 
 // Each detail route is `<list route name>-conversation`.
 const contact = computed(() => conversationStore.current?.contact)

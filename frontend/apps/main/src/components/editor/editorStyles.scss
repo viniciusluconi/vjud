@@ -233,3 +233,14 @@
     color: hsl(var(--muted-foreground));
   }
 }
+
+// On WhatsApp's send screen the composer's editor is the caption, written larger.
+.media-caption .editor-wrapper.chat-composer-editor {
+  max-height: 7.8125rem;
+
+  .tiptap.ProseMirror {
+    min-height: 25px;
+    font-size: 17px;
+    line-height: 25px;
+  }
+}

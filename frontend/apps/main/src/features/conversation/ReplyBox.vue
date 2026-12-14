@@ -85,6 +85,7 @@
           :isDraftLoading="isDraftLoading"
           :uploadingFiles="uploadingFiles"
           :uploadedFiles="mediaFiles"
+          :mediaItems="mediaItems"
           v-model:htmlContent="htmlContent"
           v-model:textContent="textContent"
           v-model:to="to"
@@ -102,6 +103,8 @@
           @fileUpload="handleFileUpload"
           @fileDelete="handleFileDelete"
           @filesDropped="uploadFiles"
+          @removeMedia="removeMedia"
+          @discardMedia="discardMedia"
           @aiGenerationChange="isGenerating = $event"
           :isGenerating="isGenerating"
           :canSendReply="canSendReply"
@@ -142,12 +145,12 @@
     <!-- Main Editor non-fullscreen -->
     <div
       v-if="!isCollapsed && !isEditorFullscreen"
-      class="flex flex-col relative"
+      class="flex flex-col"
       :class="
         isChatLayout
           ? 'px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5'
           : [
-              'bg-card text-card-foreground box m-2 px-2 pt-2',
+              'relative bg-card text-card-foreground box m-2 px-2 pt-2',
               { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
             ]
       "
@@ -159,6 +162,7 @@
         :isDraftLoading="isDraftLoading"
         :uploadingFiles="uploadingFiles"
         :uploadedFiles="mediaFiles"
+        :mediaItems="mediaItems"
         v-model:htmlContent="htmlContent"
         v-model:textContent="textContent"
         v-model:to="to"
@@ -177,6 +181,8 @@
         @fileUpload="handleFileUpload"
         @fileDelete="handleFileDelete"
         @filesDropped="uploadFiles"
+        @removeMedia="removeMedia"
+        @discardMedia="discardMedia"
         @aiGenerationChange="isGenerating = $event"
         :isGenerating="isGenerating"
         :canSendReply="canSendReply"
@@ -188,7 +194,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, toRaw, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, watch, computed, toRaw, nextTick, onMounted, onUnmounted, shallowReactive } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { getTextFromHTML } from '@shared-ui/utils/string'
@@ -223,6 +229,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { useFileUpload } from '@main/composables/useFileUpload'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import ReplyBoxContent from '@/features/conversation/ReplyBoxContent.vue'
+import { buildMediaItems } from '@/features/conversation/mediaItems'
 import { UserTypeAgent } from '@/constants/user'
 import { permissions as perms } from '@main/constants/permissions.js'
 
@@ -246,18 +253,54 @@ const resolveAllowedDraftType = (uuid) => {
   return isAllowedMessageType(type) ? type : defaultMessageType.value
 }
 
+// The picked file behind each upload, so the send screen shows it from the computer, not the server.
+const localFiles = shallowReactive(new Map())
+
 // Setup file upload composable
 const {
   uploadingFiles,
   handleFileUpload: _handleFileUpload,
   handleFileDelete,
   uploadFiles: _uploadFiles,
+  cancelUpload,
+  cancelUploads,
   mediaFiles,
   clearMediaFiles,
   setMediaFiles
 } = useFileUpload({
-  linkedModel: 'messages'
+  linkedModel: 'messages',
+  onFileUploadSuccess: (uploaded, file) => localFiles.set(uploaded.uuid, file)
 })
+
+// A picked file is let go once its upload leaves the message: sent, removed or discarded.
+watch(
+  () => mediaFiles.value.map((file) => file.uuid),
+  (uuids) => {
+    for (const uuid of localFiles.keys()) if (!uuids.includes(uuid)) localFiles.delete(uuid)
+  }
+)
+
+// The files staged for the next message, as WhatsApp's send screen lists them.
+const mediaItems = computed(() =>
+  buildMediaItems({ uploaded: mediaFiles.value, uploading: uploadingFiles.value, localFiles })
+)
+
+// One file taken out of the send screen: an upload is deleted, a file still uploading is let go.
+const removeMedia = (item) => {
+  if (item.record) {
+    handleFileDelete(item.record.uuid)
+    localFiles.delete(item.record.uuid)
+  } else if (item.file) {
+    cancelUpload(item.file)
+  }
+}
+
+// Discarding the send screen takes every staged file back; the caption stays as the draft.
+const discardMedia = () => {
+  cancelUploads()
+  clearMediaFiles()
+  localFiles.clear()
+}
 
 // Meta's per-type upload caps, less the 2% headroom the backend applies. Mirrors maxMediaBytes in internal/inbox/channel/whatsapp.
 const WA_MAX_FILE_MB = { image: 5 * 0.98, video: 16 * 0.98, audio: 16 * 0.98, document: 100 * 0.98 }
@@ -367,6 +410,8 @@ const pendingToolConversationUUID = ref('')
 const mentions = ref([])
 
 watch(currentConversationUUID, (uuid) => {
+  // An upload still running must not land in the next conversation's message.
+  cancelUploads()
   if (pendingToolApproval.value && pendingToolConversationUUID.value !== uuid) {
     pendingToolApproval.value = null
     pendingToolConversationUUID.value = ''
@@ -472,7 +517,14 @@ const toggleMinimize = () => {
   if (!isMinimized.value) nextTick(() => replyBoxContentRef.value?.focus())
 }
 
+// Files dropped on the conversation join the next message, in a composer opened to show them.
+const addDroppedFiles = (files) => {
+  if (isCollapsed.value) expandComposer()
+  uploadFiles(files)
+}
+
 onMounted(() => {
+  emitter.on(EMITTER_EVENTS.REPLY_BOX_ADD_FILES, addDroppedFiles)
   emitter.on(EMITTER_EVENTS.COPILOT_INSERT_REPLY, handleCopilotInsertReply)
   emitter.on(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, setMessageTypeFromPalette)
   emitter.on(EMITTER_EVENTS.REPLY_BOX_FOCUS, focusFromPalette)
@@ -480,6 +532,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  emitter.off(EMITTER_EVENTS.REPLY_BOX_ADD_FILES, addDroppedFiles)
   emitter.off(EMITTER_EVENTS.COPILOT_INSERT_REPLY, handleCopilotInsertReply)
   emitter.off(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, setMessageTypeFromPalette)
   emitter.off(EMITTER_EVENTS.REPLY_BOX_FOCUS, focusFromPalette)

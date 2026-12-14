@@ -152,6 +152,35 @@ Use shared component transitions and preserve their reduced motion behavior.
 Use `LoadingOverlay` for page loading and `Spinner` for inline feedback.
 Pass `reserve-height` when a page needs space for a centered loading indicator.
 
+## Files in a chat
+
+Follow WhatsApp Web for files sent in a chat.
+
+Files dragged over a conversation show the drop mask. The conversation fades to `bg-background/60`.
+A box with 30px margins, 30px corners, a 2px dashed `primary` border, and a `--chat-bubble-out` fill asks for the files in 22px muted text.
+
+Staged files open the send screen over the conversation, below its header. It has four parts:
+
+- The selected file, in a 60px header with the close button.
+- The caption, in a 650px `bg-muted` box with 8px corners and 17px text. The composer's editor moves into it.
+- The thumbnails, in a 99px bar with a top border. They are 54px with 5px corners, and the selected one is 58px with a 3px `primary` border.
+- The send button, a 60px `primary` circle 16px from the right. It carries a white count badge when more than one file is staged.
+
+Closing the send screen asks "Deseja descartar a seleção?" in a 280px dialog with 28px corners and full-width pill buttons.
+A PDF on the send screen shows its first page, with a 1px border, 8px corners and a soft shadow, and "N páginas" under its name.
+Files that cannot be drawn show "Prévia indisponível" in a `bg-muted` card with 10px corners.
+
+A document in a bubble is a 330px card with a 26 by 30px icon, the name on up to two lines, and "N páginas • PDF • size" in 11px muted text.
+A PDF card shows the top of its first page in a 100px strip above the name. The time sits under the card.
+
+PDFs and Word files open in the full-screen viewer. Other files download.
+The viewer has a 61px header with the sender, file and date, and 40px round actions: go to the message, react, forward, download, and close.
+Its pages are white on `bg-muted`, at most 1090px wide, with a hairline and a soft shadow. Their text can be selected and found.
+A PDF has a floating pill at the bottom right with the page number, "/ N", the previous and next page, and zoom in and out.
+A file that cannot be read shows "Prévia indisponível" with a download button.
+
+PDF.js draws PDFs, and docx-preview draws Word files inside a frame that runs no script and loads nothing from outside.
+
 ## Shared utilities
 
 | Utility | Style |

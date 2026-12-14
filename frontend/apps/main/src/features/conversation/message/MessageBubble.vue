@@ -111,6 +111,8 @@
                 :shade-media="statusOnMedia"
                 :avatar-url="senderAvatarUrl"
                 :avatar-initials="senderInitials"
+                :message="message"
+                :sender-name="viewerSenderName"
                 @resize="layoutStatus"
               />
 
@@ -193,6 +195,8 @@
                 :outgoing="isOutgoing"
                 :avatar-url="senderAvatarUrl"
                 :avatar-initials="senderInitials"
+                :message="message"
+                :sender-name="viewerSenderName"
               />
 
               <!-- CSAT Response -->
@@ -586,6 +590,10 @@ const senderAvatarUrl = computed(
     props.message.author?.avatar_url ||
     (isOutgoing.value ? '' : convStore.current?.contact?.avatar_url) ||
     ''
+)
+// The document viewer names the sender as WhatsApp does, the agent's own messages as "You".
+const viewerSenderName = computed(() =>
+  isOutgoing.value && props.message.sender_id === userStore.userID ? t('globals.terms.you') : getFullName.value
 )
 const senderInitials = computed(() =>
   getInitials(props.message.author?.first_name || '', props.message.author?.last_name || '')

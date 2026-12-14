@@ -57,10 +57,20 @@
           <TooltipContent>{{ $t('globals.terms.more') }}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent side="top" align="start" :side-offset="10" class="min-w-56">
-          <DropdownMenuItem @click="triggerFileUpload">
-            <Paperclip />
-            {{ $t('globals.messages.attachFile') }}
+          <!-- WhatsApp Web's attach entries, each opening the picker on its own kind of file. -->
+          <DropdownMenuItem @click="triggerFileUpload('document')">
+            <FileText />
+            {{ $t('conversation.attach.document') }}
           </DropdownMenuItem>
+          <DropdownMenuItem @click="triggerFileUpload('media')">
+            <Images />
+            {{ $t('conversation.attach.media') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="triggerFileUpload('audio')">
+            <Headphones />
+            {{ $t('conversation.attach.audio') }}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem v-if="showWhatsAppTemplate" @click="openTemplatePicker">
             <WhatsAppIcon />
             {{ $t('globals.messages.sendTemplate') }}
@@ -282,7 +292,10 @@ import {
   SendHorizontal,
   StickyNote,
   MessageSquare,
-  Maximize2
+  Maximize2,
+  FileText,
+  Images,
+  Headphones
 } from 'lucide-vue-next'
 import {
   DropdownMenu,
@@ -294,7 +307,7 @@ import {
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
-import { WHATSAPP_MEDIA_ACCEPT } from '@main/features/conversation/whatsappMedia'
+import { ATTACH_KINDS, WHATSAPP_MEDIA_ACCEPT } from '@main/features/conversation/whatsappMedia'
 import { MACROS_COMMAND, useCommandPalette } from '@main/features/command/useCommandPalette'
 
 const EmojiPicker = defineAsyncComponent(async () => {
@@ -348,12 +361,26 @@ onClickOutside(
   { ignore: [emojiTriggerRef] }
 )
 
-const triggerFileUpload = () => {
-  if (attachmentInput.value) {
-    // Clear the value to allow the same file to be uploaded again.
-    attachmentInput.value.value = ''
-    attachmentInput.value.click()
-  }
+// The chat bar's menu picks the kind of file; the other buttons take any file the channel allows.
+const pickKind = ref('')
+
+const acceptFor = (kind) => {
+  const kinds = ATTACH_KINDS[kind]
+  if (kinds) return props.isWhatsApp ? kinds.whatsapp : kinds.other
+  return props.isWhatsApp ? WHATSAPP_MEDIA_ACCEPT : undefined
+}
+
+const triggerFileUpload = (kind) => {
+  const input = attachmentInput.value
+  if (!input) return
+  pickKind.value = typeof kind === 'string' ? kind : ''
+  // Set now, not on the next render: the picker opens with the list the input has at the click.
+  const accept = acceptFor(pickKind.value)
+  if (accept) input.setAttribute('accept', accept)
+  else input.removeAttribute('accept')
+  // Clear the value to allow the same file to be uploaded again.
+  input.value = ''
+  input.click()
 }
 
 const toggleEmojiPicker = (event) => {
@@ -364,7 +391,7 @@ const toggleEmojiPicker = (event) => {
 const emitter = useEmitter()
 const palette = useCommandPalette()
 
-const attachmentAccept = computed(() => (props.isWhatsApp ? WHATSAPP_MEDIA_ACCEPT : undefined))
+const attachmentAccept = computed(() => acceptFor(pickKind.value))
 
 const openMacroPicker = () => {
   palette.openPalette({ parent: MACROS_COMMAND })
