@@ -27,9 +27,8 @@ func (m *Manager) LatestConversationForContact(contactID, inboxID int) (int, str
 }
 
 // WhatsAppHistoryConversation returns the conversation that receives a contact's
-// imported history: their latest conversation in the inbox, or a new one that is
-// marked resolved so old chats stay out of the agents' queue. A new one is not
-// broadcast, so agents never see it open.
+// imported history: their conversation in the inbox, or a new one. A new one is not
+// broadcast and gets no last message time, so old chats do not jump to the top of the list.
 func (m *Manager) WhatsAppHistoryConversation(contactID, inboxID int) (int, string, error) {
 	id, uuid, err := m.LatestConversationForContact(contactID, inboxID)
 	if err == nil {
@@ -44,10 +43,9 @@ func (m *Manager) WhatsAppHistoryConversation(contactID, inboxID int) (int, stri
 		return 0, "", fmt.Errorf("creating conversation: %w", err)
 	}
 	if _, err := m.db.Exec(`UPDATE conversations
-		SET status_id = (SELECT id FROM conversation_statuses WHERE name = $2), resolved_at = NOW(),
-			last_message_at = NULL, last_interaction_at = NULL
-		WHERE id = $1`, id, models.StatusResolved); err != nil {
-		m.lo.Error("error resolving imported whatsapp history conversation", "conversation_id", id, "error", err)
+		SET last_message_at = NULL, last_interaction_at = NULL
+		WHERE id = $1`, id); err != nil {
+		m.lo.Error("error clearing times of imported whatsapp history conversation", "conversation_id", id, "error", err)
 	}
 	return id, uuid, nil
 }

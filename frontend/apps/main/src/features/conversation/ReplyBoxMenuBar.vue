@@ -86,21 +86,6 @@
             />
             {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
           </DropdownMenuItem>
-          <DropdownMenuSub v-if="showSendButton">
-            <DropdownMenuSubTrigger :disabled="!enableSend" class="gap-2">
-              <CircleCheck class="size-4 text-muted-foreground" />
-              {{ $t('replyBox.sendAndSetAs') }}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem
-                v-for="status in conversationStore.statusOptionsNoSnooze"
-                :key="status.value"
-                @click="handleSendAndSetStatus(status.name)"
-              >
-                {{ status.label }}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
           <DropdownMenuItem class="gap-2" @click="emit('toggleFullscreen')">
             <Maximize2 class="size-4 text-muted-foreground" />
             {{ $t('globals.terms.expand') }}
@@ -262,7 +247,7 @@
     </div>
     <div class="ml-auto flex items-center rounded-md shadow-sm">
       <Button
-        class="h-8 max-md:h-11 px-4 rounded-r-none"
+        class="h-8 max-md:h-11 px-4"
         @click="handleSend"
         :disabled="!enableSend"
         :isLoading="isSending"
@@ -270,26 +255,6 @@
       >
         {{ $t('globals.messages.send') }}
       </Button>
-      <DropdownMenu v-if="showSendButton">
-        <DropdownMenuTrigger as-child>
-          <Button
-            class="h-8 max-md:h-11 px-2 rounded-l-none border-l border-primary-foreground/30 [&[data-state=open]>svg]:rotate-180"
-            :disabled="!enableSend"
-          >
-            <ChevronDownIcon class="text-primary-foreground transition-transform" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuLabel>{{ $t('replyBox.sendAndSetAs') }}</DropdownMenuLabel>
-          <DropdownMenuItem
-            v-for="status in conversationStore.statusOptionsNoSnooze"
-            :key="status.value"
-            @click="handleSendAndSetStatus(status.name)"
-          >
-            {{ status.label }}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   </div>
 </template>
@@ -309,14 +274,12 @@ import {
   Paperclip,
   Smile,
   Zap,
-  ChevronDownIcon,
   Sparkles,
   Loader2,
   Plus,
   SendHorizontal,
   StickyNote,
   MessageSquare,
-  CircleCheck,
   Maximize2
 } from 'lucide-vue-next'
 import {
@@ -324,14 +287,9 @@ import {
   DropdownMenuTrigger,
   DropdownMenuItem,
   DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent
+  DropdownMenuSeparator
 } from '@shared-ui/components/ui/dropdown-menu'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
-import { useConversationStore } from '@main/stores/conversation'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { WHATSAPP_MEDIA_ACCEPT } from '@main/features/conversation/whatsappMedia'
@@ -368,7 +326,6 @@ const props = defineProps({
   isGenerating: Boolean,
   enableSend: Boolean,
   handleSend: Function,
-  handleSendAndSetStatus: Function,
   showSendButton: {
     type: Boolean,
     default: true
@@ -402,7 +359,6 @@ const toggleEmojiPicker = (event) => {
   isEmojiPickerVisible.value = !isEmojiPickerVisible.value
 }
 
-const conversationStore = useConversationStore()
 const emitter = useEmitter()
 const palette = useCommandPalette()
 

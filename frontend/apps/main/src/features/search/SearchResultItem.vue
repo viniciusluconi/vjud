@@ -46,7 +46,6 @@
       <div
         class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground"
       >
-        <Badge v-if="status" variant="outline" class="font-normal">{{ statusLabel(status) }}</Badge>
         <span v-if="item.priority" class="inline-flex items-center gap-1">
           <PriorityMarker :priority="item.priority" />
           {{ priorityLabel(item.priority) }}
@@ -85,12 +84,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { statusLabel, priorityLabel } from '@main/utils/conversation-labels'
+import { priorityLabel } from '@main/utils/conversation-labels'
 import { format } from 'date-fns'
 import { Mail, Tag, UserRound, UsersRound } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import { Badge } from '@shared-ui/components/ui/badge'
 import { getRelativeTime } from '@shared-ui/utils/datetime.js'
 import PriorityMarker from '@main/features/conversation/PriorityMarker.vue'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
@@ -115,9 +113,6 @@ const conversationUUID = computed(() =>
 )
 const referenceNumber = computed(() =>
   isConversation.value ? props.item.reference_number : props.item.conversation_reference_number
-)
-const status = computed(() =>
-  isConversation.value ? props.item.status : props.item.conversation_status
 )
 const subject = computed(
   () => (isConversation.value ? props.item.subject : props.item.conversation_subject) || ''

@@ -109,7 +109,6 @@
     </div>
   </CommandDialog>
 
-  <SnoozeDatePicker v-model:open="showSnoozeDatePicker" />
 </template>
 
 <script setup>
@@ -133,7 +132,6 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
 import MacroPicker from './MacroPicker.vue'
-import SnoozeDatePicker from './SnoozeDatePicker.vue'
 import { MACROS_COMMAND, useCommandPalette } from './useCommandPalette'
 import { useCommandRegistry, commandMatches } from './useCommandRegistry'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
@@ -151,20 +149,15 @@ const { t } = useI18n()
 const emitter = useEmitter()
 const palette = useCommandPalette()
 const { open, parent, searchTerm, macroContext, closePalette, setParent } = palette
-const showSnoozeDatePicker = ref(false)
 const highlightedValue = ref('')
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 const KEY_LABELS = isMac ? { Ctrl: '⌘', Alt: '⌥' } : {}
 
 useGlobalShortcuts()
 
-const openSnoozeDatePicker = () => {
-  showSnoozeDatePicker.value = true
-}
-
 const registry = useCommandRegistry([
   useBulkCommands(),
-  useConversationCommands({ openSnoozeDatePicker }),
+  useConversationCommands(),
   useContactCommands(),
   useListCommands(),
   useCreateCommands(),

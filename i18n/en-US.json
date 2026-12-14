@@ -829,6 +829,7 @@
   "conversation.searchEverywhere": "Search all conversations",
   "conversation.searchContact": "Search contact by email or type new email",
   "conversation.sentViaEmail": "Sent via email",
+  "conversation.statusDisabled": "Conversations have no status: each contact has a single conversation, always open.",
   "conversation.showQuotedText": "Show quoted text",
   "conversation.sidebar.contactAttributes": "Contact attributes",
   "conversation.sidebar.information": "Information",

@@ -406,11 +406,8 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return app.conversation.ImportWhatsAppMessage(&msg, m.Timestamp)
 	}
 
-	// An echo joins the open conversation, else the latest one without reopening it.
+	// An echo joins the contact's conversation.
 	convID, convUUID, err := app.conversation.GetLatestOpenConversationForContact(contactID, inboxID)
-	if errors.Is(err, sql.ErrNoRows) {
-		convID, convUUID, err = app.conversation.LatestConversationForContact(contactID, inboxID)
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		convID, convUUID, err = app.conversation.CreateConversation(contactID, inboxID, content, time.Now(), "", false, nil, nil, 0, 0)
 	}

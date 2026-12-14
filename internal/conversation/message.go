@@ -509,7 +509,8 @@ func (m *Manager) UpdateConversationLastInboundAt(conversationID int, at time.Ti
 	return nil
 }
 
-// GetLatestOpenConversationForContact returns the most recent non-resolved conversation for a (contact, inbox) pair, or sql.ErrNoRows.
+// GetLatestOpenConversationForContact returns the conversation of a (contact, inbox) pair, or sql.ErrNoRows.
+// Each contact has one conversation per inbox and it never closes, so its status is not checked.
 func (m *Manager) GetLatestOpenConversationForContact(contactID, inboxID int) (int, string, error) {
 	var row struct {
 		ID   int    `db:"id"`
@@ -520,22 +521,6 @@ func (m *Manager) GetLatestOpenConversationForContact(contactID, inboxID int) (i
 			return 0, "", err
 		}
 		m.lo.Error("error fetching open conversation for contact", "contact_id", contactID, "inbox_id", inboxID, "error", err)
-		return 0, "", envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
-	}
-	return row.ID, row.UUID, nil
-}
-
-// GetReopenableConversationForContact returns the most recent resolved conversation for a (contact, inbox) pair last resolved within windowHours, or sql.ErrNoRows.
-func (m *Manager) GetReopenableConversationForContact(contactID, inboxID, windowHours int) (int, string, error) {
-	var row struct {
-		ID   int    `db:"id"`
-		UUID string `db:"uuid"`
-	}
-	if err := m.q.GetReopenableConversationByContact.Get(&row, contactID, inboxID, windowHours); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return 0, "", err
-		}
-		m.lo.Error("error fetching reopenable conversation for contact", "contact_id", contactID, "inbox_id", inboxID, "error", err)
 		return 0, "", envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return row.ID, row.UUID, nil
@@ -1446,6 +1431,15 @@ func (m *Manager) findOrCreateConversation(in models.IncomingMessage) (int, stri
 	conversationID, err = m.messageExistsBySourceID(sourceIDs)
 	if err != nil && err != errConversationNotFound {
 		return 0, "", false, err
+	}
+
+	// Not part of a thread: it joins the contact's conversation in this inbox, if there is one.
+	if conversationID == 0 {
+		id, _, lookupErr := m.GetLatestOpenConversationForContact(in.Contact.ID, in.InboxID)
+		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+			return 0, "", false, lookupErr
+		}
+		conversationID = id
 	}
 
 	// Conversation not found, create one.

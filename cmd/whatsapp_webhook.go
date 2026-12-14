@@ -240,11 +240,8 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	defer lockWhatsAppConversation(contactID, inboxID)()
 
 	isNewConversation := false
+	// One conversation per contact: every message joins it, and only a first contact creates one.
 	conversationID, conversationUUID, err := app.conversation.GetLatestOpenConversationForContact(contactID, inboxID)
-	if errors.Is(err, sql.ErrNoRows) && inbRec.ReopenWindowHours > 0 {
-		// Reuse a recently-resolved conversation. The message insert hook reopens it.
-		conversationID, conversationUUID, err = app.conversation.GetReopenableConversationForContact(contactID, inboxID, inbRec.ReopenWindowHours)
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		conversationID, conversationUUID, err = app.conversation.CreateConversation(
 			contactID,

@@ -1202,23 +1202,12 @@ RETURNING contact_id, inbox_id;
 SELECT MAX(last_inbound_at) FROM conversations WHERE contact_id = $1 AND inbox_id = $2;
 
 -- name: get-latest-open-conversation-by-contact-inbox
+-- A contact has a single conversation per inbox, always open, so any status matches.
 SELECT id, uuid
 FROM conversations
 WHERE contact_id = $1
   AND inbox_id = $2
-  AND status_id IN (SELECT id FROM conversation_statuses WHERE category != 'resolved')
 ORDER BY last_interaction_at DESC NULLS LAST, created_at DESC
-LIMIT 1;
-
--- name: get-latest-reopenable-conversation-by-contact-inbox
-SELECT id, uuid
-FROM conversations
-WHERE contact_id = $1
-  AND inbox_id = $2
-  AND status_id IN (SELECT id FROM conversation_statuses WHERE category = 'resolved')
-  AND last_resolved_at IS NOT NULL
-  AND last_resolved_at >= NOW() - make_interval(hours => $3)
-ORDER BY last_resolved_at DESC
 LIMIT 1;
 
 -- name: clear-message-handoff-form-pending

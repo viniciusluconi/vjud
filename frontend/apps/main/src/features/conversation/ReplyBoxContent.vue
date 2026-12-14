@@ -44,7 +44,6 @@
       :isSending="isSending"
       :enableSend="enableSend"
       :handleSend="handleSend"
-      :handleSendAndSetStatus="handleSendAndSetStatus"
       :isGenerating="isGenerating"
       :showGenerateReply="messageType !== 'private_note'"
       @emojiSelect="handleEmojiSelect"
@@ -264,7 +263,6 @@
       :isSending="isSending"
       :enableSend="enableSend"
       :handleSend="handleSend"
-      :handleSendAndSetStatus="handleSendAndSetStatus"
       :isGenerating="isGenerating"
       :showGenerateReply="messageType !== 'private_note'"
       @emojiSelect="handleEmojiSelect"
@@ -419,7 +417,6 @@ const emit = defineEmits([
   'toggleFullscreen',
   'minimize',
   'send',
-  'sendAndSetStatus',
   'fileUpload',
   'inlineImageUpload',
   'fileDelete',
@@ -548,13 +545,6 @@ const handleSend = async () => {
   emit('send')
 }
 
-/**
- * Send the reply or private note and set conversation status
- */
-const handleSendAndSetStatus = async (status) => {
-  if (!(await validateBeforeSend())) return
-  emit('sendAndSetStatus', status)
-}
 
 const handleFileUpload = (event) => {
   emit('fileUpload', event)

@@ -2,9 +2,6 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
-  CalendarClock,
-  CheckCircle2,
-  CircleDot,
   Contact,
   Download,
   Flag,
@@ -12,7 +9,6 @@ import {
   MailOpen,
   MessageSquare,
   PenLine,
-  RotateCcw,
   Sparkles,
   StickyNote,
   Tag,
@@ -32,34 +28,11 @@ import { useTagStore } from '@main/stores/tag'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents'
 import { permissions as perms } from '@main/constants/permissions'
-import { CONVERSATION_DEFAULT_STATUSES, TAG_ACTION } from '@main/constants/conversation'
+import { TAG_ACTION } from '@main/constants/conversation'
 import { MACROS_COMMAND } from '@main/features/command/useCommandPalette'
 import { SECTIONS } from '@main/features/command/sections'
 
-export const SNOOZE_COMMAND = 'conv.snooze'
-export const SNOOZE_CUSTOM_COMMAND = 'conv.snooze.custom'
-
-const SNOOZE_PRESETS = [
-  { minutes: 60, unitKey: 'globals.terms.hour', count: 1 },
-  { minutes: 180, unitKey: 'globals.terms.hour', count: 3 },
-  { minutes: 360, unitKey: 'globals.terms.hour', count: 6 },
-  { minutes: 720, unitKey: 'globals.terms.hour', count: 12 },
-  { minutes: 1440, unitKey: 'globals.terms.day', count: 1 },
-  { minutes: 2880, unitKey: 'globals.terms.day', count: 2 },
-  { minutes: 4320, unitKey: 'globals.terms.day', count: 3 },
-  { minutes: 10080, unitKey: 'globals.terms.week', count: 1 }
-]
-
-const REOPENABLE_STATUSES = [
-  CONVERSATION_DEFAULT_STATUSES.RESOLVED,
-  CONVERSATION_DEFAULT_STATUSES.CLOSED,
-  CONVERSATION_DEFAULT_STATUSES.SNOOZED
-]
-
-export const formatSnoozeDuration = (minutes) =>
-  minutes % 60 === 0 && minutes >= 60 ? `${minutes / 60}h` : `${minutes}m`
-
-export function useConversationCommands({ openSnoozeDatePicker }) {
+export function useConversationCommands() {
   const router = useRouter()
   const { t } = useI18n()
   const emitter = useEmitter()
@@ -70,85 +43,6 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
   const tagStore = useTagStore()
 
   const section = SECTIONS.CONVERSATION
-
-  const snoozeCommands = () => [
-    {
-      id: SNOOZE_COMMAND,
-      label: t('globals.terms.snooze'),
-      section,
-      icon: CalendarClock,
-      permission: perms.CONVERSATIONS_UPDATE_STATUS,
-      group: true,
-      shortcut: ['Alt', 'Z'],
-      placeholder: t('command.snoozeFor')
-    },
-    ...SNOOZE_PRESETS.map(({ minutes, unitKey, count }) => ({
-      id: `conv.snooze.${minutes}`,
-      label: `${count} ${t(unitKey, count)}`,
-      parent: SNOOZE_COMMAND,
-      icon: CalendarClock,
-      run: () => conversationStore.snoozeConversation(formatSnoozeDuration(minutes))
-    })),
-    {
-      id: SNOOZE_CUSTOM_COMMAND,
-      label: t('globals.messages.pickDateAndTime'),
-      parent: SNOOZE_COMMAND,
-      icon: CalendarClock,
-      run: openSnoozeDatePicker
-    }
-  ]
-
-  const statusCommands = (conv) => {
-    const commands = []
-    const current = conv.status
-    if (current !== CONVERSATION_DEFAULT_STATUSES.RESOLVED) {
-      commands.push({
-        id: 'conv.resolve',
-        label: t('globals.terms.resolve'),
-        keywords: ['close', 'done'],
-        section,
-        icon: CheckCircle2,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        shortcut: ['Alt', 'E'],
-        run: () => conversationStore.updateStatus(conv.uuid, CONVERSATION_DEFAULT_STATUSES.RESOLVED)
-      })
-    }
-    if (REOPENABLE_STATUSES.includes(current)) {
-      commands.push({
-        id: 'conv.reopen',
-        label: t('globals.terms.reopen'),
-        keywords: [t('globals.terms.open')],
-        section,
-        icon: RotateCcw,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        shortcut: ['Alt', 'O'],
-        run: () => conversationStore.updateStatus(conv.uuid, CONVERSATION_DEFAULT_STATUSES.OPEN)
-      })
-    }
-    commands.push(...snoozeCommands())
-    commands.push({
-      id: 'conv.status',
-      label: t('actions.setStatus'),
-      keywords: [t('globals.terms.status')],
-      section,
-      icon: CircleDot,
-      permission: perms.CONVERSATIONS_UPDATE_STATUS,
-      group: true
-    })
-    for (const status of conversationStore.statusOptions) {
-      if (status.name === current) continue
-      const isSnooze = status.name === CONVERSATION_DEFAULT_STATUSES.SNOOZED
-      commands.push({
-        id: `conv.status.${status.value}`,
-        label: status.label,
-        parent: 'conv.status',
-        icon: isSnooze ? CalendarClock : CircleDot,
-        navigateTo: isSnooze ? SNOOZE_COMMAND : undefined,
-        run: isSnooze ? undefined : () => conversationStore.updateStatus(conv.uuid, status.name)
-      })
-    }
-    return commands
-  }
 
   const priorityCommands = (conv) => [
     {
@@ -442,7 +336,6 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
     const conv = conversationStore.current
     if (!conv) return []
     return [
-      ...statusCommands(conv),
       ...priorityCommands(conv),
       ...agentCommands(conv),
       ...teamCommands(conv),

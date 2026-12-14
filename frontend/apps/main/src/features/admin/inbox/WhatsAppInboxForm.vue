@@ -54,21 +54,6 @@
       </p>
     </FormField>
 
-    <div class="max-w-xl">
-      <FormField v-slot="{ componentField }" name="reopen_window_hours">
-        <FormItem>
-          <FormLabel>{{ $t('admin.inbox.whatsapp.reopenWindow') }}</FormLabel>
-          <FormControl>
-            <Input type="number" min="0" placeholder="48" v-bind="componentField" />
-          </FormControl>
-          <FormDescription>
-            {{ $t('admin.inbox.whatsapp.reopenWindow.description') }}
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
-      </FormField>
-    </div>
-
     <div v-show="csatEnabled" class="box p-4 space-y-4">
       <div>
         <h3 class="ui-heading">{{ $t('globals.terms.csatSurveyTemplate') }}</h3>

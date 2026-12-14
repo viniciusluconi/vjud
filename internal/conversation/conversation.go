@@ -413,7 +413,6 @@ type queries struct {
 	UpdateConversationLastInboundAt    *sqlx.Stmt `query:"update-conversation-last-inbound-at"`
 	GetContactWindowInboundAt          *sqlx.Stmt `query:"get-contact-window-inbound-at"`
 	GetLatestOpenConversationByContact *sqlx.Stmt `query:"get-latest-open-conversation-by-contact-inbox"`
-	GetReopenableConversationByContact *sqlx.Stmt `query:"get-latest-reopenable-conversation-by-contact-inbox"`
 	DeleteMessage                      *sqlx.Stmt `query:"delete-message"`
 	DeletePrivateMessage               *sqlx.Stmt `query:"delete-private-message"`
 
@@ -1117,6 +1116,11 @@ func (c *Manager) UpdateConversationStatus(uuid string, statusID int, status, sn
 			return envelope.NewError(envelope.InputError, err.Error(), nil)
 		}
 		status = s.Name
+	}
+
+	// Conversations have no status: each contact keeps one conversation, always open.
+	if status != models.StatusOpen {
+		return envelope.NewError(envelope.InputError, c.i18n.T("conversation.statusDisabled"), nil)
 	}
 
 	if status == models.StatusSnoozed && snoozeDur == "" {

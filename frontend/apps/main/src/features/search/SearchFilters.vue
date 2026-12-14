@@ -3,15 +3,6 @@
     <div class="flex flex-wrap items-center gap-2">
       <div :class="FILTER_CLASS">
         <SelectComboBox
-          :model-value="filters.status"
-          :items="statusItems"
-          :placeholder="t('globals.terms.status')"
-          align="start"
-          @select="toggle('status', $event)"
-        />
-      </div>
-      <div :class="FILTER_CLASS">
-        <SelectComboBox
           :model-value="filters.inbox"
           :items="inboxStore.options"
           :placeholder="t('globals.terms.inbox')"
@@ -150,7 +141,6 @@ watch(advancedFilterCount, (count, previousCount) => {
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
-const statusItems = computed(() => asStringValues(conversationStore.statusOptions))
 const priorityItems = computed(() => asStringValues(conversationStore.priorityOptions))
 const inboxStore = useInboxStore()
 const tagStore = useTagStore()
@@ -180,7 +170,6 @@ const removeTag = (value) => {
 }
 
 onMounted(() => {
-  conversationStore.fetchStatuses()
   conversationStore.fetchPriorities()
   inboxStore.fetchInboxes()
 })

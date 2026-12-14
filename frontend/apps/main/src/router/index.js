@@ -623,11 +623,6 @@ const routes = [
                 meta: { titleKey: 'globals.terms.tag', titleCount: 2 }
               },
               {
-                path: 'statuses',
-                component: () => import('@main/views/admin/status/StatusView.vue'),
-                meta: { titleKey: 'globals.terms.status', titleCount: 2 }
-              },
-              {
                 path: 'macros',
                 component: () => import('@main/views/admin/macros/Macros.vue'),
                 meta: { titleKey: 'globals.terms.macro', titleCount: 2 },

@@ -122,13 +122,6 @@ export const adminNavItems = [
     isTitleKeyPlural: true,
     children: [
       {
-        titleKey: 'globals.terms.status',
-        href: '/admin/conversations/statuses',
-        permission: 'status:manage',
-        isTitleKeyPlural: true,
-        icon: 'CircleDot'
-      },
-      {
         titleKey: 'globals.terms.tag',
         href: '/admin/conversations/tags',
         permission: 'tags:manage',

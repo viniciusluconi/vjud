@@ -77,30 +77,6 @@
       </template>
     </SelectTagCombobox>
 
-    <!-- Set Status -->
-    <DropdownMenu v-if="canUpdateStatus">
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          :disabled="bulkLoading"
-          :title="t('actions.setStatus')"
-          :aria-label="t('actions.setStatus')"
-        >
-          <CircleDot class="w-4 h-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem
-          v-for="status in conversationStore.statusOptionsNoSnooze"
-          :key="status.value"
-          @click="bulkUpdateStatus(status.name)"
-        >
-          {{ status.label }}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-
     <Loader2 v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
 
     <Button
@@ -117,15 +93,9 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { UserPlus, Users, Tag, CircleDot, Loader2, X } from 'lucide-vue-next'
+import { UserPlus, Users, Tag, Loader2, X } from 'lucide-vue-next'
 import { Button } from '@shared-ui/components/ui/button'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@shared-ui/components/ui/dropdown-menu'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
 import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
@@ -135,9 +105,9 @@ import { useBulkActions } from '@/composables/useBulkActions'
 
 const conversationStore = useConversationStore()
 const { t } = useI18n()
-const { bulkLoading, bulkAssign, bulkAddTag, bulkUpdateStatus } = useBulkActions()
+const { bulkLoading, bulkAssign, bulkAddTag } = useBulkActions()
 
-const { canAssignAgent, canAssignTeam, canUpdateStatus, canUpdateTags } = useBulkActionPermissions()
+const { canAssignAgent, canAssignTeam, canUpdateTags } = useBulkActionPermissions()
 
 const toggleSelectAll = () => {
   if (conversationStore.allSelected) {

@@ -39,7 +39,7 @@
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(true, true, deferredStatus)">{{
+        <AlertDialogAction @click="processSend(true, true)">{{
           $t('replyBox.sendAnyway')
         }}</AlertDialogAction>
       </AlertDialogFooter>
@@ -56,7 +56,7 @@
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(false, true, deferredStatus)">{{
+        <AlertDialogAction @click="processSend(false, true)">{{
           $t('replyBox.sendAnyway')
         }}</AlertDialogAction>
       </AlertDialogFooter>
@@ -99,7 +99,6 @@
           v-model:mentions="mentions"
           @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
           @send="processSend"
-          @sendAndSetStatus="processSendAndSetStatus"
           @fileUpload="handleFileUpload"
           @fileDelete="handleFileDelete"
           @filesDropped="uploadFiles"
@@ -175,7 +174,6 @@
         @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
         @minimize="toggleMinimize"
         @send="processSend"
-        @sendAndSetStatus="processSendAndSetStatus"
         @fileUpload="handleFileUpload"
         @fileDelete="handleFileDelete"
         @filesDropped="uploadFiles"
@@ -364,7 +362,6 @@ const showContactEmailWarning = ref(false)
 const showMissingTagsWarning = ref(false)
 const pendingToolApproval = ref(null)
 const pendingToolConversationUUID = ref('')
-const deferredStatus = ref(null)
 const mentions = ref([])
 
 watch(currentConversationUUID, (uuid) => {
@@ -509,11 +506,7 @@ const expandComposer = () => {
 
 const attachmentCount = computed(() => mediaFiles.value.length + uploadingFiles.value.length)
 
-const processSend = async (
-  skipContactEmailCheck = false,
-  skipMissingTagsCheck = false,
-  statusToSet = null
-) => {
+const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck = false) => {
   let hasMessageSendingErrored = false
   isEditorFullscreen.value = false
 
@@ -536,7 +529,6 @@ const processSend = async (
     currentInbox?.prompt_tags_on_reply &&
     !(conversationStore.current.tags?.length > 0)
   ) {
-    deferredStatus.value = statusToSet
     showMissingTagsWarning.value = true
     return
   }
@@ -572,8 +564,7 @@ const processSend = async (
             .map((e) => e.trim())
             .includes(contactEmail)
         ) {
-          deferredStatus.value = statusToSet
-          showContactEmailWarning.value = true
+                showContactEmailWarning.value = true
           return
         }
       }
@@ -705,12 +696,9 @@ const processSend = async (
       emailErrors.value = []
       mentions.value = []
     }
-    if (statusToSet) conversationStore.updateStatus(convUUID, statusToSet)
   }
   isSending.value = false
 }
-
-const processSendAndSetStatus = (status) => processSend(false, false, status)
 
 /**
  * Watches for changes in the conversation's macro id and update message content.

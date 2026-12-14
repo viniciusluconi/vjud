@@ -864,6 +864,7 @@
   "conversation.searchEverywhere": "Pesquisar em todas as conversas",
   "conversation.searchContact": "Pesquisar contato por e-mail ou digitar um novo e-mail",
   "conversation.sentViaEmail": "Enviado por e-mail",
+  "conversation.statusDisabled": "As conversas não têm status: cada contato tem uma única conversa, sempre aberta.",
   "conversation.showQuotedText": "Mostrar texto citado",
   "conversation.sidebar.contactAttributes": "Atributos de contato",
   "conversation.sidebar.information": "Informações",

@@ -51,8 +51,6 @@ export function useBulkActions() {
   const bulkAddTag = (tag) =>
     runBulkAction((uuid) => conversationStore.updateConversationTags(uuid, TAG_ACTION.ADD, [tag]))
 
-  const bulkUpdateStatus = (status) =>
-    runBulkAction((uuid) => api.updateConversationStatus(uuid, { status }))
 
-  return { bulkLoading, runBulkAction, bulkAssign, bulkAddTag, bulkUpdateStatus }
+  return { bulkLoading, runBulkAction, bulkAssign, bulkAddTag }
 }

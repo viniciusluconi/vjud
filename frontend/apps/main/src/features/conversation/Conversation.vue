@@ -12,12 +12,36 @@
         >
           <ChevronLeft class="w-4 h-4" />
         </Button>
-        <span class="truncate text-sm font-semibold" :title="conversationStore.currentContactName">
-          {{ conversationStore.currentContactName }}
-        </span>
+        <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details. -->
+        <button
+          type="button"
+          class="flex min-w-0 items-center gap-3 rounded-md py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :title="conversationStore.currentContactName"
+          :aria-expanded="detailsOpen"
+          @click="openDetails"
+        >
+          <Avatar class="size-10 shrink-0 rounded-full">
+            <AvatarImage :src="contact?.avatar_url || ''" class="object-cover" />
+            <AvatarFallback>{{ contactInitials }}</AvatarFallback>
+          </Avatar>
+          <span class="flex min-w-0 flex-col">
+            <span class="truncate text-base font-semibold leading-5">
+              {{ conversationStore.currentContactName }}
+            </span>
+            <span
+              v-if="contactSubtitle"
+              class="truncate text-xs leading-4"
+              :class="isTyping ? 'text-primary' : 'text-muted-foreground'"
+            >
+              {{ contactSubtitle }}
+            </span>
+          </span>
+        </button>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <!-- On phones the header itself opens the details, as in WhatsApp. -->
         <Button
+          v-if="!isMobile"
           type="button"
           variant="ghost"
           :class="MOBILE_ICON_BUTTON_CLASS"
@@ -28,40 +52,6 @@
           <PanelRightClose v-if="detailsOpen" class="w-4 h-4" aria-hidden="true" />
           <PanelRight v-else class="w-4 h-4" aria-hidden="true" />
         </Button>
-        <Tooltip v-if="isSnoozed && snoozedUntilLabel">
-          <TooltipTrigger as-child>
-            <span class="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-              <Clock :size="12" />
-              {{ snoozedUntilLabel }}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            {{ t('conversation.snoozedUntil', { time: snoozedUntilLabel }) }}
-          </TooltipContent>
-        </Tooltip>
-        <DropdownMenu>
-          <DropdownMenuTrigger>
-            <div
-              v-if="conversationStore.current?.status"
-              class="flex h-11 lg:h-8 items-center cursor-pointer"
-            >
-              <span
-                class="rounded-md bg-primary px-2.5 py-1 text-xs lg:text-sm font-medium text-primary-foreground"
-              >
-                {{ statusLabel(conversationStore.current?.status) }}
-              </span>
-            </div>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem
-              v-for="status in conversationStore.statusOptions"
-              :key="status.value"
-              @click="handleUpdateStatus(status.name)"
-            >
-              {{ status.label }}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button
@@ -98,8 +88,8 @@
       </div>
     </div>
 
-    <!-- Messages & reply box -->
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <!-- Messages & reply box, on one wallpaper so the notices above the composer share it -->
+    <div class="chat-wallpaper flex min-h-0 flex-1 flex-col overflow-hidden">
       <MessageList class="min-h-0 flex-1 overflow-y-auto" />
       <WhatsAppComposer v-if="isWhatsAppChannel && canCompose" />
       <ReplyBox v-else-if="canCompose" />
@@ -111,10 +101,9 @@
 const MOBILE_ICON_BUTTON_CLASS = 'w-11 h-11 lg:w-8 lg:h-8 p-0'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { statusLabel } from '@main/utils/conversation-labels'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import { Clock, MoreHorizontal, ChevronLeft, PanelRight, PanelRightClose } from 'lucide-vue-next'
+import { MoreHorizontal, ChevronLeft, PanelRight, PanelRightClose } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@shared-ui/composables'
 import {
@@ -126,17 +115,14 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 import { Button } from '@shared-ui/components/ui/button'
+import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
+import countries from '@shared-ui/constants/countries.js'
 import MessageList from '@/features/conversation/message/MessageList.vue'
 import ReplyBox from './ReplyBox.vue'
 import WhatsAppComposer from './WhatsAppComposer.vue'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents.js'
-import { useCommandPalette } from '@main/features/command/useCommandPalette'
-import { SNOOZE_COMMAND } from '@main/features/command/providers/useConversationCommands'
-import { CONVERSATION_DEFAULT_STATUSES } from '@main/constants/conversation'
 import { useEmitter } from '@main/composables/useEmitter'
 import { useI18n } from 'vue-i18n'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
@@ -144,11 +130,10 @@ import { downloadBlobResponse, parseBlobError } from '@shared-ui/utils/file'
 import { printTranscript } from '@main/features/conversation/print-transcript'
 import api from '@main/api'
 import { permissions as perms } from '@main/constants/permissions.js'
-defineProps({ detailsOpen: { type: Boolean, default: false } })
+const props = defineProps({ detailsOpen: { type: Boolean, default: false } })
 const conversationStore = useConversationStore()
 const userStore = useUserStore()
 const emitter = useEmitter()
-const palette = useCommandPalette()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -158,6 +143,23 @@ const canCompose = computed(
 )
 
 // Each detail route is `<list route name>-conversation`.
+const contact = computed(() => conversationStore.current?.contact)
+const contactInitials = computed(() => (contact.value?.first_name || '').substring(0, 2).toUpperCase())
+const isTyping = computed(() => !!conversationStore.conversation.isTyping)
+// Under the name: "typing..." while the contact types, otherwise how to reach them.
+const contactSubtitle = computed(() => {
+  if (isTyping.value) return t('globals.terms.typing').toLowerCase()
+  const phone = contact.value?.phone_number
+  if (phone) {
+    const country = countries.find((c) => c.iso_2 === contact.value?.phone_number_country_code)
+    return country ? `${country.calling_code} ${phone}` : phone
+  }
+  return contact.value?.email || ''
+})
+const openDetails = () => {
+  if (!props.detailsOpen) emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)
+}
+
 const goBackToList = () => {
   const listName = String(route.name).replace(/-conversation$/, '')
   const { uuid, ...params } = route.params
@@ -165,15 +167,6 @@ const goBackToList = () => {
   if (window.history.state?.back?.split('?')[0] === target.path) router.back()
   else router.push(target)
 }
-
-const isSnoozed = computed(
-  () => conversationStore.current?.status === CONVERSATION_DEFAULT_STATUSES.SNOOZED
-)
-const snoozedUntilLabel = computed(() =>
-  conversationStore.current?.snoozed_until
-    ? formatMessageTimestamp(conversationStore.current.snoozed_until)
-    : ''
-)
 
 const downloadTranscript = async (format = 'txt') => {
   const conversation = conversationStore.current
@@ -221,14 +214,6 @@ const summarize = async () => {
   } finally {
     isSummarizing.value = false
   }
-}
-
-const handleUpdateStatus = (status) => {
-  if (status === CONVERSATION_DEFAULT_STATUSES.SNOOZED) {
-    palette.openPalette({ parent: SNOOZE_COMMAND })
-    return
-  }
-  conversationStore.updateStatus(conversationStore.current.uuid, status)
 }
 
 const paletteActions = {

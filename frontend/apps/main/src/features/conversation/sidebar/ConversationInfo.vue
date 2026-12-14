@@ -42,19 +42,6 @@
       </dd>
 
       <dt class="sidebar-label flex flex-wrap items-center gap-1.5">
-        <span>{{ $t('globals.terms.resolvedAt') }}</span>
-        <SlaBadge
-          v-if="conversation.resolution_deadline_at"
-          :dueAt="conversation.resolution_deadline_at"
-          :actualAt="conversation.resolved_at"
-          :key="`${conversation.uuid}-${conversation.resolution_deadline_at}-${conversation.resolved_at}`"
-        />
-      </dt>
-      <dd :class="INFO_VALUE_CLASS">
-        {{ conversation.resolved_at ? format(conversation.resolved_at, 'PPpp') : '-' }}
-      </dd>
-
-      <dt class="sidebar-label flex flex-wrap items-center gap-1.5">
         <span>{{ $t('globals.terms.lastReplyAt') }}</span>
         <SlaBadge
           v-if="conversation.next_response_deadline_at"

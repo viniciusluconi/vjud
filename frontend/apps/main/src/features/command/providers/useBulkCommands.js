@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CircleDot, Tag, TagIcon, UserPlus, Users, UsersRound, X } from 'lucide-vue-next'
+import { Tag, TagIcon, UserPlus, Users, UsersRound, X } from 'lucide-vue-next'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
@@ -15,29 +15,13 @@ export function useBulkCommands() {
   const usersStore = useUsersStore()
   const teamStore = useTeamStore()
   const tagStore = useTagStore()
-  const { bulkAssign, bulkAddTag, bulkUpdateStatus } = useBulkActions()
+  const { bulkAssign, bulkAddTag } = useBulkActions()
 
   const section = SECTIONS.BULK
 
   return computed(() => {
     if (conversationStore.selectedCount === 0) return []
     return [
-      {
-        id: 'bulk.status',
-        label: t('actions.setStatus'),
-        keywords: [t('globals.terms.status')],
-        section,
-        icon: CircleDot,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        group: true
-      },
-      ...conversationStore.statusOptionsNoSnooze.map((status) => ({
-        id: `bulk.status.${status.value}`,
-        label: status.label,
-        parent: 'bulk.status',
-        icon: CircleDot,
-        run: () => bulkUpdateStatus(status.name)
-      })),
       {
         id: 'bulk.assign-agent',
         label: t('actions.assignAgent'),
