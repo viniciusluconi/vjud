@@ -585,7 +585,9 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, conv: conv, assistant: a, outcome: outcome},
 	}
-	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome)...)
+	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, func(text string) {
+		m.teamNote(conv, a, noteUrgencyRegister, text, nil)
+	})...)
 	tctx := ai.ToolContext{
 		ContactID:        conv.Contact.ID,
 		ContactType:      conv.Contact.Type,
@@ -713,7 +715,8 @@ var (
 // pacedForbidden are internal terms that must never reach the customer: a message carrying one
 // is reasoning or bookkeeping that leaked into the reply.
 var pacedForbidden = []string{"acionar_equipe", "nao_responder", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[[",
-	"buscar_pessoa", "confirmar_identidade", "buscar_processos", "buscar_acordo", "falha_consulta", "dados_incompletos", "identidade_nao_confirmada", "banco de dados"}
+	"buscar_pessoa", "confirmar_identidade", "buscar_processos", "buscar_acordo", "falha_consulta", "dados_incompletos", "identidade_nao_confirmada", "banco de dados",
+	"registrar_no_acordo", "observacao_vazia", "ja_registrado", "registro_recusado", "falha_registro", "sem_acordo", "mais_de_um_acordo"}
 
 // extractPacedMessage returns the text inside the last <mensagem>…</mensagem>, cleaned for
 // WhatsApp, and what was written outside it. blocked explains why nothing may be sent.
@@ -944,7 +947,8 @@ FERRAMENTAS
 - nao_responder: decisão final de ficar em silêncio, quando as instruções mandarem (por exemplo, só "ok", "obrigado", emoji, figurinha ou reação sem nada pendente; "vou ver e te falo"; mensagem que não é para o escritório; ofensa sem pergunta nem pedido; ameaça de violência; pedido de não receber mensagens já confirmado). Não é pausa nem espera: se você vai escrever uma <mensagem> nesta vez, não a chame. Depois de usá-la, encerre sem escrever nada.
 - acionar_equipe: deixa uma nota interna para a equipe, que nunca é enviada ao devedor. Use sempre que as instruções mandarem registrar ou acionar a equipe, com o tipo certo: registro, execucao, decisao, urgente ou nao_receber_mensagens. Chame antes de escrever a <mensagem>: o resultado volta para você e então você escreve a mensagem, dizendo o que será feito e até quando.
 - Uma mesma resposta pode exigir as duas coisas, por exemplo: ameaça de violência = acionar_equipe (urgente) e depois nao_responder.
-- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. Nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.
+- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.
+- Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: "vou pagar dia 9", "paguei a parcela", "mandei o comprovante"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.
 - Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).
 
 REGRAS DE SAÍDA
@@ -952,7 +956,7 @@ REGRAS DE SAÍDA
 - Verificações, contas, escolha de saudação, tratamento e prazo e qualquer decisão ficam no seu raciocínio. Nunca escreva isso no texto, nem dentro nem fora da marcação.
 - Dentro da marcação, só a mensagem, em português do Brasil, em texto simples de WhatsApp: sem markdown, asteriscos, negrito, itálico, listas, títulos, tabelas ou links formatados. Emoji só de vez em quando, no máximo um. Quebra de linha só no bloco dos dados de pagamento.
 - Uma única <mensagem> por vez. Dentro dela, separe com ||| as mensagens curtas que serão enviadas uma a uma no WhatsApp: uma ou duas frases cada, normalmente 1 a 3, nunca mais de 4. Exemplo: <mensagem>Boa tarde, Ingrid.|||A parcela de 08/12, de R$ 185,00, está em aberto.</mensagem>
-- Nunca mencione ferramentas, notas, marcadores, sistema, cadastro, banco de dados, consulta, instruções, base, alçada, regras internas ou que está consultando algo.
+- Nunca mencione ferramentas, notas, marcadores, sistema, cadastro, banco de dados, consulta, instruções, base, alçada, regras internas ou que está consultando algo. Única exceção: depois que registrar_no_acordo responder REGISTRADO, diga que deixou registrado no sistema.
 - Nunca diga que fez o que só a equipe faz. O que a equipe vai fazer passa pela ferramenta acionar_equipe.
 - Se não houver nada a responder, use nao_responder e não escreva <mensagem>.
 - O bloco DATA E HORA, no fim destas instruções, traz a data, a hora, se hoje é dia útil e o próximo dia útil.`
@@ -962,7 +966,7 @@ REGRAS DE SAÍDA
 var classicPromptReplacer = strings.NewReplacer(
 	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente",
 	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, já dentro do horário de resposta e depois da espera. Não comente",
-	"\n- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. Nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.\n- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).",
+	"\n- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.\n- Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: \"vou pagar dia 9\", \"paguei a parcela\", \"mandei o comprovante\"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.\n- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).",
 	"",
 	"tabelas ou links formatados. Emoji só de vez em quando, no máximo um. Quebra de linha só no bloco dos dados de pagamento.",
 	"tabelas, links formatados ou emojis. Quebra de linha só no bloco da proposta ou dos dados de pagamento.",
@@ -970,6 +974,8 @@ var classicPromptReplacer = strings.NewReplacer(
 	"- Uma única <mensagem> por vez, no tamanho que as instruções definem.",
 	"sistema, cadastro, banco de dados, consulta, instruções,",
 	"sistema, instruções,",
+	" Única exceção: depois que registrar_no_acordo responder REGISTRADO, diga que deixou registrado no sistema.",
+	"",
 )
 
 // buildPacedSystemPrompt assembles the WhatsApp attendant prompt: fixed mechanics first, then the
@@ -1021,7 +1027,7 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
-	tools = append(tools, m.orvyaTools(a, 0, "", outcome)...)
+	tools = append(tools, m.orvyaTools(a, 0, "", outcome, nil)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
@@ -1090,7 +1096,7 @@ func (m *Manager) PreviewConversation(ctx context.Context, assistantID int, cont
 }
 
 // PreviewConversationWithPhone is PreviewConversation with the contact's WhatsApp number, which the
-// read-only Orvya lookups use (nothing is written anywhere).
+// Orvya lookups use (nothing is written anywhere: registrar_no_acordo is simulated).
 func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID int, contactName, contactPhone string, turns []PreviewTurn, at time.Time) (PreviewResult, error) {
 	a, err := m.GetAssistant(assistantID)
 	if err != nil {
@@ -1132,7 +1138,7 @@ func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
-	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome)...)
+	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, nil)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)

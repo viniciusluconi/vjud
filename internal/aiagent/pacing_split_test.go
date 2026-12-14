@@ -93,7 +93,7 @@ func TestClassicPromptUnchanged(t *testing.T) {
 	cal := alwaysOpenCalendar(time.UTC)
 	now := time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)
 	classic := buildPacedSystemPrompt(models.Assistant{Name: "X"}, now, cal)
-	for _, banned := range []string{"|||", "buscar_acordo", "FALHA_CONSULTA", "alguns segundos", "Emoji só de vez"} {
+	for _, banned := range []string{"|||", "buscar_acordo", "FALHA_CONSULTA", "alguns segundos", "Emoji só de vez", "registrar_no_acordo", "registrado no sistema"} {
 		if strings.Contains(classic, banned) {
 			t.Fatalf("classic prompt has %q", banned)
 		}
@@ -104,7 +104,7 @@ func TestClassicPromptUnchanged(t *testing.T) {
 		}
 	}
 	quick := buildPacedSystemPrompt(models.Assistant{Name: "X", Pacing: models.Pacing{ReplyDelayMaxSeconds: 10}}, now, cal)
-	for _, want := range []string{"|||", "buscar_acordo", "alguns segundos"} {
+	for _, want := range []string{"|||", "buscar_acordo", "alguns segundos", "registrar_no_acordo", "não prometa retorno"} {
 		if !strings.Contains(quick, want) {
 			t.Fatalf("quick prompt lacks %q", want)
 		}

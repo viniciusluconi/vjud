@@ -3,11 +3,13 @@
 //
 // The connection goes through an SSH tunnel to a dedicated Postgres role that sees only the
 // libredesk_agent schema: four views already filtered to the Frutuoso e Luconi office, with no
-// privilege on any Orvya table and read-only transactions. Nothing here writes to Orvya.
+// privilege on any Orvya table and read-only transactions. The one write is AddAgreementNote, which
+// calls a function owned by Orvya that only appends an observation line to an agreement activity.
 package orvya
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -20,7 +22,7 @@ import (
 	"unicode"
 
 	"github.com/jmoiron/sqlx"
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
@@ -344,6 +346,40 @@ func (c *Client) LawsuitsAsDebtor(ctx context.Context, personID string) ([]Lawsu
 		}
 	}
 	return ls, nil
+}
+
+// ErrNoteRejected means Orvya refused the observation (agreement not found, text too short or
+// too long, daily limit reached). The message says why.
+var ErrNoteRejected = errors.New("observação recusada pelo Orvya")
+
+// AddAgreementNote appends one observation line to the description of an agreement activity and
+// returns the line as written (with Orvya's "[IA WhatsApp dd/mm/aaaa hh:mm]" prefix). The role's
+// transactions are read-only by default; only this one is opened as read-write, and the role can
+// do nothing in it but call libredesk_agent.registrar_observacao_acordo.
+func (c *Client) AddAgreementNote(ctx context.Context, agreementID, text string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	tx, err := c.db.BeginTxx(ctx, &sql.TxOptions{})
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SET TRANSACTION READ WRITE`); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	var line string
+	if err := tx.GetContext(ctx, &line, `SELECT libredesk_agent.registrar_observacao_acordo($1, $2)`, agreementID, text); err != nil {
+		// RAISE EXCEPTION in the function comes back as P0001 (raise_exception).
+		var pe *pq.Error
+		if errors.As(err, &pe) && pe.Code == "P0001" {
+			return "", fmt.Errorf("%w: %s", ErrNoteRejected, pe.Message)
+		}
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	return line, nil
 }
 
 // Installment is one parsed line of an agreement.

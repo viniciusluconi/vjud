@@ -1,10 +1,12 @@
 package aiagent
 
-// Read-only Orvya lookups for the WhatsApp (paced) assistant. The assistant finds the person by
-// the conversation's phone, confirms the identity (CPF, or full name plus another registered
-// fact) before any lawsuit or agreement detail is released, then reads the lawsuits where the
-// person is the debtor and their agreements. Nothing is written to Orvya: the assistant never
-// creates or changes an agreement. Any failure or incomplete record sends the case to the team.
+// Orvya lookups for the WhatsApp (paced) assistant. The assistant finds the person by the
+// conversation's phone, confirms the identity (CPF, or full name plus another registered fact)
+// before any lawsuit or agreement detail is released, then reads the lawsuits where the person is
+// the debtor and their agreements. The only write is registrar_no_acordo: one observation line
+// appended to the agreement activity with what the debtor informed (a payment date, a payment
+// made). The assistant never creates or changes an agreement, its installments or their status.
+// Any failure or incomplete record sends the case to the team.
 
 import (
 	"context"
@@ -29,13 +31,16 @@ const (
 	orvyaMaxConfirmTries = 5
 
 	orvyaUnavailableMsg = "FALHA_CONSULTA: o cadastro do escritório não respondeu agora. Não informe nenhum dado de processo, valor ou acordo e não invente nada. Diga ao devedor, numa frase curta, que vai confirmar a informação e retorna por aqui, e use acionar_equipe (execucao) informando que a consulta ao cadastro falhou."
-	orvyaNeedIdentity   = "IDENTIDADE_NAO_CONFIRMADA: confirme a identidade com confirmar_identidade antes de consultar processos ou acordos. Peça o CPF; se ele não souber ou o CPF não constar, peça o nome completo e o nome de quem está cobrando (o credor) ou o número do processo."
+	// orvyaMaxNotesPerDay bounds the observations one conversation writes to Orvya per day.
+	orvyaMaxNotesPerDay = 3
+
+	orvyaNeedIdentity = "IDENTIDADE_NAO_CONFIRMADA: confirme a identidade com confirmar_identidade antes de consultar processos ou acordos. Peça o CPF; se ele não souber ou o CPF não constar, peça o nome completo e o nome de quem está cobrando (o credor) ou o número do processo."
 )
 
 // SetWhatsAppTyping sets the hook that shows "typing..." on WhatsApp.
 func (m *Manager) SetWhatsAppTyping(fn func(inboxID int, sourceID string)) { m.whatsAppTyping = fn }
 
-// SetOrvya enables the read-only Orvya lookups for paced assistants.
+// SetOrvya enables the Orvya lookups (and the agreement observation) for paced assistants.
 func (m *Manager) SetOrvya(c *orvya.Client) { m.orvya = c }
 
 // orvyaState is what the assistant learned about the person in one conversation.
@@ -47,6 +52,11 @@ type orvyaState struct {
 	ConfirmedAt     time.Time `json:"confirmed_at,omitempty"`
 	Tries           int       `json:"tries,omitempty"`
 	TriesDay        string    `json:"tries_day,omitempty"`
+	// Notes counts the observations written to Orvya on NotesDay; NoteTexts avoids writing the
+	// same one twice.
+	Notes     int      `json:"notes,omitempty"`
+	NotesDay  string   `json:"notes_day,omitempty"`
+	NoteTexts []string `json:"note_texts,omitempty"`
 }
 
 // orvyaStore keeps orvyaState per conversation: Redis for real conversations, memory for previews.
@@ -93,28 +103,32 @@ func (s *orvyaStore) save(st orvyaState) {
 	}
 }
 
-// orvyaTools returns the lookup tools, or nil when the integration is off or the assistant is not
+// orvyaTools returns the Orvya tools, or nil when the integration is off or the assistant is not
 // in quick-reply mode (the new WhatsApp mode, whose instructions know these tools). convID 0 keeps
-// the state in memory (previews); contactPhone is the conversation's WhatsApp number.
-func (m *Manager) orvyaTools(a models.Assistant, convID int, contactPhone string, outcome *runOutcome) []ai.Tool {
+// the state in memory and writes nothing to Orvya (previews); contactPhone is the conversation's
+// WhatsApp number; teamNote, when set, leaves a "registro" note in the conversation for each
+// observation written to Orvya.
+func (m *Manager) orvyaTools(a models.Assistant, convID int, contactPhone string, outcome *runOutcome, teamNote func(text string)) []ai.Tool {
 	if m.orvya == nil || !a.Pacing.QuickReplies() {
 		return nil
 	}
-	env := &orvyaEnv{m: m, store: &orvyaStore{m: m, convID: convID}, phone: contactPhone, outcome: outcome, convID: convID}
+	env := &orvyaEnv{m: m, store: &orvyaStore{m: m, convID: convID}, phone: contactPhone, outcome: outcome, convID: convID, teamNote: teamNote}
 	return []ai.Tool{
 		&orvyaPhoneTool{env},
 		&orvyaConfirmTool{env},
 		&orvyaLawsuitsTool{env},
 		&orvyaAgreementTool{env},
+		&orvyaNoteTool{env},
 	}
 }
 
 type orvyaEnv struct {
-	m       *Manager
-	store   *orvyaStore
-	phone   string
-	outcome *runOutcome
-	convID  int
+	m        *Manager
+	store    *orvyaStore
+	phone    string
+	outcome  *runOutcome
+	convID   int
+	teamNote func(text string)
 }
 
 func (e *orvyaEnv) trace(s string) {
@@ -567,7 +581,7 @@ func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now t
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("Use estes dados só para informar. Parcela 'paga' é a registrada pela equipe; comprovante novo ainda não aparece aqui. Pedido de nova data, novo parcelamento, desconto ou qualquer mudança no acordo: não negocie, diga que vai passar para a equipe e use acionar_equipe (decisao).")
+	b.WriteString("Use estes dados só para informar. Parcela 'paga' é a registrada pela equipe; comprovante novo ainda não aparece aqui. Se o devedor só informar algo sobre o acordo (data em que vai pagar, mesmo depois do vencimento, ou pagamento que fez), use registrar_no_acordo. Pedido que precisa de resposta do escritório (desconto, novo parcelamento, mudar valor, 'pode ser?'): não negocie, diga que vai passar para a equipe e use acionar_equipe (decisao).")
 	if trace != nil {
 		if incomplete {
 			trace("buscar_acordo: dados incompletos")
@@ -576,6 +590,157 @@ func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now t
 		}
 	}
 	return b.String()
+}
+
+// ---------------------------------------------------------------------------------------------
+
+type orvyaNoteTool struct{ *orvyaEnv }
+
+func (t *orvyaNoteTool) Name() string { return "registrar_no_acordo" }
+
+func (t *orvyaNoteTool) Description() string {
+	return "Registra nas observações do acordo, no cadastro do escritório, uma informação que o devedor deu sobre o acordo: data em que vai pagar uma parcela (inclusive depois do vencimento), pagamento que diz ter feito ou comprovante enviado, ou outro aviso direto sobre o acordo. Só acrescenta uma observação: não muda parcela, data, valor nem situação, e não vale como aceite do escritório. Só funciona depois de confirmar_identidade e com acordo registrado."
+}
+
+func (t *orvyaNoteTool) Parameters() types.JSONText {
+	return types.JSONText(`{"type":"object","properties":{
+		"numero_processo":{"type":"string","description":"Número do processo do acordo, como veio de buscar_processos_da_pessoa. Pode ficar vazio se a pessoa tem um só acordo."},
+		"observacao":{"type":"string","description":"O que o devedor informou, numa ou duas frases objetivas em terceira pessoa, com parcela, datas e valores como ele disse e o motivo, se deu. Ex.: 'Devedora informou que vai pagar a parcela 02 (venc. 22/11/2026, R$ 240,00) em 09/01/2027, quando receber dinheiro do pai.' ou 'Devedor informou que pagou a parcela 03 (R$ 185,00) em 10/12/2026 e enviou o comprovante pelo WhatsApp.'"}
+	},"required":["observacao"]}`)
+}
+
+// orvyaNoteFallback is what the assistant does when the observation could not be written.
+const orvyaNoteFallback = " Não diga que registrou no sistema. Use acionar_equipe (registro) com a informação do devedor e o motivo da falha, e responda ao devedor só que recebeu a informação (ex.: \"Anotado, obrigado por avisar.\"), sem prometer retorno."
+
+func (t *orvyaNoteTool) Execute(ctx context.Context, args string) (string, error) {
+	var in struct {
+		Numero     string `json:"numero_processo"`
+		Observacao string `json:"observacao"`
+	}
+	_ = json.Unmarshal([]byte(args), &in)
+	text := strings.Join(strings.Fields(in.Observacao), " ")
+	if len([]rune(text)) < 15 {
+		return "OBSERVACAO_VAZIA: escreva em observacao o que o devedor informou (parcela, data, valor, motivo) e chame de novo.", nil
+	}
+	if r := []rune(text); len(r) > 500 {
+		text = string(r[:500])
+	}
+	p, ok, err := t.confirmed(ctx)
+	if err != nil {
+		return t.unavailable(t.Name(), err)
+	}
+	if !ok {
+		return orvyaNeedIdentity, nil
+	}
+
+	st := t.store.load()
+	today := time.Now().Format("2006-01-02")
+	if st.NotesDay != today {
+		st.Notes, st.NotesDay, st.NoteTexts = 0, today, nil
+	}
+	for _, prev := range st.NoteTexts {
+		if strings.EqualFold(prev, text) {
+			t.trace("registrar_no_acordo: já registrado")
+			return "JA_REGISTRADO: esta informação já foi registrada no acordo nesta conversa. Não registre de novo; se precisar, diga ao devedor que já está registrado.", nil
+		}
+	}
+	if st.Notes >= orvyaMaxNotesPerDay {
+		t.trace("registrar_no_acordo: limite do dia")
+		return "LIMITE_DE_REGISTROS: o limite de registros desta conversa hoje foi atingido." + orvyaNoteFallback, nil
+	}
+
+	ls, err := t.m.orvya.LawsuitsAsDebtor(ctx, p.ID)
+	if err != nil {
+		return t.unavailable(t.Name(), err)
+	}
+	want := onlyDigitsStr(in.Numero)
+	numberOf := map[string]string{}
+	var ids []string
+	for _, l := range ls {
+		if want != "" && (l.Number == nil || !strings.Contains(onlyDigitsStr(*l.Number), want)) {
+			continue
+		}
+		numberOf[l.ID] = strOr(l.Number, "sem número")
+		ids = append(ids, l.ID)
+	}
+	if len(ids) == 0 {
+		t.trace("registrar_no_acordo: processo não é desta pessoa")
+		return "PROCESSO_NAO_ENCONTRADO: nenhum processo da pessoa confirmada com esse número. Não fale de processo de outra pessoa." + orvyaNoteFallback, nil
+	}
+	ags, err := t.m.orvya.AgreementsOf(ctx, ids)
+	if err != nil {
+		return t.unavailable(t.Name(), err)
+	}
+	target, choices := pickAgreementForNote(ags)
+	switch {
+	case target == nil && len(choices) > 1:
+		nums := make([]string, 0, len(choices))
+		for _, a := range choices {
+			nums = append(nums, numberOf[a.LawsuitID])
+		}
+		t.trace("registrar_no_acordo: mais de um acordo")
+		return "MAIS_DE_UM_ACORDO: a pessoa tem acordo em mais de um processo (" + strings.Join(nums, "; ") + "). Se não estiver claro de qual ele fala, pergunte citando quem cobra; depois chame de novo com numero_processo.", nil
+	case target == nil:
+		t.trace("registrar_no_acordo: sem acordo registrado")
+		return "SEM_ACORDO: não há acordo registrado para registrar a informação." + orvyaNoteFallback, nil
+	}
+	number := numberOf[target.LawsuitID]
+
+	if t.convID == 0 {
+		// Previews and simulations never write to Orvya.
+		st.Notes++
+		st.NoteTexts = append(st.NoteTexts, text)
+		t.store.save(st)
+		t.trace("registrar_no_acordo: simulação, processo " + number)
+		if t.outcome != nil {
+			t.outcome.previewNotes = append(t.outcome.previewNotes, "ORVYA (SIMULAÇÃO, NADA GRAVADO)\nObservação no acordo do processo "+number+": "+text)
+		}
+		return orvyaNoteDone(number), nil
+	}
+
+	line, err := t.m.orvya.AddAgreementNote(ctx, target.ID, text)
+	if err != nil {
+		t.m.lo.Error("orvya agreement note failed", "conversation_id", t.convID, "agreement_id", target.ID, "error", err)
+		if errors.Is(err, orvya.ErrNoteRejected) {
+			t.trace("registrar_no_acordo: recusado pelo Orvya")
+			return "REGISTRO_RECUSADO (" + strings.TrimPrefix(err.Error(), orvya.ErrNoteRejected.Error()+": ") + ")." + orvyaNoteFallback, nil
+		}
+		t.trace("registrar_no_acordo: falha ao gravar no Orvya")
+		return "FALHA_REGISTRO: não foi possível gravar no cadastro agora." + orvyaNoteFallback, nil
+	}
+	st.Notes++
+	st.NoteTexts = append(st.NoteTexts, text)
+	t.store.save(st)
+	t.m.lo.Info("orvya agreement note written", "conversation_id", t.convID, "agreement_id", target.ID)
+	t.trace("registrar_no_acordo: registrado no acordo do processo " + number)
+	if t.teamNote != nil {
+		t.teamNote("REGISTRADO NO ORVYA, nas observações do acordo do processo " + number + ":\n" + line)
+	}
+	return orvyaNoteDone(number), nil
+}
+
+func orvyaNoteDone(number string) string {
+	return "REGISTRADO nas observações do acordo do processo " + number + ". Diga ao devedor, numa frase curta, que deixou isso registrado no sistema (ex.: \"Deixei registrado aqui no sistema.\"). Não prometa retorno nem prazo, não diga que a equipe vai analisar e não use acionar_equipe por causa desta informação. Registrar não é aceitar: nunca diga que a nova data ou o pagamento está aceito, confirmado ou baixado."
+}
+
+// pickAgreementForNote returns the agreement to annotate: the only one in progress, or the only
+// one at all. With several candidates it returns them so the assistant asks which lawsuit.
+func pickAgreementForNote(ags []orvya.Agreement) (*orvya.Agreement, []orvya.Agreement) {
+	var open []orvya.Agreement
+	for _, a := range ags {
+		if a.Status == "OPEN" {
+			open = append(open, a)
+		}
+	}
+	switch {
+	case len(open) == 1:
+		return &open[0], nil
+	case len(open) > 1:
+		return nil, open
+	case len(ags) == 1:
+		return &ags[0], nil
+	}
+	return nil, ags
 }
 
 func agreementStatusPT(s string) string {
