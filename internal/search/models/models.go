@@ -109,3 +109,21 @@ type ContactResult struct {
 	PhoneNumberCountryCode null.String `db:"phone_number_country_code" json:"phone_number_country_code"`
 	ExternalUserID         null.String `db:"external_user_id" json:"external_user_id"`
 }
+
+// ForwardTarget is a conversation a message can be forwarded to.
+type ForwardTarget struct {
+	UUID                 string         `db:"uuid" json:"uuid"`
+	LastMessage          null.String    `db:"last_message" json:"last_message"`
+	LastMessageAt        null.Time      `db:"last_message_at" json:"last_message_at"`
+	ContactLastInboundAt null.Time      `db:"contact_last_inbound_at" json:"contact_last_inbound_at"`
+	InboxChannel         string         `db:"inbox_channel" json:"inbox_channel"`
+	Contact              ForwardContact `db:"contact" json:"contact"`
+}
+
+type ForwardContact struct {
+	ID          int         `db:"id" json:"id"`
+	FirstName   string      `db:"first_name" json:"first_name"`
+	LastName    string      `db:"last_name" json:"last_name"`
+	AvatarURL   null.String `db:"avatar_url" json:"avatar_url"`
+	PhoneNumber null.String `db:"phone_number" json:"phone_number"`
+}

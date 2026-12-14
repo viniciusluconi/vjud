@@ -148,6 +148,30 @@ func TestSendTextAsReply(t *testing.T) {
 	}
 }
 
+func TestSendReaction(t *testing.T) {
+	for _, emoji := range []string{"👍", ""} {
+		var body map[string]any
+		c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/v26.0/PN1/messages" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			}
+			decode(t, r, &body)
+			writeJSON(w, 200, sendResponse("wamid.r"))
+		})
+		id, err := c.SendReaction(context.Background(), testAccount(), "919876543210", "wamid.orig", emoji)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if id != "wamid.r" {
+			t.Fatalf("unexpected message id %q", id)
+		}
+		reaction, _ := body["reaction"].(map[string]any)
+		if body["type"] != "reaction" || body["to"] != "919876543210" || reaction["message_id"] != "wamid.orig" || reaction["emoji"] != emoji {
+			t.Fatalf("unexpected payload for %q: %v", emoji, body)
+		}
+	}
+}
+
 func TestSendMedia(t *testing.T) {
 	tests := []struct {
 		name        string

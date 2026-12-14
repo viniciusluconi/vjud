@@ -147,6 +147,14 @@ type ParsedMessage struct {
 	ContactUserID string // The contact's WhatsApp user ID (BSUID), when Meta sends one.
 	EditOfID      string // An edit's original message ID.
 	RevokeOfID    string // A revoke's original message ID.
+
+	// A reaction names the message it reacts to. An empty emoji takes the reaction back.
+	ReactionToID  string
+	ReactionEmoji string
+
+	// Forwarded is set when WhatsApp marks the message as forwarded, FrequentlyForwarded when it went through many chats.
+	Forwarded           bool
+	FrequentlyForwarded bool
 }
 
 const (

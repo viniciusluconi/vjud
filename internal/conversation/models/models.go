@@ -368,6 +368,40 @@ type Message struct {
 	ReferenceNumber   string                 `db:"reference_number" json:"-"`
 	Media             []mmodels.Media        `json:"-"`
 	Author            MessageAuthor          `db:"author" json:"author"`
+
+	// WhatsAppLinked is set when the message carries a WhatsApp message ID, which replies and reactions need.
+	WhatsAppLinked bool `db:"-" json:"wa_linked,omitempty"`
+}
+
+// Who reacted, or wrote a quoted message: the contact, or the business (any agent, the AI or the WhatsApp Business app).
+const (
+	ParticipantContact = "contact"
+	ParticipantAgent   = "agent"
+)
+
+// ReplyRef is the message a reply quotes, kept in the reply's meta as it looked when quoted.
+type ReplyRef struct {
+	UUID     string `json:"uuid,omitempty"`
+	SourceID string `json:"source_id,omitempty"`
+	From     string `json:"from,omitempty"`
+	// UserID is the agent who wrote the quoted message, when the business did.
+	UserID int    `json:"user_id,omitempty"`
+	Author string `json:"author,omitempty"`
+	Text   string `json:"text,omitempty"`
+	// Media is the kind of the quoted message's first file: image, video, audio, sticker or document.
+	Media    string `json:"media,omitempty"`
+	FileName string `json:"file_name,omitempty"`
+	// Missing is set when the quoted message is not in Libredesk, e.g. older than the history import.
+	Missing bool `json:"missing,omitempty"`
+}
+
+// Reaction is one participant's emoji on a message. WhatsApp keeps one reaction per participant.
+type Reaction struct {
+	Emoji  string `json:"emoji"`
+	From   string `json:"from"`
+	UserID int    `json:"user_id,omitempty"`
+	Name   string `json:"name,omitempty"`
+	At     string `json:"at"`
 }
 
 // IsContinuityMessage returns true if the message is a continuity email.

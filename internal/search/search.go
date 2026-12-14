@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/dbutil"
@@ -73,6 +74,7 @@ type queries struct {
 	SearchConversationsPage string     `query:"search-conversations-page"`
 	SearchMessages          string     `query:"search-messages"`
 	SearchContacts          *sqlx.Stmt `query:"search-contacts"`
+	ForwardTargets          *sqlx.Stmt `query:"forward-targets"`
 }
 
 // New creates a new search manager
@@ -108,6 +110,43 @@ func (s *Manager) Messages(query models.Query, scope models.ReadScope) ([]models
 func (s *Manager) MessageFirstPage(term string, scope models.ReadScope, limit int) ([]models.MessageResult, error) {
 	results, _, _, err := s.searchMessages(models.Query{Term: term, PageSize: limit}, scope, maxMessageFirstPageSize)
 	return results, err
+}
+
+// maxForwardTargets caps the conversations the forward dialog lists.
+const maxForwardTargets = 50
+
+// ForwardTargets returns the WhatsApp conversations an agent can read, newest first, matched by contact name or number.
+func (s *Manager) ForwardTargets(term string, scope models.ReadScope, limit int) ([]models.ForwardTarget, error) {
+	if limit < 1 || limit > maxForwardTargets {
+		limit = maxForwardTargets
+	}
+	term = strings.TrimSpace(term)
+	args := append([]any{term}, scopeArgs(scope)...)
+	args = append(args, dbutil.ContainsPattern(term), digitsOf(term), limit)
+	var results = make([]models.ForwardTarget, 0)
+	if err := s.q.ForwardTargets.Select(&results, args...); err != nil {
+		s.lo.Error("error listing forward targets", "error", err)
+		return nil, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	return results, nil
+}
+
+// digitsOf returns the digits of a term that looks like a phone number, so "45 9999-0000" finds 4599990000. Other terms give none.
+func digitsOf(term string) string {
+	var digits strings.Builder
+	for _, r := range term {
+		switch {
+		case r >= '0' && r <= '9':
+			digits.WriteRune(r)
+		case r == ' ' || r == '-' || r == '+' || r == '(' || r == ')' || r == '.':
+		default:
+			return ""
+		}
+	}
+	if digits.Len() < 3 {
+		return ""
+	}
+	return digits.String()
 }
 
 // Contacts searches contacts based on the query

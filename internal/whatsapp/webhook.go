@@ -162,9 +162,16 @@ type WebhookMessage struct {
 		Customer string `json:"customer,omitempty"`
 	} `json:"system,omitempty"`
 
+	Reaction *struct {
+		MessageID string `json:"message_id"`
+		Emoji     string `json:"emoji"`
+	} `json:"reaction,omitempty"`
+
 	Context *struct {
-		From string `json:"from"`
-		ID   string `json:"id"`
+		From                string `json:"from"`
+		ID                  string `json:"id"`
+		Forwarded           bool   `json:"forwarded,omitempty"`
+		FrequentlyForwarded bool   `json:"frequently_forwarded,omitempty"`
 	} `json:"context,omitempty"`
 }
 
@@ -347,8 +354,15 @@ func parseWebhookMessage(m WebhookMessage, contactName, phoneNumberID string) Pa
 	}
 	if m.Context != nil {
 		pm.ContextID = m.Context.ID
+		pm.Forwarded = m.Context.Forwarded || m.Context.FrequentlyForwarded
+		pm.FrequentlyForwarded = m.Context.FrequentlyForwarded
 	}
 	switch m.Type {
+	case "reaction":
+		if m.Reaction != nil {
+			pm.ReactionToID = m.Reaction.MessageID
+			pm.ReactionEmoji = m.Reaction.Emoji
+		}
 	case "text":
 		if m.Text != nil {
 			pm.Text = m.Text.Body

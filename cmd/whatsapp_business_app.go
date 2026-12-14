@@ -328,8 +328,18 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return nil
 	}
 	switch m.Type {
-	case "reaction", "ephemeral", "request_welcome", "system", "edit", "revoke":
+	case "ephemeral", "request_welcome", "system", "edit", "revoke":
 		return nil
+	case "reaction":
+		// A reaction sent from the WhatsApp Business app is the business's own; a synced one may be the contact's.
+		if m.ReactionToID == "" {
+			return nil
+		}
+		from := cmodels.ParticipantContact
+		if m.Outgoing {
+			from = cmodels.ParticipantAgent
+		}
+		return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, from, m.ReactionEmoji, m.Timestamp)
 	}
 
 	if ing := app.ingester(); ing != nil {
@@ -371,7 +381,9 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
 		content = ""
 	}
-	meta, _ := json.Marshal(map[string]any{"wa_business_app": true, "wa_business_app_source": m.Source})
+	metaMap := map[string]any{"wa_business_app": true, "wa_business_app_source": m.Source}
+	addWhatsAppContextMeta(app, m, metaMap)
+	meta, _ := json.Marshal(metaMap)
 	msg := cmodels.Message{
 		Channel:     whatsappChannel.ChannelWhatsApp,
 		InboxID:     inboxID,

@@ -1006,6 +1006,7 @@ SELECT
     m.sender_type,
     m.sender_id,
     m.meta,
+    m.source_id,
     c.uuid as conversation_uuid,
     u.id AS "author.id",
     u.first_name AS "author.first_name",
@@ -1055,6 +1056,7 @@ SELECT
    m.sender_id,
    m.sender_type,
    m.meta,
+   m.source_id,
    $1::uuid AS conversation_uuid,
    u.id AS "author.id",
    u.first_name AS "author.first_name",
@@ -1173,6 +1175,94 @@ FROM conversations c
 WHERE m.source_id = $1
   AND c.id = m.conversation_id
 RETURNING m.uuid, c.uuid AS conversation_uuid, m.status, m.meta;
+
+-- name: get-reply-ref-by-uuid
+-- The quoted message as a reply shows it: who wrote it, its text and the kind of its first file.
+SELECT
+    m.uuid,
+    m.conversation_id,
+    COALESCE(m.source_id, '') AS source_id,
+    m.type,
+    m.private,
+    m.content_type,
+    COALESCE(m.content, '') AS content,
+    COALESCE(m.text_content, '') AS text_content,
+    m.meta,
+    m.sender_id,
+    TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author,
+    COALESCE(f.content_type, '') AS media_content_type,
+    COALESCE(f.filename, '') AS media_filename
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+LEFT JOIN LATERAL (
+    SELECT content_type, filename
+    FROM media
+    WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+    ORDER BY id
+    LIMIT 1
+) f ON true
+WHERE m.uuid = $1;
+
+-- name: get-reply-ref-by-source-id
+SELECT
+    m.uuid,
+    m.conversation_id,
+    COALESCE(m.source_id, '') AS source_id,
+    m.type,
+    m.private,
+    m.content_type,
+    COALESCE(m.content, '') AS content,
+    COALESCE(m.text_content, '') AS text_content,
+    m.meta,
+    m.sender_id,
+    TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author,
+    COALESCE(f.content_type, '') AS media_content_type,
+    COALESCE(f.filename, '') AS media_filename
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+LEFT JOIN LATERAL (
+    SELECT content_type, filename
+    FROM media
+    WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+    ORDER BY id
+    LIMIT 1
+) f ON true
+WHERE m.source_id = $1
+ORDER BY m.id
+LIMIT 1;
+
+-- name: set-message-reaction
+-- Replaces the participant's reaction ($3 is a one-item array) or takes it back ($3 is empty).
+-- A non-empty $4 changes nothing unless the participant's reaction is still that emoji.
+UPDATE conversation_messages m
+SET meta = jsonb_set(
+        COALESCE(m.meta, '{}'::jsonb),
+        '{reactions}',
+        COALESCE(
+            (SELECT jsonb_agg(r)
+             FROM jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(m.meta->'reactions') = 'array' THEN m.meta->'reactions' ELSE '[]'::jsonb END
+             ) AS r
+             WHERE r->>'from' IS DISTINCT FROM $2::text),
+            '[]'::jsonb
+        ) || $3::jsonb
+    ),
+    updated_at = NOW()
+FROM conversations c
+WHERE m.id = $1
+  AND c.id = m.conversation_id
+  AND (
+       $4::text = ''
+    OR EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(m.meta->'reactions') = 'array' THEN m.meta->'reactions' ELSE '[]'::jsonb END) AS cur
+        WHERE cur->>'from' = $2::text AND cur->>'emoji' = $4::text
+    )
+  )
+RETURNING m.uuid, c.uuid AS conversation_uuid, m.meta;
+
+-- name: get-message-id-by-source-id
+SELECT id FROM conversation_messages WHERE source_id = $1 ORDER BY id LIMIT 1;
 
 -- name: get-whatsapp-read-receipt-target
 SELECT cm.source_id, c.inbox_id

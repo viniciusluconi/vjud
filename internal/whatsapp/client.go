@@ -112,6 +112,18 @@ func (c *Client) SendText(ctx context.Context, acc Account, toPhone, body, reply
 	return c.sendMessage(ctx, acc, payload)
 }
 
+// SendReaction reacts to a message with an emoji. An empty emoji takes the reaction back.
+func (c *Client) SendReaction(ctx context.Context, acc Account, toPhone, messageID, emoji string) (string, error) {
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"recipient_type":    "individual",
+		"to":                toPhone,
+		"type":              "reaction",
+		"reaction":          map[string]string{"message_id": messageID, "emoji": emoji},
+	}
+	return c.sendMessage(ctx, acc, payload)
+}
+
 // SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker.
 func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType, mediaID, caption, filename, replyToID string) (string, error) {
 	media := map[string]any{"id": mediaID}

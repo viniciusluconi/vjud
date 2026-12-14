@@ -64,6 +64,10 @@ func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.
 	if sourceID == "" || metaStatus == "" {
 		return nil
 	}
+	// A reaction is no message of its own: its status only says whether it reached the contact.
+	if m.applyWhatsAppReactionStatus(sourceID, metaStatus) {
+		return nil
+	}
 	if eventAt.IsZero() {
 		eventAt = time.Now().UTC()
 	}
@@ -113,7 +117,8 @@ func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.
 	if metaStatus == WhatsAppStatusFailed {
 		m.lo.Error("whatsapp message delivery failed", "conversation_uuid", row.ConversationUUID, "message_uuid", row.UUID, "source_id", sourceID, "provider_status", metaStatus, "provider_error_code", errorCode)
 	}
-	m.BroadcastMessageUpdate(row.ConversationUUID, row.UUID, map[string]any{"status": row.Status, "meta": stripCSATUUID(row.Meta)})
+	// A status names the message by its WhatsApp ID, so the message can now be quoted and reacted to.
+	m.BroadcastMessageUpdate(row.ConversationUUID, row.UUID, map[string]any{"status": row.Status, "meta": stripCSATUUID(row.Meta), "wa_linked": IsWhatsAppMessageID(sourceID)})
 	return nil
 }
 
@@ -207,6 +212,11 @@ func (m *Manager) csatTemplateLanguage(inboxID int) string {
 }
 
 // whatsAppWindowOpen reports whether the contact is inside Meta's 24h window. Scoped to (contact, inbox), not a single conversation.
+// WhatsAppWindowOpen reports whether WhatsApp takes free-form messages to the contact: within 24 hours of the contact's last message.
+func (m *Manager) WhatsAppWindowOpen(contactID, inboxID int) bool {
+	return m.whatsAppWindowOpen(contactID, inboxID)
+}
+
 func (m *Manager) whatsAppWindowOpen(contactID, inboxID int) bool {
 	var ts sql.NullTime
 	if err := m.q.GetContactWindowInboundAt.Get(&ts, contactID, inboxID); err != nil {
@@ -320,6 +330,10 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		}
 		if err := m.validateWhatsAppContent(content, hasAttachments); err != nil {
 			return content, err
+		}
+		// WhatsApp shows the quote only for a message it issued the ID of.
+		if ref, ok := replyRefFromMeta(metaMap); ok && IsWhatsAppMessageID(ref.SourceID) {
+			send.ReplyToWAMessageID = ref.SourceID
 		}
 	}
 

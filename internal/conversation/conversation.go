@@ -122,12 +122,14 @@ type Manager struct {
 	incomingMessageQueue       chan models.IncomingMessage
 	outgoingMessageQueue       chan models.Message
 	outgoingProcessingMessages sync.Map
-	closed                     bool
-	closedMu                   sync.RWMutex
-	wg                         sync.WaitGroup
-	continuityConfig           ContinuityConfig
-	subjectRefFormat           string
-	aiAgent                    AIAgentEngine
+	// reactionSends holds the reactions sent to WhatsApp until their status arrives, keyed by WhatsApp message ID.
+	reactionSends    sync.Map
+	closed           bool
+	closedMu         sync.RWMutex
+	wg               sync.WaitGroup
+	continuityConfig ContinuityConfig
+	subjectRefFormat string
+	aiAgent          AIAgentEngine
 }
 
 type replyNotificationGroup struct {
@@ -409,6 +411,10 @@ type queries struct {
 	UpdateMessageSourceIDByUUID        *sqlx.Stmt `query:"update-message-source-id-by-uuid"`
 	ApplyWhatsAppMessageStatus         *sqlx.Stmt `query:"apply-whatsapp-message-status"`
 	MergeMessageMetaByUUID             *sqlx.Stmt `query:"merge-message-meta-by-uuid"`
+	GetReplyRefByUUID                  *sqlx.Stmt `query:"get-reply-ref-by-uuid"`
+	GetReplyRefBySourceID              *sqlx.Stmt `query:"get-reply-ref-by-source-id"`
+	SetMessageReaction                 *sqlx.Stmt `query:"set-message-reaction"`
+	GetMessageIDBySourceID             *sqlx.Stmt `query:"get-message-id-by-source-id"`
 	GetWhatsAppReadReceiptTarget       *sqlx.Stmt `query:"get-whatsapp-read-receipt-target"`
 	UpdateConversationLastInboundAt    *sqlx.Stmt `query:"update-conversation-last-inbound-at"`
 	GetContactWindowInboundAt          *sqlx.Stmt `query:"get-contact-window-inbound-at"`

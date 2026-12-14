@@ -183,10 +183,12 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		return fmt.Errorf("missing message id or sender")
 	}
 
-	// Reactions and sync/welcome events would otherwise land as placeholder rows and reset the 24h window.
+	// Sync/welcome events would otherwise land as placeholder rows and reset the 24h window. A reaction is kept on the message it reacts to, and does not open the window either.
 	switch m.Type {
-	case "reaction", "ephemeral", "request_welcome":
+	case "ephemeral", "request_welcome":
 		return nil
+	case "reaction":
+		return applyWhatsAppContactReaction(app, m)
 	case "system":
 		return applyWhatsAppSystemEvent(app, m)
 	}
@@ -316,6 +318,7 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 	if m.Type == "unsupported" {
 		patch["wa_unsupported"] = true
 	}
+	addWhatsAppContextMeta(app, m, patch)
 
 	if len(patch) == 0 {
 		return nil
@@ -326,6 +329,30 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 		return nil
 	}
 	return raw
+}
+
+// addWhatsAppContextMeta keeps what WhatsApp shows above a message: the message it quotes, or the forwarded label.
+func addWhatsAppContextMeta(app *App, m whatsapp.ParsedMessage, patch map[string]any) {
+	if m.ContextID != "" && app.conversation != nil {
+		patch["reply_to"] = app.conversation.ReplyRefForSourceID(m.ContextID)
+	}
+	if m.Forwarded {
+		patch["forwarded"] = true
+	}
+	if m.FrequentlyForwarded {
+		patch["frequently_forwarded"] = true
+	}
+}
+
+// applyWhatsAppContactReaction keeps the contact's reaction on the message it names. An empty emoji takes it back.
+func applyWhatsAppContactReaction(app *App, m whatsapp.ParsedMessage) error {
+	if m.ReactionToID == "" {
+		return nil
+	}
+	if ing := app.ingester(); ing != nil {
+		defer ing.lockSender(m.From)()
+	}
+	return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, cmodels.ParticipantContact, m.ReactionEmoji, m.Timestamp)
 }
 
 // fetchWhatsAppAttachments returns (nil, nil) on a permanent (4xx) failure so a placeholder is stored. Any other error propagates for a queue retry.

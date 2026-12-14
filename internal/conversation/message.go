@@ -423,6 +423,7 @@ func (m *Manager) GetMessage(uuid string) (models.Message, error) {
 		}
 		return message, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
+	message.WhatsAppLinked = whatsAppLinked(message.SourceID)
 
 	// Generate signed URLs for attachments.
 	m.SignAttachmentURLs(message.Attachments)
@@ -558,7 +559,13 @@ func (m *Manager) RenderStaffTemplate(conversationUUID string, senderID int, con
 
 // SendPrivateNote inserts a private message in a conversation.
 func (m *Manager) SendPrivateNote(media []mmodels.Media, senderID int, conversationUUID, content string, mentions []models.MentionInput) (models.Message, error) {
+	return m.SendPrivateNoteWithMeta(media, senderID, conversationUUID, content, mentions, nil)
+}
+
+// SendPrivateNoteWithMeta inserts a private message carrying meta, e.g. the message it quotes.
+func (m *Manager) SendPrivateNoteWithMeta(media []mmodels.Media, senderID int, conversationUUID, content string, mentions []models.MentionInput, meta json.RawMessage) (models.Message, error) {
 	message := models.Message{
+		Meta:             meta,
 		ConversationUUID: conversationUUID,
 		SenderID:         senderID,
 		UploadUserID:     senderID,
@@ -1889,6 +1896,9 @@ func (m *Manager) getConversationMessages(conversationUUID string, page, pageSiz
 	if err := tx.Select(&messages, query, qArgs...); err != nil {
 		m.lo.Error("error fetching conversations", "error", err)
 		return messages, pageSize, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	for i := range messages {
+		messages[i].WhatsAppLinked = whatsAppLinked(messages[i].SourceID)
 	}
 
 	return messages, pageSize, nil
