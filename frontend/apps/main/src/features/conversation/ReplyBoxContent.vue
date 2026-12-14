@@ -1,6 +1,71 @@
 <template>
+  <!-- Chat channels get the WhatsApp Web style composer, email and fullscreen keep the full editor. -->
+  <div v-if="isChatLayout" class="flex flex-col">
+    <div
+      v-if="messageType === 'private_note'"
+      class="mb-1.5 flex items-center gap-1.5 px-3 text-xs font-medium text-muted-foreground"
+    >
+      <StickyNote class="size-3.5 shrink-0" />
+      <span class="truncate">{{ $t('globals.terms.privateNote', 1) }}</span>
+      <button
+        v-if="canSendReply"
+        type="button"
+        class="ml-auto rounded-full p-1 hover:bg-background/60 hover:text-foreground max-md:p-2"
+        :aria-label="$t('globals.terms.reply', 1)"
+        @click="toggleMessageType"
+      >
+        <X class="size-3.5" />
+      </button>
+    </div>
+
+    <MacroActionsPreview
+      v-if="conversationStore.getMacro(MACRO_CONTEXT.REPLY)?.actions?.length > 0"
+      :actions="conversationStore.getMacro(MACRO_CONTEXT.REPLY).actions"
+      :onRemove="(action) => conversationStore.removeMacroAction(action, MACRO_CONTEXT.REPLY)"
+      class="mb-2"
+    />
+
+    <ReplyBoxAttachmentPreview
+      v-if="uploadedFiles.length > 0 || uploadingFiles.length > 0"
+      :attachments="uploadedFiles"
+      :uploadingFiles="uploadingFiles"
+      :onDelete="handleOnFileDelete"
+      class="mb-2"
+    />
+
+    <ReplyBoxMenuBar
+      variant="chat"
+      :pillClass="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
+      :isPrivateNote="messageType === 'private_note'"
+      :canToggleMessageType="canSendReply && canSendPrivateNote"
+      :isWhatsApp="isWhatsAppReply"
+      :showWhatsAppTemplate="isWhatsAppReply"
+      :handleFileUpload="handleFileUpload"
+      :isSending="isSending"
+      :enableSend="enableSend"
+      :handleSend="handleSend"
+      :handleSendAndSetStatus="handleSendAndSetStatus"
+      :isGenerating="isGenerating"
+      :showGenerateReply="messageType !== 'private_note'"
+      @emojiSelect="handleEmojiSelect"
+      @generateReply="$emit('generateReply')"
+      @toggleMessageType="toggleMessageType"
+      @toggleFullscreen="toggleFullscreen"
+    >
+      <Editor
+        ref="editorRef"
+        class="chat-composer-editor"
+        v-model:htmlContent="htmlContent"
+        v-model:textContent="textContent"
+        v-bind="editorProps"
+        :placeholder="t('globals.terms.typeMessage')"
+        v-on="editorListeners"
+      />
+    </ReplyBoxMenuBar>
+  </div>
+
   <!-- Set fixed width only when not in fullscreen. -->
-  <div class="flex flex-col h-full" :class="{ 'max-h-[600px]': !isFullscreen }">
+  <div v-else class="flex flex-col h-full" :class="{ 'max-h-[600px]': !isFullscreen }">
     <!-- Message type toggle -->
     <div
       class="flex items-center justify-between"
@@ -166,21 +231,9 @@
         ref="editorRef"
         v-model:htmlContent="htmlContent"
         v-model:textContent="textContent"
-        :message-type="messageType"
+        v-bind="editorProps"
         :placeholder="isCramped ? t('globals.terms.typeMessage') : t('editor.hint.full')"
-        :insertContent="insertContent"
-        :autoFocus="false"
-        :disabled="isDraftLoading"
-        :enableMentions="messageType === 'private_note'"
-        :enableConversationReferences="messageType === 'private_note'"
-        :enableInlineImages="conversationStore.current.inbox_channel === 'email'"
-        :getSuggestions="getSuggestions"
-        :getConversationSuggestions="getConversationSuggestions"
-        @aiGenerationChange="emit('aiGenerationChange', $event)"
-        @send="handleSend"
-        @mentionsChanged="handleMentionsChanged"
-        @filesDropped="handleFilesDropped"
-        @toggleMessageType="toggleMessageType"
+        v-on="editorListeners"
       />
     </div>
 
@@ -231,7 +284,7 @@ import { ref, computed, nextTick, watch, useId } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
-import { Maximize2, Minimize2, Minus, X } from 'lucide-vue-next'
+import { Maximize2, Minimize2, Minus, StickyNote, X } from 'lucide-vue-next'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import { useConversationStore } from '@main/stores/conversation'
@@ -381,6 +434,9 @@ const isWhatsAppReply = computed(
     conversationStore.current?.inbox_channel === WHATSAPP_CHANNEL &&
     messageType.value !== 'private_note'
 )
+const isChatLayout = computed(
+  () => !props.isFullscreen && conversationStore.current?.inbox_channel !== 'email'
+)
 const isCramped = useIsComposerCramped()
 const emitter = useEmitter()
 const { t } = useI18n()
@@ -409,6 +465,27 @@ const hideRecipientField = async (field) => {
   }
   await nextTick()
   validateEmails()
+}
+
+// Both layouts render the same editor, only its placeholder and position differ.
+const editorProps = computed(() => ({
+  messageType: messageType.value,
+  insertContent: insertContent.value,
+  autoFocus: false,
+  disabled: props.isDraftLoading,
+  enableMentions: messageType.value === 'private_note',
+  enableConversationReferences: messageType.value === 'private_note',
+  enableInlineImages: conversationStore.current.inbox_channel === 'email',
+  getSuggestions,
+  getConversationSuggestions
+}))
+
+const editorListeners = {
+  aiGenerationChange: (value) => emit('aiGenerationChange', value),
+  send: () => handleSend(),
+  mentionsChanged: (value) => handleMentionsChanged(value),
+  filesDropped: (files) => handleFilesDropped(files),
+  toggleMessageType: () => toggleMessageType()
 }
 
 const toggleFullscreen = () => {

@@ -213,3 +213,22 @@
     }
   }
 }
+
+// WhatsApp Web style composer: one line that grows up to about six, then scrolls.
+.editor-wrapper.chat-composer-editor {
+  max-height: 9rem;
+
+  .tiptap.ProseMirror {
+    min-height: 1.5rem;
+    line-height: 1.5rem;
+  }
+
+  .tiptap p {
+    margin: 0;
+  }
+
+  .tiptap p.is-editor-empty:first-child::before {
+    font-size: inherit;
+    color: hsl(var(--muted-foreground));
+  }
+}

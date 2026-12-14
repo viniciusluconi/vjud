@@ -142,9 +142,16 @@
 
     <!-- Main Editor non-fullscreen -->
     <div
-      class="bg-card text-card-foreground box m-2 px-2 pt-2 flex flex-col relative"
-      :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
       v-if="!isCollapsed && !isEditorFullscreen"
+      class="flex flex-col relative"
+      :class="
+        isChatLayout
+          ? 'border-t border-border bg-muted px-2 py-2 md:px-4 md:py-2.5'
+          : [
+              'bg-card text-card-foreground box m-2 px-2 pt-2',
+              { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
+            ]
+      "
     >
       <ReplyBoxContent
         ref="replyBoxContentRef"
@@ -446,12 +453,12 @@ const setMessageTypeFromPalette = (type) => {
 
 const focusFromPalette = () => {
   // The cramped layout renders no editor until the fullscreen dialog opens.
-  if (isCramped.value && !isEditorFullscreen.value) {
+  if (isCollapsed.value && isCramped.value && !isEditorFullscreen.value) {
     isEditorFullscreen.value = true
     nextTick(() => fullscreenContentRef.value?.focus())
     return
   }
-  if (isMinimized.value) {
+  if (isCollapsed.value) {
     isMinimized.value = false
     nextTick(() => replyBoxContentRef.value?.focus())
     return
@@ -461,7 +468,7 @@ const focusFromPalette = () => {
 
 const toggleMinimize = () => {
   // Unmounting the editor mid AI rewrite drops the result and leaves isGenerating stuck.
-  if (isCramped.value || isEditorFullscreen.value || isGenerating.value) return
+  if (isChatLayout.value || isCramped.value || isEditorFullscreen.value || isGenerating.value) return
   isMinimized.value = !isMinimized.value
   if (!isMinimized.value) nextTick(() => replyBoxContentRef.value?.focus())
 }
@@ -490,7 +497,10 @@ const hasTextContent = computed(() => {
 // textContent stays empty while the composer is collapsed, no editor is mounted to fill it.
 const draftPreview = computed(() => textContent.value.trim() || getTextFromHTML(htmlContent.value))
 
-const isCollapsed = computed(() => isCramped.value || isMinimized.value)
+// Chat channels use the WhatsApp Web style bar, always inline, never minimized.
+const isChatLayout = computed(() => conversationStore.current?.inbox_channel !== 'email')
+
+const isCollapsed = computed(() => !isChatLayout.value && (isCramped.value || isMinimized.value))
 
 const expandComposer = () => {
   if (isCramped.value) isEditorFullscreen.value = true

@@ -1,5 +1,153 @@
 <template>
+  <!-- WhatsApp Web style: one rounded bar with the add menu, emoji, the editor and a round send button. -->
   <div
+    v-if="variant === 'chat'"
+    class="relative flex items-end"
+    @keydown.capture="emojiPickerPointerOpened = false"
+  >
+    <Transition
+      :css="emojiPickerPointerOpened"
+      enter-active-class="transition-[opacity,transform] [transition-duration:125ms] ease-out motion-reduce:duration-100"
+      enter-from-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
+      enter-to-class="opacity-100 scale-100"
+      leave-active-class="transition-[opacity,transform] duration-100 ease-out"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
+    >
+      <EmojiPicker
+        ref="emojiPickerRef"
+        :native="true"
+        @select="onSelectEmoji"
+        class="origin-bottom-left absolute bottom-full mb-2 left-0 z-20"
+        v-if="isEmojiPickerVisible"
+      />
+    </Transition>
+    <input
+      type="file"
+      class="hidden"
+      ref="attachmentInput"
+      multiple
+      :accept="attachmentAccept"
+      @change="handleFileUpload"
+    />
+    <div
+      class="relative flex min-h-11 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-card px-1.5 py-1 shadow-sm max-md:min-h-12"
+      :class="pillClass"
+    >
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <DropdownMenuTrigger as-child>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                :class="[CHAT_ICON_BUTTON_CLASS, '[&[data-state=open]>svg]:rotate-45']"
+                :aria-label="$t('globals.terms.more')"
+              >
+                <Plus class="!size-5 transition-transform" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{{ $t('globals.terms.more') }}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent side="top" align="start" :side-offset="10" class="min-w-56">
+          <DropdownMenuItem class="gap-2" @click="triggerFileUpload">
+            <Paperclip class="size-4 text-muted-foreground" />
+            {{ $t('globals.messages.attachFile') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem v-if="showWhatsAppTemplate" class="gap-2" @click="openTemplatePicker">
+            <WhatsAppIcon class="size-4 text-muted-foreground" />
+            {{ $t('globals.messages.sendTemplate') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="gap-2" @click="openMacroPicker">
+            <Zap class="size-4 text-muted-foreground" />
+            {{ $t('actions.applyMacro') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            v-if="showGenerateReply"
+            class="gap-2"
+            :disabled="isGenerating"
+            @click="emit('generateReply')"
+          >
+            <Sparkles class="size-4 text-muted-foreground" />
+            {{ $t('replyBox.generateReply') }}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator v-if="canToggleMessageType || showSendButton" />
+          <DropdownMenuItem
+            v-if="canToggleMessageType"
+            class="gap-2"
+            :disabled="isGenerating"
+            @click="emit('toggleMessageType')"
+          >
+            <component
+              :is="isPrivateNote ? MessageSquare : StickyNote"
+              class="size-4 text-muted-foreground"
+            />
+            {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
+          </DropdownMenuItem>
+          <DropdownMenuSub v-if="showSendButton">
+            <DropdownMenuSubTrigger :disabled="!enableSend" class="gap-2">
+              <CircleCheck class="size-4 text-muted-foreground" />
+              {{ $t('replyBox.sendAndSetAs') }}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem
+                v-for="status in conversationStore.statusOptionsNoSnooze"
+                :key="status.value"
+                @click="handleSendAndSetStatus(status.name)"
+              >
+                {{ status.label }}
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuItem class="gap-2" @click="emit('toggleFullscreen')">
+            <Maximize2 class="size-4 text-muted-foreground" />
+            {{ $t('globals.terms.expand') }}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            ref="emojiTriggerRef"
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="[CHAT_ICON_BUTTON_CLASS, { 'text-primary': isEmojiPickerVisible }]"
+            :aria-label="$t('globals.messages.addEmoji')"
+            :aria-pressed="isEmojiPickerVisible"
+            @click="toggleEmojiPicker"
+          >
+            <Smile class="!size-5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
+      </Tooltip>
+      <div class="min-w-0 flex-1 self-center px-1.5 py-1.5">
+        <slot />
+      </div>
+      <Loader2
+        v-if="isGenerating"
+        class="mb-2.5 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
+      />
+      <Button
+        v-if="showSendButton"
+        type="button"
+        size="icon"
+        class="size-9 shrink-0 rounded-full shadow-none transition-opacity max-md:size-10 disabled:opacity-40"
+        :aria-label="$t('globals.messages.send')"
+        :disabled="!enableSend"
+        :isLoading="isSending"
+        @click="handleSend"
+      >
+        <SendHorizontal class="!size-[18px]" />
+      </Button>
+    </div>
+  </div>
+
+  <div
+    v-else
     class="relative flex min-h-14 shrink-0 flex-wrap justify-between gap-y-2"
     @keydown.capture="emojiPickerPointerOpened = false"
     :class="{ 'items-end': isFullscreen, 'items-center': !isFullscreen }"
@@ -149,19 +297,38 @@
 <script setup>
 const ICON_BUTTON_CLASS =
   'border-border/70 bg-background px-2 py-2 text-muted-foreground shadow-none max-md:min-h-11 max-md:min-w-11'
+const CHAT_ICON_BUTTON_CLASS =
+  'size-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground max-md:size-10'
 
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { Button } from '@shared-ui/components/ui/button'
 import { Toggle } from '@shared-ui/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { Paperclip, Smile, Zap, ChevronDownIcon, Sparkles, Loader2 } from 'lucide-vue-next'
+import {
+  Paperclip,
+  Smile,
+  Zap,
+  ChevronDownIcon,
+  Sparkles,
+  Loader2,
+  Plus,
+  SendHorizontal,
+  StickyNote,
+  MessageSquare,
+  CircleCheck,
+  Maximize2
+} from 'lucide-vue-next'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuItem,
   DropdownMenuContent,
-  DropdownMenuLabel
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent
 } from '@shared-ui/components/ui/dropdown-menu'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { useConversationStore } from '@main/stores/conversation'
@@ -180,9 +347,20 @@ const isEmojiPickerVisible = ref(false)
 const emojiPickerPointerOpened = ref(false)
 const emojiPickerRef = ref(null)
 const emojiTriggerRef = ref(null)
-const emit = defineEmits(['emojiSelect', 'generateReply'])
+const emit = defineEmits(['emojiSelect', 'generateReply', 'toggleMessageType', 'toggleFullscreen'])
 
 const props = defineProps({
+  // 'chat' renders the WhatsApp Web style bar, the editor goes in the default slot.
+  variant: {
+    type: String,
+    default: 'default'
+  },
+  pillClass: {
+    type: [String, Array, Object],
+    default: ''
+  },
+  isPrivateNote: Boolean,
+  canToggleMessageType: Boolean,
   isFullscreen: Boolean,
   isWhatsApp: Boolean,
   showWhatsAppTemplate: Boolean,
