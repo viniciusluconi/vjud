@@ -145,7 +145,15 @@ type Pacing struct {
 	OfficePauseDisabled bool `json:"office_pause_disabled"`
 	// WindowGuardDisabled turns off the WhatsApp 24-hour customer service window check.
 	WindowGuardDisabled bool `json:"window_guard_disabled"`
+	// ReplyDelayMinSeconds and ReplyDelayMaxSeconds switch to quick replies: the answer goes out a
+	// random number of seconds in this range after the customer's last message, and the quiet
+	// period and the minute delays are ignored. Zero maximum keeps the minute-based pacing.
+	ReplyDelayMinSeconds int `json:"reply_delay_min_seconds"`
+	ReplyDelayMaxSeconds int `json:"reply_delay_max_seconds"`
 }
+
+// QuickReplies reports whether the delay is in seconds (ReplyDelay*Seconds) instead of minutes.
+func (p Pacing) QuickReplies() bool { return p.ReplyDelayMaxSeconds > 0 }
 
 // Normalize fills defaults and clamps out-of-range values.
 func (p *Pacing) Normalize() {
@@ -171,6 +179,12 @@ func (p *Pacing) Normalize() {
 	}
 	if p.BusinessHoursID < 0 {
 		p.BusinessHoursID = 0
+	}
+	if p.ReplyDelayMaxSeconds < 0 || p.ReplyDelayMaxSeconds > 120 {
+		p.ReplyDelayMaxSeconds = 0
+	}
+	if p.ReplyDelayMinSeconds < 0 || p.ReplyDelayMinSeconds > p.ReplyDelayMaxSeconds {
+		p.ReplyDelayMinSeconds = p.ReplyDelayMaxSeconds
 	}
 }
 

@@ -5,6 +5,7 @@ package aiagent
 import (
 	"database/sql"
 	"embed"
+	"github.com/abhinavxd/libredesk/internal/orvya"
 	"math"
 	"slices"
 	"strings"
@@ -79,6 +80,11 @@ type Manager struct {
 	user     *user.Manager
 	notifier *notifier.Service
 	redis    *redis.Client
+
+	// orvya reads the office's records (read-only); nil when the integration is off.
+	orvya *orvya.Client
+	// whatsAppTyping shows "typing..." to the customer on a WhatsApp inbox; nil when unavailable.
+	whatsAppTyping func(inboxID int, sourceID string)
 
 	maxSteps           int
 	maxHistoryMessages int

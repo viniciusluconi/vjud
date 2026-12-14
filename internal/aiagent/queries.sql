@@ -184,7 +184,9 @@ SELECT is_always_open, hours, holidays FROM business_hours WHERE id = $1;
 
 -- name: count-ai-turns-last-day
 -- Rolling 24-hour turn count for human-paced assistants, whose conversations run for weeks.
+-- A reply sent as several messages counts once: only its first part (or a single message) counts.
 SELECT count(*) FROM conversation_messages
 WHERE conversation_id = $1 AND sender_id = $2 AND type = 'outgoing' AND private = false
   AND NOT COALESCE((meta->>'is_csat')::boolean, false)
+  AND COALESCE(meta->>'ai_part', '1') = '1'
   AND created_at > now() - interval '24 hours';

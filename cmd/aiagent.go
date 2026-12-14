@@ -138,6 +138,8 @@ func handleAIAssistantPreview(r *fastglue.Request) error {
 			// Transcript and ContactName drive the WhatsApp-mode conversation preview.
 			Transcript  []aiagent.PreviewTurn `json:"transcript"`
 			ContactName string                `json:"contact_name"`
+			// ContactPhone is the simulated WhatsApp number, used by the read-only Orvya lookups.
+			ContactPhone string `json:"contact_phone"`
 			// At (RFC 3339) fixes the simulated moment; empty simulates the next response hour.
 			At string `json:"at"`
 		}
@@ -156,7 +158,7 @@ func handleAIAssistantPreview(r *fastglue.Request) error {
 				return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 			}
 		}
-		res, err := app.aiAgent.PreviewConversation(r.RequestCtx, id, req.ContactName, req.Transcript, at)
+		res, err := app.aiAgent.PreviewConversationWithPhone(r.RequestCtx, id, req.ContactName, req.ContactPhone, req.Transcript, at)
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}

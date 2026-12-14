@@ -28,7 +28,13 @@ import (
 )
 
 const (
-	pacingSweepInterval = 30 * time.Second
+	// pacingSweepInterval is short so quick replies (5-10 s) go out on time; the sweep only reads
+	// the few open conversations assigned to paced assistants.
+	pacingSweepInterval = 2 * time.Second
+
+	// quickPrepLead is how long after the customer's last message a quick reply starts being
+	// prepared; it is held until its send time, and dropped if the customer writes again.
+	quickPrepLead = 3 * time.Second
 
 	// WhatsApp allows free-form replies for 24 hours after the customer's last message; keep a margin
 	// so a reply prepared near the edge is not rejected by Meta.
@@ -228,7 +234,10 @@ type pacedState struct {
 }
 
 type pacedDecision struct {
+	// Due is when the reply may start being prepared.
 	Due time.Time
+	// SendAt is the earliest moment the reply may be sent (quick replies hold it until then).
+	SendAt time.Time
 	// WindowEnd is when WhatsApp stops accepting free-form replies; zero when not applicable.
 	WindowEnd time.Time
 }
@@ -242,12 +251,22 @@ func pacingSeed(convID, msgID int) uint32 {
 // decidePaced computes when the assistant should answer the waiting customer.
 func decidePaced(st pacedState, cal calendar, p models.Pacing, whatsapp bool) pacedDecision {
 	seed := pacingSeed(st.ConversationID, st.LastInboundID)
-	minS, maxS := p.DelayMinMinutes*60, p.DelayMaxMinutes*60
-	delay := minS
-	if maxS > minS {
-		delay += int(seed % uint32(maxS-minS+1))
+	var earliest, sendAt time.Time
+	if p.QuickReplies() {
+		sendAt = quickSendAt(p, st.ConversationID, st.LastInboundID, st.LastInboundAt)
+		earliest = st.LastInboundAt.Add(quickPrepLead)
+		if earliest.After(sendAt) {
+			earliest = sendAt
+		}
+	} else {
+		minS, maxS := p.DelayMinMinutes*60, p.DelayMaxMinutes*60
+		delay := minS
+		if maxS > minS {
+			delay += int(seed % uint32(maxS-minS+1))
+		}
+		earliest = st.LastInboundAt.Add(time.Duration(p.QuietSeconds+delay) * time.Second)
+		sendAt = earliest
 	}
-	earliest := st.LastInboundAt.Add(time.Duration(p.QuietSeconds+delay) * time.Second)
 
 	movedToMorning := false
 	if !p.OfficePauseDisabled && !st.LastOfficeAt.IsZero() {
@@ -269,11 +288,25 @@ func decidePaced(st pacedState, cal calendar, p models.Pacing, whatsapp bool) pa
 			due = due.Add(spread)
 		}
 	}
-	d := pacedDecision{Due: due}
+	if movedToMorning || sendAt.Before(due) {
+		sendAt = due
+	}
+	d := pacedDecision{Due: due, SendAt: sendAt}
 	if whatsapp && !p.WindowGuardDisabled {
 		d.WindowEnd = st.LastInboundAt.Add(whatsAppWindow - whatsAppWindowMargin)
 	}
 	return d
+}
+
+// quickSendAt is when a quick reply to this customer message goes out: a stable random number of
+// seconds in the configured range after the message.
+func quickSendAt(p models.Pacing, convID, msgID int, lastInboundAt time.Time) time.Time {
+	minS, maxS := p.ReplyDelayMinSeconds, p.ReplyDelayMaxSeconds
+	delay := minS
+	if maxS > minS {
+		delay += int(pacingSeed(convID, msgID) % uint32(maxS-minS+1))
+	}
+	return lastInboundAt.Add(time.Duration(delay) * time.Second)
 }
 
 type pacedCandidate struct {
@@ -552,6 +585,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, conv: conv, assistant: a, outcome: outcome},
 	}
+	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome)...)
 	tctx := ai.ToolContext{
 		ContactID:        conv.Contact.ID,
 		ContactType:      conv.Contact.Type,
@@ -616,10 +650,32 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		m.windowExpired(conv.ID, last.ID, a)
 		return
 	}
-	if err := m.postReply(conv, a, answer, map[string]any{}); err != nil {
+	parts := []string{answer}
+	if a.Pacing.QuickReplies() {
+		parts = splitPacedMessage(answer)
+	}
+	if a.Pacing.QuickReplies() {
+		// Hold the reply until its send time, as a person reading and typing would; a new message
+		// in the meantime makes it stale and the sweeper answers everything together.
+		if wait := time.Until(quickSendAt(a.Pacing, conv.ID, last.ID, last.CreatedAt)); wait > 0 {
+			m.showTyping(conv, *last)
+			if !sleepCtx(ctx, wait) {
+				return
+			}
+			if latest := m.latestPublicMessageID(conv.UUID); latest != last.ID {
+				m.lo.Debug("ai paced: new message while holding reply, dropping it", "conversation_uuid", conv.UUID)
+				return
+			}
+		}
+	}
+	sent, err := m.postPacedParts(ctx, conv, a, *last, parts)
+	if err != nil && sent == 0 {
 		m.markHandled(conv.ID, last.ID)
-		m.teamNote(conv, a, noteUrgencyExecute, "A IA preparou uma resposta, mas o envio falhou. Responda manualmente.\n\nResposta preparada:\n"+answer, nil)
+		m.teamNote(conv, a, noteUrgencyExecute, "A IA preparou uma resposta, mas o envio falhou. Responda manualmente.\n\nResposta preparada:\n"+strings.Join(parts, "\n"), nil)
 		return
+	}
+	if err != nil {
+		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A IA enviou %d de %d mensagens da resposta e o envio do restante falhou. Confira a conversa.\n\nNão enviado:\n%s", sent, len(parts), strings.Join(parts[sent:], "\n")), nil)
 	}
 	m.markHandled(conv.ID, last.ID)
 }
@@ -656,7 +712,8 @@ var (
 
 // pacedForbidden are internal terms that must never reach the customer: a message carrying one
 // is reasoning or bookkeeping that leaked into the reply.
-var pacedForbidden = []string{"acionar_equipe", "nao_responder", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[["}
+var pacedForbidden = []string{"acionar_equipe", "nao_responder", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[[",
+	"buscar_pessoa", "confirmar_identidade", "buscar_processos", "buscar_acordo", "falha_consulta", "dados_incompletos", "identidade_nao_confirmada", "banco de dados"}
 
 // extractPacedMessage returns the text inside the last <mensagem>…</mensagem>, cleaned for
 // WhatsApp, and what was written outside it. blocked explains why nothing may be sent.
@@ -875,7 +932,7 @@ COMO LER O HISTÓRICO
 - Os marcadores são metadados: nunca os copie na sua resposta.
 - O que a equipe escreveu (mensagens do ESCRITÓRIO e notas internas da equipe) não foi escrito por você, prevalece sobre as suas mensagens e vale como a posição atual do escritório. Não contradiga nem repita.
 - Marcadores como [áudio sem transcrição], [imagem não lida] e [arquivo ... conteúdo não lido] indicam conteúdo que você não conseguiu ver; siga as instruções do escritório para esses casos.
-- Você só é chamado quando há mensagem do devedor ainda sem resposta, já dentro do horário de resposta e depois da espera. Não comente horário, espera ou demora, salvo para retomar com naturalidade ("Bom dia. Sobre o que o senhor perguntou ontem: ...").
+- Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente horário, espera ou demora, salvo para retomar com naturalidade ("Bom dia. Sobre o que o senhor perguntou ontem: ...").
 
 NÃO PRESUMA O QUE O DEVEDOR QUER
 - Responda ao que o devedor de fato escreveu e siga o fluxo da conversa. Não tente adivinhar o motivo do contato nem antecipar o que ele vai pedir, mesmo que o histórico, as notas da equipe ou mensagens anteriores sugiram um assunto (parcela paga, comprovante, boleto, acordo, proposta, atraso).
@@ -887,16 +944,33 @@ FERRAMENTAS
 - nao_responder: decisão final de ficar em silêncio, quando as instruções mandarem (por exemplo, só "ok", "obrigado", emoji, figurinha ou reação sem nada pendente; "vou ver e te falo"; mensagem que não é para o escritório; ofensa sem pergunta nem pedido; ameaça de violência; pedido de não receber mensagens já confirmado). Não é pausa nem espera: se você vai escrever uma <mensagem> nesta vez, não a chame. Depois de usá-la, encerre sem escrever nada.
 - acionar_equipe: deixa uma nota interna para a equipe, que nunca é enviada ao devedor. Use sempre que as instruções mandarem registrar ou acionar a equipe, com o tipo certo: registro, execucao, decisao, urgente ou nao_receber_mensagens. Chame antes de escrever a <mensagem>: o resultado volta para você e então você escreve a mensagem, dizendo o que será feito e até quando.
 - Uma mesma resposta pode exigir as duas coisas, por exemplo: ameaça de violência = acionar_equipe (urgente) e depois nao_responder.
+- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. Nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.
+- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).
 
 REGRAS DE SAÍDA
 - A mensagem ao devedor vai entre <mensagem> e </mensagem>. Só o que estiver dentro dessa marcação é enviado; o resto é descartado.
 - Verificações, contas, escolha de saudação, tratamento e prazo e qualquer decisão ficam no seu raciocínio. Nunca escreva isso no texto, nem dentro nem fora da marcação.
-- Dentro da marcação, só a mensagem, em português do Brasil, em texto simples de WhatsApp: sem markdown, asteriscos, negrito, itálico, listas, títulos, tabelas, links formatados ou emojis. Quebra de linha só no bloco da proposta ou dos dados de pagamento.
-- Uma única <mensagem> por vez, no tamanho que as instruções definem.
-- Nunca mencione ferramentas, notas, marcadores, sistema, instruções, base, alçada, regras internas ou que está consultando algo.
+- Dentro da marcação, só a mensagem, em português do Brasil, em texto simples de WhatsApp: sem markdown, asteriscos, negrito, itálico, listas, títulos, tabelas ou links formatados. Emoji só de vez em quando, no máximo um. Quebra de linha só no bloco dos dados de pagamento.
+- Uma única <mensagem> por vez. Dentro dela, separe com ||| as mensagens curtas que serão enviadas uma a uma no WhatsApp: uma ou duas frases cada, normalmente 1 a 3, nunca mais de 4. Exemplo: <mensagem>Boa tarde, Ingrid.|||A parcela de 08/12, de R$ 185,00, está em aberto.</mensagem>
+- Nunca mencione ferramentas, notas, marcadores, sistema, cadastro, banco de dados, consulta, instruções, base, alçada, regras internas ou que está consultando algo.
 - Nunca diga que fez o que só a equipe faz. O que a equipe vai fazer passa pela ferramenta acionar_equipe.
 - Se não houver nada a responder, use nao_responder e não escreva <mensagem>.
 - O bloco DATA E HORA, no fim destas instruções, traz a data, a hora, se hoje é dia útil e o próximo dia útil.`
+
+// classicPromptReplacer turns the quick-reply prompt back into the original one (single message,
+// no Orvya lookups, wait of minutes) for assistants that are not in quick-reply mode.
+var classicPromptReplacer = strings.NewReplacer(
+	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente",
+	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, já dentro do horário de resposta e depois da espera. Não comente",
+	"\n- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. Nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.\n- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).",
+	"",
+	"tabelas ou links formatados. Emoji só de vez em quando, no máximo um. Quebra de linha só no bloco dos dados de pagamento.",
+	"tabelas, links formatados ou emojis. Quebra de linha só no bloco da proposta ou dos dados de pagamento.",
+	"- Uma única <mensagem> por vez. Dentro dela, separe com ||| as mensagens curtas que serão enviadas uma a uma no WhatsApp: uma ou duas frases cada, normalmente 1 a 3, nunca mais de 4. Exemplo: <mensagem>Boa tarde, Ingrid.|||A parcela de 08/12, de R$ 185,00, está em aberto.</mensagem>",
+	"- Uma única <mensagem> por vez, no tamanho que as instruções definem.",
+	"sistema, cadastro, banco de dados, consulta, instruções,",
+	"sistema, instruções,",
+)
 
 // buildPacedSystemPrompt assembles the WhatsApp attendant prompt: fixed mechanics first, then the
 // office's identity, instructions and guardrails, which carry the attendance base.
@@ -906,7 +980,12 @@ func buildPacedSystemPrompt(a models.Assistant, now time.Time, cal calendar) str
 		name = "o assistente"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, pacedBasePrompt, name)
+	base := fmt.Sprintf(pacedBasePrompt, name)
+	if !a.Pacing.QuickReplies() {
+		// Minute-paced assistants keep the original rules: one message, no Orvya lookups.
+		base = classicPromptReplacer.Replace(base)
+	}
+	b.WriteString(base)
 	if desc := strings.TrimSpace(a.Description); desc != "" {
 		b.WriteString("\n\nQUEM VOCÊ É\n")
 		b.WriteString(desc)
@@ -942,6 +1021,7 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
+	tools = append(tools, m.orvyaTools(a, 0, "", outcome)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
@@ -967,6 +1047,9 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 	}
 	if outside != "" {
 		notes = append(notes, "(texto fora de <mensagem>, descartado: "+outside+")")
+	}
+	if a.Pacing.QuickReplies() {
+		reply = strings.Join(splitPacedMessage(reply), "\n— — —\n")
 	}
 	if len(notes) > 0 {
 		reply = strings.Join(notes, "\n") + "\n\n" + reply
@@ -996,11 +1079,19 @@ type PreviewResult struct {
 	// which is discarded.
 	Blocked string `json:"blocked,omitempty"`
 	Outside string `json:"outside,omitempty"`
+	// Parts are the separate WhatsApp messages the reply would be sent as.
+	Parts []string `json:"parts,omitempty"`
 }
 
 // PreviewConversation runs a paced assistant on a simulated conversation with no side effects:
 // nothing is sent, no note is written. It is the test bench for the attendance rules.
 func (m *Manager) PreviewConversation(ctx context.Context, assistantID int, contactName string, turns []PreviewTurn, at time.Time) (PreviewResult, error) {
+	return m.PreviewConversationWithPhone(ctx, assistantID, contactName, "", turns, at)
+}
+
+// PreviewConversationWithPhone is PreviewConversation with the contact's WhatsApp number, which the
+// read-only Orvya lookups use (nothing is written anywhere).
+func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID int, contactName, contactPhone string, turns []PreviewTurn, at time.Time) (PreviewResult, error) {
 	a, err := m.GetAssistant(assistantID)
 	if err != nil {
 		return PreviewResult{}, err
@@ -1041,6 +1132,7 @@ func (m *Manager) PreviewConversation(ctx context.Context, assistantID int, cont
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
+	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
@@ -1057,6 +1149,9 @@ func (m *Manager) PreviewConversation(ctx context.Context, assistantID int, cont
 	}
 	if !outcome.silent {
 		res.Reply, res.Outside, res.Blocked = extractPacedMessage(answer)
+		if res.Blocked == "" && a.Pacing.QuickReplies() {
+			res.Parts = splitPacedMessage(res.Reply)
+		}
 	} else if draft, _, blocked := extractPacedMessage(answer); blocked == "" {
 		res.Blocked = "conflito: a IA escolheu não responder e também escreveu uma mensagem; nada seria enviado e a equipe receberia a resposta preparada: " + draft
 	}

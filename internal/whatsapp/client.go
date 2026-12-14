@@ -179,6 +179,20 @@ func (c *Client) MarkRead(ctx context.Context, acc Account, messageID string) er
 	return err
 }
 
+// SendTyping marks the customer's message as read and shows the typing indicator, which Meta
+// hides after 25 seconds or when the next message is delivered.
+func (c *Client) SendTyping(ctx context.Context, acc Account, messageID string) error {
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"status":            "read",
+		"message_id":        messageID,
+		"typing_indicator":  map[string]string{"type": "text"},
+	}
+	endpoint := fmt.Sprintf("%s/%s/%s/messages", c.baseURL, acc.Version(), acc.PhoneNumberID)
+	_, err := c.doRequest(ctx, http.MethodPost, endpoint, payload, acc)
+	return err
+}
+
 func (c *Client) GetMediaURL(ctx context.Context, acc Account, mediaID string) (MediaInfo, error) {
 	endpoint := fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), mediaID)
 	body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)

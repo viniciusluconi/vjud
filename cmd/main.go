@@ -370,6 +370,8 @@ func main() {
 		pushNotification: pushNotification,
 		wsHub:            wsHub,
 	}
+	// The WhatsApp assistant shows "typing..." between the messages of a reply.
+	aiAgent.SetWhatsAppTyping(func(inboxID int, sourceID string) { sendWhatsAppTyping(app, inboxID, sourceID) })
 	app.consts.Store(constants)
 	helpCenterCacheOpts.Logger = log.New(helpCenterCacheLogWriter{lo: app.lo}, "", 0)
 

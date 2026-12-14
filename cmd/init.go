@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/abhinavxd/libredesk/internal/orvya"
 	"log"
 	"os"
 	"path/filepath"
@@ -1157,6 +1158,19 @@ func initAIAgent(db *sqlx.DB, i18n *i18n.I18n, aiManager *ai.Manager, convo *con
 	}, aiManager, convo, inboxManager, mediaManager, settingManager, userManager, notifierService, rdb)
 	if err != nil {
 		log.Fatalf("error initializing AI agent manager: %v", err)
+	}
+	// Read-only access to the office's records in Orvya, through the SSH tunnel (ORVYA_DB_* env).
+	if oc, err := orvya.NewFromEnv(); err != nil {
+		log.Printf("orvya integration disabled: %v", err)
+	} else if oc != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if err := oc.Ping(ctx); err != nil {
+			log.Printf("orvya not reachable at startup, lookups will report the failure: %v", err)
+		} else {
+			log.Printf("orvya read-only integration enabled")
+		}
+		cancel()
+		m.SetOrvya(oc)
 	}
 	return m
 }

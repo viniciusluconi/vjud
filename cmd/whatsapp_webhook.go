@@ -631,3 +631,20 @@ func markWhatsAppMessageRead(app *App, inboxID int, sourceID string) {
 		app.lo.Warn("error marking whatsapp message read", "inbox_id", inboxID, "source_id", sourceID, "error", err)
 	}
 }
+
+// sendWhatsAppTyping shows the typing indicator to the customer, tied to their inbound message.
+// Meta shows it for up to 25 seconds or until the next message is sent. Best-effort.
+func sendWhatsAppTyping(app *App, inboxID int, sourceID string) {
+	if app.whatsappClient == nil || sourceID == "" {
+		return
+	}
+	cfg, err := whatsAppConfigForInbox(app, inboxID)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), whatsappChannel.MetaCallTimeout)
+	defer cancel()
+	if err := app.whatsappClient.SendTyping(ctx, cfg.Account(), sourceID); err != nil {
+		app.lo.Debug("error sending whatsapp typing indicator", "inbox_id", inboxID, "error", err)
+	}
+}
