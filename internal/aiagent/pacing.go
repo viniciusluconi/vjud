@@ -596,6 +596,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		ContactEmail:     func() string { return conv.Contact.Email.String },
 		Verified:         func() bool { return false },
 		OnToolRequest:    outcome.toolCalled,
+		CheckAnswer:      pacedAnswerCheck(outcome),
 	}
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
@@ -717,6 +718,27 @@ var (
 var pacedForbidden = []string{"acionar_equipe", "nao_responder", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[[",
 	"buscar_pessoa", "confirmar_identidade", "buscar_processos", "buscar_acordo", "falha_consulta", "dados_incompletos", "identidade_nao_confirmada", "banco de dados",
 	"registrar_no_acordo", "observacao_vazia", "ja_registrado", "registro_recusado", "falha_registro", "sem_acordo", "mais_de_um_acordo"}
+
+// pacedCorrectionPrompt goes back to the model when its final answer would send nothing; %s is why.
+const pacedCorrectionPrompt = `[AVISO DO SISTEMA — não é mensagem do devedor]
+Sua última resposta não pode ser enviada: %s. Nada foi enviado ao devedor.
+Escreva agora a resposta final ao devedor, inteira entre <mensagem> e </mensagem>, seguindo todas as instruções. As ferramentas que você já usou nesta vez já valeram (notas e registros já foram feitos): não as chame de novo para o mesmo fim. Se a decisão certa for ficar em silêncio, chame nao_responder.`
+
+// pacedAnswerCheck rejects a final answer that would send nothing (no <mensagem>, an empty one or
+// one with internal terms), so the model gets a chance to rewrite it instead of the customer
+// going unanswered. A run that chose silence is left alone.
+func pacedAnswerCheck(outcome *runOutcome) func(string) string {
+	return func(answer string) string {
+		if outcome.silent {
+			return ""
+		}
+		if _, _, blocked := extractPacedMessage(answer); blocked != "" {
+			outcome.trace = append(outcome.trace, "resposta devolvida para correção: "+blocked)
+			return fmt.Sprintf(pacedCorrectionPrompt, blocked)
+		}
+		return ""
+	}
+}
 
 // extractPacedMessage returns the text inside the last <mensagem>…</mensagem>, cleaned for
 // WhatsApp, and what was written outside it. blocked explains why nothing may be sent.
@@ -1030,7 +1052,7 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 	tools = append(tools, m.orvyaTools(a, 0, "", outcome, nil)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
+	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
 	if err != nil {
 		return "", nil, err
 	}
@@ -1141,7 +1163,7 @@ func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID 
 	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, nil)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
+	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
 	if err != nil {
 		return PreviewResult{}, err
 	}

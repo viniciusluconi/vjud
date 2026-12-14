@@ -145,6 +145,9 @@ type ToolContext struct {
 	Verified func() bool
 	// OnToolRequest receives a custom tool's name and display name just before its HTTP request is sent.
 	OnToolRequest func(name, displayName string)
+	// CheckAnswer, when set, reviews each final answer. A non-empty result is sent back to the model
+	// as a correction and the run goes on, keeping its tool results, up to maxAnswerCorrections times.
+	CheckAnswer func(answer string) string
 }
 
 func (c ToolContext) verified() bool { return c.Verified != nil && c.Verified() }

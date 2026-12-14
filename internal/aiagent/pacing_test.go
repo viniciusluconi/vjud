@@ -291,3 +291,23 @@ func TestAnyTimeRepliesOutsideBusinessHoursButKeepsOfficePause(t *testing.T) {
 		t.Fatalf("after an office message due %v, want monday 08:00-09:30", d.Due)
 	}
 }
+
+func TestPacedAnswerCheck(t *testing.T) {
+	out := &runOutcome{}
+	check := pacedAnswerCheck(out)
+	if fix := check("<mensagem>Bom dia.</mensagem>"); fix != "" {
+		t.Fatalf("a valid answer must pass, got %q", fix)
+	}
+	for _, bad := range []string{"", "Bom dia.", "<mensagem></mensagem>", "<mensagem>vou usar acionar_equipe</mensagem>"} {
+		if fix := check(bad); !strings.Contains(fix, "<mensagem>") {
+			t.Fatalf("answer %q must be sent back, got %q", bad, fix)
+		}
+	}
+	if len(out.trace) != 4 {
+		t.Fatalf("each correction must show in the trace, got %v", out.trace)
+	}
+	out.silent = true
+	if fix := check(""); fix != "" {
+		t.Fatalf("a silent run must not be sent back, got %q", fix)
+	}
+}

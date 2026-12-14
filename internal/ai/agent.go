@@ -90,6 +90,7 @@ func (m *Manager) newAgentRun(systemPrompt string, history []models.ChatMessage,
 		Messages:    messages,
 		MaxSteps:    maxSteps,
 		Approvals:   approvals,
+		CheckAnswer: tctx.CheckAnswer,
 	}, nil
 }
 
