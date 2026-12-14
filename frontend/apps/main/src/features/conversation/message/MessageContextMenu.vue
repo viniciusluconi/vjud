@@ -17,7 +17,7 @@
         />
       </div>
       <div
-        class="flex w-[217px] flex-col gap-1 rounded-2xl border border-black/10 bg-popover p-1 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
+        class="flex w-[217px] flex-col gap-0.5 rounded-2xl border border-black/10 bg-popover p-1.5 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
       >
         <ContextMenuItem
           v-if="showWhatsAppActions"

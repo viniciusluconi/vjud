@@ -36,17 +36,17 @@ const searchTerm = defineModel('searchTerm', { type: String, default: '' })
       {{ $t('globals.messages.notFound') }}
     </div>
     <ComboboxContent>
-      <ComboboxViewport class="h-[300px] overflow-y-auto overflow-x-hidden p-1">
+      <ComboboxViewport class="h-[300px] overflow-y-auto overflow-x-hidden p-1.5">
         <ComboboxVirtualizer
           v-slot="{ option }"
           :options="items"
-          :estimate-size="32"
+          :estimate-size="36"
           :text-content="(item) => item.label"
         >
           <ComboboxItem
             :key="option.value"
             :value="option"
-            class="flex h-8 w-full cursor-default select-none items-center rounded-sm px-2 text-sm outline-none data-[highlighted]:bg-accent"
+            class="flex h-9 w-full cursor-default select-none items-center rounded-xl px-2.5 text-sm outline-none data-[highlighted]:bg-[var(--chat-hover)]"
           >
             <slot :item="option">{{ option.label }}</slot>
           </ComboboxItem>

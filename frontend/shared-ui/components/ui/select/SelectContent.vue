@@ -56,7 +56,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       <SelectViewport
         :class="
           cn(
-            'py-1.5',
+            'p-1.5',
             position === 'popper' &&
               'h-[--radix-select-trigger-height] w-full min-w-[--radix-select-trigger-width]'
           )

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createQuickReplySource, filterQuickReplies } from './quickReplies'
+import { createQuickReplySource, filterQuickReplies, shortcutName } from './quickReplies'
 
 const reply = (id, name) => ({ id, name, actions: [], has_message_content: true })
 
@@ -17,6 +17,13 @@ describe('filterQuickReplies', () => {
   it('ignores case and accents', () => {
     expect(filterQuickReplies(replies, 'SAUDA').map((r) => r.id)).toEqual([3])
     expect(filterQuickReplies([reply(4, 'Saudacao')], 'saudação').map((r) => r.id)).toEqual([4])
+  })
+
+  it('matches names saved with their own "/" by what comes after it', () => {
+    const slashed = [reply(5, '/acordo'), reply(6, '/novo acordo')]
+    expect(filterQuickReplies(slashed, 'aco').map((r) => r.id)).toEqual([5, 6])
+    expect(shortcutName(slashed[0])).toBe('acordo')
+    expect(shortcutName(reply(7, 'boleto'))).toBe('boleto')
   })
 })
 

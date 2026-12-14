@@ -49,7 +49,7 @@
       :side-offset="8"
       :align-offset="isMobile ? 0 : 40"
     >
-      <DropdownMenuLabel class="font-normal space-y-2 px-4">
+      <DropdownMenuLabel class="font-normal space-y-2">
         <!-- User header -->
         <div class="flex items-center gap-2 py-1.5 text-left text-sm">
           <Avatar class="h-8 w-8">

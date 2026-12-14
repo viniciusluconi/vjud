@@ -1,13 +1,13 @@
 <template>
   <div
     v-if="items.length > 0"
-    class="mention-list bg-background border rounded-lg shadow-lg overflow-hidden max-h-60 overflow-y-auto"
+    class="mention-list max-h-60 overflow-y-auto rounded-[18px] border bg-popover p-1.5 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]"
   >
     <button
       v-for="(item, index) in items"
       :key="item.id"
-      class="mention-item w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-muted"
-      :class="{ 'bg-muted': index === selectedIndex }"
+      class="mention-item w-full rounded-xl text-left px-2.5 py-2 flex items-center gap-2"
+      :class="index === selectedIndex ? 'is-selected bg-[var(--chat-hover)]' : 'can-hover:hover:bg-[var(--chat-hover)]'"
       @click="selectItem(index)"
     >
       <span v-if="item.type === 'team'" class="text-lg">{{ item.emoji || '👥' }}</span>
@@ -19,7 +19,7 @@
       <span class="text-xs text-muted-foreground">{{ getTypeLabel(item.type) }}</span>
     </button>
   </div>
-  <div v-else-if="query" class="mention-list bg-background border rounded-lg shadow-lg p-3">
+  <div v-else-if="query" class="mention-list rounded-[18px] border bg-popover px-4 py-3 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]">
     <span class="text-sm text-muted-foreground">{{ $t('globals.messages.noResultsFound') }}</span>
   </div>
 </template>
@@ -92,7 +92,7 @@ watch(
 // Scroll selected item into view on keyboard navigation
 watch(selectedIndex, () => {
   nextTick(() => {
-    document.querySelector('.mention-item.bg-muted')?.scrollIntoView({ block: 'nearest' })
+    document.querySelector('.mention-item.is-selected')?.scrollIntoView({ block: 'nearest' })
   })
 })
 

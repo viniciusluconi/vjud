@@ -135,7 +135,8 @@ Inside forms, give every supporting button `type="button"` and submit buttons `t
 Use `Badge` variants: `default`, `secondary`, `destructive`, `success`, or `outline`.
 Use `AlertDialogAction` with `variant="destructive"` for removal confirmations.
 Use the shared `Tooltip` for its inverted surface, 12px text, and `rounded-md` corners.
-Menus, context menus, and selects use full-width 36px rows with 16px side padding, 20px icons, and `--chat-hover` for the row under the pointer.
+Menus, context menus, selects, comboboxes, and the composer's lists follow WhatsApp Web: the surface has 6px padding, and rows are 36px with `rounded-xl` corners, 10px side padding, and 20px icons.
+The row under the pointer or keyboard gets `--chat-hover`, inset from the surface's edges, so row text sits 16px from the edge. Separators stop 8px short of the edges.
 Tabs are pills inside a pill track. Checkboxes are 18px squares with 4px corners.
 
 ## Fields and interaction states

@@ -23,7 +23,7 @@
       ref="listRef"
       role="listbox"
       aria-labelledby="quick-reply-title"
-      class="min-h-0 overflow-y-auto pb-1.5"
+      class="min-h-0 overflow-y-auto px-1.5 pb-1.5"
     >
       <button
         v-for="(reply, index) in items"
@@ -31,7 +31,7 @@
         type="button"
         role="option"
         :aria-selected="index === selectedIndex"
-        class="flex w-full flex-col items-start px-4 py-2 text-left"
+        class="flex w-full flex-col items-start rounded-xl px-2.5 py-2 text-left"
         :class="
           index === selectedIndex
             ? 'bg-[var(--chat-hover)]'
@@ -40,7 +40,7 @@
         @click="selectItem(index)"
       >
         <span class="max-w-full truncate text-[15px] font-semibold leading-5 text-foreground">
-          /{{ reply.name }}
+          /{{ shortcutName(reply) }}
         </span>
         <span class="min-h-5 max-w-full truncate text-sm leading-5 text-muted-foreground">
           {{ preview(reply) }}
@@ -68,6 +68,7 @@ import { getTextFromHTML } from '@shared-ui/utils/string'
 import { useMacroStore } from '@main/stores/macro'
 import { useUserStore } from '@main/stores/user'
 import { permissions as perms } from '@main/constants/permissions.js'
+import { shortcutName } from '@main/features/conversation/quickReplies'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },

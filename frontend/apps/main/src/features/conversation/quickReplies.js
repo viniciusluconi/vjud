@@ -7,14 +7,17 @@ const fold = (text) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
 
+// The shortcut without the "/" that opens the list: macros are often named "/acordo" already.
+export const shortcutName = (reply) => (reply?.name || '').trim().replace(/^\/+/, '')
+
 // Shortcuts that start with what was typed come first, then those that only contain it.
 export const filterQuickReplies = (replies, query) => {
-  const typed = fold(query).trim()
+  const typed = fold(query).trim().replace(/^\/+/, '')
   if (!typed) return replies
   const starting = []
   const containing = []
   for (const reply of replies) {
-    const name = fold(reply.name)
+    const name = fold(shortcutName(reply))
     if (name.startsWith(typed)) starting.push(reply)
     else if (name.includes(typed)) containing.push(reply)
   }
