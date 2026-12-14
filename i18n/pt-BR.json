@@ -2004,6 +2004,8 @@
   "admin.ai.assistant.pacing.windowGuardHint": "Com a janela fechada, o assistente não envia e deixa uma nota para a equipe responder com um modelo aprovado.",
   "admin.ai.assistant.pacing.ignoredFieldsHint": "Neste modo, as opções de tom, tamanho, transferência e referências a artigos não são usadas: as instruções e os limites definem a voz, e a equipe de reserva é a avisada pelas notas do assistente.",
   "admin.ai.provider.claudeHint": "Claude pela API nativa da Anthropic (SDK oficial), com cache de prompt. Crie a chave de API no Console da Anthropic (platform.claude.com), em API keys. O uso é cobrado nessa organização do Console (os planos Max, Ultra e Team incluem créditos mensais de API que podem ser vinculados a ela).",
+  "admin.ai.provider.claudeCodeHint": "Claude pela sua assinatura (Pro, Max, Team ou Enterprise), usando o Claude Code CLI instalado no servidor. Rode `claude setup-token` no seu computador e cole o token abaixo. O uso consome os limites da assinatura.",
+  "admin.ai.provider.claudeCodeToken": "Token do setup-token",
   "admin.ai.provider.claudeEffortHint": "Esforço do Claude: low, medium (padrão), high, xhigh ou max. Mais esforço pensa mais e custa mais.",
   "admin.ai.provider.claudeNoEmbeddings": "O Claude não oferece embeddings. Use um provedor compatível com OpenAI para os embeddings.",
   "conversation.message.reply": "Responder",

@@ -19,7 +19,11 @@
             </SelectContent>
           </Select>
           <p class="ui-description">{{ t('admin.ai.presetHint') }}</p>
-          <p v-if="isClaude" class="ui-description">{{ t('admin.ai.provider.claudeHint') }}</p>
+          <p v-if="isClaude" class="ui-description">
+            {{
+              isSubscription ? t('admin.ai.provider.claudeCodeHint') : t('admin.ai.provider.claudeHint')
+            }}
+          </p>
         </div>
 
         <FormGrid class="provider-grid"
@@ -53,7 +57,9 @@
         <FormGrid class="provider-grid">
           <FormField v-slot="{ componentField }" name="api_key">
             <FormItem>
-              <FormLabel>{{ t('globals.terms.apiKey') }}</FormLabel>
+              <FormLabel>{{
+                isSubscription ? t('admin.ai.provider.claudeCodeToken') : t('globals.terms.apiKey')
+              }}</FormLabel>
               <FormControl>
                 <Input
                   type="password"
@@ -197,9 +203,13 @@ const formLoading = ref(false)
 const testLoading = ref(false)
 const hasApiKey = ref(false)
 const selectedPreset = ref('')
-// provider: 'anthropic' uses the native Claude client (official SDK); anything else is OpenAI-compatible.
+// provider: 'anthropic' uses the Claude API (official SDK), 'claude_code' a Claude subscription through
+// the Claude Code CLI; anything else is OpenAI-compatible.
 const provider = ref('openai')
-const isClaude = computed(() => provider.value === 'anthropic')
+const claudeProviders = ['anthropic', 'claude_code']
+const isClaude = computed(() => claudeProviders.includes(provider.value))
+const isSubscription = computed(() => provider.value === 'claude_code')
+const savedProvider = ref('openai')
 
 // Sensible starting values shown when a provider has none saved yet.
 // Temperature stays blank: some models reject non-default values, so the provider default is the safe start.
@@ -221,6 +231,15 @@ const completionPresets = [
     value: 'anthropic',
     label: 'Anthropic Claude (nativo)',
     provider: 'anthropic',
+    base_url: '',
+    model: 'claude-opus-5-5',
+    reasoning_effort: 'medium',
+    max_tokens: '16000'
+  },
+  {
+    value: 'claude_code',
+    label: 'Claude (assinatura, via Claude Code)',
+    provider: 'claude_code',
     base_url: '',
     model: 'claude-opus-5-5',
     reasoning_effort: 'medium',
@@ -280,7 +299,13 @@ const presets = computed(() => (props.showEmbeddingFields ? embeddingPresets : c
 const applyPreset = (value) => {
   const preset = presets.value.find((p) => p.value === value)
   if (!preset) return
+  const wasSubscription = isSubscription.value
   provider.value = preset.provider || 'openai'
+  // An API key and a subscription token are not interchangeable.
+  if (wasSubscription !== isSubscription.value) {
+    const isSaved = isSubscription.value === (savedProvider.value === 'claude_code')
+    form.setFieldValue('api_key', isSaved && hasApiKey.value ? '•'.repeat(10) : '')
+  }
   form.setFieldValue('base_url', preset.base_url)
   form.setFieldValue('model', preset.model)
   if (preset.reasoning_effort != null) form.setFieldValue('reasoning_effort', preset.reasoning_effort)
@@ -342,8 +367,9 @@ onMounted(async () => {
     const resp = await api.getAIConfig(props.type)
     const data = resp.data.data || {}
     hasApiKey.value = !!data.has_api_key
-    provider.value = data.provider === 'anthropic' ? 'anthropic' : 'openai'
-    if (provider.value === 'anthropic') selectedPreset.value = 'anthropic'
+    provider.value = claudeProviders.includes(data.provider) ? data.provider : 'openai'
+    savedProvider.value = provider.value
+    if (isClaude.value) selectedPreset.value = provider.value
     // Defaults only seed a provider with nothing saved; on a saved one an absent value was cleared on purpose.
     const configured = !!(data.model || data.base_url || data.has_api_key)
     const seed = configured ? { temperature: '', maxTokens: '', dimensions: '' } : fieldDefaults
@@ -417,6 +443,7 @@ const onSubmit = form.handleSubmit(async (values) => {
     formLoading.value = true
     await api.updateAIConfig(props.type, buildPayload(values))
     hasApiKey.value = !!values.api_key
+    savedProvider.value = provider.value
     form.setFieldValue('api_key', hasApiKey.value ? '•'.repeat(10) : '')
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       description: t('globals.messages.savedSuccessfully')

@@ -331,7 +331,7 @@ func (m *Manager) VisionEnabled() bool {
 		return false
 	}
 	// Every current Claude model reads images.
-	return cfg.Vision || providerName(cfg) == ProviderAnthropic
+	return cfg.Vision || isClaudeProvider(providerName(cfg))
 }
 
 // UpdateProviderConfig updates a provider type's config; a masked api_key keeps the stored key, a blank one clears it.
@@ -344,6 +344,11 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 	existing, err := m.getRawProviderConfig(providerType)
 	if err != nil {
 		return err
+	}
+
+	// A stored API key and a subscription token are not interchangeable.
+	if strings.Contains(in.APIKey, stringutil.PasswordDummy) && switchesCredentialKind(existing, in) {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
 	}
 
 	apiKey := ""
@@ -365,7 +370,7 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 
 	cfg := in
 	cfg.Provider = providerName(in)
-	if cfg.Provider == ProviderAnthropic && providerType == models.ProviderTypeEmbedding {
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
 		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
 	}
 	cfg.APIKey = apiKey
@@ -396,13 +401,16 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 
 	cfg := in
 	cfg.Provider = providerName(in)
-	if cfg.Provider == ProviderAnthropic && providerType == models.ProviderTypeEmbedding {
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
 		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
 	}
 	if strings.Contains(cfg.APIKey, stringutil.PasswordDummy) {
 		stored, err := m.getProviderConfig(providerType)
 		if err != nil {
 			return err
+		}
+		if switchesCredentialKind(stored, in) {
+			return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
 		}
 		cfg.APIKey = stored.APIKey
 	}
@@ -424,6 +432,11 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 			"configured", strconv.Itoa(cfg.Dimensions), "returned", strconv.Itoa(len(vec))), nil)
 	}
 	return nil
+}
+
+// switchesCredentialKind reports a change between a subscription token and an API key.
+func switchesCredentialKind(stored, next models.ProviderConfig) bool {
+	return (providerName(stored) == ProviderClaudeCode) != (providerName(next) == ProviderClaudeCode)
 }
 
 // WorkspaceLocation returns UTC when the workspace timezone is unset or invalid.

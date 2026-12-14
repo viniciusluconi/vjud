@@ -461,15 +461,24 @@ func nonEmpty(s, fallback string) string {
 
 // providerName normalizes the provider field of a config.
 func providerName(cfg models.ProviderConfig) string {
-	if strings.EqualFold(strings.TrimSpace(cfg.Provider), ProviderAnthropic) {
-		return ProviderAnthropic
+	switch p := strings.ToLower(strings.TrimSpace(cfg.Provider)); p {
+	case ProviderAnthropic, ProviderClaudeCode:
+		return p
 	}
 	return "openai"
 }
 
+// isClaudeProvider reports whether the provider is Claude, by API key or by subscription.
+func isClaudeProvider(name string) bool {
+	return name == ProviderAnthropic || name == ProviderClaudeCode
+}
+
 // newProviderClient returns the client for the configured provider.
 func (m *Manager) newProviderClient(cfg models.ProviderConfig) ProviderClient {
-	if providerName(cfg) == ProviderAnthropic {
+	switch providerName(cfg) {
+	case ProviderClaudeCode:
+		return NewClaudeCodeClient(cfg, m.lo, m.WorkspaceLocation())
+	case ProviderAnthropic:
 		return NewAnthropicClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())
 	}
 	return NewOpenAIClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())

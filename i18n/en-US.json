@@ -2004,6 +2004,8 @@
   "admin.ai.assistant.pacing.windowGuardHint": "When the window has closed, the assistant does not send and leaves a note for the team to answer with an approved template.",
   "admin.ai.assistant.pacing.ignoredFieldsHint": "In this mode the tone, length, handoff and article reference options are not used: the instructions and guardrails define the voice, and the fallback team is the one notified by the assistant's notes.",
   "admin.ai.provider.claudeHint": "Claude through Anthropic's native API (official SDK), with prompt caching. Create the API key in the Anthropic Console (platform.claude.com) under API keys. Usage is billed to that Console organization (Max, Ultra and Team plans include monthly API credits that can be linked to it).",
+  "admin.ai.provider.claudeCodeHint": "Claude through your Claude subscription (Pro, Max, Team or Enterprise), using the Claude Code CLI installed on the server. Run `claude setup-token` on your computer and paste the token below. Usage counts against the subscription limits.",
+  "admin.ai.provider.claudeCodeToken": "Setup token",
   "admin.ai.provider.claudeEffortHint": "Claude effort: low, medium (default), high, xhigh or max. Higher effort thinks more and costs more.",
   "admin.ai.provider.claudeNoEmbeddings": "Claude does not offer embeddings. Use an OpenAI-compatible provider for embeddings.",
   "conversation.message.reply": "Reply",
