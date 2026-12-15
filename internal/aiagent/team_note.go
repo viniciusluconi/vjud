@@ -10,8 +10,8 @@ import (
 
 // noteLine is one "Label: text" line of a team note.
 type noteLine struct {
-	Label string
-	Text  string
+	Label string `json:"label"`
+	Text  string `json:"text"`
 }
 
 // suggestionItem is one point of the assistant's suggestion: what it would tell the debtor or do,
@@ -34,6 +34,10 @@ type teamNoteContent struct {
 	Suggestion []suggestionItem
 	// Quote is text shown in italics under the lines (the text written to Orvya).
 	Quote string
+	// Text is a free-text message, for alerts that have no structured lines.
+	Text string
+	// ContactName is the debtor's name as the assistant confirmed it; empty uses the contact's.
+	ContactName string
 }
 
 var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
@@ -57,6 +61,9 @@ func (n teamNoteContent) html() string {
 	}
 	if q := strings.TrimSpace(n.Quote); q != "" {
 		b.WriteString("<p><em>" + htmlLines(q) + "</em></p>")
+	}
+	if t := strings.TrimSpace(n.Text); t != "" {
+		b.WriteString("<p>" + htmlLines(t) + "</p>")
 	}
 	switch {
 	case len(n.Todo) > 0:
@@ -96,6 +103,9 @@ func (n teamNoteContent) text() string {
 	}
 	if q := strings.TrimSpace(n.Quote); q != "" {
 		out = append(out, "_"+q+"_")
+	}
+	if t := strings.TrimSpace(n.Text); t != "" {
+		out = append(out, t)
 	}
 	switch {
 	case len(n.Todo) > 0:

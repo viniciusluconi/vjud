@@ -125,8 +125,11 @@ func (t *notifyTeamTool) Execute(_ context.Context, args string) (string, error)
 	if kind != noteUrgencyRegister {
 		lines = append(lines, noteLine{Label: "Prazo prometido ao devedor", Text: in.Prazo})
 	}
-	note := teamNoteContent{Kind: kind, Lines: lines, Todo: todo, Suggestion: suggestion}
+	note := teamNoteContent{Kind: kind, Lines: lines, Todo: todo, Suggestion: suggestion, ContactName: readableNumbers(strings.TrimSpace(in.Devedor))}
 	t.outcome.notified = true
+	if kind != noteUrgencyRegister && strings.TrimSpace(in.Prazo) != "" {
+		t.outcome.promisedReturn = append(t.outcome.promisedReturn, promisedReturn{deadline: strings.TrimSpace(in.Prazo), subject: strings.TrimSpace(in.Pedido)})
+	}
 	if t.dryRun {
 		t.outcome.previewNotes = append(t.outcome.previewNotes, note.text())
 		return "Nota registrada (simulação, tipo " + kind + ")." + notifyTeamNext, nil

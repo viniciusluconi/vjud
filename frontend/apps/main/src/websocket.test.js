@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocketClient } from './websocket'
 import { WS_EVENT } from '@main/constants/websocket'
 
-const { conversationStore, connectionStore } = vi.hoisted(() => ({
+const { conversationStore, connectionStore, aiThreadStore } = vi.hoisted(() => ({
   conversationStore: {
     conversations: { data: [{ uuid: 'conversation-a' }] },
     conversation: { data: { uuid: 'conversation-a' } },
     refreshMessagesAfterReconnect: vi.fn()
   },
-  connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() }
+  connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() },
+  aiThreadStore: { viewing: 0, fetchThreads: vi.fn(), fetchMessages: vi.fn() }
 }))
 
 vi.mock('@main/stores/conversation', () => ({ useConversationStore: () => conversationStore }))
@@ -17,6 +18,7 @@ vi.mock('@main/stores/connection', () => ({ useConnectionStore: () => connection
 vi.mock('@main/stores/notification', () => ({ useNotificationStore: () => ({}) }))
 vi.mock('@main/stores/users', () => ({ useUsersStore: () => ({}) }))
 vi.mock('@main/stores/user', () => ({ useUserStore: () => ({}) }))
+vi.mock('@main/stores/aiThread', () => ({ useAIThreadStore: () => aiThreadStore }))
 vi.mock('@shared-ui/composables/useNotificationSound', () => ({ playNotificationSound: vi.fn() }))
 
 let sockets
@@ -74,6 +76,7 @@ describe('websocket reconnect timers', () => {
       { type: WS_EVENT.CONVERSATION_SUBSCRIBE, data: { conversation_uuid: 'conversation-a' } }
     ])
     expect(conversationStore.refreshMessagesAfterReconnect).toHaveBeenCalledOnce()
+    expect(aiThreadStore.fetchThreads).toHaveBeenCalledOnce()
   })
 
   it('lets focus restart retries after reaching the attempt limit', () => {

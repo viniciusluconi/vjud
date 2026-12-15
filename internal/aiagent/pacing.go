@@ -331,6 +331,7 @@ type pacedCandidate struct {
 func (m *Manager) pacingSweeper(ctx context.Context) {
 	t := time.NewTicker(pacingSweepInterval)
 	defer t.Stop()
+	ticks := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -343,6 +344,9 @@ func (m *Manager) pacingSweeper(ctx context.Context) {
 				return
 			}
 			m.sweepPaced(ctx)
+			if ticks++; ticks%scheduleSweepEvery == 0 {
+				m.sweepSchedulesSafe()
+			}
 		}
 	}
 }
@@ -518,13 +522,22 @@ const (
 
 // teamNote posts a system note from the assistant, mentioning its team unless it is a plain record.
 func (m *Manager) teamNote(conv cmodels.Conversation, a models.Assistant, kind, text string, tags []string) {
-	m.postTeamNote(conv, a, kind, "<p><strong>"+noteHeader(kind)+"</strong></p><p>"+htmlLines(text)+"</p>", nil, tags)
+	m.teamNoteContent(conv, a, teamNoteContent{Kind: kind, Text: text}, tags)
 }
 
-// teamNoteContent posts a note laid out for the team; a suggestion goes in its meta, where the
-// team accepts or rejects it.
+// teamNoteContent tells the team something about a conversation in the assistant's thread (the
+// conversation with the AI), where the team accepts or rejects its suggestion or answers it by
+// replying. The customer's conversation only gets the note's tag.
 func (m *Manager) teamNoteContent(conv cmodels.Conversation, a models.Assistant, n teamNoteContent, tags []string) {
-	m.postTeamNote(conv, a, n.Kind, n.html(), suggestionMeta(n), tags)
+	if _, ok := m.noteToThread(conv, a, n); !ok {
+		// Never lose a note: without the thread it goes into the conversation, as before.
+		m.postTeamNote(conv, a, n.Kind, n.html(), suggestionMeta(n))
+	}
+	tags = append(tags, kindTag(n.Kind))
+	if err := m.convo.SetConversationTags(conv.UUID, "add_tags", tags, m.actorUser(a)); err != nil {
+		m.lo.Error("error tagging conversation for ai note", "conversation_uuid", conv.UUID, "error", err)
+	}
+	m.recordEvent(a.ID, conv.ID, "notify")
 }
 
 // pacedOrvyaHooks are the side effects of the Orvya tools in a real conversation.
@@ -538,7 +551,9 @@ func (m *Manager) pacedOrvyaHooks(conv cmodels.Conversation, a models.Assistant)
 	}
 }
 
-func (m *Manager) postTeamNote(conv cmodels.Conversation, a models.Assistant, kind, body string, meta json.RawMessage, tags []string) {
+// postTeamNote writes the note into the customer's conversation as a private note, mentioning the
+// fallback team; only used when the thread cannot take it.
+func (m *Manager) postTeamNote(conv cmodels.Conversation, a models.Assistant, kind, body string, meta json.RawMessage) {
 	var mentions []cmodels.MentionInput
 	if kind != noteUrgencyRegister && a.FallbackTeamID.Valid {
 		mentions = []cmodels.MentionInput{{Type: cmodels.MentionTypeTeam, ID: int(a.FallbackTeamID.Int)}}
@@ -546,13 +561,6 @@ func (m *Manager) postTeamNote(conv cmodels.Conversation, a models.Assistant, ki
 	if _, err := m.convo.SendPrivateNoteWithMeta(nil, a.UserID, conv.UUID, body, mentions, meta); err != nil {
 		m.lo.Error("error posting ai team note", "conversation_uuid", conv.UUID, "error", err)
 	}
-	tags = append(tags, kindTag(kind))
-	if len(tags) > 0 {
-		if err := m.convo.SetConversationTags(conv.UUID, "add_tags", tags, m.actorUser(a)); err != nil {
-			m.lo.Error("error tagging conversation for ai note", "conversation_uuid", conv.UUID, "error", err)
-		}
-	}
-	m.recordEvent(a.ID, conv.ID, "notify")
 }
 
 func noteKindLabel(kind string) string {
@@ -605,10 +613,19 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		}
 		msgs = append(msgs, msg)
 	}
-	// A suggestion the team accepted comes first: the assistant continues the conversation with it,
-	// answering anything the debtor wrote in the meantime too.
+	// The assistant's thread messages about this conversation (requests, schedules, the team's
+	// answers) are part of its history.
+	msgs = m.withThreadContext(conv.ID, a, msgs)
+	// A suggestion the team accepted, or a request it answered, comes first: the assistant
+	// continues the conversation with it, answering anything the debtor wrote in the meantime too.
 	if s, ok := m.pendingAcceptedSuggestion(conv.ID); ok {
 		m.runAcceptedSuggestion(ctx, conv, a, msgs, s)
+		return
+	}
+	// Then a scheduled return that is due, or a confirmation the team corrected: the assistant
+	// writes the message and asks the team before sending it.
+	if src, ok := m.returnToPrepare(conv.ID); ok {
+		m.prepareReturn(ctx, conv, a, msgs, src)
 		return
 	}
 	last := lastPublic(msgs)
@@ -634,7 +651,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 	cal := m.loadCalendar(a.Pacing.BusinessHoursID)
 	now := time.Now()
 
-	systemPrompt := buildPacedSystemPrompt(a, now, cal)
+	systemPrompt := m.pacedSystemPrompt(a, now, cal)
 	history := m.buildPacedHistory(msgs, conv.ContactID, sysUser.ID, loc)
 	contactLines := contactFieldLines(conv.Contact)
 	if block := customerContextBlock(conv, contactLines, loc); block != "" {
@@ -645,6 +662,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 	tools := []ai.Tool{
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, conv: conv, assistant: a, outcome: outcome},
+		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
 	tctx := ai.ToolContext{
@@ -684,13 +702,20 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 	}
 	if outcome.silent {
 		if draft, _, blocked := extractPacedMessage(answer); blocked == "" {
-			// The model chose silence and still wrote a message: send nothing, hand the draft to the team.
+			// The model chose silence and still wrote a message: send nothing, ask the team.
 			m.markHandled(conv.ID, last.ID)
 			m.lo.Warn("ai paced: silence and a message in the same run, nothing sent", "conversation_uuid", conv.UUID, "reason", outcome.silenceReason)
-			m.teamNote(conv, a, noteUrgencyExecute, "A IA ficou em dúvida entre responder e ficar em silêncio, então não enviou nada. Confira a conversa e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
+			parts := []string{draft}
+			if a.Pacing.QuickReplies() {
+				parts = splitPacedMessage(draft)
+			}
+			if !m.askToSend(conv, a, parts, "Fiquei em dúvida entre responder e ficar em silêncio ("+strings.TrimSpace(outcome.silenceReason)+")") {
+				m.teamNote(conv, a, noteUrgencyExecute, "A IA ficou em dúvida entre responder e ficar em silêncio, então não enviou nada. Confira a conversa e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
+			}
 			return
 		}
 		m.markHandled(conv.ID, last.ID)
+		m.saveRunSchedules(conv, a, outcome, cal)
 		m.recordEvent(a.ID, conv.ID, "silence")
 		m.lo.Info("ai paced: stayed silent", "conversation_uuid", conv.UUID, "reason", outcome.silenceReason)
 		return
@@ -740,6 +765,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A IA enviou %d de %d mensagens da resposta e o envio do restante falhou. Confira a conversa.\n\nNão enviado:\n%s", sent, len(parts), strings.Join(parts[sent:], "\n")), nil)
 	}
 	m.markHandled(conv.ID, last.ID)
+	m.saveRunSchedules(conv, a, outcome, cal)
 }
 
 func lastPublic(msgs []cmodels.Message) *cmodels.Message {
@@ -774,7 +800,7 @@ var (
 
 // pacedForbidden are internal terms that must never reach the customer: a message carrying one
 // is reasoning or bookkeeping that leaked into the reply.
-var pacedForbidden = []string{"acionar_equipe", "nao_responder", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[[",
+var pacedForbidden = []string{"acionar_equipe", "nao_responder", "agendar_retorno", "alçada", "<mensagem", "</mensagem", "nota interna", "você (ia)", "escritório —", "[[",
 	"buscar_pessoa", "confirmar_identidade", "buscar_processos", "buscar_acordo", "falha_consulta", "dados_incompletos", "identidade_nao_confirmada", "banco de dados",
 	"registrar_no_acordo", "observacao_vazia", "ja_registrado", "registro_recusado", "falha_registro", "sem_acordo", "mais_de_um_acordo"}
 
@@ -1024,7 +1050,7 @@ COMO LER O HISTÓRICO
   NOTA INTERNA DA EQUIPE = orientação da equipe, que o devedor não vê;
   NOTA INTERNA registrada por você (IA) = nota que você já deixou para a equipe.
 - Os marcadores são metadados: nunca os copie na sua resposta.
-- Quando a equipe aceita a sugestão de uma nota sua, você é chamado de novo e o histórico termina com uma NOTA INTERNA DA EQUIPE dizendo o que foi aprovado: continue a conversa com o devedor conforme essa sugestão.
+- Quando a equipe aceita a sugestão de uma nota sua ou responde ao seu pedido, você é chamado de novo e o histórico termina com uma NOTA INTERNA DA EQUIPE dizendo o que foi aprovado ou respondido: continue a conversa com o devedor conforme isso. Embaixo de cada nota sua, o histórico mostra entre colchetes o que a equipe decidiu ou respondeu.
 - O que a equipe escreveu (mensagens do ESCRITÓRIO e notas internas da equipe) não foi escrito por você, prevalece sobre as suas mensagens e vale como a posição atual do escritório. Não contradiga nem repita.
 - Marcadores como [áudio sem transcrição], [imagem não lida] e [arquivo ... conteúdo não lido] indicam conteúdo que você não conseguiu ver; siga as instruções do escritório para esses casos.
 - Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente horário, espera ou demora, salvo para retomar com naturalidade ("Bom dia. Sobre o que o senhor perguntou ontem: ...").
@@ -1039,6 +1065,7 @@ FERRAMENTAS
 - nao_responder: decisão final de ficar em silêncio, quando as instruções mandarem (por exemplo, só "ok", "obrigado", emoji, figurinha ou reação sem nada pendente; "vou ver e te falo"; mensagem que não é para o escritório; ofensa sem pergunta nem pedido; ameaça de violência; pedido de não receber mensagens já confirmado). Não é pausa nem espera: se você vai escrever uma <mensagem> nesta vez, não a chame. Depois de usá-la, encerre sem escrever nada.
 - acionar_equipe: deixa uma nota interna para a equipe, que nunca é enviada ao devedor. Use sempre que as instruções mandarem registrar ou acionar a equipe, com o tipo certo: registro, execucao, decisao, urgente ou nao_receber_mensagens. Chame antes de escrever a <mensagem>: o resultado volta para você e então você escreve a mensagem.
 - Prometa retorno ("te envio", "te retorno", "te respondo por aqui até ...") só quando o devedor ficou esperando algo que o escritório vai fazer ou responder: boleto ou link, proposta, valor, resposta a um pedido de decisão, ou a resposta à pergunta dele que você não pôde dar. Se você já respondeu o que ele perguntou, pare na resposta: não acrescente "vou conferir", "vou verificar" nem "te retorno", mesmo que tenha acionado a equipe.
+- agendar_retorno: sempre que você prometer ao devedor um retorno com prazo ("te retorno amanhã", "até sexta te envio") ou ele pedir para ser procurado numa data, agende o retorno para a data e a hora em que vai escrever, antes do fim do prazo. Na hora, você é chamado de novo para escrever a mensagem, que só é enviada depois que a equipe confirmar. Ao devedor, fale só do prazo.
 - Uma mesma resposta pode exigir as duas coisas, por exemplo: ameaça de violência = acionar_equipe (urgente) e depois nao_responder.
 - buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.
 - Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: "vou pagar dia 9", "paguei a parcela", "mandei o comprovante"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.
@@ -1074,6 +1101,12 @@ var classicPromptReplacer = strings.NewReplacer(
 // buildPacedSystemPrompt assembles the WhatsApp attendant prompt: fixed mechanics first, then the
 // office's identity, instructions and guardrails, which carry the attendance base.
 func buildPacedSystemPrompt(a models.Assistant, now time.Time, cal calendar) string {
+	return buildPacedSystemPromptWithLessons(a, now, cal, "")
+}
+
+// buildPacedSystemPromptWithLessons is buildPacedSystemPrompt with the rules the assistant learnt
+// from the team, placed after the office's instructions and before the guardrails.
+func buildPacedSystemPromptWithLessons(a models.Assistant, now time.Time, cal calendar, lessons string) string {
 	name := a.Name
 	if name == "" {
 		name = "o assistente"
@@ -1092,6 +1125,10 @@ func buildPacedSystemPrompt(a models.Assistant, now time.Time, cal calendar) str
 	if instr := strings.TrimSpace(a.Instructions); instr != "" {
 		b.WriteString("\n\nINSTRUÇÕES DO ESCRITÓRIO (siga todas; em conflito, vale a precedência definida nelas)\n")
 		b.WriteString(instr)
+	}
+	if lessons = strings.TrimSpace(lessons); lessons != "" {
+		b.WriteString("\n\n")
+		b.WriteString(lessons)
 	}
 	if guard := strings.TrimSpace(a.Guardrails); guard != "" {
 		b.WriteString("\n\nLIMITES QUE VOCÊ NUNCA PODE VIOLAR\n")
@@ -1119,11 +1156,12 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 	tools := []ai.Tool{
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
+		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome, dryRun: true},
 	}
 	tools = append(tools, m.orvyaTools(a, 0, "", outcome, orvyaHooks{})...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
+	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
 	if err != nil {
 		return "", nil, err
 	}
@@ -1230,11 +1268,12 @@ func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID 
 	tools := []ai.Tool{
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
+		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome, dryRun: true},
 	}
 	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, orvyaHooks{})...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
+	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
 	if err != nil {
 		return PreviewResult{}, err
 	}

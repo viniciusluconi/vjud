@@ -82,6 +82,12 @@ type runOutcome struct {
 	trace []string
 	// calledTools holds each custom tool whose HTTP request was sent, once per tool name.
 	calledTools []calledTool
+	// schedules are the returns the assistant scheduled in this run (agendar_retorno), saved once
+	// the run's reply is sent or its silence decided.
+	schedules []plannedReturn
+	// promisedReturn holds the deadlines promised in team notes, scheduled automatically when the
+	// assistant did not schedule the return itself.
+	promisedReturn []promisedReturn
 }
 
 func (o *runOutcome) toolCalled(name, displayName string) {

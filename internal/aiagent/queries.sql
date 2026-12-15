@@ -199,3 +199,104 @@ WHERE conversation_id = $1 AND sender_id = $2 AND type = 'outgoing' AND private 
   AND NOT COALESCE((meta->>'is_csat')::boolean, false)
   AND COALESCE(meta->>'ai_part', '1') = '1'
   AND created_at > now() - interval '24 hours';
+
+-- name: insert-thread-message
+INSERT INTO ai_thread_messages (assistant_id, author, author_id, conversation_id, reply_to_id, kind, status, due_at, content, meta)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING uuid;
+
+-- name: get-thread-message
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.uuid = $1::uuid;
+
+-- name: get-thread-messages
+-- A page of one assistant's thread, newest first; $2 = 0 for the newest page, else the oldest ID already loaded.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.assistant_id = $1 AND ($2 = 0 OR t.id < $2)
+ORDER BY t.id DESC
+LIMIT $3;
+
+-- name: get-open-thread-messages
+-- What waits in one assistant's thread: requests and confirmations the team has not decided yet,
+-- and returns still scheduled, soonest first.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.assistant_id = $1 AND t.author = 'ai'
+  AND ((t.kind IN ('request', 'confirm') AND t.status = 'pending')
+       OR (t.kind = 'schedule' AND t.status IN ('scheduled', 'preparing')))
+ORDER BY COALESCE(t.due_at, t.created_at), t.id
+LIMIT 200;
+
+-- name: get-conversation-thread-messages
+-- The assistant's latest requests and schedules about one customer conversation, newest first;
+-- the caller merges them into the history in time order.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.conversation_id = $1 AND t.author = 'ai' AND t.kind IN ('note', 'request', 'schedule') AND t.created_at >= $2
+ORDER BY t.id DESC
+LIMIT 30;
+
+-- name: get-threads
+-- The threads of the enabled WhatsApp-mode assistants, with the user's unread count.
+SELECT a.id AS assistant_id, u.first_name AS name, u.avatar_url,
+       COALESCE(r.last_read_id, 0) AS last_read_id,
+       (SELECT count(*) FROM ai_thread_messages t
+         WHERE t.assistant_id = a.id AND t.id > COALESCE(r.last_read_id, 0)
+           AND (t.author = 'ai' OR t.author_id IS DISTINCT FROM $1)) AS unread,
+       (SELECT count(*) FROM ai_thread_messages t
+         WHERE t.assistant_id = a.id AND t.author = 'ai' AND t.status = 'pending') AS pending
+FROM ai_assistants a
+JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
+LEFT JOIN ai_thread_reads r ON r.assistant_id = a.id AND r.user_id = $1
+WHERE a.enabled AND a.human_paced
+ORDER BY a.id;
+
+-- name: upsert-thread-read
+INSERT INTO ai_thread_reads (assistant_id, user_id, last_read_id, updated_at)
+VALUES ($1, $2, $3, now())
+ON CONFLICT (assistant_id, user_id) DO UPDATE
+SET last_read_id = GREATEST(ai_thread_reads.last_read_id, EXCLUDED.last_read_id), updated_at = now();
+
+-- name: get-due-thread-schedules
+SELECT uuid FROM ai_thread_messages
+WHERE kind = 'schedule' AND status = 'scheduled' AND due_at <= now()
+ORDER BY due_at
+LIMIT 20;
+
+-- name: get-open-conversation-schedules
+SELECT uuid FROM ai_thread_messages
+WHERE conversation_id = $1 AND kind = 'schedule' AND status IN ('scheduled', 'preparing');
+
+-- name: get-active-lessons
+SELECT id, created_at, assistant_id, lesson, source_message_id, created_by_id, active
+FROM ai_assistant_lessons
+WHERE assistant_id = $1 AND active
+ORDER BY id DESC
+LIMIT $2;
+
+-- name: insert-lesson
+INSERT INTO ai_assistant_lessons (assistant_id, lesson, source_message_id, created_by_id)
+VALUES ($1, $2, $3, $4)
+RETURNING id;
+
+-- name: set-lesson-active
+UPDATE ai_assistant_lessons SET active = $3, updated_at = now()
+WHERE id = $1 AND assistant_id = $2;

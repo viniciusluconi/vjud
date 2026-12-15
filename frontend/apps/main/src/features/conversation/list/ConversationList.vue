@@ -62,6 +62,9 @@
 
     <!-- Content -->
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+      <!-- The AI assistants' conversations with the team stay pinned first. -->
+      <AIThreadRows v-if="!isSearching" />
+
       <!-- The full search also finds conversations that are not loaded in the list. -->
       <router-link
         v-if="canSearchEverywhere"
@@ -111,7 +114,7 @@
           v-for="conversation in visibleConversations"
           :key="conversation.uuid"
           :conversation="conversation"
-          :currentConversation="conversationStore.current"
+          :currentConversation="onAIThread ? null : conversationStore.current"
           :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
           :selectable="!isSearching"
         />
@@ -164,7 +167,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   EllipsisVertical,
@@ -198,6 +201,7 @@ import ConversationBulkActionToolbar from '@/features/conversation/list/Conversa
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
+import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
 
 const HEADER_BUTTON_CLASS =
   'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground max-lg:size-11'
@@ -207,6 +211,9 @@ const MIN_FULL_SEARCH_LENGTH = 3
 const conversationStore = useConversationStore()
 const teamStore = useTeamStore()
 const router = useRouter()
+const route = useRoute()
+// With an AI assistant's conversation open, no conversation row is the current one.
+const onAIThread = computed(() => route.name === 'inbox-ai-conversation')
 const emitter = useEmitter()
 const isMobile = useIsMobile()
 const shortcutsDialog = useKeyboardShortcutsDialog()

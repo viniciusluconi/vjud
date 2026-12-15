@@ -356,6 +356,18 @@ const getTranscriptionStatus = () => http.get('/api/v1/ai/transcription/status')
 // Accepts or rejects the suggestion in an AI assistant's note; accepting has the AI continue the conversation.
 const decideAISuggestion = (cuuid, uuid, accept) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/ai-suggestion`, { accept })
+// The conversation between each AI assistant and the team: requests, send confirmations,
+// scheduled returns and what the assistant learnt.
+const getAIThreads = () => http.get('/api/v1/ai/threads')
+const getAIThreadMessages = (assistantID, params) =>
+  http.get(`/api/v1/ai/threads/${assistantID}/messages`, { params })
+const getAIThreadOpen = (assistantID) => http.get(`/api/v1/ai/threads/${assistantID}/open`)
+const sendAIThreadMessage = (assistantID, data) =>
+  http.post(`/api/v1/ai/threads/${assistantID}/messages`, data, { timeout: AI_TIMEOUT })
+const actOnAIThreadMessage = (assistantID, uuid, action) =>
+  http.post(`/api/v1/ai/threads/${assistantID}/messages/${uuid}/action`, { action })
+const markAIThreadRead = (assistantID, lastReadID) =>
+  http.put(`/api/v1/ai/threads/${assistantID}/read`, { last_read_id: lastReadID })
 const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
     conversation_uuids: conversationUUIDs
@@ -977,5 +989,11 @@ export default {
   updateNotificationPreferences,
   createPushSubscription,
   deletePushSubscription,
-  getContactPageVisits
+  getContactPageVisits,
+  getAIThreads,
+  getAIThreadMessages,
+  getAIThreadOpen,
+  sendAIThreadMessage,
+  actOnAIThreadMessage,
+  markAIThreadRead
 }

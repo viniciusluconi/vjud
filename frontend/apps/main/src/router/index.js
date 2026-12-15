@@ -150,6 +150,14 @@ const routes = [
                   },
                   hidePageHeader: true
                 }
+              },
+              {
+                // An AI assistant's conversation with the team, pinned atop the list.
+                path: 'ai/:assistantID(\\d+)',
+                name: 'inbox-ai-conversation',
+                component: () => import('@main/features/aiThread/AIThreadView.vue'),
+                props: true,
+                meta: { titleKey: 'aiThread.pageTitle', hidePageHeader: true }
               }
             ]
           }

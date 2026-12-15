@@ -163,15 +163,25 @@ func (m *Manager) lastInboundAt(convUUID string) (time.Time, bool) {
 	return msgs[0].CreatedAt, true
 }
 
-// acceptedSuggestion is an accepted suggestion the assistant has not acted on yet.
+// acceptedSuggestion is an accepted suggestion, or an answered request, the assistant has not
+// acted on yet.
 type acceptedSuggestion struct {
 	NoteUUID   string    `db:"uuid"`
 	NoteAt     time.Time `db:"created_at"`
 	Suggestion []byte    `db:"suggestion"`
 	parsed     aiSuggestion
+	// thread is the request in the assistant's thread; nil for a note in the conversation.
+	thread *models.ThreadMessage
+	// answer is what the team replied to the request; empty when it accepted the suggestion.
+	answer string
+	// asked is the request's text, shown to the model with the answer.
+	asked string
 }
 
 func (m *Manager) pendingAcceptedSuggestion(convID int) (*acceptedSuggestion, bool) {
+	if s, ok := m.pendingThreadDecision(convID); ok {
+		return s, true
+	}
 	var s acceptedSuggestion
 	if err := m.db.Get(&s, sqlAcceptedSuggestion, convID); err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -188,6 +198,49 @@ func (m *Manager) pendingAcceptedSuggestion(convID int) (*acceptedSuggestion, bo
 		return nil, false
 	}
 	return &s, true
+}
+
+// pendingThreadDecision is the conversation's request in the assistant's thread that the team
+// accepted or answered and the assistant has not acted on yet.
+func (m *Manager) pendingThreadDecision(convID int) (*acceptedSuggestion, bool) {
+	var uuid string
+	if err := m.db.Get(&uuid, sqlPendingThreadDecision, convID); err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			m.lo.Error("error loading ai thread decision", "conversation_id", convID, "error", err)
+		}
+		return nil, false
+	}
+	msg, err := m.GetThreadMessage(uuid)
+	if err != nil {
+		return nil, false
+	}
+	meta := parseThreadMeta(msg.Meta)
+	s := &acceptedSuggestion{
+		NoteUUID: msg.UUID,
+		NoteAt:   msg.CreatedAt,
+		parsed:   aiSuggestion{Status: msg.Status, Kind: meta.NoteKind, Items: meta.Suggestion, DecidedBy: meta.DecidedBy, DecidedByID: meta.DecidedByID, DecidedAt: meta.DecidedAt},
+		thread:   &msg,
+		answer:   strings.TrimSpace(meta.Answer),
+		asked:    msg.Content,
+	}
+	if s.answer == "" && len(s.parsed.Items) == 0 {
+		m.setDecisionResult(s, suggestionFailed)
+		return nil, false
+	}
+	if at, err := time.Parse(time.RFC3339, s.parsed.DecidedAt); err == nil && time.Since(at) > suggestionMaxAge {
+		m.setDecisionResult(s, suggestionFailed)
+		return nil, false
+	}
+	return s, true
+}
+
+// setDecisionResult closes an accepted suggestion or answered request with what the assistant did.
+func (m *Manager) setDecisionResult(s *acceptedSuggestion, result string) {
+	if s.thread == nil {
+		m.setSuggestionResult(s.NoteUUID, result)
+		return
+	}
+	m.updateThread(s.NoteUUID, "", "", map[string]any{"applied_at": nowRFC3339(), "result": result})
 }
 
 // setSuggestionResult closes an accepted suggestion with what the assistant did about it.
@@ -240,11 +293,21 @@ func suggestionDecisionLine(meta map[string]any) string {
 }
 
 // suggestionApprovalTurn is the last history entry of a run that acts on an accepted suggestion: a
-// team note saying what was accepted.
+// team note saying what was accepted, or what the team answered to the request.
 func suggestionApprovalTurn(s *acceptedSuggestion, now time.Time, loc *time.Location) aimodels.ChatMessage {
 	approver := strings.TrimSpace(s.parsed.DecidedBy)
 	if approver == "" {
 		approver = "equipe"
+	}
+	if s.answer != "" {
+		text := "A equipe respondeu ao seu pedido de " + formatPacedTime(s.NoteAt, loc) + " na conversa com a IA.\n" +
+			"Seu pedido:\n" + strings.TrimSpace(s.asked) + "\n\n" +
+			"Resposta da equipe (" + approver + "):\n" + s.answer + "\n\n" +
+			"Continue agora a conversa com o devedor conforme essa resposta: escreva a <mensagem> na voz do escritório, sem dizer que a equipe respondeu ou que alguém foi consultado, e sem inventar nada além do que a resposta diz. " +
+			"Se a resposta disser que a equipe vai falar com o devedor, que não é para responder ou que o assunto está encerrado, use nao_responder. " +
+			"Não repita o que já foi dito na conversa e não acione a equipe de novo por este assunto, salvo se a resposta pedir algo que só a equipe faz. " +
+			"Se o devedor escreveu algo depois do seu pedido, responda também a isso."
+		return aimodels.ChatMessage{Role: aimodels.RoleUser, Content: "[" + formatPacedTime(now, loc) + " · " + labelTeamNotePrefx + approver + labelTeamNoteSufx + "]\n" + text}
 	}
 	text := "A equipe aprovou a sugestão da sua nota de " + formatPacedTime(s.NoteAt, loc) + ":\n" + suggestionText(s.parsed.Items) + "\n" +
 		"Continue agora a conversa com o devedor conforme essa sugestão aprovada: escreva a <mensagem> com o que ela diz, na voz do escritório, sem dizer que a equipe aprovou ou que alguém foi consultado. " +
@@ -253,9 +316,14 @@ func suggestionApprovalTurn(s *acceptedSuggestion, now time.Time, loc *time.Loca
 	return aimodels.ChatMessage{Role: aimodels.RoleUser, Content: "[" + formatPacedTime(now, loc) + " · " + labelTeamNotePrefx + approver + labelTeamNoteSufx + "]\n" + text}
 }
 
-// runAcceptedSuggestion continues the conversation following a suggestion the team accepted. msgs
-// is the conversation's history, oldest first.
+// runAcceptedSuggestion continues the conversation following a suggestion the team accepted, or
+// the team's answer to a request in the assistant's thread. msgs is the conversation's history,
+// oldest first.
 func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conversation, a models.Assistant, msgs []cmodels.Message, s *acceptedSuggestion) {
+	what := "A sugestão foi aceita"
+	if s.answer != "" {
+		what = "A equipe respondeu ao pedido"
+	}
 	last := lastPublic(msgs)
 	var lastInbound *cmodels.Message
 	for i := len(msgs) - 1; i >= 0; i-- {
@@ -265,18 +333,18 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 		}
 	}
 	if last == nil || lastInbound == nil {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
+		m.setDecisionResult(s, suggestionFailed)
 		return
 	}
 	if conv.InboxChannel == channelWhatsApp && !a.Pacing.WindowGuardDisabled && time.Since(lastInbound.CreatedAt) > whatsAppWindow-time.Minute {
-		m.setSuggestionResult(s.NoteUUID, suggestionWindowClosed)
-		m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita, mas a janela de 24 horas do WhatsApp fechou e a IA não pode mais escrever ao devedor. Responda com um modelo aprovado ou aguarde o devedor escrever de novo.", []string{tagWindow})
+		m.setDecisionResult(s, suggestionWindowClosed)
+		m.teamNote(conv, a, noteUrgencyExecute, what+", mas a janela de 24 horas do WhatsApp fechou e a IA não pode mais escrever ao devedor. Responda com um modelo aprovado ou aguarde o devedor escrever de novo.", []string{tagWindow})
 		return
 	}
 	var turns int
 	if err := m.q.CountAITurnsLastDay.Get(&turns, conv.ID, a.UserID); err == nil && turns >= a.MaxTurns {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A sugestão foi aceita, mas a IA já respondeu %d vezes nas últimas 24 horas nesta conversa (limite de segurança) e não continuou a conversa. Responda manualmente.", turns), nil)
+		m.setDecisionResult(s, suggestionFailed)
+		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf(what+", mas a IA já respondeu %d vezes nas últimas 24 horas nesta conversa (limite de segurança) e não continuou a conversa. Responda manualmente.", turns), nil)
 		return
 	}
 
@@ -294,6 +362,7 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	tools := []ai.Tool{
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, conv: conv, assistant: a, outcome: outcome},
+		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
 	tctx := ai.ToolContext{
@@ -308,12 +377,12 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	}
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
-	m.lo.Info("ai paced: acting on accepted suggestion", "conversation_uuid", conv.UUID, "message_uuid", s.NoteUUID)
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, tctx, a.ToolIDs, false, false, tools)
+	m.lo.Info("ai paced: acting on accepted suggestion", "conversation_uuid", conv.UUID, "message_uuid", s.NoteUUID, "answered", s.answer != "")
+	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, tctx, a.ToolIDs, false, false, tools)
 
 	fresh, ferr := m.convo.GetConversation(conv.ID, "", "")
 	if ferr != nil || !fresh.AssignedUserID.Valid || int(fresh.AssignedUserID.Int) != a.UserID || nonActionableCategories[fresh.StatusCategory.String] {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
+		m.setDecisionResult(s, suggestionFailed)
 		return
 	}
 	// A new message during the run. From the debtor: leave the suggestion accepted and unapplied,
@@ -324,29 +393,40 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 			m.lo.Debug("ai paced: debtor wrote while acting on suggestion, will run again", "conversation_uuid", conv.UUID)
 			return
 		}
-		m.setSuggestionResult(s.NoteUUID, suggestionSuperseded)
+		m.setDecisionResult(s, suggestionSuperseded)
 		return
 	}
 	if err != nil {
 		m.lo.Error("error acting on accepted ai suggestion", "conversation_uuid", conv.UUID, "error", err)
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-		m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita, mas a IA não conseguiu preparar a resposta (falha no provedor de IA). Responda manualmente.", nil)
+		m.setDecisionResult(s, suggestionFailed)
+		m.teamNote(conv, a, noteUrgencyExecute, what+", mas a IA não conseguiu preparar a resposta (falha no provedor de IA). Responda manualmente.", nil)
 		return
 	}
 	if outcome.silent {
 		if draft, _, blocked := extractPacedMessage(answer); blocked == "" {
-			m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-			m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita, mas a IA ficou em dúvida entre responder e ficar em silêncio e não enviou nada. Confira e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
+			m.setDecisionResult(s, suggestionFailed)
+			parts := []string{draft}
+			if a.Pacing.QuickReplies() {
+				parts = splitPacedMessage(draft)
+			}
+			if !m.askToSend(conv, a, parts, what+", mas fiquei em dúvida entre responder e ficar em silêncio") {
+				m.teamNote(conv, a, noteUrgencyExecute, what+", mas a IA ficou em dúvida entre responder e ficar em silêncio e não enviou nada. Confira e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
+			}
 			return
 		}
-		m.setSuggestionResult(s.NoteUUID, suggestionSilent)
-		m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita, mas a IA decidiu não enviar nada ao devedor ("+outcome.silenceReason+"). Confira a conversa.", nil)
+		m.setDecisionResult(s, suggestionSilent)
+		m.saveRunSchedules(conv, a, outcome, cal)
+		if s.thread != nil {
+			m.reportOnDecision(conv, a, s, "Não enviei nada ao devedor: "+strings.TrimSpace(outcome.silenceReason)+".")
+			return
+		}
+		m.teamNote(conv, a, noteUrgencyExecute, what+", mas a IA decidiu não enviar nada ao devedor ("+outcome.silenceReason+"). Confira a conversa.", nil)
 		return
 	}
 	msg, _, blocked := extractPacedMessage(answer)
 	if blocked != "" {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-		m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita, mas a IA não conseguiu preparar uma resposta segura ("+blocked+"). Responda manualmente.", nil)
+		m.setDecisionResult(s, suggestionFailed)
+		m.teamNote(conv, a, noteUrgencyExecute, what+", mas a IA não conseguiu preparar uma resposta segura ("+blocked+"). Responda manualmente.", nil)
 		return
 	}
 	parts := []string{msg}
@@ -359,15 +439,26 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	}
 	sent, err := m.postPacedParts(ctx, conv, a, *lastInbound, parts)
 	if err != nil && sent == 0 {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-		m.teamNote(conv, a, noteUrgencyExecute, "A sugestão foi aceita e a IA preparou a resposta, mas o envio falhou. Responda manualmente.\n\nResposta preparada:\n"+strings.Join(parts, "\n"), nil)
+		m.setDecisionResult(s, suggestionFailed)
+		m.teamNote(conv, a, noteUrgencyExecute, what+" e a IA preparou a resposta, mas o envio falhou. Responda manualmente.\n\nResposta preparada:\n"+strings.Join(parts, "\n"), nil)
 		return
 	}
 	if err != nil {
-		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A IA enviou %d de %d mensagens da resposta à sugestão aceita e o envio do restante falhou. Confira a conversa.\n\nNão enviado:\n%s", sent, len(parts), strings.Join(parts[sent:], "\n")), nil)
+		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A IA enviou %d de %d mensagens da resposta e o envio do restante falhou. Confira a conversa.\n\nNão enviado:\n%s", sent, len(parts), strings.Join(parts[sent:], "\n")), nil)
 	}
-	m.setSuggestionResult(s.NoteUUID, suggestionSent)
+	m.setDecisionResult(s, suggestionSent)
+	m.saveRunSchedules(conv, a, outcome, cal)
+	if s.thread != nil {
+		m.reportOnDecision(conv, a, s, "Enviei ao devedor:\n"+strings.Join(parts[:max(sent, 1)], "\n"))
+	}
 	if last.ID == lastInbound.ID {
 		m.markHandled(conv.ID, lastInbound.ID)
 	}
+}
+
+// reportOnDecision tells the team in the thread what the assistant did with its decision, as a
+// reply to the request.
+func (m *Manager) reportOnDecision(conv cmodels.Conversation, a models.Assistant, s *acceptedSuggestion, text string) {
+	meta := parseThreadMeta(s.thread.Meta)
+	m.postThread(a, threadPost{Kind: threadKindNote, ConversationID: conv.ID, ReplyToID: s.thread.ID, Content: text, Meta: threadMeta{Text: text, Contact: meta.Contact}})
 }

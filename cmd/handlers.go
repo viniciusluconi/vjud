@@ -87,6 +87,13 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/forward", perm(handleForwardMessage, "messages:write"))
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/transcribe", perm(handleTranscribeMessage, "messages:write"))
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/ai-suggestion", perm(handleDecideAISuggestion, "messages:write"))
+	// The conversation between each AI assistant and the team.
+	g.GET("/api/v1/ai/threads", perm(handleGetAIThreads, "conversations:read_all"))
+	g.GET("/api/v1/ai/threads/{id}/messages", perm(handleGetAIThreadMessages, "conversations:read_all"))
+	g.GET("/api/v1/ai/threads/{id}/open", perm(handleGetAIThreadOpen, "conversations:read_all"))
+	g.POST("/api/v1/ai/threads/{id}/messages", perm(handlePostAIThreadMessage, "conversations:read_all"))
+	g.POST("/api/v1/ai/threads/{id}/messages/{uuid}/action", perm(handleAIThreadAction, "conversations:read_all"))
+	g.PUT("/api/v1/ai/threads/{id}/read", perm(handleMarkAIThreadRead, "conversations:read_all"))
 	g.GET("/api/v1/ai/transcription/status", perm(handleGetTranscriptionStatus, "messages:read"))
 	g.DELETE("/api/v1/conversations/{cuuid}/messages/{uuid}", perm(handleDeleteMessage, "messages:write_private"))
 	g.POST("/api/v1/conversations", perm(handleCreateConversation, "conversations:write"))

@@ -3,6 +3,7 @@ import { useNotificationStore } from './stores/notification'
 import { useUsersStore } from './stores/users'
 import { useUserStore } from './stores/user'
 import { useConnectionStore } from './stores/connection'
+import { useAIThreadStore } from './stores/aiThread'
 import { WS_EVENT, WS_EPHEMERAL_TYPES } from './constants/websocket'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound'
 
@@ -23,6 +24,7 @@ export class WebSocketClient {
     this.usersStore = useUsersStore()
     this.userStore = useUserStore()
     this.connectionStore = useConnectionStore()
+    this.aiThreadStore = useAIThreadStore()
     this.messageQueue = []
     this.maxQueueSize = 50
     this.queueTimeoutMs = 30000
@@ -73,6 +75,9 @@ export class WebSocketClient {
       const openUUID = this.convStore.conversation.data?.uuid
       if (openUUID) this.subscribeToConversation(openUUID)
       this.convStore.refreshMessagesAfterReconnect()
+      // Thread messages sent while disconnected.
+      this.aiThreadStore.fetchThreads()
+      if (this.aiThreadStore.viewing) this.aiThreadStore.fetchMessages(this.aiThreadStore.viewing)
     }
   }
 
@@ -148,6 +153,13 @@ export class WebSocketClient {
             this.convStore.refreshSidebarCounts()
           }
         },
+        // The conversation between an AI assistant and the team.
+        [WS_EVENT.AI_THREAD_MESSAGE]: () => {
+          this.aiThreadStore.onNewMessage(data.data)
+          const msg = data.data
+          if (document.hidden && msg?.author === 'ai' && msg.status === 'pending') playNotificationSound()
+        },
+        [WS_EVENT.AI_THREAD_MESSAGE_UPDATE]: () => this.aiThreadStore.onMessageUpdate(data.data),
         [WS_EVENT.AGENT_AVAILABILITY_UPDATE]: () =>
           this.usersStore.setAvailability(data.data.agent_id, data.data.availability_status),
       }

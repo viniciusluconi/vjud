@@ -58,6 +58,19 @@ type queries struct {
 	GetAssistantExpectation *sqlx.Stmt `query:"get-assistant-expectation-by-user-id"`
 	InsertAIAgentEvent      *sqlx.Stmt `query:"insert-ai-agent-event"`
 
+	InsertThreadMessage   *sqlx.Stmt `query:"insert-thread-message"`
+	GetThreadMessage      *sqlx.Stmt `query:"get-thread-message"`
+	GetThreadMessages     *sqlx.Stmt `query:"get-thread-messages"`
+	GetOpenThreadMessages *sqlx.Stmt `query:"get-open-thread-messages"`
+	GetConvThreadMessages *sqlx.Stmt `query:"get-conversation-thread-messages"`
+	GetThreads            *sqlx.Stmt `query:"get-threads"`
+	UpsertThreadRead      *sqlx.Stmt `query:"upsert-thread-read"`
+	GetDueThreadSchedules *sqlx.Stmt `query:"get-due-thread-schedules"`
+	GetOpenConvSchedules  *sqlx.Stmt `query:"get-open-conversation-schedules"`
+	GetActiveLessons      *sqlx.Stmt `query:"get-active-lessons"`
+	InsertLesson          *sqlx.Stmt `query:"insert-lesson"`
+	SetLessonActive       *sqlx.Stmt `query:"set-lesson-active"`
+
 	InsertFAQSuggestion           *sqlx.Stmt `query:"insert-faq-suggestion"`
 	CountFAQByConversation        *sqlx.Stmt `query:"count-faq-suggestions-by-conversation"`
 	PendingFAQQuestionExists      *sqlx.Stmt `query:"pending-faq-question-exists"`
