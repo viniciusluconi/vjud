@@ -7,7 +7,11 @@
         :class="railButtonClass(isOpen)"
         :aria-label="t('globals.terms.notification', 2)"
       >
-        <Bell aria-hidden="true" :stroke-width="railIconStroke(isOpen)" />
+        <Bell
+          aria-hidden="true"
+          :class="railIconClass('notifications', isOpen)"
+          :stroke-width="railIconStroke(isOpen)"
+        />
         <span
           v-if="notificationStore.unreadCount > 0"
           class="absolute right-0 top-0 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-sidebar"
@@ -51,7 +55,7 @@ import { SidebarMenuButton } from '@shared-ui/components/ui/sidebar'
 import { useNotificationStore } from '@main/stores/notification'
 import { useIsMobile } from '@shared-ui/composables'
 import NotificationPanel from './NotificationPanel.vue'
-import { railButtonClass, railIconStroke } from './railButton'
+import { railButtonClass, railIconClass, railIconStroke } from './railButton'
 
 defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).

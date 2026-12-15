@@ -77,6 +77,7 @@ Keep icon and value pairs together, with larger gaps between separate groups.
 
 Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `border` lines, with no gutters.
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
+As in WhatsApp, the current item's icon is filled, with its inner details cut out in the button's tone; the others stay outlines.
 Notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
 The list, conversation, contact panel and search headers use 40px round buttons with 24px icons, the same as the rail.

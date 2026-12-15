@@ -9,7 +9,12 @@
             :aria-current="item.isActive ? 'page' : undefined"
             :class="railButtonClass(item.isActive)"
           >
-            <component :is="item.icon" aria-hidden="true" :stroke-width="railIconStroke(item.isActive)" />
+            <component
+              :is="item.icon"
+              aria-hidden="true"
+              :class="railIconClass(item.key, item.isActive)"
+              :stroke-width="railIconStroke(item.isActive)"
+            />
           </router-link>
         </TooltipTrigger>
         <TooltipContent side="right" :side-offset="8">
@@ -40,7 +45,7 @@ import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sid
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
 import { useUserStore } from '@main/stores/user'
-import { railButtonClass, railIconStroke } from './railButton'
+import { railButtonClass, railIconClass, railIconStroke } from './railButton'
 
 const props = defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).
