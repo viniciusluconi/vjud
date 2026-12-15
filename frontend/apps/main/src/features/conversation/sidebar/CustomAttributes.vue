@@ -48,7 +48,7 @@
                   : `${t('globals.messages.edit')}: ${attribute.name}: ${customAttributes?.[attribute.key] ?? t('globals.messages.set')}`
               "
             >
-              <Pencil v-if="getLinkUrl(attribute)" aria-hidden="true" />
+              <IconEdit v-if="getLinkUrl(attribute)" aria-hidden="true" />
               <span v-else class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{{
                 customAttributes?.[attribute.key] ?? t('globals.messages.set')
               }}</span>
@@ -136,7 +136,7 @@
 
 <script setup>
 import { ref, useId } from 'vue'
-import { Pencil } from 'lucide-vue-next'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import * as z from 'zod'
 import { Input } from '@shared-ui/components/ui/input'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'

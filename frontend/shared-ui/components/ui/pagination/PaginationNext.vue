@@ -1,6 +1,6 @@
 <script setup>
 import { Button } from '../button';
-import { ChevronRightIcon } from '@radix-icons/vue';
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { PaginationNext } from 'reka-ui';
 import { computed } from 'vue';
 
@@ -21,7 +21,7 @@ const delegatedProps = computed(() => {
   <PaginationNext v-bind="delegatedProps">
     <Button :class="props.class" variant="outline" size="icon">
       <slot>
-        <ChevronRightIcon />
+        <IconChevronRight />
       </slot>
     </Button>
   </PaginationNext>

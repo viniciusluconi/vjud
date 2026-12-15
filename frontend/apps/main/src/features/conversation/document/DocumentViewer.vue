@@ -33,7 +33,7 @@
                 :aria-label="t('conversation.document.goToMessage')"
                 @click="goToMessage"
               >
-                <MessageSquareShare :stroke-width="1.75" aria-hidden="true" />
+                <IconReplyAll aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.goToMessage') }}</TooltipContent>
@@ -47,7 +47,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <SmilePlus :stroke-width="1.75" aria-hidden="true" />
+                    <IconAddReaction aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -77,7 +77,7 @@
                 :aria-label="t('conversation.message.forward')"
                 @click="forward"
               >
-                <Forward :stroke-width="1.75" aria-hidden="true" />
+                <IconForward aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.message.forward') }}</TooltipContent>
@@ -90,7 +90,7 @@
                 :class="HEADER_BUTTON_CLASS"
                 :aria-label="t('conversation.document.downloadAction')"
               >
-                <Download :stroke-width="1.75" aria-hidden="true" />
+                <IconDownload aria-hidden="true" />
               </a>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.downloadAction') }}</TooltipContent>
@@ -103,7 +103,7 @@
                 :aria-label="t('globals.messages.close')"
                 @click="close"
               >
-                <X :stroke-width="1.75" aria-hidden="true" />
+                <IconClose aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('globals.messages.close') }}</TooltipContent>
@@ -131,7 +131,7 @@
         <div v-else class="flex size-full items-center justify-center p-6">
           <DocumentUnavailable :file="attachment" raised>
             <Button as="a" :href="downloadHref" :download="fileName" class="mt-6">
-              <Download aria-hidden="true" />
+              <IconDownload aria-hidden="true" />
               {{ t('conversation.document.downloadAction') }}
             </Button>
           </DocumentUnavailable>
@@ -148,7 +148,11 @@ const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { Download, Forward, MessageSquareShare, SmilePlus, X } from 'lucide-vue-next'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import { cn } from '@shared-ui/lib/utils'

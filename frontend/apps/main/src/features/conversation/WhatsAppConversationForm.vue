@@ -82,7 +82,7 @@
                 v-if="contact.external_user_id"
                 class="flex items-center gap-1 text-xs text-muted-foreground"
               >
-                <IdCard :size="12" class="flex-shrink-0" />
+                <IconIdCard class="size-3 flex-shrink-0" />
                 <span class="truncate">{{ contact.external_user_id }}</span>
               </div>
             </div>
@@ -179,7 +179,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { IdCard } from 'lucide-vue-next'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
 import { useRouter } from 'vue-router'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert'
 import { Button } from '@shared-ui/components/ui/button'

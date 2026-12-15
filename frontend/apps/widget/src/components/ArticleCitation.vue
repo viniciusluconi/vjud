@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen } from 'lucide-vue-next'
+import IconMenuBook from '~icons/material-symbols/menu-book-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 
@@ -72,7 +72,7 @@ onBeforeUnmount(cancelClose)
       @close-auto-focus="preventHoverFocus"
     >
       <span class="flex items-center gap-1 text-muted-foreground">
-        <BookOpen class="h-3 w-3" aria-hidden="true" />
+        <IconMenuBook class="h-3 w-3" aria-hidden="true" />
         {{ t('globals.terms.helpCenterArticle') }}
       </span>
       <Button

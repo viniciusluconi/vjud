@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { CheckSquare } from 'lucide-vue-next'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useBulkActionPermissions } from '@main/composables/useBulkActionPermissions'
 import { SECTIONS } from '../sections'
@@ -28,7 +28,7 @@ export function useListCommands() {
         label: t('conversation.bulkActions.selectAll'),
         keywords: ['bulk'],
         section,
-        icon: CheckSquare,
+        icon: IconCheckBox,
         run: () => conversationStore.selectAll()
       })
     }

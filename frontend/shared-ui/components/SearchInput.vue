@@ -8,7 +8,7 @@
       :center="false"
       class="absolute left-3 top-1/2 size-4 -translate-y-1/2 pointer-events-none"
     />
-    <Search
+    <IconSearch
       v-else
       class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none"
       aria-hidden="true"
@@ -31,14 +31,15 @@
       class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
       @click="clear"
     >
-      <X aria-hidden="true" />
+      <IconClose aria-hidden="true" />
     </Button>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { Search, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'

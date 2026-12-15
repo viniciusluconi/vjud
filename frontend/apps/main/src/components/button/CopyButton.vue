@@ -6,15 +6,16 @@
     class="text-muted-foreground hover:text-foreground hover:bg-accent"
     @click="copy"
   >
-    <Check v-if="copied" class="text-success" />
-    <Copy v-else />
+    <IconCheck v-if="copied" class="text-success" />
+    <IconContentCopy v-else />
   </Button>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
-import { Copy, Check } from 'lucide-vue-next'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
 
 const props = defineProps({
   text: { type: String, required: true }

@@ -22,12 +22,12 @@
       </div>
       <CollapsibleTrigger as-child>
         <Button type="button" variant="outline" class="shrink-0 gap-2 font-normal">
-          <SlidersHorizontal aria-hidden="true" />
+          <IconTune aria-hidden="true" />
           {{ t('globals.messages.moreFilters') }}
           <Badge v-if="advancedFilterCount" variant="secondary" class="tabular-nums">
             {{ advancedFilterCount }}
           </Badge>
-          <ChevronDown :class="['size-4', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
+          <IconExpandMore :class="['size-4', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
         </Button>
       </CollapsibleTrigger>
       <Button
@@ -37,7 +37,7 @@
         class="shrink-0 gap-2 font-normal text-muted-foreground"
         @click="emit('update:filters', emptyFilters())"
       >
-        <X aria-hidden="true" />
+        <IconClose aria-hidden="true" />
         {{ t('globals.messages.clearFilters') }}
       </Button>
     </div>
@@ -88,7 +88,7 @@
         @click="removeTag(tag.value)"
       >
         <span class="truncate">{{ tag.label }}</span>
-        <X aria-hidden="true" />
+        <IconClose aria-hidden="true" />
       </Button>
     </div>
   </Collapsible>
@@ -97,7 +97,9 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconTune from '~icons/material-symbols/tune-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import {

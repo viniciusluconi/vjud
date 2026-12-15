@@ -30,7 +30,7 @@
       v-if="messageType === 'private_note'"
       class="mb-1.5 flex items-center gap-1.5 px-3 text-xs font-medium text-muted-foreground"
     >
-      <StickyNote class="size-3.5 shrink-0" />
+      <IconStickyNote2 class="size-3.5 shrink-0" />
       <span class="truncate">{{ $t('globals.terms.privateNote', 1) }}</span>
       <button
         v-if="canSendReply"
@@ -39,7 +39,7 @@
         :aria-label="$t('globals.terms.reply', 1)"
         @click="toggleMessageType"
       >
-        <X class="size-3.5" />
+        <IconClose class="size-3.5" />
       </button>
     </div>
 
@@ -131,7 +131,7 @@
           :aria-label="t('globals.terms.collapse')"
           @click="emit('minimize')"
         >
-          <Minus class="translate-y-1" />
+          <IconRemove class="translate-y-1" />
         </Button>
         <Button
           type="button"
@@ -141,7 +141,7 @@
           :aria-label="isFullscreen ? t('globals.terms.collapse') : t('globals.terms.expand')"
           @click="toggleFullscreen"
         >
-          <component :is="isFullscreen ? Minimize2 : Maximize2" />
+          <component :is="isFullscreen ? IconCloseFullscreen : IconOpenInFull" />
         </Button>
       </div>
     </div>
@@ -218,7 +218,7 @@
               :aria-label="t('replyBox.removeCC')"
               @click="hideRecipientField('cc')"
             >
-              <X />
+              <IconClose />
             </Button>
           </div>
         </div>
@@ -242,7 +242,7 @@
               :aria-label="t('replyBox.removeBCC')"
               @click="hideRecipientField('bcc')"
             >
-              <X />
+              <IconClose />
             </Button>
           </div>
         </div>
@@ -315,7 +315,11 @@ import { ref, computed, nextTick, watch, useId } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
-import { Maximize2, Minimize2, Minus, StickyNote, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import { useConversationStore } from '@main/stores/conversation'

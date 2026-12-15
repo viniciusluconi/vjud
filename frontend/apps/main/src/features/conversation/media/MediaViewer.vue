@@ -31,7 +31,7 @@
                 :aria-label="t('conversation.document.goToMessage')"
                 @click="goToMessage"
               >
-                <MessageSquareShare :stroke-width="1.75" aria-hidden="true" />
+                <IconReplyAll aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.goToMessage') }}</TooltipContent>
@@ -46,8 +46,8 @@
                 :disabled="failed"
                 @click="toggleZoom()"
               >
-                <ZoomOut v-if="zoomed" :stroke-width="1.75" aria-hidden="true" />
-                <ZoomIn v-else :stroke-width="1.75" aria-hidden="true" />
+                <IconZoomOut v-if="zoomed" aria-hidden="true" />
+                <IconZoomIn v-else aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ zoomLabel }}</TooltipContent>
@@ -61,7 +61,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <SmilePlus :stroke-width="1.75" aria-hidden="true" />
+                    <IconAddReaction aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -91,7 +91,7 @@
                 :aria-label="t('conversation.message.forward')"
                 @click="forward"
               >
-                <Forward :stroke-width="1.75" aria-hidden="true" />
+                <IconForward aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.message.forward') }}</TooltipContent>
@@ -104,7 +104,7 @@
                 :class="HEADER_BUTTON_CLASS"
                 :aria-label="t('conversation.document.downloadAction')"
               >
-                <Download :stroke-width="1.75" aria-hidden="true" />
+                <IconDownload aria-hidden="true" />
               </a>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.downloadAction') }}</TooltipContent>
@@ -117,7 +117,7 @@
                 :aria-label="t('globals.messages.close')"
                 @click="close"
               >
-                <X :stroke-width="1.75" aria-hidden="true" />
+                <IconClose aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('globals.messages.close') }}</TooltipContent>
@@ -137,7 +137,7 @@
             v-if="failed"
             class="m-auto flex flex-col items-center gap-3 text-center text-sm text-muted-foreground"
           >
-            <ImageOff class="size-12" :stroke-width="1.5" aria-hidden="true" />
+            <IconHideImage class="size-12" aria-hidden="true" />
             <span>{{ t('conversation.document.previewUnavailable') }}</span>
           </div>
           <video
@@ -178,7 +178,7 @@
           :aria-label="t('conversation.mediaViewer.previous')"
           @click="viewer.show(index - 1)"
         >
-          <ChevronLeft class="size-6" :stroke-width="1.75" aria-hidden="true" />
+          <IconChevronLeft class="size-6" aria-hidden="true" />
         </button>
         <button
           v-if="index < items.length - 1"
@@ -187,7 +187,7 @@
           :aria-label="t('conversation.mediaViewer.next')"
           @click="viewer.show(index + 1)"
         >
-          <ChevronRight class="size-6" :stroke-width="1.75" aria-hidden="true" />
+          <IconChevronRight class="size-6" aria-hidden="true" />
         </button>
       </div>
 
@@ -207,7 +207,7 @@
           :tabindex="canSlideBack ? undefined : -1"
           @click="slideStrip(-1)"
         >
-          <ChevronLeft aria-hidden="true" />
+          <IconChevronLeft aria-hidden="true" />
         </Button>
         <ol
           ref="stripEl"
@@ -235,7 +235,7 @@
           :tabindex="canSlideForward ? undefined : -1"
           @click="slideStrip(1)"
         >
-          <ChevronRight aria-hidden="true" />
+          <IconChevronRight aria-hidden="true" />
         </Button>
       </nav>
     </div>
@@ -252,18 +252,16 @@ const ARROW_CLASS =
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Forward,
-  ImageOff,
-  MessageSquareShare,
-  SmilePlus,
-  X,
-  ZoomIn,
-  ZoomOut
-} from 'lucide-vue-next'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
+import IconZoomIn from '~icons/material-symbols/zoom-in-outline-rounded'
+import IconZoomOut from '~icons/material-symbols/zoom-out-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import { useResizeObserver } from '@vueuse/core'

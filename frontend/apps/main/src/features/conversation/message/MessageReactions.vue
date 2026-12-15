@@ -32,7 +32,7 @@
           :aria-label="t('conversation.message.react')"
           @click="addReaction"
         >
-          <SmilePlus class="size-5" aria-hidden="true" />
+          <IconAddReaction class="size-5" aria-hidden="true" />
         </button>
         <button
           v-if="groups.length > 1"
@@ -90,7 +90,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SmilePlus } from 'lucide-vue-next'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { useConversationStore } from '@main/stores/conversation'

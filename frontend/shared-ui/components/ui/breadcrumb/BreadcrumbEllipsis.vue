@@ -1,5 +1,5 @@
 <script setup>
-import { DotsHorizontalIcon } from '@radix-icons/vue'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -14,7 +14,7 @@ const props = defineProps({
     :class="cn('flex h-9 w-9 items-center justify-center', props.class)"
   >
     <slot>
-      <DotsHorizontalIcon class="h-4 w-4" />
+      <IconMoreHoriz class="h-4 w-4" />
     </slot>
     <span class="sr-only">{{ $t('globals.terms.more') }}</span>
   </span>

@@ -10,7 +10,7 @@
       v-if="failed"
       class="flex size-full flex-col items-center justify-center gap-1 p-2 text-muted-foreground"
     >
-      <ImageOff class="size-6" />
+      <IconHideImage class="size-6" />
       <span class="max-w-full truncate text-xs">{{ item.name }}</span>
     </span>
     <img
@@ -46,13 +46,13 @@
       <span
         class="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white"
       >
-        <Play class="size-5 translate-x-px fill-current" />
+        <IconPlayArrowFilled class="size-5 translate-x-px" />
       </span>
       <span
         v-if="duration"
         class="chat-media-meta absolute bottom-1.5 left-2 flex items-center gap-1 text-[11px] leading-4 text-white"
       >
-        <Video class="size-3.5" />
+        <IconVideocam class="size-3.5" />
         {{ duration }}
       </span>
     </template>
@@ -68,7 +68,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ImageOff, Play, Video } from 'lucide-vue-next'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
 import { formatDuration, isVideo } from './attachmentKinds'
 
 const props = defineProps({

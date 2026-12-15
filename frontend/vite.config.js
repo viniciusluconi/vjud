@@ -6,6 +6,7 @@ import autoprefixer from 'autoprefixer'
 import tailwind from 'tailwindcss'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import Icons from 'unplugin-icons/vite'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
@@ -129,7 +130,6 @@ export default defineConfig(({ mode, command }) => {
           manualChunks: {
             'vue-vendor': ['vue', 'vue-router', 'pinia'],
             'radix': ['radix-vue', 'reka-ui'],
-            'icons': ['lucide-vue-next', '@radix-icons/vue'],
             'utils': ['@vueuse/core', 'clsx', 'tailwind-merge', 'class-variance-authority'],
             'forms': ['vee-validate', '@vee-validate/zod', 'zod'],
             'misc': ['axios', 'date-fns', 'mitt', 'qs', 'vue-i18n'],
@@ -154,7 +154,19 @@ export default defineConfig(({ mode, command }) => {
         },
       },
     },
-    plugins: [vue(), ...(isWidget ? [] : [pdfjsAssets()])],
+    plugins: [
+      vue(),
+      // Material Symbols, compiled into a Vue component per icon imported as
+      // `~icons/material-symbols/<name>`. 24px by default, like the font's icons; classes size them.
+      Icons({
+        compiler: 'vue3',
+        iconCustomizer(collection, icon, props) {
+          props.width = '24'
+          props.height = '24'
+        }
+      }),
+      ...(isWidget ? [] : [pdfjsAssets()])
+    ],
     // `root` is the app dir, which would hide the tests living in the other app and in shared-ui.
     test: {
       dir: path.resolve(__dirname),

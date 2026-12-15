@@ -43,7 +43,7 @@
                     />
                   </FormItem>
                   <p :class="HINT_CLASS">
-                    <Lightbulb class="size-4" />
+                    <IconLightbulb class="size-4" />
                     <span>{{ $t('admin.inbox.csatSurveys.description_3') }}</span>
                   </p>
                 </FormField>
@@ -306,11 +306,11 @@
                       <template #left>
                         <TabsList class="w-max justify-start">
                           <TabsTrigger value="light" class="gap-2 h-8">
-                            <Sun class="size-4" />
+                            <IconLightMode class="size-4" />
                             {{ $t('globals.terms.light') }}
                           </TabsTrigger>
                           <TabsTrigger value="dark" class="gap-2 h-8">
-                            <Moon class="size-4" />
+                            <IconDarkMode class="size-4" />
                             {{ $t('globals.terms.dark') }}
                           </TabsTrigger>
                         </TabsList>
@@ -352,7 +352,7 @@
                           v-if="lowPrimaryContrast"
                           class="text-sm text-destructive flex items-start gap-1.5"
                         >
-                          <TriangleAlert class="size-4 shrink-0 mt-0.5" />
+                          <IconWarning class="size-4 shrink-0 mt-0.5" />
                           <span>{{
                             $t('admin.inbox.livechat.colors.primary.contrastWarning')
                           }}</span>
@@ -391,7 +391,7 @@
                         v-if="lowHeaderContrast"
                         class="text-sm text-destructive flex items-start gap-1.5"
                       >
-                        <TriangleAlert class="size-4 shrink-0 mt-0.5" />
+                        <IconWarning class="size-4 shrink-0 mt-0.5" />
                         <span>{{
                           $t('admin.inbox.livechat.homeScreen.headerTextColor.contrastWarning')
                         }}</span>
@@ -523,11 +523,11 @@
                       <template #left>
                         <TabsList class="w-max justify-start">
                           <TabsTrigger value="light" class="gap-2 h-8">
-                            <Sun class="size-4" />
+                            <IconLightMode class="size-4" />
                             {{ $t('globals.terms.light') }}
                           </TabsTrigger>
                           <TabsTrigger value="dark" class="gap-2 h-8">
-                            <Moon class="size-4" />
+                            <IconDarkMode class="size-4" />
                             {{ $t('globals.terms.dark') }}
                           </TabsTrigger>
                         </TabsList>
@@ -780,7 +780,7 @@
                               <div
                                 class="drag-handle shrink-0 cursor-move text-muted-foreground pt-2"
                               >
-                                <GripVertical class="w-4 h-4" />
+                                <IconDragIndicator class="w-4 h-4" />
                               </div>
                               <div class="min-w-0 flex-1">
                                 <div class="text-xs text-muted-foreground mb-2">
@@ -847,7 +847,7 @@
                                 :aria-label="$t('globals.terms.remove')"
                                 @click="removeHomeApp(index)"
                               >
-                                <X aria-hidden="true" />
+                                <IconClose aria-hidden="true" />
                               </Button>
                             </div>
                           </template>
@@ -860,7 +860,7 @@
                             size="sm"
                             @click="addHomeApp('announcement')"
                           >
-                            <Plus />
+                            <IconAdd />
                             {{ $t('globals.messages.addAnnouncement') }}
                           </Button>
                           <Button
@@ -869,7 +869,7 @@
                             size="sm"
                             @click="addHomeApp('external_link')"
                           >
-                            <Plus />
+                            <IconAdd />
                             {{ $t('globals.messages.addExternalLink') }}
                           </Button>
                           <Button
@@ -879,7 +879,7 @@
                             :disabled="!form.values.config.help?.help_center_id || hasHelpHomeApp"
                             @click="addHomeApp('help')"
                           >
-                            <Plus />
+                            <IconAdd />
                             {{ $t('widget.addHelpHomeApp') }}
                           </Button>
                         </div>
@@ -893,7 +893,7 @@
                           v-if="showHomeAppsError && incompleteHomeApps"
                           class="text-sm text-destructive flex items-start gap-1.5"
                         >
-                          <TriangleAlert class="size-4 shrink-0 mt-0.5" />
+                          <IconWarning class="size-4 shrink-0 mt-0.5" />
                           <span>{{ $t('admin.inbox.livechat.homeApps.incomplete') }}</span>
                         </p>
                       </div>
@@ -1367,7 +1367,7 @@
                   </div>
 
                   <p class="text-sm text-destructive flex items-center gap-1.5">
-                    <TriangleAlert class="size-4 shrink-0" />
+                    <IconWarning class="size-4 shrink-0" />
                     {{ $t('admin.inbox.livechat.installation.identity.secretWarning') }}
                   </p>
                 </div>
@@ -1410,7 +1410,7 @@
                         v-if="weakSecret"
                         :class="HINT_CLASS"
                       >
-                        <TriangleAlert class="size-4 shrink-0 mt-0.5" />
+                        <IconWarning class="size-4 shrink-0 mt-0.5" />
                         <span>{{ $t('admin.inbox.livechat.secretKey.weak') }}</span>
                       </p>
                     </FormItem>
@@ -1526,7 +1526,13 @@ import {
 } from '@shared-ui/components/ui/accordion'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Label } from '@shared-ui/components/ui/label'
-import { Plus, X, TriangleAlert, GripVertical, Lightbulb, Sun, Moon } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import Draggable from 'vuedraggable'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'

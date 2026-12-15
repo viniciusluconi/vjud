@@ -7,7 +7,7 @@
       @click="emit('toggle')"
     >
       {{ title }}
-      <ChevronDown
+      <IconExpandMore
         class="size-4 shrink-0 text-muted-foreground transition-transform duration-200"
         :class="{ 'rotate-180': open }"
       />
@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import { ChevronDown } from 'lucide-vue-next'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 
 defineProps({
   title: {

@@ -3,13 +3,13 @@
        underneath as a strip of tiles. -->
   <section ref="sectionEl" class="px-2 py-2">
     <button type="button" :class="PANEL_ROW_CLASS" @click="emit('open')">
-      <Images :class="PANEL_ICON_CLASS" aria-hidden="true" />
+      <IconPhotoLibrary :class="PANEL_ICON_CLASS" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">{{ t('conversation.sidebar.sharedMedia') }}</span>
       <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
-        <Loader2 v-if="loadingFirst" class="size-4 animate-spin" aria-hidden="true" />
+        <IconProgressActivity v-if="loadingFirst" class="size-4 animate-spin" aria-hidden="true" />
         <template v-else>{{ sharedMedia.total }}</template>
       </span>
-      <ChevronRight class="-mr-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <IconChevronRight class="-mr-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
     </button>
     <div
       v-if="preview.length > 0"
@@ -30,7 +30,9 @@
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import { ChevronRight, Images, Loader2 } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 import { useSharedMediaStore } from '@main/stores/sharedMedia'
 import SharedMediaThumb from './SharedMediaThumb.vue'
 import { isListedFile } from './sharedMedia'

@@ -27,7 +27,7 @@ import {
   SidebarProvider
 } from '@shared-ui/components/ui/sidebar'
 import { useAppSettingsStore } from '@main/stores/appSettings'
-import { ChevronRight } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 
 import {
   DropdownMenu,
@@ -257,7 +257,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                       <BetaBadge v-if="item.badge" class="ml-1.5">
                         {{ item.badge }}
                       </BetaBadge>
-                      <ChevronRight
+                      <IconChevronRight
                         class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
                       />
                     </SidebarMenuButton>

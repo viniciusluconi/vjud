@@ -9,7 +9,7 @@
     :aria-label="label"
     role="img"
   />
-  <Loader2
+  <IconProgressActivity
     v-if="!ready"
     class="size-6 animate-spin text-muted-foreground"
     :aria-label="label"
@@ -19,7 +19,7 @@
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { Loader2 } from 'lucide-vue-next'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 import { drawPage, openPdf, scaleForWidth } from './pdf'
 
 // The classes size the canvas, not the spinner.

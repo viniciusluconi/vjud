@@ -24,7 +24,7 @@
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
         >
-          <ChevronLeft aria-hidden="true" />
+          <IconChevronLeft aria-hidden="true" />
         </Button>
         <Button
           type="button"
@@ -35,7 +35,7 @@
           :disabled="!hasMore"
           @click="goToPage(page + 1)"
         >
-          <ChevronRight aria-hidden="true" />
+          <IconChevronRight aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -45,7 +45,8 @@
 <script setup>
 const STEP_BUTTON_CLASS = 'max-sm:size-10'
 
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Select,

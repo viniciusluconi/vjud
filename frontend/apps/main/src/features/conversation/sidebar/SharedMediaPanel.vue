@@ -93,7 +93,7 @@
                 class="flex items-center gap-3 rounded-[6px] bg-black/[0.04] p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.06]"
               >
                 <span class="flex size-12 shrink-0 items-center justify-center rounded-[4px] bg-foreground/[0.06] text-muted-foreground">
-                  <Link2 class="size-5" aria-hidden="true" />
+                  <IconLink class="size-5" aria-hidden="true" />
                 </span>
                 <span class="flex min-w-0 flex-col">
                   <span class="truncate text-sm font-medium leading-5">{{ linkHost(link.url) }}</span>
@@ -124,7 +124,8 @@
 <script setup>
 import { computed, h, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Link2, MessageSquareShare } from 'lucide-vue-next'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -182,7 +183,7 @@ const GoToMessageButton = (props, { attrs }) =>
               'absolute right-2 top-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/shared:opacity-100 group-focus-within/shared:opacity-100 [@media(hover:none)]:opacity-100',
             'aria-label': t('conversation.document.goToMessage')
           },
-          [h(MessageSquareShare, { class: 'size-[18px]', 'aria-hidden': 'true' })]
+          [h(IconReplyAll, { class: 'size-[18px]', 'aria-hidden': 'true' })]
         )
       ),
       h(TooltipContent, null, () => t('conversation.document.goToMessage'))

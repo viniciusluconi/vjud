@@ -12,7 +12,7 @@
         <span class="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
           {{ link.text }}
         </span>
-        <ExternalLink size="15" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <IconOpenInNew class="size-[15px] shrink-0 text-muted-foreground" aria-hidden="true" />
       </CardContent>
     </Card>
   </a>
@@ -20,7 +20,7 @@
 
 <script setup>
 import { Card, CardContent } from '@shared-ui/components/ui/card'
-import { ExternalLink } from 'lucide-vue-next'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 
 defineProps({
   link: {

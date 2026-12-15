@@ -18,7 +18,7 @@
     </div>
     <template v-else>
       <p class="flex items-center gap-1 font-medium" :class="accepted ? 'text-primary' : 'text-muted-foreground'">
-        <component :is="accepted ? CheckCircle2 : XCircle" class="size-3.5 shrink-0" aria-hidden="true" />
+        <component :is="accepted ? IconCheckCircle : IconCancel" class="size-3.5 shrink-0" aria-hidden="true" />
         {{ decisionText }}
       </p>
       <p v-if="resultText" class="mt-0.5 text-muted-foreground">{{ resultText }}</p>
@@ -29,7 +29,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CheckCircle2, XCircle } from 'lucide-vue-next'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useConversationStore } from '@main/stores/conversation'

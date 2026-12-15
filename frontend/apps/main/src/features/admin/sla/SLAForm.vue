@@ -71,11 +71,11 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" @click="addNotification('breach')">
-            <Plus />
+            <IconAdd />
             {{ t('admin.sla.addBreachAlert') }}
           </Button>
           <Button type="button" variant="outline" size="sm" @click="addNotification('warning')">
-            <Plus />
+            <IconAdd />
             {{ t('admin.sla.addWarningAlert') }}
           </Button>
         </div>
@@ -100,12 +100,12 @@
                     : 'bg-destructive/10 text-destructive'
                 "
               >
-                <CircleAlert
+                <IconError
                   v-if="notification.type === 'warning'"
                   class="h-4 w-4"
                   aria-hidden="true"
                 />
-                <Timer v-else class="h-4 w-4" aria-hidden="true" />
+                <IconTimer v-else class="h-4 w-4" aria-hidden="true" />
               </span>
               <div class="min-w-0 space-y-1">
                 <h4 class="ui-subheading">
@@ -123,7 +123,7 @@
               @click.prevent="removeNotification(index)"
               class="shrink-0 text-muted-foreground"
             >
-              <X aria-hidden="true" />
+              <IconClose aria-hidden="true" />
             </Button>
           </CardHeader>
           <CardContent class="p-4 pt-0 sm:p-5 sm:pt-0">
@@ -242,7 +242,7 @@
         v-else
         class="flex flex-col items-center justify-center p-8 space-y-3 rounded-md bg-muted/30 border border-dashed"
       >
-        <Bell class="w-8 h-8 text-muted-foreground" />
+        <IconNotifications class="w-8 h-8 text-muted-foreground" />
         <p class="ui-description">{{ t('admin.sla.noAlertsConfigured') }}</p>
       </div>
     </div>
@@ -261,7 +261,11 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema'
 import { Button } from '@shared-ui/components/ui/button'
-import { X, Plus, Timer, CircleAlert, Bell } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconTimer from '~icons/material-symbols/timer-outline-rounded'
 import {
   FormControl,
   FormField,

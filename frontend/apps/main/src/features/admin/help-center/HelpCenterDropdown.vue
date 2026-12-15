@@ -3,19 +3,19 @@
     <DataTableActionTrigger />
     <DropdownMenuContent>
       <DropdownMenuItem @click="emit('open', props.helpCenter)">
-        <FileText class="mr-2 h-4 w-4" />
+        <IconDescription class="mr-2 h-4 w-4" />
         {{ $t('globals.terms.article', 2) }}
       </DropdownMenuItem>
       <DropdownMenuItem @click="emit('edit', props.helpCenter)">
-        <Pencil class="mr-2 h-4 w-4" />
+        <IconEdit class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.edit') }}
       </DropdownMenuItem>
       <DropdownMenuItem @click="visitSite">
-        <ExternalLink class="mr-2 h-4 w-4" />
+        <IconOpenInNew class="mr-2 h-4 w-4" />
         {{ $t('helpCenter.visitSite') }}
       </DropdownMenuItem>
       <DropdownMenuItem @click="emit('toggle', props.helpCenter)">
-        <component :is="props.helpCenter.is_active ? PowerOff : Power" class="mr-2 h-4 w-4" />
+        <component :is="props.helpCenter.is_active ? IconToggleOff : IconToggleOn" class="mr-2 h-4 w-4" />
         {{ props.helpCenter.is_active ? $t('helpCenter.pause') : $t('helpCenter.resume') }}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -23,7 +23,7 @@
         @click="() => (alertOpen = true)"
         class="text-destructive focus:text-destructive"
       >
-        <Trash class="mr-2 h-4 w-4" />
+        <IconDelete class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.delete') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -50,7 +50,12 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import { ExternalLink, FileText, Pencil, Power, PowerOff, Trash } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,

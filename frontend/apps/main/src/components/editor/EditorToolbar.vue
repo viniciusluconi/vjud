@@ -11,8 +11,8 @@
         >
           <span class="flex items-center">
             <span class="text-medium">AI</span>
-            <Bot class="ml-1" />
-            <ChevronDown class="ml-2" />
+            <IconSmartToy class="ml-1" />
+            <IconExpandMore class="ml-2" />
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -30,9 +30,9 @@
       <DropdownMenuTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="flex items-center justify-center">
           <span class="flex items-center">
-            <Type />
+            <IconTextFields />
             <span class="ml-1 text-xs font-medium">{{ getCurrentHeadingText() }}</span>
-            <ChevronDown class="ml-1" />
+            <IconExpandMore class="ml-1" />
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -61,7 +61,7 @@
           @click.prevent="editor?.chain().focus().toggleBold().run()"
           :class="{ 'bg-secondary': editor?.isActive('bold') }"
         >
-          <Bold />
+          <IconFormatBold />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('globals.terms.bold') }}</TooltipContent>
@@ -76,7 +76,7 @@
           @click.prevent="editor?.chain().focus().toggleItalic().run()"
           :class="{ 'bg-secondary': editor?.isActive('italic') }"
         >
-          <Italic />
+          <IconFormatItalic />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('globals.terms.italic') }}</TooltipContent>
@@ -91,7 +91,7 @@
           @click.prevent="editor?.chain().focus().toggleStrike().run()"
           :class="{ 'bg-secondary': editor?.isActive('strike') }"
         >
-          <Strikethrough />
+          <IconFormatStrikethrough />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('editor.tooltip.strikethrough') }}</TooltipContent>
@@ -108,7 +108,7 @@
             @click.prevent="editor?.chain().focus().toggleUnderline().run()"
             :class="{ 'bg-secondary': editor?.isActive('underline') }"
           >
-            <UnderlineIcon />
+            <IconFormatUnderlined />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.underline') }}</TooltipContent>
@@ -123,7 +123,7 @@
             @click.prevent="editor?.chain().focus().toggleBulletList().run()"
             :class="{ 'bg-secondary': editor?.isActive('bulletList') }"
           >
-            <List />
+            <IconFormatListBulleted />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.bulletList') }}</TooltipContent>
@@ -138,7 +138,7 @@
             @click.prevent="editor?.chain().focus().toggleOrderedList().run()"
             :class="{ 'bg-secondary': editor?.isActive('orderedList') }"
           >
-            <ListOrdered />
+            <IconFormatListNumbered />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.orderedList') }}</TooltipContent>
@@ -153,7 +153,7 @@
             @click.prevent="emit('openLink')"
             :class="{ 'bg-secondary': editor?.isActive('link') }"
           >
-            <LinkIcon />
+            <IconLink />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.terms.link') }}</TooltipContent>
@@ -171,9 +171,9 @@
                 class="bg-secondary flex items-center"
                 :aria-label="$t('editor.tooltip.codeBlock')"
               >
-                <Code />
+                <IconCode />
                 <span class="ml-1 text-xs">{{ getCurrentLanguageLabel() }}</span>
-                <ChevronDown class="ml-1" />
+                <IconExpandMore class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -207,7 +207,7 @@
             :aria-label="$t('editor.tooltip.codeBlock')"
             @click.prevent="editor?.chain().focus().toggleCodeBlock().run()"
           >
-            <Code />
+            <IconCode />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.codeBlock') }}</TooltipContent>
@@ -222,7 +222,7 @@
             @click.prevent="editor?.chain().focus().toggleBlockquote().run()"
             :class="{ 'bg-secondary': editor?.isActive('blockquote') }"
           >
-            <Quote />
+            <IconFormatQuote />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.blockquote') }}</TooltipContent>
@@ -247,8 +247,8 @@
           <TooltipTrigger as-child>
             <DropdownMenuTrigger as-child>
               <Button type="button" size="sm" variant="ghost" class="bg-secondary flex items-center" :aria-label="$t('editor.tooltip.table')">
-                <TableIcon />
-                <ChevronDown class="ml-1" />
+                <IconTable />
+                <IconExpandMore class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -268,7 +268,7 @@
       <Tooltip v-else>
         <TooltipTrigger as-child>
           <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.table')" @click.prevent="editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()">
-            <TableIcon />
+            <IconTable />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.table') }}</TooltipContent>
@@ -276,7 +276,7 @@
       <Tooltip>
         <TooltipTrigger as-child>
           <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.horizontalRule')" @click.prevent="editor?.chain().focus().setHorizontalRule().run()">
-            <Minus />
+            <IconRemove />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.horizontalRule') }}</TooltipContent>
@@ -284,7 +284,7 @@
       <Tooltip v-if="enableInlineImages">
         <TooltipTrigger as-child>
           <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('globals.terms.image', 1)" @click.prevent="emit('openImage')">
-            <ImageIcon />
+            <IconImage />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.terms.image', 1) }}</TooltipContent>
@@ -292,7 +292,7 @@
       <Tooltip>
         <TooltipTrigger as-child>
           <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.youtube')" @click.prevent="emit('openYoutube')">
-            <YoutubeIcon />
+            <IconSmartDisplay />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.youtube') }}</TooltipContent>
@@ -309,8 +309,8 @@
                 :aria-label="$t('editor.tooltip.callout')"
                 :class="{ 'bg-secondary': editor?.isActive('callout') }"
               >
-                <Info />
-                <ChevronDown class="ml-1" />
+                <IconInfo />
+                <IconExpandMore class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -330,7 +330,7 @@
       <Tooltip>
         <TooltipTrigger as-child>
           <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.collapsible')" @click.prevent="editor?.chain().focus().setDetails().run()">
-            <ListCollapse />
+            <IconUnfoldLess />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.collapsible') }}</TooltipContent>
@@ -341,29 +341,27 @@
 
 <script setup>
 import { ref } from 'vue'
-import {
-  ChevronDown,
-  Bold,
-  Italic,
-  Strikethrough,
-  Underline as UnderlineIcon,
-  Bot,
-  List,
-  ListOrdered,
-  Link as LinkIcon,
-  Type,
-  Code,
-  Quote,
-  Minus,
-  Table as TableIcon,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Info,
-  ListCollapse,
-  Image as ImageIcon,
-  Youtube as YoutubeIcon
-} from 'lucide-vue-next'
+import IconCode from '~icons/material-symbols/code-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconFormatAlignCenter from '~icons/material-symbols/format-align-center-outline-rounded'
+import IconFormatAlignLeft from '~icons/material-symbols/format-align-left-outline-rounded'
+import IconFormatAlignRight from '~icons/material-symbols/format-align-right-outline-rounded'
+import IconFormatBold from '~icons/material-symbols/format-bold-outline-rounded'
+import IconFormatItalic from '~icons/material-symbols/format-italic-outline-rounded'
+import IconFormatListBulleted from '~icons/material-symbols/format-list-bulleted-outline-rounded'
+import IconFormatListNumbered from '~icons/material-symbols/format-list-numbered-outline-rounded'
+import IconFormatQuote from '~icons/material-symbols/format-quote-outline-rounded'
+import IconFormatStrikethrough from '~icons/material-symbols/format-strikethrough-outline-rounded'
+import IconFormatUnderlined from '~icons/material-symbols/format-underlined-outline-rounded'
+import IconImage from '~icons/material-symbols/image-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import IconSmartDisplay from '~icons/material-symbols/smart-display-outline-rounded'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
+import IconTable from '~icons/material-symbols/table-outline-rounded'
+import IconTextFields from '~icons/material-symbols/text-fields-outline-rounded'
+import IconUnfoldLess from '~icons/material-symbols/unfold-less-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,
@@ -392,9 +390,9 @@ const aiPromptStore = useAiPromptStore()
 const isGenerating = ref(false)
 
 const alignments = [
-  { dir: 'left', icon: AlignLeft, label: 'editor.tooltip.alignLeft' },
-  { dir: 'center', icon: AlignCenter, label: 'editor.tooltip.alignCenter' },
-  { dir: 'right', icon: AlignRight, label: 'editor.tooltip.alignRight' }
+  { dir: 'left', icon: IconFormatAlignLeft, label: 'editor.tooltip.alignLeft' },
+  { dir: 'center', icon: IconFormatAlignCenter, label: 'editor.tooltip.alignCenter' },
+  { dir: 'right', icon: IconFormatAlignRight, label: 'editor.tooltip.alignRight' }
 ]
 
 const setHeading = (level) => props.editor?.chain().focus().toggleHeading({ level }).run()

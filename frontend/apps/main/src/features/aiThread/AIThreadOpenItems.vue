@@ -12,7 +12,7 @@
             :aria-label="buttonLabel"
             data-testid="ai-thread-open-items"
           >
-            <ListTodo aria-hidden="true" />
+            <IconChecklist aria-hidden="true" />
             <span
               v-if="awaiting.length"
               class="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground"
@@ -60,7 +60,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CalendarClock, ListTodo, MessageSquareText, Send } from 'lucide-vue-next'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChecklist from '~icons/material-symbols/checklist-outline-rounded'
+import IconEventUpcoming from '~icons/material-symbols/event-upcoming-outline-rounded'
+import IconSend from '~icons/material-symbols/send-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -94,7 +97,7 @@ const buttonLabel = computed(() =>
     : t('aiThread.open.title')
 )
 
-const iconOf = (item) => ({ confirm: Send, schedule: CalendarClock })[item.kind] || MessageSquareText
+const iconOf = (item) => ({ confirm: IconSend, schedule: IconEventUpcoming })[item.kind] || IconChat
 const titleOf = (item) => {
   const contact = threadMeta(item).contact
   const who = contact?.name || contact?.phone || ''

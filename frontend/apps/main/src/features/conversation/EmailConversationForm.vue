@@ -104,7 +104,7 @@
                   v-if="contact.external_user_id"
                   class="flex items-center gap-1 text-xs text-muted-foreground"
                 >
-                  <IdCard :size="12" class="flex-shrink-0" />
+                  <IconIdCard class="size-3 flex-shrink-0" />
                   <span class="truncate">{{ contact.external_user_id }}</span>
                 </div>
               </div>
@@ -139,7 +139,7 @@
               :aria-label="field.removeLabel"
               @click="hideRecipientField(field.name)"
             >
-              <X />
+              <IconClose />
             </Button>
           </div>
           <FormMessage :class="ROW_MESSAGE_CLASS" />
@@ -316,7 +316,8 @@ import Editor from '@/components/editor/ConversationEditor.vue'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
 import { UserTypeAgent } from '@/constants/user'
-import { IdCard, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
 import { validateEmail } from '@shared-ui/utils/string'
 import {
   ROW_CLASS,

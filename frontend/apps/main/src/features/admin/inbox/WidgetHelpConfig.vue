@@ -13,7 +13,9 @@ import {
 } from '@shared-ui/components/ui/select'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
-import { GripVertical, X, FileText } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import Draggable from 'vuedraggable'
 
 const reducedMotion = usePreferredReducedMotion()
@@ -138,14 +140,14 @@ const unusedArticles = computed(() =>
           <template #item="{ element: item, index }">
             <div class="group/reorder flex items-center gap-2 p-2 border rounded-md">
               <div class="drag-handle cursor-move text-muted-foreground">
-                <GripVertical class="size-4" aria-hidden="true" />
+                <IconDragIndicator class="size-4" aria-hidden="true" />
               </div>
               <ReorderButtons
                 :index="index"
                 :length="featured.length"
                 @move="moveFeatured(index, $event)"
               />
-              <FileText class="size-4 shrink-0 text-muted-foreground" />
+              <IconDescription class="size-4 shrink-0 text-muted-foreground" />
               <span
                 class="flex-1 min-w-0 text-sm break-words"
                 :class="{ 'text-muted-foreground': !item.title }"
@@ -164,7 +166,7 @@ const unusedArticles = computed(() =>
                   )
                 "
               >
-                <X aria-hidden="true" />
+                <IconClose aria-hidden="true" />
               </Button>
             </div>
           </template>

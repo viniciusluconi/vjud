@@ -11,13 +11,13 @@
     :class="sizeClass"
     aria-hidden="true"
   >
-    <Bot :class="size === 'lg' ? 'size-6' : 'size-5'" />
+    <IconSmartToy :class="size === 'lg' ? 'size-6' : 'size-5'" />
   </span>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { Bot } from 'lucide-vue-next'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 
 const props = defineProps({

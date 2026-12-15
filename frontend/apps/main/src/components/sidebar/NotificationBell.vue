@@ -7,11 +7,7 @@
         :class="railButtonClass(isOpen)"
         :aria-label="t('globals.terms.notification', 2)"
       >
-        <Bell
-          aria-hidden="true"
-          :class="railIconClass('notifications', isOpen)"
-          :stroke-width="railIconStroke(isOpen)"
-        />
+        <component :is="isOpen ? IconNotificationsFilled : IconNotifications" aria-hidden="true" />
         <span
           v-if="notificationStore.unreadCount > 0"
           class="absolute right-0 top-0 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-sidebar"
@@ -25,7 +21,7 @@
         class="relative"
         :aria-label="t('globals.terms.notification', 2)"
       >
-        <Bell class="h-5 w-5" aria-hidden="true" />
+        <IconNotifications class="h-5 w-5" aria-hidden="true" />
         <span
           v-if="notificationStore.unreadCount > 0"
           class="absolute top-0.5 left-6 lg:left-auto lg:right-0.5 inline-flex size-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-medium text-destructive-foreground"
@@ -49,13 +45,14 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Bell } from 'lucide-vue-next'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconNotificationsFilled from '~icons/material-symbols/notifications-rounded'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { SidebarMenuButton } from '@shared-ui/components/ui/sidebar'
 import { useNotificationStore } from '@main/stores/notification'
 import { useIsMobile } from '@shared-ui/composables'
 import NotificationPanel from './NotificationPanel.vue'
-import { railButtonClass, railIconClass, railIconStroke } from './railButton'
+import { railButtonClass } from './railButton'
 
 defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).

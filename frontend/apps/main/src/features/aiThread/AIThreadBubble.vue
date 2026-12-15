@@ -37,7 +37,7 @@
                 :aria-label="t('conversation.message.options')"
                 @click.stop="openMenuFromChevron"
               >
-                <ChevronDown class="size-5" :stroke-width="1.75" aria-hidden="true" />
+                <IconExpandMore class="size-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -68,7 +68,7 @@
                 class="inline-flex min-w-0 items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 :aria-label="t('aiThread.openConversation', { name: contactLabel })"
               >
-                <MessageCircle class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <IconChatBubble class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span class="truncate">{{ contactLabel }}</span>
               </router-link>
               <span v-else-if="contactLabel" class="truncate font-medium">{{ contactLabel }}</span>
@@ -108,7 +108,7 @@
 
               <!-- Something the assistant learnt from the team. -->
               <p v-else-if="message.kind === 'lesson'" class="flex gap-1.5">
-                <Lightbulb class="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                <IconLightbulb class="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                 <span class="whitespace-pre-wrap" :class="{ 'line-through': message.status === 'forgotten' }">
                   {{ message.content }}
                 </span>
@@ -180,7 +180,7 @@
                 </Button>
               </div>
               <p v-if="replyHint" class="mt-2 flex items-start gap-1 text-muted-foreground">
-                <Reply class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                <IconReply class="mt-px size-3.5 shrink-0" aria-hidden="true" />
                 {{ t('aiThread.hint.reply') }}
               </p>
             </div>
@@ -200,15 +200,15 @@
           class="flex w-[217px] flex-col gap-0.5 rounded-2xl border border-black/10 bg-popover p-1.5 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
         >
           <ContextMenuItem v-if="canWrite" :class="ITEM_CLASS" @select="replyPicked = true">
-            <Reply aria-hidden="true" />
+            <IconReply aria-hidden="true" />
             {{ t('conversation.message.reply') }}
           </ContextMenuItem>
           <ContextMenuItem :class="ITEM_CLASS" @select="copy">
-            <Copy aria-hidden="true" />
+            <IconContentCopy aria-hidden="true" />
             {{ t('globals.terms.copy') }}
           </ContextMenuItem>
           <ContextMenuItem v-if="contactRoute" :class="ITEM_CLASS" @select="router.push(contactRoute)">
-            <MessageCircle aria-hidden="true" />
+            <IconChatBubble aria-hidden="true" />
             {{ t('aiThread.menu.openConversation') }}
           </ContextMenuItem>
         </div>
@@ -221,17 +221,15 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Clock3,
-  Copy,
-  Info,
-  Lightbulb,
-  MessageCircle,
-  Reply
-} from 'lucide-vue-next'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import {
@@ -267,7 +265,7 @@ const TONE_CLASSES = {
   muted: 'text-muted-foreground',
   warning: 'font-medium text-warning-600'
 }
-const TONE_ICONS = { done: CheckCircle2, waiting: Clock3, muted: Info, warning: AlertTriangle }
+const TONE_ICONS = { done: IconCheckCircle, waiting: IconSchedule, muted: IconInfo, warning: IconWarning }
 // The buttons that move things forward; cancelling and forgetting stay quiet.
 const PRIMARY_ACTIONS = ['accept', 'send', 'resolve']
 

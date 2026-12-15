@@ -53,7 +53,7 @@
                 :class="[CHAT_ICON_BUTTON_CLASS, '[&[data-state=open]>svg]:rotate-45']"
                 :aria-label="$t('globals.terms.more')"
               >
-                <Plus class="transition-transform" />
+                <IconAdd class="transition-transform" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -62,15 +62,15 @@
         <DropdownMenuContent side="top" align="start" :side-offset="10" class="min-w-56">
           <!-- WhatsApp Web's attach entries, each opening the picker on its own kind of file. -->
           <DropdownMenuItem @click="triggerFileUpload('document')">
-            <FileText />
+            <IconDescription />
             {{ $t('conversation.attach.document') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="triggerFileUpload('media')">
-            <Images />
+            <IconPhotoLibrary />
             {{ $t('conversation.attach.media') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="triggerFileUpload('audio')">
-            <Headphones />
+            <IconHeadphones />
             {{ $t('conversation.attach.audio') }}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -79,7 +79,7 @@
             {{ $t('globals.messages.sendTemplate') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="openMacroPicker">
-            <Zap />
+            <IconBolt />
             {{ $t('actions.applyMacro') }}
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -87,7 +87,7 @@
             :disabled="isGenerating"
             @click="emit('generateReply')"
           >
-            <Sparkles />
+            <IconAutoAwesome />
             {{ $t('replyBox.generateReply') }}
           </DropdownMenuItem>
           <DropdownMenuSeparator v-if="canToggleMessageType || showSendButton" />
@@ -96,11 +96,11 @@
             :disabled="isGenerating"
             @click="emit('toggleMessageType')"
           >
-            <component :is="isPrivateNote ? MessageSquare : StickyNote" />
+            <component :is="isPrivateNote ? IconChatBubble : IconStickyNote2" />
             {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="emit('toggleFullscreen')">
-            <Maximize2 />
+            <IconOpenInFull />
             {{ $t('globals.terms.expand') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -117,7 +117,7 @@
             :aria-pressed="isEmojiPickerVisible"
             @click="toggleEmojiPicker"
           >
-            <Smile />
+            <IconMood />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
@@ -125,7 +125,7 @@
       <div class="min-w-0 flex-1 self-center px-1.5 py-1.5">
         <slot />
       </div>
-      <Loader2
+      <IconProgressActivity
         v-if="isGenerating"
         class="mb-3 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
       />
@@ -140,7 +140,7 @@
             :aria-label="$t('conversation.voice.record')"
             @click="voiceOpen = true"
           >
-            <Mic />
+            <IconMic />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('conversation.voice.record') }}</TooltipContent>
@@ -156,7 +156,7 @@
         :isLoading="isSending"
         @click="handleSend"
       >
-        <SendHorizontal fill="currentColor" :stroke-width="1.5" />
+        <IconSendFilled />
       </Button>
       </div>
       </div>
@@ -213,7 +213,7 @@
             @click="triggerFileUpload"
             :pressed="false"
           >
-            <Paperclip />
+            <IconAttachFile />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.attachFile') }}</TooltipContent>
@@ -229,7 +229,7 @@
             @click="toggleEmojiPicker"
             :pressed="isEmojiPickerVisible"
           >
-            <Smile />
+            <IconMood />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
@@ -244,7 +244,7 @@
             @click="openMacroPicker"
             :pressed="false"
           >
-            <Zap />
+            <IconBolt />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('actions.applyMacro') }}</TooltipContent>
@@ -275,8 +275,8 @@
             :aria-label="$t('replyBox.generateReply')"
             @click="emit('generateReply')"
           >
-            <Loader2 v-if="isGenerating" class="animate-spin" />
-            <Sparkles v-else />
+            <IconProgressActivity v-if="isGenerating" class="animate-spin" />
+            <IconAutoAwesome v-else />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('replyBox.generateReply') }}</TooltipContent>
@@ -307,22 +307,20 @@ import { onClickOutside } from '@vueuse/core'
 import { Button } from '@shared-ui/components/ui/button'
 import { Toggle } from '@shared-ui/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import {
-  Paperclip,
-  Smile,
-  Zap,
-  Sparkles,
-  Loader2,
-  Plus,
-  SendHorizontal,
-  StickyNote,
-  MessageSquare,
-  Maximize2,
-  FileText,
-  Images,
-  Headphones,
-  Mic
-} from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconBolt from '~icons/material-symbols/bolt-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuTrigger,

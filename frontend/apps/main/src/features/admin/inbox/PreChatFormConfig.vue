@@ -74,7 +74,7 @@
                     <div class="flex items-center justify-between">
                       <div class="flex items-center space-x-3">
                         <div class="drag-handle cursor-move text-muted-foreground">
-                          <GripVertical class="w-4 h-4" aria-hidden="true" />
+                          <IconDragIndicator class="w-4 h-4" aria-hidden="true" />
                         </div>
                         <ReorderButtons
                           :index="index"
@@ -102,7 +102,7 @@
                           :aria-label="$t('globals.terms.remove')"
                           @click="removeField(index)"
                         >
-                          <X aria-hidden="true" />
+                          <IconClose aria-hidden="true" />
                         </Button>
                       </div>
                     </div>
@@ -159,7 +159,7 @@
                     <div class="font-medium text-sm">{{ attr.name }}</div>
                     <div class="text-xs text-muted-foreground">{{ attr.data_type }}</div>
                   </div>
-                  <Plus class="w-4 h-4 text-muted-foreground" />
+                  <IconAdd class="w-4 h-4 text-muted-foreground" />
                 </div>
               </div>
             </div>
@@ -222,7 +222,9 @@ import SwitchField from '@shared-ui/components/SwitchField.vue'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
-import { Plus, X, GripVertical } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import Draggable from 'vuedraggable'
 import api from '@/api'
 

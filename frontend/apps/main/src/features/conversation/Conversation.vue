@@ -11,7 +11,7 @@
           :aria-label="t('globals.messages.back')"
           @click="goBackToList"
         >
-          <ChevronLeft />
+          <IconChevronLeft />
         </Button>
         <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details, which
              close from their own header. -->
@@ -49,7 +49,7 @@
               :class="MOBILE_ICON_BUTTON_CLASS"
               :aria-label="t('globals.messages.moreActions')"
             >
-              <MoreHorizontal />
+              <IconMoreHoriz />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="min-w-56">
@@ -103,7 +103,8 @@ const MOBILE_ICON_BUTTON_CLASS =
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import { MoreHorizontal, ChevronLeft } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@shared-ui/composables'
 import {

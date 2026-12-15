@@ -77,7 +77,7 @@ Keep icon and value pairs together, with larger gaps between separate groups.
 
 Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `border` lines, with no gutters.
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
-As in WhatsApp, the current item's icon is filled, with its inner details cut out in the button's tone; the others stay outlines.
+As in WhatsApp, the current item's icon is filled (the Material Symbol's filled version); the others stay outlines.
 Notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
 The list, conversation, contact panel and search headers use the `icon` button: 40px round with 24px icons, the same as the rail.
@@ -138,8 +138,12 @@ Buttons are pills.
 
 Text buttons of every size use 16px icons. The Button sets every icon size: never size an icon inside a button,
 and pick the size that fits instead. `Toggle` has `icon-sm` too. Raw buttons that look like icon actions use
-`buttonVariants({ variant, size })`. Keep icons within a group consistent in size, stroke, and color.
-Give icon actions an accessible label and hide decorative icons with `aria-hidden="true"`.
+`buttonVariants({ variant, size })`. Keep icons within a group consistent in size, fill, and color.
+Icons are Material Symbols, Rounded style at weight 400, imported one per file as components:
+`import IconDelete from '~icons/material-symbols/delete-outline-rounded'`. Use the `-outline-rounded`
+version, or `-rounded` when the symbol has no outline; use the filled `-rounded` version (named `Icon…Filled`)
+only where WhatsApp shows a solid icon, such as the current rail item, play and pause, pins and labels.
+Size icons with classes (`size-4`); they are 24px otherwise. Give icon actions an accessible label and hide decorative icons with `aria-hidden="true"`.
 Inside forms, give every supporting button `type="button"` and submit buttons `type="submit"`.
 
 Use `Badge` variants: `default`, `secondary`, `destructive`, `success`, or `outline`.

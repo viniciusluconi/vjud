@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { TrashIcon } from '@radix-icons/vue'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {
@@ -78,7 +78,7 @@ async function parseFileAsString(file) {
                 }
               "
             >
-              <TrashIcon />
+              <IconDelete />
             </Button>
           </div>
         </slot>

@@ -27,7 +27,7 @@
           :disabled="page <= 1"
           @click="goToPage(1)"
         >
-          <ChevronsLeft aria-hidden="true" />
+          <IconKeyboardDoubleArrowLeft aria-hidden="true" />
         </Button>
         <Button
           type="button"
@@ -38,7 +38,7 @@
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
         >
-          <ChevronLeft aria-hidden="true" />
+          <IconChevronLeft aria-hidden="true" />
         </Button>
 
         <div class="flex items-center bg-muted rounded-lg p-1">
@@ -77,7 +77,7 @@
           :disabled="page >= totalPages"
           @click="goToPage(page + 1)"
         >
-          <ChevronRight aria-hidden="true" />
+          <IconChevronRight aria-hidden="true" />
         </Button>
         <Button
           type="button"
@@ -88,7 +88,7 @@
           :disabled="page >= totalPages"
           @click="goToPage(totalPages)"
         >
-          <ChevronsRight aria-hidden="true" />
+          <IconKeyboardDoubleArrowRight aria-hidden="true" />
         </Button>
       </nav>
     </div>
@@ -108,7 +108,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { getVisiblePages } from '@main/utils/pagination'
 

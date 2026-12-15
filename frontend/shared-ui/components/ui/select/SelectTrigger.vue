@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectIcon, SelectTrigger, useForwardProps } from 'radix-vue'
-import { CaretSortIcon } from '@radix-icons/vue'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { cn } from '@shared-ui/lib/utils'
 
 const props = defineProps({
@@ -33,7 +33,7 @@ const forwardedProps = useForwardProps(delegatedProps)
   >
     <slot />
     <SelectIcon as-child>
-      <CaretSortIcon class="w-4 h-4 opacity-50" />
+      <IconUnfoldMore class="w-4 h-4 opacity-50" />
     </SelectIcon>
   </SelectTrigger>
 </template>

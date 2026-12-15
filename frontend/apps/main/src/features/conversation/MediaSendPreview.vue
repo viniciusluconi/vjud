@@ -15,7 +15,7 @@
         :aria-label="t('globals.messages.close')"
         @click="askDiscard"
       >
-        <X class="size-6" :stroke-width="1.75" aria-hidden="true" />
+        <IconClose class="size-6" aria-hidden="true" />
       </button>
       <div v-if="selected && showsName" class="min-w-0 text-center">
         <p class="truncate text-sm leading-[14px] text-foreground">{{ selected.name }}</p>
@@ -56,14 +56,14 @@
           :key="selected.key"
           class="flex flex-col items-center gap-6 rounded-[10px] bg-muted px-[100px] py-[50px] text-muted-foreground/70"
         >
-          <Headphones class="size-[88px]" :stroke-width="1.25" aria-hidden="true" />
+          <IconHeadphones class="size-[88px]" aria-hidden="true" />
           <audio :src="selectedSrc" controls class="w-72" />
         </div>
         <div
           v-else-if="selected.uploading && !selectedSrc"
           class="flex items-center gap-2 text-sm text-muted-foreground"
         >
-          <Loader2 class="size-5 animate-spin" aria-hidden="true" />
+          <IconProgressActivity class="size-5 animate-spin" aria-hidden="true" />
           {{ t('conversation.media.uploading') }}
         </div>
         <DocumentUnavailable v-else :key="selected.key" :file="selected" />
@@ -90,7 +90,7 @@
             :aria-pressed="emojiOpen"
             @click="emojiOpen = !emojiOpen"
           >
-            <Smile class="size-6" :stroke-width="1.75" aria-hidden="true" />
+            <IconMood class="size-6" aria-hidden="true" />
           </button>
           <EmojiPicker
             v-if="emojiOpen"
@@ -156,7 +156,7 @@
               class="absolute inset-0 flex items-center justify-center bg-black/30"
               :title="t('conversation.media.uploading')"
             >
-              <Loader2 class="size-5 animate-spin text-white" aria-hidden="true" />
+              <IconProgressActivity class="size-5 animate-spin text-white" aria-hidden="true" />
             </span>
           </button>
           <button
@@ -166,7 +166,7 @@
             :aria-label="`${t('globals.messages.removeAttachment')}: ${item.name}`"
             @click="emit('remove', item)"
           >
-            <X class="size-[19px] drop-shadow" :stroke-width="2.25" aria-hidden="true" />
+            <IconClose class="size-[19px] drop-shadow" aria-hidden="true" />
           </button>
         </div>
         <div class="flex h-[72px] w-16 shrink-0 items-center justify-center">
@@ -177,7 +177,7 @@
             :title="t('conversation.media.addFile')"
             @click="pickFiles"
           >
-            <Plus class="size-6" :stroke-width="1.75" aria-hidden="true" />
+            <IconAdd class="size-6" aria-hidden="true" />
           </button>
           <input
             ref="fileInput"
@@ -199,12 +199,10 @@
         data-testid="media-send"
         @click="emit('send')"
       >
-        <Loader2 v-if="sending" class="size-6 animate-spin" aria-hidden="true" />
-        <SendHorizontal
+        <IconProgressActivity v-if="sending" class="size-6 animate-spin" aria-hidden="true" />
+        <IconSendFilled
           v-else
           class="size-6"
-          fill="currentColor"
-          :stroke-width="1.5"
           aria-hidden="true"
         />
         <span
@@ -249,7 +247,12 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { Headphones, Loader2, Plus, SendHorizontal, Smile, X } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import {
   AlertDialog,
   AlertDialogAction,

@@ -15,7 +15,7 @@
           :disabled="sending"
           @click="discard"
         >
-          <Trash2 />
+          <IconDelete />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ t('conversation.voice.discard') }}</TooltipContent>
@@ -53,7 +53,7 @@
             :disabled="!isRecording"
             @click="pause"
           >
-            <CirclePause />
+            <IconPauseCircle />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('conversation.voice.pause') }}</TooltipContent>
@@ -71,8 +71,8 @@
         :disabled="sending"
         @click="togglePlayback"
       >
-        <Pause v-if="playing" class="fill-current" />
-        <Play v-else class="fill-current" />
+        <IconPauseFilled v-if="playing" />
+        <IconPlayArrowFilled v-else />
       </Button>
       <div
         ref="sliderEl"
@@ -111,7 +111,7 @@
             :disabled="sending"
             @click="resume"
           >
-            <Mic />
+            <IconMic />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('conversation.voice.resume') }}</TooltipContent>
@@ -127,7 +127,7 @@
       :isLoading="sending"
       @click="send"
     >
-      <SendHorizontal fill="currentColor" :stroke-width="1.5" />
+      <IconSendFilled />
     </Button>
   </div>
 </template>
@@ -135,7 +135,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CirclePause, Mic, Pause, Play, SendHorizontal, Trash2 } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconPauseCircle from '~icons/material-symbols/pause-circle-outline-rounded'
+import IconPauseFilled from '~icons/material-symbols/pause-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useEmitter } from '@main/composables/useEmitter'

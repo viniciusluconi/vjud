@@ -3,7 +3,7 @@ export const reportsNavItems = [
     titleKey: 'globals.terms.overview',
     href: '/reports/overview',
     permission: 'reports:manage',
-    icon: 'BarChart3'
+    icon: 'bar_chart'
   }
 ]
 
@@ -15,7 +15,7 @@ export const adminNavItems = [
         titleKey: 'globals.terms.general',
         href: '/admin/general',
         permission: 'general_settings:manage',
-        icon: 'Settings'
+        icon: 'settings'
       },
       {
         titleKey: 'globals.terms.businessHour',
@@ -23,7 +23,7 @@ export const adminNavItems = [
         createRouteName: 'new-business-hours',
         permission: 'business_hours:manage',
         isTitleKeyPlural: true,
-        icon: 'Clock'
+        icon: 'schedule'
       },
       {
         titleKey: 'globals.terms.slaPolicy',
@@ -31,7 +31,7 @@ export const adminNavItems = [
         createRouteName: 'new-sla',
         permission: 'sla:manage',
         isTitleKeyPlural: true,
-        icon: 'Timer'
+        icon: 'timer'
       }
     ]
   },
@@ -43,7 +43,7 @@ export const adminNavItems = [
         titleKey: 'globals.terms.helpCenter',
         href: '/admin/help-center',
         permission: 'help_center:manage',
-        icon: 'BookOpen'
+        icon: 'menu_book'
       }
     ]
   },
@@ -56,28 +56,28 @@ export const adminNavItems = [
         href: '/admin/ai/providers',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'Sparkles'
+        icon: 'auto_awesome'
       },
       {
         titleKey: 'admin.ai.snippets',
         href: '/admin/ai/snippets',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'NotebookText'
+        icon: 'article'
       },
       {
         titleKey: 'admin.ai.editorPrompts',
         href: '/admin/ai/editor-prompts',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'WandSparkles'
+        icon: 'auto_fix_high'
       },
       {
         titleKey: 'admin.ai.suggestions',
         href: '/admin/ai/suggestions',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'Lightbulb'
+        icon: 'lightbulb'
       },
       {
         titleKey: 'admin.ai.tools',
@@ -85,7 +85,7 @@ export const adminNavItems = [
         createRouteName: 'new-ai-tool',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'Wrench'
+        icon: 'build'
       },
       {
         titleKey: 'admin.ai.assistants',
@@ -93,7 +93,7 @@ export const adminNavItems = [
         createRouteName: 'new-ai-assistant',
         permission: 'ai:manage',
         isTitleKeyPlural: true,
-        icon: 'Bot'
+        icon: 'smart_toy'
       }
     ]
   },
@@ -107,7 +107,7 @@ export const adminNavItems = [
         createRouteName: 'new-inbox',
         permission: 'inboxes:manage',
         isTitleKeyPlural: true,
-        icon: 'Inbox'
+        icon: 'inbox'
       },
       {
         titleKey: 'admin.whatsappTemplates.title',
@@ -126,14 +126,14 @@ export const adminNavItems = [
         href: '/admin/conversations/tags',
         permission: 'tags:manage',
         isTitleKeyPlural: true,
-        icon: 'Tag'
+        icon: 'sell'
       },
       {
         titleKey: 'globals.terms.customAttribute',
         href: '/admin/custom-attributes',
         permission: 'custom_attributes:manage',
         isTitleKeyPlural: true,
-        icon: 'SlidersHorizontal'
+        icon: 'tune'
       },
       {
         titleKey: 'globals.terms.sharedView',
@@ -141,7 +141,7 @@ export const adminNavItems = [
         createRouteName: 'new-shared-view',
         permission: 'shared_views:manage',
         isTitleKeyPlural: true,
-        icon: 'Eye'
+        icon: 'visibility'
       }
     ]
   },
@@ -154,7 +154,7 @@ export const adminNavItems = [
         createRouteName: 'new-macro',
         permission: 'macros:manage',
         isTitleKeyPlural: true,
-        icon: 'Zap'
+        icon: 'bolt'
       },
       {
         titleKey: 'globals.terms.automation',
@@ -162,7 +162,7 @@ export const adminNavItems = [
         createRouteName: 'new-automation',
         permission: 'automations:manage',
         isTitleKeyPlural: true,
-        icon: 'Workflow'
+        icon: 'account_tree'
       }
     ]
   },
@@ -176,7 +176,7 @@ export const adminNavItems = [
         createRouteName: 'new-agent',
         permission: 'users:manage',
         isTitleKeyPlural: true,
-        icon: 'UserRound'
+        icon: 'person'
       },
       {
         titleKey: 'globals.terms.team',
@@ -184,7 +184,7 @@ export const adminNavItems = [
         createRouteName: 'new-team',
         permission: 'teams:manage',
         isTitleKeyPlural: true,
-        icon: 'UsersRound'
+        icon: 'group'
       },
       {
         titleKey: 'globals.terms.role',
@@ -192,14 +192,14 @@ export const adminNavItems = [
         createRouteName: 'new-role',
         permission: 'roles:manage',
         isTitleKeyPlural: true,
-        icon: 'Shield'
+        icon: 'shield'
       },
       {
         titleKey: 'globals.terms.activityLog',
         href: '/admin/teams/activity-log',
         permission: 'activity_logs:manage',
         isTitleKeyPlural: true,
-        icon: 'ScrollText'
+        icon: 'receipt_long'
       }
     ]
   },
@@ -211,7 +211,7 @@ export const adminNavItems = [
         titleKey: 'globals.terms.email',
         href: '/admin/notification',
         permission: 'notification_settings:manage',
-        icon: 'Mail'
+        icon: 'mail'
       },
       {
         titleKey: 'globals.terms.template',
@@ -219,7 +219,7 @@ export const adminNavItems = [
         createRouteName: 'new-template',
         permission: 'templates:manage',
         isTitleKeyPlural: true,
-        icon: 'FileText'
+        icon: 'description'
       }
     ]
   },
@@ -231,7 +231,7 @@ export const adminNavItems = [
         href: '/admin/sso',
         createRouteName: 'new-sso',
         permission: 'oidc:manage',
-        icon: 'KeyRound'
+        icon: 'key'
       }
     ]
   },
@@ -245,7 +245,7 @@ export const adminNavItems = [
         createRouteName: 'new-webhook',
         permission: 'webhooks:manage',
         isTitleKeyPlural: true,
-        icon: 'Webhook'
+        icon: 'webhook'
       },
       {
         titleKey: 'globals.terms.contextLink',
@@ -253,7 +253,7 @@ export const adminNavItems = [
         createRouteName: 'new-context-link',
         permission: 'context_links:manage',
         isTitleKeyPlural: true,
-        icon: 'Link'
+        icon: 'link'
       }
     ]
   }
@@ -263,13 +263,13 @@ export const accountNavItems = [
   {
     titleKey: 'globals.terms.profile',
     href: '/account/profile',
-    icon: 'CircleUser'
+    icon: 'account_circle'
   },
   {
     titleKey: 'globals.terms.notification',
     href: '/account/notifications',
     isTitleKeyPlural: true,
-    icon: 'Bell'
+    icon: 'notifications'
   }
 ]
 
@@ -279,6 +279,6 @@ export const contactNavItems = [
     allLabelKey: 'contact.allContacts',
     href: '/contacts',
     isTitleKeyPlural: true,
-    icon: 'Contact'
+    icon: 'contact_page'
   }
 ]

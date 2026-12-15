@@ -13,7 +13,7 @@
           :aria-label="t('globals.messages.markAllAsRead')"
           @click="handleMarkAllAsRead"
         >
-          <CheckCheck />
+          <IconDoneAll />
         </Button>
         <Button
           v-if="notificationStore.notifications.length > 0"
@@ -24,7 +24,7 @@
           :aria-label="t('globals.messages.deleteAll')"
           @click="handleDeleteAll"
         >
-          <Trash2 />
+          <IconDelete />
         </Button>
       </div>
     </div>
@@ -47,7 +47,7 @@
         v-else-if="notificationStore.notifications.length === 0"
         class="flex flex-col items-center justify-center flex-1 text-muted-foreground"
       >
-        <BellOff class="h-7 w-7 mb-2" />
+        <IconNotificationsOff class="h-7 w-7 mb-2" />
         <p class="text-xs">{{ t('toast.noNotificationsFound') }}</p>
       </div>
 
@@ -89,7 +89,7 @@
                 :aria-label="t('globals.messages.markAsRead')"
                 @click.stop="handleMarkAsRead(notification)"
               >
-                <Check />
+                <IconCheck />
               </Button>
               <Button
                 variant="ghost"
@@ -98,7 +98,7 @@
                 :aria-label="t('globals.messages.delete')"
                 @click.stop="handleDelete(notification)"
               >
-                <X />
+                <IconClose />
               </Button>
             </div>
           </div>
@@ -125,7 +125,7 @@
         :class="buttonVariants({ variant: 'ghost', size: 'sm' })"
         @click="emit('close')"
       >
-        <Settings aria-hidden="true" />
+        <IconSettings aria-hidden="true" />
         <span>{{ t('notification.settings') }}</span>
       </router-link>
     </div>
@@ -135,21 +135,19 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  Bell,
-  BellOff,
-  Check,
-  CheckCheck,
-  X,
-  Trash2,
-  Settings,
-  AtSign,
-  UserPlus,
-  MessageSquare,
-  RotateCcw,
-  AlertTriangle,
-  AlertCircle
-} from 'lucide-vue-next'
+import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import { Skeleton } from '@shared-ui/components/ui/skeleton'
 import { useNotificationStore } from '@main/stores/notification'
@@ -163,21 +161,21 @@ const notificationStore = useNotificationStore()
 
 
 const notificationStyles = {
-  mention: { icon: AtSign, class: 'text-primary' },
-  assignment: { icon: UserPlus, class: 'text-accent-foreground' },
-  new_reply: { icon: MessageSquare, class: 'text-primary' },
-  new_reply_participating: { icon: MessageSquare, class: 'text-primary' },
-  conversation_reopened: { icon: RotateCcw, class: 'text-accent-foreground' }
+  mention: { icon: IconAlternateEmail, class: 'text-primary' },
+  assignment: { icon: IconPersonAdd, class: 'text-accent-foreground' },
+  new_reply: { icon: IconChatBubble, class: 'text-primary' },
+  new_reply_participating: { icon: IconChatBubble, class: 'text-primary' },
+  conversation_reopened: { icon: IconReplay, class: 'text-accent-foreground' }
 }
 
 const getNotificationStyle = (type) => {
   if (type?.startsWith('sla_')) {
     return {
-      icon: type.endsWith('_breach') ? AlertCircle : AlertTriangle,
+      icon: type.endsWith('_breach') ? IconError : IconWarning,
       class: 'text-destructive'
     }
   }
-  return notificationStyles[type] || { icon: Bell, class: 'text-muted-foreground' }
+  return notificationStyles[type] || { icon: IconNotifications, class: 'text-muted-foreground' }
 }
 
 const handleNotificationClick = async (notification) => {

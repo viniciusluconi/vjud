@@ -4,12 +4,12 @@
     <DropdownMenuContent>
       <DropdownMenuItem :as-child="true">
         <RouterLink :to="{ name: 'edit-context-link', params: { id: props.contextLink.id } }">
-          <Pencil class="mr-2 h-4 w-4" />
+          <IconEdit class="mr-2 h-4 w-4" />
           {{ $t('globals.messages.edit') }}
         </RouterLink>
       </DropdownMenuItem>
       <DropdownMenuItem @click="handleToggle">
-        <component :is="props.contextLink.is_active ? PowerOff : Power" class="mr-2 h-4 w-4" />
+        <component :is="props.contextLink.is_active ? IconToggleOff : IconToggleOn" class="mr-2 h-4 w-4" />
         {{
           props.contextLink.is_active
             ? $t('globals.messages.disable')
@@ -21,7 +21,7 @@
         @click="() => (alertOpen = true)"
         class="text-destructive focus:text-destructive"
       >
-        <Trash class="mr-2 h-4 w-4" />
+        <IconDelete class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.delete') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -48,7 +48,10 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import { Pencil, Power, PowerOff, Trash } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,

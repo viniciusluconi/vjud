@@ -66,10 +66,9 @@
                 {{ draftPreview }}
               </template>
               <template v-else>
-                <Reply
+                <IconReply
                   v-if="conversation.last_message_sender === 'agent'"
                   class="mr-0.5 inline-block size-3.5 align-[-2px]"
-                  :stroke-width="2"
                   aria-hidden="true"
                 />{{ trimmedLastMessage }}
               </template>
@@ -84,16 +83,14 @@
                   :aria-label="tagsLabel"
                   data-testid="conversation-tags"
                 >
-                  <Tag
+                  <IconSellFilled
                     v-if="tagNames.length > 1"
-                    class="size-4 fill-current opacity-50"
-                    :stroke-width="1.5"
+                    class="size-4 opacity-50"
                     aria-hidden="true"
                   />
-                  <Tag
-                    class="size-4 fill-current stroke-background"
+                  <IconSellFilled
+                    class="size-4"
                     :class="{ '-ml-2.5': tagNames.length > 1 }"
-                    :stroke-width="1.5"
                     aria-hidden="true"
                   />
                 </span>
@@ -123,8 +120,6 @@
                     :is="ownerIcon"
                     v-else
                     class="size-3"
-                    :size="12"
-                    :stroke-width="2"
                     aria-hidden="true"
                   />
                 </span>
@@ -132,10 +127,9 @@
               <TooltipContent>{{ ownerLabel }}</TooltipContent>
             </Tooltip>
             <!-- WhatsApp's pin sits at the end of the row, beside the unread count. -->
-            <Pin
+            <IconKeepFilled
               v-if="conversation.pinned"
-              class="size-4 shrink-0 rotate-45 fill-current text-muted-foreground"
-              :stroke-width="1.5"
+              class="size-4 shrink-0 rotate-45 text-muted-foreground"
               role="img"
               :aria-label="t('conversation.pinned')"
             />
@@ -164,7 +158,7 @@
                     class="flex size-6 shrink-0 items-center justify-end text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :aria-label="t('globals.messages.moreActions')"
                   >
-                    <ChevronDown class="size-5" :stroke-width="1.75" aria-hidden="true" />
+                    <IconExpandMore class="size-5" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" class="min-w-56">
@@ -214,7 +208,13 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import { ChevronDown, Mail, Pin, Reply, Tag, UserRoundCheck, Users } from 'lucide-vue-next'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
+import IconKeepFilled from '~icons/material-symbols/keep-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
@@ -289,7 +289,7 @@ const handleDelete = async () => {
   }
 }
 
-const channelIcon = computed(() => CHANNEL_ICONS[props.conversation.inbox_channel] || Mail)
+const channelIcon = computed(() => CHANNEL_ICONS[props.conversation.inbox_channel] || IconMail)
 
 const conversationRoute = computed(() => {
   const baseRoute = route.params.teamID
@@ -358,8 +358,8 @@ const ownerLabel = computed(() => {
   return t('globals.terms.unassigned')
 })
 const ownerIcon = computed(() => props.conversation.assigned_user_id
-  ? UserRoundCheck
-  : Users)
+  ? IconHowToReg
+  : IconGroup)
 
 const pendingSlaDeadlines = computed(() => {
   const c = props.conversation

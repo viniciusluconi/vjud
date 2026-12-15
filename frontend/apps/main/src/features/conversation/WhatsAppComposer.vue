@@ -6,7 +6,7 @@
       role="alert"
     >
       <div class="flex items-start gap-2 text-sm">
-        <ShieldAlert class="size-4 mt-0.5 text-destructive shrink-0" />
+        <IconGppMaybe class="size-4 mt-0.5 text-destructive shrink-0" />
         <div class="space-y-0.5">
           <p class="font-medium">{{ $t('conversation.whatsapp.linkedBlocked.title') }}</p>
           <p v-for="line in linkedBlockedLines" :key="line" class="text-muted-foreground">{{ line }}</p>
@@ -21,7 +21,7 @@
       class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-border"
     >
       <div class="flex items-start gap-2 text-sm">
-        <Smartphone class="size-4 mt-0.5 text-muted-foreground shrink-0" />
+        <IconSmartphone class="size-4 mt-0.5 text-muted-foreground shrink-0" />
         <p>{{ $t('conversation.whatsapp.windowClosed.linkedDevice') }}</p>
       </div>
       <Button size="sm" variant="outline" @click="openTemplatePicker">
@@ -33,7 +33,7 @@
       class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-destructive/40"
     >
       <div class="flex items-start gap-2 text-sm">
-        <TriangleAlert class="size-4 mt-0.5 text-destructive shrink-0" />
+        <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
         <p class="font-medium">{{ $t('conversation.whatsapp.windowClosed.title') }}</p>
       </div>
       <Button size="sm" variant="outline" @click="openTemplatePicker">
@@ -44,7 +44,7 @@
       v-else-if="messageType !== 'private_note' && windowClosingSoon"
       class="mx-2 my-2 box px-3 py-2 flex items-center gap-2 text-sm border-border"
     >
-      <Lightbulb class="size-4 text-muted-foreground shrink-0" />
+      <IconLightbulb class="size-4 text-muted-foreground shrink-0" />
       <span>{{ $t('conversation.whatsapp.windowClosing', { time: windowExpiresIn }) }}</span>
     </div>
 
@@ -86,7 +86,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Lightbulb, ShieldAlert, Smartphone, TriangleAlert } from 'lucide-vue-next'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/smartphone-outline'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,

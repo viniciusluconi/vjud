@@ -12,7 +12,7 @@
         :aria-label="t('globals.messages.close')"
         @click="emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)"
       >
-        <X aria-hidden="true" />
+        <IconClose aria-hidden="true" />
       </Button>
       <Button
         v-else
@@ -24,7 +24,7 @@
         :aria-label="t('globals.messages.back')"
         @click="goBack"
       >
-        <ArrowLeft aria-hidden="true" />
+        <IconArrowBack aria-hidden="true" />
       </Button>
       <!-- The media list names itself with its tabs, as WhatsApp's does. -->
       <h2 class="min-w-0 flex-1 truncate text-base leading-6" :class="{ 'sr-only': view === 'media' }">
@@ -44,7 +44,7 @@
           >
             <!-- Lucide's pencil fills the 24px box corner to corner while the X uses its middle:
                  drawn at 16px it covers the same ~15px as the close X; stroke 3 of 24 = the X's 2px. -->
-            <Pencil class="!size-4" :stroke-width="3" aria-hidden="true" />
+            <IconEdit class="!size-4" aria-hidden="true" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('contact.editContact') }}</TooltipContent>
@@ -81,12 +81,12 @@
             >
               <template #trigger="{ selected }">
                 <button type="button" :class="PANEL_ROW_CLASS">
-                  <UserRound :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <IconPerson :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.agent', 1) }}</span>
                     <span :class="ROW_VALUE_CLASS">{{ agentLabel(selected) }}</span>
                   </span>
-                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectAgentCombobox>
@@ -98,14 +98,14 @@
             >
               <template #trigger="{ selected }">
                 <button type="button" :class="PANEL_ROW_CLASS">
-                  <Users :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <IconGroup :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.team', 1) }}</span>
                     <span :class="ROW_VALUE_CLASS">
                       <span v-if="selected?.emoji" class="mr-1">{{ selected.emoji }}</span>{{ optionLabel(selected) }}
                     </span>
                   </span>
-                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectTeamCombobox>
@@ -119,18 +119,18 @@
             >
               <template #trigger="{ selected }">
                 <button type="button" :class="PANEL_ROW_CLASS">
-                  <Flag :class="PANEL_ICON_CLASS" aria-hidden="true" />
+                  <IconFlag :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.priority', 1) }}</span>
                     <span :class="ROW_VALUE_CLASS">{{ optionLabel(selected) }}</span>
                   </span>
-                  <ChevronDown :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectComboBox>
 
             <div v-if="conversationStore.current" class="flex items-start gap-4 rounded-xl px-4 py-2">
-              <Tag :class="[PANEL_ICON_CLASS, 'mt-2']" aria-hidden="true" />
+              <IconSell :class="[PANEL_ICON_CLASS, 'mt-2']" aria-hidden="true" />
               <div class="min-w-0 flex-1">
                 <SelectTagCombobox
                   multiple
@@ -151,8 +151,8 @@
                           :disabled="isSuggestingTags"
                           @click="suggestTags"
                         >
-                          <Loader2 v-if="isSuggestingTags" class="animate-spin" aria-hidden="true" />
-                          <Sparkles v-else aria-hidden="true" />
+                          <IconProgressActivity v-if="isSuggestingTags" class="animate-spin" aria-hidden="true" />
+                          <IconAutoAwesome v-else aria-hidden="true" />
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>{{ t('conversation.sidebar.suggestTags') }}</TooltipContent>
@@ -169,7 +169,7 @@
                     class="max-w-full gap-1 px-2 text-xs"
                     @click="applySuggestedTag(suggestion)"
                   >
-                    <Plus aria-hidden="true" />
+                    <IconAdd aria-hidden="true" />
                     <span class="truncate">{{ suggestion }}</span>
                   </Button>
                 </div>
@@ -213,19 +213,17 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
-import {
-  ArrowLeft,
-  ChevronDown,
-  Flag,
-  Loader2,
-  Pencil,
-  Plus,
-  Sparkles,
-  Tag,
-  UserRound,
-  Users,
-  X
-} from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useConversationStore } from '@/stores/conversation'

@@ -9,8 +9,7 @@
         <div class="flex items-center space-x-2 px-2">
           <component
             :is="getIcon(action.type)"
-            size="16"
-            class="text-muted-foreground"
+            class="size-4 text-muted-foreground"
           />
           <Tooltip>
             <TooltipTrigger as-child>
@@ -30,7 +29,7 @@
           class="p-2 text-muted-foreground hover:text-destructive focus:outline-none rounded-md transition-colors duration-150"
           :title="$t('globals.messages.removeAction')"
         >
-          <X size="14" />
+          <IconClose class="size-3.5" />
         </button>
       </div>
     </div>
@@ -38,7 +37,12 @@
 </template>
 
 <script setup>
-import { X, Users, User, MessageSquare, Tags, Flag } from 'lucide-vue-next'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useI18n } from 'vue-i18n'
 
@@ -56,13 +60,13 @@ defineProps({
 const { t } = useI18n()
 const getIcon = (type) =>
   ({
-    assign_team: Users,
-    assign_user: User,
-    set_status: MessageSquare,
-    set_priority: Flag,
-    add_tags: Tags,
-    set_tags: Tags,
-    remove_tags: Tags
+    assign_team: IconGroup,
+    assign_user: IconPerson,
+    set_status: IconChatBubble,
+    set_priority: IconFlag,
+    add_tags: IconSell,
+    set_tags: IconSell,
+    remove_tags: IconSell
   })[type]
 
 const getDisplayValue = (action) => {

@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import { CheckIcon } from '@radix-icons/vue';
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import {
   ContextMenuCheckboxItem,
   ContextMenuItemIndicator,
@@ -35,7 +35,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
   >
     <span class="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <ContextMenuItemIndicator>
-        <CheckIcon class="h-4 w-4" />
+        <IconCheck class="h-4 w-4" />
       </ContextMenuItemIndicator>
     </span>
     <slot />

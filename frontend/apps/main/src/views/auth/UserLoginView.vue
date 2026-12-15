@@ -80,8 +80,8 @@
                 class="absolute right-1 top-1 text-muted-foreground"
                 @click="showPassword = !showPassword"
               >
-                <Eye v-if="!showPassword" aria-hidden="true" />
-                <EyeOff v-else aria-hidden="true" />
+                <IconVisibility v-if="!showPassword" aria-hidden="true" />
+                <IconVisibilityOff v-else aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -135,7 +135,8 @@ import { useI18n } from 'vue-i18n'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useAppSettingsStore } from '@main/stores/appSettings'
 import AuthLayout from '@/layouts/auth/AuthLayout.vue'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 
 const emitter = useEmitter()
 const { t } = useI18n()

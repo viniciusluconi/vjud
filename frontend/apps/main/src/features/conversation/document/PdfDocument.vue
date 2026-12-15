@@ -32,7 +32,7 @@
     </div>
 
     <div v-if="!sizes.length" class="absolute inset-0 flex items-center justify-center">
-      <Loader2 class="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
+      <IconProgressActivity class="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
     </div>
 
     <div
@@ -66,7 +66,7 @@
         :disabled="control.disabled"
         @click="control.run"
       >
-        <component :is="control.icon" class="size-5" :stroke-width="1.75" aria-hidden="true" />
+        <component :is="control.icon" class="size-5" aria-hidden="true" />
       </button>
     </div>
   </div>
@@ -75,7 +75,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronUp, Loader2, Minus, Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
 import { drawPage, loadTextLayer, openPdf } from './pdf'
 
 const props = defineProps({
@@ -260,26 +264,26 @@ const zoomOut = () => {
 const controls = computed(() => [
   {
     label: t('conversation.document.previousPage'),
-    icon: ChevronUp,
+    icon: IconExpandLess,
     disabled: current.value <= 1,
     run: () => goToPage(current.value - 1)
   },
   {
     label: t('conversation.document.nextPage'),
-    icon: ChevronDown,
+    icon: IconExpandMore,
     disabled: current.value >= sizes.value.length,
     run: () => goToPage(current.value + 1)
   },
   {
     label: t('conversation.document.zoomIn'),
-    icon: Plus,
+    icon: IconAdd,
     disabled: zoom.value >= ZOOM_STEPS[ZOOM_STEPS.length - 1],
     run: zoomIn,
     gap: true
   },
   {
     label: t('conversation.document.zoomOut'),
-    icon: Minus,
+    icon: IconRemove,
     disabled: zoom.value <= ZOOM_STEPS[0],
     run: zoomOut
   }

@@ -20,7 +20,7 @@
         :aria-label="$t('globals.messages.scrollToBottom')"
         @click="$emit('scroll-to-bottom')"
       >
-        <ChevronDown aria-hidden="true" />
+        <IconExpandMore aria-hidden="true" />
       </Button>
       <span
         v-if="unreadCount > 0"
@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { ChevronDown } from 'lucide-vue-next'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({

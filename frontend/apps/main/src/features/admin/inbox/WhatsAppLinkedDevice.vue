@@ -6,13 +6,13 @@
     </div>
 
     <p class="text-sm flex items-start gap-2 text-muted-foreground">
-      <TriangleAlert class="size-4 mt-0.5 shrink-0 text-destructive" />
+      <IconWarning class="size-4 mt-0.5 shrink-0 text-destructive" />
       <span>{{ $t('admin.inbox.whatsapp.linkedDevice.risk') }}</span>
     </p>
 
     <div v-if="status.state === 'connected'" class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm">
-        <CircleCheck class="size-4 text-green-600" />
+        <IconCheckCircle class="size-4 text-green-600" />
         <span>
           {{ $t('admin.inbox.whatsapp.linkedDevice.connected') }}
           <span v-if="status.phone" class="tabular-nums">{{ formatPhoneNumber(status.phone) }}</span>
@@ -25,7 +25,7 @@
 
     <div v-else-if="status.state === 'connecting'" class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 class="size-4 animate-spin" />
+        <IconProgressActivity class="size-4 animate-spin" />
         <span>{{ $t('admin.inbox.whatsapp.linkedDevice.connecting') }}</span>
         <span v-if="status.error">({{ status.error }})</span>
       </div>
@@ -37,7 +37,7 @@
     <div v-else-if="status.state === 'pairing'" class="flex flex-wrap items-start gap-6">
       <div class="size-64 shrink-0 rounded-lg border bg-white p-2 flex items-center justify-center">
         <img v-if="status.qr" :src="status.qr" alt="QR code" class="size-full" />
-        <Loader2 v-else class="size-6 animate-spin text-muted-foreground" />
+        <IconProgressActivity v-else class="size-6 animate-spin text-muted-foreground" />
       </div>
       <ol class="text-sm space-y-2 list-decimal pl-5 max-w-sm">
         <li>{{ $t('admin.inbox.whatsapp.linkedDevice.step1') }}</li>
@@ -59,7 +59,7 @@
       <h4 class="text-sm font-medium">{{ $t('admin.inbox.whatsapp.linkedDevice.health.title') }}</h4>
       <div v-if="healthBlocked" class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-2 text-sm">
-          <ShieldAlert class="size-4 mt-0.5 shrink-0 text-destructive" />
+          <IconGppMaybe class="size-4 mt-0.5 shrink-0 text-destructive" />
           <div class="space-y-0.5">
             <p class="font-medium">{{ $t('admin.inbox.whatsapp.linkedDevice.health.blocked') }}</p>
             <p v-for="line in healthLines" :key="line" class="text-muted-foreground">{{ line }}</p>
@@ -79,7 +79,7 @@
         </Button>
       </div>
       <p v-else class="text-sm flex items-center gap-2">
-        <ShieldCheck class="size-4 text-green-600" />
+        <IconVerifiedUser class="size-4 text-green-600" />
         <span>{{ $t('admin.inbox.whatsapp.linkedDevice.health.ok') }}</span>
       </p>
       <p class="text-xs text-muted-foreground">{{ $t('admin.inbox.whatsapp.linkedDevice.health.rules') }}</p>
@@ -146,7 +146,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CircleCheck, Loader2, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-vue-next'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import {
   AlertDialog,

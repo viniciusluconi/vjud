@@ -7,7 +7,7 @@ import {
   DialogPortal,
   useForwardPropsEmits
 } from 'radix-vue'
-import { Cross2Icon } from '@radix-icons/vue'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { cn } from '@shared-ui/lib/utils'
 
 const props = defineProps({
@@ -67,7 +67,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         v-if="!props.hideCloseButton"
         class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
       >
-        <Cross2Icon class="w-4 h-4" aria-hidden="true" />
+        <IconClose class="w-4 h-4" aria-hidden="true" />
         <span class="sr-only">{{ $t('globals.messages.close') }}</span>
       </DialogClose>
     </DialogContent>

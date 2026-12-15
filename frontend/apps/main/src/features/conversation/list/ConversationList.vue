@@ -16,7 +16,7 @@
             :aria-label="t('conversation.newConversation')"
             @click="openNewConversation"
           >
-            <MessageSquarePlus aria-hidden="true" />
+            <IconAddComment aria-hidden="true" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('conversation.newConversation') }}</TooltipContent>
@@ -30,16 +30,16 @@
             :class="HEADER_BUTTON_CLASS"
             :aria-label="t('globals.messages.moreActions')"
           >
-            <EllipsisVertical aria-hidden="true" />
+            <IconMoreVert aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="min-w-56">
           <DropdownMenuItem @click="router.push(searchRoute)">
-            <Search aria-hidden="true" />
+            <IconSearch aria-hidden="true" />
             {{ t('search.advancedSearch') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="shortcutsDialog.show">
-            <Keyboard aria-hidden="true" />
+            <IconKeyboard aria-hidden="true" />
             {{ t('navigation.keyboardShortcuts') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -75,7 +75,7 @@
           class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
           aria-hidden="true"
         >
-          <Search class="size-5" />
+          <IconSearch class="size-5" />
         </span>
         <span class="min-w-0 flex-1">
           <span class="block truncate font-medium">{{ t('conversation.searchEverywhere') }}</span>
@@ -88,7 +88,7 @@
         key="empty"
         class="px-4 py-8"
         :title="t('conversation.noConversationsFound')"
-        :icon="Inbox"
+        :icon="IconInbox"
       />
 
       <EmptyList
@@ -97,7 +97,7 @@
         class="px-4 py-8"
         :title="t('globals.messages.noResultsFor', { query: trimmedSearchTerm })"
         message=""
-        :icon="SearchX"
+        :icon="IconSearchOff"
       />
 
       <EmptyList
@@ -106,7 +106,7 @@
         class="px-4 py-8"
         :title="t('conversation.couldNotFetch')"
         :message="conversationStore.conversations.errorMessage"
-        :icon="MessageCircleWarning"
+        :icon="IconFeedback"
       />
 
       <div v-if="!hasErrored && !conversationStore.conversations.loading">
@@ -143,7 +143,7 @@
           :aria-busy="conversationStore.conversations.fetching || undefined"
           class="text-muted-foreground max-md:h-11"
         >
-          <Loader2
+          <IconProgressActivity
             v-if="conversationStore.conversations.fetching"
             class="animate-spin"
             aria-hidden="true"
@@ -169,16 +169,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  EllipsisVertical,
-  Inbox,
-  Keyboard,
-  Loader2,
-  MessageCircleWarning,
-  MessageSquarePlus,
-  Search,
-  SearchX
-} from 'lucide-vue-next'
+import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
+import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
+import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

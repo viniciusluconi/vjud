@@ -8,7 +8,7 @@
       v-else-if="!chatStore.hasConversations"
       class="flex flex-col items-center justify-center py-12 px-4"
     >
-      <MessageCircleDashed class="w-10 h-10 text-muted-foreground mb-4" />
+      <IconSpeakerNotesOff class="w-10 h-10 text-muted-foreground mb-4" />
       <h4 class="text-sm text-muted-foreground mb-2">{{ $t('globals.messages.noMessagesYet') }}</h4>
     </div>
 
@@ -42,7 +42,7 @@
               <UnreadCountBadge :count="conversation.unread_message_count" class="flex-shrink-0" />
             </div>
           </div>
-          <ChevronRight class="text-muted-foreground flex-shrink-0" />
+          <IconChevronRight class="text-muted-foreground flex-shrink-0" />
         </div>
       </Button>
     </div>
@@ -51,7 +51,8 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { MessageCircleDashed, ChevronRight } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconSpeakerNotesOff from '~icons/material-symbols/speaker-notes-off-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { useChatStore } from '@widget/store/chat.js'
 import { useWidgetStore } from '@widget/store/widget.js'

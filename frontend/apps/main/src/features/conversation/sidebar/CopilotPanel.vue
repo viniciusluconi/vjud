@@ -36,7 +36,7 @@
             :aria-label="$t('copilot.clearChat')"
             @click="clearChat"
           >
-            <Eraser
+            <IconInkEraser
               class="opacity-50 transition-opacity can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
               aria-hidden="true"
             />
@@ -141,7 +141,7 @@
                   class="text-muted-foreground"
                   @click="copyAnswer(msg.content)"
                 >
-                  <Copy />
+                  <IconContentCopy />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('globals.terms.copy') }}</TooltipContent>
@@ -155,7 +155,7 @@
                   class="text-muted-foreground"
                   @click="insertIntoReply(msg.content)"
                 >
-                  <Reply />
+                  <IconReply />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.insertIntoReply') }}</TooltipContent>
@@ -169,7 +169,7 @@
                   class="text-muted-foreground"
                   @click="addAsPrivateNote(msg.content)"
                 >
-                  <StickyNote />
+                  <IconStickyNote2 />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.addAsPrivateNote') }}</TooltipContent>
@@ -229,7 +229,10 @@ import { Skeleton } from '@shared-ui/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Letter } from 'vue-letter'
 import { DotLoader } from '@shared-ui/components/ui/loader'
-import { Eraser, Copy, Reply, StickyNote } from 'lucide-vue-next'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconInkEraser from '~icons/material-symbols/ink-eraser-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import JunoIcon from './JunoIcon.vue'
 import { useConversationStore } from '@/stores/conversation'
 import { useCopilotStore } from '@/stores/copilot'

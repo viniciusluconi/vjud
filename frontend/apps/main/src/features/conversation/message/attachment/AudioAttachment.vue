@@ -25,10 +25,9 @@
           <AvatarImage :src="avatarUrl || ''" class="object-cover" />
           <AvatarFallback :name="avatarName" />
         </Avatar>
-        <Mic
+        <IconMic
           class="absolute bottom-0 size-4 text-primary"
           :class="outgoing ? '-left-1' : '-right-1'"
-          :stroke-width="2.5"
           aria-hidden="true"
         />
       </span>
@@ -36,7 +35,7 @@
         v-else
         class="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
       >
-        <Headphones class="size-5" aria-hidden="true" />
+        <IconHeadphones class="size-5" aria-hidden="true" />
       </span>
     </div>
 
@@ -48,9 +47,9 @@
       data-status-ignore
       @click="toggle"
     >
-      <Loader2 v-if="buffering" class="size-5 animate-spin" />
-      <Pause v-else-if="playing" class="size-6 fill-current" />
-      <Play v-else class="size-6 fill-current" />
+      <IconProgressActivity v-if="buffering" class="size-5 animate-spin" />
+      <IconPauseFilled v-else-if="playing" class="size-6" />
+      <IconPlayArrowFilled v-else class="size-6" />
     </button>
 
     <div
@@ -97,7 +96,7 @@
       :aria-label="t('conversation.audio.transcript')"
     >
       <p v-if="transcriptState === 'pending'" class="flex items-center gap-1.5 text-muted-foreground">
-        <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+        <IconProgressActivity class="size-3.5 animate-spin" aria-hidden="true" />
         {{ t('conversation.audio.transcribing') }}
       </p>
       <template v-else-if="transcriptState === 'done'">
@@ -156,7 +155,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Headphones, Loader2, Mic, Pause, Play } from 'lucide-vue-next'
+import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconPauseFilled from '~icons/material-symbols/pause-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'

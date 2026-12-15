@@ -35,7 +35,7 @@
           <span class="truncate font-semibold">{{ userStore.getFullName }}</span>
           <span class="truncate text-xs">{{ userStore.email }}</span>
         </div>
-        <ChevronsUpDown class="ml-auto size-4" />
+        <IconUnfoldMore class="ml-auto size-4" />
       </SidebarMenuButton>
     </DropdownMenuTrigger>
     <DropdownMenuContent
@@ -111,20 +111,20 @@
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuItem @click.prevent="router.push({ name: 'account' })">
-          <CircleUserRound size="18" class="mr-2" />
+          <IconAccountCircle class="size-[18px] mr-2" />
           {{ t('globals.terms.account') }}
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuItem @click="shortcutsDialog.show">
-          <Keyboard size="18" class="mr-2" />
+          <IconKeyboard class="size-[18px] mr-2" />
           {{ t('navigation.keyboardShortcuts') }}
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuItem @click="logout">
-        <LogOut size="18" class="mr-2" />
+        <IconLogout class="size-[18px] mr-2" />
         {{ t('navigation.logout') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -148,15 +148,13 @@ import StatusDot from '@shared-ui/components/StatusDot.vue'
 import { Switch } from '@shared-ui/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import {
-  ChevronsUpDown,
-  CircleUserRound,
-  Keyboard,
-  LogOut,
-  Monitor,
-  Moon,
-  Sun
-} from 'lucide-vue-next'
+import IconAccountCircle from '~icons/material-symbols/account-circle-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline-rounded'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconLogout from '~icons/material-symbols/logout-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { useUserStore } from '@main/stores/user'
 import { railButtonClass } from './railButton'
 import { useIsMobile } from '@shared-ui/composables'
@@ -168,9 +166,9 @@ import { useColorMode } from '@vueuse/core'
 
 // 'auto' follows the OS color scheme.
 const THEME_OPTIONS = [
-  { value: 'auto', label: 'globals.terms.system', icon: Monitor },
-  { value: 'light', label: 'globals.terms.light', icon: Sun },
-  { value: 'dark', label: 'globals.terms.dark', icon: Moon }
+  { value: 'auto', label: 'globals.terms.system', icon: IconDesktopWindows },
+  { value: 'light', label: 'globals.terms.light', icon: IconLightMode },
+  { value: 'dark', label: 'globals.terms.dark', icon: IconDarkMode }
 ]
 
 defineProps({

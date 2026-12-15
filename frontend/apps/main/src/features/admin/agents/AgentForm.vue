@@ -22,7 +22,7 @@
 
           <div class="flex flex-wrap items-center gap-6">
             <div class="flex items-center gap-2">
-              <Clock class="w-5 h-5 text-muted-foreground" />
+              <IconSchedule class="w-5 h-5 text-muted-foreground" />
               <div>
                 <p class="ui-description">{{ $t('globals.terms.lastActive') }}</p>
                 <p class="text-sm font-medium text-foreground">
@@ -35,7 +35,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <LogIn class="w-5 h-5 text-muted-foreground" />
+              <IconLogin class="w-5 h-5 text-muted-foreground" />
               <div>
                 <p class="ui-description">{{ $t('globals.terms.lastLogin') }}</p>
                 <p class="text-sm font-medium text-foreground">
@@ -172,7 +172,7 @@
       <div v-if="apiKeyData.api_key" class="space-y-3">
         <div class="flex items-center justify-between p-3 bg-background border rounded-md">
           <div class="flex items-center gap-3">
-            <Key class="w-4 h-4 text-muted-foreground" />
+            <IconKey class="w-4 h-4 text-muted-foreground" />
             <div>
               <p class="text-sm font-medium">{{ $t('globals.terms.apiKey') }}</p>
               <p class="text-xs text-muted-foreground font-mono">{{ apiKeyData.api_key }}</p>
@@ -186,7 +186,7 @@
               @click="regenerateAPIKey"
               :disabled="isAPIKeyLoading"
             >
-              <RotateCcw class="mr-1" />
+              <IconReplay class="mr-1" />
               {{ $t('globals.messages.regenerate') }}
             </Button>
             <Button
@@ -196,7 +196,7 @@
               @click="revokeAPIKey"
               :disabled="isAPIKeyLoading"
             >
-              <Trash2 class="mr-1" />
+              <IconDelete class="mr-1" />
               {{ $t('globals.messages.revoke') }}
             </Button>
           </div>
@@ -211,10 +211,10 @@
 
       <!-- No API Key State -->
       <div v-else class="text-center py-6">
-        <Key class="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+        <IconKey class="w-8 h-8 text-muted-foreground mx-auto mb-2" />
         <p class="ui-description mb-3">{{ $t('admin.agent.apiKey.noKey') }}</p>
         <Button type="button" @click="generateAPIKey" :disabled="isAPIKeyLoading">
-          <Plus />
+          <IconAdd />
           {{ $t('agent.generateApiKey') }}
         </Button>
       </div>
@@ -255,7 +255,7 @@
             </div>
           </div>
           <Alert>
-            <AlertTriangle class="h-4 w-4" />
+            <IconWarning class="h-4 w-4" />
             <AlertTitle>{{ $t('globals.terms.warning') }}</AlertTitle>
             <AlertDescription>
               {{ $t('admin.agent.apiKey.warningMessage') }}
@@ -298,7 +298,13 @@ import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
 import { Label } from '@shared-ui/components/ui/label/index.js'
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
 import { Badge } from '@shared-ui/components/ui/badge/index.js'
-import { Clock, LogIn, Key, RotateCcw, Trash2, Plus, AlertTriangle } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconKey from '~icons/material-symbols/key-outline-rounded'
+import IconLogin from '~icons/material-symbols/login-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import {
   FormControl,
   FormField,

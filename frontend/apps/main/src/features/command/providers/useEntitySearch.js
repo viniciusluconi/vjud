@@ -1,5 +1,6 @@
 import { useRouter } from 'vue-router'
-import { Contact, MessageSquare } from 'lucide-vue-next'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
 import { useUserStore } from '@main/stores/user'
 import { permissions as perms } from '@main/constants/permissions'
 import api from '@main/api'
@@ -25,7 +26,7 @@ export function useEntitySearch() {
       label: contactLabel(contact),
       hint: contact.email,
       section: SECTIONS.CONTACT_RESULTS,
-      icon: Contact,
+      icon: IconContactPage,
       run: () => router.push({ name: 'contact-detail', params: { id: contact.id } })
     }))
   }
@@ -37,7 +38,7 @@ export function useEntitySearch() {
       label: conversation.subject || `#${conversation.reference_number}`,
       hint: `#${conversation.reference_number} · ${conversation.status}`,
       section: SECTIONS.CONVERSATION_RESULTS,
-      icon: MessageSquare,
+      icon: IconChatBubble,
       run: () =>
         router.push({
           name: 'inbox-conversation',

@@ -8,7 +8,7 @@
             <Popover :open="filtersOpen" @update:open="filtersOpen = $event">
               <PopoverTrigger as-child>
                 <Button type="button" variant="outline" class="gap-2">
-                  <ListFilter />
+                  <IconFilterList />
                   <span>{{ t('globals.terms.filter', 1) }}</span>
                   <span
                     v-if="filters.length > 0"
@@ -40,7 +40,7 @@
                   size="icon-sm"
                   :aria-label="t('globals.messages.sortBy')"
                 >
-                  <ArrowDownWideNarrow class="text-muted-foreground cursor-pointer" />
+                  <IconSort class="text-muted-foreground cursor-pointer" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent class="w-[200px] p-4 flex flex-col gap-4">
@@ -115,7 +115,8 @@ import {
 } from '@shared-ui/components/ui/select'
 import FilterBuilder from '@main/components/filter/FilterBuilder.vue'
 import { Button } from '@shared-ui/components/ui/button'
-import { ListFilter, ArrowDownWideNarrow } from 'lucide-vue-next'
+import IconFilterList from '~icons/material-symbols/filter-list-outline-rounded'
+import IconSort from '~icons/material-symbols/sort-outline-rounded'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { useActivityLogFilters } from '@main/composables/useActivityLogFilters'
 import { useI18n } from 'vue-i18n'

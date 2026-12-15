@@ -112,7 +112,7 @@
     <!-- Button Container -->
     <div class="flex items-center justify-between pt-3">
       <Button variant="ghost" size="sm" @click.stop="addFilter">
-        <Plus />
+        <IconAdd />
         {{
           $t('filter.add')
         }}
@@ -137,7 +137,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { useI18n } from 'vue-i18n'

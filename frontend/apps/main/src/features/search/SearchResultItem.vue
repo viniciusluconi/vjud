@@ -60,15 +60,15 @@
           <span class="truncate">{{ item.inbox_name }}</span>
         </span>
         <span class="inline-flex items-center gap-1.5 min-w-0">
-          <UserRound :class="METADATA_ICON_CLASS" aria-hidden="true" />
+          <IconPerson :class="METADATA_ICON_CLASS" aria-hidden="true" />
           <span class="truncate">{{ assigneeName || t('globals.terms.unassigned') }}</span>
         </span>
         <span v-if="item.team_name" class="inline-flex items-center gap-1.5 min-w-0">
-          <UsersRound :class="METADATA_ICON_CLASS" aria-hidden="true" />
+          <IconGroup :class="METADATA_ICON_CLASS" aria-hidden="true" />
           <span class="truncate">{{ item.team_name }}</span>
         </span>
         <span v-if="item.tags?.length" class="inline-flex items-center gap-1.5 flex-wrap">
-          <Tag :class="METADATA_ICON_CLASS" aria-hidden="true" />
+          <IconSell :class="METADATA_ICON_CLASS" aria-hidden="true" />
           <span
             v-for="tag in item.tags"
             :key="tag"
@@ -86,7 +86,10 @@
 import { computed } from 'vue'
 import { priorityLabel } from '@main/utils/conversation-labels'
 import { format } from 'date-fns'
-import { Mail, Tag, UserRound, UsersRound } from 'lucide-vue-next'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { getRelativeTime } from '@shared-ui/utils/datetime.js'
@@ -122,7 +125,7 @@ const snippet = computed(
 const timestamp = computed(() =>
   isConversation.value ? props.item.last_message_at || props.item.created_at : props.item.created_at
 )
-const channelIcon = computed(() => CHANNEL_ICONS[props.item.inbox_channel] || Mail)
+const channelIcon = computed(() => CHANNEL_ICONS[props.item.inbox_channel] || IconMail)
 const contactName = computed(() => fullName(props.item.contact))
 const senderName = computed(() => fullName(props.item.sender) || contactName.value)
 const assigneeName = computed(() => fullName(props.item.assignee))

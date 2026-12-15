@@ -7,7 +7,7 @@
     >
       <div class="flex items-center gap-3">
         <div class="flex-shrink-0">
-          <Download class="w-5 h-5 text-primary" />
+          <IconDownload class="w-5 h-5 text-primary" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 text-sm text-foreground">
@@ -44,7 +44,7 @@
     >
       <div class="flex items-center gap-3">
         <div class="flex-shrink-0">
-          <Info class="w-5 h-5 text-primary" />
+          <IconInfo class="w-5 h-5 text-primary" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="text-sm text-foreground">
@@ -57,7 +57,8 @@
 </template>
 
 <script setup>
-import { Download, Info } from 'lucide-vue-next'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
 import { useAppSettingsStore } from '@/stores/appSettings'
 const appSettingsStore = useAppSettingsStore()
 </script>

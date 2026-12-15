@@ -26,10 +26,9 @@
       <div class="flex items-center gap-1">
         <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
           <template v-if="thread.last">
-            <Reply
+            <IconReply
               v-if="thread.last.author !== 'ai'"
               class="mr-0.5 inline-block size-3.5 align-[-2px]"
-              :stroke-width="2"
               aria-hidden="true"
             />{{ preview }}
           </template>
@@ -49,9 +48,8 @@
         >
           {{ thread.unread > 99 ? '99+' : thread.unread }}
         </span>
-        <Pin
+        <IconKeep
           class="size-4 shrink-0 rotate-45 text-muted-foreground"
-          :stroke-width="1.75"
           role="img"
           :aria-label="t('aiThread.pinned')"
         />
@@ -64,7 +62,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Pin, Reply } from 'lucide-vue-next'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
 import AIThreadAvatar from './AIThreadAvatar.vue'
 import { listTime, quoteText } from './aiThread.js'
 

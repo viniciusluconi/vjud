@@ -1,5 +1,6 @@
 <script setup>
-import { ChevronRight, FileText } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({
@@ -47,9 +48,9 @@ defineEmits(['collection', 'article'])
           :data-help-article="item.id"
           @click="$emit('article', item)"
         >
-          <FileText class="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <IconDescription class="shrink-0 text-muted-foreground" aria-hidden="true" />
           <span class="flex-1 min-w-0 break-words">{{ item.title }}</span>
-          <ChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <IconChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </li>
       <li v-for="child in searching ? [] : collections" :key="`collection-${child.id}`">
@@ -75,7 +76,7 @@ defineEmits(['collection', 'article'])
               )
             }}</span>
           </span>
-          <ChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <IconChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </li>
     </ul>

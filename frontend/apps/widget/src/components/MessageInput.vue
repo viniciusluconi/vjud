@@ -61,7 +61,7 @@
           class="shrink-0 disabled:opacity-50 disabled:cursor-not-allowed border-0"
           :disabled="!newMessage.trim() || isUploading || isSending"
         >
-          <ArrowUp aria-hidden="true" />
+          <IconArrowUpward aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -71,7 +71,7 @@
 <script setup>
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { ArrowUp } from 'lucide-vue-next'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import ReplyButtons from './ReplyButtons.vue'
 import { Textarea } from '@shared-ui/components/ui/textarea'

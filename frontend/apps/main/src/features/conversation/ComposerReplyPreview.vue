@@ -8,13 +8,13 @@
       :aria-label="$t('conversation.reply.cancel')"
       @click="emit('cancel')"
     >
-      <X class="size-5" aria-hidden="true" />
+      <IconClose class="size-5" aria-hidden="true" />
     </button>
   </div>
 </template>
 
 <script setup>
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import QuotedMessage from '@main/features/conversation/message/QuotedMessage.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'

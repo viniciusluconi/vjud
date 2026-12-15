@@ -47,7 +47,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Camera, FileText, Mic, Sticker, Video } from 'lucide-vue-next'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconPhotoCamera from '~icons/material-symbols/photo-camera-outline-rounded'
+import IconSticker from '~icons/material-symbols/sticker-outline-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { formatWhatsAppText } from './whatsappFormat.js'
@@ -80,7 +84,7 @@ const name = computed(() => {
   return ''
 })
 
-const MEDIA_ICONS = { image: Camera, video: Video, audio: Mic, sticker: Sticker, document: FileText }
+const MEDIA_ICONS = { image: IconPhotoCamera, video: IconVideocam, audio: IconMic, sticker: IconSticker, document: IconDescription }
 const mediaIcon = computed(() => (props.quote.missing ? null : MEDIA_ICONS[props.quote.media] || null))
 
 const label = computed(() => {

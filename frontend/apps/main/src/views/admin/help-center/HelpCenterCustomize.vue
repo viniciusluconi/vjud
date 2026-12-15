@@ -60,9 +60,9 @@
                   alt=""
                   class="size-3.5 shrink-0 rounded-sm"
                 />
-                <Globe v-else class="size-3.5 shrink-0 text-muted-foreground" />
+                <IconLanguage v-else class="size-3.5 shrink-0 text-muted-foreground" />
                 <span class="truncate">{{ previewTitle }}</span>
-                <X class="size-3 shrink-0 text-muted-foreground" />
+                <IconClose class="size-3 shrink-0 text-muted-foreground" />
               </span>
             </div>
             <div class="flex items-center border-b bg-background px-3 py-2">
@@ -73,7 +73,7 @@
                 class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
                 <span class="min-w-0 truncate">{{ previewURL }}</span>
-                <ExternalLink class="size-3 shrink-0" />
+                <IconOpenInNew class="size-3 shrink-0" />
               </a>
             </div>
             <div ref="previewBox" class="relative h-[calc(100dvh-13rem)] overflow-hidden bg-muted">
@@ -102,7 +102,9 @@
 import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ExternalLink, Globe, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconLanguage from '~icons/material-symbols/language-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
 import {
   Select,

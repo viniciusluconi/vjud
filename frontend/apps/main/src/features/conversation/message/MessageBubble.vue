@@ -58,7 +58,7 @@
                 :aria-label="t('conversation.message.options')"
                 @click.stop="openMenuFromChevron"
               >
-                <ChevronDown class="size-5" :stroke-width="1.75" aria-hidden="true" />
+                <IconExpandMore class="size-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -80,7 +80,7 @@
               class="mb-0.5 flex items-center gap-1 text-[13px] italic leading-5 text-muted-foreground"
               :class="{ 'px-1 pt-0.5': hasMedia }"
             >
-              <component :is="message.meta?.frequently_forwarded ? ChevronsRight : Forward" class="size-4 shrink-0" aria-hidden="true" />
+              <component :is="message.meta?.frequently_forwarded ? IconKeyboardDoubleArrowRight : IconForward" class="size-4 shrink-0" aria-hidden="true" />
               {{ message.meta?.frequently_forwarded ? t('conversation.message.frequentlyForwarded') : t('conversation.message.forwarded') }}
             </p>
 
@@ -167,7 +167,7 @@
                     @click="isExpanded = true"
                     class="pointer-events-auto flex items-center gap-1.5 text-xs font-medium text-foreground bg-accent hover:bg-accent/80 border border-border rounded-full px-3 py-1 mb-1 transition-colors duration-200"
                   >
-                    <Maximize2 :size="12" />
+                    <IconOpenInFull class="size-3" />
                     {{ t('globals.terms.expand') }}
                   </button>
                 </div>
@@ -215,7 +215,7 @@
               :class="statusClasses"
               :style="statusStyle"
             >
-              <Lock :size="11" v-if="isPrivateMessage" aria-hidden="true" />
+              <IconLock class="size-[11px]" v-if="isPrivateMessage" aria-hidden="true" />
               <Tooltip>
                 <TooltipTrigger as-child>
                   <time :datetime="message.created_at" class="tabular-nums">{{ messageTime }}</time>
@@ -226,13 +226,12 @@
               </Tooltip>
               <Tooltip v-if="deliveryStatus">
                 <TooltipTrigger :aria-label="deliveryStatusLabel">
-                  <CheckCheck
+                  <IconDoneAll class="size-[15px]"
                     v-if="deliveryStatus === 'delivered' || deliveryStatus === 'read'"
-                    :size="15"
                     :class="{ [readTickClass]: deliveryStatus === 'read' }"
                     aria-hidden="true"
                   />
-                  <Check v-else :size="15" aria-hidden="true" />
+                  <IconCheck class="size-[15px]" v-else aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ deliveryStatusLabel }}</p>
@@ -249,7 +248,7 @@
               </span>
               <Tooltip v-if="message.meta?.wa_business_app">
                 <TooltipTrigger :aria-label="t('admin.inbox.whatsapp.embeddedSignup.businessAppLabel')">
-                  <Smartphone :size="12" aria-hidden="true" />
+                  <IconSmartphone class="size-3" aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ t('admin.inbox.whatsapp.embeddedSignup.businessAppLabel') }}</p>
@@ -257,7 +256,7 @@
               </Tooltip>
               <Tooltip v-if="message.meta?.continuity_emailed">
                 <TooltipTrigger>
-                  <Mail :size="12" />
+                  <IconMail class="size-3" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ t('conversation.sentViaEmail') }}</p>
@@ -265,16 +264,15 @@
               </Tooltip>
               <Tooltip v-if="sendFailureReason">
                 <TooltipTrigger>
-                  <CircleAlert :size="12" class="text-destructive" />
+                  <IconError class="size-3 text-destructive" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p class="max-w-xs break-words">{{ sendFailureReason }}</p>
                 </TooltipContent>
               </Tooltip>
-              <RotateCcw
-                size="12"
+              <IconReplay
                 @click="retryMessage(message)"
-                class="cursor-pointer text-muted-foreground hover:text-foreground transition-colors duration-200"
+                class="size-3 cursor-pointer text-muted-foreground hover:text-foreground transition-colors duration-200"
                 v-if="showRetry"
               />
             </div>
@@ -295,7 +293,7 @@
                     :aria-label="t('conversation.message.react')"
                     @click="reactPicker = false"
                   >
-                    <Smile class="size-5" :stroke-width="1.75" aria-hidden="true" />
+                    <IconMood class="size-5" aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </div>
@@ -358,20 +356,18 @@ import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch, inject } fr
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
-import {
-  Lock,
-  Mail,
-  RotateCcw,
-  Check,
-  CheckCheck,
-  CircleAlert,
-  Maximize2,
-  Smartphone,
-  ChevronDown,
-  ChevronsRight,
-  Forward,
-  Smile
-} from 'lucide-vue-next'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
+import IconLock from '~icons/material-symbols/lock-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/smartphone-outline'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import {
   AlertDialog,

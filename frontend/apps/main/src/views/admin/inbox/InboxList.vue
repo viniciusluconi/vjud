@@ -31,7 +31,7 @@ import InboxDataTableDropDown from '@main/features/admin/inbox/InboxDataTableDro
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { TriangleAlert } from 'lucide-vue-next'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Badge } from '@shared-ui/components/ui/badge/index.js'
 import DataTable from '@main/components/datatable/DataTable.vue'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -131,7 +131,7 @@ const columns = [
           h(Tooltip, null, {
             default: () => [
               h(TooltipTrigger, { asChild: true }, () =>
-                h(TriangleAlert, { class: 'size-4 text-destructive shrink-0' })
+                h(IconWarning, { class: 'size-4 text-destructive shrink-0' })
               ),
               h(TooltipContent, null, () => t('admin.inbox.authenticationFailed'))
             ]

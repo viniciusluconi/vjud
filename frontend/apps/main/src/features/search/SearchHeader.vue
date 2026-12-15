@@ -8,7 +8,7 @@
       class="shrink-0 text-muted-foreground max-lg:size-11"
     >
       <router-link :to="backTarget" :aria-label="t('globals.messages.back')">
-        <ArrowLeft aria-hidden="true" />
+        <IconArrowBack aria-hidden="true" />
       </router-link>
     </Button>
     <h1 class="ui-heading min-w-0 truncate">{{ t('globals.terms.search') }}</h1>
@@ -19,7 +19,7 @@
 import { computed } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft } from 'lucide-vue-next'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 

@@ -56,17 +56,17 @@
                   :render="header.column.columnDef.header"
                   :props="header.getContext()"
                 />
-                <ChevronUp
+                <IconExpandLess
                   v-if="header.column.getIsSorted() === 'asc'"
                   class="shrink-0"
                   aria-hidden="true"
                 />
-                <ChevronDown
+                <IconExpandMore
                   v-else-if="header.column.getIsSorted() === 'desc'"
                   class="shrink-0"
                   aria-hidden="true"
                 />
-                <ArrowUpDown
+                <IconSwapVert
                   v-else
                   class="shrink-0 opacity-50 can-hover:opacity-0 can-hover:group-hover:opacity-50 group-focus-visible:opacity-50"
                   aria-hidden="true"
@@ -133,7 +133,7 @@
             <TableRow class="hover:bg-transparent">
               <TableCell :colspan="columns.length" class="h-32">
                 <div class="flex flex-col items-center justify-center gap-2 text-center">
-                  <Ghost class="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
+                  <IconSearchOff class="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
                   <p class="text-sm font-medium text-muted-foreground">{{ emptyText }}</p>
                 </div>
               </TableCell>
@@ -157,7 +157,10 @@ import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import { computed, inject, ref } from 'vue'
 import { LOADING_OVERLAY_INJECTION_KEY } from '@main/components/layout/loadingOverlay'
-import { ArrowUpDown, ChevronDown, ChevronUp, Ghost } from 'lucide-vue-next'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
+import IconSwapVert from '~icons/material-symbols/swap-vert-outline-rounded'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'

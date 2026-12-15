@@ -27,14 +27,14 @@
       @click="!menuItem && emit('more')"
       @select="emit('more')"
     >
-      <Plus class="size-5" aria-hidden="true" />
+      <IconAdd class="size-5" aria-hidden="true" />
     </component>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { QUICK_REACTIONS } from './messageActions.js'
 
 const props = defineProps({

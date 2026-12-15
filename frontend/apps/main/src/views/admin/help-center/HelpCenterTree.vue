@@ -28,24 +28,24 @@
             </Select>
 
             <Button variant="outline" size="icon" @click="toggleExpandAll">
-              <component :is="allExpanded ? ChevronsDownUp : ChevronsUpDown" />
+              <component :is="allExpanded ? IconUnfoldLess : IconUnfoldMore" />
               <span class="sr-only">{{
                 allExpanded ? t('globals.messages.collapseAll') : t('globals.messages.expandAll')
               }}</span>
             </Button>
 
             <Button variant="outline" @click="openInsights">
-              <BarChart3 />
+              <IconBarChart />
               {{ t('helpCenter.insights') }}
             </Button>
 
             <Button variant="outline" @click="visitSite">
-              <ExternalLink />
+              <IconOpenInNew />
               {{ t('helpCenter.visitSite') }}
             </Button>
 
             <Button @click="openCreateCollectionModal">
-              <Plus />
+              <IconAdd />
               {{ t('helpCenter.newCollection') }}
             </Button>
 
@@ -53,16 +53,16 @@
               <DropdownMenuTrigger as-child>
                 <Button variant="ghost" size="sm">
                   <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
-                  <MoreVertical />
+                  <IconMoreVert />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem @click="editHelpCenter">
-                  <Pencil class="mr-2 h-4 w-4" />
+                  <IconEdit class="mr-2 h-4 w-4" />
                   {{ t('globals.messages.edit') }}
                 </DropdownMenuItem>
                 <DropdownMenuItem @click="toggleActive">
-                  <component :is="helpCenter?.is_active ? PowerOff : Power" class="mr-2 h-4 w-4" />
+                  <component :is="helpCenter?.is_active ? IconToggleOff : IconToggleOn" class="mr-2 h-4 w-4" />
                   {{ helpCenter?.is_active ? t('helpCenter.pause') : t('helpCenter.resume') }}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -70,7 +70,7 @@
                   @click="deleteHelpCenter"
                   class="text-destructive focus:text-destructive"
                 >
-                  <Trash class="mr-2 h-4 w-4" />
+                  <IconDelete class="mr-2 h-4 w-4" />
                   {{ t('globals.messages.delete') }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -84,11 +84,11 @@
               <div
                 class="mx-auto w-24 h-24 bg-muted rounded-full flex items-center justify-center mb-6"
               >
-                <Folder class="h-12 w-12 text-muted-foreground" />
+                <IconFolder class="h-12 w-12 text-muted-foreground" />
               </div>
               <p class="text-muted-foreground mb-6">{{ t('helpCenter.noCollections') }}</p>
               <Button @click="openCreateCollectionModal">
-                <Plus class="mr-2" />
+                <IconAdd class="mr-2" />
                 {{ t('helpCenter.newCollection') }}
               </Button>
             </div>
@@ -266,19 +266,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import {
-  Folder,
-  Plus,
-  MoreVertical,
-  Pencil,
-  Trash,
-  BarChart3,
-  Power,
-  PowerOff,
-  ExternalLink,
-  ChevronsDownUp,
-  ChevronsUpDown
-} from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconBarChart from '~icons/material-symbols/bar-chart-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconFolder from '~icons/material-symbols/folder-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
+import IconUnfoldLess from '~icons/material-symbols/unfold-less-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@shared-ui/components/ui/sheet'

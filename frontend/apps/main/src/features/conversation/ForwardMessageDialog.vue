@@ -11,7 +11,7 @@
           class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           :aria-label="t('globals.messages.close')"
         >
-          <X class="size-6" aria-hidden="true" />
+          <IconClose class="size-6" aria-hidden="true" />
         </DialogClose>
         <DialogTitle class="text-base font-medium leading-6 text-foreground">
           {{ t('conversation.forward.title') }}
@@ -23,7 +23,7 @@
         <label
           class="flex h-10 items-center gap-3 rounded-full border-2 border-transparent bg-[var(--chat-hover)] px-3.5 transition-colors focus-within:border-primary focus-within:bg-card"
         >
-          <Search class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <IconSearch class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             ref="searchEl"
             v-model="term"
@@ -32,7 +32,7 @@
             :placeholder="t('conversation.forward.search')"
             :aria-label="t('conversation.forward.search')"
           />
-          <Loader2 v-if="loading" class="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+          <IconProgressActivity v-if="loading" class="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
         </label>
       </div>
 
@@ -61,7 +61,7 @@
                 ]"
                 aria-hidden="true"
               >
-                <Check v-if="isSelected(target)" class="size-3.5" :stroke-width="3" />
+                <IconCheck v-if="isSelected(target)" class="size-3.5" />
               </span>
               <Avatar class="size-12 shrink-0" :class="{ 'opacity-50': !windowOpen(target) }">
                 <AvatarImage v-if="target.contact?.avatar_url" :src="target.contact.avatar_url" alt="" class="object-cover" />
@@ -101,7 +101,7 @@
           :disabled="sending"
           @click="send"
         >
-          <SendHorizontal fill="currentColor" :stroke-width="1.5" aria-hidden="true" />
+          <IconSendFilled aria-hidden="true" />
         </Button>
       </div>
     </DialogContent>
@@ -113,7 +113,11 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import { Check, Loader2, Search, SendHorizontal, X } from 'lucide-vue-next'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@shared-ui/components/ui/dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'

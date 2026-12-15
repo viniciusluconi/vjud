@@ -118,7 +118,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { format } from 'date-fns'
-import { Mail } from 'lucide-vue-next'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import SlaBadge from '@/features/sla/SlaBadge.vue'
 import { useConversationStore } from '@main/stores/conversation'
@@ -140,7 +140,7 @@ const customAttributeStore = useCustomAttributeStore()
 const conversationStore = useConversationStore()
 const conversation = computed(() => conversationStore.current)
 
-const channelIcon = computed(() => CHANNEL_ICONS[conversation.value?.inbox_channel] || Mail)
+const channelIcon = computed(() => CHANNEL_ICONS[conversation.value?.inbox_channel] || IconMail)
 customAttributeStore.fetchCustomAttributes()
 
 const feedbackExpanded = ref(false)

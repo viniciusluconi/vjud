@@ -18,7 +18,7 @@
       </span>
     </span>
     <span v-else-if="failed" class="flex size-full items-center justify-center text-muted-foreground">
-      <ImageOff class="size-6" aria-hidden="true" />
+      <IconHideImage class="size-6" aria-hidden="true" />
     </span>
     <img
       v-else-if="picture"
@@ -49,7 +49,7 @@
       <span
         class="chat-media-meta absolute bottom-1 left-1.5 flex items-center gap-1 text-[11px] leading-4 text-white"
       >
-        <Video class="size-3.5" aria-hidden="true" />
+        <IconVideocam class="size-3.5" aria-hidden="true" />
         {{ duration }}
       </span>
     </template>
@@ -59,7 +59,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ImageOff, Video } from 'lucide-vue-next'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
 import DocumentIcon from '@main/features/conversation/message/attachment/DocumentIcon.vue'
 import {
   formatDuration,

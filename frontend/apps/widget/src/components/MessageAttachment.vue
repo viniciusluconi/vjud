@@ -21,7 +21,7 @@
         @click="downloadFile(attachment)"
       >
         <div class="flex-shrink-0">
-          <File class="text-muted-foreground" size="20"/>
+          <IconDraft class="size-5 text-muted-foreground"/>
         </div>
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium text-foreground">{{ truncateFileName(attachment.name) }}</p>
@@ -34,7 +34,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { File } from 'lucide-vue-next';
+import IconDraft from '~icons/material-symbols/draft-outline-rounded'
 import { formatBytes, getThumbFilepath } from '@shared-ui/utils/file';
 defineProps({
   attachments: {

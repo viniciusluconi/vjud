@@ -25,7 +25,7 @@
       :aria-label="t('globals.messages.removeAvatar')"
       @click.stop="emit('remove')"
     >
-      <X size="14" />
+      <IconClose class="size-3.5" />
     </button>
 
     <!-- File Input -->
@@ -71,7 +71,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarImage, AvatarFallback } from '.'
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import VuePictureCropper, { cropper } from 'vue-picture-cropper'
 import { Button } from '../button'
 import {

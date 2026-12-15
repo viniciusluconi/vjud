@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectItem, SelectItemIndicator, SelectItemText, useForwardProps } from 'radix-vue'
-import { CheckIcon } from '@radix-icons/vue'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -34,7 +34,7 @@ const forwardedProps = useForwardProps(delegatedProps)
   >
     <span class="absolute right-2.5 flex h-3.5 w-3.5 items-center justify-center">
       <SelectItemIndicator>
-        <CheckIcon class="h-4 w-4" />
+        <IconCheck class="h-4 w-4" />
       </SelectItemIndicator>
     </span>
 

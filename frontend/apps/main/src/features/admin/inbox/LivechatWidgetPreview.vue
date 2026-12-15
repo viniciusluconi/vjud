@@ -24,7 +24,7 @@
                 :class="BACK_BUTTON_CLASS"
                 @click="view = 'messages'"
               >
-                <ArrowLeft :size="18" />
+                <IconArrowBack class="size-[18px]" />
               </button>
               <div class="flex items-center gap-2">
                 <div
@@ -48,7 +48,7 @@
               <div
                 class="ml-auto flex items-center justify-center size-8 rounded-md text-muted-foreground"
               >
-                <Maximize2 :size="16" />
+                <IconOpenInFull class="size-4" />
               </div>
             </div>
 
@@ -76,7 +76,7 @@
                         class="flex items-center gap-2 px-3 rounded-l-md border border-r-0 border-input text-sm text-muted-foreground"
                       >
                         <span>{{ $t('globals.terms.select') }}</span>
-                        <ChevronDown :size="14" class="opacity-50" />
+                        <IconExpandMore class="size-3.5 opacity-50" />
                       </div>
                       <Input
                         type="tel"
@@ -128,7 +128,7 @@
                   class="bg-secondary/30 border border-secondary rounded-lg p-4"
                 >
                   <div class="flex items-center justify-center gap-3">
-                    <AlertTriangle class="shrink-0 text-secondary-foreground" :size="16" />
+                    <IconWarning class="size-4 shrink-0 text-secondary-foreground" />
                     <p class="text-sm text-secondary-foreground">{{ config.notice_banner.text }}</p>
                   </div>
                 </div>
@@ -184,13 +184,13 @@
                     </div>
                     <div class="flex justify-between items-center px-2 pb-2">
                       <div class="flex items-center gap-2 text-muted-foreground">
-                        <Paperclip v-if="config.features?.file_upload" />
-                        <Smile v-if="config.features?.emoji" />
+                        <IconAttachFile v-if="config.features?.file_upload" />
+                        <IconMood v-if="config.features?.emoji" />
                       </div>
                       <div
                         class="flex items-center justify-center h-9 w-9 rounded-full bg-primary text-primary-foreground"
                       >
-                        <ArrowUp />
+                        <IconArrowUpward />
                       </div>
                     </div>
                   </div>
@@ -250,7 +250,7 @@
                         @click="startNew"
                       >
                         {{ startButtonText }}
-                        <ArrowRight aria-hidden="true" />
+                        <IconArrowForward aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -268,7 +268,7 @@
                           @click="view = 'help'"
                         >
                           {{ $t('widget.searchArticles') }}
-                          <Search aria-hidden="true" />
+                          <IconSearch aria-hidden="true" />
                         </Button>
                         <Button
                           v-for="article in featuredArticles"
@@ -312,9 +312,8 @@
                             class="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground"
                             >{{ item.text || item.url }}</span
                           >
-                          <ExternalLink
-                            :size="15"
-                            class="shrink-0 text-muted-foreground"
+                          <IconOpenInNew
+                            class="size-[15px] shrink-0 text-muted-foreground"
                             aria-hidden="true"
                           />
                         </CardContent>
@@ -334,12 +333,12 @@
                     :class="BACK_BUTTON_CLASS"
                     @click="helpPath.pop()"
                   >
-                    <ArrowLeft :size="16" />
+                    <IconArrowBack class="size-4" />
                   </button>
                   <h3 class="font-medium truncate">{{ $t('globals.terms.help') }}</h3>
                 </header>
                 <div class="relative p-3 border-b border-border shrink-0">
-                  <Search
+                  <IconSearch
                     class="absolute left-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
                   />
@@ -388,7 +387,7 @@
                           {{ sampleLastMessage }}
                         </p>
                       </div>
-                      <ChevronRight class="w-4 h-4 text-muted-foreground shrink-0" />
+                      <IconChevronRight class="w-4 h-4 text-muted-foreground shrink-0" />
                     </div>
                   </button>
                 </div>
@@ -412,7 +411,7 @@
                 ]"
                 @click="view = 'home'"
               >
-                <House class="w-5 h-5" aria-hidden="true" />
+                <IconHome class="w-5 h-5" aria-hidden="true" />
                 <span class="text-xs font-medium">{{ $t('globals.terms.home') }}</span>
               </button>
               <button
@@ -423,7 +422,7 @@
                 ]"
                 @click="view = 'messages'"
               >
-                <MessagesSquare class="w-5 h-5" aria-hidden="true" />
+                <IconForum class="w-5 h-5" aria-hidden="true" />
                 <span class="text-xs font-medium">{{ $t('globals.terms.message', 2) }}</span>
               </button>
               <button
@@ -435,7 +434,7 @@
                 ]"
                 @click="view = 'help'"
               >
-                <CircleQuestionMark class="w-5 h-5" aria-hidden="true" />
+                <IconHelp class="w-5 h-5" aria-hidden="true" />
                 <span class="text-xs font-medium">{{ $t('globals.terms.help') }}</span>
               </button>
             </div>
@@ -463,7 +462,7 @@
           </span>
         </div>
         <div class="flex items-center justify-center size-11 text-muted-foreground shrink-0">
-          <X :size="16" />
+          <IconClose class="size-4" />
         </div>
       </div>
     </div>
@@ -476,9 +475,8 @@
       :style="launcherStyle"
       @click="open = !open"
     >
-      <ChevronDown
+      <IconExpandMore class="size-[26px]"
         v-if="open"
-        :size="26"
         :style="{ color: launcherIconColor }"
         aria-hidden="true"
       />
@@ -509,23 +507,21 @@ import { Button } from '@shared-ui/components/ui/button'
 import { Card, CardContent } from '@shared-ui/components/ui/card'
 import { Input } from '@shared-ui/components/ui/input'
 import { Textarea } from '@shared-ui/components/ui/textarea'
-import {
-  House,
-  MessagesSquare,
-  CircleQuestionMark,
-  ArrowRight,
-  ArrowLeft,
-  ArrowUp,
-  ExternalLink,
-  ChevronDown,
-  ChevronRight,
-  AlertTriangle,
-  Paperclip,
-  Smile,
-  Maximize2,
-  Search,
-  X
-} from 'lucide-vue-next'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconArrowForward from '~icons/material-symbols/arrow-forward-outline-rounded'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconForum from '~icons/material-symbols/forum-outline-rounded'
+import IconHelp from '~icons/material-symbols/help-outline-rounded'
+import IconHome from '~icons/material-symbols/home-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import HelpCollectionList from '@shared-ui/components/HelpCollectionList.vue'
 import { hexToHSL, getContrastingHSL } from '@shared-ui/utils/color'
 import { renderTemplate } from '@shared-ui/utils/string'

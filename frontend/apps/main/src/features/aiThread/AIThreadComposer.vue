@@ -13,7 +13,7 @@
           :aria-label="t('conversation.reply.cancel')"
           @click="emit('cancelReply')"
         >
-          <X class="size-5" aria-hidden="true" />
+          <IconClose class="size-5" aria-hidden="true" />
         </button>
       </div>
       <div class="flex min-w-0 items-end">
@@ -37,7 +37,7 @@
           :isLoading="sending"
           @click="submit"
         >
-          <SendHorizontal fill="currentColor" :stroke-width="1.5" />
+          <IconSendFilled />
         </Button>
       </div>
     </div>
@@ -47,7 +47,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SendHorizontal, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'

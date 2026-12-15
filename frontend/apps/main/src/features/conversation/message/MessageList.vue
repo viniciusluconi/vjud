@@ -73,7 +73,7 @@
       class="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-background p-2 text-muted-foreground shadow-sm"
       role="status"
     >
-      <Loader2 class="size-4 animate-spin" aria-hidden="true" />
+      <IconProgressActivity class="size-4 animate-spin" aria-hidden="true" />
       <span class="sr-only">{{ $t('globals.terms.loading') }}</span>
     </div>
 
@@ -103,7 +103,7 @@ import MessageBubble from './MessageBubble.vue'
 import ActivityMessageBubble from './ActivityMessageBubble.vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import { Loader2 } from 'lucide-vue-next'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 import ScrollToBottomButton from '@shared-ui/components/ScrollToBottomButton'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import { isSameDay } from 'date-fns'

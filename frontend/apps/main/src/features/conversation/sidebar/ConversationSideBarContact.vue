@@ -33,7 +33,7 @@
           :to="{ name: 'contact-detail', params: { id: conversation.contact_id } }"
           :class="ACTION_CLASS"
         >
-          <span :class="ACTION_CIRCLE_CLASS"><UserRound aria-hidden="true" /></span>
+          <span :class="ACTION_CIRCLE_CLASS"><IconPerson aria-hidden="true" /></span>
           {{ t('globals.terms.contact', 1) }}
         </router-link>
       </div>
@@ -44,15 +44,15 @@
       <div :class="PANEL_DIVIDER_CLASS" />
       <ul class="px-2 py-2">
         <li v-if="(email && phoneNumber) || isLivechat" :class="DETAIL_ROW_CLASS">
-          <Mail :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <IconMail :class="PANEL_ICON_CLASS" aria-hidden="true" />
           <span v-if="email" class="min-w-0 flex-1 truncate" :title="email">{{ email }}</span>
           <span v-else class="min-w-0 flex-1 text-muted-foreground">
             {{ t('conversation.sidebar.notAvailable') }}
           </span>
           <Tooltip v-if="isLivechat">
             <TooltipTrigger as-child>
-              <ShieldCheck v-if="isVerified" class="size-4 shrink-0 text-success" />
-              <ShieldQuestion v-else class="size-4 shrink-0 text-warning-600" />
+              <IconVerifiedUser v-if="isVerified" class="size-4 shrink-0 text-success" />
+              <IconShieldQuestion v-else class="size-4 shrink-0 text-warning-600" />
             </TooltipTrigger>
             <TooltipContent>
               {{ isVerified ? t('contact.identityVerified') : t('contact.identityNotVerified') }}
@@ -65,7 +65,7 @@
           />
         </li>
         <li v-if="contact?.external_user_id" :class="DETAIL_ROW_CLASS">
-          <IdCard :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <IconIdCard :class="PANEL_ICON_CLASS" aria-hidden="true" />
           <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ contact.external_user_id }}</span>
         </li>
         <li
@@ -74,7 +74,7 @@
           :class="DETAIL_ROW_CLASS"
         >
           <WhatsAppIcon v-if="identity.channel === 'whatsapp'" :class="PANEL_ICON_CLASS" />
-          <IdCard v-else :class="PANEL_ICON_CLASS" aria-hidden="true" />
+          <IconIdCard v-else :class="PANEL_ICON_CLASS" aria-hidden="true" />
           <span class="min-w-0 flex-1 break-all">
             {{ identity.channel === 'whatsapp' ? '+' + identity.identifier : identity.identifier }}
           </span>
@@ -83,15 +83,15 @@
         <!-- Livechat visitor info -->
         <template v-if="isLivechat">
           <li v-if="contact?.country" :class="DETAIL_ROW_CLASS">
-            <Globe :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <IconLanguage :class="PANEL_ICON_CLASS" aria-hidden="true" />
             <span class="min-w-0 flex-1">{{ countryName }}</span>
           </li>
           <li v-if="conversation?.meta?.ip" :class="DETAIL_ROW_CLASS">
-            <Monitor :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <IconDesktopWindows :class="PANEL_ICON_CLASS" aria-hidden="true" />
             <span class="min-w-0 flex-1 break-all">{{ conversation.meta.ip }}</span>
           </li>
           <li v-if="conversation?.meta?.user_agent" :class="DETAIL_ROW_CLASS">
-            <Smartphone :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <IconSmartphone :class="PANEL_ICON_CLASS" aria-hidden="true" />
             <span class="min-w-0 flex-1 break-all">{{ parsedUA }}</span>
           </li>
         </template>
@@ -104,7 +104,7 @@
             :aria-busy="loadingAppId === app.id"
             @click="openContextLink(app)"
           >
-            <ExternalLink :class="PANEL_ICON_CLASS" aria-hidden="true" />
+            <IconOpenInNew :class="PANEL_ICON_CLASS" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate" :class="{ 'text-muted-foreground': loadingAppId === app.id }">
               {{ app.name }}
             </span>
@@ -120,17 +120,15 @@ import { computed, ref, onMounted } from 'vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import StatusDot from '@shared-ui/components/StatusDot.vue'
 import CopyButton from '@/components/button/CopyButton.vue'
-import {
-  Mail,
-  ExternalLink,
-  IdCard,
-  Globe,
-  Monitor,
-  Smartphone,
-  ShieldCheck,
-  ShieldQuestion,
-  UserRound
-} from 'lucide-vue-next'
+import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconLanguage from '~icons/material-symbols/language-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconShieldQuestion from '~icons/material-symbols/shield-question-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/smartphone-outline'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { COPILOT_NAME } from '@main/constants/copilot'

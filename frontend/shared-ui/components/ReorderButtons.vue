@@ -1,6 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, ArrowUp } from 'lucide-vue-next'
+import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline-rounded'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({
@@ -22,7 +23,7 @@ const { t } = useI18n()
       :aria-label="t('globals.messages.moveUp')"
       @click="emit('move', -1)"
     >
-      <ArrowUp aria-hidden="true" />
+      <IconArrowUpward aria-hidden="true" />
     </Button>
     <Button
       type="button"
@@ -32,7 +33,7 @@ const { t } = useI18n()
       :aria-label="t('globals.messages.moveDown')"
       @click="emit('move', 1)"
     >
-      <ArrowDown aria-hidden="true" />
+      <IconArrowDownward aria-hidden="true" />
     </Button>
   </div>
 </template>

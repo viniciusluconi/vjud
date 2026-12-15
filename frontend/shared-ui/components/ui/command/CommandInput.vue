@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { MagnifyingGlassIcon } from '@radix-icons/vue'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import { ComboboxInput, useForwardProps } from 'radix-vue'
 import { cn } from '../../../lib/utils'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'
@@ -37,7 +37,7 @@ const forwardedProps = useForwardProps(delegatedProps)
       :absolute="false"
       class="mr-2 h-4 w-4 shrink-0"
     />
-    <MagnifyingGlassIcon v-else class="mr-2 h-4 w-4 shrink-0 opacity-50" />
+    <IconSearch v-else class="mr-2 h-4 w-4 shrink-0 opacity-50" />
     <ComboboxInput
       v-bind="{ ...forwardedProps, ...$attrs }"
       auto-focus

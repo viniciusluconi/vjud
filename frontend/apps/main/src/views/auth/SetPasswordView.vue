@@ -33,8 +33,8 @@
                 :class="PASSWORD_TOGGLE_CLASS"
                 @click="showPassword = !showPassword"
               >
-                <Eye v-if="!showPassword" aria-hidden="true" />
-                <EyeOff v-else aria-hidden="true" />
+                <IconVisibility v-if="!showPassword" aria-hidden="true" />
+                <IconVisibilityOff v-else aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -60,8 +60,8 @@
                 :class="PASSWORD_TOGGLE_CLASS"
                 @click="showConfirmPassword = !showConfirmPassword"
               >
-                <Eye v-if="!showConfirmPassword" aria-hidden="true" />
-                <EyeOff v-else aria-hidden="true" />
+                <IconVisibility v-if="!showConfirmPassword" aria-hidden="true" />
+                <IconVisibilityOff v-else aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -108,7 +108,8 @@ import { Error } from '@shared-ui/components/ui/error'
 import { Card, CardContent, CardTitle } from '@shared-ui/components/ui/card'
 import { Input } from '@shared-ui/components/ui/input'
 import { Label } from '@shared-ui/components/ui/label'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import AuthLayout from '@/layouts/auth/AuthLayout.vue'
 

@@ -24,12 +24,12 @@
         class="text-muted-foreground hover:text-foreground"
         @click="removeHeader(index)"
       >
-        <X />
+        <IconClose />
       </Button>
     </div>
 
     <Button type="button" variant="ghost" size="sm" class="text-foreground" @click="addHeader">
-      <Plus />
+      <IconAdd />
       {{ t('admin.ai.tool.addHeader') }}
     </Button>
   </div>
@@ -37,7 +37,8 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Plus, X } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { Input } from '@shared-ui/components/ui/input/index.js'

@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import { ChevronRightIcon } from '@radix-icons/vue';
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { RangeCalendarNext, useForwardProps } from "reka-ui";
 import { cn } from '@shared-ui/lib/utils';
 import { buttonVariants } from '@shared-ui/components/ui/button';
@@ -29,7 +29,7 @@ const forwardedProps = useForwardProps(delegatedProps);
     v-bind="forwardedProps"
   >
     <slot>
-      <ChevronRightIcon class="h-4 w-4" />
+      <IconChevronRight class="h-4 w-4" />
     </slot>
   </RangeCalendarNext>
 </template>

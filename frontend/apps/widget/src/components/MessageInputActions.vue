@@ -19,7 +19,7 @@
       size="icon-sm"
       class="hover:bg-muted/50 border-0"
     >
-      <Paperclip class="text-muted-foreground" aria-hidden="true" />
+      <IconAttachFile class="text-muted-foreground" aria-hidden="true" />
     </Button>
 
     <div class="relative">
@@ -36,7 +36,7 @@
         size="icon-sm"
         class="hover:bg-muted/50 border-0"
       >
-        <Smile class="text-muted-foreground" aria-hidden="true" />
+        <IconMood class="text-muted-foreground" aria-hidden="true" />
       </Button>
 
       <Transition
@@ -64,7 +64,8 @@
 import { ref, defineAsyncComponent } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { Button } from '@shared-ui/components/ui/button'
-import { Smile, Paperclip } from 'lucide-vue-next'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
 
 const EmojiPicker = defineAsyncComponent(async () => {
   const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])

@@ -15,15 +15,15 @@
         <DataTableActionTrigger />
         <DropdownMenuContent>
           <DropdownMenuItem @click="navigateToEditRule(rule.id)">
-            <Pencil class="mr-2 h-4 w-4" />
+            <IconEdit class="mr-2 h-4 w-4" />
             <span>{{ $t('globals.messages.edit') }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem @click="$emit('toggle-rule', rule.id)" v-if="rule.enabled">
-            <PowerOff class="mr-2 h-4 w-4" />
+            <IconToggleOff class="mr-2 h-4 w-4" />
             <span>{{ $t('globals.messages.disable') }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem @click="$emit('toggle-rule', rule.id)" v-else>
-            <Power class="mr-2 h-4 w-4" />
+            <IconToggleOn class="mr-2 h-4 w-4" />
             <span>{{ $t('globals.messages.enable') }}</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -31,7 +31,7 @@
             class="text-destructive focus:text-destructive"
             @click="() => (alertOpen = true)"
           >
-            <Trash class="mr-2 h-4 w-4" />
+            <IconDelete class="mr-2 h-4 w-4" />
             <span>{{ $t('globals.messages.delete') }}</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -77,7 +77,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import { Pencil, Power, PowerOff, Trash } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
 import { useRouter } from 'vue-router'
 import { Badge } from '@shared-ui/components/ui/badge'
 

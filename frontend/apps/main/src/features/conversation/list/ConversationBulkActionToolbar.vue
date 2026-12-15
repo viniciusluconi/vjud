@@ -33,7 +33,7 @@
           :title="t('actions.assignAgent')"
           :aria-label="t('actions.assignAgent')"
         >
-          <UserPlus />
+          <IconPersonAdd />
         </Button>
       </template>
     </SelectAgentCombobox>
@@ -53,7 +53,7 @@
           :title="t('actions.assignTeam')"
           :aria-label="t('actions.assignTeam')"
         >
-          <Users />
+          <IconGroup />
         </Button>
       </template>
     </SelectTeamCombobox>
@@ -72,12 +72,12 @@
           :title="t('actions.addTags')"
           :aria-label="t('actions.addTags')"
         >
-          <Tag />
+          <IconSell />
         </Button>
       </template>
     </SelectTagCombobox>
 
-    <Loader2 v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
+    <IconProgressActivity v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
 
     <Button
       variant="ghost"
@@ -86,14 +86,18 @@
       :aria-label="t('conversation.bulkActions.clearSelection')"
       @click="conversationStore.clearSelection()"
     >
-      <X />
+      <IconClose />
     </Button>
   </div>
 </template>
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { UserPlus, Users, Tag, Loader2, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'

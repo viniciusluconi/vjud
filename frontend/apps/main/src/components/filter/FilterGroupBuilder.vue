@@ -26,7 +26,7 @@
       :disabled="modelValue.rules.length >= MAX_FILTER_GROUPS"
       @click.stop="addGroup"
     >
-      <Plus class="mr-1" />
+      <IconAdd class="mr-1" />
       {{ t('filter.addGroup') }}
     </Button>
   </div>
@@ -35,7 +35,7 @@
 <script setup>
 import { watch } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import FilterGroupCard from '@/components/filter/FilterGroupCard.vue'
 import ConnectorToggle from '@/components/filter/ConnectorToggle.vue'

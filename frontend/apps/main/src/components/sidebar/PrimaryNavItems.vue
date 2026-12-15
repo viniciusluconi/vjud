@@ -9,12 +9,7 @@
             :aria-current="item.isActive ? 'page' : undefined"
             :class="railButtonClass(item.isActive)"
           >
-            <component
-              :is="item.icon"
-              aria-hidden="true"
-              :class="railIconClass(item.key, item.isActive)"
-              :stroke-width="railIconStroke(item.isActive)"
-            />
+            <component :is="item.isActive ? item.activeIcon : item.icon" aria-hidden="true" />
           </router-link>
         </TooltipTrigger>
         <TooltipContent side="right" :side-offset="8">
@@ -40,12 +35,18 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import { ChartNoAxesColumn, MessageSquareText, Settings, UsersRound } from 'lucide-vue-next'
+import IconBarChart from '~icons/material-symbols/bar-chart-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChatFilled from '~icons/material-symbols/chat-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconGroupFilled from '~icons/material-symbols/group-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
+import IconSettingsFilled from '~icons/material-symbols/settings-rounded'
 import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
 import { useUserStore } from '@main/stores/user'
-import { railButtonClass, railIconClass, railIconStroke } from './railButton'
+import { railButtonClass } from './railButton'
 
 const props = defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).
@@ -71,7 +72,8 @@ const items = computed(() =>
   [
     {
       key: 'inboxes',
-      icon: MessageSquareText,
+      icon: IconChat,
+      activeIcon: IconChatFilled,
       label: t('globals.terms.inbox', 2),
       to: inboxTarget.value,
       isActive: route.path.startsWith('/inboxes'),
@@ -79,7 +81,8 @@ const items = computed(() =>
     },
     {
       key: 'contacts',
-      icon: UsersRound,
+      icon: IconGroup,
+      activeIcon: IconGroupFilled,
       label: t('globals.terms.contact', 2),
       to: { name: 'contacts' },
       isActive: route.path.startsWith('/contacts'),
@@ -87,7 +90,8 @@ const items = computed(() =>
     },
     {
       key: 'reports',
-      icon: ChartNoAxesColumn,
+      icon: IconBarChart,
+      activeIcon: IconBarChart,
       label: t('globals.terms.report', 2),
       to: { name: 'reports' },
       isActive: route.path.startsWith('/reports'),
@@ -95,7 +99,8 @@ const items = computed(() =>
     },
     {
       key: 'admin',
-      icon: Settings,
+      icon: IconSettings,
+      activeIcon: IconSettingsFilled,
       label: t('globals.terms.admin'),
       to: { name: userStore.can('general_settings:manage') ? 'general' : 'admin' },
       isActive: route.path.startsWith('/admin'),

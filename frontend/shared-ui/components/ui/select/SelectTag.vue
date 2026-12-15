@@ -38,7 +38,7 @@
           class="shrink-0 text-muted-foreground"
           @blur="handleBlur"
         >
-          <Plus aria-hidden="true" />
+          <IconAdd aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" class="p-0">
@@ -146,7 +146,7 @@ import {
 } from 'radix-vue'
 import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
 import { useField } from 'vee-validate'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'

@@ -2,17 +2,17 @@
   <!-- WhatsApp Web's chat menu, in its order: pin, unread and labels, then the app's own actions,
        and the removal below a separator. The row's right click and its chevron share it. -->
   <component :is="parts.Item" v-if="canPin" @select="togglePin">
-    <component :is="conversation.pinned ? PinOff : Pin" aria-hidden="true" />
+    <component :is="conversation.pinned ? IconKeepOff : IconKeep" aria-hidden="true" />
     {{ conversation.pinned ? t('conversation.unpin') : t('conversation.pin') }}
   </component>
   <component :is="parts.Item" v-if="!isUnread" @select="conversationStore.markAsUnread(conversation.uuid)">
-    <MessageSquareDot aria-hidden="true" />
+    <IconMarkChatUnread aria-hidden="true" />
     {{ t('globals.messages.markAsUnread') }}
   </component>
 
   <component :is="parts.Sub" v-if="canUpdateTags">
     <component :is="parts.SubTrigger">
-      <Tag aria-hidden="true" />
+      <IconSell aria-hidden="true" />
       {{ t('conversation.labelChat') }}
     </component>
     <component :is="parts.SubContent" class="min-w-56">
@@ -25,9 +25,9 @@
           role="menuitemcheckbox"
           @select.prevent="toggleTag(name)"
         >
-          <Tag class="fill-current text-primary" aria-hidden="true" />
+          <IconSellFilled class="text-primary" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate">{{ name }}</span>
-          <Check v-if="hasTag(name)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="hasTag(name)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
         </component>
         <p v-if="!tagStore.tagNames.length" class="px-2.5 py-2 text-sm text-muted-foreground">
           {{ t('conversation.noLabels') }}
@@ -38,7 +38,7 @@
 
   <component :is="parts.Sub" v-if="canAssignAgent">
     <component :is="parts.SubTrigger">
-      <UserRoundPlus aria-hidden="true" />
+      <IconPersonAdd aria-hidden="true" />
       {{ t('actions.assignAgent') }}
     </component>
     <component :is="parts.SubContent" class="min-w-56">
@@ -48,7 +48,7 @@
           v-if="conversation.assigned_user_id"
           @select="assign('user', null)"
         >
-          <UserRoundX aria-hidden="true" />
+          <IconPersonRemove aria-hidden="true" />
           {{ t('globals.terms.unassigned') }}
         </component>
         <component
@@ -64,7 +64,7 @@
             <AvatarFallback :name="agentName(agent)" />
           </Avatar>
           <span class="min-w-0 flex-1 truncate">{{ agentName(agent) }}</span>
-          <Check v-if="isAssignedAgent(agent)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="isAssignedAgent(agent)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
         </component>
       </div>
     </component>
@@ -72,7 +72,7 @@
 
   <component :is="parts.Sub" v-if="canAssignTeam">
     <component :is="parts.SubTrigger">
-      <Users aria-hidden="true" />
+      <IconGroup aria-hidden="true" />
       {{ t('actions.assignTeam') }}
     </component>
     <component :is="parts.SubContent" class="min-w-56">
@@ -82,7 +82,7 @@
           v-if="conversation.assigned_team_id"
           @select="assign('team', null)"
         >
-          <UserRoundX aria-hidden="true" />
+          <IconPersonRemove aria-hidden="true" />
           {{ t('globals.terms.unassigned') }}
         </component>
         <component
@@ -97,21 +97,21 @@
             <AvatarFallback :name="team.name" group />
           </Avatar>
           <span class="min-w-0 flex-1 truncate">{{ team.name }}</span>
-          <Check v-if="isAssignedTeam(team)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="isAssignedTeam(team)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
         </component>
       </div>
     </component>
   </component>
 
   <component :is="parts.Item" v-if="canSelect" @select="conversationStore.toggleSelect(conversation.uuid, false)">
-    <SquareCheck aria-hidden="true" />
+    <IconCheckBox aria-hidden="true" />
     {{ t('conversation.bulkActions.selectConversation') }}
   </component>
 
   <template v-if="canDelete">
     <component :is="parts.Separator" class="mx-2" />
     <component :is="parts.Item" class="text-destructive focus:text-destructive" @select="emit('delete')">
-      <Trash2 aria-hidden="true" />
+      <IconDelete aria-hidden="true" />
       {{ t('conversation.deleteChat') }}
     </component>
   </template>
@@ -120,18 +120,17 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  Check,
-  MessageSquareDot,
-  Pin,
-  PinOff,
-  SquareCheck,
-  Tag,
-  Trash2,
-  UserRoundPlus,
-  UserRoundX,
-  Users
-} from 'lucide-vue-next'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconKeepOff from '~icons/material-symbols/keep-off-outline-rounded'
+import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import {
   ContextMenuItem,
   ContextMenuSeparator,

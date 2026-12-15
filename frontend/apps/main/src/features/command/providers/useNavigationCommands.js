@@ -1,17 +1,15 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  AtSign,
-  BookUser,
-  CircleUser,
-  Eye,
-  Inbox,
-  Layers,
-  Search,
-  UserX,
-  Users
-} from 'lucide-vue-next'
+import IconAccountCircle from '~icons/material-symbols/account-circle-outline-rounded'
+import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline-rounded'
+import IconContacts from '~icons/material-symbols/contacts-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
+import IconLayers from '~icons/material-symbols/layers-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
 import { navIconMap } from '@main/constants/navIcons'
 import { adminNavItems, reportsNavItems } from '@main/constants/navigation'
 import { permissions } from '@main/constants/permissions'
@@ -22,10 +20,10 @@ import { useInboxNavigation } from '@main/composables/useInboxNavigation'
 import { SECTIONS } from '../sections'
 
 const INBOX_TYPES = [
-  { type: 'assigned', labelKey: 'conversation.myInbox', icon: Inbox },
-  { type: 'mentioned', labelKey: 'conversation.mentions', icon: AtSign },
-  { type: 'unassigned', labelKey: 'globals.terms.unassigned', icon: UserX },
-  { type: 'all', labelKey: 'globals.messages.all', icon: Layers }
+  { type: 'assigned', labelKey: 'conversation.myInbox', icon: IconInbox },
+  { type: 'mentioned', labelKey: 'conversation.mentions', icon: IconAlternateEmail },
+  { type: 'unassigned', labelKey: 'globals.terms.unassigned', icon: IconPersonRemove },
+  { type: 'all', labelKey: 'globals.messages.all', icon: IconLayers }
 ]
 
 export function useNavigationCommands() {
@@ -82,7 +80,7 @@ export function useNavigationCommands() {
       hint: t('globals.terms.teamInbox'),
       keywords: [t('globals.terms.teamInbox'), t('globals.terms.team')],
       section: SECTIONS.GOTO,
-      icon: Users,
+      icon: IconGroup,
       run: () => navigateToTeamInbox(team.id)
     })),
     ...viewStore.views.map((view) => ({
@@ -91,7 +89,7 @@ export function useNavigationCommands() {
       hint: t('globals.terms.view'),
       keywords: [t('globals.terms.view')],
       section: SECTIONS.GOTO,
-      icon: Eye,
+      icon: IconVisibility,
       permission: permissions.VIEW_MANAGE,
       run: () => navigateToViewInbox(view.id)
     })),
@@ -101,14 +99,14 @@ export function useNavigationCommands() {
       hint: t('globals.terms.sharedView'),
       keywords: [t('globals.terms.sharedView'), t('globals.terms.view')],
       section: SECTIONS.GOTO,
-      icon: Eye,
+      icon: IconVisibility,
       run: () => navigateToViewInbox(view.id)
     })),
     {
       id: 'goto.search',
       label: t('conversation.search'),
       section: SECTIONS.GOTO,
-      icon: Search,
+      icon: IconSearch,
       run: goTo({ name: 'search' })
     },
     {
@@ -116,7 +114,7 @@ export function useNavigationCommands() {
       label: t('contact.allContacts'),
       keywords: [t('globals.terms.contact', 2)],
       section: SECTIONS.GOTO,
-      icon: BookUser,
+      icon: IconContacts,
       permission: permissions.CONTACTS_READ_ALL,
       run: goTo({ name: 'contacts' })
     },
@@ -128,7 +126,7 @@ export function useNavigationCommands() {
       hint: t('globals.terms.account'),
       keywords: [t('globals.terms.account')],
       section: SECTIONS.GOTO,
-      icon: CircleUser,
+      icon: IconAccountCircle,
       run: goTo({ name: 'profile' })
     }
   ])

@@ -14,7 +14,7 @@
         v-if="!isAddingNote && !isLoading && (notes.length !== 0 || compact) && userStore.can('contact_notes:write')"
         :class="compact ? 'gap-1 text-xs' : 'hover:bg-primary/10 hover:border-primary/30'"
       >
-        <PlusIcon />
+        <IconAdd />
         {{ $t('contact.newNote') }}
       </Button>
     </div>
@@ -79,7 +79,7 @@
                   {{ note.first_name }} {{ note.last_name }}
                 </p>
                 <p class="text-xs text-muted-foreground flex items-center">
-                  <ClockIcon class="h-3 w-3 mr-1 inline-block opacity-70" />
+                  <IconSchedule class="h-3 w-3 mr-1 inline-block opacity-70" />
                   {{ formatDate(note.created_at) }}
                 </p>
               </div>
@@ -98,7 +98,7 @@
                   class="rounded-full"
                   :class="compact ? '-mr-1' : ''"
                 >
-                  <MoreVerticalIcon />
+                  <IconMoreVert />
                   <span class="sr-only">{{ $t('globals.terms.openMenu') }}</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -107,7 +107,7 @@
                   @click="promptDeleteNote(note.id)"
                   class="text-destructive cursor-pointer"
                 >
-                  <TrashIcon class="mr-2" size="15" />
+                  <IconDelete class="size-[15px] mr-2" />
                   {{
                     $t('contact.deleteNote')
                   }}
@@ -168,7 +168,7 @@
             class="mt-3"
             @click="startAddingNote"
           >
-            <PlusIcon />
+            <IconAdd />
             {{ $t('contact.addNote') }}
           </Button>
         </div>
@@ -204,7 +204,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import { PlusIcon, MoreVerticalIcon, TrashIcon, ClockIcon } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { useEmitter } from '@main/composables/useEmitter'

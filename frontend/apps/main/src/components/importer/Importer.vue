@@ -23,7 +23,7 @@
                     : $t('placeholders.selectCsvFile')
                 }}
               </span>
-              <Upload class="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <IconUpload class="h-4 w-4 text-muted-foreground flex-shrink-0" />
             </div>
             <input
               type="file"
@@ -102,7 +102,7 @@ import {
   DialogTitle,
   DialogFooter
 } from '@shared-ui/components/ui/dialog'
-import { Upload } from 'lucide-vue-next'
+import IconUpload from '~icons/material-symbols/upload-outline-rounded'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import CopyButton from '@/components/button/CopyButton.vue'
 import { handleHTTPError } from '@shared-ui/utils/http.js'

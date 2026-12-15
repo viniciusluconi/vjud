@@ -124,7 +124,7 @@
         :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
         @click="expandComposer"
       >
-        <Pencil class="shrink-0 text-muted-foreground" />
+        <IconEdit class="shrink-0 text-muted-foreground" />
         <span v-if="draftPreview" class="truncate">{{ draftPreview }}</span>
         <span v-else class="truncate text-muted-foreground">
           {{
@@ -137,7 +137,7 @@
           v-if="attachmentCount"
           class="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
         >
-          <Paperclip />
+          <IconAttachFile />
           {{ attachmentCount }}
         </span>
       </Button>
@@ -227,7 +227,8 @@ import {
 import { Dialog, DialogContent } from '@shared-ui/components/ui/dialog'
 import { Button } from '@shared-ui/components/ui/button'
 import ToolApprovalDetails from '@/features/conversation/ToolApprovalDetails.vue'
-import { Pencil, Paperclip } from 'lucide-vue-next'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import { useVisualViewportHeight } from '@main/composables/useVisualViewportHeight'
 import { useIsComposerCramped } from '@main/composables/useIsComposerCramped'
 import { useEmitter } from '@main/composables/useEmitter'

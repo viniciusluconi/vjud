@@ -25,11 +25,11 @@
           :disabled="!capabilities.reply"
           @select="emit('reply')"
         >
-          <Reply aria-hidden="true" />
+          <IconReply aria-hidden="true" />
           {{ t('conversation.message.reply') }}
         </ContextMenuItem>
         <ContextMenuItem v-if="capabilities.copy" :class="ITEM_CLASS" @select="emit('copy')">
-          <Copy aria-hidden="true" />
+          <IconContentCopy aria-hidden="true" />
           {{ t('globals.terms.copy') }}
         </ContextMenuItem>
         <ContextMenuItem
@@ -38,11 +38,11 @@
           :disabled="!capabilities.react"
           @select="emit('moreReactions')"
         >
-          <SmilePlus aria-hidden="true" />
+          <IconAddReaction aria-hidden="true" />
           {{ t('conversation.message.react') }}
         </ContextMenuItem>
         <ContextMenuItem v-if="capabilities.forward" :class="ITEM_CLASS" @select="emit('forward')">
-          <Forward aria-hidden="true" />
+          <IconForward aria-hidden="true" />
           {{ t('conversation.message.forward') }}
         </ContextMenuItem>
         <template v-if="canDeleteNote">
@@ -51,7 +51,7 @@
             :class="[ITEM_CLASS, 'text-destructive focus:text-destructive']"
             @select="emit('deleteNote')"
           >
-            <Trash2 aria-hidden="true" />
+            <IconDelete aria-hidden="true" />
             {{ t('conversation.deletePrivateNote') }}
           </ContextMenuItem>
         </template>
@@ -69,7 +69,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Forward, Reply, SmilePlus, Trash2 } from 'lucide-vue-next'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
 import { ContextMenuItem as ContextMenuItemPrimitive } from 'reka-ui'
 import {
   ContextMenu,

@@ -27,7 +27,7 @@
         :aria-label="t('globals.terms.remove')"
         @click="remove(index)"
       >
-        <X />
+        <IconClose />
       </Button>
     </div>
     <Button type="button" variant="outline" size="sm" @click="push({ ...newItem })">
@@ -39,7 +39,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { useFieldArray } from 'vee-validate'
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { Label } from '@shared-ui/components/ui/label'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'

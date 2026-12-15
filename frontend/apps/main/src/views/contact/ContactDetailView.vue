@@ -32,13 +32,13 @@
                 }}
               </Badge>
               <Badge v-if="!contact.enabled" variant="destructive" class="gap-1">
-                <ShieldOffIcon size="12" />
+                <IconRemoveModerator class="size-3" />
                 {{ t('globals.terms.blocked') }}
               </Badge>
               <DropdownMenu v-if="canOpenActionsMenu">
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon-xs">
-                    <MoreVerticalIcon />
+                    <IconMoreVert />
                     <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -48,8 +48,8 @@
                     class="cursor-pointer"
                     @click="showBlockConfirmation = true"
                   >
-                    <ShieldOffIcon v-if="contact.enabled" class="mr-2" size="15" />
-                    <ShieldCheckIcon v-else class="mr-2" size="15" />
+                    <IconRemoveModerator v-if="contact.enabled" class="size-[15px] mr-2" />
+                    <IconVerifiedUser v-else class="size-[15px] mr-2" />
                     {{ t(contact.enabled ? 'globals.messages.block' : 'globals.messages.unblock') }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -57,7 +57,7 @@
                     class="cursor-pointer"
                     @click="exportContact"
                   >
-                    <DownloadIcon class="mr-2" size="15" />
+                    <IconDownload class="size-[15px] mr-2" />
                     {{ t('globals.messages.exportData') }}
                   </DropdownMenuItem>
                   <template v-if="userStore.can('contacts:delete')">
@@ -66,7 +66,7 @@
                       class="text-destructive cursor-pointer"
                       @click="showDeleteConfirmation = true"
                     >
-                      <Trash2Icon class="mr-2" size="15" />
+                      <IconDelete class="size-[15px] mr-2" />
                       {{ t('contact.deleteContact') }}
                     </DropdownMenuItem>
                   </template>
@@ -78,7 +78,7 @@
               v-if="contact.external_user_id"
               class="flex items-center gap-1.5 text-xs text-muted-foreground"
             >
-              <IdCardIcon size="14" class="flex-shrink-0" />
+              <IconIdCard class="size-3.5 flex-shrink-0" />
               {{ contact.external_user_id }}
             </div>
 
@@ -91,12 +91,12 @@
                 v-if="identity.channel === 'whatsapp'"
                 class="size-3.5 flex-shrink-0"
               />
-              <IdCardIcon v-else size="14" class="flex-shrink-0" />
+              <IconIdCard v-else class="size-3.5 flex-shrink-0" />
               {{ identity.channel === 'whatsapp' ? formatPhoneNumber(identity.identifier) : identity.identifier }}
             </div>
 
             <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CalendarIcon size="14" class="flex-shrink-0" />
+              <IconCalendarToday class="size-3.5 flex-shrink-0" />
               {{ $t('globals.terms.createdOn') }}
               {{ contact.created_at ? format(new Date(contact.created_at), 'PPP') : 'N/A' }}
             </div>
@@ -183,15 +183,13 @@ import {
 } from '@shared-ui/components/ui/dropdown-menu'
 import { useUserStore } from '@/stores/user'
 import { useContactStore } from '@/stores/contact'
-import {
-  ShieldOffIcon,
-  ShieldCheckIcon,
-  IdCardIcon,
-  CalendarIcon,
-  DownloadIcon,
-  Trash2Icon,
-  MoreVerticalIcon
-} from 'lucide-vue-next'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconRemoveModerator from '~icons/material-symbols/remove-moderator-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
 import ContactDetail from '@/layouts/contact/ContactDetail.vue'
 import api from '@/api'
 import ContactForm from '@/features/contact/ContactForm.vue'

@@ -11,7 +11,7 @@
           :aria-label="t('globals.messages.back')"
           @click="goBackToList"
         >
-          <ChevronLeft />
+          <IconChevronLeft />
         </Button>
         <div class="flex min-w-0 items-center gap-3 py-1 pr-2">
           <AIThreadAvatar :url="thread?.avatar_url || ''" :name="thread?.name || ''" size="md" />
@@ -40,7 +40,7 @@
             class="py-16"
             :title="t('aiThread.unavailable')"
             :message="t('aiThread.unavailableHint')"
-            :icon="Bot"
+            :icon="IconSmartToy"
           />
 
           <template v-else>
@@ -53,14 +53,14 @@
                 :disabled="page.loadingOlder"
                 @click="loadOlder"
               >
-                <Loader2 v-if="page.loadingOlder" class="animate-spin" aria-hidden="true" />
+                <IconProgressActivity v-if="page.loadingOlder" class="animate-spin" aria-hidden="true" />
                 {{ page.loadingOlder ? t('globals.terms.loading') : t('aiThread.loadOlder') }}
               </Button>
             </div>
             <!-- The start of the thread says what it is for, as WhatsApp's notices do. -->
             <div v-else class="flex justify-center pb-3">
               <p class="chat-chip max-w-md rounded-[7.5px] px-3 py-1.5 text-center text-xs leading-5 text-muted-foreground">
-                <Info class="mr-1 inline size-3 align-[-1px]" aria-hidden="true" />{{ t('aiThread.intro') }}
+                <IconInfo class="mr-1 inline size-3 align-[-1px]" aria-hidden="true" />{{ t('aiThread.intro') }}
               </p>
             </div>
 
@@ -110,7 +110,10 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDocumentVisibility } from '@vueuse/core'
-import { Bot, ChevronLeft, Info, Loader2 } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import DaySeparator from '@shared-ui/components/DaySeparator'

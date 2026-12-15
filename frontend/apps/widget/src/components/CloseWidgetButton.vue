@@ -6,13 +6,13 @@
     size="sm"
     :aria-label="$t('globals.messages.closeChat')"
   >
-    <X />
+    <IconClose />
   </Button>
 </template>
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { useWidgetStore } from '@widget/store/widget.js'
 
 const widgetStore = useWidgetStore()

@@ -45,13 +45,13 @@
             :onClick="() => (whatsappMethod = 'meta')"
             :title="$t('admin.inbox.whatsapp.embeddedSignup.methodMeta')"
             :subTitle="$t('admin.inbox.whatsapp.embeddedSignup.methodMetaDescription')"
-            :icon="QrCode"
+            :icon="IconQrCode"
           />
           <MenuCard
             :onClick="() => (whatsappMethod = 'manual')"
             :title="$t('admin.inbox.whatsapp.embeddedSignup.methodManual')"
             :subTitle="$t('admin.inbox.whatsapp.embeddedSignup.methodManualDescription')"
-            :icon="KeyRound"
+            :icon="IconKey"
           />
         </FormGrid>
       </div>
@@ -75,7 +75,10 @@ import { ref, onMounted } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { useRouter } from 'vue-router'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb/index.js'
-import { Mail, MessageCircle, QrCode, KeyRound } from 'lucide-vue-next'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconKey from '~icons/material-symbols/key-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconQrCode from '~icons/material-symbols/qr-code-outline-rounded'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import MenuCard from '@main/components/layout/MenuCard.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
@@ -125,13 +128,13 @@ const channels = [
     title: t('globals.terms.email'),
     subTitle: t('admin.inbox.createEmailInbox'),
     onClick: selectEmailChannel,
-    icon: Mail
+    icon: IconMail
   },
   {
     title: t('globals.terms.liveChat'),
     subTitle: t('admin.inbox.createLiveChatInbox'),
     onClick: selectLiveChatChannel,
-    icon: MessageCircle
+    icon: IconChatBubble
   },
   {
     title: t('globals.terms.whatsapp'),

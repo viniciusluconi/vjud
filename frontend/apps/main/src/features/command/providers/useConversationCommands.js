@@ -1,25 +1,21 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  Contact,
-  Download,
-  Flag,
-  Link2,
-  MailOpen,
-  MessageSquare,
-  PenLine,
-  Sparkles,
-  StickyNote,
-  Tag,
-  TagIcon,
-  UserCheck,
-  UserPlus,
-  UserX,
-  Users,
-  UsersRound,
-  Zap
-} from 'lucide-vue-next'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconBolt from '~icons/material-symbols/bolt-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconDrafts from '~icons/material-symbols/drafts-outline-rounded'
+import IconEditNote from '~icons/material-symbols/edit-note-outline-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useUsersStore } from '@main/stores/users'
@@ -50,7 +46,7 @@ export function useConversationCommands() {
       label: t('actions.setPriority'),
       keywords: [t('globals.terms.priority')],
       section,
-      icon: Flag,
+      icon: IconFlag,
       permission: perms.CONVERSATIONS_UPDATE_PRIORITY,
       group: true,
       shortcut: ['Alt', 'P']
@@ -61,7 +57,7 @@ export function useConversationCommands() {
         id: `conv.priority.${priority.value}`,
         label: priority.label,
         parent: 'conv.priority',
-        icon: Flag,
+        icon: IconFlag,
         run: () => {
           conv.priority = priority.name
           conv.priority_id = priority.value
@@ -83,7 +79,7 @@ export function useConversationCommands() {
         label: t('conversation.assignSelfAction'),
         keywords: ['self', 'me'],
         section,
-        icon: UserCheck,
+        icon: IconHowToReg,
         permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
         run: () => assignAgent(userStore.userID)
       })
@@ -93,7 +89,7 @@ export function useConversationCommands() {
       label: t('actions.assignAgent'),
       keywords: [t('globals.terms.agent')],
       section,
-      icon: UserPlus,
+      icon: IconPersonAdd,
       permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
       group: true,
       shortcut: ['Alt', 'A'],
@@ -105,7 +101,7 @@ export function useConversationCommands() {
             id: `conv.assign-agent.${agent.value}`,
             label: agent.label,
             parent: 'conv.assign-agent',
-            icon: UserPlus,
+            icon: IconPersonAdd,
             run: () => assignAgent(agent.value)
           }))
     })
@@ -115,7 +111,7 @@ export function useConversationCommands() {
         label: t('command.unassignAgent'),
         keywords: [t('globals.terms.agent'), 'remove'],
         section,
-        icon: UserX,
+        icon: IconPersonRemove,
         permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
         run: () => conversationStore.removeAssignee('user')
       })
@@ -130,7 +126,7 @@ export function useConversationCommands() {
         label: t('actions.assignTeam'),
         keywords: [t('globals.terms.team')],
         section,
-        icon: Users,
+        icon: IconGroup,
         permission: perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE,
         group: true,
         placeholder: t('command.searchTeams'),
@@ -141,7 +137,7 @@ export function useConversationCommands() {
               id: `conv.assign-team.${team.value}`,
               label: team.label,
               parent: 'conv.assign-team',
-              icon: UsersRound,
+              icon: IconGroup,
               run: () =>
                 conversationStore.updateAssignee('team', { assignee_id: parseInt(team.value) })
             }))
@@ -151,7 +147,7 @@ export function useConversationCommands() {
         label: t('conversation.sidebar.suggestTags'),
         keywords: ['ai', t('globals.terms.tag')],
         section,
-        icon: Sparkles,
+        icon: IconAutoAwesome,
         permission: perms.CONVERSATIONS_UPDATE_TAGS,
         run: () =>
           emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.SUGGEST_TAGS)
@@ -163,7 +159,7 @@ export function useConversationCommands() {
         label: t('command.unassignTeam'),
         keywords: [t('globals.terms.team'), 'remove'],
         section,
-        icon: UserX,
+        icon: IconPersonRemove,
         permission: perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE,
         run: () => conversationStore.removeAssignee('team')
       })
@@ -179,7 +175,7 @@ export function useConversationCommands() {
         label: t('actions.addTags'),
         keywords: [t('globals.terms.tag')],
         section,
-        icon: Tag,
+        icon: IconSell,
         permission: perms.CONVERSATIONS_UPDATE_TAGS,
         group: true,
         placeholder: t('command.searchTags'),
@@ -190,7 +186,7 @@ export function useConversationCommands() {
               id: `conv.add-tag.${tag.value}`,
               label: tag.label,
               parent: 'conv.add-tag',
-              icon: TagIcon,
+              icon: IconSell,
               run: () =>
                 conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.ADD, [tag.value])
             }))
@@ -203,7 +199,7 @@ export function useConversationCommands() {
           label: t('actions.removeTags'),
           keywords: [t('globals.terms.tag')],
           section,
-          icon: Tag,
+          icon: IconSell,
           permission: perms.CONVERSATIONS_UPDATE_TAGS,
           group: true
         },
@@ -211,7 +207,7 @@ export function useConversationCommands() {
           id: `conv.remove-tag.${tag}`,
           label: tag,
           parent: 'conv.remove-tag',
-          icon: TagIcon,
+          icon: IconSell,
           run: () => conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.REMOVE, [tag])
         }))
       )
@@ -225,7 +221,7 @@ export function useConversationCommands() {
       label: t('command.switchToReply'),
       keywords: [t('globals.terms.reply')],
       section,
-      icon: MessageSquare,
+      icon: IconChatBubble,
       permission: perms.MESSAGES_WRITE,
       shortcut: ['Alt', 'R'],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, 'reply')
@@ -235,7 +231,7 @@ export function useConversationCommands() {
       label: t('command.switchToPrivateNote'),
       keywords: [t('globals.terms.privateNote'), t('globals.terms.note')],
       section,
-      icon: StickyNote,
+      icon: IconStickyNote2,
       permission: perms.MESSAGES_WRITE_PRIVATE,
       shortcut: ['Alt', 'N'],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, 'private_note')
@@ -245,7 +241,7 @@ export function useConversationCommands() {
       label: t('command.focusReplyBox'),
       keywords: [t('globals.terms.reply'), 'editor', 'compose'],
       section,
-      icon: PenLine,
+      icon: IconEditNote,
       permission: [perms.MESSAGES_WRITE, perms.MESSAGES_WRITE_PRIVATE],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_FOCUS)
     }
@@ -262,7 +258,7 @@ export function useConversationCommands() {
       label: t('actions.applyMacro'),
       keywords: [t('globals.terms.macro')],
       section,
-      icon: Zap,
+      icon: IconBolt,
       shortcut: ['Ctrl', 'M'],
       navigateTo: MACROS_COMMAND
     },
@@ -271,7 +267,7 @@ export function useConversationCommands() {
       label: t('globals.messages.markAsUnread'),
       keywords: ['unread'],
       section,
-      icon: MailOpen,
+      icon: IconDrafts,
       run: () => conversationStore.markAsUnread(conv.uuid)
     },
     {
@@ -279,7 +275,7 @@ export function useConversationCommands() {
       label: t('globals.messages.copyLink'),
       keywords: [t('globals.terms.copy'), t('globals.terms.link'), 'url'],
       section,
-      icon: Link2,
+      icon: IconLink,
       run: copyLink
     },
     {
@@ -287,7 +283,7 @@ export function useConversationCommands() {
       label: t('conversation.downloadTranscript'),
       keywords: ['export'],
       section,
-      icon: Download,
+      icon: IconDownload,
       group: true
     },
     {
@@ -295,7 +291,7 @@ export function useConversationCommands() {
       label: t('globals.terms.plainText'),
       keywords: ['txt', 'text'],
       parent: 'conv.transcript',
-      icon: Download,
+      icon: IconDownload,
       run: () =>
         emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.DOWNLOAD_TRANSCRIPT)
     },
@@ -303,7 +299,7 @@ export function useConversationCommands() {
       id: 'conv.transcript.pdf',
       label: t('globals.terms.pdf'),
       parent: 'conv.transcript',
-      icon: Download,
+      icon: IconDownload,
       run: () =>
         emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.DOWNLOAD_TRANSCRIPT_PDF)
     },
@@ -312,7 +308,7 @@ export function useConversationCommands() {
       label: t('conversation.summarize'),
       keywords: ['ai', t('globals.terms.summary')],
       section,
-      icon: Sparkles,
+      icon: IconAutoAwesome,
       permission: perms.MESSAGES_WRITE_PRIVATE,
       run: () => emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.SUMMARIZE)
     },
@@ -323,7 +319,7 @@ export function useConversationCommands() {
             label: t('command.openContact'),
             keywords: [t('globals.terms.contact')],
             section,
-            icon: Contact,
+            icon: IconContactPage,
             permission: perms.CONTACTS_READ,
             run: () => router.push({ name: 'contact-detail', params: { id: conv.contact_id } })
           }
