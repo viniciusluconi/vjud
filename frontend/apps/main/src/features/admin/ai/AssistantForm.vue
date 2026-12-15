@@ -25,7 +25,7 @@
       <div class="text-sm font-medium leading-none">{{ t('admin.ai.assistant.avatar') }}</div>
       <AvatarUpload
         :src="avatarPreview"
-        :initials="avatarInitials"
+        :name="form.values.name || ''"
         :label="t('globals.messages.upload')"
         @upload="onAvatarUpload"
         @remove="onAvatarRemove"
@@ -432,10 +432,6 @@ const selectedToolIds = ref([])
 const avatarFile = ref(null)
 const avatarPreview = ref('')
 const removeAvatar = ref(false)
-
-const avatarInitials = computed(
-  () => (form.values.name || '').trim().charAt(0).toUpperCase() || 'A'
-)
 
 const onAvatarUpload = (file) => {
   if (!file) return

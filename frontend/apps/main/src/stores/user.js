@@ -38,12 +38,6 @@ export const useUserStore = defineStore('user', () => {
     return `${first} ${last}`.trim()
   })
 
-  const getInitials = computed(() => {
-    const firstInitial = user.value.first_name?.charAt(0)?.toUpperCase() || ''
-    const lastInitial = user.value.last_name?.charAt(0)?.toUpperCase() || ''
-    return `${firstInitial}${lastInitial}`
-  })
-
   const can = (permission) => {
     return user.value.permissions.includes(permission)
   }
@@ -130,7 +124,6 @@ export const useUserStore = defineStore('user', () => {
     permissions,
     roles,
     getFullName,
-    getInitials,
     hasAdminTabPermissions,
     hasReportTabPermissions,
     setCurrentUser,

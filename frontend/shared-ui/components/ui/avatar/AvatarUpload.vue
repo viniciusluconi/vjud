@@ -6,7 +6,7 @@
   >
     <Avatar class="size-28">
       <AvatarImage :src="src || ''" />
-      <AvatarFallback>{{ initials }}</AvatarFallback>
+      <AvatarFallback :name="name" />
     </Avatar>
 
     <!-- Hover Overlay -->
@@ -85,7 +85,8 @@ import {
 
 const props = defineProps({
   src: String,
-  initials: String,
+  // The full name, which picks the placeholder's colour.
+  name: { type: String, default: '' },
   label: {
     type: String,
     default: 'Upload'

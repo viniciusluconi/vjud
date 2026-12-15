@@ -161,11 +161,10 @@ Pinned chats come first, up to three for each agent, with a 16px pin turned 45°
 
 A missing photo shows WhatsApp Web's placeholder, never initials: `AvatarFallback` with `name` (the full name) picks
 one of WhatsApp's eleven colours from it, the same for that name everywhere.
-The circle takes the colour's `--avatar-<colour>-surface` and its letter or icon `--avatar-<colour>-content`, inside a
+The circle takes the colour's `--avatar-<colour>-surface` and its icon `--avatar-<colour>-content`, inside a
 1px `--avatar-outline` ring. The light and dark values are WhatsApp's.
-The name's first letter is 41.6% of the avatar's width, so 20px on 48px, in medium weight.
-A name that does not start with a letter, such as a phone number, shows WhatsApp's person icon at 45.8% of the width.
-Pass `group` for a team: it shows the group icon instead.
+Contacts and users always show Material Symbols' filled `person`, never a letter, at 66.7% of the width (32px on 48px).
+Pass `group` for a team: it shows the filled `group` icon instead.
 
 ## Fields and interaction states
 

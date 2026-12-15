@@ -16,7 +16,7 @@
               @upload="onUpload"
               @remove="onRemove"
               :src="contact.avatar_url || ''"
-              :initials="getInitials"
+              :name="contactName"
               :label="t('globals.messages.upload')"
             />
 
@@ -262,11 +262,9 @@ async function fetchContact() {
   }
 }
 
-const getInitials = computed(() => {
-  if (!contact.value) return ''
-  const { first_name = '', last_name = '' } = contact.value
-  return `${first_name.charAt(0).toUpperCase()}${last_name.charAt(0).toUpperCase()}`
-})
+const contactName = computed(() =>
+  [contact.value?.first_name, contact.value?.last_name].filter(Boolean).join(' ')
+)
 
 async function confirmToggleBlock() {
   showBlockConfirmation.value = false
