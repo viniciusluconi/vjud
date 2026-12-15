@@ -104,8 +104,15 @@
                   role="img"
                   :aria-label="ownerLabel"
                 >
+                  <!-- The assistant looks the same as its pinned conversation with the AI. -->
+                  <AIThreadAvatar
+                    v-if="assignedAgent?.type === 'ai_assistant'"
+                    :url="assignedAgent.avatar_url || ''"
+                    :name="ownerLabel"
+                    size="xs"
+                  />
                   <Avatar
-                    v-if="assignedAgent || (!conversation.assigned_user_id && assignedTeam)"
+                    v-else-if="assignedAgent || (!conversation.assigned_user_id && assignedTeam)"
                     :shape="assignedAgent ? 'circle' : 'square'"
                     class="size-5"
                   >
@@ -238,6 +245,7 @@ import {
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
 import ConversationRowMenu from './ConversationRowMenu.vue'
+import AIThreadAvatar from '@main/features/aiThread/AIThreadAvatar.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'

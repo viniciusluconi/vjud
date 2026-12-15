@@ -11,7 +11,7 @@
     :class="sizeClass"
     aria-hidden="true"
   >
-    <IconSmartToy :class="size === 'lg' ? 'size-6' : 'size-5'" />
+    <IconSmartToy :class="ICON_SIZE[size]" />
   </span>
 </template>
 
@@ -23,9 +23,11 @@ import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/av
 const props = defineProps({
   url: { type: String, default: '' },
   name: { type: String, default: '' },
-  // lg: 48px, as list rows; md: 40px, as headers.
+  // lg: 48px, as list rows; md: 40px, as headers; xs: 20px, as a row's assignee.
   size: { type: String, default: 'lg' }
 })
 
-const sizeClass = computed(() => (props.size === 'lg' ? 'size-12' : 'size-10'))
+const AVATAR_SIZE = { lg: 'size-12', md: 'size-10', xs: 'size-5' }
+const ICON_SIZE = { lg: 'size-6', md: 'size-5', xs: 'size-3.5' }
+const sizeClass = computed(() => AVATAR_SIZE[props.size] || AVATAR_SIZE.lg)
 </script>
