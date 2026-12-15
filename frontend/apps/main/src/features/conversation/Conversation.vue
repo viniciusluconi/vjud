@@ -12,7 +12,8 @@
         >
           <ChevronLeft class="w-4 h-4" />
         </Button>
-        <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details. -->
+        <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details, which
+             close from their own header. -->
         <button
           type="button"
           class="flex min-w-0 items-center gap-3 rounded-md py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -39,19 +40,6 @@
         </button>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <!-- On phones the header itself opens the details, as in WhatsApp. -->
-        <Button
-          v-if="!isMobile"
-          type="button"
-          variant="ghost"
-          :class="MOBILE_ICON_BUTTON_CLASS"
-          :aria-label="t('copilot.details')"
-          :aria-expanded="detailsOpen"
-          @click="emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)"
-        >
-          <PanelRightClose v-if="detailsOpen" class="w-4 h-4" aria-hidden="true" />
-          <PanelRight v-else class="w-4 h-4" aria-hidden="true" />
-        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button
@@ -102,6 +90,7 @@
 
     <ForwardMessageDialog />
     <DocumentViewer />
+    <MediaViewer />
   </div>
 </template>
 
@@ -112,7 +101,7 @@ const MOBILE_ICON_BUTTON_CLASS =
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import { MoreHorizontal, ChevronLeft, PanelRight, PanelRightClose } from 'lucide-vue-next'
+import { MoreHorizontal, ChevronLeft } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@shared-ui/composables'
 import {
@@ -133,6 +122,7 @@ import WhatsAppComposer from './WhatsAppComposer.vue'
 import ForwardMessageDialog from './ForwardMessageDialog.vue'
 import FileDropMask from './FileDropMask.vue'
 import DocumentViewer from './document/DocumentViewer.vue'
+import MediaViewer from './media/MediaViewer.vue'
 import { useFileDrop } from './useFileDrop'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents.js'

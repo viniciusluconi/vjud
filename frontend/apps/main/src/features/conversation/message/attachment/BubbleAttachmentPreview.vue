@@ -22,22 +22,19 @@
       :attachment="attachment"
       @open="openDocument"
     />
-
-    <ImageLightbox v-model="pictureViewerOpen" :images="pictures" :start-index="pictureIndex" />
-    <VideoLightbox v-model="videoViewerOpen" :url="videoUrl" />
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import ImageLightbox from '@/components/ImageLightbox.vue'
+import { computed } from 'vue'
 import AudioAttachment from './AudioAttachment.vue'
 import DocumentAttachment from './DocumentAttachment.vue'
 import MediaGrid from './MediaGrid.vue'
-import VideoLightbox from './VideoLightbox.vue'
-import { groupAttachments, isPicture } from './attachmentKinds'
+import { groupAttachments } from './attachmentKinds'
 import { useConversationStore } from '@main/stores/conversation'
 import { useDocumentViewerStore } from '@main/stores/documentViewer'
+import { mediaEntry } from '@main/features/conversation/media/mediaGallery'
+import { useMediaGallery } from '@main/features/conversation/media/useMediaGallery'
 
 const props = defineProps({
   attachments: { type: Array, required: true },
@@ -56,15 +53,10 @@ const props = defineProps({
 const emit = defineEmits(['resize'])
 
 const groups = computed(() => groupAttachments(props.attachments))
-const pictures = computed(() => groups.value.media.filter(isPicture))
-
-const pictureViewerOpen = ref(false)
-const pictureIndex = ref(0)
-const videoViewerOpen = ref(false)
-const videoUrl = ref('')
 
 const conversationStore = useConversationStore()
 const documentViewer = useDocumentViewerStore()
+const gallery = useMediaGallery()
 
 const openDocument = (attachment) => {
   documentViewer.open({
@@ -77,16 +69,18 @@ const openDocument = (attachment) => {
   })
 }
 
+// A photo or video opens in the media viewer among the conversation's others; one the gallery
+// leaves out (a private note's, a sticker) pages through its own message's media.
 const openMedia = (attachment) => {
-  if (!isPicture(attachment)) {
-    videoUrl.value = attachment.url
-    videoViewerOpen.value = true
-    return
-  }
-  pictureIndex.value = Math.max(
-    pictures.value.findIndex((picture) => picture.uuid === attachment.uuid),
-    0
+  const own = groups.value.media.map((item) =>
+    mediaEntry({
+      attachment: item,
+      message: props.message,
+      senderName: props.senderName,
+      avatarUrl: props.avatarUrl,
+      avatarInitials: props.avatarInitials
+    })
   )
-  pictureViewerOpen.value = true
+  gallery.openAttachment(attachment, own)
 }
 </script>

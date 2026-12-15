@@ -1015,7 +1015,6 @@
   "globals.messages.reassigning": "Ändrar tilldelning",
   "globals.messages.regenerate": "Generera igen",
   "globals.messages.reject": "Avvisa",
-  "globals.messages.reorderSections": "Ändra ordning på avsnitt",
   "globals.messages.replying": "Svarar",
   "globals.messages.requireVerifiedEmail": "Kräv verifierad e-postadress",
   "globals.messages.required": "{name} krävs",

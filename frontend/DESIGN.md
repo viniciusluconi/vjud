@@ -79,6 +79,7 @@ Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `bor
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
 Notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
+A conversation's tags show in its row as WhatsApp Business shows labels: a filled `primary` tag, two stacked for more than one, with the names on hover.
 
 Use [FormGrid](shared-ui/components/FormGrid.vue) for responsive form fields.
 Pass `compact` for narrower fields. Use container queries when columns need stable widths.
@@ -182,12 +183,21 @@ A file that cannot be read shows "Prévia indisponível" with a download button.
 
 PDF.js draws PDFs, and docx-preview draws Word files inside a frame that runs no script and loads nothing from outside.
 
+Photos and videos open in WhatsApp's media viewer, over the whole window on `bg-background`.
+It shares the document viewer's 61px header: the sender, "hoje às 14:50", and go to the message, zoom, react, forward, download and close.
+On phones the header drops go to the message and zoom, so the name keeps its room.
+The photo sits between 44px round arrows on `bg-popover` with a soft shadow, and its caption is under it in 14px text with WhatsApp's formatting.
+Clicking the photo zooms in where it was clicked and the photo follows the pointer; clicking again zooms out.
+An 88px strip under a hairline holds every photo and video of the conversation, oldest first, as 60px tiles; the open one shrinks inside a 3px `primary` ring.
+The arrow keys page through the strip and Escape closes the viewer. Stickers, private notes and deleted messages are left out.
+
 ## Contact panel
 
 Follow WhatsApp Web's contact info for the panel beside a conversation. It has no tabs.
 
 Its 56px header matches the conversation header. It holds a 40px round close button and "Dados do contato" in 16px text.
-A list opened from the panel replaces the close button with a back arrow. On the right, a pencil reorders the sections.
+A list opened from the panel replaces the close button with a back arrow.
+On the right, a pencil opens "Editar contato" for agents who can change contacts: a centered dialog with the contact's fields.
 
 The contact sits in the middle: a 96px photo, the name in 20px medium text, and the number in 15px muted text.
 Under them are 48px round actions with a hairline border and a 12px label: Juno, and Contato when the agent can open contacts.
@@ -205,7 +215,7 @@ Items are newest first and grouped under "Este mês", "Mês passado", then the m
 Media is a grid of square tiles at least 88px wide, with 4px gaps.
 Documents use the bubble's document card. Links use a card with the site and address over the message's text.
 Each document and link shows the sender in `primary` above it, the date under it, and "Ir para a mensagem" on hover.
-Pictures open in the photo viewer, videos in the player, PDFs and Word files in the document viewer, and other files download.
+Pictures and videos open in the media viewer, PDFs and Word files in the document viewer, and other files download.
 On narrow screens the panel is a drawer, and it closes before a file opens.
 The lists include no private notes, voice messages, audio files or stickers, and no inline email images.
 

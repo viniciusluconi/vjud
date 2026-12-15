@@ -94,6 +94,12 @@ SELECT
         LIMIT 10
     ) t
     ) as unread_message_count,
+    COALESCE((
+        SELECT json_agg(t.name ORDER BY t.name)
+        FROM conversation_tags ct
+        JOIN tags t ON t.id = ct.tag_id
+        WHERE ct.conversation_id = conversations.id
+    ), '[]'::json) AS tags,
     conversation_statuses.name as status,
     conversation_priorities.name as priority,
     as_latest.first_response_deadline_at,
@@ -185,6 +191,12 @@ SELECT
         'type', assignee.type,
         'availability_status', assignee.availability_status
     ) END AS assignee,
+    COALESCE((
+        SELECT json_agg(t.name ORDER BY t.name)
+        FROM conversation_tags ct
+        JOIN tags t ON t.id = ct.tag_id
+        WHERE ct.conversation_id = conversations.id
+    ), '[]'::json) AS tags,
     conversation_statuses.name as status,
     conversation_priorities.name as priority,
     as_latest.first_response_deadline_at,

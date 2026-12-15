@@ -28,23 +28,30 @@
       <h2 class="min-w-0 flex-1 truncate text-base leading-6" :class="{ 'sr-only': view === 'media' }">
         {{ title }}
       </h2>
-      <Tooltip v-if="view === 'details'">
+      <!-- WhatsApp's pencil: edits the contact in a dialog in the middle of the page. -->
+      <Tooltip v-if="view === 'details' && canEditContact">
         <TooltipTrigger as-child>
           <Button
-            ref="sectionEditorButton"
             type="button"
             variant="ghost"
             :class="PANEL_HEADER_BUTTON_CLASS"
-            :aria-label="t('globals.messages.reorderSections')"
-            :aria-pressed="editingSections"
-            @click="toggleSectionEditor"
+            :aria-label="t('contact.editContact')"
+            aria-haspopup="dialog"
+            @click="editContactOpen = true"
           >
             <Pencil aria-hidden="true" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{{ t('globals.messages.reorderSections') }}</TooltipContent>
+        <TooltipContent>{{ t('contact.editContact') }}</TooltipContent>
       </Tooltip>
     </header>
+
+    <EditContactDialog
+      v-if="canEditContact"
+      v-model:open="editContactOpen"
+      :contact-id="conversationStore.current?.contact_id"
+      @saved="onContactSaved"
+    />
 
     <div
       v-if="view === 'details'"
@@ -54,44 +61,7 @@
       <div :class="PANEL_DIVIDER_CLASS" />
       <SharedMediaSummary @open="openMedia" />
 
-      <div v-if="editingSections" class="space-y-3 border-t border-border p-4">
-        <Draggable
-          v-model="editableSections"
-          item-key="id"
-          handle=".drag-handle"
-          :animation="reducedMotion === 'reduce' ? 0 : 200"
-          :force-fallback="true"
-          fallback-on-body
-          :fallback-tolerance="3"
-          ghost-class="drag-ghost"
-          tag="ol"
-          class="space-y-1"
-        >
-          <template #item="{ element: section, index }">
-            <li class="group/reorder flex items-center gap-2 rounded-xl border border-border bg-background p-2">
-              <span class="drag-handle cursor-move text-muted-foreground" aria-hidden="true">
-                <GripVertical class="size-4" />
-              </span>
-              <span class="min-w-0 flex-1 text-sm">{{ section.label }}</span>
-              <ReorderButtons
-                :index="index"
-                :length="editableSections.length"
-                @move="moveSection(index, $event)"
-              />
-            </li>
-          </template>
-        </Draggable>
-        <div class="flex justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" @click="closeSectionEditor">
-            {{ t('globals.messages.cancel') }}
-          </Button>
-          <Button type="button" size="sm" @click="saveSectionOrder">
-            {{ t('globals.messages.save') }}
-          </Button>
-        </div>
-      </div>
-
-      <template v-else>
+      <template v-if="conversationStore.current">
         <section v-for="section in visibleSections" :key="section.id" :aria-label="section.label">
           <div :class="PANEL_DIVIDER_CLASS" />
 
@@ -242,7 +212,6 @@ import {
   ArrowLeft,
   ChevronDown,
   Flag,
-  GripVertical,
   Loader2,
   Pencil,
   Plus,
@@ -275,9 +244,8 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@/constants/emitterEvents.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { useI18n } from 'vue-i18n'
-import { useStorage, usePreferredReducedMotion, watchDebounced } from '@vueuse/core'
-import Draggable from 'vuedraggable'
-import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
+import { useStorage, watchDebounced } from '@vueuse/core'
+import EditContactDialog from '@/features/contact/EditContactDialog.vue'
 import CustomAttributes from '@/features/conversation/sidebar/CustomAttributes.vue'
 import { useCustomAttributeStore } from '@/stores/customAttributes'
 import ContactNotes from '@/features/contact/ContactNotes.vue'
@@ -422,45 +390,34 @@ const visibleSections = computed(() =>
     .map((id) => sections.value.find((section) => section.id === id))
     .filter((section) => section.visible !== false && section.permitted !== false)
 )
-const reducedMotion = usePreferredReducedMotion()
-const editingSections = ref(false)
-const sectionEditorButton = ref(null)
-const draftOrder = ref([])
-const editableSections = computed({
-  get: () =>
-    draftOrder.value
-      .map((id) => sections.value.find((section) => section.id === id))
-      .filter((section) => section && section.permitted !== false),
-  set: (reordered) => {
-    const editableIds = new Set(editableSections.value.map((section) => section.id))
-    let index = 0
-    draftOrder.value = draftOrder.value.map((id) =>
-      editableIds.has(id) ? reordered[index++].id : id
-    )
+// WhatsApp's "Edit contact", for agents who may change contacts.
+const canEditContact = computed(
+  () => userStore.can('contacts:write') && !!conversationStore.current?.contact_id
+)
+const editContactOpen = ref(false)
+watch(
+  () => conversationStore.current?.uuid,
+  () => {
+    editContactOpen.value = false
   }
-})
-
-const toggleSectionEditor = () => {
-  if (!editingSections.value) draftOrder.value = [...normalizedOrder.value]
-  editingSections.value = !editingSections.value
-}
-
-const moveSection = (index, direction) => {
-  const reordered = [...editableSections.value]
-  const [section] = reordered.splice(index, 1)
-  reordered.splice(index + direction, 0, section)
-  editableSections.value = reordered
-}
-
-const closeSectionEditor = async () => {
-  editingSections.value = false
-  await nextTick()
-  sectionEditorButton.value?.$el?.focus()
-}
-
-const saveSectionOrder = () => {
-  sectionOrder.value = [...draftOrder.value]
-  closeSectionEditor()
+)
+// The header, the panel and the conversation's row show the new name and number at once.
+const onContactSaved = (contact) => {
+  const uuid = conversationStore.current?.uuid
+  if (!contact || !uuid) return
+  const fields = {}
+  for (const key of [
+    'first_name',
+    'last_name',
+    'email',
+    'phone_number',
+    'phone_number_country_code',
+    'country',
+    'avatar_url'
+  ]) {
+    if (key in contact) fields[key] = contact[key]
+  }
+  conversationStore.mergeConversationUpdate({ uuid, contact: fields })
 }
 
 const onTagsChange = (newTags) => {

@@ -25,9 +25,6 @@ vi.mock('@main/features/conversation/Conversation.vue', () => ({
 vi.mock('@main/features/conversation/sidebar/ConversationSideBar.vue', () => ({
   default: { setup: () => () => h('div') }
 }))
-vi.mock('@main/features/conversation/sidebar/SharedMediaViewers.vue', () => ({
-  default: { setup: () => () => null }
-}))
 
 import ConversationDetailView from './ConversationDetailView.vue'
 

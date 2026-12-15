@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import api from '@main/api'
 import { splitSharedFiles } from '@main/features/conversation/sidebar/sharedMedia'
 
@@ -46,22 +46,6 @@ export const useSharedMediaStore = defineStore('sharedMedia', () => {
     }
   }
 
-  // The photo and video viewers sit outside the panel: on narrow screens the panel is a drawer that
-  // closes before a file opens.
-  const pictureViewer = reactive({ open: false, images: [], index: 0 })
-  const videoViewer = reactive({ open: false, url: '' })
-
-  function showPictures (images, index = 0) {
-    pictureViewer.images = images
-    pictureViewer.index = index
-    pictureViewer.open = true
-  }
-
-  function showVideo (url) {
-    videoViewer.url = url
-    videoViewer.open = true
-  }
-
   return {
     conversationUUID,
     files,
@@ -71,10 +55,6 @@ export const useSharedMediaStore = defineStore('sharedMedia', () => {
     total,
     loading,
     failed,
-    load,
-    pictureViewer,
-    videoViewer,
-    showPictures,
-    showVideo
+    load
   }
 })

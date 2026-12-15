@@ -163,6 +163,7 @@ type ConversationListItem struct {
 	NextResponseDueAt     null.Time               `db:"next_response_deadline_at" json:"next_response_deadline_at"`
 	NextResponseMetAt     null.Time               `db:"next_response_met_at" json:"next_response_met_at"`
 	MentionedMessageUUID  null.String             `db:"mentioned_message_uuid" json:"mentioned_message_uuid"`
+	Tags                  json.RawMessage         `db:"tags" json:"tags"`
 }
 
 // ConversationListContact represents contact info in conversation list views

@@ -173,12 +173,6 @@
                 </div>
               </div>
 
-              <ImageLightbox
-                v-model="inlineLightboxOpen"
-                :images="inlineImages"
-                :start-index="inlineLightboxIndex"
-              />
-
               <!-- Quoted Text Toggle (incoming only) -->
               <div
                 v-if="!isOutgoing && hasQuotedContent"
@@ -387,7 +381,8 @@ import { Spinner } from '@shared-ui/components/ui/spinner'
 import { formatFullTimestamp } from '@shared-ui/utils/datetime.js'
 import { Letter } from 'vue-letter'
 import { allowedCssProperties } from 'lettersanitizer'
-import ImageLightbox from '@/components/ImageLightbox.vue'
+import { mediaEntry } from '@main/features/conversation/media/mediaGallery'
+import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import BubbleAttachmentPreview from '@main/features/conversation/message/attachment/BubbleAttachmentPreview.vue'
 import MessageEnvelope from './MessageEnvelope.vue'
 import CSATResponseDisplay from './CSATResponseDisplay.vue'
@@ -776,20 +771,21 @@ const toggleQuote = () => {
 // Enumerate from rendered DOM (not HTML source) to inherit vue-letter's
 // sanitization and dodge regex parsing of attributes containing '>'.
 const messageContentEl = ref(null)
-const inlineLightboxOpen = ref(false)
-const inlineLightboxIndex = ref(0)
-const inlineImages = ref([])
+const mediaViewer = useMediaViewerStore()
 
 // Re-walk on click instead of caching - cheaper than watching sanitizedContent
 // and always reflects what the user actually sees.
-const refreshInlineImages = () => {
+const inlineImages = () => {
   const root = messageContentEl.value
-  if (!root) {
-    inlineImages.value = []
-    return
-  }
-  inlineImages.value = Array.from(root.querySelectorAll('img'))
-    .map((el) => ({ url: el.getAttribute('src'), name: el.getAttribute('alt') || '' }))
+  if (!root) return []
+  return Array.from(root.querySelectorAll('img'))
+    .map((el, position) => ({
+      uuid: `${props.message.uuid}-inline-${position}`,
+      url: el.getAttribute('src'),
+      name: el.getAttribute('alt') || '',
+      // Any type the browser draws, so the viewer's strip shows it as a picture.
+      content_type: 'image/png'
+    }))
     .filter((img) => img.url)
 }
 
@@ -804,11 +800,20 @@ const onMessageContentClick = (event) => {
     event.preventDefault()
   }
 
-  refreshInlineImages()
+  // The email's own pictures, in the media viewer with its sender in the header.
+  const images = inlineImages()
   const src = img.getAttribute('src')
-  const idx = inlineImages.value.findIndex((entry) => entry.url === src)
-  inlineLightboxIndex.value = idx >= 0 ? idx : 0
-  inlineLightboxOpen.value = true
+  const idx = images.findIndex((entry) => entry.url === src)
+  const entries = images.map((attachment) =>
+    mediaEntry({
+      attachment,
+      message: props.message,
+      senderName: viewerSenderName.value,
+      avatarUrl: senderAvatarUrl.value,
+      avatarInitials: senderInitials.value
+    })
+  )
+  mediaViewer.open(entries, Math.max(idx, 0), convStore.current?.uuid || '')
 }
 
 const showEnvelope = computed(() => {

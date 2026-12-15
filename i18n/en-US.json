@@ -1122,7 +1122,6 @@
   "globals.messages.removeAttachment": "Remove attachment",
   "globals.messages.removeAvatar": "Remove avatar",
   "globals.messages.removeFile": "Remove file",
-  "globals.messages.reorderSections": "Reorder sections",
   "globals.messages.replying": "Replying",
   "globals.messages.requireVerifiedEmail": "Require verified email",
   "globals.messages.required": "{name} Required",
@@ -2096,5 +2095,8 @@
   "conversation.document.previousPage": "Previous page",
   "conversation.document.nextPage": "Next page",
   "conversation.document.zoomIn": "Zoom in",
-  "conversation.document.zoomOut": "Zoom out"
+  "conversation.document.zoomOut": "Zoom out",
+  "conversation.mediaViewer.previous": "Previous",
+  "conversation.mediaViewer.next": "Next",
+  "conversation.mediaViewer.allMedia": "All media"
 }

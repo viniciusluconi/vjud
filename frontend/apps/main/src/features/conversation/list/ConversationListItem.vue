@@ -76,6 +76,32 @@
                 />{{ trimmedLastMessage }}
               </template>
             </p>
+            <!-- WhatsApp Business's labels: a tag on the row, stacked when there are more; the
+                 names show on hover and are read out. -->
+            <Tooltip v-if="tagNames.length">
+              <TooltipTrigger as-child>
+                <span
+                  class="flex h-5 shrink-0 items-center text-primary"
+                  role="img"
+                  :aria-label="tagsLabel"
+                  data-testid="conversation-tags"
+                >
+                  <Tag
+                    v-if="tagNames.length > 1"
+                    class="size-4 fill-current opacity-50"
+                    :stroke-width="1.5"
+                    aria-hidden="true"
+                  />
+                  <Tag
+                    class="size-4 fill-current stroke-background"
+                    :class="{ '-ml-2.5': tagNames.length > 1 }"
+                    :stroke-width="1.5"
+                    aria-hidden="true"
+                  />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent class="max-w-64">{{ tagNames.join(', ') }}</TooltipContent>
+            </Tooltip>
             <Tooltip v-if="conversation.assigned_user_id || conversation.assigned_team_id">
               <TooltipTrigger as-child>
                 <span
@@ -164,7 +190,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import { ChevronDown, Mail, MessageSquareDot, Reply, SquareCheck, UserRoundCheck, Users } from 'lucide-vue-next'
+import { ChevronDown, Mail, MessageSquareDot, Reply, SquareCheck, Tag, UserRoundCheck, Users } from 'lucide-vue-next'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
@@ -327,6 +353,13 @@ const showSubject = computed(
 )
 
 const isUnread = computed(() => props.conversation.unread_message_count > 0)
+
+const tagNames = computed(() =>
+  Array.isArray(props.conversation.tags) ? props.conversation.tags.filter(Boolean) : []
+)
+const tagsLabel = computed(
+  () => `${t('globals.terms.tag', tagNames.value.length)}: ${tagNames.value.join(', ')}`
+)
 
 const isCurrent = computed(() => props.conversation.uuid === props.currentConversation?.uuid)
 

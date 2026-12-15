@@ -1018,7 +1018,6 @@
   "globals.messages.reassigning": "Réassigner",
   "globals.messages.regenerate": "Régénérer",
   "globals.messages.reject": "Rejeter",
-  "globals.messages.reorderSections": "Réorganiser les rubriques",
   "globals.messages.replying": "En train de répondre",
   "globals.messages.requireVerifiedEmail": "Exiger une adresse e-mail vérifiée",
   "globals.messages.required": "{name} requis",
