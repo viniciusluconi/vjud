@@ -79,6 +79,7 @@ Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `bor
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
 Notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
+The list, conversation, contact panel and search headers use 40px round buttons with 24px icons, the same as the rail.
 A conversation's tags show in its row as WhatsApp Business shows labels: a filled `primary` tag, two stacked for more than one, with the names on hover.
 
 Use [FormGrid](shared-ui/components/FormGrid.vue) for responsive form fields.

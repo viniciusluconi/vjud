@@ -96,7 +96,7 @@
 
 <script setup>
 const MOBILE_ICON_BUTTON_CLASS =
-  'size-11 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-5'
+  'size-11 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-6'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'

@@ -8,4 +8,4 @@ export const PANEL_HEADING_CLASS = 'px-6 pb-1.5 pt-3 text-sm text-muted-foregrou
 export const PANEL_DIVIDER_CLASS = 'mx-4 h-px bg-border'
 // The same round buttons as the conversation header.
 export const PANEL_HEADER_BUTTON_CLASS =
-  'size-11 shrink-0 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-5'
+  'size-11 shrink-0 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-6'

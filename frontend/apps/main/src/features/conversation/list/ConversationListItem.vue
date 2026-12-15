@@ -153,7 +153,7 @@
                     class="flex size-6 shrink-0 items-center justify-end text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :aria-label="t('globals.messages.moreActions')"
                   >
-                    <ChevronDown class="-mr-[5px] size-5" :stroke-width="1.75" aria-hidden="true" />
+                    <ChevronDown class="size-5" :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" class="min-w-56">
