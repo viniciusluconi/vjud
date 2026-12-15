@@ -336,7 +336,7 @@ func (m *Manager) VisionEnabled() bool {
 
 // UpdateProviderConfig updates a provider type's config; a masked api_key keeps the stored key, a blank one clears it.
 func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderConfig) error {
-	if providerType != models.ProviderTypeCompletion && providerType != models.ProviderTypeEmbedding {
+	if !validProviderType(providerType) {
 		m.lo.Warn("invalid provider type", "providerType", providerType)
 		return envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
@@ -373,6 +373,9 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
 		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
 	}
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeTranscription {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.transcription.claudeNoAudio"), nil)
+	}
 	cfg.APIKey = apiKey
 	b, err := json.Marshal(cfg)
 	if err != nil {
@@ -395,7 +398,7 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 
 // TestProviderConfig makes one live provider request with the given config; a masked api_key uses the stored key, matching what an update of the same form would store.
 func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConfig) error {
-	if providerType != models.ProviderTypeCompletion && providerType != models.ProviderTypeEmbedding {
+	if !validProviderType(providerType) {
 		return envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 
@@ -403,6 +406,9 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 	cfg.Provider = providerName(in)
 	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
 		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
+	}
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeTranscription {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.transcription.claudeNoAudio"), nil)
 	}
 	if strings.Contains(cfg.APIKey, stringutil.PasswordDummy) {
 		stored, err := m.getProviderConfig(providerType)
@@ -414,6 +420,13 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 		}
 		cfg.APIKey = stored.APIKey
 	}
+	if providerType == models.ProviderTypeTranscription {
+		if err := m.testTranscription(context.Background(), cfg); err != nil {
+			return m.testProviderError(err)
+		}
+		return nil
+	}
+
 	client := m.newProviderClient(cfg)
 
 	if providerType == models.ProviderTypeCompletion {
@@ -432,6 +445,10 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 			"configured", strconv.Itoa(cfg.Dimensions), "returned", strconv.Itoa(len(vec))), nil)
 	}
 	return nil
+}
+
+func validProviderType(t string) bool {
+	return t == models.ProviderTypeCompletion || t == models.ProviderTypeEmbedding || t == models.ProviderTypeTranscription
 }
 
 // switchesCredentialKind reports a change between a subscription token and an API key.

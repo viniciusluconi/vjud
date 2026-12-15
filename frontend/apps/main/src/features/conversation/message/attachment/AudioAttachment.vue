@@ -89,6 +89,54 @@
       {{ timeLabel }}
     </span>
 
+    <!-- As in WhatsApp, the recording's words read under it, and the bubble's time follows them. -->
+    <div
+      v-if="transcriptState"
+      class="col-span-3 row-start-3 pt-1 text-sm leading-5"
+      role="group"
+      :aria-label="t('conversation.audio.transcript')"
+    >
+      <p v-if="transcriptState === 'pending'" class="flex items-center gap-1.5 text-muted-foreground">
+        <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+        {{ t('conversation.audio.transcribing') }}
+      </p>
+      <template v-else-if="transcriptState === 'done'">
+        <p
+          ref="transcriptEl"
+          class="whitespace-pre-wrap break-words text-foreground"
+          :class="{ 'line-clamp-4': !expanded }"
+        >{{ transcript }}</p>
+        <button
+          v-if="clamped && !expanded"
+          type="button"
+          class="text-link hover:underline"
+          @click="expanded = true"
+        >
+          {{ t('conversation.audio.readMore') }}
+        </button>
+      </template>
+      <p v-else-if="transcriptState === 'empty'" class="italic text-muted-foreground">
+        {{ t('conversation.audio.transcriptEmpty') }}
+      </p>
+      <p v-else-if="transcriptState === 'unsupported'" class="text-muted-foreground">
+        {{ t('conversation.audio.transcriptUnsupported') }}
+      </p>
+      <p v-else-if="transcriptState === 'failed'" class="text-muted-foreground">
+        {{ t('conversation.audio.transcriptFailed') }}
+        <button type="button" class="text-link hover:underline" @click="transcribe">
+          {{ t('conversation.audio.transcriptRetry') }}
+        </button>
+      </p>
+      <button
+        v-else-if="transcriptState === 'available'"
+        type="button"
+        class="text-link hover:underline"
+        @click="transcribe"
+      >
+        {{ t('conversation.audio.transcribe') }}
+      </button>
+    </div>
+
     <audio
       ref="audioEl"
       :src="attachment.url"
@@ -106,18 +154,27 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Headphones, Loader2, Mic, Pause, Play } from 'lucide-vue-next'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
+import { handleHTTPError } from '@shared-ui/utils/http.js'
+import api from '@main/api'
+import { useEmitter } from '@main/composables/useEmitter'
+import { useTranscription } from '@main/composables/useTranscription'
+import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
+import { useConversationStore } from '@main/stores/conversation'
 import { formatDuration, isVoiceMessage } from './attachmentKinds'
+import { transcriptState as stateOf, transcriptText } from './transcript'
 import { BAR_COUNT, loadWaveform } from './waveform'
 
 const props = defineProps({
   attachment: { type: Object, required: true },
   outgoing: { type: Boolean, default: false },
   avatarUrl: { type: String, default: '' },
-  avatarInitials: { type: String, default: '' }
+  avatarInitials: { type: String, default: '' },
+  // The message the recording came in; its meta holds the transcript.
+  message: { type: Object, default: null }
 })
 
 const { t } = useI18n()
@@ -257,6 +314,64 @@ const onKeydown = (event) => {
   if (!action) return
   event.preventDefault()
   action()
+}
+
+// Transcript: the server writes it to the message's meta and pushes it over the socket.
+const conversationStore = useConversationStore()
+const emitter = useEmitter()
+const { enabled: transcriptionEnabled } = useTranscription()
+const transcriptEl = ref(null)
+const requesting = ref(false)
+const expanded = ref(false)
+const clamped = ref(false)
+
+const meta = computed(() => props.message?.meta || {})
+const transcript = computed(() => transcriptText(props.message))
+const conversationUUID = computed(
+  () => props.message?.conversation_uuid || conversationStore.current?.uuid || ''
+)
+const transcriptState = computed(() =>
+  stateOf({
+    message: props.message,
+    requesting: requesting.value,
+    enabled: transcriptionEnabled.value,
+    conversationUUID: conversationUUID.value
+  })
+)
+
+// "Ler mais" shows only when the clamp actually hides lines.
+const measureTranscript = () => {
+  const el = transcriptEl.value
+  clamped.value = !!el && el.scrollHeight > el.clientHeight + 1
+}
+watch(
+  () => [transcriptState.value, transcript.value],
+  () => nextTick(measureTranscript),
+  { immediate: true }
+)
+
+const transcribe = async () => {
+  if (requesting.value || !props.message?.uuid) return
+  requesting.value = true
+  try {
+    const resp = await api.transcribeMessage(conversationUUID.value, props.message.uuid)
+    const patch = resp.data?.data
+    // The socket brings the same meta; this covers a socket that is behind.
+    if (patch) {
+      conversationStore.mergeMessageUpdate({
+        conversation_uuid: conversationUUID.value,
+        uuid: props.message.uuid,
+        meta: { ...meta.value, ...patch }
+      })
+    }
+  } catch (error) {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      variant: 'destructive',
+      description: handleHTTPError(error).message
+    })
+  } finally {
+    requesting.value = false
+  }
 }
 
 // The waveform is read only once the player is near the screen.

@@ -18,8 +18,9 @@ const (
 	// RoleApproval is a synthetic copilot turn carrying a pending tool approval; it is never persisted.
 	RoleApproval = "approval"
 
-	ProviderTypeCompletion = "completion"
-	ProviderTypeEmbedding  = "embedding"
+	ProviderTypeCompletion    = "completion"
+	ProviderTypeEmbedding     = "embedding"
+	ProviderTypeTranscription = "transcription"
 
 	KnowledgeTypeSnippet = "snippet"
 
@@ -40,7 +41,7 @@ const (
 	AgentRunApprovalRequired = "approval_required"
 )
 
-// Provider is a row in ai_providers (one per type: completion / embedding).
+// Provider is a row in ai_providers (one per type: completion / embedding / transcription).
 type Provider struct {
 	ID        int            `db:"id" json:"id"`
 	CreatedAt time.Time      `db:"created_at" json:"created_at"`
@@ -71,6 +72,8 @@ type ProviderConfig struct {
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// Vision marks the completion model as accepting image input; when false the harness drops image parts.
 	Vision bool `json:"vision"`
+	// Language is the ISO-639-1 code a transcription provider is told the audio is in (e.g. "pt").
+	Language string `json:"language,omitempty"`
 }
 
 // Prompt backs the agent-facing rephrase/summarize actions in the reply box.

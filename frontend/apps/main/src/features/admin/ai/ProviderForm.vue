@@ -31,11 +31,7 @@
             <FormItem>
               <FormLabel>{{ t('globals.terms.model') }}</FormLabel>
               <FormControl>
-                <Input
-                  type="text"
-                  :placeholder="showEmbeddingFields ? 'text-embedding-3-small' : 'gpt-5.4-mini'"
-                  v-bind="componentField"
-                />
+                <Input type="text" :placeholder="modelPlaceholder" v-bind="componentField" />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -46,7 +42,11 @@
               <FormControl>
                 <Input
                   type="text"
-                  placeholder="https://api.openai.com/v1"
+                  :placeholder="
+                    showTranscriptionFields
+                      ? 'https://api.groq.com/openai/v1'
+                      : 'https://api.openai.com/v1'
+                  "
                   v-bind="componentField"
                 />
               </FormControl>
@@ -84,6 +84,16 @@
               <FormDescription>{{
                 isClaude ? t('admin.ai.provider.claudeEffortHint') : t('admin.ai.reasoningEffortHint')
               }}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-if="showTranscriptionFields" v-slot="{ componentField }" name="language">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.language') }}</FormLabel>
+              <FormControl>
+                <Input type="text" maxlength="5" placeholder="pt" v-bind="componentField" />
+              </FormControl>
+              <FormDescription>{{ t('admin.ai.languageHint') }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>
@@ -140,6 +150,17 @@
             </FormItem> </FormField
         ></template>
 
+        <FormField v-if="showTranscriptionFields" v-slot="{ componentField }" name="instructions">
+          <FormItem class="col-span-full">
+            <FormLabel>{{ t('admin.ai.vocabulary') }}</FormLabel>
+            <FormControl>
+              <Textarea rows="2" v-bind="componentField" />
+            </FormControl>
+            <FormDescription>{{ t('admin.ai.vocabularyHint') }}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        </FormField>
+
         <div class="flex gap-2">
           <Button type="submit" :isLoading="formLoading">{{ t('globals.messages.save') }}</Button>
           <Button type="button" variant="secondary" :isLoading="testLoading" @click="onTest">
@@ -194,7 +215,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   description: { type: String, default: '' },
   showCompletionFields: { type: Boolean, default: false },
-  showEmbeddingFields: { type: Boolean, default: false }
+  showEmbeddingFields: { type: Boolean, default: false },
+  showTranscriptionFields: { type: Boolean, default: false }
 })
 
 const { t } = useI18n()
@@ -294,7 +316,42 @@ const embeddingPresets = [
   }
 ]
 
-const presets = computed(() => (props.showEmbeddingFields ? embeddingPresets : completionPresets))
+// Speech to text through an OpenAI-compatible /audio/transcriptions endpoint.
+const transcriptionPresets = [
+  {
+    value: 'groq-turbo',
+    label: 'Groq whisper-large-v3-turbo',
+    base_url: 'https://api.groq.com/openai/v1',
+    model: 'whisper-large-v3-turbo'
+  },
+  {
+    value: 'groq',
+    label: 'Groq whisper-large-v3',
+    base_url: 'https://api.groq.com/openai/v1',
+    model: 'whisper-large-v3'
+  },
+  {
+    value: 'openai-mini',
+    label: 'OpenAI gpt-4o-mini-transcribe',
+    base_url: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini-transcribe'
+  },
+  {
+    value: 'openai',
+    label: 'OpenAI gpt-4o-transcribe',
+    base_url: 'https://api.openai.com/v1',
+    model: 'gpt-4o-transcribe'
+  }
+]
+
+const presets = computed(() => {
+  if (props.showTranscriptionFields) return transcriptionPresets
+  return props.showEmbeddingFields ? embeddingPresets : completionPresets
+})
+const modelPlaceholder = computed(() => {
+  if (props.showTranscriptionFields) return 'whisper-large-v3-turbo'
+  return props.showEmbeddingFields ? 'text-embedding-3-small' : 'gpt-5.4-mini'
+})
 
 const applyPreset = (value) => {
   const preset = presets.value.find((p) => p.value === value)
@@ -346,6 +403,7 @@ const form = useForm({
       dimensions: numberField().refine((v) => isBlank(v) || isPositiveInt(v), {
         message: t('admin.ai.positiveNumber')
       }),
+      language: z.string().optional(),
       vision: z.boolean().optional()
     })
   ),
@@ -358,6 +416,7 @@ const form = useForm({
     temperature: fieldDefaults.temperature,
     max_tokens: fieldDefaults.maxTokens,
     dimensions: fieldDefaults.dimensions,
+    language: '',
     vision: false
   }
 })
@@ -384,6 +443,7 @@ onMounted(async () => {
         temperature: data.temperature != null ? String(data.temperature) : seed.temperature,
         max_tokens: data.max_tokens ? String(data.max_tokens) : seed.maxTokens,
         dimensions: data.dimensions ? String(data.dimensions) : seed.dimensions,
+        language: data.language || '',
         vision: !!data.vision
       },
       false
@@ -415,6 +475,10 @@ const buildPayload = (values) => {
   if (props.showEmbeddingFields) {
     if (values.dimensions !== '' && values.dimensions != null)
       payload.dimensions = Number(values.dimensions)
+  }
+  if (props.showTranscriptionFields) {
+    payload.language = (values.language || '').trim().toLowerCase()
+    payload.instructions = (values.instructions || '').trim()
   }
   return payload
 }

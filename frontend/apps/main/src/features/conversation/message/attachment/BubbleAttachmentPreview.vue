@@ -15,6 +15,7 @@
       :outgoing="outgoing"
       :avatar-url="avatarUrl"
       :avatar-initials="avatarInitials"
+      :message="message"
     />
     <DocumentAttachment
       v-for="attachment in groups.documents"

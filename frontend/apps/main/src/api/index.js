@@ -347,6 +347,10 @@ const deleteMessage = (cuuid, uuid) =>
 // An empty emoji takes the reaction back.
 const reactToMessage = (cuuid, uuid, emoji) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/reaction`, { emoji })
+// Turns a voice message's recording into text, stored on the message.
+const transcribeMessage = (cuuid, uuid) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/transcribe`)
+const getTranscriptionStatus = () => http.get('/api/v1/ai/transcription/status')
 const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
     conversation_uuids: conversationUUIDs
@@ -783,6 +787,8 @@ export default {
   retryMessage,
   reactToMessage,
   forwardMessage,
+  transcribeMessage,
+  getTranscriptionStatus,
   getForwardTargets,
   deleteMessage,
   createUser,
