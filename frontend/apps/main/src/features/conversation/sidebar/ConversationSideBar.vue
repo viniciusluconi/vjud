@@ -42,7 +42,9 @@
             aria-haspopup="dialog"
             @click="editContactOpen = true"
           >
-            <Pencil aria-hidden="true" />
+            <!-- Lucide's pencil fills the 24px box corner to corner while the X uses its middle:
+                 drawn at 16px it covers the same ~15px as the close X; stroke 3 of 24 = the X's 2px. -->
+            <Pencil class="!size-4" :stroke-width="3" aria-hidden="true" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('contact.editContact') }}</TooltipContent>
