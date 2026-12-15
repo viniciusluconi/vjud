@@ -99,6 +99,7 @@
           v-model:showBcc="showBcc"
           v-model:mentions="mentions"
           @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
+          :sendVoice="sendVoiceNote"
           @send="processSend"
           @fileUpload="handleFileUpload"
           @fileDelete="handleFileDelete"
@@ -177,6 +178,7 @@
         v-model:mentions="mentions"
         @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
         @minimize="toggleMinimize"
+        :sendVoice="sendVoiceNote"
         @send="processSend"
         @fileUpload="handleFileUpload"
         @fileDelete="handleFileDelete"
@@ -262,6 +264,7 @@ const localFiles = shallowReactive(new Map())
 // Setup file upload composable
 const {
   uploadingFiles,
+  upload: uploadMedia,
   handleFileUpload: _handleFileUpload,
   handleFileDelete,
   uploadFiles: _uploadFiles,
@@ -768,6 +771,26 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
     }
   }
   isSending.value = false
+}
+
+// A recorded voice message: uploaded, then sent alone through the same checks as any reply.
+// Held back by a check (a closed window, missing tags), it waits on the send screen as a staged file.
+const sendVoiceNote = async (file) => {
+  const convUUID = conversationStore.current?.uuid
+  const record = await uploadMedia(file)
+  if (!record) return false
+  // The agent moved to another conversation while it uploaded: it was recorded for the first one.
+  if (conversationStore.current?.uuid !== convUUID) return true
+  localFiles.set(record.uuid, file)
+  // Sending from the start keeps the send screen from opening over the staged file.
+  isSending.value = true
+  setMediaFiles([...mediaFiles.value, record])
+  try {
+    await processSend()
+  } finally {
+    isSending.value = false
+  }
+  return true
 }
 
 /**

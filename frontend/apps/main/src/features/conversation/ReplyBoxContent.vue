@@ -63,6 +63,9 @@
       :handleSend="handleSend"
       :isGenerating="isGenerating"
       :showGenerateReply="messageType !== 'private_note'"
+      :canRecordVoice="voiceSupported"
+      :isEmpty="composerEmpty"
+      :sendVoice="sendVoice"
       @emojiSelect="handleEmojiSelect"
       @generateReply="$emit('generateReply')"
       @toggleMessageType="toggleMessageType"
@@ -329,6 +332,7 @@ import ReplyBoxMenuBar from '@/features/conversation/ReplyBoxMenuBar.vue'
 import ComposerReplyPreview from '@/features/conversation/ComposerReplyPreview.vue'
 import MediaSendPreview from '@/features/conversation/MediaSendPreview.vue'
 import { WHATSAPP_MEDIA_ACCEPT } from '@/features/conversation/whatsappMedia'
+import { canRecordVoice } from '@/features/conversation/voice/useVoiceRecorder'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useI18n } from 'vue-i18n'
 import { validateEmail } from '@shared-ui/utils/string'
@@ -499,6 +503,11 @@ const props = defineProps({
   canSendPrivateNote: {
     type: Boolean,
     required: true
+  },
+  // Uploads and sends a recorded voice message; resolves to false when it could not.
+  sendVoice: {
+    type: Function,
+    default: undefined
   }
 })
 
@@ -622,6 +631,18 @@ const editorListeners = {
 const toggleFullscreen = () => {
   emit('toggleFullscreen')
 }
+
+// The browser's microphone does not come and go while the page is open.
+const voiceSupported = canRecordVoice()
+// Nothing typed, attached or queued: WhatsApp then offers the microphone in place of send.
+const composerEmpty = computed(
+  () =>
+    !textContent.value.trim() &&
+    !hasInlineImage(htmlContent.value) &&
+    props.uploadedFiles.length === 0 &&
+    props.uploadingFiles.length === 0 &&
+    !(conversationStore.getMacro('reply')?.actions?.length > 0)
+)
 
 const enableSend = computed(() => {
   const html = htmlContent.value

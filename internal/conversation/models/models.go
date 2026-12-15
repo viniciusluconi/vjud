@@ -164,6 +164,8 @@ type ConversationListItem struct {
 	NextResponseMetAt     null.Time               `db:"next_response_met_at" json:"next_response_met_at"`
 	MentionedMessageUUID  null.String             `db:"mentioned_message_uuid" json:"mentioned_message_uuid"`
 	Tags                  json.RawMessage         `db:"tags" json:"tags"`
+	// Pinned is the viewing agent's own pin, so broadcasts leave it out.
+	Pinned bool `db:"pinned" json:"pinned"`
 }
 
 // ConversationListContact represents contact info in conversation list views

@@ -215,6 +215,21 @@ func TestSendMedia(t *testing.T) {
 	}
 }
 
+func TestSendVoiceMedia(t *testing.T) {
+	var body map[string]any
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		decode(t, r, &body)
+		writeJSON(w, 200, sendResponse("wamid.5"))
+	})
+	if _, err := c.SendMedia(context.Background(), testAccount(), "919876543210", "voice", "MEDIA1", "ignored", "voice.ogg", ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	audio, _ := body["audio"].(map[string]any)
+	if body["type"] != "audio" || audio["id"] != "MEDIA1" || audio["voice"] != true || audio["caption"] != nil {
+		t.Fatalf("unexpected voice payload: %v", body)
+	}
+}
+
 func TestSendMediaAsReply(t *testing.T) {
 	var body map[string]any
 	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {

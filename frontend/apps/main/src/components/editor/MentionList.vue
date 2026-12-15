@@ -13,7 +13,7 @@
       <span v-if="item.type === 'team'" class="text-lg">{{ item.emoji || '👥' }}</span>
       <Avatar v-else class="w-6 h-6">
         <AvatarImage :src="item.avatar_url" :alt="item.label" />
-        <AvatarFallback class="text-xs">{{ getInitials(item.label) }}</AvatarFallback>
+        <AvatarFallback :name="item.label" />
       </Avatar>
       <span class="flex-1 truncate">{{ item.label }}</span>
       <span class="text-xs text-muted-foreground">{{ getTypeLabel(item.type) }}</span>
@@ -47,15 +47,6 @@ const props = defineProps({
 })
 
 const selectedIndex = ref(0)
-
-const getInitials = (name) => {
-  if (!name) return '?'
-  const parts = name.split(' ')
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase()
-  }
-  return name.substring(0, 2).toUpperCase()
-}
 
 const getTypeLabel = (type) => {
   if (type === 'agent') return t('globals.terms.agent')

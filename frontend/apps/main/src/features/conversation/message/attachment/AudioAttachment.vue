@@ -23,7 +23,7 @@
       <span v-else-if="voice" class="relative">
         <Avatar class="size-11 rounded-full">
           <AvatarImage :src="avatarUrl || ''" class="object-cover" />
-          <AvatarFallback class="text-sm">{{ avatarInitials }}</AvatarFallback>
+          <AvatarFallback :name="avatarName" />
         </Avatar>
         <Mic
           class="absolute bottom-0 size-4 text-primary"
@@ -172,7 +172,7 @@ const props = defineProps({
   attachment: { type: Object, required: true },
   outgoing: { type: Boolean, default: false },
   avatarUrl: { type: String, default: '' },
-  avatarInitials: { type: String, default: '' },
+  avatarName: { type: String, default: '' },
   // The message the recording came in; its meta holds the transcript.
   message: { type: Object, default: null }
 })

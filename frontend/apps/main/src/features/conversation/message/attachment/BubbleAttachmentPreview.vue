@@ -14,7 +14,7 @@
       :attachment="attachment"
       :outgoing="outgoing"
       :avatar-url="avatarUrl"
-      :avatar-initials="avatarInitials"
+      :avatar-name="avatarName"
       :message="message"
     />
     <DocumentAttachment
@@ -46,7 +46,7 @@ const props = defineProps({
   shadeMedia: { type: Boolean, default: false },
   // Whose photo a voice message shows.
   avatarUrl: { type: String, default: '' },
-  avatarInitials: { type: String, default: '' },
+  avatarName: { type: String, default: '' },
   // The message the files came in and who sent it, for the document viewer's header and actions.
   message: { type: Object, default: null },
   senderName: { type: String, default: '' }
@@ -66,7 +66,7 @@ const openDocument = (attachment) => {
     conversationUUID: conversationStore.current?.uuid || '',
     senderName: props.senderName,
     avatarUrl: props.avatarUrl,
-    avatarInitials: props.avatarInitials
+    avatarName: props.avatarName
   })
 }
 
@@ -79,7 +79,7 @@ const openMedia = (attachment) => {
       message: props.message,
       senderName: props.senderName,
       avatarUrl: props.avatarUrl,
-      avatarInitials: props.avatarInitials
+      avatarName: props.avatarName
     })
   )
   gallery.openAttachment(attachment, own)

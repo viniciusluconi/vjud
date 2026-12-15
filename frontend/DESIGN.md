@@ -149,6 +149,20 @@ Menus, context menus, selects, comboboxes, and the composer's lists follow Whats
 The row under the pointer or keyboard gets `--chat-hover`, inset from the surface's edges, so row text sits 16px from the edge. Separators stop 8px short of the edges.
 Tabs are pills inside a pill track. Checkboxes are 18px squares with 4px corners.
 
+A chat row's right-click menu, and its chevron menu, follow WhatsApp's order: pin or unpin, mark as unread,
+the label, agent and team submenus, select, then a separator and the destructive "Apagar conversa", which asks first.
+Pinned chats come first, up to three for each agent, with a 16px pin turned 45° before the unread badge.
+
+## Avatars
+
+A missing photo shows WhatsApp Web's placeholder, never initials: `AvatarFallback` with `name` (the full name) picks
+one of WhatsApp's eleven colours from it, the same for that name everywhere.
+The circle takes the colour's `--avatar-<colour>-surface` and its letter or icon `--avatar-<colour>-content`, inside a
+1px `--avatar-outline` ring. The light and dark values are WhatsApp's.
+The name's first letter is 41.6% of the avatar's width, so 20px on 48px, in medium weight.
+A name that does not start with a letter, such as a phone number, shows WhatsApp's person icon at 45.8% of the width.
+Pass `group` for a team: it shows the group icon instead.
+
 ## Fields and interaction states
 
 Use shared `Input`, `Select`, combobox, and `TimeField` components to inherit control styles.
@@ -191,6 +205,14 @@ A PDF has a floating pill at the bottom right with the page number, "/ N", the p
 A file that cannot be read shows "Prévia indisponível" with a download button.
 
 PDF.js draws PDFs, and docx-preview draws Word files inside a frame that runs no script and loads nothing from outside.
+
+With nothing typed or attached, the composer's send button gives way to a 40px microphone, as in WhatsApp.
+Recording replaces the bar's contents, aligned right: delete, a 10px `destructive` dot with the time in 16px text,
+the live waveform (196 by 28px, 2px bars 2px apart, filling from the right, silence as dots), a `destructive` pause,
+and the round `primary` send button.
+Paused, it shows delete, play, a 138px slider over the recording's waveform with a 12px `primary` thumb, the time,
+a `destructive` microphone to carry on recording, and send.
+The recording goes out alone as an Ogg Opus file, so WhatsApp shows it as a voice message.
 
 Photos and videos open in WhatsApp's media viewer, over the whole window on `bg-background`.
 It shares the document viewer's 61px header: the sender, "hoje às 14:50", and go to the message, zoom, react, forward, download and close.

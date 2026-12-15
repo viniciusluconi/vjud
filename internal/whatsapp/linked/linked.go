@@ -72,6 +72,10 @@ type Media struct {
 	MIMEType string
 	FileName string
 	Caption  string
+	// Voice sends an Ogg Opus audio as a voice message, with its length and 64 bars of 0 to 100.
+	Voice    bool
+	Seconds  uint32
+	Waveform []byte
 }
 
 type session struct {
@@ -640,11 +644,17 @@ func (m *Manager) buildMedia(ctx context.Context, s *session, media *Media) (*wa
 			Mimetype: proto.String(media.MIMEType), Caption: caption, StreamingSidecar: up.StreamingSidecar,
 		}}, nil
 	case "audio":
-		return &waE2E.Message{AudioMessage: &waE2E.AudioMessage{
+		audio := &waE2E.AudioMessage{
 			URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(up.FileLength),
 			Mimetype: proto.String(media.MIMEType),
-		}}, nil
+		}
+		if media.Voice {
+			audio.PTT = proto.Bool(true)
+			audio.Seconds = proto.Uint32(media.Seconds)
+			audio.Waveform = media.Waveform
+		}
+		return &waE2E.Message{AudioMessage: audio}, nil
 	}
 	return &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
 		URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,

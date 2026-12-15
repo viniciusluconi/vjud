@@ -63,9 +63,7 @@
             <div class="flex items-center" :class="compact ? 'space-x-2 min-w-0' : 'space-x-3'">
               <Avatar :class="compact ? 'h-5 w-5' : 'border shadow-sm'">
                 <AvatarImage :src="note.avatar_url" />
-                <AvatarFallback :class="{ 'text-[10px]': compact }">
-                  {{ getInitials(note.first_name, note.last_name) }}
-                </AvatarFallback>
+                <AvatarFallback :name="`${note.first_name || ''} ${note.last_name || ''}`" />
               </Avatar>
               <div v-if="compact" class="flex items-center gap-1.5 min-w-0 text-xs">
                 <span class="font-medium text-foreground truncate">
@@ -212,7 +210,6 @@ import { useI18n } from 'vue-i18n'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONTACT_ACTIONS } from '@main/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
-import { getInitials } from '@shared-ui/utils/string'
 import { useUserStore } from '@main/stores/user'
 import { Letter } from 'vue-letter'
 import api from '@main/api'

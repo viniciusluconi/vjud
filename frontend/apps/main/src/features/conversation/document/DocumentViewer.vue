@@ -14,7 +14,7 @@
       <header class="flex h-[61px] shrink-0 items-center gap-[15px] border-b border-border pl-7 pr-5">
         <Avatar class="size-10 shrink-0 rounded-full">
           <AvatarImage :src="current.avatarUrl || ''" class="object-cover" />
-          <AvatarFallback>{{ current.avatarInitials }}</AvatarFallback>
+          <AvatarFallback :name="current.avatarName" />
         </Avatar>
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-medium leading-5">

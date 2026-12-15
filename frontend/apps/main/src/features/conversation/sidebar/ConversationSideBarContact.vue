@@ -5,7 +5,7 @@
       <div class="relative">
         <Avatar class="size-24">
           <AvatarImage :src="contact?.avatar_url || ''" class="object-cover" />
-          <AvatarFallback class="text-2xl">{{ initials }}</AvatarFallback>
+          <AvatarFallback :name="conversationStore.currentContactName" />
         </Avatar>
         <StatusDot
           v-if="isLivechat"
@@ -134,7 +134,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { COPILOT_NAME } from '@main/constants/copilot'
-import { getInitials } from '@shared-ui/utils/string.js'
 import JunoIcon from './JunoIcon.vue'
 import { PANEL_DIVIDER_CLASS, PANEL_ICON_CLASS, PANEL_ROW_CLASS } from './panelStyles'
 import countries from '@shared-ui/constants/countries.js'
@@ -159,11 +158,6 @@ const contact = computed(() => conversation.value?.contact)
 const { t } = useI18n()
 const userStore = useUserStore()
 
-const initials = computed(() => {
-  const first = contact.value?.first_name || ''
-  const last = contact.value?.last_name || ''
-  return (last ? getInitials(first, last) : first.substring(0, 2)).toUpperCase()
-})
 const email = computed(() => contact.value?.email || '')
 
 const phoneNumber = computed(() =>

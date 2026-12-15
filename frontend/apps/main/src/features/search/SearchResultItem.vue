@@ -5,7 +5,7 @@
   >
     <Avatar class="w-10 h-10 rounded-full shrink-0 mt-0.5">
       <AvatarImage :src="item.contact.avatar_url || ''" class="object-cover" />
-      <AvatarFallback>{{ initials(item.contact.first_name) }}</AvatarFallback>
+      <AvatarFallback :name="`${item.contact.first_name || ''} ${item.contact.last_name || ''}`" />
     </Avatar>
 
     <div class="min-w-0 flex-1">
@@ -105,7 +105,6 @@ const props = defineProps({
 const { t } = useI18n()
 
 const fullName = (person) => [person?.first_name, person?.last_name].filter(Boolean).join(' ')
-const initials = (name) => (name || '?').substring(0, 2).toUpperCase()
 
 const isConversation = computed(() => props.type === 'conversations')
 const conversationUUID = computed(() =>

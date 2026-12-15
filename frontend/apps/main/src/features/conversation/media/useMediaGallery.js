@@ -1,5 +1,4 @@
 import { useI18n } from 'vue-i18n'
-import { getInitials } from '@shared-ui/utils/string.js'
 import { useConversationStore } from '@main/stores/conversation'
 import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import { useSharedMediaStore } from '@main/stores/sharedMedia'
@@ -21,7 +20,7 @@ export function useMediaGallery () {
   const nameFor = (type, senderID, name) =>
     type === 'outgoing' && String(senderID) === String(userStore.userID) ? t('globals.terms.you') : name
 
-  // The contact's photo for what they sent; the agent's photo or initials for the rest.
+  // The contact's photo for what they sent; the agent's photo or placeholder for the rest.
   const contactAvatar = (type) => (type === 'incoming' ? conversationStore.current?.contact?.avatar_url || '' : '')
 
   const senderOfMessage = (message) => {
@@ -30,20 +29,15 @@ export function useMediaGallery () {
     return {
       senderName: nameFor(message?.type, message?.sender_id, name),
       avatarUrl: author.avatar_url || contactAvatar(message?.type),
-      avatarInitials: getInitials(author.first_name || '', author.last_name || '')
+      avatarName: name
     }
   }
 
   const senderOfFile = (file) => {
-    const words = (file.sender_name || '').trim().split(/\s+/).filter(Boolean)
     return {
       senderName: nameFor(file.type, file.sender_id, file.sender_name || ''),
       avatarUrl: contactAvatar(file.type),
-      avatarInitials: words
-        .slice(0, 2)
-        .map((word) => word[0])
-        .join('')
-        .toUpperCase()
+      avatarName: file.sender_name || ''
     }
   }
 

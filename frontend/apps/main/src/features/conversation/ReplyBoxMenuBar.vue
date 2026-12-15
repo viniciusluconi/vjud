@@ -39,6 +39,9 @@
         <slot name="header" />
       </div>
       <div class="flex min-w-0 items-end">
+      <!-- While a voice message records, its controls take the bar; the editor stays mounted, hidden. -->
+      <VoiceRecorder v-if="voiceOpen" :send="sendVoice" @close="voiceOpen = false" />
+      <div v-show="!voiceOpen" class="contents">
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger as-child>
@@ -126,9 +129,25 @@
         v-if="isGenerating"
         class="mb-3 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
       />
+      <!-- As in WhatsApp, an empty bar offers the microphone where the send button goes. -->
+      <Tooltip v-if="showMic">
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="CHAT_ICON_BUTTON_CLASS"
+            :aria-label="$t('conversation.voice.record')"
+            @click="voiceOpen = true"
+          >
+            <Mic />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ $t('conversation.voice.record') }}</TooltipContent>
+      </Tooltip>
       <!-- Empty, the send icon rests plain where WhatsApp keeps its microphone; with text it fills a circle. -->
       <Button
-        v-if="showSendButton"
+        v-else-if="showSendButton"
         type="button"
         size="icon"
         class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
@@ -139,6 +158,7 @@
       >
         <SendHorizontal fill="currentColor" :stroke-width="1.5" />
       </Button>
+      </div>
       </div>
     </div>
   </div>
@@ -300,7 +320,8 @@ import {
   Maximize2,
   FileText,
   Images,
-  Headphones
+  Headphones,
+  Mic
 } from 'lucide-vue-next'
 import {
   DropdownMenu,
@@ -314,6 +335,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { ATTACH_KINDS, WHATSAPP_MEDIA_ACCEPT } from '@main/features/conversation/whatsappMedia'
 import { MACROS_COMMAND, useCommandPalette } from '@main/features/command/useCommandPalette'
+import VoiceRecorder from '@main/features/conversation/voice/VoiceRecorder.vue'
 
 const EmojiPicker = defineAsyncComponent(async () => {
   const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])
@@ -355,8 +377,18 @@ const props = defineProps({
     default: true
   },
   handleFileUpload: Function,
-  handleInlineImageUpload: Function
+  handleInlineImageUpload: Function,
+  // The chat bar records voice messages when the browser can and nothing is typed or attached.
+  canRecordVoice: Boolean,
+  isEmpty: Boolean,
+  // Sends a recorded voice message; resolves to false when it could not.
+  sendVoice: Function
 })
+
+const voiceOpen = ref(false)
+const showMic = computed(
+  () => props.canRecordVoice && !!props.sendVoice && props.isEmpty && !props.isSending && !props.isGenerating
+)
 
 onClickOutside(
   emojiPickerRef,

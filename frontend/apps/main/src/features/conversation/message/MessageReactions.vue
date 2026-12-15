@@ -71,7 +71,7 @@
           >
             <Avatar class="size-10 shrink-0">
               <AvatarImage v-if="avatarOf(entry)" :src="avatarOf(entry)" alt="" />
-              <AvatarFallback class="text-sm">{{ initialsOf(entry) }}</AvatarFallback>
+              <AvatarFallback :name="nameOf(entry)" />
             </Avatar>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[15px] leading-5 text-foreground">{{ nameOf(entry) }}</span>
@@ -93,7 +93,6 @@ import { useI18n } from 'vue-i18n'
 import { SmilePlus } from 'lucide-vue-next'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import { getInitials } from '@shared-ui/utils/string.js'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { businessName, groupReactions, PARTICIPANT_AGENT } from './messageActions.js'
@@ -147,11 +146,6 @@ const nameOf = (entry) =>
 const avatarOf = (entry) => {
   if (!isBusiness(entry)) return conversationStore.current?.contact?.avatar_url || ''
   return String(entry.user_id) === String(userStore.userID) ? userStore.avatar : ''
-}
-
-const initialsOf = (entry) => {
-  const [first = '', ...rest] = nameOf(entry).split(' ')
-  return getInitials(first, rest.join(' ')) || '?'
 }
 
 const removeReaction = () => {

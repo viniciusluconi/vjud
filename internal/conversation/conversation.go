@@ -384,6 +384,10 @@ type queries struct {
 	ReOpenConversation                  *sqlx.Stmt `query:"re-open-conversation"`
 	UnsnoozeAll                         *sqlx.Stmt `query:"unsnooze-all"`
 	DeleteConversation                  *sqlx.Stmt `query:"delete-conversation"`
+	GetConversationPins                 *sqlx.Stmt `query:"get-conversation-pins"`
+	PinConversation                     *sqlx.Stmt `query:"pin-conversation"`
+	UnpinConversation                   *sqlx.Stmt `query:"unpin-conversation"`
+	GetPinnedConversationUUIDs          *sqlx.Stmt `query:"get-pinned-conversation-uuids"`
 	RemoveConversationAssignee          *sqlx.Stmt `query:"remove-conversation-assignee"`
 
 	// Draft queries.
@@ -2168,6 +2172,7 @@ func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs 
 		PageSize:     pageSize,
 		Location:     c.FilterLocation(),
 		ReuseMatches: true,
+		LeadingOrder: "pinned DESC",
 	}, filtersJSON, ListFilterAllowedFields, ListFilterRenderers)
 }
 

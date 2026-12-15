@@ -110,7 +110,7 @@
                 :sticker="isSticker"
                 :shade-media="statusOnMedia"
                 :avatar-url="senderAvatarUrl"
-                :avatar-initials="senderInitials"
+                :avatar-name="senderAvatarName"
                 :message="message"
                 :sender-name="viewerSenderName"
                 @resize="layoutStatus"
@@ -188,7 +188,7 @@
                 :attachments="nonInlineAttachments"
                 :outgoing="isOutgoing"
                 :avatar-url="senderAvatarUrl"
-                :avatar-initials="senderInitials"
+                :avatar-name="senderAvatarName"
                 :message="message"
                 :sender-name="viewerSenderName"
               />
@@ -400,7 +400,6 @@ import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { getMessageDeliveryStatus } from './messageDeliveryStatus.js'
 import { formatWhatsAppText } from './whatsappFormat.js'
 import { groupAttachments, isStickerMessage } from './attachment/attachmentKinds.js'
-import { getInitials } from '@shared-ui/utils/string.js'
 import { delayedLoading } from '@main/utils/delayed-loading'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useEmitter } from '@main/composables/useEmitter'
@@ -600,8 +599,9 @@ const senderAvatarUrl = computed(
 const viewerSenderName = computed(() =>
   isOutgoing.value && props.message.sender_id === userStore.userID ? t('globals.terms.you') : getFullName.value
 )
-const senderInitials = computed(() =>
-  getInitials(props.message.author?.first_name || '', props.message.author?.last_name || '')
+// The sender's placeholder colour and letter come from their full name.
+const senderAvatarName = computed(() =>
+  [props.message.author?.first_name, props.message.author?.last_name].filter(Boolean).join(' ')
 )
 
 // The palette in WhatsApp's roles: received on the card colour, sent tinted with the primary.
@@ -823,7 +823,7 @@ const onMessageContentClick = (event) => {
       message: props.message,
       senderName: viewerSenderName.value,
       avatarUrl: senderAvatarUrl.value,
-      avatarInitials: senderInitials.value
+      avatarName: senderAvatarName.value
     })
   )
   mediaViewer.open(entries, Math.max(idx, 0), convStore.current?.uuid || '')

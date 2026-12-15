@@ -17,6 +17,7 @@ type broadcastConv struct {
 	*cmodels.ConversationListItem
 	UnreadMessageCount   *struct{} `json:"unread_message_count,omitempty"`
 	MentionedMessageUUID *struct{} `json:"mentioned_message_uuid,omitempty"`
+	Pinned               *struct{} `json:"pinned,omitempty"`
 }
 
 func (m *Manager) BroadcastNewConversation(conv *cmodels.ConversationListItem) {

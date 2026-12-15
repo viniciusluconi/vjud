@@ -21,9 +21,9 @@ export const mediaKey = (attachment) => attachment?.uuid || attachment?.url || '
 /**
  * One page of the viewer.
  * @param {{ attachment: object, message?: object, createdAt?: string, senderName?: string,
- *   avatarUrl?: string, avatarInitials?: string }} entry
+ *   avatarUrl?: string, avatarName?: string }} entry
  */
-export function mediaEntry ({ attachment, message = null, createdAt, senderName = '', avatarUrl = '', avatarInitials = '' }) {
+export function mediaEntry ({ attachment, message = null, createdAt, senderName = '', avatarUrl = '', avatarName = '' }) {
   return {
     key: mediaKey(attachment),
     attachment,
@@ -32,7 +32,7 @@ export function mediaEntry ({ attachment, message = null, createdAt, senderName 
     createdAt: createdAt || message?.created_at || '',
     senderName,
     avatarUrl,
-    avatarInitials
+    avatarName
   }
 }
 

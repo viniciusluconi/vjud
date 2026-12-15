@@ -24,7 +24,7 @@
         >
           <Avatar class="size-10 shrink-0 rounded-full">
             <AvatarImage :src="contact?.avatar_url || ''" class="object-cover" />
-            <AvatarFallback>{{ contactInitials }}</AvatarFallback>
+            <AvatarFallback :name="conversationStore.currentContactName" />
           </Avatar>
           <span class="flex min-w-0 flex-col">
             <span class="truncate text-base font-semibold leading-5">
@@ -155,7 +155,6 @@ const fileDrop = useFileDrop({
 
 // Each detail route is `<list route name>-conversation`.
 const contact = computed(() => conversationStore.current?.contact)
-const contactInitials = computed(() => (contact.value?.first_name || '').substring(0, 2).toUpperCase())
 const isTyping = computed(() => !!conversationStore.conversation.isTyping)
 // Under the name: "typing..." while the contact types, otherwise how to reach them.
 const contactSubtitle = computed(() => {

@@ -244,6 +244,30 @@
     // A quoted message inside a bubble or above the composer: the surface a shade darker.
     --chat-quote: hsl(var(--foreground) / 0.05);
     --scrollbar-thumb: #cccccc;
+    // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
+    --avatar-brown-surface: #F4DED1;
+    --avatar-brown-content: #855538;
+    --avatar-cobalt-surface: #D2E8FE;
+    --avatar-cobalt-content: #0063CB;
+    --avatar-gray-surface: #EEEEEE;
+    --avatar-gray-content: #757778;
+    --avatar-green-surface: #D9FDD3;
+    --avatar-green-content: #1B8755;
+    --avatar-orange-surface: #FEE2D8;
+    --avatar-orange-content: #C4532D;
+    --avatar-pink-surface: #FFDAE7;
+    --avatar-pink-content: #D42A66;
+    --avatar-purple-surface: #E8E0FF;
+    --avatar-purple-content: #5E47DE;
+    --avatar-red-surface: #FBD8DC;
+    --avatar-red-content: #B80531;
+    --avatar-sky-blue-surface: #CAECFA;
+    --avatar-sky-blue-content: #027EB5;
+    --avatar-teal-surface: #CBF2EE;
+    --avatar-teal-content: #028377;
+    --avatar-yellow-surface: #FFF0D4;
+    --avatar-yellow-content: #9D6C2C;
+    --avatar-outline: rgb(0 0 0 / 0.1);
   }
 
   .dark {
@@ -294,6 +318,30 @@
     --chat-selected: hsl(var(--accent));
     --chat-quote: rgb(0 0 0 / 0.18);
     --scrollbar-thumb: hsl(var(--foreground) / 0.22);
+    // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
+    --avatar-brown-surface: #35271E;
+    --avatar-brown-content: #DBA685;
+    --avatar-cobalt-surface: #092642;
+    --avatar-cobalt-content: #53A6FD;
+    --avatar-gray-surface: #242626;
+    --avatar-gray-content: #BDBDBD;
+    --avatar-green-surface: #103529;
+    --avatar-green-content: #25D366;
+    --avatar-orange-surface: #35221E;
+    --avatar-orange-content: #FC9775;
+    --avatar-pink-surface: #36192A;
+    --avatar-pink-content: #FF72A1;
+    --avatar-purple-surface: #242447;
+    --avatar-purple-content: #A791FF;
+    --avatar-red-surface: #321622;
+    --avatar-red-content: #FB5061;
+    --avatar-sky-blue-surface: #092C3D;
+    --avatar-sky-blue-content: #53BDEB;
+    --avatar-teal-surface: #092D2F;
+    --avatar-teal-content: #42C7B8;
+    --avatar-yellow-surface: #362C1F;
+    --avatar-yellow-content: #FFD279;
+    --avatar-outline: rgb(255 255 255 / 0.1);
   }
 }
 

@@ -140,6 +140,8 @@ export class WebSocketClient {
           this.convStore.updateTypingStatus(data.data)
         },
         // New notification.
+        [WS_EVENT.CONVERSATION_PIN]: () => this.convStore.applyConversationPin(data.data),
+        [WS_EVENT.CONVERSATION_DELETED]: () => this.convStore.removeConversation(data.data.uuid),
         [WS_EVENT.NEW_NOTIFICATION]: () => {
           this.notificationStore.addNotification(data.data)
           if (['assignment', 'mention'].includes(data.data?.notification_type)) {

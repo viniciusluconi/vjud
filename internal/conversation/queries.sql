@@ -118,7 +118,8 @@ SELECT
           ))
         ORDER BY cm2.created_at DESC
         LIMIT 1
-    ) ELSE NULL END as mentioned_message_uuid
+    ) ELSE NULL END as mentioned_message_uuid,
+    page.pinned
     FROM page
     JOIN conversations ON conversations.id = page.id
     JOIN users ON contact_id = users.id
@@ -141,10 +142,13 @@ SELECT
         ORDER BY se.created_at DESC
         LIMIT 1
     ) nxt_resp_event ON true
-ORDER BY page.sort_value %[3]s NULLS LAST
+-- The viewing agent's pinned conversations come first, as WhatsApp keeps pinned chats on top.
+ORDER BY page.pinned DESC, page.sort_value %[3]s NULLS LAST
 
 -- name: get-conversations-page-base
-SELECT conversations.id, %s AS sort_value
+-- $1 = viewing user ID, whose pins go first.
+SELECT conversations.id, %s AS sort_value,
+    EXISTS (SELECT 1 FROM conversation_pins cp WHERE cp.conversation_id = conversations.id AND cp.user_id = $1) AS pinned
 FROM conversations
 -- Foreign keys guarantee these rows exist. LEFT JOIN lets unused filter joins be removed.
 LEFT JOIN users ON conversations.contact_id = users.id
@@ -863,6 +867,31 @@ WHERE m.id = $1;
 
 -- name: delete-conversation
 DELETE FROM conversations WHERE uuid = $1;
+
+-- name: get-conversation-pins
+-- $1 = user ID, $2 = conversation UUID. Whether the user pinned the conversation, and how many they pinned.
+SELECT
+    COUNT(*) FILTER (WHERE c.uuid = $2) > 0 AS pinned,
+    COUNT(*) AS total
+FROM conversation_pins cp
+JOIN conversations c ON c.id = cp.conversation_id
+WHERE cp.user_id = $1;
+
+-- name: pin-conversation
+INSERT INTO conversation_pins (user_id, conversation_id)
+SELECT $1, id FROM conversations WHERE uuid = $2
+ON CONFLICT (user_id, conversation_id) DO NOTHING;
+
+-- name: unpin-conversation
+DELETE FROM conversation_pins
+WHERE user_id = $1 AND conversation_id = (SELECT id FROM conversations WHERE uuid = $2);
+
+-- name: get-pinned-conversation-uuids
+SELECT c.uuid
+FROM conversation_pins cp
+JOIN conversations c ON c.id = cp.conversation_id
+WHERE cp.user_id = $1
+ORDER BY cp.created_at;
 
 -- MESSAGE queries.
 -- name: delete-message

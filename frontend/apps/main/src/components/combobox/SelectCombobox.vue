@@ -20,7 +20,7 @@
         <div v-if="type === 'user'" class="relative flex shrink-0">
           <Avatar class="w-7 h-7">
             <AvatarImage :src="item.avatar_url || ''" :alt="item.label.slice(0, 2)" />
-            <AvatarFallback>{{ item.label.slice(0, 2).toUpperCase() }}</AvatarFallback>
+            <AvatarFallback :name="item.label" />
           </Avatar>
           <StatusDot
             v-if="item.availability_status"
@@ -48,7 +48,7 @@
           <div v-if="type === 'user'" class="relative flex shrink-0">
             <Avatar class="w-7 h-7">
               <AvatarImage :src="selected.avatar_url || ''" :alt="selected.label.slice(0, 2)" />
-              <AvatarFallback>{{ selected.label.slice(0, 2).toUpperCase() }}</AvatarFallback>
+              <AvatarFallback :name="selected.label" />
             </Avatar>
             <StatusDot
               v-if="selected.availability_status"

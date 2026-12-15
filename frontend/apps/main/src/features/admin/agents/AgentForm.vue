@@ -5,9 +5,9 @@
       <div class="flex items-start gap-6">
         <Avatar class="w-20 h-20">
           <AvatarImage :src="props.initialValues.avatar_url || ''" :alt="Avatar" />
-          <AvatarFallback>
-            {{ getInitials(props.initialValues.first_name, props.initialValues.last_name) }}
-          </AvatarFallback>
+          <AvatarFallback
+            :name="`${props.initialValues.first_name || ''} ${props.initialValues.last_name || ''}`"
+          />
         </Avatar>
 
         <div class="space-y-4 flex-2">
@@ -421,13 +421,6 @@ const onSubmit = form.handleSubmit((values) => {
   }
   props.submitForm(values)
 })
-
-const getInitials = (firstName, lastName) => {
-  if (!firstName && !lastName) return ''
-  if (!firstName) return lastName.charAt(0).toUpperCase()
-  if (!lastName) return firstName.charAt(0).toUpperCase()
-  return `${firstName.charAt(0).toUpperCase()}${lastName.charAt(0).toUpperCase()}`
-}
 
 const generateAPIKey = async () => {
   if (!props.initialValues?.id) return

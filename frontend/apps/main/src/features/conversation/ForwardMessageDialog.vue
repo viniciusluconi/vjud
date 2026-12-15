@@ -65,7 +65,7 @@
               </span>
               <Avatar class="size-12 shrink-0" :class="{ 'opacity-50': !windowOpen(target) }">
                 <AvatarImage v-if="target.contact?.avatar_url" :src="target.contact.avatar_url" alt="" class="object-cover" />
-                <AvatarFallback>{{ initialsOf(target) }}</AvatarFallback>
+                <AvatarFallback :name="avatarNameOf(target)" />
               </Avatar>
               <span class="flex min-w-0 flex-1 flex-col">
                 <span
@@ -117,7 +117,6 @@ import { Check, Loader2, Search, SendHorizontal, X } from 'lucide-vue-next'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@shared-ui/components/ui/dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
-import { getInitials } from '@shared-ui/utils/string.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'
 import { useMessageActionsStore } from '@main/stores/messageActions'
@@ -151,7 +150,7 @@ const nameOf = (target) =>
   target.contact?.phone_number ||
   ''
 const subtitleOf = (target) => target.contact?.phone_number || target.last_message || ''
-const initialsOf = (target) => getInitials(target.contact?.first_name || '', target.contact?.last_name || '') || '?'
+const avatarNameOf = (target) => [target.contact?.first_name, target.contact?.last_name].filter(Boolean).join(' ')
 const windowOpen = (target) => isWhatsAppWindowOpen(target)
 const isSelected = (target) => selected.value.some((s) => s.uuid === target.uuid)
 // A chat outside its 24-hour window takes only templates, so WhatsApp would refuse the copy.

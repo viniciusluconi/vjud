@@ -124,9 +124,14 @@ func (c *Client) SendReaction(ctx context.Context, acc Account, toPhone, message
 	return c.sendMessage(ctx, acc, payload)
 }
 
-// SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker.
+// SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker,
+// or voice: an Ogg Opus audio WhatsApp plays as a voice message.
 func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType, mediaID, caption, filename, replyToID string) (string, error) {
 	media := map[string]any{"id": mediaID}
+	if mediaType == "voice" {
+		mediaType = "audio"
+		media["voice"] = true
+	}
 	if caption != "" && (mediaType == "image" || mediaType == "video" || mediaType == "document") {
 		media["caption"] = caption
 	}

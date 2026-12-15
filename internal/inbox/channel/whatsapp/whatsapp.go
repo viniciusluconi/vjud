@@ -273,13 +273,21 @@ func (w *WhatsApp) sendLinked(ctx context.Context, meta SendMeta, message models
 		return fmt.Errorf("WhatsApp can't send these files: %s", strings.Join(bad, ", "))
 	}
 	att := message.Attachments[0]
-	return w.linked.SendMedia(ctx, w.id, id, message.UUID, meta.ToPhone, linked.Media{
+	media := linked.Media{
 		Type:     mediaTypeForAttachment(att),
 		Data:     att.Content,
 		MIMEType: normalizeMIME(att.ContentType),
 		FileName: att.Name,
 		Caption:  strings.TrimSpace(textBody(message)),
-	})
+	}
+	if voice, ok := voiceNoteFor(att); ok {
+		media.Type = "audio"
+		media.MIMEType = "audio/ogg; codecs=opus"
+		media.Voice = true
+		media.Seconds = voice.Seconds
+		media.Waveform = voice.Waveform
+	}
+	return w.linked.SendMedia(ctx, w.id, id, message.UUID, meta.ToPhone, media)
 }
 
 // sendAttachment uploads and sends one attachment. Meta accepts only one media per message.
@@ -292,11 +300,16 @@ func (w *WhatsApp) sendAttachment(ctx context.Context, acc whatsapp.Account, met
 	}
 
 	att := message.Attachments[0]
-	mediaID, err := w.client.UploadMedia(ctx, acc, att.Content, att.ContentType, att.Name)
+	contentType, mediaType := att.ContentType, mediaTypeForAttachment(att)
+	// Meta plays an Ogg Opus file sent with the voice flag as a voice message.
+	if _, ok := voiceNoteFor(att); ok {
+		contentType, mediaType = "audio/ogg", "voice"
+	}
+	mediaID, err := w.client.UploadMedia(ctx, acc, att.Content, contentType, att.Name)
 	if err != nil {
 		return "", fmt.Errorf("uploading attachment to meta: %w", err)
 	}
-	return w.client.SendMedia(ctx, acc, meta.ToPhone, mediaTypeForAttachment(att), mediaID, strings.TrimSpace(textBody(message)), att.Name, meta.ReplyToWAMessageID)
+	return w.client.SendMedia(ctx, acc, meta.ToPhone, mediaType, mediaID, strings.TrimSpace(textBody(message)), att.Name, meta.ReplyToWAMessageID)
 }
 
 // SupportsCaption reports whether media of this content type can carry a caption. Audio can't.

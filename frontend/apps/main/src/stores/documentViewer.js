@@ -7,7 +7,7 @@ export const useDocumentViewerStore = defineStore('documentViewer', () => {
 
   /**
    * @param {{ attachment: object, message: object, conversationUUID: string,
-   *   senderName: string, avatarUrl?: string, avatarInitials?: string }} document
+   *   senderName: string, avatarUrl?: string, avatarName?: string }} document
    */
   function open (document) {
     current.value = document

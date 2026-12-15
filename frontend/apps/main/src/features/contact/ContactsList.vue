@@ -87,9 +87,7 @@
             <div class="flex items-center gap-4">
               <Avatar class="h-10 w-10 border">
                 <AvatarImage :src="contact.avatar_url || ''" />
-                <AvatarFallback class="text-sm font-medium">
-                  {{ getInitials(contact.first_name, contact.last_name) }}
-                </AvatarFallback>
+                <AvatarFallback :name="`${contact.first_name || ''} ${contact.last_name || ''}`" />
               </Avatar>
 
               <div class="space-y-1 overflow-hidden flex-1">
@@ -217,10 +215,6 @@ const fetchContacts = async () => {
   } finally {
     if (requestId === fetchRequestId) loading.value = false
   }
-}
-
-const getInitials = (firstName, lastName) => {
-  return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase()
 }
 
 const onContactCreated = (contact) => {

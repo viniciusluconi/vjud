@@ -15,6 +15,8 @@ const (
 	MessageTypeTyping                = "typing"
 	MessageTypeListSubscribeReplace  = "list_subscribe_replace"
 	MessageTypeAgentAvailability     = "agent_availability_update"
+	MessageTypeConversationDeleted   = "conversation_deleted"
+	MessageTypeConversationPin       = "conversation_pin"
 )
 
 // WSMessage represents a WS message.

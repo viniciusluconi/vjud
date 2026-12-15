@@ -1,6 +1,7 @@
 export const permissions = {
   CONVERSATIONS_READ: 'conversations:read',
   CONVERSATIONS_WRITE: 'conversations:write',
+  CONVERSATIONS_DELETE: 'conversations:delete',
   CONVERSATIONS_READ_ASSIGNED: 'conversations:read_assigned',
   CONVERSATIONS_READ_ALL: 'conversations:read_all',
   CONVERSATIONS_READ_UNASSIGNED: 'conversations:read_unassigned',

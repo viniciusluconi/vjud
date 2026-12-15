@@ -283,3 +283,24 @@ func TestDateFilterInvalidTimezoneFallsBackToUTC(t *testing.T) {
 		}
 	}
 }
+
+func TestLeadingOrderSortsReusedMatchesFirst(t *testing.T) {
+	payload := "WITH matching AS MATERIALIZED (%[2]s), page AS MATERIALIZED (%[1]s) SELECT page.* FROM page ORDER BY page.pinned DESC, page.sort_value %[3]s NULLS LAST"
+	base := "SELECT users.id, users.email AS sort_value, false AS pinned FROM users WHERE 1=1"
+	for _, tt := range []struct {
+		orderBy, want string
+	}{
+		{"users.email", "SELECT * FROM matching ORDER BY pinned DESC, sort_value DESC NULLS LAST LIMIT"},
+		{"", "SELECT * FROM matching ORDER BY pinned DESC LIMIT"},
+	} {
+		query, _, err := BuildCountedPaginatedQuery(payload, base, nil, /** existingArgs **/
+			PaginationOptions{Page: 1, PageSize: 2, OrderBy: tt.orderBy, Order: "desc", ReuseMatches: true, LeadingOrder: "pinned DESC"},
+			"[]", testAllowed, nil /** renderers **/)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(query, tt.want) {
+			t.Fatalf("order by %q: page query lacks %q: %s", tt.orderBy, tt.want, query)
+		}
+	}
+}

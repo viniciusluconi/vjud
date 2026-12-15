@@ -338,6 +338,8 @@ const updateConversationPriority = (uuid, data) =>
   })
 const updateAssigneeLastSeen = (uuid, messageUUID) => http.put(`/api/v1/conversations/${uuid}/last-seen`, { message_uuid: messageUUID })
 const markConversationAsUnread = (uuid) => http.put(`/api/v1/conversations/${uuid}/mark-unread`)
+const pinConversation = (uuid, data) => http.put(`/api/v1/conversations/${uuid}/pin`, data)
+const deleteConversation = (uuid) => http.delete(`/api/v1/conversations/${uuid}`)
 const getConversationMessage = (cuuid, uuid) =>
   http.get(`/api/v1/conversations/${cuuid}/messages/${uuid}`)
 const retryMessage = (cuuid, uuid) =>
@@ -789,6 +791,8 @@ export default {
   sendMessage,
   retryMessage,
   reactToMessage,
+  pinConversation,
+  deleteConversation,
   forwardMessage,
   transcribeMessage,
   decideAISuggestion,
