@@ -326,13 +326,17 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		rendered = renderTemplateBody(t.BodyContent, templateParams)
 	} else {
 		if !m.whatsAppWindowOpen(conv.ContactID, conv.InboxID) {
-			return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+			// Outside the window only the WhatsApp Business app, through its linked device, sends free-form messages.
+			if !m.WhatsAppLinkedReady(conv.InboxID) {
+				return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+			}
+			send.ViaLinkedDevice = true
 		}
 		if err := m.validateWhatsAppContent(content, hasAttachments); err != nil {
 			return content, err
 		}
-		// WhatsApp shows the quote only for a message it issued the ID of.
-		if ref, ok := replyRefFromMeta(metaMap); ok && IsWhatsAppMessageID(ref.SourceID) {
+		// WhatsApp shows the quote only for a message it issued the ID of. The linked device sends no quote.
+		if ref, ok := replyRefFromMeta(metaMap); ok && IsWhatsAppMessageID(ref.SourceID) && !send.ViaLinkedDevice {
 			send.ReplyToWAMessageID = ref.SourceID
 		}
 	}

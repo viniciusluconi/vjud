@@ -15,6 +15,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/inbox"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 	"github.com/zerodha/logf"
 )
 
@@ -97,6 +98,15 @@ type SendMeta struct {
 	TemplateHeaderContent string                    `json:"template_header_content,omitempty"`
 	TemplateBodyContent   string                    `json:"template_body_content,omitempty"`
 	TemplateButtons       []whatsapp.TemplateButton `json:"template_buttons,omitempty"`
+	// ViaLinkedDevice sends from the WhatsApp Business app's linked device, outside the 24h window.
+	ViaLinkedDevice bool `json:"via_linked_device,omitempty"`
+}
+
+// LinkedSender sends from a linked device of the number's WhatsApp Business app.
+type LinkedSender interface {
+	NewMessageID(inboxID int) (string, error)
+	SendText(ctx context.Context, inboxID int, id, messageUUID, toPhone, text string) error
+	SendMedia(ctx context.Context, inboxID int, id, messageUUID, toPhone string, media linked.Media) error
 }
 
 // SourceIDUpdater persists the Meta message ID for status correlation.
@@ -112,6 +122,7 @@ type WhatsApp struct {
 	lo            *logf.Logger
 	messageStore  inbox.MessageStore
 	sourceUpdater SourceIDUpdater
+	linked        LinkedSender
 	retryBackoff  time.Duration
 }
 
@@ -122,6 +133,7 @@ type Opts struct {
 	Client        *whatsapp.Client
 	Lo            *logf.Logger
 	SourceUpdater SourceIDUpdater
+	Linked        LinkedSender
 }
 
 func New(store inbox.MessageStore, opts Opts) (*WhatsApp, error) {
@@ -142,6 +154,7 @@ func New(store inbox.MessageStore, opts Opts) (*WhatsApp, error) {
 		lo:            opts.Lo,
 		messageStore:  store,
 		sourceUpdater: opts.SourceUpdater,
+		linked:        opts.Linked,
 		retryBackoff:  sendRetryBackoff,
 	}, nil
 }
@@ -195,6 +208,10 @@ func (w *WhatsApp) send(message models.OutboundMessage) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
+	if meta.ViaLinkedDevice {
+		return w.sendLinked(ctx, meta, message)
+	}
+
 	acc := w.config.Account()
 	var sourceID string
 
@@ -225,6 +242,44 @@ func (w *WhatsApp) send(message models.OutboundMessage) error {
 		}
 	}
 	return err
+}
+
+// sendLinked sends from the linked device. The message's ID is stored before
+// the send, so the copy Meta's webhook echoes back is matched instead of stored twice.
+func (w *WhatsApp) sendLinked(ctx context.Context, meta SendMeta, message models.OutboundMessage) error {
+	if w.linked == nil {
+		return linked.ErrNotReady
+	}
+	id, err := w.linked.NewMessageID(w.id)
+	if err != nil {
+		return err
+	}
+	if w.sourceUpdater != nil {
+		if err := w.sourceUpdater.UpdateMessageSourceID(message.UUID, id); err != nil {
+			return fmt.Errorf("storing linked device message id: %w", err)
+		}
+	}
+	if len(message.Attachments) == 0 {
+		text := textBody(message)
+		if strings.TrimSpace(text) == "" {
+			return fmt.Errorf("outbound message has no content")
+		}
+		return w.linked.SendText(ctx, w.id, id, message.UUID, meta.ToPhone, text)
+	}
+	if len(message.Attachments) > 1 {
+		return fmt.Errorf("whatsapp accepts one attachment per message, got %d", len(message.Attachments))
+	}
+	if bad := rejectedAttachments(message.Attachments); len(bad) > 0 {
+		return fmt.Errorf("WhatsApp can't send these files: %s", strings.Join(bad, ", "))
+	}
+	att := message.Attachments[0]
+	return w.linked.SendMedia(ctx, w.id, id, message.UUID, meta.ToPhone, linked.Media{
+		Type:     mediaTypeForAttachment(att),
+		Data:     att.Content,
+		MIMEType: normalizeMIME(att.ContentType),
+		FileName: att.Name,
+		Caption:  strings.TrimSpace(textBody(message)),
+	})
 }
 
 // sendAttachment uploads and sends one attachment. Meta accepts only one media per message.

@@ -201,6 +201,7 @@ import { getTextFromHTML } from '@shared-ui/utils/string'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
 import { WHATSAPP_CHANNEL, isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate'
+import { whatsAppLinkedReady } from '@main/features/conversation/useWhatsAppLinkedReady.js'
 import { useUserStore } from '@main/stores/user'
 import { useDraftManager } from '@main/composables/useDraftManager'
 import api from '@main/api'
@@ -589,7 +590,10 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
   }
 
   if (!isPrivate && conversationStore.current.inbox_channel === WHATSAPP_CHANNEL) {
-    if (!isWhatsAppWindowOpen(conversationStore.current)) {
+    if (
+      !isWhatsAppWindowOpen(conversationStore.current) &&
+      !(await whatsAppLinkedReady(conversationStore.current.inbox_id))
+    ) {
       emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
         variant: 'destructive',
         description: t('conversation.whatsapp.error.windowClosed')

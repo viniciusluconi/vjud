@@ -119,6 +119,7 @@ type Manager struct {
 	wsHub                      *ws.Hub
 	template                   *template.Manager
 	whatsappTemplate           WhatsAppTemplateStore
+	whatsappLinked             WhatsAppLinkedDevices
 	incomingMessageQueue       chan models.IncomingMessage
 	outgoingMessageQueue       chan models.Message
 	outgoingProcessingMessages sync.Map

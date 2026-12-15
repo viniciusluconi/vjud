@@ -54,7 +54,9 @@ import (
 	"github.com/abhinavxd/libredesk/internal/template"
 	"github.com/abhinavxd/libredesk/internal/user"
 	"github.com/abhinavxd/libredesk/internal/webhook"
+	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	whatsappapi "github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 	whatsappTemplate "github.com/abhinavxd/libredesk/internal/whatsapp/template"
 	"github.com/abhinavxd/libredesk/internal/ws"
 	"github.com/jmoiron/sqlx"
@@ -146,6 +148,8 @@ type App struct {
 	importer           *importer.Importer
 	whatsappTemplate   *whatsappTemplate.Manager
 	whatsappClient     *whatsappapi.Client
+	whatsappLinked     *linked.Manager
+	waLinkedSender     whatsappChannel.LinkedSender
 	whatsappIngester   atomic.Pointer[WhatsAppIngester]
 	whatsappIngesterMu sync.Mutex
 	// Inbox IDs whose provider credentials were recently rejected, keyed to the last error time.
@@ -292,6 +296,7 @@ func main() {
 	waClient := initWhatsAppClient()
 	waTemplates := initWhatsAppTemplates(db, i18n, waClient, inbox)
 	conversation.SetWhatsAppTemplateStore(waTemplates)
+	waLinked, waLinkedSender := initWhatsAppLinked(ctx, db, conversation)
 	conversation.SetArticleReferenceStore(helpCenter)
 
 	fc := initFastCache(rdb)
@@ -366,6 +371,8 @@ func main() {
 		userNotification: userNotification,
 		whatsappClient:   waClient,
 		whatsappTemplate: waTemplates,
+		whatsappLinked:   waLinked,
+		waLinkedSender:   waLinkedSender,
 		notificationPref: notificationPreference,
 		pushNotification: pushNotification,
 		wsHub:            wsHub,
@@ -380,7 +387,7 @@ func main() {
 		app.lo.Error("error starting whatsapp ingester, inbound whatsapp messages will not be processed", "error", err)
 	}
 
-	startInboxes(ctx, inbox, conversation, user, conversation.SignAvatarURL, waClient, conversation, makeInboxAuthStatusHook(app))
+	startInboxes(ctx, inbox, conversation, user, conversation.SignAvatarURL, waClient, conversation, waLinkedSender, makeInboxAuthStatusHook(app))
 
 	// The outgoing scanner needs the inboxes registered, else queued messages fail with "inbox not found".
 	go conversation.Run(ctx, messageIncomingQWorkers, messageOutgoingQWorkers, messageOutgoingScanInterval)

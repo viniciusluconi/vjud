@@ -461,6 +461,13 @@ const updateWhatsAppEmbeddedSignupSettings = (data) =>
   http.put('/api/v1/settings/whatsapp-embedded-signup', data)
 const syncWhatsAppTemplates = (inboxId) =>
   http.post(`/api/v1/whatsapp/templates/sync?inbox_id=${inboxId}`, {})
+const getWhatsAppLinkedDevice = (inboxId) => http.get(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`)
+// Connecting to WhatsApp and waiting for the first QR code takes a few seconds.
+const linkWhatsAppDevice = (inboxId) =>
+  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, {}, { timeout: 30000 })
+const unlinkWhatsAppDevice = (inboxId) =>
+  http.delete(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, { timeout: 40000 })
+const getWhatsAppLinkedReady = (inboxId) => http.get(`/api/v1/whatsapp/linked-device/${inboxId}/ready`)
 const getWhatsAppOpenConversation = (contactId, inboxId) =>
   http.get(`/api/v1/whatsapp/contacts/${contactId}/open-conversation`, {
     params: { inbox_id: inboxId }
@@ -789,6 +796,10 @@ export default {
   deleteWhatsAppTemplate,
   syncWhatsAppTemplates,
   getWhatsAppEmbeddedSignupConfig,
+  getWhatsAppLinkedDevice,
+  linkWhatsAppDevice,
+  unlinkWhatsAppDevice,
+  getWhatsAppLinkedReady,
   connectWhatsAppEmbeddedSignup,
   getWhatsAppEmbeddedSignupSettings,
   updateWhatsAppEmbeddedSignupSettings,

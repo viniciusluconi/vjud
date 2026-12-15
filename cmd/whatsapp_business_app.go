@@ -361,6 +361,10 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	} else if exists {
 		return nil
 	}
+	// A message the linked device sent comes back as an echo: it is stored already.
+	if matchLinkedEcho(app, m) {
+		return nil
+	}
 
 	contactID, err := upsertWhatsAppContact(app, m)
 	if err != nil {
