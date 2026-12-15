@@ -102,7 +102,7 @@
                           :aria-label="$t('globals.terms.remove')"
                           @click="removeField(index)"
                         >
-                          <X class="w-4 h-4" aria-hidden="true" />
+                          <X aria-hidden="true" />
                         </Button>
                       </div>
                     </div>

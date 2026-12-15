@@ -22,7 +22,11 @@ export const buttonVariants = cva(
         xs: 'h-7 px-2.5',
         sm: 'h-8 px-3.5 text-xs',
         lg: 'h-11 px-8',
-        icon: 'h-10 w-10 [&_svg]:size-5'
+        // Icon-only buttons. Each size has one icon size, so no screen sizes icons on its own.
+        'icon-lg': 'size-12 [&_svg]:size-6',
+        icon: 'size-10 [&_svg]:size-6',
+        'icon-sm': 'size-8 [&_svg]:size-[18px]',
+        'icon-xs': 'size-7 [&_svg]:size-4'
       }
     },
     defaultVariants: {

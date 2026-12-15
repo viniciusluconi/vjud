@@ -61,7 +61,7 @@
           <CopyButton
             v-if="email"
             :text="email"
-            class="h-8 w-8 shrink-0 can-hover:opacity-0 can-hover:group-hover/detail:opacity-100 focus-visible:opacity-100 [&_svg]:h-4 [&_svg]:w-4"
+            class="shrink-0 can-hover:opacity-0 can-hover:group-hover/detail:opacity-100 focus-visible:opacity-100"
           />
         </li>
         <li v-if="contact?.external_user_id" :class="DETAIL_ROW_CLASS">
@@ -138,6 +138,7 @@ import { getInitials } from '@shared-ui/utils/string.js'
 import JunoIcon from './JunoIcon.vue'
 import { PANEL_DIVIDER_CLASS, PANEL_ICON_CLASS, PANEL_ROW_CLASS } from './panelStyles'
 import countries from '@shared-ui/constants/countries.js'
+import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 import { useConversationStore } from '@/stores/conversation'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
@@ -147,7 +148,7 @@ import api from '@/api'
 const ACTION_CLASS =
   'group/action flex w-16 flex-col items-center gap-1.5 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const ACTION_CIRCLE_CLASS =
-  'flex size-12 items-center justify-center rounded-full border border-border bg-background transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-5'
+  'flex size-12 items-center justify-center rounded-full border border-border bg-background transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-6'
 const DETAIL_ROW_CLASS =
   'group/detail flex min-h-12 items-center gap-4 rounded-xl px-4 py-2 text-[15px] leading-5'
 
@@ -165,15 +166,9 @@ const initials = computed(() => {
 })
 const email = computed(() => contact.value?.email || '')
 
-const phoneNumber = computed(() => {
-  const number = contact.value?.phone_number || ''
-  const countryCodeValue = contact.value?.phone_number_country_code || ''
-  if (!number || !countryCodeValue) return number
-
-  const country = countries.find((c) => c.iso_2 === countryCodeValue)
-  if (!country) return number
-  return `${country.calling_code} ${number}`
-})
+const phoneNumber = computed(() =>
+  formatPhoneNumber(contact.value?.phone_number || '', contact.value?.phone_number_country_code)
+)
 
 // Under the name WhatsApp shows the number; without one, the email.
 const subtitle = computed(() => phoneNumber.value || email.value)

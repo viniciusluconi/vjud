@@ -3,7 +3,7 @@
     <DropdownMenuTrigger as-child>
       <Button variant="ghost" class="h-6 w-6 p-0" @click.stop>
         <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
-        <MoreHorizontal class="h-3 w-3" />
+        <MoreHorizontal />
       </Button>
     </DropdownMenuTrigger>
 

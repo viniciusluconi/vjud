@@ -71,11 +71,11 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" @click="addNotification('breach')">
-            <Plus class="w-4 h-4" />
+            <Plus />
             {{ t('admin.sla.addBreachAlert') }}
           </Button>
           <Button type="button" variant="outline" size="sm" @click="addNotification('warning')">
-            <Plus class="w-4 h-4" />
+            <Plus />
             {{ t('admin.sla.addWarningAlert') }}
           </Button>
         </div>
@@ -118,12 +118,12 @@
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               :aria-label="t('globals.terms.remove')"
               @click.prevent="removeNotification(index)"
-              class="h-8 w-8 shrink-0 text-muted-foreground"
+              class="shrink-0 text-muted-foreground"
             >
-              <X class="h-4 w-4" aria-hidden="true" />
+              <X aria-hidden="true" />
             </Button>
           </CardHeader>
           <CardContent class="p-4 pt-0 sm:p-5 sm:pt-0">

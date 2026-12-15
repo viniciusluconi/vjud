@@ -21,24 +21,24 @@
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="EDGE_PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.firstPage')"
           :disabled="page <= 1"
           @click="goToPage(1)"
         >
-          <ChevronsLeft class="h-4 w-4" aria-hidden="true" />
+          <ChevronsLeft aria-hidden="true" />
         </Button>
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.previousPage')"
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
         >
-          <ChevronLeft class="h-4 w-4" aria-hidden="true" />
+          <ChevronLeft aria-hidden="true" />
         </Button>
 
         <div class="flex items-center bg-muted rounded-lg p-1">
@@ -71,24 +71,24 @@
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.nextPage')"
           :disabled="page >= totalPages"
           @click="goToPage(page + 1)"
         >
-          <ChevronRight class="h-4 w-4" aria-hidden="true" />
+          <ChevronRight aria-hidden="true" />
         </Button>
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="EDGE_PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.lastPage')"
           :disabled="page >= totalPages"
           @click="goToPage(totalPages)"
         >
-          <ChevronsRight class="h-4 w-4" aria-hidden="true" />
+          <ChevronsRight aria-hidden="true" />
         </Button>
       </nav>
     </div>
@@ -96,8 +96,8 @@
 </template>
 
 <script setup>
-const EDGE_PAGE_BUTTON_CLASS = 'hidden h-8 w-8 p-0 sm:inline-flex'
-const PAGE_BUTTON_CLASS = 'h-8 w-8 p-0'
+const EDGE_PAGE_BUTTON_CLASS = 'hidden sm:inline-flex'
+const PAGE_BUTTON_CLASS = ''
 
 import { computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'

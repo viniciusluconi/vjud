@@ -28,12 +28,12 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.assignAgent')"
           :aria-label="t('actions.assignAgent')"
         >
-          <UserPlus class="w-4 h-4" />
+          <UserPlus />
         </Button>
       </template>
     </SelectAgentCombobox>
@@ -48,12 +48,12 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.assignTeam')"
           :aria-label="t('actions.assignTeam')"
         >
-          <Users class="w-4 h-4" />
+          <Users />
         </Button>
       </template>
     </SelectTeamCombobox>
@@ -67,12 +67,12 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.addTags')"
           :aria-label="t('actions.addTags')"
         >
-          <Tag class="w-4 h-4" />
+          <Tag />
         </Button>
       </template>
     </SelectTagCombobox>
@@ -81,12 +81,12 @@
 
     <Button
       variant="ghost"
-      size="icon"
+      size="icon-sm"
       class="ml-auto"
       :aria-label="t('conversation.bulkActions.clearSelection')"
       @click="conversationStore.clearSelection()"
     >
-      <X class="w-4 h-4" />
+      <X />
     </Button>
   </div>
 </template>

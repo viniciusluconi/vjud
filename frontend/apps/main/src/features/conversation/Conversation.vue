@@ -6,11 +6,12 @@
         <Button
           v-if="isMobile"
           variant="ghost"
-          class="w-11 h-11 lg:w-8 lg:h-8 p-0 shrink-0 -ml-2 lg:-ml-1"
+          size="icon"
+          class="max-lg:size-11 shrink-0 -ml-2 lg:-ml-1"
           :aria-label="t('globals.messages.back')"
           @click="goBackToList"
         >
-          <ChevronLeft class="w-4 h-4" />
+          <ChevronLeft />
         </Button>
         <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details, which
              close from their own header. -->
@@ -44,10 +45,11 @@
           <DropdownMenuTrigger as-child>
             <Button
               variant="ghost"
+              size="icon"
               :class="MOBILE_ICON_BUTTON_CLASS"
               :aria-label="t('globals.messages.moreActions')"
             >
-              <MoreHorizontal class="w-4 h-4" />
+              <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="min-w-56">
@@ -96,7 +98,7 @@
 
 <script setup>
 const MOBILE_ICON_BUTTON_CLASS =
-  'size-11 rounded-full p-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground lg:size-10 [&_svg]:size-6'
+  'max-lg:size-11 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
@@ -115,7 +117,7 @@ import {
 } from '@shared-ui/components/ui/dropdown-menu'
 import { Button } from '@shared-ui/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import countries from '@shared-ui/constants/countries.js'
+import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 import MessageList from '@/features/conversation/message/MessageList.vue'
 import ReplyBox from './ReplyBox.vue'
 import WhatsAppComposer from './WhatsAppComposer.vue'
@@ -159,10 +161,7 @@ const isTyping = computed(() => !!conversationStore.conversation.isTyping)
 const contactSubtitle = computed(() => {
   if (isTyping.value) return t('globals.terms.typing').toLowerCase()
   const phone = contact.value?.phone_number
-  if (phone) {
-    const country = countries.find((c) => c.iso_2 === contact.value?.phone_number_country_code)
-    return country ? `${country.calling_code} ${phone}` : phone
-  }
+  if (phone) return formatPhoneNumber(phone, contact.value?.phone_number_country_code)
   return contact.value?.email || ''
 })
 const openDetails = () => {

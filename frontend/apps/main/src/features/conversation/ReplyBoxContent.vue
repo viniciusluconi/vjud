@@ -122,8 +122,8 @@
         <Button
           v-if="!isFullscreen"
           type="button"
-          size="icon"
-          class="text-muted-foreground max-md:h-11 max-md:w-11"
+          size="icon-sm"
+          class="text-muted-foreground max-md:size-11"
           variant="ghost"
           :aria-label="t('globals.terms.collapse')"
           @click="emit('minimize')"
@@ -132,8 +132,8 @@
         </Button>
         <Button
           type="button"
-          size="icon"
-          class="text-muted-foreground max-md:h-11 max-md:w-11"
+          size="icon-sm"
+          class="text-muted-foreground max-md:size-11"
           variant="ghost"
           :aria-label="isFullscreen ? t('globals.terms.collapse') : t('globals.terms.expand')"
           @click="toggleFullscreen"
@@ -215,7 +215,7 @@
               :aria-label="t('replyBox.removeCC')"
               @click="hideRecipientField('cc')"
             >
-              <X class="w-4 h-4" />
+              <X />
             </Button>
           </div>
         </div>
@@ -239,7 +239,7 @@
               :aria-label="t('replyBox.removeBCC')"
               @click="hideRecipientField('bcc')"
             >
-              <X class="w-4 h-4" />
+              <X />
             </Button>
           </div>
         </div>

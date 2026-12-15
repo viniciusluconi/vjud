@@ -80,8 +80,10 @@ The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit
 As in WhatsApp, the current item's icon is filled, with its inner details cut out in the button's tone; the others stay outlines.
 Notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
-The list, conversation, contact panel and search headers use 40px round buttons with 24px icons, the same as the rail.
+The list, conversation, contact panel and search headers use the `icon` button: 40px round with 24px icons, the same as the rail.
 A conversation's tags show in its row as WhatsApp Business shows labels: a filled `primary` tag, two stacked for more than one, with the names on hover.
+
+Show phone numbers with `formatPhoneNumber`: "+55 11 91234 5678" for mobiles and "+55 11 3456 7890" for landlines.
 
 Use [FormGrid](shared-ui/components/FormGrid.vue) for responsive form fields.
 Pass `compact` for narrower fields. Use container queries when columns need stable widths.
@@ -129,9 +131,14 @@ Buttons are pills.
 | `sm` | 32px high | Dense controls with 12px text |
 | `xs` | 28px high | Compact controls |
 | `lg` | 44px high | Prominent actions |
-| `icon` | 40px round | Icon actions, with 20px icons |
+| `icon-lg` | 48px round, 24px icon | Floating send and forward |
+| `icon` | 40px round, 24px icon | Headers, the composer, viewers, and actions beside 40px fields |
+| `icon-sm` | 32px round, 18px icon | Row, form, table, pagination, and editor toolbar actions |
+| `icon-xs` | 28px round, 16px icon | Inline actions such as copy, menus in notes, and reordering |
 
-Text button icons use `size-4`. Keep icons within a group consistent in size, stroke, and color.
+Text buttons of every size use 16px icons. The Button sets every icon size: never size an icon inside a button,
+and pick the size that fits instead. `Toggle` has `icon-sm` too. Raw buttons that look like icon actions use
+`buttonVariants({ variant, size })`. Keep icons within a group consistent in size, stroke, and color.
 Give icon actions an accessible label and hide decorative icons with `aria-hidden="true"`.
 Inside forms, give every supporting button `type="button"` and submit buttons `type="submit"`.
 
@@ -191,6 +198,7 @@ On phones the header drops go to the message and zoom, so the name keeps its roo
 The photo sits between 44px round arrows on `bg-popover` with a soft shadow, and its caption is under it in 14px text with WhatsApp's formatting.
 Clicking the photo zooms in where it was clicked and the photo follows the pointer; clicking again zooms out.
 An 88px strip under a hairline holds every photo and video of the conversation, oldest first, as 60px tiles; the open one shrinks inside a 3px `primary` ring.
+The strip shows no scrollbar: `icon-sm` arrows at its ends slide it while there is more that way.
 The arrow keys page through the strip and Escape closes the viewer. Stickers, private notes and deleted messages are left out.
 
 ## Contact panel

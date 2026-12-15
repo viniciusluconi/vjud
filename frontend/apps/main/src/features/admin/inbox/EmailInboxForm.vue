@@ -25,7 +25,7 @@
         >
           <span class="flex items-center gap-2 font-semibold">
             <img v-if="provider.icon" :src="provider.icon" alt="" class="size-5" />
-            <Mail v-else class="size-5" aria-hidden="true" />
+            <Mail v-else aria-hidden="true" />
             {{ $t(provider.label) }}
           </span>
           <span class="text-sm font-normal text-muted-foreground">{{
@@ -56,7 +56,7 @@
           :disabled="isSubmittingOAuth"
           @click="reconnectOAuth"
         >
-          <RefreshCw class="size-4" aria-hidden="true" />
+          <RefreshCw aria-hidden="true" />
           {{ $t('globals.terms.reconnect') }}
         </Button>
       </div>
@@ -120,7 +120,7 @@
               {{ $t('globals.terms.emailAlias', 2) }}
             </h3>
             <Button type="button" variant="outline" size="sm" class="shrink-0" @click="addAlias">
-              <Plus class="size-4" aria-hidden="true" />
+              <Plus aria-hidden="true" />
               {{ $t('globals.messages.add') }}
             </Button>
           </div>
@@ -188,12 +188,12 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   class="col-start-2 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-3"
                   :aria-label="$t('globals.terms.remove')"
                   @click="removeAlias(index)"
                 >
-                  <Trash2 class="size-4" aria-hidden="true" />
+                  <Trash2 aria-hidden="true" />
                 </Button>
                 <FormMessage class="col-span-full" />
               </FormItem>

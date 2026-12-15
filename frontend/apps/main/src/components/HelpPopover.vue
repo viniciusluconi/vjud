@@ -4,8 +4,8 @@
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        class="size-7 text-muted-foreground"
+        size="icon-xs"
+        class="text-muted-foreground"
         :aria-label="$t('globals.terms.help')"
       >
         <CircleHelp aria-hidden="true" />

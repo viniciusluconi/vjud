@@ -162,11 +162,11 @@ onMounted(async () => {
         ref="backButton"
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         class="absolute left-2"
         :aria-label="t('globals.messages.goBack')"
         @click="back"
-        ><ArrowLeft class="size-4" aria-hidden="true"
+        ><ArrowLeft aria-hidden="true"
       /></Button>
       <h3 v-if="!help.article" class="text-base font-semibold text-foreground">
         {{ t('globals.terms.help') }}
@@ -175,13 +175,13 @@ onMounted(async () => {
         v-if="canExpand"
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         class="absolute right-2"
         :aria-label="widget.isExpanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
         @click="toggleExpand"
       >
-        <Minimize2 v-if="widget.isExpanded" class="size-4" aria-hidden="true" />
-        <Maximize2 v-else class="size-4" aria-hidden="true" />
+        <Minimize2 v-if="widget.isExpanded" aria-hidden="true" />
+        <Maximize2 v-else aria-hidden="true" />
       </Button>
       <CloseWidgetButton class="absolute right-2 inset-y-0 my-auto" />
     </header>

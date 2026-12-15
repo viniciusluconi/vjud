@@ -13,7 +13,7 @@
           :aria-label="t('globals.messages.markAllAsRead')"
           @click="handleMarkAllAsRead"
         >
-          <CheckCheck class="h-3.5 w-3.5" />
+          <CheckCheck />
         </Button>
         <Button
           v-if="notificationStore.notifications.length > 0"
@@ -24,7 +24,7 @@
           :aria-label="t('globals.messages.deleteAll')"
           @click="handleDeleteAll"
         >
-          <Trash2 class="h-3.5 w-3.5" />
+          <Trash2 />
         </Button>
       </div>
     </div>
@@ -85,21 +85,20 @@
               <Button
                 v-if="!notification.is_read"
                 variant="ghost"
-                size="sm"
-                class="h-5 w-5 p-0"
+                size="icon-xs"
                 :aria-label="t('globals.messages.markAsRead')"
                 @click.stop="handleMarkAsRead(notification)"
               >
-                <Check class="h-2.5 w-2.5" />
+                <Check />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
-                class="h-5 w-5 p-0 hover:text-destructive"
+                size="icon-xs"
+                class="hover:text-destructive"
                 :aria-label="t('globals.messages.delete')"
                 @click.stop="handleDelete(notification)"
               >
-                <X class="h-2.5 w-2.5" />
+                <X />
               </Button>
             </div>
           </div>

@@ -7,6 +7,7 @@
         v-if="view === 'details'"
         type="button"
         variant="ghost"
+        size="icon"
         :class="PANEL_HEADER_BUTTON_CLASS"
         :aria-label="t('globals.messages.close')"
         @click="emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)"
@@ -18,6 +19,7 @@
         ref="backButton"
         type="button"
         variant="ghost"
+        size="icon"
         :class="PANEL_HEADER_BUTTON_CLASS"
         :aria-label="t('globals.messages.back')"
         @click="goBack"
@@ -34,6 +36,7 @@
           <Button
             type="button"
             variant="ghost"
+            size="icon"
             :class="PANEL_HEADER_BUTTON_CLASS"
             :aria-label="t('contact.editContact')"
             aria-haspopup="dialog"
@@ -140,8 +143,8 @@
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          class="h-7 w-7 text-muted-foreground"
+                          size="icon-xs"
+                          class="text-muted-foreground"
                           :aria-label="t('conversation.sidebar.suggestTags')"
                           :disabled="isSuggestingTags"
                           @click="suggestTags"
@@ -164,7 +167,7 @@
                     class="max-w-full gap-1 px-2 text-xs"
                     @click="applySuggestedTag(suggestion)"
                   >
-                    <Plus class="h-3 w-3" aria-hidden="true" />
+                    <Plus aria-hidden="true" />
                     <span class="truncate">{{ suggestion }}</span>
                   </Button>
                 </div>

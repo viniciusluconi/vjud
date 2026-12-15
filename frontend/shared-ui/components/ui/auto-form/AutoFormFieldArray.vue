@@ -74,8 +74,8 @@ provide(FieldContextKey, fieldContext)
                   />
 
                   <div class="!my-4 flex justify-end">
-                    <Button type="button" size="icon" variant="secondary" @click="remove(index)">
-                      <TrashIcon :size="16" />
+                    <Button type="button" size="icon-sm" variant="secondary" @click="remove(index)">
+                      <TrashIcon />
                     </Button>
                   </div>
                   <Separator v-if="!field.isLast" />
@@ -88,7 +88,7 @@ provide(FieldContextKey, fieldContext)
                 class="mt-4 flex items-center"
                 @click="push(null)"
               >
-                <PlusIcon class="mr-2" :size="16" />
+                <PlusIcon class="mr-2" />
                 {{ $t('globals.messages.add') }}
               </Button>
             </AccordionContent>

@@ -15,7 +15,7 @@
         <CircleCheck class="size-4 text-green-600" />
         <span>
           {{ $t('admin.inbox.whatsapp.linkedDevice.connected') }}
-          <span v-if="status.phone" class="font-mono">+{{ status.phone }}</span>
+          <span v-if="status.phone" class="tabular-nums">{{ formatPhoneNumber(status.phone) }}</span>
         </span>
       </div>
       <Button variant="outline" :is-loading="busy" :disabled="busy" @click="confirmOpen = true">
@@ -165,6 +165,7 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { resetWhatsAppLinkedReady } from '@main/features/conversation/useWhatsAppLinkedReady.js'
 import { linkedBlockLines, restrictionState } from '@main/features/conversation/whatsappLinkedBlock.js'
 import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
+import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 
 const props = defineProps({
   inboxId: { type: Number, required: true }

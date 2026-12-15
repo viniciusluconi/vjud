@@ -23,11 +23,11 @@
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         :aria-label="t('globals.terms.remove')"
         @click="remove(index)"
       >
-        <X class="w-4 h-4" />
+        <X />
       </Button>
     </div>
     <Button type="button" variant="outline" size="sm" @click="push({ ...newItem })">

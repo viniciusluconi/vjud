@@ -5,7 +5,7 @@
         type="button"
         @click="$emit('goBack')"
         variant="ghost"
-        size="sm"
+        size="icon-sm"
         :aria-label="$t('globals.messages.goBack')"
       >
         <ArrowLeft />
@@ -15,8 +15,8 @@
     <div class="flex items-center gap-2 ml-auto">
       <DropdownMenu v-if="!widgetStore.isMobileFullScreen || canDownloadTranscript">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="sm" :aria-label="$t('globals.terms.more')">
-            <Ellipsis class="size-4" />
+          <Button type="button" variant="ghost" size="icon-sm" :aria-label="$t('globals.terms.more')">
+            <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

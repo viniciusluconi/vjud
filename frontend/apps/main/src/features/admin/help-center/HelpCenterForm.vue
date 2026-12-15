@@ -152,12 +152,12 @@
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 :aria-label="`${t('globals.terms.remove')} ${field.value || ''}`"
                 :disabled="localeFields.length <= 1"
                 @click="removeLocale(index)"
               >
-                <X class="w-4 h-4" />
+                <X />
               </Button>
             </div>
             <Button type="button" variant="outline" size="sm" @click="pushLocale('')">

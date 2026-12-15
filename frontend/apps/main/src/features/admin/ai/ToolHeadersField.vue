@@ -19,17 +19,17 @@
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         :aria-label="t('globals.terms.remove')"
         class="text-muted-foreground hover:text-foreground"
         @click="removeHeader(index)"
       >
-        <X class="w-4 h-4" />
+        <X />
       </Button>
     </div>
 
     <Button type="button" variant="ghost" size="sm" class="text-foreground" @click="addHeader">
-      <Plus class="w-4 h-4" />
+      <Plus />
       {{ t('admin.ai.tool.addHeader') }}
     </Button>
   </div>

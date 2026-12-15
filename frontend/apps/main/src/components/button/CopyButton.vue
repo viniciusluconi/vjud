@@ -2,12 +2,12 @@
   <Button
     type="button"
     variant="ghost"
-    size="icon"
-    class="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-accent"
+    size="icon-xs"
+    class="text-muted-foreground hover:text-foreground hover:bg-accent"
     @click="copy"
   >
-    <Check v-if="copied" class="h-4 w-4 text-success" />
-    <Copy v-else class="h-4 w-4" />
+    <Check v-if="copied" class="text-success" />
+    <Copy v-else />
   </Button>
 </template>
 

@@ -842,12 +842,12 @@
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
+                                size="icon-sm"
                                 class="shrink-0"
                                 :aria-label="$t('globals.terms.remove')"
                                 @click="removeHomeApp(index)"
                               >
-                                <X class="w-4 h-4" aria-hidden="true" />
+                                <X aria-hidden="true" />
                               </Button>
                             </div>
                           </template>
@@ -860,7 +860,7 @@
                             size="sm"
                             @click="addHomeApp('announcement')"
                           >
-                            <Plus class="w-4 h-4" />
+                            <Plus />
                             {{ $t('globals.messages.addAnnouncement') }}
                           </Button>
                           <Button
@@ -869,7 +869,7 @@
                             size="sm"
                             @click="addHomeApp('external_link')"
                           >
-                            <Plus class="w-4 h-4" />
+                            <Plus />
                             {{ $t('globals.messages.addExternalLink') }}
                           </Button>
                           <Button
@@ -879,7 +879,7 @@
                             :disabled="!form.values.config.help?.help_center_id || hasHelpHomeApp"
                             @click="addHomeApp('help')"
                           >
-                            <Plus class="w-4 h-4" />
+                            <Plus />
                             {{ $t('widget.addHelpHomeApp') }}
                           </Button>
                         </div>

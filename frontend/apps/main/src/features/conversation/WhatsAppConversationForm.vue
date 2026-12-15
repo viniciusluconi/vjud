@@ -73,7 +73,7 @@
             <div class="min-w-0">
               <p class="font-medium">{{ contact.first_name }} {{ contact.last_name }}</p>
               <p v-if="contact.phone_number" class="text-xs text-muted-foreground truncate">
-                {{ contact.phone_number }}
+                {{ formatPhoneNumber(contact.phone_number, contact.phone_number_country_code) }}
               </p>
               <p v-if="contact.email" class="text-xs text-muted-foreground truncate">
                 {{ contact.email }}
@@ -208,6 +208,7 @@ import ContactSearchResults from './ContactSearchResults.vue'
 import api from '@/api'
 import { useNewConversationDraft } from './useNewConversationDraft.js'
 import { useClearBlockedSelfAssignee } from './useClearBlockedSelfAssignee.js'
+import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 import {
   ROW_CLASS,
   ROW_LABEL_CLASS,

@@ -31,8 +31,8 @@
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            class="group h-7 w-7 shrink-0 text-muted-foreground [&_svg]:size-3.5"
+            size="icon-xs"
+            class="group shrink-0 text-muted-foreground"
             :aria-label="$t('copilot.clearChat')"
             @click="clearChat"
           >
@@ -137,11 +137,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="copyAnswer(msg.content)"
                 >
-                  <Copy class="h-3.5 w-3.5" />
+                  <Copy />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('globals.terms.copy') }}</TooltipContent>
@@ -151,11 +151,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="insertIntoReply(msg.content)"
                 >
-                  <Reply class="h-3.5 w-3.5" />
+                  <Reply />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.insertIntoReply') }}</TooltipContent>
@@ -165,11 +165,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="addAsPrivateNote(msg.content)"
                 >
-                  <StickyNote class="h-3.5 w-3.5" />
+                  <StickyNote />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.addAsPrivateNote') }}</TooltipContent>

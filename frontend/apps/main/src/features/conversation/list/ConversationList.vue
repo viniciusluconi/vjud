@@ -138,7 +138,7 @@
           @click="conversationStore.fetchNextConversations"
           :disabled="conversationStore.conversations.fetching"
           :aria-busy="conversationStore.conversations.fetching || undefined"
-          class="text-muted-foreground max-md:h-11 [&_svg]:size-3.5"
+          class="text-muted-foreground max-md:h-11"
         >
           <Loader2
             v-if="conversationStore.conversations.fetching"
@@ -200,7 +200,7 @@ import ConversationListItemSkeleton from '@/features/conversation/list/Conversat
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
 
 const HEADER_BUTTON_CLASS =
-  'h-10 w-10 shrink-0 rounded-full text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground [&_svg]:size-6 max-lg:h-11 max-lg:w-11'
+  'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground max-lg:size-11'
 // The full search page needs at least this many characters.
 const MIN_FULL_SEARCH_LENGTH = 3
 

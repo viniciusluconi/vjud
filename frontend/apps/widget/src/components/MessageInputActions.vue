@@ -16,10 +16,10 @@
       :disabled="uploading || disabled"
       :aria-label="$t('globals.messages.attachFile')"
       variant="ghost"
-      size="sm"
-      class="h-8 w-8 p-0 hover:bg-muted/50 border-0"
+      size="icon-sm"
+      class="hover:bg-muted/50 border-0"
     >
-      <Paperclip class="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <Paperclip class="text-muted-foreground" aria-hidden="true" />
     </Button>
 
     <div class="relative">
@@ -33,10 +33,10 @@
         :title="$t('globals.messages.addEmoji')"
         :aria-label="$t('globals.messages.addEmoji')"
         variant="ghost"
-        size="sm"
-        class="h-8 w-8 p-0 hover:bg-muted/50 border-0"
+        size="icon-sm"
+        class="hover:bg-muted/50 border-0"
       >
-        <Smile class="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <Smile class="text-muted-foreground" aria-hidden="true" />
       </Button>
 
       <Transition

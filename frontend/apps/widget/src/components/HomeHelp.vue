@@ -27,7 +27,7 @@ const open = (article) => {
       @click="open()"
     >
       {{ $t('widget.searchArticles') }}
-      <Search class="size-4" aria-hidden="true" />
+      <Search aria-hidden="true" />
     </Button>
     <Button
       v-for="article in help.featured"

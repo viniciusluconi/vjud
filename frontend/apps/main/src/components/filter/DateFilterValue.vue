@@ -12,7 +12,7 @@
             )
           "
         >
-          <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
+          <CalendarIcon class="mr-2" aria-hidden="true" />
           {{ rangeLabel || placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>
@@ -41,7 +41,7 @@
             )
           "
         >
-          <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
+          <CalendarIcon class="mr-2" aria-hidden="true" />
           {{ modelValue ? formatDisplay(modelValue) : placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>

@@ -31,7 +31,7 @@
                 class="h-auto gap-1 p-0 font-normal"
               >
                 {{ t('globals.messages.viewArticle') }}
-                <ExternalLink class="size-3.5" aria-hidden="true" />
+                <ExternalLink aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -140,12 +140,12 @@
                       <span class="text-xs uppercase text-muted-foreground">{{ locale }}</span>
                       <Check
                         v-if="locale === loadedArticle.locale"
-                        class="size-4 shrink-0"
+                        class="shrink-0"
                         aria-hidden="true"
                       />
                       <ChevronRight
                         v-else
-                        class="size-4 shrink-0 text-muted-foreground"
+                        class="shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
                     </Button>
@@ -154,8 +154,8 @@
                         <Button
                           type="button"
                           variant="outline"
-                          size="icon"
-                          class="h-auto shrink-0 text-muted-foreground hover:text-destructive"
+                          size="icon-sm"
+                          class="shrink-0 text-muted-foreground hover:text-destructive"
                           :aria-label="t('helpCenter.unlinkTranslation')"
                           @click="askUnlink(locale)"
                         >
@@ -195,7 +195,7 @@
                   class="w-full"
                   @click="openLinkDialog"
                 >
-                  <Link2 class="mr-2 size-4" aria-hidden="true" />
+                  <Link2 class="mr-2" aria-hidden="true" />
                   {{ t('helpCenter.linkExistingArticle') }}
                 </Button>
               </div>
@@ -240,7 +240,7 @@
                   size="sm"
                   @click="emit('create-translation-collection', { locale: form.values.locale })"
                 >
-                  <Plus class="mr-2 size-4" aria-hidden="true" />
+                  <Plus class="mr-2" aria-hidden="true" />
                   {{ t('helpCenter.newCollection') }}
                 </Button>
 

@@ -57,11 +57,11 @@
           type="button"
           @click="sendMessage"
           :aria-label="$t('globals.messages.send')"
-          size="sm"
-          class="h-8 w-8 shrink-0 p-0 rounded-full disabled:opacity-50 disabled:cursor-not-allowed border-0"
+          size="icon-sm"
+          class="shrink-0 disabled:opacity-50 disabled:cursor-not-allowed border-0"
           :disabled="!newMessage.trim() || isUploading || isSending"
         >
-          <ArrowUp class="w-4 h-4" aria-hidden="true" />
+          <ArrowUp aria-hidden="true" />
         </Button>
       </div>
     </div>

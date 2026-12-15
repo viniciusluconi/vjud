@@ -186,7 +186,7 @@
               @click="regenerateAPIKey"
               :disabled="isAPIKeyLoading"
             >
-              <RotateCcw class="w-4 h-4 mr-1" />
+              <RotateCcw class="mr-1" />
               {{ $t('globals.messages.regenerate') }}
             </Button>
             <Button
@@ -196,7 +196,7 @@
               @click="revokeAPIKey"
               :disabled="isAPIKeyLoading"
             >
-              <Trash2 class="w-4 h-4 mr-1" />
+              <Trash2 class="mr-1" />
               {{ $t('globals.messages.revoke') }}
             </Button>
           </div>
@@ -214,7 +214,7 @@
         <Key class="w-8 h-8 text-muted-foreground mx-auto mb-2" />
         <p class="ui-description mb-3">{{ $t('admin.agent.apiKey.noKey') }}</p>
         <Button type="button" @click="generateAPIKey" :disabled="isAPIKeyLoading">
-          <Plus class="w-4 h-4" />
+          <Plus />
           {{ $t('agent.generateApiKey') }}
         </Button>
       </div>

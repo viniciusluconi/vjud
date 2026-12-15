@@ -15,8 +15,8 @@ const { toggleSidebar } = useSidebar();
   <Button
     data-sidebar="trigger"
     variant="ghost"
-    size="icon"
-    :class="cn('h-11 w-11 lg:h-7 lg:w-7', props.class)"
+    size="icon-xs"
+    :class="cn('max-lg:size-11', props.class)"
     @click="toggleSidebar"
   >
     <ViewVerticalIcon />

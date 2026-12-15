@@ -397,7 +397,7 @@ onMounted(async () => {
           :disabled="modelValue.length >= MAX_CAMPAIGNS"
           @click="add()"
         >
-          <Plus class="size-4" />
+          <Plus />
           {{ t('widget.addCampaign') }}
         </Button>
         <p v-if="modelValue.length >= MAX_CAMPAIGNS" :class="HINT_CLASS">
@@ -464,7 +464,7 @@ onMounted(async () => {
     <template v-else>
       <div data-campaign-editor class="flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" size="sm" class="-ml-2" @click="selected = ''">
-          <ChevronRight class="size-4 rotate-180" />
+          <ChevronRight class="rotate-180" />
           {{ t('widget.backToCampaigns') }}
         </Button>
         <div class="flex gap-2">

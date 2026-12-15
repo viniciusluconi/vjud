@@ -3,11 +3,11 @@
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      class="size-8 max-md:size-11"
+      size="icon-sm"
+      class="max-md:size-11"
       :aria-label="$t('globals.messages.moreActions')"
     >
-      <MoreVertical class="size-4" aria-hidden="true" />
+      <MoreVertical aria-hidden="true" />
     </Button>
   </DropdownMenuTrigger>
 </template>

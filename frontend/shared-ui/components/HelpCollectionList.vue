@@ -47,9 +47,9 @@ defineEmits(['collection', 'article'])
           :data-help-article="item.id"
           @click="$emit('article', item)"
         >
-          <FileText class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <FileText class="shrink-0 text-muted-foreground" aria-hidden="true" />
           <span class="flex-1 min-w-0 break-words">{{ item.title }}</span>
-          <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </li>
       <li v-for="child in searching ? [] : collections" :key="`collection-${child.id}`">
@@ -75,7 +75,7 @@ defineEmits(['collection', 'article'])
               )
             }}</span>
           </span>
-          <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </li>
     </ul>

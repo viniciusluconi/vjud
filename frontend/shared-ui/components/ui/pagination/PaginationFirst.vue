@@ -1,5 +1,4 @@
 <script setup>
-import { cn } from '../../../lib/utils';
 import { Button } from '../button';
 import { ChevronsLeft } from 'lucide-vue-next';
 import { PaginationFirst } from 'reka-ui';
@@ -20,7 +19,7 @@ const delegatedProps = computed(() => {
 
 <template>
   <PaginationFirst v-bind="delegatedProps">
-    <Button :class="cn('w-10 h-10 p-0', props.class)" variant="outline">
+    <Button :class="props.class" variant="outline" size="icon">
       <slot>
         <ChevronsLeft />
       </slot>

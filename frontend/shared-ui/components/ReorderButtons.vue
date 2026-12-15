@@ -17,8 +17,7 @@ const { t } = useI18n()
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      class="size-7"
+      size="icon-xs"
       :disabled="index === 0"
       :aria-label="t('globals.messages.moveUp')"
       @click="emit('move', -1)"
@@ -28,8 +27,7 @@ const { t } = useI18n()
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      class="size-7"
+      size="icon-xs"
       :disabled="index === length - 1"
       :aria-label="t('globals.messages.moveDown')"
       @click="emit('move', 1)"

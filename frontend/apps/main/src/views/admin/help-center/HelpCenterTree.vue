@@ -28,24 +28,24 @@
             </Select>
 
             <Button variant="outline" size="icon" @click="toggleExpandAll">
-              <component :is="allExpanded ? ChevronsDownUp : ChevronsUpDown" class="h-4 w-4" />
+              <component :is="allExpanded ? ChevronsDownUp : ChevronsUpDown" />
               <span class="sr-only">{{
                 allExpanded ? t('globals.messages.collapseAll') : t('globals.messages.expandAll')
               }}</span>
             </Button>
 
             <Button variant="outline" @click="openInsights">
-              <BarChart3 class="h-4 w-4" />
+              <BarChart3 />
               {{ t('helpCenter.insights') }}
             </Button>
 
             <Button variant="outline" @click="visitSite">
-              <ExternalLink class="h-4 w-4" />
+              <ExternalLink />
               {{ t('helpCenter.visitSite') }}
             </Button>
 
             <Button @click="openCreateCollectionModal">
-              <Plus class="h-4 w-4" />
+              <Plus />
               {{ t('helpCenter.newCollection') }}
             </Button>
 
@@ -53,7 +53,7 @@
               <DropdownMenuTrigger as-child>
                 <Button variant="ghost" size="sm">
                   <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
-                  <MoreVertical class="h-4 w-4" />
+                  <MoreVertical />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -88,7 +88,7 @@
               </div>
               <p class="text-muted-foreground mb-6">{{ t('helpCenter.noCollections') }}</p>
               <Button @click="openCreateCollectionModal">
-                <Plus class="h-4 w-4 mr-2" />
+                <Plus class="mr-2" />
                 {{ t('helpCenter.newCollection') }}
               </Button>
             </div>

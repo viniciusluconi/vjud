@@ -94,14 +94,14 @@
         <p class="min-w-0 flex-1 truncate text-[15px] text-foreground">{{ selectedNames }}</p>
         <Button
           type="button"
-          size="icon"
-          class="size-12 shrink-0 rounded-full shadow-md"
+          size="icon-lg"
+          class="shrink-0 shadow-md"
           :aria-label="t('globals.messages.send')"
           :isLoading="sending"
           :disabled="sending"
           @click="send"
         >
-          <SendHorizontal class="!size-6" fill="currentColor" :stroke-width="1.5" aria-hidden="true" />
+          <SendHorizontal fill="currentColor" :stroke-width="1.5" aria-hidden="true" />
         </Button>
       </div>
     </DialogContent>

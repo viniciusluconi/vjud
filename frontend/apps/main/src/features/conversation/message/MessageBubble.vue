@@ -58,7 +58,7 @@
                 :aria-label="t('conversation.message.options')"
                 @click.stop="openMenuFromChevron"
               >
-                <ChevronDown class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <ChevronDown class="size-5" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </div>
 

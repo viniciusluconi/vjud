@@ -23,7 +23,7 @@
       </Badge>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="minimized ? t('globals.terms.expand') : t('globals.terms.collapse')"
@@ -34,7 +34,7 @@
       </Button>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="[HEADER_BUTTON_CLASS, 'max-sm:hidden']"
         :aria-label="expanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
@@ -44,7 +44,7 @@
       </Button>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="t('globals.messages.close')"
@@ -98,7 +98,7 @@ import EmailConversationForm from './EmailConversationForm.vue'
 import WhatsAppConversationForm from './WhatsAppConversationForm.vue'
 import { useNewConversationDraft, clearNewConversationDrafts } from './useNewConversationDraft.js'
 
-const HEADER_BUTTON_CLASS = 'h-8 w-8 max-sm:h-11 max-sm:w-11 text-muted-foreground'
+const HEADER_BUTTON_CLASS = 'max-sm:size-11 text-muted-foreground'
 
 const dialogOpen = defineModel({
   required: false,

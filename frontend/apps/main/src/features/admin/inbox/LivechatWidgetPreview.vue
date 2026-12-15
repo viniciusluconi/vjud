@@ -184,13 +184,13 @@
                     </div>
                     <div class="flex justify-between items-center px-2 pb-2">
                       <div class="flex items-center gap-2 text-muted-foreground">
-                        <Paperclip v-if="config.features?.file_upload" :size="18" />
-                        <Smile v-if="config.features?.emoji" :size="18" />
+                        <Paperclip v-if="config.features?.file_upload" />
+                        <Smile v-if="config.features?.emoji" />
                       </div>
                       <div
                         class="flex items-center justify-center h-9 w-9 rounded-full bg-primary text-primary-foreground"
                       >
-                        <ArrowUp :size="16" />
+                        <ArrowUp />
                       </div>
                     </div>
                   </div>
@@ -250,7 +250,7 @@
                         @click="startNew"
                       >
                         {{ startButtonText }}
-                        <ArrowRight :size="16" aria-hidden="true" />
+                        <ArrowRight aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -268,7 +268,7 @@
                           @click="view = 'help'"
                         >
                           {{ $t('widget.searchArticles') }}
-                          <Search class="size-4" aria-hidden="true" />
+                          <Search aria-hidden="true" />
                         </Button>
                         <Button
                           v-for="article in featuredArticles"

@@ -29,7 +29,7 @@
               :disabled="!selectedInboxID || isSyncing"
               @click="onSync"
             >
-              <RefreshCw class="size-4" :class="{ 'animate-spin': isSyncing }" />
+              <RefreshCw :class="{ 'animate-spin': isSyncing }" />
               {{ $t('admin.whatsappTemplates.syncFromMeta') }}
             </Button>
             <Button type="button" :disabled="!selectedInboxID" @click="onNew">

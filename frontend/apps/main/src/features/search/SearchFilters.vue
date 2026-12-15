@@ -22,7 +22,7 @@
       </div>
       <CollapsibleTrigger as-child>
         <Button type="button" variant="outline" class="shrink-0 gap-2 font-normal">
-          <SlidersHorizontal class="size-4" aria-hidden="true" />
+          <SlidersHorizontal aria-hidden="true" />
           {{ t('globals.messages.moreFilters') }}
           <Badge v-if="advancedFilterCount" variant="secondary" class="tabular-nums">
             {{ advancedFilterCount }}
@@ -37,7 +37,7 @@
         class="shrink-0 gap-2 font-normal text-muted-foreground"
         @click="emit('update:filters', emptyFilters())"
       >
-        <X class="size-4" aria-hidden="true" />
+        <X aria-hidden="true" />
         {{ t('globals.messages.clearFilters') }}
       </Button>
     </div>

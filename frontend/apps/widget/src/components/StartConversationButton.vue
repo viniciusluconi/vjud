@@ -1,7 +1,7 @@
 <template>
   <Button v-if="canStartNewConversation" type="button" @click="startNewConversation">
     {{ label }}
-    <ArrowRight v-if="arrow" size="16" aria-hidden="true" />
+    <ArrowRight v-if="arrow" aria-hidden="true" />
   </Button>
 </template>
 

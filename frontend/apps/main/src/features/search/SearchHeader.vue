@@ -5,7 +5,7 @@
       variant="ghost"
       size="icon"
       as-child
-      class="h-10 w-10 shrink-0 rounded-full text-muted-foreground [&_svg]:size-6 max-lg:h-11 max-lg:w-11"
+      class="shrink-0 text-muted-foreground max-lg:size-11"
     >
       <router-link :to="backTarget" :aria-label="t('globals.messages.back')">
         <ArrowLeft aria-hidden="true" />

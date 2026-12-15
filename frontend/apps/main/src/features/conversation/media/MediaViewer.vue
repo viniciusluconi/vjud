@@ -31,7 +31,7 @@
                 :aria-label="t('conversation.document.goToMessage')"
                 @click="goToMessage"
               >
-                <MessageSquareShare class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <MessageSquareShare :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.goToMessage') }}</TooltipContent>
@@ -46,8 +46,8 @@
                 :disabled="failed"
                 @click="toggleZoom()"
               >
-                <ZoomOut v-if="zoomed" class="size-6" :stroke-width="1.75" aria-hidden="true" />
-                <ZoomIn v-else class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <ZoomOut v-if="zoomed" :stroke-width="1.75" aria-hidden="true" />
+                <ZoomIn v-else :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ zoomLabel }}</TooltipContent>
@@ -61,7 +61,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <SmilePlus class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                    <SmilePlus :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -91,7 +91,7 @@
                 :aria-label="t('conversation.message.forward')"
                 @click="forward"
               >
-                <Forward class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <Forward :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.message.forward') }}</TooltipContent>
@@ -104,7 +104,7 @@
                 :class="HEADER_BUTTON_CLASS"
                 :aria-label="t('conversation.document.downloadAction')"
               >
-                <Download class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <Download :stroke-width="1.75" aria-hidden="true" />
               </a>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.downloadAction') }}</TooltipContent>
@@ -117,7 +117,7 @@
                 :aria-label="t('globals.messages.close')"
                 @click="close"
               >
-                <X class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <X :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('globals.messages.close') }}</TooltipContent>
@@ -192,13 +192,27 @@
       </div>
 
       <!-- The conversation's photos and videos, oldest first, the one on screen framed. -->
+      <!-- No scrollbar: round arrows at the ends slide the strip while there is more to see that way. -->
       <nav
-        class="flex h-[88px] shrink-0 items-center border-t border-border"
+        class="flex h-[88px] shrink-0 items-center gap-1 border-t border-border px-2"
         :aria-label="t('conversation.mediaViewer.allMedia')"
       >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0 text-muted-foreground"
+          :class="{ invisible: !canSlideBack }"
+          :aria-label="t('conversation.mediaViewer.slideBack')"
+          :tabindex="canSlideBack ? undefined : -1"
+          @click="slideStrip(-1)"
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
         <ol
           ref="stripEl"
-          class="mx-auto flex max-w-full items-center gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:thin]"
+          class="mx-auto flex min-w-0 max-w-full items-center gap-2 overflow-x-auto scroll-smooth px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          @scroll.passive="updateStripEnds"
         >
           <li
             v-for="(item, position) in items"
@@ -211,14 +225,26 @@
             <SharedMediaThumb :file="item" @open="viewer.show(position)" />
           </li>
         </ol>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0 text-muted-foreground"
+          :class="{ invisible: !canSlideForward }"
+          :aria-label="t('conversation.mediaViewer.slideForward')"
+          :tabindex="canSlideForward ? undefined : -1"
+          @click="slideStrip(1)"
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
       </nav>
     </div>
   </Teleport>
 </template>
 
 <script setup>
-const HEADER_BUTTON_CLASS =
-  'flex size-10 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40'
+// Viewer actions are the shared 40px icon button with its 24px icon.
+const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground disabled:opacity-40')
 // WhatsApp's round arrows at the sides of the photo.
 const ARROW_CLASS =
   'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-popover text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
@@ -239,6 +265,9 @@ import {
   ZoomOut
 } from 'lucide-vue-next'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
+import { Button, buttonVariants } from '@shared-ui/components/ui/button'
+import { useResizeObserver } from '@vueuse/core'
+import { cn } from '@shared-ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { downloadUrl } from '@shared-ui/utils/file'
@@ -388,7 +417,26 @@ const centerThumb = async () => {
   await nextTick()
   const thumb = stripEl.value?.querySelector(`[data-position="${index.value}"]`)
   thumb?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  updateStripEnds()
 }
+
+// The strip's arrows show only while it can slide further that way.
+const canSlideBack = ref(false)
+const canSlideForward = ref(false)
+const updateStripEnds = () => {
+  const el = stripEl.value
+  if (!el) return
+  canSlideBack.value = el.scrollLeft > 1
+  canSlideForward.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+}
+// Each press slides most of a strip's width, leaving a tile of overlap.
+const slideStrip = (direction) => {
+  const el = stripEl.value
+  if (!el) return
+  el.scrollBy({ left: direction * Math.max(el.clientWidth - 68, 68), behavior: 'smooth' })
+}
+useResizeObserver(stripEl, updateStripEnds)
+watch(() => items.value.length, () => nextTick(updateStripEnds))
 
 watch(
   () => entry.value?.key,

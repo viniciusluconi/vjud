@@ -223,7 +223,7 @@
                 :disabled="buttons.length >= 3"
                 @click="addButton"
               >
-                <Plus class="size-4" />
+                <Plus />
                 {{ $t('globals.messages.addButton') }}
               </Button>
             </div>
@@ -270,7 +270,7 @@
                 :aria-label="$t('globals.messages.delete')"
                 @click="removeButton(idx)"
               >
-                <X class="size-4" />
+                <X />
               </Button>
               <p v-if="buttonErrors[idx]" class="col-span-12 text-sm text-destructive">
                 {{ buttonErrors[idx] }}

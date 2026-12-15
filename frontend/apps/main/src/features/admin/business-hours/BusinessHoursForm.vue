@@ -148,7 +148,7 @@
                     )
                   "
                 >
-                  <CalendarIcon class="mr-2 h-4 w-4" />
+                  <CalendarIcon class="mr-2" />
                   {{
                     holidayDate && !isNaN(new Date(holidayDate).getTime())
                       ? format(new Date(holidayDate), 'MMMM dd, yyyy')

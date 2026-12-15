@@ -18,11 +18,10 @@
             <Button
               type="button"
               variant="outline"
-              size="icon"
-              class="size-9"
+              size="icon-sm"
               :aria-label="$t('globals.messages.sortBy')"
             >
-              <ArrowDownWideNarrow size="18" class="text-muted-foreground cursor-pointer" />
+              <ArrowDownWideNarrow class="text-muted-foreground cursor-pointer" />
             </Button>
           </PopoverTrigger>
           <PopoverContent class="w-[200px] p-4 flex flex-col gap-4">

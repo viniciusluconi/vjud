@@ -164,7 +164,7 @@ const unusedArticles = computed(() =>
                   )
                 "
               >
-                <X class="size-4" aria-hidden="true" />
+                <X aria-hidden="true" />
               </Button>
             </div>
           </template>

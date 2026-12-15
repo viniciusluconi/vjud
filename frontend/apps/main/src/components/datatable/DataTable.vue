@@ -58,17 +58,17 @@
                 />
                 <ChevronUp
                   v-if="header.column.getIsSorted() === 'asc'"
-                  class="h-3.5 w-3.5 shrink-0"
+                  class="shrink-0"
                   aria-hidden="true"
                 />
                 <ChevronDown
                   v-else-if="header.column.getIsSorted() === 'desc'"
-                  class="h-3.5 w-3.5 shrink-0"
+                  class="shrink-0"
                   aria-hidden="true"
                 />
                 <ArrowUpDown
                   v-else
-                  class="h-3.5 w-3.5 shrink-0 opacity-50 can-hover:opacity-0 can-hover:group-hover:opacity-50 group-focus-visible:opacity-50"
+                  class="shrink-0 opacity-50 can-hover:opacity-0 can-hover:group-hover:opacity-50 group-focus-visible:opacity-50"
                   aria-hidden="true"
                 />
               </Button>

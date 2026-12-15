@@ -42,7 +42,7 @@
               <UnreadCountBadge :count="conversation.unread_message_count" class="flex-shrink-0" />
             </div>
           </div>
-          <ChevronRight class="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          <ChevronRight class="text-muted-foreground flex-shrink-0" />
         </div>
       </Button>
     </div>

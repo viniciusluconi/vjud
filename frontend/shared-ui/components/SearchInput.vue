@@ -26,9 +26,9 @@
       v-if="modelValue"
       type="button"
       variant="ghost"
-      size="icon"
+      size="icon-xs"
       :aria-label="clearLabel"
-      class="absolute right-2 top-1/2 size-7 -translate-y-1/2 text-muted-foreground"
+      class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
       @click="clear"
     >
       <X aria-hidden="true" />

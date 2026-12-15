@@ -33,9 +33,9 @@
           ref="addButtonRef"
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-xs"
           :aria-label="placeholder"
-          class="h-7 w-7 shrink-0 text-muted-foreground"
+          class="shrink-0 text-muted-foreground"
           @blur="handleBlur"
         >
           <Plus aria-hidden="true" />

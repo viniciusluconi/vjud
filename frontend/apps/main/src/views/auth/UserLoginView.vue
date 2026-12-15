@@ -75,13 +75,13 @@
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 :aria-label="showPassword ? t('auth.hidePassword') : t('auth.showPassword')"
-                class="absolute right-0 top-0 text-muted-foreground"
+                class="absolute right-1 top-1 text-muted-foreground"
                 @click="showPassword = !showPassword"
               >
-                <Eye v-if="!showPassword" class="w-5 h-5" aria-hidden="true" />
-                <EyeOff v-else class="w-5 h-5" aria-hidden="true" />
+                <Eye v-if="!showPassword" aria-hidden="true" />
+                <EyeOff v-else aria-hidden="true" />
               </Button>
             </div>
           </div>

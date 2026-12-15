@@ -8,7 +8,7 @@
     :aria-label="ariaLabel"
   >
     <slot>
-      <X size="16" />
+      <X />
     </slot>
   </Button>
 </template>

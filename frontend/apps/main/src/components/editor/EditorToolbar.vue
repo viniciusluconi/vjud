@@ -11,8 +11,8 @@
         >
           <span class="flex items-center">
             <span class="text-medium">AI</span>
-            <Bot size="14" class="ml-1" />
-            <ChevronDown class="w-4 h-4 ml-2" />
+            <Bot class="ml-1" />
+            <ChevronDown class="ml-2" />
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -30,9 +30,9 @@
       <DropdownMenuTrigger as-child>
         <Button type="button" size="sm" variant="ghost" class="flex items-center justify-center">
           <span class="flex items-center">
-            <Type size="14" />
+            <Type />
             <span class="ml-1 text-xs font-medium">{{ getCurrentHeadingText() }}</span>
-            <ChevronDown class="w-3 h-3 ml-1" />
+            <ChevronDown class="ml-1" />
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -55,13 +55,13 @@
       <TooltipTrigger as-child>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="ghost"
           :aria-label="$t('globals.terms.bold')"
           @click.prevent="editor?.chain().focus().toggleBold().run()"
           :class="{ 'bg-secondary': editor?.isActive('bold') }"
         >
-          <Bold size="14" />
+          <Bold />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('globals.terms.bold') }}</TooltipContent>
@@ -70,13 +70,13 @@
       <TooltipTrigger as-child>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="ghost"
           :aria-label="$t('globals.terms.italic')"
           @click.prevent="editor?.chain().focus().toggleItalic().run()"
           :class="{ 'bg-secondary': editor?.isActive('italic') }"
         >
-          <Italic size="14" />
+          <Italic />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('globals.terms.italic') }}</TooltipContent>
@@ -85,13 +85,13 @@
       <TooltipTrigger as-child>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="ghost"
           :aria-label="$t('editor.tooltip.strikethrough')"
           @click.prevent="editor?.chain().focus().toggleStrike().run()"
           :class="{ 'bg-secondary': editor?.isActive('strike') }"
         >
-          <Strikethrough size="14" />
+          <Strikethrough />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ $t('editor.tooltip.strikethrough') }}</TooltipContent>
@@ -102,13 +102,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('editor.tooltip.underline')"
             @click.prevent="editor?.chain().focus().toggleUnderline().run()"
             :class="{ 'bg-secondary': editor?.isActive('underline') }"
           >
-            <UnderlineIcon size="14" />
+            <UnderlineIcon />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.underline') }}</TooltipContent>
@@ -117,13 +117,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('editor.tooltip.bulletList')"
             @click.prevent="editor?.chain().focus().toggleBulletList().run()"
             :class="{ 'bg-secondary': editor?.isActive('bulletList') }"
           >
-            <List size="14" />
+            <List />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.bulletList') }}</TooltipContent>
@@ -132,13 +132,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('editor.tooltip.orderedList')"
             @click.prevent="editor?.chain().focus().toggleOrderedList().run()"
             :class="{ 'bg-secondary': editor?.isActive('orderedList') }"
           >
-            <ListOrdered size="14" />
+            <ListOrdered />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.orderedList') }}</TooltipContent>
@@ -147,13 +147,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('globals.terms.link')"
             @click.prevent="emit('openLink')"
             :class="{ 'bg-secondary': editor?.isActive('link') }"
           >
-            <LinkIcon size="14" />
+            <LinkIcon />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.terms.link') }}</TooltipContent>
@@ -171,9 +171,9 @@
                 class="bg-secondary flex items-center"
                 :aria-label="$t('editor.tooltip.codeBlock')"
               >
-                <Code size="14" />
+                <Code />
                 <span class="ml-1 text-xs">{{ getCurrentLanguageLabel() }}</span>
-                <ChevronDown class="w-3 h-3 ml-1" />
+                <ChevronDown class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -202,12 +202,12 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('editor.tooltip.codeBlock')"
             @click.prevent="editor?.chain().focus().toggleCodeBlock().run()"
           >
-            <Code size="14" />
+            <Code />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.codeBlock') }}</TooltipContent>
@@ -216,13 +216,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t('editor.tooltip.blockquote')"
             @click.prevent="editor?.chain().focus().toggleBlockquote().run()"
             :class="{ 'bg-secondary': editor?.isActive('blockquote') }"
           >
-            <Quote size="14" />
+            <Quote />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.blockquote') }}</TooltipContent>
@@ -231,13 +231,13 @@
         <TooltipTrigger as-child>
           <Button
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             :aria-label="$t(a.label)"
             @click.prevent="editor?.chain().focus().setTextAlign(a.dir).run()"
             :class="{ 'bg-secondary': editor?.isActive({ textAlign: a.dir }) }"
           >
-            <component :is="a.icon" size="14" />
+            <component :is="a.icon" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t(a.label) }}</TooltipContent>
@@ -247,8 +247,8 @@
           <TooltipTrigger as-child>
             <DropdownMenuTrigger as-child>
               <Button type="button" size="sm" variant="ghost" class="bg-secondary flex items-center" :aria-label="$t('editor.tooltip.table')">
-                <TableIcon size="14" />
-                <ChevronDown class="w-3 h-3 ml-1" />
+                <TableIcon />
+                <ChevronDown class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -267,32 +267,32 @@
       </DropdownMenu>
       <Tooltip v-else>
         <TooltipTrigger as-child>
-          <Button type="button" size="sm" variant="ghost" :aria-label="$t('editor.tooltip.table')" @click.prevent="editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()">
-            <TableIcon size="14" />
+          <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.table')" @click.prevent="editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()">
+            <TableIcon />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.table') }}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger as-child>
-          <Button type="button" size="sm" variant="ghost" :aria-label="$t('editor.tooltip.horizontalRule')" @click.prevent="editor?.chain().focus().setHorizontalRule().run()">
-            <Minus size="14" />
+          <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.horizontalRule')" @click.prevent="editor?.chain().focus().setHorizontalRule().run()">
+            <Minus />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.horizontalRule') }}</TooltipContent>
       </Tooltip>
       <Tooltip v-if="enableInlineImages">
         <TooltipTrigger as-child>
-          <Button type="button" size="sm" variant="ghost" :aria-label="$t('globals.terms.image', 1)" @click.prevent="emit('openImage')">
-            <ImageIcon size="14" />
+          <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('globals.terms.image', 1)" @click.prevent="emit('openImage')">
+            <ImageIcon />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.terms.image', 1) }}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger as-child>
-          <Button type="button" size="sm" variant="ghost" :aria-label="$t('editor.tooltip.youtube')" @click.prevent="emit('openYoutube')">
-            <YoutubeIcon size="14" />
+          <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.youtube')" @click.prevent="emit('openYoutube')">
+            <YoutubeIcon />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.youtube') }}</TooltipContent>
@@ -309,8 +309,8 @@
                 :aria-label="$t('editor.tooltip.callout')"
                 :class="{ 'bg-secondary': editor?.isActive('callout') }"
               >
-                <Info size="14" />
-                <ChevronDown class="w-3 h-3 ml-1" />
+                <Info />
+                <ChevronDown class="ml-1" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -329,8 +329,8 @@
       </DropdownMenu>
       <Tooltip>
         <TooltipTrigger as-child>
-          <Button type="button" size="sm" variant="ghost" :aria-label="$t('editor.tooltip.collapsible')" @click.prevent="editor?.chain().focus().setDetails().run()">
-            <ListCollapse size="14" />
+          <Button type="button" size="icon-sm" variant="ghost" :aria-label="$t('editor.tooltip.collapsible')" @click.prevent="editor?.chain().focus().setDetails().run()">
+            <ListCollapse />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('editor.tooltip.collapsible') }}</TooltipContent>

@@ -15,7 +15,7 @@
         size="sm"
         class="inline-flex items-center gap-2"
       >
-        <Plus class="w-4 h-4" />
+        <Plus />
         {{ config.addButtonText }}
       </Button>
     </div>
@@ -107,7 +107,7 @@
           @click="add"
           class="inline-flex items-center gap-2 border-dashed hover:border-solid"
         >
-          <Plus class="w-4 h-4" />
+          <Plus />
           {{ config.addButtonText }}
         </Button>
       </div>

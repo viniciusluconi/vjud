@@ -50,7 +50,7 @@
                 :class="[CHAT_ICON_BUTTON_CLASS, '[&[data-state=open]>svg]:rotate-45']"
                 :aria-label="$t('globals.terms.more')"
               >
-                <Plus class="!size-6 transition-transform" />
+                <Plus class="transition-transform" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -114,7 +114,7 @@
             :aria-pressed="isEmojiPickerVisible"
             @click="toggleEmojiPicker"
           >
-            <Smile class="!size-6" />
+            <Smile />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
@@ -131,13 +131,13 @@
         v-if="showSendButton"
         type="button"
         size="icon"
-        class="size-10 shrink-0 rounded-full shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+        class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
         :aria-label="$t('globals.messages.send')"
         :disabled="!enableSend"
         :isLoading="isSending"
         @click="handleSend"
       >
-        <SendHorizontal class="!size-5" fill="currentColor" :stroke-width="1.5" />
+        <SendHorizontal fill="currentColor" :stroke-width="1.5" />
       </Button>
       </div>
     </div>
@@ -188,11 +188,12 @@
           <Toggle
             :class="ICON_BUTTON_CLASS"
             variant="outline"
+            size="icon-sm"
             :aria-label="$t('globals.messages.attachFile')"
             @click="triggerFileUpload"
             :pressed="false"
           >
-            <Paperclip class="h-4 w-4" />
+            <Paperclip />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.attachFile') }}</TooltipContent>
@@ -202,12 +203,13 @@
           <Toggle
             :class="ICON_BUTTON_CLASS"
             variant="outline"
+            size="icon-sm"
             :aria-label="$t('globals.messages.addEmoji')"
             ref="emojiTriggerRef"
             @click="toggleEmojiPicker"
             :pressed="isEmojiPickerVisible"
           >
-            <Smile class="h-4 w-4" />
+            <Smile />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
@@ -217,11 +219,12 @@
           <Toggle
             :class="[ICON_BUTTON_CLASS, 'md:hidden']"
             variant="outline"
+            size="icon-sm"
             :aria-label="$t('actions.applyMacro')"
             @click="openMacroPicker"
             :pressed="false"
           >
-            <Zap class="h-4 w-4" />
+            <Zap />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('actions.applyMacro') }}</TooltipContent>
@@ -231,6 +234,7 @@
           <Toggle
             :class="ICON_BUTTON_CLASS"
             variant="outline"
+            size="icon-sm"
             :aria-label="$t('globals.messages.sendTemplate')"
             @click="openTemplatePicker"
             :pressed="false"
@@ -245,13 +249,14 @@
           <Toggle
             :class="ICON_BUTTON_CLASS"
             variant="outline"
+            size="icon-sm"
             :pressed="false"
             :disabled="isGenerating"
             :aria-label="$t('replyBox.generateReply')"
             @click="emit('generateReply')"
           >
-            <Loader2 v-if="isGenerating" class="h-4 w-4 animate-spin" />
-            <Sparkles v-else class="h-4 w-4" />
+            <Loader2 v-if="isGenerating" class="animate-spin" />
+            <Sparkles v-else />
           </Toggle>
         </TooltipTrigger>
         <TooltipContent>{{ $t('replyBox.generateReply') }}</TooltipContent>
@@ -273,9 +278,9 @@
 
 <script setup>
 const ICON_BUTTON_CLASS =
-  'border-border/70 bg-background px-2 py-2 text-muted-foreground shadow-none max-md:min-h-11 max-md:min-w-11'
+  'border-border/70 bg-background text-muted-foreground shadow-none max-md:size-11'
 const CHAT_ICON_BUTTON_CLASS =
-  'size-10 shrink-0 rounded-full text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
+  'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
 
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { onClickOutside } from '@vueuse/core'

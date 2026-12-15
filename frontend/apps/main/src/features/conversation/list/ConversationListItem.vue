@@ -139,11 +139,16 @@
             >
               {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
             </span>
-            <!-- As in WhatsApp, the chevron slides in under the pointer and opens the row's menu. -->
+            <!-- As in WhatsApp, the chevron slides in under the pointer and opens the row's menu.
+                 Nothing clips it: the slot widens while the chevron fades in. -->
             <div
               v-if="hasRowMenu"
-              class="flex shrink-0 justify-end overflow-hidden transition-[width] duration-150"
-              :class="menuOpen ? 'w-6' : 'w-0 can-hover:group-hover:w-6 group-focus-within:w-6'"
+              class="flex shrink-0 justify-end transition-[width,opacity] duration-150"
+              :class="
+                menuOpen
+                  ? 'w-6 opacity-100'
+                  : 'pointer-events-none w-0 opacity-0 can-hover:group-hover:pointer-events-auto can-hover:group-hover:w-6 can-hover:group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-6 group-focus-within:opacity-100'
+              "
               @click.prevent.stop
             >
               <DropdownMenu v-model:open="menuOpen">

@@ -37,8 +37,8 @@
               </Badge>
               <DropdownMenu v-if="canOpenActionsMenu">
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" class="h-7 w-7">
-                    <MoreVerticalIcon class="h-4 w-4" />
+                  <Button variant="ghost" size="icon-xs">
+                    <MoreVerticalIcon />
                     <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -92,7 +92,7 @@
                 class="size-3.5 flex-shrink-0"
               />
               <IdCardIcon v-else size="14" class="flex-shrink-0" />
-              {{ identity.channel === 'whatsapp' ? '+' + identity.identifier : identity.identifier }}
+              {{ identity.channel === 'whatsapp' ? formatPhoneNumber(identity.identifier) : identity.identifier }}
             </div>
 
             <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -204,6 +204,7 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { downloadBlobResponse, parseBlobError } from '@shared-ui/utils/file'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb'
 import { Spinner } from '@shared-ui/components/ui/spinner'
+import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 
 const { t } = useI18n()
 const emitter = useEmitter()

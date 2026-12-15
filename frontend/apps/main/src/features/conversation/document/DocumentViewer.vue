@@ -33,7 +33,7 @@
                 :aria-label="t('conversation.document.goToMessage')"
                 @click="goToMessage"
               >
-                <MessageSquareShare class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <MessageSquareShare :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.goToMessage') }}</TooltipContent>
@@ -47,7 +47,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <SmilePlus class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                    <SmilePlus :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -77,7 +77,7 @@
                 :aria-label="t('conversation.message.forward')"
                 @click="forward"
               >
-                <Forward class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <Forward :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.message.forward') }}</TooltipContent>
@@ -90,7 +90,7 @@
                 :class="HEADER_BUTTON_CLASS"
                 :aria-label="t('conversation.document.downloadAction')"
               >
-                <Download class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <Download :stroke-width="1.75" aria-hidden="true" />
               </a>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.downloadAction') }}</TooltipContent>
@@ -103,7 +103,7 @@
                 :aria-label="t('globals.messages.close')"
                 @click="close"
               >
-                <X class="size-6" :stroke-width="1.75" aria-hidden="true" />
+                <X :stroke-width="1.75" aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('globals.messages.close') }}</TooltipContent>
@@ -131,7 +131,7 @@
         <div v-else class="flex size-full items-center justify-center p-6">
           <DocumentUnavailable :file="attachment" raised>
             <Button as="a" :href="downloadHref" :download="fileName" class="mt-6">
-              <Download class="size-4" aria-hidden="true" />
+              <Download aria-hidden="true" />
               {{ t('conversation.document.downloadAction') }}
             </Button>
           </DocumentUnavailable>
@@ -142,15 +142,16 @@
 </template>
 
 <script setup>
-const HEADER_BUTTON_CLASS =
-  'flex size-10 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+// Viewer actions are the shared 40px icon button with its 24px icon.
+const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground disabled:opacity-40')
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { Download, Forward, MessageSquareShare, SmilePlus, X } from 'lucide-vue-next'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import { Button } from '@shared-ui/components/ui/button'
+import { Button, buttonVariants } from '@shared-ui/components/ui/button'
+import { cn } from '@shared-ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { downloadUrl } from '@shared-ui/utils/file'

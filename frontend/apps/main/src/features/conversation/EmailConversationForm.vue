@@ -139,7 +139,7 @@
               :aria-label="field.removeLabel"
               @click="hideRecipientField(field.name)"
             >
-              <X class="w-4 h-4" />
+              <X />
             </Button>
           </div>
           <FormMessage :class="ROW_MESSAGE_CLASS" />

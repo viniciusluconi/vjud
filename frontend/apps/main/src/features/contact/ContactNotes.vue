@@ -12,9 +12,9 @@
         :size="compact ? 'xs' : 'sm'"
         @click="startAddingNote"
         v-if="!isAddingNote && !isLoading && (notes.length !== 0 || compact) && userStore.can('contact_notes:write')"
-        :class="compact ? 'gap-1 text-xs [&_svg]:size-3.5' : 'hover:bg-primary/10 hover:border-primary/30'"
+        :class="compact ? 'gap-1 text-xs' : 'hover:bg-primary/10 hover:border-primary/30'"
       >
-        <PlusIcon size="18" />
+        <PlusIcon />
         {{ $t('contact.newNote') }}
       </Button>
     </div>
@@ -96,11 +96,11 @@
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-xs"
                   class="rounded-full"
-                  :class="compact ? 'h-6 w-6 -mr-1' : 'h-8 w-8'"
+                  :class="compact ? '-mr-1' : ''"
                 >
-                  <MoreVerticalIcon :class="compact ? 'h-3.5 w-3.5' : 'h-4 w-4'" />
+                  <MoreVerticalIcon />
                   <span class="sr-only">{{ $t('globals.terms.openMenu') }}</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -170,7 +170,7 @@
             class="mt-3"
             @click="startAddingNote"
           >
-            <PlusIcon size="15" />
+            <PlusIcon />
             {{ $t('contact.addNote') }}
           </Button>
         </div>

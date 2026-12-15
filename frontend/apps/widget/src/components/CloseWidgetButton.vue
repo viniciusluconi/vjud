@@ -6,7 +6,7 @@
     size="sm"
     :aria-label="$t('globals.messages.closeChat')"
   >
-    <X class="w-4 h-4" />
+    <X />
   </Button>
 </template>
 
