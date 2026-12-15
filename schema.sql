@@ -20,7 +20,7 @@ DROP TYPE IF EXISTS "applied_sla_status" CASCADE; CREATE TYPE "applied_sla_statu
 DROP TYPE IF EXISTS "sla_event_status" CASCADE; CREATE TYPE "sla_event_status" AS ENUM ('pending', 'breached', 'met');
 DROP TYPE IF EXISTS "sla_metric" CASCADE; CREATE TYPE "sla_metric" AS ENUM ('first_response', 'resolution', 'next_response');
 DROP TYPE IF EXISTS "sla_notification_type" CASCADE; CREATE TYPE "sla_notification_type" AS ENUM ('warning', 'breach');
-DROP TYPE IF EXISTS "activity_log_type" CASCADE; CREATE TYPE "activity_log_type" AS ENUM ('agent_login', 'agent_logout', 'agent_away', 'agent_away_reassigned', 'agent_online', 'agent_password_set', 'agent_role_permissions_changed', 'contact_deleted', 'contact_data_exported');
+DROP TYPE IF EXISTS "activity_log_type" CASCADE; CREATE TYPE "activity_log_type" AS ENUM ('agent_login', 'agent_logout', 'agent_away', 'agent_away_reassigned', 'agent_online', 'agent_password_set', 'agent_role_permissions_changed', 'contact_deleted', 'contact_data_exported', 'conversation_deleted');
 DROP TYPE IF EXISTS "macro_visible_when" CASCADE; CREATE TYPE "macro_visible_when" AS ENUM ('replying', 'starting_conversation', 'adding_private_note');
 DROP TYPE IF EXISTS "user_notification_type" CASCADE; CREATE TYPE "user_notification_type" AS ENUM ('mention', 'assignment', 'sla_warning', 'sla_breach', 'new_reply', 'new_reply_participating', 'sla_first_response_warning', 'sla_first_response_breach', 'sla_next_response_warning', 'sla_next_response_breach', 'sla_resolution_warning', 'sla_resolution_breach', 'conversation_reopened', 'automation');
 DROP TYPE IF EXISTS "notification_channel" CASCADE; CREATE TYPE "notification_channel" AS ENUM ('in_app', 'email', 'push');
@@ -440,6 +440,16 @@ CREATE TABLE conversation_last_seen (
 );
 CREATE UNIQUE INDEX index_unique_conversation_last_seen ON conversation_last_seen (conversation_id, user_id);
 
+-- Conversations each agent pinned to the top of their lists, as WhatsApp pins chats.
+DROP TABLE IF EXISTS conversation_pins CASCADE;
+CREATE TABLE conversation_pins (
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	PRIMARY KEY (user_id, conversation_id)
+);
+CREATE INDEX index_conversation_pins_on_conversation_id ON conversation_pins(conversation_id);
+
 DROP TABLE IF EXISTS media CASCADE;
 CREATE TABLE media (
 	id SERIAL PRIMARY KEY,
@@ -678,7 +688,7 @@ CREATE TABLE ai_providers (
 	config JSONB NOT NULL DEFAULT '{}',
 	is_default BOOLEAN NOT NULL DEFAULT FALSE,
 	CONSTRAINT constraint_ai_providers_on_name CHECK (length(name) <= 140),
-	CONSTRAINT constraint_ai_providers_on_type CHECK (type IN ('completion', 'embedding'))
+	CONSTRAINT constraint_ai_providers_on_type CHECK (type IN ('completion', 'embedding', 'transcription'))
 );
 CREATE UNIQUE INDEX index_unique_ai_providers_on_is_default_when_is_default_is_true ON ai_providers USING btree (is_default)
 WHERE (is_default = true);
@@ -862,6 +872,9 @@ CREATE TABLE ai_assistants (
 	citations_enabled BOOLEAN NOT NULL DEFAULT false,
 	languages TEXT[] NOT NULL DEFAULT '{}',
 	enabled BOOLEAN NOT NULL DEFAULT true,
+	-- Human-paced mode (WhatsApp): business hours, reply delay, pause after an office message.
+	human_paced BOOLEAN NOT NULL DEFAULT false,
+	pacing JSONB NOT NULL DEFAULT '{}'::jsonb,
 	CONSTRAINT constraint_ai_assistants_on_tone CHECK (tone IN ('friendly', 'professional', 'neutral', 'casual')),
 	CONSTRAINT constraint_ai_assistants_on_response_length CHECK (response_length IN ('concise', 'balanced', 'detailed')),
 	CONSTRAINT constraint_ai_assistants_on_max_turns CHECK (max_turns > 0 AND max_turns <= 20)
@@ -885,7 +898,7 @@ CREATE TABLE ai_agent_events (
 	assistant_id INTEGER NOT NULL REFERENCES ai_assistants(id) ON DELETE CASCADE,
 	conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
 	type TEXT NOT NULL,
-	CONSTRAINT constraint_ai_agent_events_on_type CHECK (type IN ('handoff', 'resolve'))
+	CONSTRAINT constraint_ai_agent_events_on_type CHECK (type IN ('handoff', 'resolve', 'notify', 'silence'))
 );
 CREATE INDEX index_ai_agent_events_on_assistant_type_created ON ai_agent_events(assistant_id, type, created_at);
 CREATE INDEX index_ai_agent_events_on_conversation_id ON ai_agent_events(conversation_id);
@@ -917,6 +930,55 @@ CREATE TABLE ai_faq_suggestions (
 );
 CREATE INDEX index_ai_faq_suggestions_on_status_created ON ai_faq_suggestions(status, created_at);
 CREATE INDEX index_ai_faq_suggestions_on_conversation_id ON ai_faq_suggestions(conversation_id);
+
+-- The conversation between an AI assistant and the team: requests, send confirmations, scheduled
+-- returns and lessons, each optionally about one customer conversation.
+DROP TABLE IF EXISTS ai_thread_messages CASCADE;
+CREATE TABLE ai_thread_messages (
+	id BIGSERIAL PRIMARY KEY,
+	uuid UUID NOT NULL DEFAULT gen_random_uuid(),
+	created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	assistant_id INTEGER NOT NULL REFERENCES ai_assistants(id) ON DELETE CASCADE,
+	author TEXT NOT NULL,
+	author_id BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
+	conversation_id BIGINT NULL REFERENCES conversations(id) ON DELETE SET NULL,
+	reply_to_id BIGINT NULL REFERENCES ai_thread_messages(id) ON DELETE SET NULL,
+	kind TEXT NOT NULL,
+	status TEXT NOT NULL DEFAULT '',
+	due_at TIMESTAMPTZ NULL,
+	content TEXT NOT NULL DEFAULT '',
+	meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+	CONSTRAINT constraint_ai_thread_messages_on_uuid UNIQUE (uuid),
+	CONSTRAINT constraint_ai_thread_messages_on_author CHECK (author IN ('ai', 'agent')),
+	CONSTRAINT constraint_ai_thread_messages_on_kind CHECK (kind IN ('note', 'request', 'confirm', 'schedule', 'lesson', 'message'))
+);
+CREATE INDEX index_ai_thread_messages_on_assistant_id ON ai_thread_messages(assistant_id, id);
+CREATE INDEX index_ai_thread_messages_on_conversation_id ON ai_thread_messages(conversation_id);
+CREATE INDEX index_ai_thread_messages_on_due_at ON ai_thread_messages(due_at) WHERE kind = 'schedule' AND status = 'scheduled';
+
+DROP TABLE IF EXISTS ai_thread_reads CASCADE;
+CREATE TABLE ai_thread_reads (
+	assistant_id INTEGER NOT NULL REFERENCES ai_assistants(id) ON DELETE CASCADE,
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	last_read_id BIGINT NOT NULL DEFAULT 0,
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	PRIMARY KEY (assistant_id, user_id)
+);
+
+-- What an assistant learnt from the team's answers; active lessons go into its instructions.
+DROP TABLE IF EXISTS ai_assistant_lessons CASCADE;
+CREATE TABLE ai_assistant_lessons (
+	id BIGSERIAL PRIMARY KEY,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	assistant_id INTEGER NOT NULL REFERENCES ai_assistants(id) ON DELETE CASCADE,
+	lesson TEXT NOT NULL,
+	source_message_id BIGINT NULL REFERENCES ai_thread_messages(id) ON DELETE SET NULL,
+	created_by_id BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
+	active BOOLEAN NOT NULL DEFAULT true
+);
+CREATE INDEX index_ai_assistant_lessons_on_assistant_id ON ai_assistant_lessons(assistant_id, id);
 
 DROP TABLE IF EXISTS custom_attribute_definitions CASCADE;
 CREATE TABLE custom_attribute_definitions (
@@ -1102,7 +1164,8 @@ INSERT INTO ai_providers
 ("name", provider, type, config, is_default)
 VALUES
 ('openai', 'openai', 'completion', '{"api_key": ""}'::jsonb, true),
-('embedding', 'openai', 'embedding', '{"api_key": ""}'::jsonb, false);
+('embedding', 'openai', 'embedding', '{"api_key": ""}'::jsonb, false),
+('transcription', 'openai', 'transcription', '{"api_key": "", "base_url": "https://api.groq.com/openai/v1", "model": "whisper-large-v3-turbo", "language": "pt"}'::jsonb, false);
 
 -- Default AI prompts
 INSERT INTO ai_prompts ("key", "content", title)
@@ -1175,7 +1238,7 @@ VALUES
 	(
 		'Admin',
 		'Role for users who have complete access to everything.',
-		'{webhooks:manage,context_links:manage,activity_logs:manage,custom_attributes:manage,contacts:read_all,contacts:read,contacts:write,contacts:block,contacts:delete,contacts:export,contact_notes:read,contact_notes:write,contact_notes:delete,conversations:write,ai:manage,help_center:manage,general_settings:manage,notification_settings:manage,oidc:manage,conversations:read_all,conversations:read_unassigned,conversations:read_assigned,conversations:read_team_inbox,conversations:read_team_all,conversations:read,conversations:update_user_assignee,conversations:update_team_assignee,conversations:update_priority,conversations:update_status,conversations:update_tags,messages:read,messages:write,messages:write_private,view:manage,shared_views:manage,status:manage,tags:manage,macros:manage,users:manage,teams:manage,automations:manage,inboxes:manage,roles:manage,reports:manage,templates:manage,business_hours:manage,sla:manage}'
+		'{webhooks:manage,context_links:manage,activity_logs:manage,custom_attributes:manage,contacts:read_all,contacts:read,contacts:write,contacts:block,contacts:delete,contacts:export,contact_notes:read,contact_notes:write,contact_notes:delete,conversations:write,conversations:delete,ai:manage,help_center:manage,general_settings:manage,notification_settings:manage,oidc:manage,conversations:read_all,conversations:read_unassigned,conversations:read_assigned,conversations:read_team_inbox,conversations:read_team_all,conversations:read,conversations:update_user_assignee,conversations:update_team_assignee,conversations:update_priority,conversations:update_status,conversations:update_tags,messages:read,messages:write,messages:write_private,view:manage,shared_views:manage,status:manage,tags:manage,macros:manage,users:manage,teams:manage,automations:manage,inboxes:manage,roles:manage,reports:manage,templates:manage,business_hours:manage,sla:manage}'
 	);
 
 

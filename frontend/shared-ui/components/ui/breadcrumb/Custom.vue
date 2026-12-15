@@ -7,7 +7,7 @@
         </router-link>
         <span v-else>{{ item.label }}</span>
         <BreadcrumbSeparator v-if="index < links.length - 1">
-          <ChevronRight />
+          <IconChevronRight />
         </BreadcrumbSeparator>
       </BreadcrumbItem>
     </BreadcrumbList>
@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import { ChevronRight } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import {
   Breadcrumb,
   BreadcrumbItem,

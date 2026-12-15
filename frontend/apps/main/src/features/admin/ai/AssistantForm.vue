@@ -25,7 +25,7 @@
       <div class="text-sm font-medium leading-none">{{ t('admin.ai.assistant.avatar') }}</div>
       <AvatarUpload
         :src="avatarPreview"
-        :initials="avatarInitials"
+        :name="form.values.name || ''"
         :label="t('globals.messages.upload')"
         @upload="onAvatarUpload"
         @remove="onAvatarRemove"
@@ -179,6 +179,141 @@
       </FormItem>
     </FormField>
 
+    <div class="box p-4 space-y-4">
+      <FormField v-slot="{ componentField, handleChange }" name="human_paced">
+        <FormItem>
+          <SwitchField
+            :title="t('admin.ai.assistant.pacing.title')"
+            :description="t('admin.ai.assistant.pacing.description')"
+            :checked="componentField.modelValue"
+            @update:checked="handleChange"
+          />
+        </FormItem>
+      </FormField>
+
+      <template v-if="form.values.human_paced">
+        <FormField v-slot="{ componentField }" name="pacing_business_hours_id">
+          <FormItem>
+            <FormLabel>{{ t('admin.ai.assistant.pacing.businessHours') }}</FormLabel>
+            <FormControl>
+              <Select v-bind="componentField">
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="none">{{ t('admin.ai.assistant.pacing.alwaysOpen') }}</SelectItem>
+                    <SelectItem v-for="bh in businessHours" :key="bh.id" :value="String(bh.id)">
+                      {{ bh.name }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FormControl>
+            <FormDescription>{{ t('admin.ai.assistant.pacing.businessHoursHint') }}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        </FormField>
+
+        <FormGrid compact>
+          <FormField v-slot="{ componentField }" name="pacing_quiet_seconds">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.quietSeconds') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="10" max="1800" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-slot="{ componentField }" name="pacing_delay_min_minutes">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.delayMin') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="0" max="120" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-slot="{ componentField }" name="pacing_delay_max_minutes">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.delayMax') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="1" max="120" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-slot="{ componentField }" name="pacing_morning_spread_minutes">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.morningSpread') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="1" max="240" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+        </FormGrid>
+        <p class="ui-description">{{ t('admin.ai.assistant.pacing.delaysHint') }}</p>
+
+        <FormGrid compact>
+          <FormField v-slot="{ componentField }" name="pacing_reply_delay_min_seconds">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.replyDelayMinSeconds') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="0" max="120" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-slot="{ componentField }" name="pacing_reply_delay_max_seconds">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.assistant.pacing.replyDelayMaxSeconds') }}</FormLabel>
+              <FormControl>
+                <Input type="number" min="0" max="120" v-bind="componentField" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+        </FormGrid>
+        <p class="ui-description">{{ t('admin.ai.assistant.pacing.replyDelaySecondsHint') }}</p>
+
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_any_time">
+          <FormItem>
+            <SwitchField
+              :title="t('admin.ai.assistant.pacing.anyTime')"
+              :description="t('admin.ai.assistant.pacing.anyTimeHint')"
+              :checked="componentField.modelValue"
+              @update:checked="handleChange"
+            />
+          </FormItem>
+        </FormField>
+
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_office_pause">
+          <FormItem>
+            <SwitchField
+              :title="t('admin.ai.assistant.pacing.officePause')"
+              :description="t('admin.ai.assistant.pacing.officePauseHint')"
+              :checked="componentField.modelValue"
+              @update:checked="handleChange"
+            />
+          </FormItem>
+        </FormField>
+
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_window_guard">
+          <FormItem>
+            <SwitchField
+              :title="t('admin.ai.assistant.pacing.windowGuard')"
+              :description="t('admin.ai.assistant.pacing.windowGuardHint')"
+              :checked="componentField.modelValue"
+              @update:checked="handleChange"
+            />
+          </FormItem>
+        </FormField>
+
+        <p class="ui-description">{{ t('admin.ai.assistant.pacing.ignoredFieldsHint') }}</p>
+      </template>
+    </div>
+
     <FormField v-slot="{ componentField }" name="instructions">
       <FormItem>
         <FormLabel>{{ t('admin.ai.assistant.instructions') }}</FormLabel>
@@ -292,14 +427,11 @@ const emitter = useEmitter()
 const formLoading = ref(false)
 const tools = ref([])
 const teams = ref([])
+const businessHours = ref([])
 const selectedToolIds = ref([])
 const avatarFile = ref(null)
 const avatarPreview = ref('')
 const removeAvatar = ref(false)
-
-const avatarInitials = computed(
-  () => (form.values.name || '').trim().charAt(0).toUpperCase() || 'A'
-)
 
 const onAvatarUpload = (file) => {
   if (!file) return
@@ -335,7 +467,18 @@ const form = useForm({
       languages: z.array(z.string()).optional(),
       instructions: z.string().optional(),
       guardrails: z.string().optional(),
-      enabled: z.boolean().optional()
+      enabled: z.boolean().optional(),
+      human_paced: z.boolean().optional(),
+      pacing_business_hours_id: z.string().optional(),
+      pacing_quiet_seconds: z.coerce.number().int().min(10).max(1800),
+      pacing_delay_min_minutes: z.coerce.number().int().min(0).max(120),
+      pacing_delay_max_minutes: z.coerce.number().int().min(1).max(120),
+      pacing_morning_spread_minutes: z.coerce.number().int().min(1).max(240),
+      pacing_reply_delay_min_seconds: z.coerce.number().int().min(0).max(120),
+      pacing_reply_delay_max_seconds: z.coerce.number().int().min(0).max(120),
+      pacing_any_time: z.boolean().optional(),
+      pacing_office_pause: z.boolean().optional(),
+      pacing_window_guard: z.boolean().optional()
     })
   ),
   initialValues: {
@@ -351,7 +494,18 @@ const form = useForm({
     languages: [],
     instructions: '',
     guardrails: '',
-    enabled: true
+    enabled: true,
+    human_paced: false,
+    pacing_business_hours_id: 'none',
+    pacing_quiet_seconds: 120,
+    pacing_delay_min_minutes: 3,
+    pacing_delay_max_minutes: 10,
+    pacing_morning_spread_minutes: 90,
+    pacing_reply_delay_min_seconds: 0,
+    pacing_reply_delay_max_seconds: 0,
+    pacing_any_time: false,
+    pacing_office_pause: true,
+    pacing_window_guard: true
   }
 })
 
@@ -380,7 +534,20 @@ watch(
         languages: [...(values.languages || [])],
         instructions: values.instructions || '',
         guardrails: values.guardrails || '',
-        enabled: values.enabled ?? true
+        enabled: values.enabled ?? true,
+        human_paced: !!values.human_paced,
+        pacing_business_hours_id: values.pacing?.business_hours_id
+          ? String(values.pacing.business_hours_id)
+          : 'none',
+        pacing_quiet_seconds: values.pacing?.quiet_seconds || 120,
+        pacing_delay_min_minutes: values.pacing?.delay_min_minutes ?? 3,
+        pacing_delay_max_minutes: values.pacing?.delay_max_minutes || 10,
+        pacing_morning_spread_minutes: values.pacing?.morning_spread_minutes || 90,
+        pacing_reply_delay_min_seconds: values.pacing?.reply_delay_min_seconds ?? 0,
+        pacing_reply_delay_max_seconds: values.pacing?.reply_delay_max_seconds ?? 0,
+        pacing_any_time: !!values.pacing?.any_time,
+        pacing_office_pause: !values.pacing?.office_pause_disabled,
+        pacing_window_guard: !values.pacing?.window_guard_disabled
       },
       false
     )
@@ -398,6 +565,12 @@ onMounted(async () => {
     const [toolsResp, teamsResp] = await Promise.all([api.getAITools(), api.getTeamsCompact()])
     tools.value = (toolsResp.data.data || []).filter((tool) => tool.enabled)
     teams.value = teamsResp.data.data || []
+    try {
+      const bhResp = await api.getAllBusinessHours()
+      businessHours.value = bhResp.data.data || []
+    } catch {
+      businessHours.value = []
+    }
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -427,7 +600,23 @@ const onSubmit = form.handleSubmit(async (values) => {
       guardrails: values.guardrails || '',
       enabled: !!values.enabled,
       remove_avatar: removeAvatar.value,
-      tool_ids: [...selectedToolIds.value]
+      tool_ids: [...selectedToolIds.value],
+      human_paced: !!values.human_paced,
+      pacing: {
+        business_hours_id:
+          values.pacing_business_hours_id && values.pacing_business_hours_id !== 'none'
+            ? Number(values.pacing_business_hours_id)
+            : 0,
+        quiet_seconds: Number(values.pacing_quiet_seconds),
+        delay_min_minutes: Number(values.pacing_delay_min_minutes),
+        delay_max_minutes: Number(values.pacing_delay_max_minutes),
+        morning_spread_minutes: Number(values.pacing_morning_spread_minutes),
+        reply_delay_min_seconds: Number(values.pacing_reply_delay_min_seconds),
+        reply_delay_max_seconds: Number(values.pacing_reply_delay_max_seconds),
+        any_time: !!values.pacing_any_time,
+        office_pause_disabled: !values.pacing_office_pause,
+        window_guard_disabled: !values.pacing_window_guard
+      }
     }
     const formData = new FormData()
     formData.append('data', JSON.stringify(payload))

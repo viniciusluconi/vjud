@@ -23,34 +23,34 @@
       </Badge>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="minimized ? t('globals.terms.expand') : t('globals.terms.collapse')"
         @click="minimized = !minimized"
       >
-        <ChevronUp v-if="minimized" />
-        <Minus v-else class="translate-y-1" />
+        <IconExpandLess v-if="minimized" />
+        <IconRemove v-else class="translate-y-1" />
       </Button>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="[HEADER_BUTTON_CLASS, 'max-sm:hidden']"
         :aria-label="expanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
         @click="toggleExpanded"
       >
-        <component :is="expanded ? Minimize2 : Maximize2" />
+        <component :is="expanded ? IconCloseFullscreen : IconOpenInFull" />
       </Button>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="t('globals.messages.close')"
         @click="discard"
       >
-        <X />
+        <IconClose />
       </Button>
     </header>
 
@@ -87,7 +87,11 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronUp, Maximize2, Minimize2, Minus, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
@@ -98,7 +102,7 @@ import EmailConversationForm from './EmailConversationForm.vue'
 import WhatsAppConversationForm from './WhatsAppConversationForm.vue'
 import { useNewConversationDraft, clearNewConversationDrafts } from './useNewConversationDraft.js'
 
-const HEADER_BUTTON_CLASS = 'h-8 w-8 max-sm:h-11 max-sm:w-11 text-muted-foreground'
+const HEADER_BUTTON_CLASS = 'max-sm:size-11 text-muted-foreground'
 
 const dialogOpen = defineModel({
   required: false,

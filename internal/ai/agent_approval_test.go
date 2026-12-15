@@ -161,3 +161,76 @@ func (t *approvalTestTool) displayName() string { return "Update balance" }
 func (t *approvalTestTool) toolID() int { return 1 }
 
 func (t *approvalTestTool) toolUpdatedAt() time.Time { return time.Unix(1, 0) }
+
+// stopTestTool ends the run from its second call on.
+type stopTestTool struct{ executions int }
+
+func (t *stopTestTool) Name() string               { return "nao_responder" }
+func (t *stopTestTool) Description() string        { return "Fica em silêncio." }
+func (t *stopTestTool) Parameters() types.JSONText { return types.JSONText(`{"type":"object"}`) }
+func (t *stopTestTool) StopsRun() bool             { return t.executions >= 2 }
+func (t *stopTestTool) Execute(context.Context, string) (string, error) {
+	t.executions++
+	return "registrado", nil
+}
+
+func TestRunStopperEndsRunWithoutAnotherModelCall(t *testing.T) {
+	m := newTestManager(t)
+	tool := &stopTestTool{}
+	call := func(id string) models.ChatCompletionResult {
+		return models.ChatCompletionResult{ToolCalls: []models.ToolCall{{ID: id, Type: "function", Function: models.ToolCallFunction{Name: tool.Name(), Arguments: `{}`}}}}
+	}
+	// The model keeps calling the silence tool; the run must end at the second call.
+	provider := &approvalTestProvider{responses: []models.ChatCompletionResult{call("c1"), call("c2"), call("c3"), call("c4")}}
+	run := &pendingAgentRun{Client: provider, Registry: map[string]Tool{tool.Name(): tool}, MaxSteps: 5}
+	result, err := m.continueAgentRun(t.Context(), run)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.Status != models.AgentRunCompleted || result.Content != "" {
+		t.Fatalf("result = %#v, want completed with no text", result)
+	}
+	if provider.calls != 2 || tool.executions != 2 {
+		t.Fatalf("model calls = %d, tool runs = %d; want 2 and 2", provider.calls, tool.executions)
+	}
+}
+
+func TestRejectedFinalAnswerIsSentBackForRewrite(t *testing.T) {
+	m := newTestManager(t)
+	text := func(s string) models.ChatCompletionResult { return models.ChatCompletionResult{Content: s} }
+	provider := &approvalTestProvider{responses: []models.ChatCompletionResult{text(""), text("sem marcação"), text("<mensagem>Oi</mensagem>")}}
+	var seen []string
+	run := &pendingAgentRun{Client: provider, MaxSteps: 5, CheckAnswer: func(a string) string {
+		seen = append(seen, a)
+		if a == "<mensagem>Oi</mensagem>" {
+			return ""
+		}
+		return "corrija"
+	}}
+	result, err := m.continueAgentRun(t.Context(), run)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.Content != "<mensagem>Oi</mensagem>" || provider.calls != 3 || len(seen) != 2 {
+		t.Fatalf("content=%q calls=%d checks=%d; want the rewritten answer after 3 calls (the last one is no longer checked)", result.Content, provider.calls, len(seen))
+	}
+	// The rejected answers and the corrections stay in the run for the model to see.
+	n := len(run.Messages)
+	if n != 4 || run.Messages[0].Content != "(resposta vazia)" || run.Messages[1].Role != models.RoleUser || run.Messages[3].Content != "corrija" {
+		t.Fatalf("messages = %#v", run.Messages)
+	}
+}
+
+func TestAnswerCorrectionsAreBounded(t *testing.T) {
+	m := newTestManager(t)
+	text := func(s string) models.ChatCompletionResult { return models.ChatCompletionResult{Content: s} }
+	provider := &approvalTestProvider{responses: []models.ChatCompletionResult{text("a"), text("b"), text("c"), text("d")}}
+	run := &pendingAgentRun{Client: provider, MaxSteps: 5, CheckAnswer: func(string) string { return "corrija" }}
+	result, err := m.continueAgentRun(t.Context(), run)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.Content != "c" || provider.calls != 1+maxAnswerCorrections {
+		t.Fatalf("content=%q calls=%d; want the third answer after %d calls", result.Content, provider.calls, 1+maxAnswerCorrections)
+	}
+}

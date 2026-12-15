@@ -1,8 +1,9 @@
 <template>
   <div class="w-full space-y-4 relative">
     <!-- Header -->
-    <div class="flex items-center mb-4" :class="compact ? 'justify-end' : 'justify-between'">
-      <span v-if="!compact" class="ui-heading">
+    <!-- In the conversation's contact panel the title is a section heading, as in WhatsApp. -->
+    <div class="flex items-center justify-between" :class="compact ? 'min-h-8 gap-2' : 'mb-4'">
+      <span :class="compact ? 'text-sm text-muted-foreground' : 'ui-heading'">
         {{ $t('globals.terms.note', 2) }}
       </span>
       <Button
@@ -11,9 +12,9 @@
         :size="compact ? 'xs' : 'sm'"
         @click="startAddingNote"
         v-if="!isAddingNote && !isLoading && (notes.length !== 0 || compact) && userStore.can('contact_notes:write')"
-        :class="compact ? 'gap-1 text-xs [&_svg]:size-3.5' : 'hover:bg-primary/10 hover:border-primary/30'"
+        :class="compact ? 'gap-1 text-xs' : 'hover:bg-primary/10 hover:border-primary/30'"
       >
-        <PlusIcon size="18" />
+        <IconAdd />
         {{ $t('contact.newNote') }}
       </Button>
     </div>
@@ -62,9 +63,7 @@
             <div class="flex items-center" :class="compact ? 'space-x-2 min-w-0' : 'space-x-3'">
               <Avatar :class="compact ? 'h-5 w-5' : 'border shadow-sm'">
                 <AvatarImage :src="note.avatar_url" />
-                <AvatarFallback :class="{ 'text-[10px]': compact }">
-                  {{ getInitials(note.first_name, note.last_name) }}
-                </AvatarFallback>
+                <AvatarFallback :name="`${note.first_name || ''} ${note.last_name || ''}`" />
               </Avatar>
               <div v-if="compact" class="flex items-center gap-1.5 min-w-0 text-xs">
                 <span class="font-medium text-foreground truncate">
@@ -80,7 +79,7 @@
                   {{ note.first_name }} {{ note.last_name }}
                 </p>
                 <p class="text-xs text-muted-foreground flex items-center">
-                  <ClockIcon class="h-3 w-3 mr-1 inline-block opacity-70" />
+                  <IconSchedule class="h-3 w-3 mr-1 inline-block opacity-70" />
                   {{ formatDate(note.created_at) }}
                 </p>
               </div>
@@ -95,11 +94,11 @@
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-xs"
                   class="rounded-full"
-                  :class="compact ? 'h-6 w-6 -mr-1' : 'h-8 w-8'"
+                  :class="compact ? '-mr-1' : ''"
                 >
-                  <MoreVerticalIcon :class="compact ? 'h-3.5 w-3.5' : 'h-4 w-4'" />
+                  <IconMoreVert />
                   <span class="sr-only">{{ $t('globals.terms.openMenu') }}</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -108,7 +107,7 @@
                   @click="promptDeleteNote(note.id)"
                   class="text-destructive cursor-pointer"
                 >
-                  <TrashIcon class="mr-2" size="15" />
+                  <IconDelete class="size-[15px] mr-2" />
                   {{
                     $t('contact.deleteNote')
                   }}
@@ -169,7 +168,7 @@
             class="mt-3"
             @click="startAddingNote"
           >
-            <PlusIcon size="15" />
+            <IconAdd />
             {{ $t('contact.addNote') }}
           </Button>
         </div>
@@ -205,13 +204,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import { PlusIcon, MoreVerticalIcon, TrashIcon, ClockIcon } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONTACT_ACTIONS } from '@main/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
-import { getInitials } from '@shared-ui/utils/string'
 import { useUserStore } from '@main/stores/user'
 import { Letter } from 'vue-letter'
 import api from '@main/api'

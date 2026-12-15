@@ -10,8 +10,8 @@
 
           <div class="space-y-4 mb-6">
             <div class="checklist-item" :class="{ completed: hasInboxes }">
-              <CheckCircle v-if="hasInboxes" class="check-icon completed" />
-              <Circle v-else class="w-5 h-5 text-muted-foreground" />
+              <IconCheckCircle v-if="hasInboxes" class="check-icon completed" />
+              <IconRadioButtonUnchecked v-else class="w-5 h-5 text-muted-foreground" />
               <span class="flex-1 text-left ml-3 text-foreground">
                 {{ $t('setup.createFirstInbox') }}
               </span>
@@ -27,8 +27,8 @@
             </div>
 
             <div class="checklist-item" :class="{ completed: hasAgents, disabled: !hasInboxes }">
-              <CheckCircle v-if="hasAgents" class="check-icon completed" />
-              <Circle v-else class="w-5 h-5 text-muted-foreground" />
+              <IconCheckCircle v-if="hasAgents" class="check-icon completed" />
+              <IconRadioButtonUnchecked v-else class="w-5 h-5 text-muted-foreground" />
               <span class="flex-1 text-left ml-3 text-foreground">
                 {{ $t('setup.inviteTeammates') }}
               </span>
@@ -55,7 +55,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { CheckCircle, Circle } from 'lucide-vue-next'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useInboxStore } from '@/stores/inbox'
@@ -81,7 +82,7 @@ const showGettingStarted = computed(() => !hasInboxes.value || !hasAgents.value)
 
 <style scoped>
 .placeholder-container {
-  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-xl border border-border bg-card;
+  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center bg-card;
 }
 
 .getting-started-wrapper {

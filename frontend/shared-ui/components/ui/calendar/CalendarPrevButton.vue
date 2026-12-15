@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { CalendarPrev, useForwardProps } from 'radix-vue'
-import { ChevronLeftIcon } from '@radix-icons/vue'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
 import { cn } from '../../../lib/utils'
 import { buttonVariants } from '../button'
 
@@ -33,7 +33,7 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
   >
     <slot>
-      <ChevronLeftIcon class="h-4 w-4" />
+      <IconChevronLeft class="h-4 w-4" />
     </slot>
   </CalendarPrev>
 </template>

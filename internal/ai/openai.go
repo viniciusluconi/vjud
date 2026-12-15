@@ -128,7 +128,7 @@ func (o *OpenAIClient) SendChatCompletion(ctx context.Context, payload models.Ch
 		maxTokens = 1024
 	}
 
-	messages := withTimeContext(payload.Messages, time.Now() /** now **/, o.loc)
+	messages := withTimeContext(stripVolatileMarker(payload.Messages), NowFrom(ctx, time.Now()), o.loc)
 	sentImages := 0
 	for _, msg := range messages {
 		sentImages += len(msg.Images)
@@ -471,4 +471,19 @@ func withTimeContext(msgs []models.ChatMessage, now time.Time, loc *time.Locatio
 		return out
 	}
 	return append([]models.ChatMessage{{Role: models.RoleSystem, Content: timeContext}}, msgs...)
+}
+
+// stripVolatileMarker replaces the cache split marker, which only Claude uses, with a blank line.
+func stripVolatileMarker(msgs []models.ChatMessage) []models.ChatMessage {
+	out := msgs
+	for i, msg := range msgs {
+		if msg.Role != models.RoleSystem || !strings.Contains(msg.Content, models.VolatileContextMarker) {
+			continue
+		}
+		if &out[0] == &msgs[0] {
+			out = slices.Clone(msgs)
+		}
+		out[i].Content = strings.ReplaceAll(msg.Content, models.VolatileContextMarker, "\n\n")
+	}
+	return out
 }

@@ -94,6 +94,12 @@ SELECT
         LIMIT 10
     ) t
     ) as unread_message_count,
+    COALESCE((
+        SELECT json_agg(t.name ORDER BY t.name)
+        FROM conversation_tags ct
+        JOIN tags t ON t.id = ct.tag_id
+        WHERE ct.conversation_id = conversations.id
+    ), '[]'::json) AS tags,
     conversation_statuses.name as status,
     conversation_priorities.name as priority,
     as_latest.first_response_deadline_at,
@@ -112,7 +118,8 @@ SELECT
           ))
         ORDER BY cm2.created_at DESC
         LIMIT 1
-    ) ELSE NULL END as mentioned_message_uuid
+    ) ELSE NULL END as mentioned_message_uuid,
+    page.pinned
     FROM page
     JOIN conversations ON conversations.id = page.id
     JOIN users ON contact_id = users.id
@@ -135,10 +142,13 @@ SELECT
         ORDER BY se.created_at DESC
         LIMIT 1
     ) nxt_resp_event ON true
-ORDER BY page.sort_value %[3]s NULLS LAST
+-- The viewing agent's pinned conversations come first, as WhatsApp keeps pinned chats on top.
+ORDER BY page.pinned DESC, page.sort_value %[3]s NULLS LAST
 
 -- name: get-conversations-page-base
-SELECT conversations.id, %s AS sort_value
+-- $1 = viewing user ID, whose pins go first.
+SELECT conversations.id, %s AS sort_value,
+    EXISTS (SELECT 1 FROM conversation_pins cp WHERE cp.conversation_id = conversations.id AND cp.user_id = $1) AS pinned
 FROM conversations
 -- Foreign keys guarantee these rows exist. LEFT JOIN lets unused filter joins be removed.
 LEFT JOIN users ON conversations.contact_id = users.id
@@ -185,6 +195,12 @@ SELECT
         'type', assignee.type,
         'availability_status', assignee.availability_status
     ) END AS assignee,
+    COALESCE((
+        SELECT json_agg(t.name ORDER BY t.name)
+        FROM conversation_tags ct
+        JOIN tags t ON t.id = ct.tag_id
+        WHERE ct.conversation_id = conversations.id
+    ), '[]'::json) AS tags,
     conversation_statuses.name as status,
     conversation_priorities.name as priority,
     as_latest.first_response_deadline_at,
@@ -852,6 +868,31 @@ WHERE m.id = $1;
 -- name: delete-conversation
 DELETE FROM conversations WHERE uuid = $1;
 
+-- name: get-conversation-pins
+-- $1 = user ID, $2 = conversation UUID. Whether the user pinned the conversation, and how many they pinned.
+SELECT
+    COUNT(*) FILTER (WHERE c.uuid = $2) > 0 AS pinned,
+    COUNT(*) AS total
+FROM conversation_pins cp
+JOIN conversations c ON c.id = cp.conversation_id
+WHERE cp.user_id = $1;
+
+-- name: pin-conversation
+INSERT INTO conversation_pins (user_id, conversation_id)
+SELECT $1, id FROM conversations WHERE uuid = $2
+ON CONFLICT (user_id, conversation_id) DO NOTHING;
+
+-- name: unpin-conversation
+DELETE FROM conversation_pins
+WHERE user_id = $1 AND conversation_id = (SELECT id FROM conversations WHERE uuid = $2);
+
+-- name: get-pinned-conversation-uuids
+SELECT c.uuid
+FROM conversation_pins cp
+JOIN conversations c ON c.id = cp.conversation_id
+WHERE cp.user_id = $1
+ORDER BY cp.created_at;
+
 -- MESSAGE queries.
 -- name: delete-message
 DELETE FROM conversation_messages WHERE CASE
@@ -1006,6 +1047,7 @@ SELECT
     m.sender_type,
     m.sender_id,
     m.meta,
+    m.source_id,
     c.uuid as conversation_uuid,
     u.id AS "author.id",
     u.first_name AS "author.first_name",
@@ -1055,6 +1097,7 @@ SELECT
    m.sender_id,
    m.sender_type,
    m.meta,
+   m.source_id,
    $1::uuid AS conversation_uuid,
    u.id AS "author.id",
    u.first_name AS "author.first_name",
@@ -1140,6 +1183,13 @@ UPDATE conversation_messages SET source_id = $1 WHERE id = $2;
 -- name: update-message-source-id-by-uuid
 UPDATE conversation_messages SET source_id = $2, updated_at = NOW() WHERE uuid = $1;
 
+-- name: get-pending-transcript-messages
+-- Voice messages whose transcription was queued and never finished (the app stopped meanwhile).
+SELECT uuid FROM conversation_messages
+WHERE created_at > NOW() - $1::interval
+  AND meta->>'transcript_status' = 'pending'
+ORDER BY created_at;
+
 -- name: merge-message-meta-by-uuid
 UPDATE conversation_messages m
 SET meta = COALESCE(m.meta, '{}'::jsonb) || $2::jsonb,
@@ -1174,6 +1224,94 @@ WHERE m.source_id = $1
   AND c.id = m.conversation_id
 RETURNING m.uuid, c.uuid AS conversation_uuid, m.status, m.meta;
 
+-- name: get-reply-ref-by-uuid
+-- The quoted message as a reply shows it: who wrote it, its text and the kind of its first file.
+SELECT
+    m.uuid,
+    m.conversation_id,
+    COALESCE(m.source_id, '') AS source_id,
+    m.type,
+    m.private,
+    m.content_type,
+    COALESCE(m.content, '') AS content,
+    COALESCE(m.text_content, '') AS text_content,
+    m.meta,
+    m.sender_id,
+    TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author,
+    COALESCE(f.content_type, '') AS media_content_type,
+    COALESCE(f.filename, '') AS media_filename
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+LEFT JOIN LATERAL (
+    SELECT content_type, filename
+    FROM media
+    WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+    ORDER BY id
+    LIMIT 1
+) f ON true
+WHERE m.uuid = $1;
+
+-- name: get-reply-ref-by-source-id
+SELECT
+    m.uuid,
+    m.conversation_id,
+    COALESCE(m.source_id, '') AS source_id,
+    m.type,
+    m.private,
+    m.content_type,
+    COALESCE(m.content, '') AS content,
+    COALESCE(m.text_content, '') AS text_content,
+    m.meta,
+    m.sender_id,
+    TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author,
+    COALESCE(f.content_type, '') AS media_content_type,
+    COALESCE(f.filename, '') AS media_filename
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+LEFT JOIN LATERAL (
+    SELECT content_type, filename
+    FROM media
+    WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+    ORDER BY id
+    LIMIT 1
+) f ON true
+WHERE m.source_id = $1
+ORDER BY m.id
+LIMIT 1;
+
+-- name: set-message-reaction
+-- Replaces the participant's reaction ($3 is a one-item array) or takes it back ($3 is empty).
+-- A non-empty $4 changes nothing unless the participant's reaction is still that emoji.
+UPDATE conversation_messages m
+SET meta = jsonb_set(
+        COALESCE(m.meta, '{}'::jsonb),
+        '{reactions}',
+        COALESCE(
+            (SELECT jsonb_agg(r)
+             FROM jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(m.meta->'reactions') = 'array' THEN m.meta->'reactions' ELSE '[]'::jsonb END
+             ) AS r
+             WHERE r->>'from' IS DISTINCT FROM $2::text),
+            '[]'::jsonb
+        ) || $3::jsonb
+    ),
+    updated_at = NOW()
+FROM conversations c
+WHERE m.id = $1
+  AND c.id = m.conversation_id
+  AND (
+       $4::text = ''
+    OR EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(m.meta->'reactions') = 'array' THEN m.meta->'reactions' ELSE '[]'::jsonb END) AS cur
+        WHERE cur->>'from' = $2::text AND cur->>'emoji' = $4::text
+    )
+  )
+RETURNING m.uuid, c.uuid AS conversation_uuid, m.meta;
+
+-- name: get-message-id-by-source-id
+SELECT id FROM conversation_messages WHERE source_id = $1 ORDER BY id LIMIT 1;
+
 -- name: get-whatsapp-read-receipt-target
 SELECT cm.source_id, c.inbox_id
 FROM conversation_messages cm
@@ -1202,23 +1340,12 @@ RETURNING contact_id, inbox_id;
 SELECT MAX(last_inbound_at) FROM conversations WHERE contact_id = $1 AND inbox_id = $2;
 
 -- name: get-latest-open-conversation-by-contact-inbox
+-- A contact has a single conversation per inbox, always open, so any status matches.
 SELECT id, uuid
 FROM conversations
 WHERE contact_id = $1
   AND inbox_id = $2
-  AND status_id IN (SELECT id FROM conversation_statuses WHERE category != 'resolved')
 ORDER BY last_interaction_at DESC NULLS LAST, created_at DESC
-LIMIT 1;
-
--- name: get-latest-reopenable-conversation-by-contact-inbox
-SELECT id, uuid
-FROM conversations
-WHERE contact_id = $1
-  AND inbox_id = $2
-  AND status_id IN (SELECT id FROM conversation_statuses WHERE category = 'resolved')
-  AND last_resolved_at IS NOT NULL
-  AND last_resolved_at >= NOW() - make_interval(hours => $3)
-ORDER BY last_resolved_at DESC
 LIMIT 1;
 
 -- name: clear-message-handoff-form-pending
@@ -1418,3 +1545,47 @@ WHERE id = $1;
 
 -- name: assign-proactive-team
 UPDATE conversations SET assigned_team_id = NULLIF($2, 0) WHERE id = $1;
+
+-- name: get-conversation-shared-files
+-- The files sent and received in a conversation, newest first, for its "Media, links and docs" panel.
+-- Notes, email inline images and deleted messages are left out.
+SELECT
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   md.filename AS name,
+   md.content_type,
+   md.uuid,
+   COALESCE(md.size, 0) AS size,
+   COALESCE(md.disposition::text, '') AS disposition
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+JOIN media md ON md.model_type = 'messages' AND md.model_id = m.id
+WHERE m.conversation_id = (SELECT id FROM conversations WHERE uuid = $1 LIMIT 1)
+AND NOT m.private
+AND m.type IN ('incoming', 'outgoing')
+AND md.disposition IS DISTINCT FROM 'inline'
+AND m.meta->>'deleted_at' IS NULL
+ORDER BY m.created_at DESC, m.id DESC, md.filename
+LIMIT $2;
+
+-- name: get-conversation-link-messages
+-- The messages with a web address in a conversation, newest first, for the same panel.
+SELECT
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   m.text_content
+FROM conversation_messages m
+JOIN users u ON u.id = m.sender_id
+WHERE m.conversation_id = (SELECT id FROM conversations WHERE uuid = $1 LIMIT 1)
+AND NOT m.private
+AND m.type IN ('incoming', 'outgoing')
+AND m.text_content ~* '(https?://|www\.)[^[:space:]]'
+AND m.meta->>'deleted_at' IS NULL
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $2;

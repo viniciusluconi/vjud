@@ -2,19 +2,20 @@
   <Button
     type="button"
     variant="ghost"
-    size="icon"
-    class="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-accent"
+    size="icon-xs"
+    class="text-muted-foreground hover:text-foreground hover:bg-accent"
     @click="copy"
   >
-    <Check v-if="copied" class="h-4 w-4 text-success" />
-    <Copy v-else class="h-4 w-4" />
+    <IconCheck v-if="copied" class="text-success" />
+    <IconContentCopy v-else />
   </Button>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
-import { Copy, Check } from 'lucide-vue-next'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
 
 const props = defineProps({
   text: { type: String, required: true }

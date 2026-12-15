@@ -6,7 +6,7 @@
     @click="handleClick">
     <span class="mb-2 flex items-center">
       <img v-if="typeof icon === 'string'" :src="icon" alt="" class="w-6 h-6 mr-2" />
-      <component v-else :is="icon" size="24" class="mr-2 text-primary" aria-hidden="true" />
+      <component v-else :is="icon" class="mr-2 size-6 text-primary" aria-hidden="true" />
       <span class="ui-heading">{{ title }}</span>
       <BetaBadge v-if="badge" class="ml-2">{{ badge }}</BetaBadge>
     </span>

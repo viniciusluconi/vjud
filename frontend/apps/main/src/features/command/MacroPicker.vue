@@ -47,7 +47,7 @@
                   <div
                     class="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-background text-muted-foreground shadow-sm"
                   >
-                    <component :is="ACTION_ICONS[action.type] || Tags" :size="14" class="shrink-0" />
+                    <component :is="ACTION_ICONS[action.type] || IconSell" class="size-3.5 shrink-0" />
                   </div>
                   <span class="truncate">{{ actionLabel(action) }}</span>
                 </div>
@@ -77,7 +77,11 @@ import { computed, ref, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Letter } from 'vue-letter'
-import { Users, User, Pin, Rocket, Tags } from 'lucide-vue-next'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconRocketLaunch from '~icons/material-symbols/rocket-launch-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { CommandGroup, CommandItem } from '@shared-ui/components/ui/command'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
@@ -87,10 +91,10 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
 
 const ACTION_ICONS = {
-  assign_user: User,
-  assign_team: Users,
-  set_status: Pin,
-  set_priority: Rocket
+  assign_user: IconPerson,
+  assign_team: IconGroup,
+  set_status: IconKeep,
+  set_priority: IconRocketLaunch
 }
 
 const props = defineProps({

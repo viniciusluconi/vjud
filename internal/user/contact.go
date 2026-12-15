@@ -345,6 +345,19 @@ func (u *Manager) GetChannelIdentity(contactID int, channel string) (string, err
 	return identifier, nil
 }
 
+// SetContactName sets a contact's first and last name, both exactly as given (an empty last name
+// clears it). Used when the office's records identify the person.
+func (u *Manager) SetContactName(id int, firstName, lastName string) error {
+	if id == 0 || strings.TrimSpace(firstName) == "" {
+		return nil
+	}
+	if _, err := u.q.SetContactName.Exec(id, strings.TrimSpace(firstName), strings.TrimSpace(lastName)); err != nil {
+		u.lo.Error("error setting contact name", "id", id, "error", err)
+		return fmt.Errorf("setting contact name: %w", err)
+	}
+	return nil
+}
+
 // UpdateContactNameIfDefault replaces the name only while it still equals defaultName, never over agent edits.
 func (u *Manager) UpdateContactNameIfDefault(id int, firstName, lastName, defaultName string) error {
 	if id == 0 || firstName == "" {

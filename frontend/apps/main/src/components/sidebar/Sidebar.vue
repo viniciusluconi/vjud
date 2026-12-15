@@ -13,7 +13,6 @@ import {
 } from '@shared-ui/components/ui/collapsible'
 import BetaBadge from '@main/components/BetaBadge.vue'
 import SidebarSectionHeader from './SidebarSectionHeader.vue'
-import { Button } from '@shared-ui/components/ui/button'
 import {
   Sidebar,
   SidebarContent,
@@ -28,16 +27,7 @@ import {
   SidebarProvider
 } from '@shared-ui/components/ui/sidebar'
 import { useAppSettingsStore } from '@main/stores/appSettings'
-import {
-  ChevronRight,
-  EllipsisVertical,
-  User,
-  Search,
-  Plus,
-  UserRoundX,
-  Inbox,
-  AtSign
-} from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 
 import {
   DropdownMenu,
@@ -66,7 +56,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@main/stores/user'
 import { useConversationStore } from '@main/stores/conversation'
 import { navIconMap } from '@main/constants/navIcons'
-import { useInboxNavigation } from '@main/composables/useInboxNavigation'
+import { useIsMobile } from '@shared-ui/composables'
 
 defineProps({
   userTeams: { type: Array, default: () => [] },
@@ -78,7 +68,8 @@ const conversationStore = useConversationStore()
 const settingsStore = useAppSettingsStore()
 const route = useRoute()
 const { t } = useI18n()
-const emit = defineEmits(['createView', 'editView', 'deleteView', 'createConversation'])
+const isMobile = useIsMobile()
+const emit = defineEmits(['createView', 'editView', 'deleteView'])
 
 const isActiveParent = (parentHref) => {
   return route.path.startsWith(parentHref)
@@ -115,8 +106,6 @@ const handleDeleteView = () => {
     viewToDelete.value = null
   }
 }
-
-const { navigateToInbox, navigateToTeamInbox, navigateToViewInbox } = useInboxNavigation()
 
 const filteredAdminNavItems = computed(() => filterNavItems(adminNavItems, userStore.can))
 const filteredReportsNavItems = computed(() => filterNavItems(reportsNavItems, userStore.can))
@@ -175,8 +164,8 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
 <template>
   <SidebarProvider
     ref="sidebarProviderRef"
-    class="relative h-full min-h-0 gap-1 overflow-hidden has-[[data-collapsible=offcanvas]]:gap-0"
-    style="--sidebar-width: 14rem"
+    class="relative h-full min-h-0 overflow-hidden"
+    style="--sidebar-width: 16rem"
     :default-open="sidebarOpen"
     v-on:update:open="sidebarOpen = $event"
   >
@@ -268,7 +257,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                       <BetaBadge v-if="item.badge" class="ml-1.5">
                         {{ item.badge }}
                       </BetaBadge>
-                      <ChevronRight
+                      <IconChevronRight
                         class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
                       />
                     </SidebarMenuButton>
@@ -322,264 +311,19 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
       </Sidebar>
     </template>
 
-    <!-- Inbox sidebar -->
-    <template v-if="route.path && isInboxRoute(route.path)">
+    <!-- Inbox: the conversation list carries its own header, search and new conversation,
+         as in WhatsApp. Phones still need a drawer for the app navigation and the user menu. -->
+    <template v-if="isMobile && route.path && isInboxRoute(route.path)">
       <Sidebar collapsible="offcanvas" class="sidebar-secondary">
-        <SidebarSectionHeader :title="t('globals.terms.inbox')">
-          <template #actions>
-            <Button variant="ghost" size="icon" as-child class="size-8 text-muted-foreground">
-              <router-link :to="{ name: 'search' }" :aria-label="t('globals.terms.search')">
-                <Search size="18" stroke-width="2.5" aria-hidden="true" />
-              </router-link>
-            </Button>
-          </template>
-        </SidebarSectionHeader>
-
         <SidebarContent>
           <MobileDrawerNav />
-          <SidebarGroup>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton @click="emit('createConversation')">
-                  <Plus />
-                  <span>{{ t('conversation.newConversation') }}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  :isActive="isActiveParent('/inboxes/assigned')"
-                  @click="navigateToInbox('assigned')"
-                >
-                  <User />
-                  <span class="flex-1 truncate">{{ t('globals.terms.myInbox') }}</span>
-                  <SidebarCountBadge
-                    :count="conversationStore.sidebarCounts.assigned"
-                    :ariaLabel="
-                      t(
-                        'conversation.sidebarCounts.assigned',
-                        conversationStore.sidebarCounts.assigned
-                      )
-                    "
-                  />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  :isActive="isActiveParent('/inboxes/mentioned')"
-                  @click="navigateToInbox('mentioned')"
-                >
-                  <AtSign />
-                  <span class="flex-1 truncate">
-                    {{ t('globals.terms.mention', 2) }}
-                  </span>
-                  <SidebarCountBadge
-                    :count="conversationStore.sidebarCounts.mentioned"
-                    :ariaLabel="
-                      t(
-                        'conversation.sidebarCounts.mentioned',
-                        conversationStore.sidebarCounts.mentioned
-                      )
-                    "
-                  />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  :isActive="isActiveParent('/inboxes/unassigned')"
-                  @click="navigateToInbox('unassigned')"
-                >
-                  <UserRoundX />
-                  <span class="flex-1 truncate">
-                    {{ t('globals.terms.unassigned') }}
-                  </span>
-                  <SidebarCountBadge
-                    :count="conversationStore.sidebarCounts.unassigned"
-                    :ariaLabel="
-                      t(
-                        'conversation.sidebarCounts.unassigned',
-                        conversationStore.sidebarCounts.unassigned
-                      )
-                    "
-                  />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  :isActive="isActiveParent('/inboxes/all')"
-                  @click="navigateToInbox('all')"
-                >
-                  <Inbox />
-                  <span class="flex-1 truncate">
-                    {{ t('globals.messages.all') }}
-                  </span>
-                  <SidebarCountBadge
-                    :count="conversationStore.sidebarCounts.all"
-                    :ariaLabel="
-                      t('conversation.sidebarCounts.all', conversationStore.sidebarCounts.all)
-                    "
-                  />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <!-- Team Inboxes -->
-              <Collapsible
-                defaultOpen
-                class="group/collapsible"
-                v-if="userTeams.length"
-                v-model:open="teamInboxOpen"
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger as-child>
-                    <SidebarMenuButton>
-                      <span class="sidebar-section-label">
-                        {{ t('globals.terms.teamInbox', 2) }}
-                      </span>
-                      <ChevronRight
-                        class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-                      />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem v-for="team in userTeams" :key="team.id">
-                        <SidebarMenuButton
-                          size="sm"
-                          :is-active="route.params.teamID == team.id"
-                          @click="navigateToTeamInbox(team.id)"
-                        >
-                          {{ team.emoji
-                          }}<span class="flex-1 truncate" :title="team.name">{{ team.name }}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-
-              <!-- Views -->
-              <Collapsible
-                class="group/collapsible"
-                defaultOpen
-                v-model:open="viewInboxOpen"
-                v-if="userStore.can(permissions.VIEW_MANAGE)"
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton class="group/item !p-2">
-                      <span class="sidebar-section-label">
-                        {{ t('globals.terms.view', 2) }}
-                      </span>
-                      <div>
-                        <Plus
-                          size="18"
-                          @click.stop="openCreateViewDialog"
-                          class="rounded-md cursor-pointer transition-colors duration-200 can-hover:opacity-0 can-hover:group-hover/item:opacity-100 hover:bg-sidebar-accent/50 text-muted-foreground hover:text-sidebar-accent-foreground p-1"
-                        />
-                      </div>
-                      <ChevronRight
-                        class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-                        v-if="userViews.length"
-                      />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem
-                        v-for="view in userViews"
-                        :key="view.id"
-                        class="group/view-item"
-                      >
-                        <SidebarMenuButton
-                          size="sm"
-                          class="group-has-[[data-sidebar=menu-action]]/menu-item:pr-7"
-                          :isActive="route.params.viewID == view.id"
-                          @click="navigateToViewInbox(view.id)"
-                        >
-                          <span class="flex-1 truncate" :title="view.name">{{ view.name }}</span>
-                          <SidebarCountBadge
-                            :count="viewSidebarCount(view.id)"
-                            :ariaLabel="
-                              t('conversation.sidebarCounts.view', viewSidebarCount(view.id))
-                            "
-                          />
-                        </SidebarMenuButton>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger as-child>
-                            <SidebarMenuAction
-                              class="mr-1 can-hover:opacity-0 can-hover:group-hover/view-item:opacity-100 data-[state=open]:opacity-100"
-                              @click.prevent
-                            >
-                              <EllipsisVertical />
-                            </SidebarMenuAction>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem @click="() => editView(view)">
-                              <span>{{ t('globals.messages.edit') }}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem @click="() => openDeleteConfirmation(view)">
-                              <span>{{ t('globals.messages.delete') }}</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-
-              <!-- Shared Views -->
-              <Collapsible
-                class="group/collapsible"
-                defaultOpen
-                v-model:open="sharedViewInboxOpen"
-                v-if="sharedViews.length"
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton class="!p-2">
-                      <span class="sidebar-section-label">
-                        {{ t('globals.terms.sharedView', 2) }}
-                      </span>
-                      <ChevronRight
-                        class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-                      />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem v-for="view in sharedViews" :key="view.id">
-                        <SidebarMenuButton
-                          size="sm"
-                          :isActive="route.params.viewID == view.id"
-                          @click="navigateToViewInbox(view.id)"
-                        >
-                          <span class="flex-1 truncate" :title="view.name">{{ view.name }}</span>
-                          <SidebarCountBadge
-                            :count="viewSidebarCount(view.id)"
-                            :ariaLabel="
-                              t('conversation.sidebarCounts.view', viewSidebarCount(view.id))
-                            "
-                          />
-                        </SidebarMenuButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-            </SidebarMenu>
-          </SidebarGroup>
         </SidebarContent>
         <MobileDrawerFooter />
       </Sidebar>
     </template>
 
     <!-- Main Content Area -->
-    <SidebarInset class="bg-canvas !min-h-0 !h-full">
+    <SidebarInset class="bg-background !min-h-0 !h-full">
       <slot></slot>
     </SidebarInset>
   </SidebarProvider>
@@ -605,7 +349,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
 
 <style scoped>
 :deep(.sidebar-secondary) {
-  @apply absolute inset-y-0 h-full overflow-hidden rounded-xl border border-sidebar-border;
+  @apply absolute inset-y-0 h-full overflow-hidden border-r border-sidebar-border;
 }
 
 :deep(.group\/sidebar-wrapper) {

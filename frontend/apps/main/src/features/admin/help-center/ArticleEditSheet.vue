@@ -31,7 +31,7 @@
                 class="h-auto gap-1 p-0 font-normal"
               >
                 {{ t('globals.messages.viewArticle') }}
-                <ExternalLink class="size-3.5" aria-hidden="true" />
+                <IconOpenInNew aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -138,14 +138,14 @@
                     >
                       <span class="min-w-0 flex-1 truncate">{{ languageName(locale) }}</span>
                       <span class="text-xs uppercase text-muted-foreground">{{ locale }}</span>
-                      <Check
+                      <IconCheck
                         v-if="locale === loadedArticle.locale"
-                        class="size-4 shrink-0"
+                        class="shrink-0"
                         aria-hidden="true"
                       />
-                      <ChevronRight
+                      <IconChevronRight
                         v-else
-                        class="size-4 shrink-0 text-muted-foreground"
+                        class="shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
                     </Button>
@@ -154,12 +154,12 @@
                         <Button
                           type="button"
                           variant="outline"
-                          size="icon"
-                          class="h-auto shrink-0 text-muted-foreground hover:text-destructive"
+                          size="icon-sm"
+                          class="shrink-0 text-muted-foreground hover:text-destructive"
                           :aria-label="t('helpCenter.unlinkTranslation')"
                           @click="askUnlink(locale)"
                         >
-                          <Unlink aria-hidden="true" />
+                          <IconLinkOff aria-hidden="true" />
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>
@@ -176,7 +176,7 @@
                 >
                   <SelectTrigger class="w-full">
                     <div class="flex items-center gap-2">
-                      <Plus class="size-4" aria-hidden="true" />
+                      <IconAdd class="size-4" aria-hidden="true" />
                       <SelectValue :placeholder="t('helpCenter.addTranslation')" />
                     </div>
                   </SelectTrigger>
@@ -195,7 +195,7 @@
                   class="w-full"
                   @click="openLinkDialog"
                 >
-                  <Link2 class="mr-2 size-4" aria-hidden="true" />
+                  <IconLink class="mr-2" aria-hidden="true" />
                   {{ t('helpCenter.linkExistingArticle') }}
                 </Button>
               </div>
@@ -240,7 +240,7 @@
                   size="sm"
                   @click="emit('create-translation-collection', { locale: form.values.locale })"
                 >
-                  <Plus class="mr-2 size-4" aria-hidden="true" />
+                  <IconAdd class="mr-2" aria-hidden="true" />
                   {{ t('helpCenter.newCollection') }}
                 </Button>
 
@@ -524,7 +524,12 @@ import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useUserStore } from '@/stores/user'
 import { useAppSettingsStore } from '@/stores/appSettings'
 import { format, isValid } from 'date-fns'
-import { Check, ChevronRight, ExternalLink, Link2, Plus, Unlink } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconLinkOff from '~icons/material-symbols/link-off-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 
 const { t, locale: uiLocale } = useI18n()

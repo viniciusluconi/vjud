@@ -13,6 +13,7 @@
       <EditorToolbar
         :editor="editor"
         show-ai
+        :whatsapp="whatsappFormatting"
         @open-link="linkDialog?.open()"
         @ai-generation-change="emit('aiGenerationChange', $event)"
       />
@@ -47,6 +48,12 @@ const props = defineProps({
   enableConversationReferences: { type: Boolean, default: false },
   getConversationSuggestions: { type: Function, default: null },
   enableInlineImages: { type: Boolean, default: false },
+  // A WhatsApp reply: *bold* and ~strikethrough~ as WhatsApp reads them, and only the marks it shows.
+  whatsappFormatting: { type: Boolean, default: false },
+  // "/" lists quick replies: getQuickReplies(query) finds them, getQuickReplyContent(reply) brings the message.
+  enableQuickReplies: { type: Boolean, default: false },
+  getQuickReplies: { type: Function, default: null },
+  getQuickReplyContent: { type: Function, default: null },
   linkedModel: { type: String, default: 'messages' }
 })
 
@@ -55,7 +62,8 @@ const emit = defineEmits([
   'aiGenerationChange',
   'mentionsChanged',
   'filesDropped',
-  'toggleMessageType'
+  'toggleMessageType',
+  'quickReplyPicked'
 ])
 
 const linkDialog = ref(null)
@@ -80,7 +88,10 @@ const { startTyping, stopTyping } = useTypingIndicator(conversationStore.sendTyp
 })
 
 const { editor, extractMentions, focus } = useTextEditor({
-  extensions: buildConversationExtensions({ getPlaceholder: () => props.placeholder }),
+  extensions: buildConversationExtensions({
+    getPlaceholder: () => props.placeholder,
+    isWhatsApp: () => props.whatsappFormatting
+  }),
   htmlContent,
   textContent,
   autoFocus: props.autoFocus,
@@ -92,6 +103,10 @@ const { editor, extractMentions, focus } = useTextEditor({
   enableMentions: () => props.enableMentions,
   getConversationSuggestions: props.getConversationSuggestions,
   conversationReferencesEnabled: () => props.enableConversationReferences,
+  quickRepliesEnabled: () => props.enableQuickReplies,
+  getQuickReplies: props.getQuickReplies,
+  getQuickReplyContent: props.getQuickReplyContent,
+  onQuickReplyPicked: (reply) => emit('quickReplyPicked', reply),
   onSend: () => {
     emit('send')
     stopTyping()
@@ -104,6 +119,15 @@ const { editor, extractMentions, focus } = useTextEditor({
   onBlur: stopTyping,
   onOtherFiles: (files) => emit('filesDropped', files)
 })
+
+// The placeholder is drawn as a decoration, which is only redrawn on a transaction.
+watch(
+  () => props.placeholder,
+  () => {
+    const view = editor.value?.view
+    if (view && !editor.value.isDestroyed) view.dispatch(view.state.tr)
+  }
+)
 
 // Pointer-events alone still lets an already-focused editor take keystrokes.
 watch(

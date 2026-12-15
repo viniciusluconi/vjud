@@ -4,7 +4,7 @@
       v-if="initialValues?.token_invalid"
       class="box border-destructive/40 bg-destructive/5 p-3 text-sm flex items-start gap-2"
     >
-      <TriangleAlert class="size-4 mt-0.5 text-destructive shrink-0" />
+      <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
       <span>{{ $t('admin.inbox.authenticationFailed') }}</span>
     </div>
     <div v-show="!showFormFields" class="space-y-4">
@@ -25,7 +25,7 @@
         >
           <span class="flex items-center gap-2 font-semibold">
             <img v-if="provider.icon" :src="provider.icon" alt="" class="size-5" />
-            <Mail v-else class="size-5" aria-hidden="true" />
+            <IconMail v-else aria-hidden="true" />
             {{ $t(provider.label) }}
           </span>
           <span class="text-sm font-normal text-muted-foreground">{{
@@ -36,7 +36,7 @@
     </div>
     <div v-show="showFormFields" class="space-y-6">
       <div v-show="isOAuthInbox" class="flex flex-wrap items-start gap-3 rounded-md border p-4">
-        <CheckCircle2 class="size-5 shrink-0 text-success" aria-hidden="true" />
+        <IconCheckCircle class="size-5 shrink-0 text-success" aria-hidden="true" />
         <div class="min-w-0 flex-1">
           <p class="font-semibold text-foreground">
             {{ $t('admin.inbox.oauth.connectedVia', { provider: oauthProvider }) }}
@@ -56,7 +56,7 @@
           :disabled="isSubmittingOAuth"
           @click="reconnectOAuth"
         >
-          <RefreshCw class="size-4" aria-hidden="true" />
+          <IconRefresh aria-hidden="true" />
           {{ $t('globals.terms.reconnect') }}
         </Button>
       </div>
@@ -120,7 +120,7 @@
               {{ $t('globals.terms.emailAlias', 2) }}
             </h3>
             <Button type="button" variant="outline" size="sm" class="shrink-0" @click="addAlias">
-              <Plus class="size-4" aria-hidden="true" />
+              <IconAdd aria-hidden="true" />
               {{ $t('globals.messages.add') }}
             </Button>
           </div>
@@ -188,12 +188,12 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   class="col-start-2 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-3"
                   :aria-label="$t('globals.terms.remove')"
                   @click="removeAlias(index)"
                 >
-                  <Trash2 class="size-4" aria-hidden="true" />
+                  <IconDelete aria-hidden="true" />
                 </Button>
                 <FormMessage class="col-span-full" />
               </FormItem>
@@ -744,7 +744,7 @@
                   v-show="isMicrosoftInbox"
                   :class="AUTH_HINT_CLASS"
                 >
-                  <Lightbulb class="size-4 shrink-0" aria-hidden="true" />
+                  <IconLightbulb class="size-4 shrink-0" aria-hidden="true" />
                   <span>{{ $t('admin.inbox.enablePlusAddressing.requiredForMicrosoft') }}</span>
                 </p>
               </FormItem>
@@ -759,7 +759,7 @@
                 />
               </FormItem>
               <p :class="AUTH_HINT_CLASS">
-                <Lightbulb class="size-4 shrink-0" aria-hidden="true" />
+                <IconLightbulb class="size-4 shrink-0" aria-hidden="true" />
                 <span
                   >{{ $t('admin.inbox.csatSurveys.description_2') }}
                   {{ $t('admin.inbox.csatSurveys.description_3') }}</span
@@ -953,18 +953,16 @@ import {
   AccordionItem,
   AccordionTrigger
 } from '@shared-ui/components/ui/accordion'
-import {
-  CheckCircle2,
-  Circle,
-  Clock,
-  RefreshCw,
-  XCircle,
-  Mail,
-  Lightbulb,
-  Plus,
-  Trash2,
-  TriangleAlert
-} from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import { useEmitter } from '@/composables/useEmitter'
@@ -980,24 +978,24 @@ import { useAppSettingsStore } from '@/stores/appSettings'
 
 const ALIAS_STATUS = {
   not_verified: {
-    icon: Circle,
+    icon: IconRadioButtonUnchecked,
     label: 'globals.terms.notVerified',
     action: 'globals.messages.verify'
   },
   pending: {
-    icon: Clock,
+    icon: IconSchedule,
     label: 'globals.terms.pending',
     action: 'globals.messages.resend'
   },
   verified: {
     class: 'text-success',
-    icon: CheckCircle2,
+    icon: IconCheckCircle,
     label: 'globals.terms.verified',
     action: 'globals.messages.verify'
   },
   failed: {
     class: 'text-destructive',
-    icon: XCircle,
+    icon: IconCancel,
     label: 'globals.terms.failed',
     action: 'globals.terms.tryAgain'
   }

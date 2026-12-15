@@ -57,8 +57,8 @@
               </slot>
             </td>
             <td v-if="showDelete" class="px-6 py-4 text-sm text-muted-foreground">
-              <Button type="button" size="xs" variant="ghost" @click.prevent="deleteItem(item)">
-                <Trash2 class="h-4 w-4" />
+              <Button type="button" size="icon-xs" variant="ghost" @click.prevent="deleteItem(item)">
+                <IconDelete />
               </Button>
             </td>
           </tr>
@@ -69,7 +69,7 @@
 </template>
 
 <script setup>
-import { Trash2 } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Skeleton } from '@shared-ui/components/ui/skeleton'
 

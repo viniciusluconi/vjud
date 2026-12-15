@@ -112,9 +112,26 @@ func (c *Client) SendText(ctx context.Context, acc Account, toPhone, body, reply
 	return c.sendMessage(ctx, acc, payload)
 }
 
-// SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker.
+// SendReaction reacts to a message with an emoji. An empty emoji takes the reaction back.
+func (c *Client) SendReaction(ctx context.Context, acc Account, toPhone, messageID, emoji string) (string, error) {
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"recipient_type":    "individual",
+		"to":                toPhone,
+		"type":              "reaction",
+		"reaction":          map[string]string{"message_id": messageID, "emoji": emoji},
+	}
+	return c.sendMessage(ctx, acc, payload)
+}
+
+// SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker,
+// or voice: an Ogg Opus audio WhatsApp plays as a voice message.
 func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType, mediaID, caption, filename, replyToID string) (string, error) {
 	media := map[string]any{"id": mediaID}
+	if mediaType == "voice" {
+		mediaType = "audio"
+		media["voice"] = true
+	}
 	if caption != "" && (mediaType == "image" || mediaType == "video" || mediaType == "document") {
 		media["caption"] = caption
 	}
@@ -173,6 +190,20 @@ func (c *Client) MarkRead(ctx context.Context, acc Account, messageID string) er
 		"messaging_product": "whatsapp",
 		"status":            "read",
 		"message_id":        messageID,
+	}
+	endpoint := fmt.Sprintf("%s/%s/%s/messages", c.baseURL, acc.Version(), acc.PhoneNumberID)
+	_, err := c.doRequest(ctx, http.MethodPost, endpoint, payload, acc)
+	return err
+}
+
+// SendTyping marks the customer's message as read and shows the typing indicator, which Meta
+// hides after 25 seconds or when the next message is delivered.
+func (c *Client) SendTyping(ctx context.Context, acc Account, messageID string) error {
+	payload := map[string]any{
+		"messaging_product": "whatsapp",
+		"status":            "read",
+		"message_id":        messageID,
+		"typing_indicator":  map[string]string{"type": "text"},
 	}
 	endpoint := fmt.Sprintf("%s/%s/%s/messages", c.baseURL, acc.Version(), acc.PhoneNumberID)
 	_, err := c.doRequest(ctx, http.MethodPost, endpoint, payload, acc)

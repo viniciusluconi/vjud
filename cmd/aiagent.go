@@ -5,7 +5,10 @@ import (
 	"mime/multipart"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
+	"github.com/abhinavxd/libredesk/internal/aiagent"
 	amodels "github.com/abhinavxd/libredesk/internal/aiagent/models"
 	authmodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
@@ -132,6 +135,13 @@ func handleAIAssistantPreview(r *fastglue.Request) error {
 		app = r.Context.(*App)
 		req struct {
 			Message string `json:"message"`
+			// Transcript and ContactName drive the WhatsApp-mode conversation preview.
+			Transcript  []aiagent.PreviewTurn `json:"transcript"`
+			ContactName string                `json:"contact_name"`
+			// ContactPhone is the simulated WhatsApp number, used by the read-only Orvya lookups.
+			ContactPhone string `json:"contact_phone"`
+			// At (RFC 3339) fixes the simulated moment; empty simulates the next response hour.
+			At string `json:"at"`
 		}
 	)
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
@@ -140,6 +150,19 @@ func handleAIAssistantPreview(r *fastglue.Request) error {
 	}
 	if err := r.Decode(&req, "json"); err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, app.i18n.T("errors.parsingRequest"), nil))
+	}
+	if len(req.Transcript) > 0 {
+		var at time.Time
+		if strings.TrimSpace(req.At) != "" {
+			if at, err = time.Parse(time.RFC3339, req.At); err != nil {
+				return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+			}
+		}
+		res, err := app.aiAgent.PreviewConversationWithPhone(r.RequestCtx, id, req.ContactName, req.ContactPhone, req.Transcript, at)
+		if err != nil {
+			return sendErrorEnvelope(r, err)
+		}
+		return r.SendEnvelope(res)
 	}
 	reply, sources, err := app.aiAgent.PreviewReply(r.RequestCtx, id, req.Message)
 	if err != nil {

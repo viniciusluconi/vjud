@@ -3,24 +3,24 @@
     <DropdownMenuTrigger as-child>
       <Button variant="ghost" class="h-6 w-6 p-0" @click.stop>
         <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
-        <MoreHorizontal class="h-3 w-3" />
+        <IconMoreHoriz />
       </Button>
     </DropdownMenuTrigger>
 
     <DropdownMenuContent align="end" class="w-48">
       <DropdownMenuItem @click="emit('edit', item)">
-        <Pencil class="mr-2 h-4 w-4" />
+        <IconEdit class="mr-2 h-4 w-4" />
         {{ t('globals.messages.edit') }}
       </DropdownMenuItem>
 
       <template v-if="item.type === 'collection'">
         <DropdownMenuSeparator />
         <DropdownMenuItem v-if="canCreateCollection" @click="emit('create-collection', item.id)">
-          <FolderPlus class="mr-2 h-4 w-4" />
+          <IconCreateNewFolder class="mr-2 h-4 w-4" />
           {{ t('helpCenter.newCollection') }}
         </DropdownMenuItem>
         <DropdownMenuItem @click="emit('create-article', item)">
-          <FilePlus class="mr-2 h-4 w-4" />
+          <IconNoteAdd class="mr-2 h-4 w-4" />
           {{ t('helpCenter.newArticle') }}
         </DropdownMenuItem>
       </template>
@@ -29,11 +29,11 @@
         <DropdownMenuSeparator />
 
         <DropdownMenuItem v-if="!isFirst" @click="emit('move', { item, direction: -1 })">
-          <ArrowUp class="mr-2 h-4 w-4" />
+          <IconArrowUpward class="mr-2 h-4 w-4" />
           {{ t('globals.messages.moveUp') }}
         </DropdownMenuItem>
         <DropdownMenuItem v-if="!isLast" @click="emit('move', { item, direction: 1 })">
-          <ArrowDown class="mr-2 h-4 w-4" />
+          <IconArrowDownward class="mr-2 h-4 w-4" />
           {{ t('globals.messages.moveDown') }}
         </DropdownMenuItem>
       </template>
@@ -42,13 +42,13 @@
 
       <DropdownMenuItem @click="emit('toggle-status', item)">
         <template v-if="item.type === 'collection'">
-          <Eye v-if="!item.is_published" class="mr-2 h-4 w-4" />
-          <EyeOff v-else class="mr-2 h-4 w-4" />
+          <IconVisibility v-if="!item.is_published" class="mr-2 h-4 w-4" />
+          <IconVisibilityOff v-else class="mr-2 h-4 w-4" />
           {{ item.is_published ? t('globals.messages.unpublish') : t('globals.messages.publish') }}
         </template>
         <template v-else>
-          <Eye v-if="item.status === 'draft'" class="mr-2 h-4 w-4" />
-          <EyeOff v-else class="mr-2 h-4 w-4" />
+          <IconVisibility v-if="item.status === 'draft'" class="mr-2 h-4 w-4" />
+          <IconVisibilityOff v-else class="mr-2 h-4 w-4" />
           {{
             item.status === 'published'
               ? t('globals.messages.unpublish')
@@ -63,7 +63,7 @@
         @click="emit('delete', item)"
         class="text-destructive focus:text-destructive"
       >
-        <Trash class="mr-2 h-4 w-4" />
+        <IconDelete class="mr-2 h-4 w-4" />
         {{ t('globals.messages.delete') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -79,17 +79,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
-import {
-  ArrowDown,
-  ArrowUp,
-  Eye,
-  EyeOff,
-  FilePlus,
-  FolderPlus,
-  MoreHorizontal,
-  Pencil,
-  Trash
-} from 'lucide-vue-next'
+import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline-rounded'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
+import IconCreateNewFolder from '~icons/material-symbols/create-new-folder-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
+import IconNoteAdd from '~icons/material-symbols/note-add-outline-rounded'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

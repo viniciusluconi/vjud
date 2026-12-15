@@ -18,11 +18,10 @@
             <Button
               type="button"
               variant="outline"
-              size="icon"
-              class="size-9"
+              size="icon-sm"
               :aria-label="$t('globals.messages.sortBy')"
             >
-              <ArrowDownWideNarrow size="18" class="text-muted-foreground cursor-pointer" />
+              <IconSort class="text-muted-foreground cursor-pointer" />
             </Button>
           </PopoverTrigger>
           <PopoverContent class="w-[200px] p-4 flex flex-col gap-4">
@@ -88,9 +87,7 @@
             <div class="flex items-center gap-4">
               <Avatar class="h-10 w-10 border">
                 <AvatarImage :src="contact.avatar_url || ''" />
-                <AvatarFallback class="text-sm font-medium">
-                  {{ getInitials(contact.first_name, contact.last_name) }}
-                </AvatarFallback>
+                <AvatarFallback :name="`${contact.first_name || ''} ${contact.last_name || ''}`" />
               </Avatar>
 
               <div class="space-y-1 overflow-hidden flex-1">
@@ -113,7 +110,7 @@
                   v-if="contact.external_user_id"
                   class="flex items-center gap-1 text-xs text-muted-foreground"
                 >
-                  <IdCardIcon size="12" class="flex-shrink-0" />
+                  <IconIdCard class="size-3 flex-shrink-0" />
                   <span class="truncate">{{ contact.external_user_id }}</span>
                 </div>
               </div>
@@ -148,7 +145,8 @@ import {
 } from '@shared-ui/components/ui/select'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
 import { Button } from '@shared-ui/components/ui/button'
-import { ArrowDownWideNarrow, IdCardIcon } from 'lucide-vue-next'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconSort from '~icons/material-symbols/sort-outline-rounded'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { useDebounceFn } from '@vueuse/core'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -218,10 +216,6 @@ const fetchContacts = async () => {
   } finally {
     if (requestId === fetchRequestId) loading.value = false
   }
-}
-
-const getInitials = (firstName, lastName) => {
-  return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase()
 }
 
 const onContactCreated = (contact) => {

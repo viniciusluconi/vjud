@@ -1,5 +1,5 @@
 <script setup>
-import { ChevronRightIcon } from '@radix-icons/vue'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -10,7 +10,7 @@ const props = defineProps({
 <template>
   <li role="presentation" aria-hidden="true" :class="cn('[&>svg]:size-3.5', props.class)">
     <slot>
-      <ChevronRightIcon />
+      <IconChevronRight />
     </slot>
   </li>
 </template>

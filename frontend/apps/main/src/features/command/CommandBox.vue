@@ -20,7 +20,7 @@
         class="flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
         @click="goBack"
       >
-        <ChevronLeft class="h-3.5 w-3.5" />
+        <IconChevronLeft class="h-3.5 w-3.5" />
         {{ $t('globals.messages.back') }}
       </button>
       <span class="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
@@ -77,7 +77,7 @@
                   {{ KEY_LABELS[key] || key }}
                 </kbd>
               </template>
-              <ChevronRight
+              <IconChevronRight
                 v-if="command.group || command.navigateTo"
                 class="!h-4 !w-4 text-muted-foreground"
               />
@@ -109,7 +109,6 @@
     </div>
   </CommandDialog>
 
-  <SnoozeDatePicker v-model:open="showSnoozeDatePicker" />
 </template>
 
 <script setup>
@@ -120,7 +119,8 @@ const ASYNC_SEARCH_DEBOUNCE = 250
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import {
   CommandDialog,
   CommandEmpty,
@@ -133,7 +133,6 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
 import MacroPicker from './MacroPicker.vue'
-import SnoozeDatePicker from './SnoozeDatePicker.vue'
 import { MACROS_COMMAND, useCommandPalette } from './useCommandPalette'
 import { useCommandRegistry, commandMatches } from './useCommandRegistry'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
@@ -151,20 +150,15 @@ const { t } = useI18n()
 const emitter = useEmitter()
 const palette = useCommandPalette()
 const { open, parent, searchTerm, macroContext, closePalette, setParent } = palette
-const showSnoozeDatePicker = ref(false)
 const highlightedValue = ref('')
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 const KEY_LABELS = isMac ? { Ctrl: '⌘', Alt: '⌥' } : {}
 
 useGlobalShortcuts()
 
-const openSnoozeDatePicker = () => {
-  showSnoozeDatePicker.value = true
-}
-
 const registry = useCommandRegistry([
   useBulkCommands(),
-  useConversationCommands({ openSnoozeDatePicker }),
+  useConversationCommands(),
   useContactCommands(),
   useListCommands(),
   useCreateCommands(),

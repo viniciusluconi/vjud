@@ -154,6 +154,12 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 	acc.PhoneNumberID = phone.ID
 	businessApp := req.BusinessApp || phone.IsOnBizApp
 
+	// A number that already has an inbox is reconnected in place, so its
+	// conversations stay in the same inbox.
+	if existing, ok := whatsAppInboxForPhone(app, phone.ID); ok {
+		return reconnectWhatsAppInbox(r, app, existing, req, token, s.AppSecret, businessApp)
+	}
+
 	name := req.Name
 	if name == "" {
 		name = strings.TrimSpace(firstNonEmpty(phone.VerifiedName, phone.DisplayPhoneNumber, "WhatsApp"))
@@ -204,6 +210,84 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 	}
 	setComputedInboxFields(app, &created)
 	return r.SendEnvelope(created)
+}
+
+// whatsAppInboxForPhone finds the WhatsApp inbox, not deleted, of a phone number ID.
+func whatsAppInboxForPhone(app *App, phoneNumberID string) (imodels.Inbox, bool) {
+	inboxes, err := app.inbox.GetAll()
+	if err != nil {
+		return imodels.Inbox{}, false
+	}
+	for _, inb := range inboxes {
+		if inb.Channel != whatsappChannel.ChannelWhatsApp {
+			continue
+		}
+		if cfg, err := whatsAppConfigFromRecord(inb); err == nil && cfg.PhoneNumberID == phoneNumberID {
+			return inb, true
+		}
+	}
+	return imodels.Inbox{}, false
+}
+
+// reconnectWhatsAppInbox gives an existing inbox the token and account of a new
+// Embedded Signup session, keeping its webhook verify token and CSAT settings.
+func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, req embeddedSignupRequest, token, appSecret string, businessApp bool) error {
+	cfg, err := whatsAppConfigFromRecord(inb)
+	if err != nil {
+		app.lo.Error("error decoding whatsapp inbox config for reconnect", "inbox_id", inb.ID, "error", err)
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	cfg.WABAID = req.WABAID
+	cfg.AccessToken = token
+	cfg.AppSecret = appSecret
+	cfg.APIVersion = whatsapp.DefaultAPIVersion
+	cfg.BusinessApp = businessApp
+	if cfg.WebhookVerifyToken == "" {
+		if cfg.WebhookVerifyToken, err = randomHex(24); err != nil {
+			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+		}
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	// Merge onto the stored config so fields this struct does not know survive.
+	merged := map[string]json.RawMessage{}
+	if err := json.Unmarshal(inb.Config, &merged); err != nil {
+		merged = map[string]json.RawMessage{}
+	}
+	var fresh map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fresh); err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	for k, v := range fresh {
+		merged[k] = v
+	}
+	if raw, err = json.Marshal(merged); err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	if err := app.inbox.UpdateConfig(inb.ID, raw); err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	if err := reloadInbox(app, inb.ID); err != nil {
+		app.lo.Error("error reloading inbox", "id", inb.ID, "error", err)
+		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
+	}
+	app.lo.Info("whatsapp number reconnected through embedded signup", "inbox_id", inb.ID, "phone_number_id", cfg.PhoneNumberID,
+		"waba_id", req.WABAID, "business_app", businessApp)
+
+	go finishEmbeddedSignup(app, inb.ID, businessApp && req.SyncContacts, businessApp && req.SyncHistory)
+
+	updated, err := app.inbox.GetDBRecord(inb.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	if err := updated.ClearPasswords(); err != nil {
+		app.lo.Error("error clearing inbox passwords from response", "error", err)
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
+	}
+	setComputedInboxFields(app, &updated)
+	return r.SendEnvelope(updated)
 }
 
 // resolveSignupPhoneNumber picks the number the business connected. Meta's
@@ -328,8 +412,18 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return nil
 	}
 	switch m.Type {
-	case "reaction", "ephemeral", "request_welcome", "system", "edit", "revoke":
+	case "ephemeral", "request_welcome", "system", "edit", "revoke":
 		return nil
+	case "reaction":
+		// A reaction sent from the WhatsApp Business app is the business's own; a synced one may be the contact's.
+		if m.ReactionToID == "" {
+			return nil
+		}
+		from := cmodels.ParticipantContact
+		if m.Outgoing {
+			from = cmodels.ParticipantAgent
+		}
+		return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, from, m.ReactionEmoji, m.Timestamp)
 	}
 
 	if ing := app.ingester(); ing != nil {
@@ -349,6 +443,10 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if exists, err := app.conversation.MessageExists(m.ID); err != nil {
 		return fmt.Errorf("checking duplicate: %w", err)
 	} else if exists {
+		return nil
+	}
+	// A message the linked device sent comes back as an echo: it is stored already.
+	if matchLinkedEcho(app, m) {
 		return nil
 	}
 
@@ -371,7 +469,9 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
 		content = ""
 	}
-	meta, _ := json.Marshal(map[string]any{"wa_business_app": true, "wa_business_app_source": m.Source})
+	metaMap := map[string]any{"wa_business_app": true, "wa_business_app_source": m.Source}
+	addWhatsAppContextMeta(app, m, metaMap)
+	meta, _ := json.Marshal(metaMap)
 	msg := cmodels.Message{
 		Channel:     whatsappChannel.ChannelWhatsApp,
 		InboxID:     inboxID,
@@ -406,11 +506,8 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return app.conversation.ImportWhatsAppMessage(&msg, m.Timestamp)
 	}
 
-	// An echo joins the open conversation, else the latest one without reopening it.
+	// An echo joins the contact's conversation.
 	convID, convUUID, err := app.conversation.GetLatestOpenConversationForContact(contactID, inboxID)
-	if errors.Is(err, sql.ErrNoRows) {
-		convID, convUUID, err = app.conversation.LatestConversationForContact(contactID, inboxID)
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		convID, convUUID, err = app.conversation.CreateConversation(contactID, inboxID, content, time.Now(), "", false, nil, nil, 0, 0)
 	}

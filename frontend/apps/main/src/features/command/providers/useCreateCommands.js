@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Eye, MessageSquarePlus } from 'lucide-vue-next'
+import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
 import { navIconMap } from '@main/constants/navIcons'
 import { adminNavItems } from '@main/constants/navigation'
 import { permissions } from '@main/constants/permissions'
@@ -34,7 +35,7 @@ export function useCreateCommands() {
       label: t('conversation.newConversation'),
       keywords: [t('globals.messages.create')],
       section: SECTIONS.ACTIONS,
-      icon: MessageSquarePlus,
+      icon: IconAddComment,
       permission: permissions.CONVERSATIONS_WRITE,
       shortcut: ['Alt', 'C'],
       run: () => emitter.emit(EMITTER_EVENTS.OPEN_CREATE_CONVERSATION, {})
@@ -44,7 +45,7 @@ export function useCreateCommands() {
       label: t('command.newView'),
       keywords: [t('globals.messages.create'), t('globals.terms.view')],
       section: SECTIONS.ACTIONS,
-      icon: Eye,
+      icon: IconVisibility,
       permission: permissions.VIEW_MANAGE,
       run: () => emitter.emit(EMITTER_EVENTS.OPEN_VIEW_FORM)
     },

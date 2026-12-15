@@ -51,7 +51,7 @@ func (m *Manager) newAgentRun(systemPrompt string, history []models.ChatMessage,
 	if err != nil {
 		return nil, err
 	}
-	client := NewOpenAIClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())
+	client := m.newProviderClient(cfg)
 	systemPrompt += "\n\n" + historyTimestampPrompt
 	if instructions := strings.TrimSpace(cfg.Instructions); appendWorkspaceInstructions && instructions != "" {
 		if systemPrompt != "" {
@@ -90,6 +90,7 @@ func (m *Manager) newAgentRun(systemPrompt string, history []models.ChatMessage,
 		Messages:    messages,
 		MaxSteps:    maxSteps,
 		Approvals:   approvals,
+		CheckAnswer: tctx.CheckAnswer,
 	}, nil
 }
 

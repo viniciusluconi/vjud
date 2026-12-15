@@ -19,6 +19,11 @@
             </SelectContent>
           </Select>
           <p class="ui-description">{{ t('admin.ai.presetHint') }}</p>
+          <p v-if="isClaude" class="ui-description">
+            {{
+              isSubscription ? t('admin.ai.provider.claudeCodeHint') : t('admin.ai.provider.claudeHint')
+            }}
+          </p>
         </div>
 
         <FormGrid class="provider-grid"
@@ -26,22 +31,22 @@
             <FormItem>
               <FormLabel>{{ t('globals.terms.model') }}</FormLabel>
               <FormControl>
-                <Input
-                  type="text"
-                  :placeholder="showEmbeddingFields ? 'text-embedding-3-small' : 'gpt-5.4-mini'"
-                  v-bind="componentField"
-                />
+                <Input type="text" :placeholder="modelPlaceholder" v-bind="componentField" />
               </FormControl>
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="base_url">
+          <FormField v-if="!isClaude" v-slot="{ componentField }" name="base_url">
             <FormItem>
               <FormLabel>{{ t('admin.ai.baseUrl') }}</FormLabel>
               <FormControl>
                 <Input
                   type="text"
-                  placeholder="https://api.openai.com/v1"
+                  :placeholder="
+                    showTranscriptionFields
+                      ? 'https://api.groq.com/openai/v1'
+                      : 'https://api.openai.com/v1'
+                  "
                   v-bind="componentField"
                 />
               </FormControl>
@@ -52,7 +57,9 @@
         <FormGrid class="provider-grid">
           <FormField v-slot="{ componentField }" name="api_key">
             <FormItem>
-              <FormLabel>{{ t('globals.terms.apiKey') }}</FormLabel>
+              <FormLabel>{{
+                isSubscription ? t('admin.ai.provider.claudeCodeToken') : t('globals.terms.apiKey')
+              }}</FormLabel>
               <FormControl>
                 <Input
                   type="password"
@@ -61,6 +68,9 @@
                   v-bind="componentField"
                 />
               </FormControl>
+              <FormDescription v-if="showTranscriptionFields">{{
+                t('admin.ai.transcriptionKeyHint')
+              }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>
@@ -72,9 +82,21 @@
             <FormItem>
               <FormLabel>{{ t('admin.ai.reasoningEffort') }}</FormLabel>
               <FormControl>
-                <Input type="text" placeholder="none" v-bind="componentField" />
+                <Input type="text" :placeholder="isClaude ? 'medium' : 'none'" v-bind="componentField" />
               </FormControl>
-              <FormDescription>{{ t('admin.ai.reasoningEffortHint') }}</FormDescription>
+              <FormDescription>{{
+                isClaude ? t('admin.ai.provider.claudeEffortHint') : t('admin.ai.reasoningEffortHint')
+              }}</FormDescription>
+              <FormMessage />
+            </FormItem>
+          </FormField>
+          <FormField v-if="showTranscriptionFields" v-slot="{ componentField }" name="language">
+            <FormItem>
+              <FormLabel>{{ t('admin.ai.language') }}</FormLabel>
+              <FormControl>
+                <Input type="text" maxlength="5" placeholder="pt" v-bind="componentField" />
+              </FormControl>
+              <FormDescription>{{ t('admin.ai.languageHint') }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>
@@ -91,7 +113,7 @@
         </FormGrid>
         <template v-if="showCompletionFields"
           ><FormGrid class="provider-grid"
-            ><FormField v-slot="{ componentField }" name="temperature">
+            ><FormField v-if="!isClaude" v-slot="{ componentField }" name="temperature">
               <FormItem>
                 <FormLabel>{{ t('admin.ai.temperature') }}</FormLabel>
                 <FormControl>
@@ -120,7 +142,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField, handleChange }" name="vision">
+          <FormField v-if="!isClaude" v-slot="{ componentField, handleChange }" name="vision">
             <FormItem class="col-span-full">
               <SwitchField
                 :title="t('admin.ai.vision')"
@@ -130,6 +152,17 @@
               />
             </FormItem> </FormField
         ></template>
+
+        <FormField v-if="showTranscriptionFields" v-slot="{ componentField }" name="instructions">
+          <FormItem class="col-span-full">
+            <FormLabel>{{ t('admin.ai.vocabulary') }}</FormLabel>
+            <FormControl>
+              <Textarea rows="2" v-bind="componentField" />
+            </FormControl>
+            <FormDescription>{{ t('admin.ai.vocabularyHint') }}</FormDescription>
+            <FormMessage />
+          </FormItem>
+        </FormField>
 
         <div class="flex gap-2">
           <Button type="submit" :isLoading="formLoading">{{ t('globals.messages.save') }}</Button>
@@ -185,7 +218,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   description: { type: String, default: '' },
   showCompletionFields: { type: Boolean, default: false },
-  showEmbeddingFields: { type: Boolean, default: false }
+  showEmbeddingFields: { type: Boolean, default: false },
+  showTranscriptionFields: { type: Boolean, default: false }
 })
 
 const { t } = useI18n()
@@ -194,6 +228,13 @@ const formLoading = ref(false)
 const testLoading = ref(false)
 const hasApiKey = ref(false)
 const selectedPreset = ref('')
+// provider: 'anthropic' uses the Claude API (official SDK), 'claude_code' a Claude subscription through
+// the Claude Code CLI; anything else is OpenAI-compatible.
+const provider = ref('openai')
+const claudeProviders = ['anthropic', 'claude_code']
+const isClaude = computed(() => claudeProviders.includes(provider.value))
+const isSubscription = computed(() => provider.value === 'claude_code')
+const savedProvider = ref('openai')
 
 // Sensible starting values shown when a provider has none saved yet.
 // Temperature stays blank: some models reject non-default values, so the provider default is the safe start.
@@ -213,9 +254,21 @@ const completionPresets = [
   },
   {
     value: 'anthropic',
-    label: 'Anthropic (Claude)',
-    base_url: 'https://api.anthropic.com/v1',
-    model: 'claude-sonnet-4-6'
+    label: 'Anthropic Claude (nativo)',
+    provider: 'anthropic',
+    base_url: '',
+    model: 'claude-opus-5-5',
+    reasoning_effort: 'medium',
+    max_tokens: '16000'
+  },
+  {
+    value: 'claude_code',
+    label: 'Claude (assinatura, via Claude Code)',
+    provider: 'claude_code',
+    base_url: '',
+    model: 'claude-opus-5-5',
+    reasoning_effort: 'medium',
+    max_tokens: '16000'
   },
   {
     value: 'openrouter',
@@ -266,13 +319,70 @@ const embeddingPresets = [
   }
 ]
 
-const presets = computed(() => (props.showEmbeddingFields ? embeddingPresets : completionPresets))
+// Speech to text through an OpenAI-compatible /audio/transcriptions endpoint. The first two run on
+// this server (the "whisper" service of the deploy compose), free and with no API key.
+const transcriptionPresets = computed(() => [
+  {
+    value: 'local-turbo',
+    label: t('admin.ai.localWhisperTurbo'),
+    base_url: 'http://whisper:8000/v1',
+    model: 'deepdml/faster-whisper-large-v3-turbo-ct2'
+  },
+  {
+    value: 'local-small',
+    label: t('admin.ai.localWhisperSmall'),
+    base_url: 'http://whisper:8000/v1',
+    model: 'Systran/faster-whisper-small'
+  },
+  {
+    value: 'groq-turbo',
+    label: 'Groq whisper-large-v3-turbo',
+    base_url: 'https://api.groq.com/openai/v1',
+    model: 'whisper-large-v3-turbo'
+  },
+  {
+    value: 'groq',
+    label: 'Groq whisper-large-v3',
+    base_url: 'https://api.groq.com/openai/v1',
+    model: 'whisper-large-v3'
+  },
+  {
+    value: 'openai-mini',
+    label: 'OpenAI gpt-4o-mini-transcribe',
+    base_url: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini-transcribe'
+  },
+  {
+    value: 'openai',
+    label: 'OpenAI gpt-4o-transcribe',
+    base_url: 'https://api.openai.com/v1',
+    model: 'gpt-4o-transcribe'
+  }
+])
+
+const presets = computed(() => {
+  if (props.showTranscriptionFields) return transcriptionPresets.value
+  return props.showEmbeddingFields ? embeddingPresets : completionPresets
+})
+const modelPlaceholder = computed(() => {
+  if (props.showTranscriptionFields) return 'whisper-large-v3-turbo'
+  return props.showEmbeddingFields ? 'text-embedding-3-small' : 'gpt-5.4-mini'
+})
 
 const applyPreset = (value) => {
   const preset = presets.value.find((p) => p.value === value)
   if (!preset) return
+  const wasSubscription = isSubscription.value
+  provider.value = preset.provider || 'openai'
+  // An API key and a subscription token are not interchangeable.
+  if (wasSubscription !== isSubscription.value) {
+    const isSaved = isSubscription.value === (savedProvider.value === 'claude_code')
+    form.setFieldValue('api_key', isSaved && hasApiKey.value ? '•'.repeat(10) : '')
+  }
   form.setFieldValue('base_url', preset.base_url)
   form.setFieldValue('model', preset.model)
+  if (preset.reasoning_effort != null) form.setFieldValue('reasoning_effort', preset.reasoning_effort)
+  if (preset.max_tokens != null) form.setFieldValue('max_tokens', preset.max_tokens)
   if (props.showEmbeddingFields && preset.dimensions != null) {
     form.setFieldValue('dimensions', preset.dimensions)
   }
@@ -309,6 +419,7 @@ const form = useForm({
       dimensions: numberField().refine((v) => isBlank(v) || isPositiveInt(v), {
         message: t('admin.ai.positiveNumber')
       }),
+      language: z.string().optional(),
       vision: z.boolean().optional()
     })
   ),
@@ -321,6 +432,7 @@ const form = useForm({
     temperature: fieldDefaults.temperature,
     max_tokens: fieldDefaults.maxTokens,
     dimensions: fieldDefaults.dimensions,
+    language: '',
     vision: false
   }
 })
@@ -330,6 +442,9 @@ onMounted(async () => {
     const resp = await api.getAIConfig(props.type)
     const data = resp.data.data || {}
     hasApiKey.value = !!data.has_api_key
+    provider.value = claudeProviders.includes(data.provider) ? data.provider : 'openai'
+    savedProvider.value = provider.value
+    if (isClaude.value) selectedPreset.value = provider.value
     // Defaults only seed a provider with nothing saved; on a saved one an absent value was cleared on purpose.
     const configured = !!(data.model || data.base_url || data.has_api_key)
     const seed = configured ? { temperature: '', maxTokens: '', dimensions: '' } : fieldDefaults
@@ -344,6 +459,7 @@ onMounted(async () => {
         temperature: data.temperature != null ? String(data.temperature) : seed.temperature,
         max_tokens: data.max_tokens ? String(data.max_tokens) : seed.maxTokens,
         dimensions: data.dimensions ? String(data.dimensions) : seed.dimensions,
+        language: data.language || '',
         vision: !!data.vision
       },
       false
@@ -358,8 +474,9 @@ onMounted(async () => {
 
 const buildPayload = (values) => {
   const payload = {
+    provider: provider.value,
     model: values.model,
-    base_url: values.base_url || ''
+    base_url: isClaude.value ? '' : values.base_url || ''
   }
   payload.api_key = values.api_key || ''
   if (props.showCompletionFields) {
@@ -374,6 +491,10 @@ const buildPayload = (values) => {
   if (props.showEmbeddingFields) {
     if (values.dimensions !== '' && values.dimensions != null)
       payload.dimensions = Number(values.dimensions)
+  }
+  if (props.showTranscriptionFields) {
+    payload.language = (values.language || '').trim().toLowerCase()
+    payload.instructions = (values.instructions || '').trim()
   }
   return payload
 }
@@ -402,6 +523,7 @@ const onSubmit = form.handleSubmit(async (values) => {
     formLoading.value = true
     await api.updateAIConfig(props.type, buildPayload(values))
     hasApiKey.value = !!values.api_key
+    savedProvider.value = provider.value
     form.setFieldValue('api_key', hasApiKey.value ? '•'.repeat(10) : '')
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       description: t('globals.messages.savedSuccessfully')

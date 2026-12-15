@@ -51,14 +51,12 @@ import WidgetConditions from './WidgetConditions.vue'
 import { createCampaignSchema, defaultCampaign, newCampaignId } from './livechatFormSchema.js'
 import { handleHTTPError } from '@shared-ui/utils/http'
 import { isGoDuration } from '@shared-ui/utils/string'
-import {
-  ChevronRight,
-  ChevronDown,
-  GripVertical,
-  Plus,
-  CircleCheck,
-  CircleSlash
-} from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 
 const MAX_CAMPAIGNS = 50
 const STAT_KEYS = ['displayed', 'opened', 'dismissed', 'replied']
@@ -351,7 +349,7 @@ onMounted(async () => {
                 v-if="modelValue.length > 1"
                 class="drag-handle ml-2 cursor-move text-muted-foreground"
               >
-                <GripVertical class="size-4" aria-hidden="true" />
+                <IconDragIndicator class="size-4" aria-hidden="true" />
               </div>
               <ReorderButtons
                 v-if="modelValue.length > 1"
@@ -376,7 +374,7 @@ onMounted(async () => {
                       {{ item.name || t('widget.newCampaign') }}
                     </span>
                     <Badge variant="secondary" class="gap-1 shrink-0">
-                      <component :is="item.enabled ? CircleCheck : CircleSlash" class="size-3" />
+                      <component :is="item.enabled ? IconCheckCircle : IconBlock" class="size-3" />
                       {{ item.enabled ? t('globals.terms.enabled') : t('globals.terms.paused') }}
                     </Badge>
                   </div>
@@ -384,7 +382,7 @@ onMounted(async () => {
                     {{ audienceLabel(item.audience) }} · {{ pagesLabel(item) }}
                   </p>
                 </div>
-                <ChevronRight class="size-4 text-muted-foreground shrink-0" />
+                <IconChevronRight class="size-4 text-muted-foreground shrink-0" />
               </button>
             </div>
           </template>
@@ -397,7 +395,7 @@ onMounted(async () => {
           :disabled="modelValue.length >= MAX_CAMPAIGNS"
           @click="add()"
         >
-          <Plus class="size-4" />
+          <IconAdd />
           {{ t('widget.addCampaign') }}
         </Button>
         <p v-if="modelValue.length >= MAX_CAMPAIGNS" :class="HINT_CLASS">
@@ -411,7 +409,7 @@ onMounted(async () => {
           type="button"
           class="flex items-center gap-2 text-base font-semibold text-foreground group"
         >
-          <ChevronDown class="size-4 transition-transform group-data-[state=closed]:-rotate-90" />
+          <IconExpandMore class="size-4 transition-transform group-data-[state=closed]:-rotate-90" />
           {{ t('widget.campaignStats') }}
         </CollapsibleTrigger>
         <CollapsibleContent class="space-y-4">
@@ -464,7 +462,7 @@ onMounted(async () => {
     <template v-else>
       <div data-campaign-editor class="flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" size="sm" class="-ml-2" @click="selected = ''">
-          <ChevronRight class="size-4 rotate-180" />
+          <IconChevronRight class="rotate-180" />
           {{ t('widget.backToCampaigns') }}
         </Button>
         <div class="flex gap-2">

@@ -4,7 +4,7 @@
       v-if="initialValues?.token_invalid"
       class="box border-destructive/40 bg-destructive/5 p-3 text-sm flex items-start gap-2"
     >
-      <TriangleAlert class="size-4 mt-0.5 text-destructive shrink-0" />
+      <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
       <span>{{ $t('admin.inbox.whatsapp.tokenInvalid') }}</span>
     </div>
 
@@ -49,31 +49,16 @@
         />
       </FormItem>
       <p class="!mt-2 text-muted-foreground text-sm flex items-start gap-1.5">
-        <Lightbulb class="size-4 mt-0.5 shrink-0" />
+        <IconLightbulb class="size-4 mt-0.5 shrink-0" />
         <span>{{ $t('admin.inbox.csatSurveys.description_3') }}</span>
       </p>
     </FormField>
-
-    <div class="max-w-xl">
-      <FormField v-slot="{ componentField }" name="reopen_window_hours">
-        <FormItem>
-          <FormLabel>{{ $t('admin.inbox.whatsapp.reopenWindow') }}</FormLabel>
-          <FormControl>
-            <Input type="number" min="0" placeholder="48" v-bind="componentField" />
-          </FormControl>
-          <FormDescription>
-            {{ $t('admin.inbox.whatsapp.reopenWindow.description') }}
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
-      </FormField>
-    </div>
 
     <div v-show="csatEnabled" class="box p-4 space-y-4">
       <div>
         <h3 class="ui-heading">{{ $t('globals.terms.csatSurveyTemplate') }}</h3>
         <p class="!mt-1 ui-description flex items-start gap-1.5">
-          <Lightbulb class="size-4 mt-0.5 shrink-0" />
+          <IconLightbulb class="size-4 mt-0.5 shrink-0" />
           <span>{{ $t('admin.inbox.whatsapp.csatTemplate.description') }}</span>
         </p>
       </div>
@@ -189,7 +174,7 @@
     <div class="box p-4 space-y-4">
       <h3 class="ui-heading">{{ $t('globals.terms.webhook', 1) }}</h3>
       <p v-if="webhookURL" class="ui-description flex items-start gap-1.5">
-        <Lightbulb class="size-4 mt-0.5 shrink-0" />
+        <IconLightbulb class="size-4 mt-0.5 shrink-0" />
         <span>{{ $t('admin.inbox.whatsapp.webhook.description') }}</span>
       </p>
 
@@ -250,7 +235,8 @@ import { Textarea } from '@shared-ui/components/ui/textarea/index.js'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import CopyButton from '@/components/button/CopyButton.vue'
-import { Lightbulb, TriangleAlert } from 'lucide-vue-next'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({

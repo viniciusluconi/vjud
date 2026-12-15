@@ -155,11 +155,8 @@ const permissions = ref([
         name: perms.CONVERSATIONS_UPDATE_PRIORITY,
         label: t('admin.role.conversations.updatePriority')
       },
-      {
-        name: perms.CONVERSATIONS_UPDATE_STATUS,
-        label: t('admin.role.conversations.updateStatus')
-      },
       { name: perms.CONVERSATIONS_UPDATE_TAGS, label: t('admin.role.conversations.updateTags') },
+      { name: perms.CONVERSATIONS_DELETE, label: t('admin.role.conversations.delete') },
       { name: perms.MESSAGES_READ, label: t('admin.role.messages.read') },
       { name: perms.MESSAGES_WRITE, label: t('admin.role.messages.write') },
       { name: perms.MESSAGES_WRITE_PRIVATE, label: t('admin.role.messages.writePrivate') },
@@ -175,7 +172,6 @@ const permissions = ref([
         name: perms.NOTIFICATION_SETTINGS_MANAGE,
         label: t('admin.role.notificationSettings.manage')
       },
-      { name: perms.STATUS_MANAGE, label: t('admin.role.status.manage') },
       { name: perms.OIDC_MANAGE, label: t('admin.role.oidc.manage') },
       { name: perms.TAGS_MANAGE, label: t('admin.role.tags.manage') },
       { name: perms.MACROS_MANAGE, label: t('admin.role.macros.manage') },

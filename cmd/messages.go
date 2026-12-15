@@ -1,13 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	authzModels "github.com/abhinavxd/libredesk/internal/authz/models"
+	"github.com/abhinavxd/libredesk/internal/conversation"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -25,6 +28,8 @@ type messageReq struct {
 	EchoID      string                 `json:"echo_id"`
 	SourceID    string                 `json:"source_id"` // RFC 5322 Message-ID of the inbound message; stored on the created contact message so replies thread on it. Contact sender only.
 	SendFrom    string                 `json:"send_from"`
+	// ReplyTo is the UUID of the message this one quotes.
+	ReplyTo string `json:"reply_to,omitempty"`
 
 	// WhatsApp-only. Set TemplateID to send an approved template. Omit for free-form.
 	WhatsAppTemplateID     int               `json:"whatsapp_template_id,omitempty"`
@@ -98,6 +103,28 @@ func handleGetMessages(r *fastglue.Request) error {
 		PerPage:    pageSize,
 		TotalPages: (total + pageSize - 1) / pageSize,
 	})
+}
+
+// handleGetConversationSharedMedia returns the files and web addresses shared in a conversation, for its
+// "Media, links and docs" panel.
+func handleGetConversationSharedMedia(r *fastglue.Request) error {
+	var (
+		app   = r.Context.(*App)
+		uuid  = r.RequestCtx.UserValue("uuid").(string)
+		auser = r.RequestCtx.UserValue("user").(amodels.User)
+	)
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	if _, err := enforceConversationAccess(app, uuid, user); err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	shared, err := app.conversation.GetConversationSharedMedia(uuid)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(shared)
 }
 
 // handleGetMessage fetches a single from DB using the uuid.
@@ -254,6 +281,19 @@ func handleSendMessage(r *fastglue.Request) error {
 
 	rootURL, _ := app.setting.GetAppRootURL()
 
+	// A reply keeps the message it quotes as that message looked. WhatsApp shows the quote only for a message it issued the ID of.
+	var replyRef *cmodels.ReplyRef
+	if req.ReplyTo != "" && req.SenderType == umodels.UserTypeAgent {
+		ref, err := app.conversation.ReplyRefForMessage(conv.ID, req.ReplyTo)
+		if err != nil {
+			return sendErrorEnvelope(r, err)
+		}
+		if !req.Private && (inbox.Channel != whatsappChannel.ChannelWhatsApp || req.WhatsAppTemplateID > 0 || !conversation.IsWhatsAppMessageID(ref.SourceID)) {
+			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("conversation.reply.notSupported"), nil, envelope.InputError)
+		}
+		replyRef = &ref
+	}
+
 	// Create contact message.
 	if req.SenderType == umodels.UserTypeContact {
 		message, err := app.conversation.CreateContactMessage(media, int(conv.ContactID), cuuid, req.Message, cmodels.ContentTypeHTML, false, req.SourceID, auser.ID)
@@ -267,7 +307,11 @@ func handleSendMessage(r *fastglue.Request) error {
 
 	// Send private note.
 	if req.Private {
-		message, err := app.conversation.SendPrivateNote(media, user.ID, cuuid, app.conversation.RenderStaffTemplate(cuuid, user.ID, req.Message), req.Mentions)
+		var noteMeta json.RawMessage
+		if replyRef != nil {
+			noteMeta, _ = json.Marshal(map[string]any{"reply_to": replyRef})
+		}
+		message, err := app.conversation.SendPrivateNoteWithMeta(media, user.ID, cuuid, app.conversation.RenderStaffTemplate(cuuid, user.ID, req.Message), req.Mentions, noteMeta)
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}
@@ -279,6 +323,9 @@ func handleSendMessage(r *fastglue.Request) error {
 	meta := map[string]any{}
 	if req.EchoID != "" {
 		meta["echo_id"] = req.EchoID
+	}
+	if replyRef != nil {
+		meta["reply_to"] = *replyRef
 	}
 	content := req.Message
 	if req.WhatsAppTemplateID > 0 {

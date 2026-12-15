@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectScrollUpButton, useForwardProps } from 'radix-vue'
-import { ChevronUpIcon } from '@radix-icons/vue'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -25,7 +25,7 @@ const forwardedProps = useForwardProps(delegatedProps)
     :class="cn('flex cursor-default items-center justify-center py-1', props.class)"
   >
     <slot>
-      <ChevronUpIcon />
+      <IconExpandLess />
     </slot>
   </SelectScrollUpButton>
 </template>

@@ -1,7 +1,7 @@
 <template>
   <div v-if="dueAt" class="flex justify-start items-center space-x-2">
     <span v-if="sla?.status === 'overdue'" key="overdue" :class="compact ? 'sla-compact text-destructive' : 'sla-badge sla-overdue'">
-      <AlertCircle size="12" class="size-3 shrink-0 text-destructive" stroke-width="2" />
+      <IconError class="size-3 shrink-0 text-destructive" />
       <span class="sla-text">
         <span v-if="compact">{{ label ? `${label} ${sla.value}` : sla.value }}</span>
         <span v-else-if="!showExtra">{{ label }}</span>
@@ -12,7 +12,7 @@
     <Tooltip v-else-if="sla?.status === 'hit' && showExtra" key="sla-hit">
       <TooltipTrigger as-child>
         <span class="inline-flex items-center text-success rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" tabindex="0">
-          <CheckCircle size="14" aria-hidden="true" stroke-width="2" />
+          <IconCheckCircle class="size-3.5" aria-hidden="true" />
           <span class="sr-only">{{ label }} {{ $t('sla.met') }}</span>
         </span>
       </TooltipTrigger>
@@ -20,7 +20,7 @@
     </Tooltip>
 
     <span v-else-if="sla?.status === 'remaining'" key="remaining" :class="compact ? 'sla-compact text-warning-600' : 'sla-badge sla-remaining'">
-      <component :is="compact ? Timer : Clock" size="12" class="size-3 shrink-0 text-warning-600" stroke-width="2" />
+      <component :is="compact ? IconTimer : IconSchedule" class="size-3 shrink-0 text-warning-600" />
       <span class="sla-text">{{ label ? `${label} ${sla.value}` : sla.value }}</span>
     </span>
   </div>
@@ -29,7 +29,10 @@
 <script setup>
 import { toRef, watch } from 'vue'
 import { useSla } from '@main/composables/useSla'
-import { AlertCircle, CheckCircle, Clock, Timer } from 'lucide-vue-next'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconTimer from '~icons/material-symbols/timer-outline-rounded'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@shared-ui/components/ui/tooltip'
 const props = defineProps({
   dueAt: String,

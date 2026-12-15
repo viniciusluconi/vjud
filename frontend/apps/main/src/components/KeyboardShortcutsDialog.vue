@@ -66,14 +66,11 @@ const groups = computed(() => [
     items: [
       { label: t('shortcuts.previousConversation'), keys: [alt, 'J'] },
       { label: t('shortcuts.nextConversation'), keys: [alt, 'K'] },
-      { label: t('globals.terms.snooze'), keys: [alt, 'Z'] },
       { label: t('actions.setPriority'), keys: [alt, 'P'] },
       { label: t('actions.assignAgent'), keys: [alt, 'A'] },
       { label: t('command.switchToReply'), keys: [alt, 'R'] },
       { label: t('command.switchToPrivateNote'), keys: [alt, 'N'] },
-      { label: t('conversation.bulkActions.selectConversation'), keys: [alt, 'X'] },
-      { label: t('globals.terms.resolve'), keys: [alt, 'E'] },
-      { label: t('globals.terms.reopen'), keys: [alt, 'O'] }
+      { label: t('conversation.bulkActions.selectConversation'), keys: [alt, 'X'] }
     ]
   },
   {

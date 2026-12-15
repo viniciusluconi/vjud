@@ -25,15 +25,17 @@
                 :class="{ 'border-destructive': passwordHasError }"
                 class="pr-10"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 :aria-label="showPassword ? t('auth.hidePassword') : t('auth.showPassword')"
                 :class="PASSWORD_TOGGLE_CLASS"
                 @click="showPassword = !showPassword"
               >
-                <Eye v-if="!showPassword" class="w-5 h-5" />
-                <EyeOff v-else class="w-5 h-5" />
-              </button>
+                <IconVisibility v-if="!showPassword" aria-hidden="true" />
+                <IconVisibilityOff v-else aria-hidden="true" />
+              </Button>
             </div>
           </div>
 
@@ -50,15 +52,17 @@
                 :class="{ 'border-destructive': confirmPasswordHasError }"
                 class="pr-10"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 :aria-label="showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')"
                 :class="PASSWORD_TOGGLE_CLASS"
                 @click="showConfirmPassword = !showConfirmPassword"
               >
-                <Eye v-if="!showConfirmPassword" class="w-5 h-5" />
-                <EyeOff v-else class="w-5 h-5" />
-              </button>
+                <IconVisibility v-if="!showConfirmPassword" aria-hidden="true" />
+                <IconVisibilityOff v-else aria-hidden="true" />
+              </Button>
             </div>
           </div>
 
@@ -89,7 +93,8 @@
 </template>
 
 <script setup>
-const PASSWORD_TOGGLE_CLASS = 'absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground hover:text-foreground'
+// The same toggle as on the login screen.
+const PASSWORD_TOGGLE_CLASS = 'absolute right-1 top-1 text-muted-foreground'
 
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -103,7 +108,8 @@ import { Error } from '@shared-ui/components/ui/error'
 import { Card, CardContent, CardTitle } from '@shared-ui/components/ui/card'
 import { Input } from '@shared-ui/components/ui/input'
 import { Label } from '@shared-ui/components/ui/label'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import AuthLayout from '@/layouts/auth/AuthLayout.vue'
 

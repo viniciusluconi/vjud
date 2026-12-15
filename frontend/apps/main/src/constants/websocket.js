@@ -10,6 +10,10 @@ export const WS_EVENT = {
     NEW_NOTIFICATION: 'new_notification',
     CONVERSATION_READ: 'conversation_read',
     AGENT_AVAILABILITY_UPDATE: 'agent_availability_update',
+    CONVERSATION_PIN: 'conversation_pin',
+    CONVERSATION_DELETED: 'conversation_deleted',
+    AI_THREAD_MESSAGE: 'ai_thread_message',
+    AI_THREAD_MESSAGE_UPDATE: 'ai_thread_message_update',
 }
 
 // Message types that should not be queued because they become stale quickly

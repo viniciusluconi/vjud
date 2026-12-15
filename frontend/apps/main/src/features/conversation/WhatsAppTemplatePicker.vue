@@ -9,7 +9,7 @@
 
     <div v-else-if="!selectedTemplate" :class="fill ? 'flex flex-col flex-1 min-h-0' : ''">
       <div class="relative mb-2 shrink-0">
-        <Search class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <IconSearch class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref="searchInputRef"
           v-model="search"
@@ -22,7 +22,7 @@
           class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
           @click="search = ''"
         >
-          <X class="h-4 w-4" />
+          <IconClose class="h-4 w-4" />
         </button>
       </div>
 
@@ -89,7 +89,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Search, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Input } from '@shared-ui/components/ui/input'

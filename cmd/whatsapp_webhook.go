@@ -148,6 +148,8 @@ func processWhatsAppPayload(ctx context.Context, app *App, inboxID int, payload 
 
 	errs = append(errs, processWhatsAppBusinessAppEvents(ctx, app, inboxID, payload)...)
 
+	reportWhatsAppNumberHealth(app, inboxID, payload)
+
 	templateUpdates := payload.ExtractTemplateStatusUpdates()
 	if app.whatsappTemplate != nil && len(templateUpdates) > 0 {
 		wabaInboxes, err := whatsAppInboxIDsByWABA(app)
@@ -183,10 +185,12 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		return fmt.Errorf("missing message id or sender")
 	}
 
-	// Reactions and sync/welcome events would otherwise land as placeholder rows and reset the 24h window.
+	// Sync/welcome events would otherwise land as placeholder rows and reset the 24h window. A reaction is kept on the message it reacts to, and does not open the window either.
 	switch m.Type {
-	case "reaction", "ephemeral", "request_welcome":
+	case "ephemeral", "request_welcome":
 		return nil
+	case "reaction":
+		return applyWhatsAppContactReaction(app, m)
 	case "system":
 		return applyWhatsAppSystemEvent(app, m)
 	}
@@ -236,15 +240,14 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	// A voice message is stored as awaiting its transcript, which the transcriber adds in the background.
+	transcript := inboundTranscriptMeta(app, attachments)
 
 	defer lockWhatsAppConversation(contactID, inboxID)()
 
 	isNewConversation := false
+	// One conversation per contact: every message joins it, and only a first contact creates one.
 	conversationID, conversationUUID, err := app.conversation.GetLatestOpenConversationForContact(contactID, inboxID)
-	if errors.Is(err, sql.ErrNoRows) && inbRec.ReopenWindowHours > 0 {
-		// Reuse a recently-resolved conversation. The message insert hook reopens it.
-		conversationID, conversationUUID, err = app.conversation.GetReopenableConversationForContact(contactID, inboxID, inbRec.ReopenWindowHours)
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		conversationID, conversationUUID, err = app.conversation.CreateConversation(
 			contactID,
@@ -286,10 +289,13 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		ContentType:      contentType,
 		SourceID:         null.StringFrom(m.ID),
 		Attachments:      attachments,
-		Meta:             buildInboundMeta(app, m),
+		Meta:             withMetaPatch(buildInboundMeta(app, m), transcript),
 	}
 
-	if _, err := app.conversation.ProcessIncomingWhatsAppMessage(msg, isNewConversation, m.Timestamp); err != nil {
+	stored, err := app.conversation.ProcessIncomingWhatsAppMessage(msg, isNewConversation, m.Timestamp)
+	// A stored message is transcribed even when a later step failed and the ingest will be retried.
+	queueInboundTranscript(app, transcript, stored.UUID)
+	if err != nil {
 		return fmt.Errorf("processing whatsapp message: %w", err)
 	}
 	return nil
@@ -319,6 +325,7 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 	if m.Type == "unsupported" {
 		patch["wa_unsupported"] = true
 	}
+	addWhatsAppContextMeta(app, m, patch)
 
 	if len(patch) == 0 {
 		return nil
@@ -329,6 +336,30 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 		return nil
 	}
 	return raw
+}
+
+// addWhatsAppContextMeta keeps what WhatsApp shows above a message: the message it quotes, or the forwarded label.
+func addWhatsAppContextMeta(app *App, m whatsapp.ParsedMessage, patch map[string]any) {
+	if m.ContextID != "" && app.conversation != nil {
+		patch["reply_to"] = app.conversation.ReplyRefForSourceID(m.ContextID)
+	}
+	if m.Forwarded {
+		patch["forwarded"] = true
+	}
+	if m.FrequentlyForwarded {
+		patch["frequently_forwarded"] = true
+	}
+}
+
+// applyWhatsAppContactReaction keeps the contact's reaction on the message it names. An empty emoji takes it back.
+func applyWhatsAppContactReaction(app *App, m whatsapp.ParsedMessage) error {
+	if m.ReactionToID == "" {
+		return nil
+	}
+	if ing := app.ingester(); ing != nil {
+		defer ing.lockSender(m.From)()
+	}
+	return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, cmodels.ParticipantContact, m.ReactionEmoji, m.Timestamp)
 }
 
 // fetchWhatsAppAttachments returns (nil, nil) on a permanent (4xx) failure so a placeholder is stored. Any other error propagates for a queue retry.
@@ -629,5 +660,22 @@ func markWhatsAppMessageRead(app *App, inboxID int, sourceID string) {
 	defer cancel()
 	if err := app.whatsappClient.MarkRead(ctx, cfg.Account(), sourceID); err != nil {
 		app.lo.Warn("error marking whatsapp message read", "inbox_id", inboxID, "source_id", sourceID, "error", err)
+	}
+}
+
+// sendWhatsAppTyping shows the typing indicator to the customer, tied to their inbound message.
+// Meta shows it for up to 25 seconds or until the next message is sent. Best-effort.
+func sendWhatsAppTyping(app *App, inboxID int, sourceID string) {
+	if app.whatsappClient == nil || sourceID == "" {
+		return
+	}
+	cfg, err := whatsAppConfigForInbox(app, inboxID)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), whatsappChannel.MetaCallTimeout)
+	defer cancel()
+	if err := app.whatsappClient.SendTyping(ctx, cfg.Account(), sourceID); err != nil {
+		app.lo.Debug("error sending whatsapp typing indicator", "inbox_id", inboxID, "error", err)
 	}
 }

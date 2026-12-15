@@ -1,201 +1,237 @@
 <template>
   <div class="flex flex-col text-left" :class="isOutgoing ? 'items-end' : 'items-start'">
-    <!-- Sender Name -->
-    <div
-      v-if="!groupWithPrev"
-      class="mb-1 flex items-center gap-1.5"
-      :class="isOutgoing ? 'lg:pr-10' : 'lg:pl-10'"
-    >
-      <Avatar class="w-7 h-7 text-xs lg:hidden" :class="{ 'order-last': isOutgoing }">
-        <AvatarImage :src="getAvatar" />
-        <AvatarFallback class="font-medium">
-          {{ avatarFallback }}
-        </AvatarFallback>
-      </Avatar>
-      <router-link
-        v-if="!isOutgoing"
-        :to="{ name: 'contact-detail', params: { id: message.author?.id } }"
-        :class="AUTHOR_LINK_CLASS"
-      >
-        {{ getFullName }}
-      </router-link>
-      <router-link
-        v-else-if="canManageAI"
-        :to="aiAssistantRoute"
-        :class="AUTHOR_LINK_CLASS"
-      >
-        {{ getFullName }}
-      </router-link>
-      <router-link
-        v-else-if="canManageUsers"
-        :to="{ name: 'edit-agent', params: { id: message.author?.id } }"
-        :class="AUTHOR_LINK_CLASS"
-      >
-        {{ getFullName }}
-      </router-link>
-      <p v-else class="text-muted-foreground text-sm font-medium">
-        {{ getFullName }}
-      </p>
-    </div>
-
     <!-- Message Bubble -->
-    <div class="flex flex-row gap-2 w-full group" :class="{ 'justify-end': isOutgoing }">
+    <div class="group/msg flex flex-row w-full group" :class="{ 'justify-end': isOutgoing }">
       <div
-        class="hidden size-8 shrink-0 lg:block"
-        :class="{ 'order-last': isOutgoing }"
-        aria-hidden="true"
-      >
-        <Avatar v-if="!groupWithPrev" class="size-8">
-          <AvatarImage :src="getAvatar" />
-          <AvatarFallback class="font-medium">
-            {{ avatarFallback }}
-          </AvatarFallback>
-        </Avatar>
-      </div>
-      <div
-        class="w-4/5"
-        :class="{ 'flex justify-end items-center gap-2': isOutgoing }"
+        ref="columnEl"
+        :class="[columnWidthClass, { 'flex justify-end items-center gap-2': isOutgoing }]"
         style="contain: inline-size"
       >
-        <!-- Delete note menu (private notes, appears on hover, left of bubble) -->
-        <div
-          v-if="canDeleteNote"
-          class="flex-shrink-0 transition-opacity duration-200 can-hover:opacity-0 can-hover:group-hover:opacity-100 focus-within:!opacity-100"
+        <!-- Right-click, or the chevron WhatsApp shows on hover, opens the message menu. -->
+        <MessageContextMenu
+          :capabilities="capabilities"
+          :current-reaction="currentReaction"
+          :can-delete-note="canDeleteNote"
+          @update:open="menuOpen = $event"
+          @reply="startReply"
+          @react="react"
+          @more-reactions="openReactionPicker"
+          @forward="startForward"
+          @copy="copyText"
+          @delete-note="alertOpen = true"
         >
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <Button variant="ghost" class="w-8 h-8 p-0 text-muted-foreground">
-                <MoreHorizontal class="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                class="text-destructive focus:text-destructive"
-                @click="alertOpen = true"
-              >
-                <Trash2 class="mr-2 h-4 w-4" />
-                {{ t('conversation.deletePrivateNote') }}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
+        <!-- As in WhatsApp, the first bubble of a run has a tail at its top corner. -->
         <div
-          ref="bubbleEl"
-          class="flex flex-col justify-end message-bubble"
-          :class="bubbleClasses"
-          :style="bubbleStyle"
+          ref="frameEl"
+          class="relative w-fit max-w-full"
+          :class="{
+            'opacity-50 animate-pulse': isOutgoing && message.status === 'pending',
+            'mb-5': reactions.length > 0
+          }"
+          @contextmenu.capture="keepNativeMenuForSelection"
         >
-          <div v-if="isDeleted" class="text-sm italic text-muted-foreground">
-            {{ message.content }}
-          </div>
-          <template v-else>
-            <!-- Message Envelope -->
-            <MessageEnvelope :message="message" v-if="showEnvelope" />
-
-            <hr class="mb-2 border-muted-foreground/20" v-if="showEnvelope" />
-
-            <!-- Message Content -->
+          <span
+            v-if="showTail"
+            class="chat-tail"
+            :class="[isOutgoing ? 'chat-tail-out' : 'chat-tail-in', bubbleColorClass]"
+            aria-hidden="true"
+          />
+          <div
+            ref="bubbleEl"
+            class="relative flex flex-col justify-end message-bubble"
+            :class="bubbleClasses"
+            :style="bubbleStyle"
+          >
+            <!-- WhatsApp's chevron in the top corner, over a fade of the bubble's colour. -->
             <div
-              v-if="message.meta?.wa_unsupported"
-              class="mb-1 text-muted-foreground italic text-sm"
+              v-if="showMenuButton"
+              class="pointer-events-none absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] transition-opacity duration-150 can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 focus-within:!opacity-100"
+              :class="{ '!opacity-100': menuOpen }"
+              :style="chevronBackdrop"
             >
-              {{ t('conversation.whatsapp.unsupportedMessage') }}
-            </div>
-            <div
-              v-else
-              ref="contentWrapperEl"
-              class="relative"
-              :class="{ 'max-h-[400px] overflow-hidden': isExpandable && !isExpanded }"
-            >
-              <div
-                v-if="message.content_type === 'text' && sanitizedContent"
-                class="mb-1 native-html whitespace-pre-wrap"
-                :class="{ 'mb-3': message.attachments.length > 0 }"
+              <button
+                type="button"
+                class="pointer-events-auto flex h-[22px] w-[26px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :class="chevronOnMedia ? 'text-white' : 'text-muted-foreground'"
+                aria-haspopup="menu"
+                :aria-expanded="menuOpen"
+                :aria-label="t('conversation.message.options')"
+                @click.stop="openMenuFromChevron"
               >
-                {{ sanitizedContent }}
-              </div>
-              <div
-                v-else-if="message.content_type !== 'text' && sanitizedContent"
-                ref="messageContentEl"
-                @click="onMessageContentClick"
-                :class="{
-                  'email-light-canvas': !isOutgoing && convStore.current?.inbox_channel === 'email'
-                }"
-              >
-                <Letter
-                  :html="sanitizedContent"
-                  :allowedSchemas="allowedSchemas"
-                  :rewriteExternalLinks="rewriteMessageLink"
-                  :allowed-css-properties="extendedCssProperties"
-                  class="mb-1 native-html break-words"
-                  :class="{ 'mb-3': message.attachments.length > 0 }"
-                />
-              </div>
-
-              <div
-                v-if="isExpandable && !isExpanded"
-                class="absolute left-0 right-0 bottom-0 h-24 flex items-end justify-center pointer-events-none"
-                :class="
-                  message.private
-                    ? 'bg-gradient-to-t from-private via-private/90 to-transparent'
-                    : isOutgoing
-                      ? 'bg-gradient-to-t from-secondary via-secondary/90 to-transparent'
-                      : 'bg-gradient-to-t from-background via-background/90 to-transparent'
-                "
-              >
-                <button
-                  type="button"
-                  @click="isExpanded = true"
-                  class="pointer-events-auto flex items-center gap-1.5 text-xs font-medium text-foreground bg-accent hover:bg-accent/80 border border-border rounded-full px-3 py-1 mb-1 transition-colors duration-200"
-                >
-                  <Maximize2 :size="12" />
-                  {{ t('globals.terms.expand') }}
-                </button>
-              </div>
+                <IconExpandMore class="size-5" aria-hidden="true" />
+              </button>
             </div>
 
-            <ImageLightbox
-              v-model="inlineLightboxOpen"
-              :images="inlineImages"
-              :start-index="inlineLightboxIndex"
+            <!-- Who wrote it, named inside the bubble as WhatsApp does in groups; not the contact. -->
+            <p
+              v-if="showAuthor"
+              class="mb-0.5 truncate text-[13px] font-medium leading-5 text-primary"
+              :class="{ 'px-1 pt-0.5': hasMedia }"
+            >
+              <router-link v-if="authorRoute" :to="authorRoute" class="hover:underline">
+                {{ getFullName }}
+              </router-link>
+              <template v-else>{{ getFullName }}</template>
+            </p>
+
+            <!-- WhatsApp's label on a forwarded message: an arrow and the word, in italics. -->
+            <p
+              v-if="isForwarded"
+              class="mb-0.5 flex items-center gap-1 text-[13px] italic leading-5 text-muted-foreground"
+              :class="{ 'px-1 pt-0.5': hasMedia }"
+            >
+              <component :is="message.meta?.frequently_forwarded ? IconKeyboardDoubleArrowRight : IconForward" class="size-4 shrink-0" aria-hidden="true" />
+              {{ message.meta?.frequently_forwarded ? t('conversation.message.frequentlyForwarded') : t('conversation.message.forwarded') }}
+            </p>
+
+            <!-- The message this one replies to, 3px in from the bubble's edges as in WhatsApp. -->
+            <QuotedMessage
+              v-if="replyRef && !isDeleted"
+              :quote="replyRef"
+              :class="quoteClass"
+              @open="openQuotedMessage"
             />
 
-            <!-- Quoted Text Toggle (incoming only) -->
-            <div
-              v-if="!isOutgoing && hasQuotedContent"
-              @click="toggleQuote"
-              class="text-xs cursor-pointer text-muted-foreground px-2 py-1 w-max hover:bg-muted hover:text-foreground rounded-md transition-colors duration-200"
-            >
-              {{ showQuotedText ? t('conversation.hideQuotedText') : t('conversation.showQuotedText') }}
+            <div v-if="isDeleted" class="text-sm italic text-muted-foreground">
+              {{ message.content }}
             </div>
+            <template v-else>
+              <!-- Message Envelope -->
+              <MessageEnvelope :message="message" v-if="showEnvelope" />
 
-            <!-- Attachments -->
-            <BubbleAttachmentPreview :attachments="nonInlineAttachments" />
+              <hr class="mb-2 border-muted-foreground/20" v-if="showEnvelope" />
 
-            <!-- CSAT Response -->
-            <CSATResponseDisplay :message="message" />
+              <!-- As in WhatsApp, pictures, voice messages and files come first, their caption below. -->
+              <BubbleAttachmentPreview
+                v-if="attachmentsFirst && nonInlineAttachments.length > 0"
+                ref="attachmentsEl"
+                :attachments="nonInlineAttachments"
+                :outgoing="isOutgoing"
+                :sticker="isSticker"
+                :shade-media="statusOnMedia"
+                :avatar-url="senderAvatarUrl"
+                :avatar-name="senderAvatarName"
+                :message="message"
+                :sender-name="viewerSenderName"
+                @resize="layoutStatus"
+              />
 
-            <!-- Spinner for Pending Messages (outgoing only) -->
-            <Spinner v-if="pendingSpinner" size="sm" />
+              <!-- Message Content -->
+              <div
+                v-if="message.meta?.wa_unsupported"
+                class="mb-1 text-muted-foreground italic text-sm"
+              >
+                {{ t('conversation.whatsapp.unsupportedMessage') }}
+              </div>
+              <div
+                v-else
+                ref="contentWrapperEl"
+                class="relative"
+                :class="{
+                  'max-h-[400px] overflow-hidden': isExpandable && !isExpanded,
+                  'px-1 pt-1': hasMedia && hasText
+                }"
+              >
+                <!-- The text is escaped before WhatsApp's *bold*, _italic_ and ~strikethrough~ are applied. -->
+                <div
+                  v-if="message.content_type === 'text' && sanitizedContent"
+                  class="native-html whitespace-pre-wrap"
+                  :class="{ 'mb-3': !attachmentsFirst && message.attachments.length > 0 }"
+                  v-html="formattedText"
+                />
+                <div
+                  v-else-if="message.content_type !== 'text' && sanitizedContent"
+                  ref="messageContentEl"
+                  @click="onMessageContentClick"
+                  :class="{
+                    'email-light-canvas': !isOutgoing && convStore.current?.inbox_channel === 'email'
+                  }"
+                >
+                  <Letter
+                    :html="sanitizedContent"
+                    :allowedSchemas="allowedSchemas"
+                    :rewriteExternalLinks="rewriteMessageLink"
+                    :allowed-css-properties="extendedCssProperties"
+                    class="native-html break-words"
+                    :class="{ 'mb-3': !attachmentsFirst && message.attachments.length > 0 }"
+                  />
+                </div>
 
-            <!-- Status Icons (outgoing only) -->
+                <div
+                  v-if="isExpandable && !isExpanded"
+                  class="absolute left-0 right-0 bottom-0 h-24 flex items-end justify-center pointer-events-none"
+                  :style="expandFadeStyle"
+                >
+                  <button
+                    type="button"
+                    @click="isExpanded = true"
+                    class="pointer-events-auto flex items-center gap-1.5 text-xs font-medium text-foreground bg-accent hover:bg-accent/80 border border-border rounded-full px-3 py-1 mb-1 transition-colors duration-200"
+                  >
+                    <IconOpenInFull class="size-3" />
+                    {{ t('globals.terms.expand') }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quoted Text Toggle (incoming only) -->
+              <div
+                v-if="!isOutgoing && hasQuotedContent"
+                @click="toggleQuote"
+                class="text-xs cursor-pointer text-muted-foreground px-2 py-1 w-max hover:bg-muted hover:text-foreground rounded-md transition-colors duration-200"
+              >
+                {{ showQuotedText ? t('conversation.hideQuotedText') : t('conversation.showQuotedText') }}
+              </div>
+
+              <!-- Email keeps its files below the text. -->
+              <BubbleAttachmentPreview
+                v-if="!attachmentsFirst && nonInlineAttachments.length > 0"
+                :attachments="nonInlineAttachments"
+                :outgoing="isOutgoing"
+                :avatar-url="senderAvatarUrl"
+                :avatar-name="senderAvatarName"
+                :message="message"
+                :sender-name="viewerSenderName"
+              />
+
+              <!-- Accept or reject the suggestion in an AI assistant's note to the team. -->
+              <AISuggestionActions
+                v-if="showAISuggestion"
+                :message="message"
+                :conversation-uuid="convStore.current?.uuid || message.conversation_uuid"
+              />
+
+              <!-- CSAT Response -->
+              <CSATResponseDisplay :message="message" />
+
+              <!-- Spinner for Pending Messages (outgoing only) -->
+              <Spinner v-if="pendingSpinner" size="sm" />
+            </template>
+
+            <!-- Time, then status icons on outgoing messages: on the last text line when it has room,
+                 over a picture without caption, as in WhatsApp. -->
             <div
-              v-if="isOutgoing"
               ref="statusEl"
-              class="flex items-center space-x-2 mt-2 self-end"
+              class="flex items-center gap-1 mt-1 self-end whitespace-nowrap text-[11px] leading-4"
+              :class="statusClasses"
               :style="statusStyle"
             >
-              <Lock :size="12" v-if="isPrivateMessage" class="text-muted-foreground" />
+              <IconLock class="size-[11px]" v-if="isPrivateMessage" aria-hidden="true" />
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <time :datetime="message.created_at" class="tabular-nums">{{ messageTime }}</time>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{{ formatFullTimestamp(message.created_at) }}</p>
+                </TooltipContent>
+              </Tooltip>
               <Tooltip v-if="deliveryStatus">
                 <TooltipTrigger :aria-label="deliveryStatusLabel">
-                  <CheckCheck
+                  <IconDoneAll class="size-[15px]"
                     v-if="deliveryStatus === 'delivered' || deliveryStatus === 'read'"
-                    :size="14"
-                    :class="deliveryStatus === 'read' ? 'text-success' : 'text-muted-foreground'"
+                    :class="{ [readTickClass]: deliveryStatus === 'read' }"
                     aria-hidden="true"
                   />
-                  <Check v-else :size="14" class="text-success" aria-hidden="true" />
+                  <IconCheck class="size-[15px]" v-else aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ deliveryStatusLabel }}</p>
@@ -212,7 +248,7 @@
               </span>
               <Tooltip v-if="message.meta?.wa_business_app">
                 <TooltipTrigger :aria-label="t('admin.inbox.whatsapp.embeddedSignup.businessAppLabel')">
-                  <Smartphone :size="12" class="text-muted-foreground" aria-hidden="true" />
+                  <IconSmartphone class="size-3" aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ t('admin.inbox.whatsapp.embeddedSignup.businessAppLabel') }}</p>
@@ -220,7 +256,7 @@
               </Tooltip>
               <Tooltip v-if="message.meta?.continuity_emailed">
                 <TooltipTrigger>
-                  <Mail :size="12" class="text-muted-foreground" />
+                  <IconMail class="size-3" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ t('conversation.sentViaEmail') }}</p>
@@ -228,37 +264,74 @@
               </Tooltip>
               <Tooltip v-if="sendFailureReason">
                 <TooltipTrigger>
-                  <CircleAlert :size="12" class="text-destructive" />
+                  <IconError class="size-3 text-destructive" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p class="max-w-xs break-words">{{ sendFailureReason }}</p>
                 </TooltipContent>
               </Tooltip>
-              <RotateCcw
-                size="12"
+              <IconReplay
                 @click="retryMessage(message)"
-                class="cursor-pointer text-muted-foreground hover:text-foreground transition-colors duration-200"
+                class="size-3 cursor-pointer text-muted-foreground hover:text-foreground transition-colors duration-200"
                 v-if="showRetry"
               />
             </div>
-          </template>
+          </div>
+
+          <!-- The react button WhatsApp shows beside the bubble on hover. -->
+          <Popover v-if="capabilities.react" v-model:open="reactOpen">
+            <PopoverAnchor as-child>
+              <div
+                class="absolute top-1/2 z-10 -translate-y-1/2"
+                :class="isOutgoing ? 'right-full mr-1.5' : 'left-full ml-1.5'"
+              >
+                <PopoverTrigger as-child>
+                  <button
+                    type="button"
+                    class="invisible flex size-[26px] items-center justify-center rounded-full bg-card text-muted-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none transition-opacity duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring can-hover:visible can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 can-hover:focus-visible:opacity-100"
+                    :class="{ '!visible !opacity-100': reactOpen }"
+                    :aria-label="t('conversation.message.react')"
+                    @click="reactPicker = false"
+                  >
+                    <IconMood class="size-5" aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+              </div>
+            </PopoverAnchor>
+            <PopoverContent
+              side="top"
+              :align="isOutgoing ? 'end' : 'start'"
+              :side-offset="8"
+              :collision-padding="12"
+              class="w-auto overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none"
+            >
+              <MessageReactionBar
+                v-if="!reactPicker"
+                :current="currentReaction"
+                @select="react"
+                @more="reactPicker = true"
+              />
+              <ReactionEmojiPicker v-else @select="react" />
+            </PopoverContent>
+          </Popover>
+
+          <!-- Reactions hang off the bubble's bottom edge, 6px in from its outer corner. -->
+          <div
+            v-if="reactions.length > 0"
+            class="absolute top-full z-[1] -mt-[5px]"
+            :class="isOutgoing ? 'right-1.5' : 'left-1.5'"
+          >
+            <MessageReactions
+              :reactions="reactions"
+              :outgoing="isOutgoing"
+              :can-react="capabilities.react"
+              @remove="react('')"
+              @add="openReactionPicker"
+            />
+          </div>
         </div>
+        </MessageContextMenu>
       </div>
-
-    </div>
-
-    <!-- Timestamp tooltip -->
-    <div v-if="!groupWithNext" :class="isOutgoing ? 'lg:pr-10' : 'lg:pl-10'">
-      <Tooltip>
-        <TooltipTrigger>
-          <span class="text-muted-foreground text-xs mt-1">
-            {{ formatMessageTimestamp(message.created_at) }}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>{{ formatFullTimestamp(message.created_at) }}</p>
-        </TooltipContent>
-      </Tooltip>
     </div>
   </div>
 
@@ -279,30 +352,23 @@
 </template>
 
 <script setup>
-const AUTHOR_LINK_CLASS = 'cursor-pointer text-muted-foreground text-sm font-medium hover:underline hover:text-foreground transition-colors duration-200'
-
-import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch, inject } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
-import {
-  Lock,
-  Mail,
-  RotateCcw,
-  Check,
-  CheckCheck,
-  CircleAlert,
-  Maximize2,
-  Trash2,
-  MoreHorizontal,
-  Smartphone
-} from 'lucide-vue-next'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem
-} from '@shared-ui/components/ui/dropdown-menu'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
+import IconLock from '~icons/material-symbols/lock-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/smartphone-outline'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -313,21 +379,33 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Spinner } from '@shared-ui/components/ui/spinner'
-import { formatMessageTimestamp, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
+import { formatFullTimestamp } from '@shared-ui/utils/datetime.js'
 import { Letter } from 'vue-letter'
 import { allowedCssProperties } from 'lettersanitizer'
-import ImageLightbox from '@/components/ImageLightbox.vue'
+import { mediaEntry } from '@main/features/conversation/media/mediaGallery'
+import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import BubbleAttachmentPreview from '@main/features/conversation/message/attachment/BubbleAttachmentPreview.vue'
 import MessageEnvelope from './MessageEnvelope.vue'
 import CSATResponseDisplay from './CSATResponseDisplay.vue'
+import AISuggestionActions from './AISuggestionActions.vue'
+import { hasAISuggestion } from './aiSuggestion.js'
 import api from '@main/api'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { getMessageDeliveryStatus } from './messageDeliveryStatus.js'
+import { formatWhatsAppText } from './whatsappFormat.js'
+import { groupAttachments, isStickerMessage } from './attachment/attachmentKinds.js'
 import { delayedLoading } from '@main/utils/delayed-loading'
+import { useMessageActionsStore } from '@main/stores/messageActions'
+import { useEmitter } from '@main/composables/useEmitter'
+import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
+import MessageContextMenu from './MessageContextMenu.vue'
+import MessageReactionBar from './MessageReactionBar.vue'
+import MessageReactions from './MessageReactions.vue'
+import QuotedMessage from './QuotedMessage.vue'
+import ReactionEmojiPicker from './ReactionEmojiPicker.vue'
+import { agentReaction, messageCapabilities, messagePlainText } from './messageActions.js'
 
 const extendedCssProperties = [...allowedCssProperties, 'transform', 'transform-origin']
 // The sanitizer has no strikethrough tag, so these are rewritten to a styled span it keeps.
@@ -343,7 +421,8 @@ const isExpanded = ref(false)
 const measureExpandable = () => {
   const el = contentWrapperEl.value
   if (!el) return
-  isExpandable.value = el.scrollHeight > COLLAPSE_THRESHOLD_PX
+  // An AI note with a suggestion stays whole: the team reads all of it before accepting.
+  isExpandable.value = !showAISuggestion.value && el.scrollHeight > COLLAPSE_THRESHOLD_PX
 }
 
 onMounted(async () => {
@@ -366,16 +445,16 @@ const props = defineProps({
   groupWithPrev: {
     type: Boolean,
     default: false
-  },
-  groupWithNext: {
-    type: Boolean,
-    default: false
   }
 })
 
 const convStore = useConversationStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const userStore = useUserStore()
+const messageActions = useMessageActionsStore()
+const emitter = useEmitter()
+// The message list scrolls to a quoted message, loading older pages when it is further back.
+const jumpToMessage = inject('jumpToMessage', null)
 
 const alertOpen = ref(false)
 
@@ -420,13 +499,33 @@ const getFullName = computed(() => {
   return `${firstName} ${lastName}`.trim()
 })
 
-const getAvatar = computed(() => {
-  return props.message.author?.avatar_url || ''
+// As in a one-to-one WhatsApp chat the header names the contact, so only other authors are named.
+const isFromContact = computed(() => {
+  if (isOutgoing.value) return false
+  const authorID = props.message.author?.id ?? props.message.sender_id
+  return String(authorID) === String(convStore.current?.contact_id)
+})
+// Chat bubbles stay narrow as in WhatsApp; email keeps the room its HTML needs.
+const columnWidthClass = computed(() =>
+  convStore.current?.inbox_channel === 'email' ? 'w-[85%] lg:w-4/5' : 'w-[85%] lg:w-[65%]'
+)
+// A failed message is outlined in red, which a tail would break.
+const isFailed = computed(() => isOutgoing.value && props.message.status === 'failed')
+const showTail = computed(() => !props.groupWithPrev && !isFailed.value && !isSticker.value)
+const showAuthor = computed(() => !props.groupWithPrev && !isFromContact.value)
+const authorRoute = computed(() => {
+  if (!isOutgoing.value) {
+    return props.message.author?.id ? { name: 'contact-detail', params: { id: props.message.author.id } } : null
+  }
+  if (canManageAI.value) return aiAssistantRoute.value
+  if (canManageUsers.value) return { name: 'edit-agent', params: { id: props.message.author?.id } }
+  return null
 })
 
-const avatarFallback = computed(() => {
-  const firstName = props.message.author?.first_name ?? (isOutgoing.value ? 'A' : 'U')
-  return firstName.toUpperCase().substring(0, 2)
+const messageTime = computed(() => {
+  const date = new Date(props.message.created_at)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
 })
 
 const allowedSchemas = ['cid', 'https', 'http', 'mailto']
@@ -452,17 +551,101 @@ const nonInlineAttachments = computed(() =>
   props.message.attachments.filter((attachment) => attachment.disposition !== 'inline')
 )
 
-const bubbleClasses = computed(() => ({
-  'bg-private': isOutgoing.value && props.message.private,
-  'bg-secondary border border-border': isOutgoing.value && !props.message.private,
-  'opacity-50 animate-pulse': isOutgoing.value && props.message.status === 'pending',
-  'border-destructive': isOutgoing.value && props.message.status === 'failed',
-  relative: isOutgoing.value,
-  'show-quoted-text': !isOutgoing.value && showQuotedText.value,
-  'hide-quoted-text': !isOutgoing.value && !showQuotedText.value
+const formattedText = computed(() => formatWhatsAppText(sanitizedContent.value))
+const hasText = computed(() => {
+  if (props.message.meta?.wa_unsupported) return false
+  const content = sanitizedContent.value
+  if (props.message.content_type === 'text' || props.message.meta?.is_csat) return !!content.trim()
+  // The editor sends an empty paragraph when only a file goes out.
+  return /<img\b/i.test(content) || !!content.replace(/<[^>]*>|&nbsp;/g, '').trim()
+})
+
+const isEmail = computed(() => convStore.current?.inbox_channel === 'email')
+// Chat channels put attachments above their caption, as WhatsApp does; email keeps them below the text.
+const attachmentsFirst = computed(() => !isEmail.value)
+const attachmentGroups = computed(() => groupAttachments(nonInlineAttachments.value))
+const isSticker = computed(
+  () => attachmentsFirst.value && !isDeleted.value && isStickerMessage(nonInlineAttachments.value, hasText.value)
+)
+// Pictures and documents fill the bubble with a thin margin and set its width.
+const hasMedia = computed(
+  () =>
+    attachmentsFirst.value &&
+    !isDeleted.value &&
+    !isSticker.value &&
+    (attachmentGroups.value.media.length > 0 || attachmentGroups.value.documents.length > 0)
+)
+// A picture without a caption carries the time over its bottom corner.
+const statusOnMedia = computed(
+  () =>
+    hasMedia.value &&
+    !hasText.value &&
+    attachmentGroups.value.audio.length === 0 &&
+    attachmentGroups.value.documents.length === 0
+)
+
+// A voice message shows its sender's photo: the contact's, or the agent's on outgoing ones.
+const senderAvatarUrl = computed(
+  () =>
+    props.message.author?.avatar_url ||
+    (isOutgoing.value ? '' : convStore.current?.contact?.avatar_url) ||
+    ''
+)
+// The document viewer names the sender as WhatsApp does, the agent's own messages as "You".
+const viewerSenderName = computed(() =>
+  isOutgoing.value && props.message.sender_id === userStore.userID ? t('globals.terms.you') : getFullName.value
+)
+// The sender's placeholder colour and letter come from their full name.
+const senderAvatarName = computed(() =>
+  [props.message.author?.first_name, props.message.author?.last_name].filter(Boolean).join(' ')
+)
+
+// The palette in WhatsApp's roles: received on the card colour, sent tinted with the primary.
+const bubbleColorClass = computed(() => {
+  if (isOutgoing.value && props.message.private) return 'bg-private'
+  return isOutgoing.value ? 'chat-bubble-out' : 'chat-bubble-in'
+})
+
+const bubbleClasses = computed(() => [
+  bubbleColorClass.value,
+  {
+    'message-bubble-media': hasMedia.value,
+    'message-bubble-sticker': isSticker.value,
+    'message-bubble-tail-in': showTail.value && !isOutgoing.value,
+    'message-bubble-tail-out': showTail.value && isOutgoing.value,
+    'outline outline-1 outline-destructive': isFailed.value,
+    'show-quoted-text': !isOutgoing.value && showQuotedText.value,
+    'hide-quoted-text': !isOutgoing.value && !showQuotedText.value
+  }
+])
+
+const bubbleColor = computed(
+  () =>
+    ({
+      'bg-private': 'hsl(var(--private))',
+      'chat-bubble-out': 'var(--chat-bubble-out)',
+      'chat-bubble-in': 'var(--chat-bubble-in)'
+    })[bubbleColorClass.value]
+)
+
+const expandFadeStyle = computed(() => ({
+  background: `linear-gradient(to top, ${bubbleColor.value} 30%, transparent)`
 }))
 
 const isPrivateMessage = computed(() => isOutgoing.value && props.message.private)
+const showAISuggestion = computed(
+  () => isPrivateMessage.value && isAIAssistant.value && !isDeleted.value && hasAISuggestion(props.message)
+)
+
+// Over a picture the time is white; on a sticker it sits in a small pill of the bubble's colour.
+const statusClasses = computed(() => {
+  if (isSticker.value) {
+    return ['absolute bottom-1 right-1 mt-0 rounded-full px-1.5 py-0.5 text-muted-foreground shadow-sm', bubbleColorClass.value]
+  }
+  if (statusOnMedia.value) return 'chat-media-meta absolute bottom-[7px] right-[9px] mt-0 text-white'
+  return ['text-muted-foreground', { 'mb-0.5 mr-1': hasMedia.value }]
+})
+const readTickClass = computed(() => (statusOnMedia.value ? 'chat-tick-read-on-media' : 'text-primary'))
 const isDeleted = computed(() => !!props.message.meta?.deleted_at)
 const canDeleteNote = computed(
   () =>
@@ -488,6 +671,104 @@ const retryMessage = (msg) => {
   api.retryMessage(convStore.current.uuid, msg.uuid)
 }
 
+// What WhatsApp lets the agent do with this message: reply quoting it, react, forward, copy.
+const capabilities = computed(() => messageCapabilities(props.message, convStore.current))
+const reactions = computed(() => (props.message.meta?.reactions || []).filter((r) => r?.emoji))
+const currentReaction = computed(() => agentReaction(props.message.meta?.reactions))
+const replyRef = computed(() => props.message.meta?.reply_to || null)
+const isForwarded = computed(() => !!props.message.meta?.forwarded && !isDeleted.value)
+
+const frameEl = ref(null)
+const menuOpen = ref(false)
+const reactOpen = ref(false)
+const reactPicker = ref(false)
+
+const showMenuButton = computed(
+  () => !isDeleted.value && (capabilities.value.menu || capabilities.value.forward || canDeleteNote.value)
+)
+// Over a picture at the top of the bubble the chevron is white on a dark fade, as in WhatsApp.
+const chevronOnMedia = computed(
+  () =>
+    hasMedia.value &&
+    attachmentGroups.value.media.length > 0 &&
+    !showAuthor.value &&
+    !isForwarded.value &&
+    !replyRef.value
+)
+const chevronBackdrop = computed(() => ({
+  background: chevronOnMedia.value
+    ? 'radial-gradient(at 100% 0%, rgb(11 20 26 / 0.45) 0%, rgb(11 20 26 / 0) 70%)'
+    : `radial-gradient(at 100% 0%, ${bubbleColor.value} 60%, transparent 80%)`
+}))
+
+// The quote sits 3px in from the bubble's edges; a picture's bubble already has that margin.
+// The quote stretches across the bubble, past its padding. Beside a photo or a document
+// it takes the media's width rather than widening the bubble, as in WhatsApp.
+const quoteClass = computed(() => {
+  if (hasMedia.value || isSticker.value) return 'mb-[3px] w-0 !min-w-full'
+  return ['-mx-[7px] mb-1.5', !showAuthor.value && !isForwarded.value ? '-mt-[3px]' : '']
+})
+
+// The chevron opens the same menu as a right-click, just below itself.
+const openMenuFromChevron = (event) => {
+  const frame = frameEl.value
+  if (!frame) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  frame.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom + 2 })
+  )
+}
+
+// With text selected in the bubble, a right-click keeps the browser's menu, to copy part of a message.
+const keepNativeMenuForSelection = (event) => {
+  if (!event.isTrusted) return
+  const selection = window.getSelection?.()
+  if (selection && !selection.isCollapsed && bubbleEl.value?.contains(selection.anchorNode)) {
+    event.stopImmediatePropagation()
+  }
+}
+
+const startReply = () => messageActions.startReply(convStore.current?.uuid, props.message)
+
+// The dialog opens once the menu has closed: the menu's focus trap would otherwise
+// take focus back from the dialog's search field.
+const startForward = () => {
+  const conversationUUID = convStore.current?.uuid
+  setTimeout(() => messageActions.startForward(conversationUUID, props.message), 0)
+}
+
+const react = (emoji) => {
+  reactOpen.value = false
+  reactPicker.value = false
+  if (!capabilities.value.react || !convStore.current?.uuid) return
+  messageActions.react(convStore.current.uuid, props.message, emoji)
+}
+
+// Every emoji, opened from the menu or the reactions list once that has closed.
+const openReactionPicker = () => {
+  if (!capabilities.value.react) return
+  reactPicker.value = true
+  setTimeout(() => {
+    reactOpen.value = true
+  }, 0)
+}
+
+const copyText = async () => {
+  try {
+    await navigator.clipboard.writeText(messagePlainText(props.message))
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { description: t('globals.messages.copied') })
+  } catch {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      variant: 'destructive',
+      description: t('globals.messages.somethingWentWrong')
+    })
+  }
+}
+
+const openQuotedMessage = (uuid) => {
+  if (uuid) jumpToMessage?.(uuid)
+}
+
 const showQuotedText = ref(false)
 const hasQuotedContent = computed(
   () => !isOutgoing.value && containsQuoteMarkers(sanitizedContent.value)
@@ -499,20 +780,21 @@ const toggleQuote = () => {
 // Enumerate from rendered DOM (not HTML source) to inherit vue-letter's
 // sanitization and dodge regex parsing of attributes containing '>'.
 const messageContentEl = ref(null)
-const inlineLightboxOpen = ref(false)
-const inlineLightboxIndex = ref(0)
-const inlineImages = ref([])
+const mediaViewer = useMediaViewerStore()
 
 // Re-walk on click instead of caching - cheaper than watching sanitizedContent
 // and always reflects what the user actually sees.
-const refreshInlineImages = () => {
+const inlineImages = () => {
   const root = messageContentEl.value
-  if (!root) {
-    inlineImages.value = []
-    return
-  }
-  inlineImages.value = Array.from(root.querySelectorAll('img'))
-    .map((el) => ({ url: el.getAttribute('src'), name: el.getAttribute('alt') || '' }))
+  if (!root) return []
+  return Array.from(root.querySelectorAll('img'))
+    .map((el, position) => ({
+      uuid: `${props.message.uuid}-inline-${position}`,
+      url: el.getAttribute('src'),
+      name: el.getAttribute('alt') || '',
+      // Any type the browser draws, so the viewer's strip shows it as a picture.
+      content_type: 'image/png'
+    }))
     .filter((img) => img.url)
 }
 
@@ -527,11 +809,20 @@ const onMessageContentClick = (event) => {
     event.preventDefault()
   }
 
-  refreshInlineImages()
+  // The email's own pictures, in the media viewer with its sender in the header.
+  const images = inlineImages()
   const src = img.getAttribute('src')
-  const idx = inlineImages.value.findIndex((entry) => entry.url === src)
-  inlineLightboxIndex.value = idx >= 0 ? idx : 0
-  inlineLightboxOpen.value = true
+  const idx = images.findIndex((entry) => entry.url === src)
+  const entries = images.map((attachment) =>
+    mediaEntry({
+      attachment,
+      message: props.message,
+      senderName: viewerSenderName.value,
+      avatarUrl: senderAvatarUrl.value,
+      avatarName: senderAvatarName.value
+    })
+  )
+  mediaViewer.open(entries, Math.max(idx, 0), convStore.current?.uuid || '')
 }
 
 const showEnvelope = computed(() => {
@@ -544,12 +835,16 @@ const showEnvelope = computed(() => {
   )
 })
 
-// Status icons sit on the last text line, right aligned, when there is room for
-// them there (as in WhatsApp). Otherwise they keep their own line below the text.
+// The time and status icons sit on the last text line, right aligned, when there is room
+// for them there (as in WhatsApp). Otherwise they keep their own line below the text.
 const STATUS_GAP_PX = 8
 // Something other than text (an image, a table) below the last text line.
 const STATUS_LAST_LINE_TOLERANCE_PX = 16
+// Sub-pixel slack: layout widths are fractional, so an exact fit can measure a hair short.
+const STATUS_FIT_SLACK_PX = 1
+const STATUS_SPACER_CLASS = 'status-spacer'
 
+const columnEl = ref(null)
 const bubbleEl = ref(null)
 const statusEl = ref(null)
 const statusMarginTop = ref(null)
@@ -565,23 +860,36 @@ const bubbleStyle = computed(() => ({
   ...(statusMarginTop.value === null ? {} : { overflowY: 'hidden' })
 }))
 
+const attachmentsEl = ref(null)
+
+// The icons follow the caption's last line, or, without a caption, the size of a document
+// or the length of a voice message.
 const canInlineStatus = computed(
   () =>
-    isOutgoing.value &&
     !isDeleted.value &&
-    !props.message.meta?.wa_unsupported &&
     !props.message.meta?.is_csat &&
-    !!sanitizedContent.value &&
-    nonInlineAttachments.value.length === 0 &&
+    !isSticker.value &&
+    !statusOnMedia.value &&
     !pendingSpinner.value &&
-    !(isExpandable.value && !isExpanded.value)
+    !(isExpandable.value && !isExpanded.value) &&
+    // The suggestion buttons sit between the text and the time.
+    !showAISuggestion.value &&
+    (hasText.value
+      ? nonInlineAttachments.value.length === 0 || attachmentsFirst.value
+      : attachmentsFirst.value && nonInlineAttachments.value.length > 0)
 )
+const statusLineRoot = () => (hasText.value ? contentWrapperEl.value : attachmentsEl.value?.$el)
+
+// Text a player or picture shows for itself (initials, speed, video length) is not a line to follow.
+const isStatusLineText = (node) =>
+  !!node.textContent.trim() &&
+  !node.parentElement?.classList.contains(STATUS_SPACER_CLASS) &&
+  !node.parentElement?.closest('[data-status-ignore]')
 
 // lastLineRect returns the box of the last rendered line of text in root.
 const lastLineRect = (root) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) =>
-      node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+    acceptNode: (node) => (isStatusLineText(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
   })
   let last = null
   while (walker.nextNode()) last = walker.currentNode
@@ -602,9 +910,33 @@ const roomOnLastLine = (content) => {
   return { line, room: box.right - line.right }
 }
 
+const removeStatusSpacer = (root) => {
+  root?.querySelectorAll?.(`.${STATUS_SPACER_CLASS}`).forEach((el) => el.remove())
+}
+
+// insertStatusSpacer reserves room for the status icons after the last word, the way WhatsApp
+// does: when the last line is full, the browser moves the last word down and the icons follow it.
+const insertStatusSpacer = (root, width) => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (isStatusLineText(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
+  })
+  let last = null
+  while (walker.nextNode()) last = walker.currentNode
+  if (!last?.parentNode) return false
+  // Inline with a word joiner, so the spacer can never wrap apart from the last word.
+  const spacer = document.createElement('span')
+  spacer.className = STATUS_SPACER_CLASS
+  spacer.setAttribute('aria-hidden', 'true')
+  spacer.textContent = '\u2060'
+  spacer.style.paddingLeft = `${Math.ceil(width)}px`
+  last.parentNode.insertBefore(spacer, last.nextSibling)
+  return true
+}
+
 let layoutToken = 0
 const layoutStatus = async () => {
   const token = ++layoutToken
+  removeStatusSpacer(bubbleEl.value)
   statusMarginTop.value = null
   bubbleMinWidth.value = null
   if (!canInlineStatus.value) return
@@ -612,28 +944,42 @@ const layoutStatus = async () => {
   if (token !== layoutToken) return
   const bubble = bubbleEl.value
   const status = statusEl.value
-  const content = contentWrapperEl.value
+  const content = statusLineRoot()
   if (!bubble || !status || !content) return
 
   const need = status.getBoundingClientRect().width + STATUS_GAP_PX
   let fit = roomOnLastLine(content)
   if (!fit) return
 
-  if (fit.room < need) {
-    // Widen the bubble if its column has space, like WhatsApp does.
-    const column = bubble.parentElement
-    const siblings = Array.from(column.children).filter((el) => el !== bubble)
+  if (fit.room + STATUS_FIT_SLACK_PX < need) {
+    // Widen the bubble if its column has space, like WhatsApp does; a picture or document sets
+    // the width of its bubble, so its caption wraps instead.
+    const column = columnEl.value
+    if (!column) return
+    const frame = bubble.parentElement
+    const siblings = Array.from(column.children).filter((el) => el !== frame)
     const available =
       column.clientWidth - siblings.reduce((sum, el) => sum + el.offsetWidth + STATUS_GAP_PX, 0)
-    const width = bubble.offsetWidth + (need - fit.room)
-    if (width > available) return
-    bubbleMinWidth.value = Math.ceil(width)
-    await nextTick()
-    if (token !== layoutToken) return
-    fit = roomOnLastLine(content)
-    if (!fit || fit.room < need) {
+    const width = Math.ceil(
+      bubble.getBoundingClientRect().width + (need - fit.room) + STATUS_FIT_SLACK_PX
+    )
+    if (!hasMedia.value && width <= available) {
+      bubbleMinWidth.value = width
+      await nextTick()
+      if (token !== layoutToken) return
+      fit = roomOnLastLine(content)
+    }
+    if (!fit || fit.room + STATUS_FIT_SLACK_PX < need) {
+      // No room to widen: let the last word wrap with the icons instead.
       bubbleMinWidth.value = null
-      return
+      await nextTick()
+      if (token !== layoutToken) return
+      if (!insertStatusSpacer(content, need)) return
+      fit = roomOnLastLine(content)
+      if (!fit || fit.room + STATUS_FIT_SLACK_PX < need) {
+        removeStatusSpacer(content)
+        return
+      }
     }
   }
 
@@ -646,7 +992,9 @@ let resizeObserver = null
 let resizeFrame = 0
 onMounted(() => {
   layoutStatus()
-  const column = bubbleEl.value?.parentElement
+  // Text measured with a fallback font is the wrong width once the web font arrives.
+  document.fonts?.ready?.then(() => layoutStatus())
+  const column = columnEl.value
   if (!column || typeof ResizeObserver === 'undefined') return
   let lastWidth = column.clientWidth
   resizeObserver = new ResizeObserver(() => {
@@ -670,11 +1018,14 @@ onBeforeUnmount(() => {
 watch(
   () => [
     sanitizedContent.value,
+    nonInlineAttachments.value.length,
     canInlineStatus.value,
     deliveryStatus.value,
     props.message.meta?.continuity_emailed,
     sendFailureReason.value,
-    showRetry.value
+    showRetry.value,
+    replyRef.value?.uuid,
+    isForwarded.value
   ],
   layoutStatus,
   { flush: 'post' }

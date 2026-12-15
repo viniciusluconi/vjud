@@ -229,8 +229,9 @@ export const useConversationStore = defineStore('conversation', () => {
   const conversations = reactive({
     data: [],
     listType: null,
-    status: persistedListStatus.value,
-    sortField: persistedListSortField.value,
+    // One flat list like WhatsApp: every status, latest activity first.
+    status: '',
+    sortField: 'newest',
     listFilters: [],
     viewID: 0,
     teamID: 0,
@@ -378,6 +379,8 @@ export const useConversationStore = defineStore('conversation', () => {
     filteredConversations = filteredConversations.filter(belongsToList)
 
     return [...filteredConversations].sort((a, b) => {
+      // The agent's pinned conversations stay on top, as WhatsApp keeps pinned chats.
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
       const field = sortFieldMap[conversations.sortField]?.field
       if (!a[field] && !b[field]) return 0
       if (!a[field]) return 1       // null goes last
@@ -417,6 +420,82 @@ export const useConversationStore = defineStore('conversation', () => {
       applyConversationRead(response.data.data)
     } catch (err) {
       handleHTTPError(err)
+    }
+  }
+
+  // Pins are the agent's own: the row and the agent's other tabs follow the server's answer.
+  function applyConversationPin ({ conversation_uuid: uuid, pinned }) {
+    const row = conversations.data?.find(conv => conv.uuid === uuid)
+    if (row) row.pinned = pinned
+  }
+
+  async function setPinned (uuid, pinned) {
+    const row = conversations.data?.find(conv => conv.uuid === uuid)
+    const previous = row?.pinned
+    if (row) row.pinned = pinned
+    try {
+      const response = await api.pinConversation(uuid, { pinned })
+      applyConversationPin(response.data.data)
+    } catch (error) {
+      if (row) row.pinned = previous
+      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+        variant: 'destructive',
+        description: handleHTTPError(error).message
+      })
+    }
+  }
+
+  // Drops a deleted conversation from the list and closes it when it is open.
+  function removeConversation (uuid) {
+    const index = conversations.data?.findIndex(conv => conv.uuid === uuid) ?? -1
+    if (index !== -1) {
+      if (isInCurrentList(conversations.data[index])) {
+        conversations.total = Math.max(0, conversations.total - 1)
+      }
+      conversations.data.splice(index, 1)
+    }
+    if (selectedUUIDs.value.has(uuid)) {
+      const next = new Set(selectedUUIDs.value)
+      next.delete(uuid)
+      selectedUUIDs.value = next
+    }
+    const route = router.currentRoute.value
+    if (route.params.uuid === uuid && typeof route.name === 'string') {
+      const params = { ...route.params }
+      delete params.uuid
+      router.replace({ name: route.name.replace(/-conversation$/, ''), params })
+    }
+    fetchSidebarCounts({ force: true })
+  }
+
+  async function deleteConversation (uuid) {
+    await api.deleteConversation(uuid)
+    removeConversation(uuid)
+  }
+
+  // Assigns from the list row, which may not be the open conversation.
+  async function assignConversation (uuid, type, assigneeId) {
+    try {
+      if (assigneeId === null) {
+        await api.removeAssignee(uuid, type)
+      } else {
+        await api.updateAssignee(uuid, type, { assignee_id: assigneeId })
+      }
+      const targets = [conversations.data?.find(conv => conv.uuid === uuid)]
+      if (conversation.data?.uuid === uuid) targets.push(conversation.data)
+      for (const conv of targets.filter(Boolean)) {
+        // The server clears the agent when the team changes.
+        if (type === 'team' && Number(conv.assigned_team_id) !== Number(assigneeId)) {
+          conv.assigned_user_id = null
+        }
+        conv[`assigned_${type}_id`] = assigneeId
+      }
+      fetchSidebarCounts({ force: true })
+    } catch (error) {
+      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+        variant: 'destructive',
+        description: handleHTTPError(error).message
+      })
     }
   }
 
@@ -1378,6 +1457,11 @@ export const useConversationStore = defineStore('conversation', () => {
     updateAssigneeLastSeen,
     applyConversationRead,
     markAsUnread,
+    applyConversationPin,
+    setPinned,
+    removeConversation,
+    deleteConversation,
+    assignConversation,
     incrementUnread,
     updateConversationMessage,
     snoozeConversation,

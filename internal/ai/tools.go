@@ -84,6 +84,12 @@ type Tool interface {
 	Execute(ctx context.Context, args string) (string, error)
 }
 
+// RunStopper is a Tool that can end the agent run: once every tool call of the turn has run,
+// a stopper that reports true completes the run with no text and no further model call.
+type RunStopper interface {
+	StopsRun() bool
+}
+
 // searchArticlesTool is the built-in retrieval tool over embedded articles + snippets.
 type searchArticlesTool struct {
 	m *Manager
@@ -139,6 +145,9 @@ type ToolContext struct {
 	Verified func() bool
 	// OnToolRequest receives a custom tool's name and display name just before its HTTP request is sent.
 	OnToolRequest func(name, displayName string)
+	// CheckAnswer, when set, reviews each final answer. A non-empty result is sent back to the model
+	// as a correction and the run goes on, keeping its tool results, up to maxAnswerCorrections times.
+	CheckAnswer func(answer string) string
 }
 
 func (c ToolContext) verified() bool { return c.Verified != nil && c.Verified() }

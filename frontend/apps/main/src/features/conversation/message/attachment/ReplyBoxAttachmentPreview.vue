@@ -4,11 +4,11 @@
       <div
         v-for="attachment in allAttachments"
         :key="attachment.uuid || attachment.tempId"
-        class="flex items-center bg-background border rounded-md transition-colors duration-150 hover:bg-accent/50 group px-2 gap-2"
+        class="flex items-center bg-background border rounded-md transition-colors duration-150 hover:bg-[var(--chat-hover)] group px-2 gap-2"
       >
         <div class="flex items-center space-x-1 py-1">
           <DotLoader v-if="attachment.loading"/>
-          <PaperclipIcon v-else size="16" />
+          <IconAttachFile class="size-4" v-else />
 
           <Tooltip>
             <TooltipTrigger as-child>
@@ -34,7 +34,7 @@
           class="text-muted-foreground hover:text-destructive focus:outline-none rounded-md transition-colors duration-150"
           :title="$t('globals.messages.removeAttachment')"
         >
-          <X size="14" />
+          <IconClose class="size-3.5" />
         </button>
       </div>
     </TransitionGroup>
@@ -44,7 +44,8 @@
 <script setup>
 import { computed } from 'vue'
 import { formatBytes } from '@shared-ui/utils/file'
-import { X, Paperclip as PaperclipIcon } from 'lucide-vue-next'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { DotLoader } from '@shared-ui/components/ui/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 

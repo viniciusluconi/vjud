@@ -5,18 +5,18 @@
         type="button"
         @click="$emit('goBack')"
         variant="ghost"
-        size="sm"
+        size="icon-sm"
         :aria-label="$t('globals.messages.goBack')"
       >
-        <ArrowLeft />
+        <IconArrowBack />
       </Button>
       <ChatTitle />
     </div>
     <div class="flex items-center gap-2 ml-auto">
       <DropdownMenu v-if="!widgetStore.isMobileFullScreen || canDownloadTranscript">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="sm" :aria-label="$t('globals.terms.more')">
-            <Ellipsis class="size-4" />
+          <Button type="button" variant="ghost" size="icon-sm" :aria-label="$t('globals.terms.more')">
+            <IconMoreHoriz />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -24,8 +24,8 @@
             v-if="!widgetStore.isMobileFullScreen"
             @select="widgetStore.toggleExpand"
           >
-            <Minimize2 v-if="widgetStore.isExpanded" class="mr-2 h-4 w-4" aria-hidden="true" />
-            <Maximize2 v-else class="mr-2 h-4 w-4" aria-hidden="true" />
+            <IconCloseFullscreen v-if="widgetStore.isExpanded" class="mr-2 h-4 w-4" aria-hidden="true" />
+            <IconOpenInFull v-else class="mr-2 h-4 w-4" aria-hidden="true" />
             {{ widgetStore.isExpanded ? $t('globals.terms.collapse') : $t('globals.terms.expand') }}
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -33,7 +33,7 @@
             :disabled="downloading"
             @select="downloadTranscript"
           >
-            <Download class="mr-2 h-4 w-4" aria-hidden="true" />
+            <IconDownload class="mr-2 h-4 w-4" aria-hidden="true" />
             {{ $t('conversation.downloadTranscript') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -45,7 +45,11 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { ArrowLeft, Ellipsis, Maximize2, Minimize2, Download } from 'lucide-vue-next'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
 import { computed, ref } from 'vue'
 import {
   DropdownMenu,

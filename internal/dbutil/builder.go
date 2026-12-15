@@ -49,6 +49,9 @@ type PaginationOptions struct {
 	OrderBy      string
 	Order        string
 	ReuseMatches bool
+	// LeadingOrder sorts reused matches before OrderBy, e.g. "pinned DESC". It must name columns
+	// of the matching rows, which the page then carries whole.
+	LeadingOrder string
 	// Location is the IANA timezone date-only filters are resolved in; empty falls back to UTC.
 	Location string
 }
@@ -158,8 +161,17 @@ func BuildCountedPaginatedQuery(payloadQuery, pageBase string, existingArgs []an
 		if opts.OrderBy != "" {
 			pageOrder = fmt.Sprintf(" ORDER BY sort_value %s NULLS LAST", order)
 		}
-		pageQuery = fmt.Sprintf("SELECT id, sort_value FROM matching%s LIMIT $%d OFFSET $%d",
-			pageOrder, len(pageArgs)-1, len(pageArgs))
+		columns := "id, sort_value"
+		if opts.LeadingOrder != "" {
+			columns = "*"
+			if pageOrder == "" {
+				pageOrder = " ORDER BY " + opts.LeadingOrder
+			} else {
+				pageOrder = strings.Replace(pageOrder, " ORDER BY ", " ORDER BY "+opts.LeadingOrder+", ", 1)
+			}
+		}
+		pageQuery = fmt.Sprintf("SELECT %s FROM matching%s LIMIT $%d OFFSET $%d",
+			columns, pageOrder, len(pageArgs)-1, len(pageArgs))
 	}
 	return fmt.Sprintf(payloadQuery, pageQuery, countQuery, order), pageArgs, nil
 }

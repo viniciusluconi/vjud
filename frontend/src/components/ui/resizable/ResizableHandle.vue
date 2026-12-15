@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import { DragHandleDots2Icon } from '@radix-icons/vue';
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import { SplitterResizeHandle, useForwardPropsEmits } from "reka-ui";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
       <div
         class="z-10 flex h-4 w-3 items-center justify-center rounded-sm border bg-border"
       >
-        <DragHandleDots2Icon class="h-2.5 w-2.5" />
+        <IconDragIndicator class="h-2.5 w-2.5" />
       </div>
     </template>
   </SplitterResizeHandle>

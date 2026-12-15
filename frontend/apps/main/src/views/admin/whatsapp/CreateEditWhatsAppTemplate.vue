@@ -223,7 +223,7 @@
                 :disabled="buttons.length >= 3"
                 @click="addButton"
               >
-                <Plus class="size-4" />
+                <IconAdd />
                 {{ $t('globals.messages.addButton') }}
               </Button>
             </div>
@@ -270,7 +270,7 @@
                 :aria-label="$t('globals.messages.delete')"
                 @click="removeButton(idx)"
               >
-                <X class="size-4" />
+                <IconClose />
               </Button>
               <p v-if="buttonErrors[idx]" class="col-span-12 text-sm text-destructive">
                 {{ buttonErrors[idx] }}
@@ -322,7 +322,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useI18n } from 'vue-i18n'
-import { Plus, X } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import {
   FormControl,
   FormField,

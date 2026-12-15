@@ -20,6 +20,7 @@ import (
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 	wtmodels "github.com/abhinavxd/libredesk/internal/whatsapp/template/models"
 	"github.com/jmoiron/sqlx"
 )
@@ -62,6 +63,10 @@ func (m *Manager) WhatsAppReadReceiptTarget(uuid string, userID int, messageUUID
 
 func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.Time, errorMsg string, errorCode int) error {
 	if sourceID == "" || metaStatus == "" {
+		return nil
+	}
+	// A reaction is no message of its own: its status only says whether it reached the contact.
+	if m.applyWhatsAppReactionStatus(sourceID, metaStatus) {
 		return nil
 	}
 	if eventAt.IsZero() {
@@ -113,7 +118,8 @@ func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.
 	if metaStatus == WhatsAppStatusFailed {
 		m.lo.Error("whatsapp message delivery failed", "conversation_uuid", row.ConversationUUID, "message_uuid", row.UUID, "source_id", sourceID, "provider_status", metaStatus, "provider_error_code", errorCode)
 	}
-	m.BroadcastMessageUpdate(row.ConversationUUID, row.UUID, map[string]any{"status": row.Status, "meta": stripCSATUUID(row.Meta)})
+	// A status names the message by its WhatsApp ID, so the message can now be quoted and reacted to.
+	m.BroadcastMessageUpdate(row.ConversationUUID, row.UUID, map[string]any{"status": row.Status, "meta": stripCSATUUID(row.Meta), "wa_linked": IsWhatsAppMessageID(sourceID)})
 	return nil
 }
 
@@ -207,6 +213,11 @@ func (m *Manager) csatTemplateLanguage(inboxID int) string {
 }
 
 // whatsAppWindowOpen reports whether the contact is inside Meta's 24h window. Scoped to (contact, inbox), not a single conversation.
+// WhatsAppWindowOpen reports whether WhatsApp takes free-form messages to the contact: within 24 hours of the contact's last message.
+func (m *Manager) WhatsAppWindowOpen(contactID, inboxID int) bool {
+	return m.whatsAppWindowOpen(contactID, inboxID)
+}
+
 func (m *Manager) whatsAppWindowOpen(contactID, inboxID int) bool {
 	var ts sql.NullTime
 	if err := m.q.GetContactWindowInboundAt.Get(&ts, contactID, inboxID); err != nil {
@@ -316,10 +327,27 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		rendered = renderTemplateBody(t.BodyContent, templateParams)
 	} else {
 		if !m.whatsAppWindowOpen(conv.ContactID, conv.InboxID) {
-			return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+			// Outside the window only the WhatsApp Business app, through its linked device, sends free-form messages,
+			// and only while the number shows no sign of a restriction.
+			v := linked.Verdict{Code: linked.BlockUnlinked}
+			if m.whatsappLinked != nil {
+				v = m.whatsappLinked.SendCheck(conv.InboxID, toPhone)
+			}
+			if !v.Allowed {
+				if v.Code == linked.BlockUnlinked {
+					return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+				}
+				m.lo.Warn("whatsapp reply outside the 24h window refused: linked device sends are blocked", "conversation_uuid", conversationUUID, "inbox_id", conv.InboxID, "code", v.Code, "kind", v.Kind, "detail", v.Detail)
+				return content, envelope.NewError(envelope.InputError, m.whatsAppLinkedBlockedMessage(v), nil)
+			}
+			send.ViaLinkedDevice = true
 		}
 		if err := m.validateWhatsAppContent(content, hasAttachments); err != nil {
 			return content, err
+		}
+		// WhatsApp shows the quote only for a message it issued the ID of. The linked device sends no quote.
+		if ref, ok := replyRefFromMeta(metaMap); ok && IsWhatsAppMessageID(ref.SourceID) && !send.ViaLinkedDevice {
+			send.ReplyToWAMessageID = ref.SourceID
 		}
 	}
 

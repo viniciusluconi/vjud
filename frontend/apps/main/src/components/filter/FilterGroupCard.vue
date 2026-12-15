@@ -10,7 +10,7 @@
         :aria-label="t('filter.removeGroup')"
         :onClose="() => emit('remove')"
       >
-        <Trash2 class="w-4 h-4" />
+        <IconDelete class="w-4 h-4" />
       </CloseButton>
     </div>
 
@@ -30,7 +30,7 @@
       class="text-foreground"
       @click.stop="addCondition"
     >
-      <Plus class="w-3 h-3 mr-1" />
+      <IconAdd class="mr-1" />
       {{ t('actions.addCondition') }}
     </Button>
   </div>
@@ -38,7 +38,8 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { Plus, Trash2 } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import CloseButton from '@/components/button/CloseButton.vue'
 import FilterRow from '@/components/filter/FilterRow.vue'

@@ -29,7 +29,7 @@
               :disabled="!selectedInboxID || isSyncing"
               @click="onSync"
             >
-              <RefreshCw class="size-4" :class="{ 'animate-spin': isSyncing }" />
+              <IconRefresh :class="{ 'animate-spin': isSyncing }" />
               {{ $t('admin.whatsappTemplates.syncFromMeta') }}
             </Button>
             <Button type="button" :disabled="!selectedInboxID" @click="onNew">
@@ -97,7 +97,9 @@ import { computed, h, onMounted, ref } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import TableDate from '@main/components/table/TableDate.vue'
 import { useI18n } from 'vue-i18n'
-import { Info, RefreshCw, Trash2 } from 'lucide-vue-next'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -187,7 +189,7 @@ const columns = [
           h(Tooltip, null, {
             default: () => [
               h(TooltipTrigger, { asChild: true }, () =>
-                h(Info, { class: 'size-3.5 text-muted-foreground cursor-help' })
+                h(IconInfo, { class: 'size-3.5 text-muted-foreground cursor-help' })
               ),
               h(TooltipContent, { class: 'max-w-xs' }, () =>
                 t('admin.whatsappTemplates.error.reserved')
@@ -244,7 +246,7 @@ const columns = [
           'aria-label': t('globals.messages.delete'),
           onClick: () => confirmDelete(row.original.id)
         },
-        () => h(Trash2, { class: 'size-4' })
+        () => h(IconDelete, { class: 'size-4' })
       )
     }
   }

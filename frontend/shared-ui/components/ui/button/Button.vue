@@ -2,7 +2,7 @@
 import { Primitive } from 'reka-ui'
 import { cn } from '@shared-ui/lib/utils'
 import { buttonVariants } from '.'
-import { Loader2 } from 'lucide-vue-next'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 const props = defineProps({
   variant: { type: null, required: false },
   size: { type: null, required: false },
@@ -27,7 +27,7 @@ const props = defineProps({
       v-if="isLoading"
       class="absolute inset-0 flex items-center justify-center pointer-events-none"
     >
-      <Loader2 class="h-5 w-5 animate-spin" aria-hidden="true" />
+      <IconProgressActivity class="h-5 w-5 animate-spin" aria-hidden="true" />
     </span>
   </Primitive>
 </template>

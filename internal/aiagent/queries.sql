@@ -1,20 +1,23 @@
 -- name: get-assistants
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 ORDER BY a.updated_at DESC;
 
 -- name: get-assistant
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 WHERE a.id = $1;
 
 -- name: get-assistant-by-user-id
 SELECT a.id, a.created_at, a.updated_at, a.user_id, u.first_name AS name, u.avatar_url,
-       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled
+       a.description, a.instructions, a.guardrails, a.expectation, a.tone, a.response_length, a.max_turns, a.fallback_team_id, a.handoff_enabled, a.citations_enabled, a.languages, a.enabled,
+       a.human_paced, a.pacing
 FROM ai_assistants a
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 WHERE a.user_id = $1;
@@ -29,13 +32,13 @@ VALUES ('ai_assistant', $1, '', true)
 RETURNING id;
 
 -- name: insert-assistant
-INSERT INTO ai_assistants (user_id, description, instructions, guardrails, tone, response_length, max_turns, fallback_team_id, enabled, expectation, handoff_enabled, languages, citations_enabled)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO ai_assistants (user_id, description, instructions, guardrails, tone, response_length, max_turns, fallback_team_id, enabled, expectation, handoff_enabled, languages, citations_enabled, human_paced, pacing)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING id;
 
 -- name: update-assistant
 UPDATE ai_assistants
-SET description = $2, instructions = $3, guardrails = $4, tone = $5, response_length = $6, max_turns = $7, fallback_team_id = $8, enabled = $9, expectation = $10, handoff_enabled = $11, languages = $12, citations_enabled = $13, updated_at = now()
+SET description = $2, instructions = $3, guardrails = $4, tone = $5, response_length = $6, max_turns = $7, fallback_team_id = $8, enabled = $9, expectation = $10, handoff_enabled = $11, languages = $12, citations_enabled = $13, human_paced = $14, pacing = $15, updated_at = now()
 WHERE id = $1;
 
 -- name: get-assistant-expectation-by-user-id
@@ -143,3 +146,157 @@ WHERE id = $1 AND status = 'approved';
 -- name: approve-faq-suggestion-if-pending
 UPDATE ai_faq_suggestions SET status = 'approved', reviewed_by_id = $2, reviewed_at = now(), updated_at = now()
 WHERE id = $1 AND status = 'pending';
+
+-- name: get-paced-assistant-user-ids
+-- User IDs of human-paced assistants: their conversations are scheduled by the pacing sweeper, not answered on arrival.
+SELECT a.user_id FROM ai_assistants a JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL WHERE a.human_paced;
+
+-- name: count-pending-transcripts
+-- Recent voice messages from the contact still being transcribed; the paced reply waits for them.
+SELECT COUNT(*) FROM conversation_messages
+WHERE conversation_id = $1
+  AND type = 'incoming'
+  AND sender_type = 'contact'
+  AND created_at > NOW() - $2::interval
+  AND meta->>'transcript_status' = 'pending';
+
+-- name: get-paced-candidates
+-- Open conversations assigned to the given assistant users whose latest public message is from the contact.
+SELECT c.id AS conversation_id, c.assigned_user_id, i.channel AS inbox_channel,
+       lm.id AS last_inbound_id, lm.created_at AS last_inbound_at,
+       (SELECT min(m.created_at) FROM conversation_messages m
+         WHERE m.conversation_id = c.id AND m.private = false AND m.type = 'incoming' AND m.sender_type = 'contact'
+           AND m.created_at > COALESCE((SELECT max(o.created_at) FROM conversation_messages o
+                                        WHERE o.conversation_id = c.id AND o.private = false AND o.type = 'outgoing'
+                                          AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)), to_timestamp(0))
+       ) AS first_pending_at,
+       (SELECT max(o.created_at) FROM conversation_messages o
+         WHERE o.conversation_id = c.id AND o.private = false AND o.type = 'outgoing'
+           AND NOT (o.meta ? 'ai_assistant_id')
+           AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)
+           AND NOT COALESCE((o.meta->>'continuity_email')::boolean, false)
+           AND (o.sender_id <> $2 OR COALESCE((o.meta->>'wa_business_app')::boolean, false))
+       ) AS last_office_at
+FROM conversations c
+JOIN conversation_statuses s ON s.id = c.status_id AND s.category = 'open'
+JOIN inboxes i ON i.id = c.inbox_id
+JOIN LATERAL (
+  SELECT m.id, m.type, m.sender_type, m.created_at FROM conversation_messages m
+  WHERE m.conversation_id = c.id AND m.private = false AND m.type IN ('incoming', 'outgoing')
+    AND NOT COALESCE((m.meta->>'is_csat')::boolean, false)
+  ORDER BY m.created_at DESC, m.id DESC LIMIT 1
+) lm ON true
+WHERE c.assigned_user_id = ANY($1::bigint[]) AND lm.type = 'incoming' AND lm.sender_type = 'contact';
+
+-- name: get-business-hours-calendar
+SELECT is_always_open, hours, holidays FROM business_hours WHERE id = $1;
+
+-- name: count-ai-turns-last-day
+-- Rolling 24-hour turn count for human-paced assistants, whose conversations run for weeks.
+-- A reply sent as several messages counts once: only its first part (or a single message) counts.
+SELECT count(*) FROM conversation_messages
+WHERE conversation_id = $1 AND sender_id = $2 AND type = 'outgoing' AND private = false
+  AND NOT COALESCE((meta->>'is_csat')::boolean, false)
+  AND COALESCE(meta->>'ai_part', '1') = '1'
+  AND created_at > now() - interval '24 hours';
+
+-- name: insert-thread-message
+INSERT INTO ai_thread_messages (assistant_id, author, author_id, conversation_id, reply_to_id, kind, status, due_at, content, meta)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING uuid;
+
+-- name: get-thread-message
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.uuid = $1::uuid;
+
+-- name: get-thread-messages
+-- A page of one assistant's thread, newest first; $2 = 0 for the newest page, else the oldest ID already loaded.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.assistant_id = $1 AND ($2 = 0 OR t.id < $2)
+ORDER BY t.id DESC
+LIMIT $3;
+
+-- name: get-open-thread-messages
+-- What waits in one assistant's thread: requests and confirmations the team has not decided yet,
+-- and returns still scheduled, soonest first.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.assistant_id = $1 AND t.author = 'ai'
+  AND ((t.kind IN ('request', 'confirm') AND t.status = 'pending')
+       OR (t.kind = 'schedule' AND t.status IN ('scheduled', 'preparing')))
+ORDER BY COALESCE(t.due_at, t.created_at), t.id
+LIMIT 200;
+
+-- name: get-conversation-thread-messages
+-- The assistant's latest requests and schedules about one customer conversation, newest first;
+-- the caller merges them into the history in time order.
+SELECT t.id, t.uuid, t.created_at, t.updated_at, t.assistant_id, t.author, t.author_id,
+       TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS author_name,
+       t.conversation_id, c.uuid::text AS conversation_uuid, t.reply_to_id, t.kind, t.status, t.due_at, t.content, t.meta
+FROM ai_thread_messages t
+LEFT JOIN users u ON u.id = t.author_id
+LEFT JOIN conversations c ON c.id = t.conversation_id
+WHERE t.conversation_id = $1 AND t.author = 'ai' AND t.kind IN ('note', 'request', 'schedule') AND t.created_at >= $2
+ORDER BY t.id DESC
+LIMIT 30;
+
+-- name: get-threads
+-- The threads of the enabled WhatsApp-mode assistants, with the user's unread count.
+SELECT a.id AS assistant_id, u.first_name AS name, u.avatar_url,
+       COALESCE(r.last_read_id, 0) AS last_read_id,
+       (SELECT count(*) FROM ai_thread_messages t
+         WHERE t.assistant_id = a.id AND t.id > COALESCE(r.last_read_id, 0)
+           AND (t.author = 'ai' OR t.author_id IS DISTINCT FROM $1)) AS unread,
+       (SELECT count(*) FROM ai_thread_messages t
+         WHERE t.assistant_id = a.id AND t.author = 'ai' AND t.status = 'pending') AS pending
+FROM ai_assistants a
+JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
+LEFT JOIN ai_thread_reads r ON r.assistant_id = a.id AND r.user_id = $1
+WHERE a.enabled AND a.human_paced
+ORDER BY a.id;
+
+-- name: upsert-thread-read
+INSERT INTO ai_thread_reads (assistant_id, user_id, last_read_id, updated_at)
+VALUES ($1, $2, $3, now())
+ON CONFLICT (assistant_id, user_id) DO UPDATE
+SET last_read_id = GREATEST(ai_thread_reads.last_read_id, EXCLUDED.last_read_id), updated_at = now();
+
+-- name: get-due-thread-schedules
+SELECT uuid FROM ai_thread_messages
+WHERE kind = 'schedule' AND status = 'scheduled' AND due_at <= now()
+ORDER BY due_at
+LIMIT 20;
+
+-- name: get-open-conversation-schedules
+SELECT uuid FROM ai_thread_messages
+WHERE conversation_id = $1 AND kind = 'schedule' AND status IN ('scheduled', 'preparing');
+
+-- name: get-active-lessons
+SELECT id, created_at, assistant_id, lesson, source_message_id, created_by_id, active
+FROM ai_assistant_lessons
+WHERE assistant_id = $1 AND active
+ORDER BY id DESC
+LIMIT $2;
+
+-- name: insert-lesson
+INSERT INTO ai_assistant_lessons (assistant_id, lesson, source_message_id, created_by_id)
+VALUES ($1, $2, $3, $4)
+RETURNING id;
+
+-- name: set-lesson-active
+UPDATE ai_assistant_lessons SET active = $3, updated_at = now()
+WHERE id = $1 AND assistant_id = $2;

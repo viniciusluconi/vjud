@@ -9,7 +9,7 @@
         :class="{ 'tree-node--selected': isSelected }"
         :style="indentStyle"
       >
-        <GripVertical
+        <IconDragIndicator
           :class="DRAG_HANDLE_CLASS"
           aria-hidden="true"
           @click.stop
@@ -21,11 +21,11 @@
             class="-m-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
             :aria-label="isOpen ? t('globals.terms.collapse') : t('globals.terms.expand')"
           >
-            <ChevronRight class="h-4 w-4 transition-transform" :class="{ 'rotate-90': isOpen }" />
+            <IconChevronRight class="h-4 w-4 transition-transform" :class="{ 'rotate-90': isOpen }" />
           </button>
         </CollapsibleTrigger>
 
-        <Folder class="h-4 w-4 flex-shrink-0 text-primary" />
+        <IconFolder class="h-4 w-4 flex-shrink-0 text-primary" />
 
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
@@ -156,13 +156,13 @@
     :class="{ 'tree-node--selected': isSelected }"
     :style="indentStyle"
   >
-    <GripVertical
+    <IconDragIndicator
       :class="DRAG_HANDLE_CLASS"
       aria-hidden="true"
       @click.stop
     />
 
-    <FileText class="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+    <IconDescription class="h-4 w-4 flex-shrink-0 text-muted-foreground" />
 
     <div class="min-w-0 flex-1">
       <button
@@ -205,7 +205,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@shared-ui/components/ui/collapsible'
-import { ChevronRight, FileText, Folder, GripVertical } from 'lucide-vue-next'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconFolder from '~icons/material-symbols/folder-outline-rounded'
 import TreeDropdown from './TreeDropdown.vue'
 import { moveWithin } from './treeReorder.js'
 

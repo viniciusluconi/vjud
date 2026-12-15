@@ -39,7 +39,7 @@
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(true, true, deferredStatus)">{{
+        <AlertDialogAction @click="processSend(true, true)">{{
           $t('replyBox.sendAnyway')
         }}</AlertDialogAction>
       </AlertDialogFooter>
@@ -56,7 +56,7 @@
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(false, true, deferredStatus)">{{
+        <AlertDialogAction @click="processSend(false, true)">{{
           $t('replyBox.sendAnyway')
         }}</AlertDialogAction>
       </AlertDialogFooter>
@@ -85,6 +85,7 @@
           :isDraftLoading="isDraftLoading"
           :uploadingFiles="uploadingFiles"
           :uploadedFiles="mediaFiles"
+          :mediaItems="mediaItems"
           v-model:htmlContent="htmlContent"
           v-model:textContent="textContent"
           v-model:to="to"
@@ -98,11 +99,13 @@
           v-model:showBcc="showBcc"
           v-model:mentions="mentions"
           @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
+          :sendVoice="sendVoiceNote"
           @send="processSend"
-          @sendAndSetStatus="processSendAndSetStatus"
           @fileUpload="handleFileUpload"
           @fileDelete="handleFileDelete"
           @filesDropped="uploadFiles"
+          @removeMedia="removeMedia"
+          @discardMedia="discardMedia"
           @aiGenerationChange="isGenerating = $event"
           :isGenerating="isGenerating"
           :canSendReply="canSendReply"
@@ -121,7 +124,7 @@
         :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
         @click="expandComposer"
       >
-        <Pencil class="shrink-0 text-muted-foreground" />
+        <IconEdit class="shrink-0 text-muted-foreground" />
         <span v-if="draftPreview" class="truncate">{{ draftPreview }}</span>
         <span v-else class="truncate text-muted-foreground">
           {{
@@ -134,7 +137,7 @@
           v-if="attachmentCount"
           class="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
         >
-          <Paperclip class="w-3.5 h-3.5" />
+          <IconAttachFile />
           {{ attachmentCount }}
         </span>
       </Button>
@@ -142,9 +145,16 @@
 
     <!-- Main Editor non-fullscreen -->
     <div
-      class="bg-card text-card-foreground box m-2 px-2 pt-2 flex flex-col relative"
-      :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
       v-if="!isCollapsed && !isEditorFullscreen"
+      class="flex flex-col"
+      :class="
+        isChatLayout
+          ? 'px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5'
+          : [
+              'relative bg-card text-card-foreground box m-2 px-2 pt-2',
+              { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
+            ]
+      "
     >
       <ReplyBoxContent
         ref="replyBoxContentRef"
@@ -153,6 +163,7 @@
         :isDraftLoading="isDraftLoading"
         :uploadingFiles="uploadingFiles"
         :uploadedFiles="mediaFiles"
+        :mediaItems="mediaItems"
         v-model:htmlContent="htmlContent"
         v-model:textContent="textContent"
         v-model:to="to"
@@ -167,11 +178,13 @@
         v-model:mentions="mentions"
         @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
         @minimize="toggleMinimize"
+        :sendVoice="sendVoiceNote"
         @send="processSend"
-        @sendAndSetStatus="processSendAndSetStatus"
         @fileUpload="handleFileUpload"
         @fileDelete="handleFileDelete"
         @filesDropped="uploadFiles"
+        @removeMedia="removeMedia"
+        @discardMedia="discardMedia"
         @aiGenerationChange="isGenerating = $event"
         :isGenerating="isGenerating"
         :canSendReply="canSendReply"
@@ -183,18 +196,22 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, toRaw, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, watch, computed, toRaw, nextTick, onMounted, onUnmounted, shallowReactive } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { getTextFromHTML } from '@shared-ui/utils/string'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
 import { WHATSAPP_CHANNEL, isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate'
+import { whatsAppLinkedStatus } from '@main/features/conversation/useWhatsAppLinkedReady.js'
+import { isLinkedBlocked, linkedBlockLines } from '@main/features/conversation/whatsappLinkedBlock.js'
+import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 import { useUserStore } from '@main/stores/user'
 import { useDraftManager } from '@main/composables/useDraftManager'
 import api from '@main/api'
 import { useI18n } from 'vue-i18n'
 import { useConversationStore } from '@main/stores/conversation'
+import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useInboxStore } from '@main/stores/inbox'
 import { useNotificationStore } from '@main/stores/notification'
 import {
@@ -210,18 +227,21 @@ import {
 import { Dialog, DialogContent } from '@shared-ui/components/ui/dialog'
 import { Button } from '@shared-ui/components/ui/button'
 import ToolApprovalDetails from '@/features/conversation/ToolApprovalDetails.vue'
-import { Pencil, Paperclip } from 'lucide-vue-next'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import { useVisualViewportHeight } from '@main/composables/useVisualViewportHeight'
 import { useIsComposerCramped } from '@main/composables/useIsComposerCramped'
 import { useEmitter } from '@main/composables/useEmitter'
 import { useFileUpload } from '@main/composables/useFileUpload'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import ReplyBoxContent from '@/features/conversation/ReplyBoxContent.vue'
+import { buildMediaItems } from '@/features/conversation/mediaItems'
 import { UserTypeAgent } from '@/constants/user'
 import { permissions as perms } from '@main/constants/permissions.js'
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
+const messageActions = useMessageActionsStore()
 const notificationStore = useNotificationStore()
 const inboxStore = useInboxStore()
 const emitter = useEmitter()
@@ -239,18 +259,55 @@ const resolveAllowedDraftType = (uuid) => {
   return isAllowedMessageType(type) ? type : defaultMessageType.value
 }
 
+// The picked file behind each upload, so the send screen shows it from the computer, not the server.
+const localFiles = shallowReactive(new Map())
+
 // Setup file upload composable
 const {
   uploadingFiles,
+  upload: uploadMedia,
   handleFileUpload: _handleFileUpload,
   handleFileDelete,
   uploadFiles: _uploadFiles,
+  cancelUpload,
+  cancelUploads,
   mediaFiles,
   clearMediaFiles,
   setMediaFiles
 } = useFileUpload({
-  linkedModel: 'messages'
+  linkedModel: 'messages',
+  onFileUploadSuccess: (uploaded, file) => localFiles.set(uploaded.uuid, file)
 })
+
+// A picked file is let go once its upload leaves the message: sent, removed or discarded.
+watch(
+  () => mediaFiles.value.map((file) => file.uuid),
+  (uuids) => {
+    for (const uuid of localFiles.keys()) if (!uuids.includes(uuid)) localFiles.delete(uuid)
+  }
+)
+
+// The files staged for the next message, as WhatsApp's send screen lists them.
+const mediaItems = computed(() =>
+  buildMediaItems({ uploaded: mediaFiles.value, uploading: uploadingFiles.value, localFiles })
+)
+
+// One file taken out of the send screen: an upload is deleted, a file still uploading is let go.
+const removeMedia = (item) => {
+  if (item.record) {
+    handleFileDelete(item.record.uuid)
+    localFiles.delete(item.record.uuid)
+  } else if (item.file) {
+    cancelUpload(item.file)
+  }
+}
+
+// Discarding the send screen takes every staged file back; the caption stays as the draft.
+const discardMedia = () => {
+  cancelUploads()
+  clearMediaFiles()
+  localFiles.clear()
+}
 
 // Meta's per-type upload caps, less the 2% headroom the backend applies. Mirrors maxMediaBytes in internal/inbox/channel/whatsapp.
 const WA_MAX_FILE_MB = { image: 5 * 0.98, video: 16 * 0.98, audio: 16 * 0.98, document: 100 * 0.98 }
@@ -357,10 +414,11 @@ const showContactEmailWarning = ref(false)
 const showMissingTagsWarning = ref(false)
 const pendingToolApproval = ref(null)
 const pendingToolConversationUUID = ref('')
-const deferredStatus = ref(null)
 const mentions = ref([])
 
 watch(currentConversationUUID, (uuid) => {
+  // An upload still running must not land in the next conversation's message.
+  cancelUploads()
   if (pendingToolApproval.value && pendingToolConversationUUID.value !== uuid) {
     pendingToolApproval.value = null
     pendingToolConversationUUID.value = ''
@@ -446,12 +504,12 @@ const setMessageTypeFromPalette = (type) => {
 
 const focusFromPalette = () => {
   // The cramped layout renders no editor until the fullscreen dialog opens.
-  if (isCramped.value && !isEditorFullscreen.value) {
+  if (isCollapsed.value && isCramped.value && !isEditorFullscreen.value) {
     isEditorFullscreen.value = true
     nextTick(() => fullscreenContentRef.value?.focus())
     return
   }
-  if (isMinimized.value) {
+  if (isCollapsed.value) {
     isMinimized.value = false
     nextTick(() => replyBoxContentRef.value?.focus())
     return
@@ -461,12 +519,19 @@ const focusFromPalette = () => {
 
 const toggleMinimize = () => {
   // Unmounting the editor mid AI rewrite drops the result and leaves isGenerating stuck.
-  if (isCramped.value || isEditorFullscreen.value || isGenerating.value) return
+  if (isChatLayout.value || isCramped.value || isEditorFullscreen.value || isGenerating.value) return
   isMinimized.value = !isMinimized.value
   if (!isMinimized.value) nextTick(() => replyBoxContentRef.value?.focus())
 }
 
+// Files dropped on the conversation join the next message, in a composer opened to show them.
+const addDroppedFiles = (files) => {
+  if (isCollapsed.value) expandComposer()
+  uploadFiles(files)
+}
+
 onMounted(() => {
+  emitter.on(EMITTER_EVENTS.REPLY_BOX_ADD_FILES, addDroppedFiles)
   emitter.on(EMITTER_EVENTS.COPILOT_INSERT_REPLY, handleCopilotInsertReply)
   emitter.on(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, setMessageTypeFromPalette)
   emitter.on(EMITTER_EVENTS.REPLY_BOX_FOCUS, focusFromPalette)
@@ -474,6 +539,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  emitter.off(EMITTER_EVENTS.REPLY_BOX_ADD_FILES, addDroppedFiles)
   emitter.off(EMITTER_EVENTS.COPILOT_INSERT_REPLY, handleCopilotInsertReply)
   emitter.off(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, setMessageTypeFromPalette)
   emitter.off(EMITTER_EVENTS.REPLY_BOX_FOCUS, focusFromPalette)
@@ -490,7 +556,10 @@ const hasTextContent = computed(() => {
 // textContent stays empty while the composer is collapsed, no editor is mounted to fill it.
 const draftPreview = computed(() => textContent.value.trim() || getTextFromHTML(htmlContent.value))
 
-const isCollapsed = computed(() => isCramped.value || isMinimized.value)
+// Chat channels use the WhatsApp Web style bar, always inline, never minimized.
+const isChatLayout = computed(() => conversationStore.current?.inbox_channel !== 'email')
+
+const isCollapsed = computed(() => !isChatLayout.value && (isCramped.value || isMinimized.value))
 
 const expandComposer = () => {
   if (isCramped.value) isEditorFullscreen.value = true
@@ -499,11 +568,7 @@ const expandComposer = () => {
 
 const attachmentCount = computed(() => mediaFiles.value.length + uploadingFiles.value.length)
 
-const processSend = async (
-  skipContactEmailCheck = false,
-  skipMissingTagsCheck = false,
-  statusToSet = null
-) => {
+const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck = false) => {
   let hasMessageSendingErrored = false
   isEditorFullscreen.value = false
 
@@ -526,18 +591,23 @@ const processSend = async (
     currentInbox?.prompt_tags_on_reply &&
     !(conversationStore.current.tags?.length > 0)
   ) {
-    deferredStatus.value = statusToSet
     showMissingTagsWarning.value = true
     return
   }
 
   if (!isPrivate && conversationStore.current.inbox_channel === WHATSAPP_CHANNEL) {
     if (!isWhatsAppWindowOpen(conversationStore.current)) {
-      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-        variant: 'destructive',
-        description: t('conversation.whatsapp.error.windowClosed')
-      })
-      return
+      const linked = await whatsAppLinkedStatus(conversationStore.current.inbox_id)
+      if (!linked.ready) {
+        // A restricted number sends only templates: say why, not just that the window closed.
+        emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+          variant: 'destructive',
+          description: isLinkedBlocked(linked)
+            ? linkedBlockLines(linked, t, formatMessageTimestamp).join(' ')
+            : t('conversation.whatsapp.error.windowClosed')
+        })
+        return
+      }
     }
   }
 
@@ -562,8 +632,7 @@ const processSend = async (
             .map((e) => e.trim())
             .includes(contactEmail)
         ) {
-          deferredStatus.value = statusToSet
-          showContactEmailWarning.value = true
+                showContactEmailWarning.value = true
           return
         }
       }
@@ -615,6 +684,9 @@ const processSend = async (
         ? buildWhatsAppReplyParts(savedContent, mediaFiles.value)
         : [{ content: savedContent, attachments: mediaFiles.value }]
 
+    // The quoted message goes with the first part, the one WhatsApp shows the quote on.
+    const replyTo = messageActions.getReplyTo(convUUID)
+
     tempUUIDs = parts.map((part, i) =>
       conversationStore.addPendingMessage(
         convUUID,
@@ -623,12 +695,13 @@ const processSend = async (
         author,
         part.attachments,
         i === 0 ? textContent.value : '',
-        meta
+        i === 0 && replyTo ? { ...meta, reply_to: replyTo } : meta
       )
     )
 
     // Clear editor immediately.
     htmlContent.value = ''
+    if (replyTo) messageActions.cancelReply(convUUID)
 
     isSending.value = true
     for (const [i, part] of parts.entries()) {
@@ -643,7 +716,8 @@ const processSend = async (
           bcc: parsedBCC,
           to: parsedTo,
           echo_id: isPrivate ? '' : tempUUIDs[i],
-          send_from: isPrivate ? '' : sendFrom.value
+          send_from: isPrivate ? '' : sendFrom.value,
+          reply_to: i === 0 && replyTo ? replyTo.uuid : undefined
         })
 
         if (isPrivate && response?.data?.data) {
@@ -659,6 +733,7 @@ const processSend = async (
           if (sentIDs.size) setMediaFiles(mediaFiles.value.filter((f) => !sentIDs.has(f.id)))
           if (i === 0) htmlContent.value = savedContent
         }
+        if (i === 0) messageActions.restoreReply(convUUID, replyTo)
         emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
           variant: 'destructive',
           description: handleHTTPError(error).message
@@ -695,12 +770,29 @@ const processSend = async (
       emailErrors.value = []
       mentions.value = []
     }
-    if (statusToSet) conversationStore.updateStatus(convUUID, statusToSet)
   }
   isSending.value = false
 }
 
-const processSendAndSetStatus = (status) => processSend(false, false, status)
+// A recorded voice message: uploaded, then sent alone through the same checks as any reply.
+// Held back by a check (a closed window, missing tags), it waits on the send screen as a staged file.
+const sendVoiceNote = async (file) => {
+  const convUUID = conversationStore.current?.uuid
+  const record = await uploadMedia(file)
+  if (!record) return false
+  // The agent moved to another conversation while it uploaded: it was recorded for the first one.
+  if (conversationStore.current?.uuid !== convUUID) return true
+  localFiles.set(record.uuid, file)
+  // Sending from the start keeps the send screen from opening over the staged file.
+  isSending.value = true
+  setMediaFiles([...mediaFiles.value, record])
+  try {
+    await processSend()
+  } finally {
+    isSending.value = false
+  }
+  return true
+}
 
 /**
  * Watches for changes in the conversation's macro id and update message content.

@@ -11,7 +11,7 @@
           @update:modelValue="updateExecutionMode"
         >
           <SelectTrigger class="w-fit flex gap-2">
-            <Settings size="16" />
+            <IconSettings class="size-4" />
             <SelectValue>{{
               executionMode === 'first_match'
                 ? $t('admin.automation.executeFirstMatchingRule')
@@ -87,7 +87,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import { Settings } from 'lucide-vue-next'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
 import draggable from 'vuedraggable'
 import api from '@/api'
 import { useEmitter } from '@/composables/useEmitter'

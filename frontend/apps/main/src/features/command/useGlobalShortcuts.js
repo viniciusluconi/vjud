@@ -7,9 +7,8 @@ import { useKeyboardShortcutsDialog } from '@main/composables/useKeyboardShortcu
 import { useBulkActionPermissions } from '@main/composables/useBulkActionPermissions'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
 import { permissions as perms } from '@main/constants/permissions'
-import { CONVERSATION_DEFAULT_STATUSES, MACRO_CONTEXT } from '@main/constants/conversation'
+import { MACRO_CONTEXT } from '@main/constants/conversation'
 import { MACROS_COMMAND, useCommandPalette } from './useCommandPalette'
-import { SNOOZE_COMMAND } from './providers/useConversationCommands'
 
 const isMod = (event) => event.ctrlKey || event.metaKey
 const onlyAlt = (event) => event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
@@ -52,12 +51,6 @@ export function useGlobalShortcuts() {
     return true
   }
 
-  const setStatus = (status) => () => {
-    if (!conversationOpen() || !userStore.can(perms.CONVERSATIONS_UPDATE_STATUS)) return false
-    if (conversationStore.current.status !== status) conversationStore.updateStatus(conversationStore.current.uuid, status)
-    return true
-  }
-
   const compose = (type, permission) => () => {
     if (!conversationOpen() || !userStore.can(permission)) return false
     emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, type)
@@ -93,16 +86,13 @@ export function useGlobalShortcuts() {
   const altKeys = {
     KeyJ: stepConversation(-1),
     KeyK: stepConversation(1),
-    KeyZ: openGroup(SNOOZE_COMMAND, perms.CONVERSATIONS_UPDATE_STATUS),
     KeyP: openGroup('conv.priority', perms.CONVERSATIONS_UPDATE_PRIORITY),
     KeyA: openGroup('conv.assign-agent', perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE),
     KeyR: compose('reply', perms.MESSAGES_WRITE),
     KeyN: compose('private_note', perms.MESSAGES_WRITE_PRIVATE),
     KeyM: toggleComposerMinimize,
     KeyX: toggleSelectCurrent,
-    KeyC: newConversation,
-    KeyE: setStatus(CONVERSATION_DEFAULT_STATUSES.RESOLVED),
-    KeyO: setStatus(CONVERSATION_DEFAULT_STATUSES.OPEN)
+    KeyC: newConversation
   }
 
   const onKeydown = (event) => {

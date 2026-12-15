@@ -32,12 +32,6 @@ export function useConversationFilters () {
     }
 
     const conversationsListFilters = computed(() => ({
-        status_id: {
-            label: t('globals.terms.status'),
-            type: FIELD_TYPE.SELECT,
-            operators: FIELD_OPERATORS.SELECT,
-            options: cStore.statusOptions
-        },
         priority_id: {
             label: t('globals.terms.priority'),
             type: FIELD_TYPE.SELECT,
@@ -75,11 +69,6 @@ export function useConversationFilters () {
         },
         waiting_since: {
             label: t('globals.terms.waitingSince'),
-            type: FIELD_TYPE.DATE,
-            operators: FIELD_OPERATORS.DATE
-        },
-        snoozed_until: {
-            label: t('globals.terms.snoozedUntil'),
             type: FIELD_TYPE.DATE,
             operators: FIELD_OPERATORS.DATE
         },
@@ -178,12 +167,6 @@ export function useConversationFilters () {
             operators: FIELD_OPERATORS.TEXT_AUTOMATION,
             allowCaseSensitive: true
         },
-        status: {
-            label: t('globals.terms.status'),
-            type: FIELD_TYPE.SELECT,
-            operators: FIELD_OPERATORS.SELECT,
-            options: cStore.statusOptions
-        },
         priority: {
             label: t('globals.terms.priority'),
             type: FIELD_TYPE.SELECT,
@@ -211,12 +194,6 @@ export function useConversationFilters () {
     }))
 
     const conversationFilters = computed(() => ({
-        status: {
-            label: t('globals.terms.status'),
-            type: FIELD_TYPE.SELECT,
-            operators: FIELD_OPERATORS.SELECT,
-            options: cStore.statusOptions
-        },
         priority: {
             label: t('globals.terms.priority'),
             type: FIELD_TYPE.SELECT,
@@ -266,12 +243,6 @@ export function useConversationFilters () {
             operators: FIELD_OPERATORS.SELECT,
             options: iStore.options
         },
-        previous_status: {
-            label: t('admin.automation.previousStatus'),
-            type: FIELD_TYPE.SELECT,
-            operators: FIELD_OPERATORS.SELECT,
-            options: cStore.statusOptions
-        },
         previous_priority: {
             label: t('admin.automation.previousPriority'),
             type: FIELD_TYPE.SELECT,
@@ -302,11 +273,6 @@ export function useConversationFilters () {
             label: t('actions.assignAgent'),
             type: FIELD_TYPE.SELECT,
             entity: 'agent'
-        },
-        set_status: {
-            label: t('actions.setStatus'),
-            type: FIELD_TYPE.SELECT,
-            options: cStore.statusOptionsNoSnooze
         },
         set_priority: {
             label: t('actions.setPriority'),
@@ -345,10 +311,6 @@ export function useConversationFilters () {
             label: t('actions.notify'),
             type: FIELD_TYPE.RECIPIENTS
         },
-        snooze: {
-            label: t('globals.terms.snooze'),
-            type: FIELD_TYPE.TEXT
-        },
         trigger_webhook: {
             label: t('actions.triggerWebhook'),
             type: FIELD_TYPE.WEBHOOK
@@ -365,11 +327,6 @@ export function useConversationFilters () {
             label: t('actions.assignAgent'),
             type: FIELD_TYPE.SELECT,
             entity: 'agent'
-        },
-        set_status: {
-            label: t('actions.setStatus'),
-            type: FIELD_TYPE.SELECT,
-            options: cStore.statusOptionsNoSnooze
         },
         set_priority: {
             label: t('actions.setPriority'),

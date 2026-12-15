@@ -148,7 +148,7 @@
                     )
                   "
                 >
-                  <CalendarIcon class="mr-2 h-4 w-4" />
+                  <IconCalendarToday class="mr-2" />
                   {{
                     holidayDate && !isNaN(new Date(holidayDate).getTime())
                       ? format(new Date(holidayDate), 'MMMM dd, yyyy')
@@ -197,7 +197,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/u
 import { cn } from '@shared-ui/lib/utils.js'
 import { format } from 'date-fns'
 import { WEEKDAYS } from '@main/constants/date.js'
-import { Calendar as CalendarIcon } from 'lucide-vue-next'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import SimpleTable from '@main/components/table/SimpleTable.vue'
 import {

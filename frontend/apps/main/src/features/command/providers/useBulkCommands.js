@@ -1,6 +1,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CircleDot, Tag, TagIcon, UserPlus, Users, UsersRound, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
@@ -15,7 +18,7 @@ export function useBulkCommands() {
   const usersStore = useUsersStore()
   const teamStore = useTeamStore()
   const tagStore = useTagStore()
-  const { bulkAssign, bulkAddTag, bulkUpdateStatus } = useBulkActions()
+  const { bulkAssign, bulkAddTag } = useBulkActions()
 
   const section = SECTIONS.BULK
 
@@ -23,27 +26,11 @@ export function useBulkCommands() {
     if (conversationStore.selectedCount === 0) return []
     return [
       {
-        id: 'bulk.status',
-        label: t('actions.setStatus'),
-        keywords: [t('globals.terms.status')],
-        section,
-        icon: CircleDot,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        group: true
-      },
-      ...conversationStore.statusOptionsNoSnooze.map((status) => ({
-        id: `bulk.status.${status.value}`,
-        label: status.label,
-        parent: 'bulk.status',
-        icon: CircleDot,
-        run: () => bulkUpdateStatus(status.name)
-      })),
-      {
         id: 'bulk.assign-agent',
         label: t('actions.assignAgent'),
         keywords: [t('globals.terms.agent')],
         section,
-        icon: UserPlus,
+        icon: IconPersonAdd,
         permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
         group: true,
         placeholder: t('command.searchAgents'),
@@ -52,14 +39,14 @@ export function useBulkCommands() {
             id: 'bulk.assign-agent.none',
             label: t('globals.terms.none'),
             parent: 'bulk.assign-agent',
-            icon: X,
+            icon: IconClose,
             run: () => bulkAssign('user', 'none')
           },
           ...(await usersStore.searchEnabledUsers(term)).map((agent) => ({
             id: `bulk.assign-agent.${agent.value}`,
             label: agent.label,
             parent: 'bulk.assign-agent',
-            icon: UserPlus,
+            icon: IconPersonAdd,
             run: () => bulkAssign('user', agent.value)
           }))
         ]
@@ -69,7 +56,7 @@ export function useBulkCommands() {
         label: t('actions.assignTeam'),
         keywords: [t('globals.terms.team')],
         section,
-        icon: Users,
+        icon: IconGroup,
         permission: perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE,
         group: true,
         placeholder: t('command.searchTeams'),
@@ -78,14 +65,14 @@ export function useBulkCommands() {
             id: 'bulk.assign-team.none',
             label: t('globals.terms.none'),
             parent: 'bulk.assign-team',
-            icon: X,
+            icon: IconClose,
             run: () => bulkAssign('team', 'none')
           },
           ...(await teamStore.searchTeams(term)).map((team) => ({
             id: `bulk.assign-team.${team.value}`,
             label: team.label,
             parent: 'bulk.assign-team',
-            icon: UsersRound,
+            icon: IconGroup,
             run: () => bulkAssign('team', team.value)
           }))
         ]
@@ -95,7 +82,7 @@ export function useBulkCommands() {
         label: t('actions.addTags'),
         keywords: [t('globals.terms.tag')],
         section,
-        icon: Tag,
+        icon: IconSell,
         permission: perms.CONVERSATIONS_UPDATE_TAGS,
         group: true,
         placeholder: t('command.searchTags'),
@@ -104,7 +91,7 @@ export function useBulkCommands() {
             id: `bulk.add-tag.${tag.value}`,
             label: tag.label,
             parent: 'bulk.add-tag',
-            icon: TagIcon,
+            icon: IconSell,
             run: () => bulkAddTag(tag.value)
           }))
       },
@@ -113,7 +100,7 @@ export function useBulkCommands() {
         label: t('conversation.bulkActions.clearSelection'),
         keywords: ['deselect'],
         section,
-        icon: X,
+        icon: IconClose,
         run: () => conversationStore.clearSelection()
       }
     ]

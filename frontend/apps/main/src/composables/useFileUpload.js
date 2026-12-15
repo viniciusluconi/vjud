@@ -1,4 +1,4 @@
-import { ref, readonly } from 'vue'
+import { ref, shallowRef, readonly } from 'vue'
 import { useEmitter } from './useEmitter'
 import { EMITTER_EVENTS } from '../constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
@@ -7,7 +7,7 @@ import api from '../api'
 /**
  * Composable for handling file uploads
  * @param {Object} options - Configuration options
- * @param {Function} options.onFileUploadSuccess - Callback when file upload succeeds (uploadedFile)
+ * @param {Function} options.onFileUploadSuccess - Callback when file upload succeeds (uploadedFile, the picked File)
  * @param {Function} options.onUploadError - Optional callback when file upload fails (file, error)
  * @param {string} options.linkedModel - The linked model for the upload
  * @param {Array} options.mediaFiles - Optional external array to manage files (if not provided, internal array is used)
@@ -21,9 +21,14 @@ export function useFileUpload (options = {}) {
     } = options
 
     const emitter = useEmitter()
-    const uploadingFiles = ref([])
+    // Shallow, so each picked file stays itself: a finished or cancelled upload is found by identity.
+    const uploadingFiles = shallowRef([])
     const isUploading = ref(false)
     const internalMediaFiles = ref([])
+    // Files taken back while still uploading: their upload finishes, but they are not attached.
+    const cancelledUploads = new WeakSet()
+    // Every upload lands after the ones picked before it, across batches too.
+    let landing = Promise.resolve()
 
     const mediaFiles = externalMediaFiles || internalMediaFiles
 
@@ -65,14 +70,16 @@ export function useFileUpload (options = {}) {
      */
     const handleFileUpload = (event) => {
         const files = Array.from(event.target.files)
-        uploadingFiles.value = files
+        if (files.length === 0) return
+        // Files added while others upload join them rather than replacing them.
+        uploadingFiles.value = [...uploadingFiles.value, ...files]
         isUploading.value = true
 
         // Uploads run in parallel but land in selection order. WhatsApp sends each file as its own message in list order.
-        let previous = Promise.resolve()
         for (const file of files) {
             const uploading = upload(file)
-            previous = previous.then(() => uploading).then((uploadedFile) => {
+            landing = landing.then(() => uploading).then((uploadedFile) => {
+                if (cancelledUploads.has(file)) return
                 if (uploadedFile) {
                     if (Array.isArray(mediaFiles.value)) {
                         mediaFiles.value.push(uploadedFile)
@@ -80,15 +87,36 @@ export function useFileUpload (options = {}) {
                         mediaFiles.push(uploadedFile)
                     }
                     if (onFileUploadSuccess) {
-                        onFileUploadSuccess(uploadedFile)
+                        onFileUploadSuccess(uploadedFile, file)
                     }
                 }
-                uploadingFiles.value = uploadingFiles.value.filter((f) => f.name !== file.name)
-                if (uploadingFiles.value.length === 0) {
-                    isUploading.value = false
-                }
+                dropUploading(file)
             })
         }
+    }
+
+    // Two picked files can share a name, so a finished one is matched by identity.
+    const dropUploading = (file) => {
+        uploadingFiles.value = uploadingFiles.value.filter((f) => f !== file)
+        if (uploadingFiles.value.length === 0) {
+            isUploading.value = false
+        }
+    }
+
+    /**
+     * Takes back a file that is still uploading: it leaves the list now and is not attached when its upload ends.
+     * @param {File} file
+     */
+    const cancelUpload = (file) => {
+        cancelledUploads.add(file)
+        dropUploading(file)
+    }
+
+    /** Takes back every file still uploading. */
+    const cancelUploads = () => {
+        uploadingFiles.value.forEach((file) => cancelledUploads.add(file))
+        uploadingFiles.value = []
+        isUploading.value = false
     }
 
     /**
@@ -153,6 +181,8 @@ export function useFileUpload (options = {}) {
         handleFileUpload,
         handleFileDelete,
         uploadFiles,
+        cancelUpload,
+        cancelUploads,
         clearMediaFiles,
         setMediaFiles
     }

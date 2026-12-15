@@ -1,10 +1,13 @@
 <template>
-  <div class="text-center">
-    <div class="text-muted-foreground text-sm">
+  <!-- A system notice as a chip centred over the conversation, as in WhatsApp. -->
+  <div class="flex justify-center px-6">
+    <div
+      class="chat-chip max-w-full rounded-[7.5px] px-3 py-1 text-center text-xs leading-5 text-muted-foreground"
+    >
       {{ message.content }}
       <Tooltip>
         <TooltipTrigger>
-          <span class="text-xs ml-1">{{ format(message.updated_at, 'p') }}</span>
+          <span class="ml-1 tabular-nums opacity-80">{{ format(message.updated_at, 'p') }}</span>
         </TooltipTrigger>
         <TooltipContent>
           <p>

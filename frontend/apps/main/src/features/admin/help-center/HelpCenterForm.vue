@@ -152,12 +152,12 @@
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 :aria-label="`${t('globals.terms.remove')} ${field.value || ''}`"
                 :disabled="localeFields.length <= 1"
                 @click="removeLocale(index)"
               >
-                <X class="w-4 h-4" />
+                <IconClose />
               </Button>
             </div>
             <Button type="button" variant="outline" size="sm" @click="pushLocale('')">
@@ -235,11 +235,11 @@
                 <template #left>
                   <TabsList class="w-max justify-start">
                     <TabsTrigger value="light" class="gap-2 h-8">
-                      <Sun class="size-4" />
+                      <IconLightMode class="size-4" />
                       {{ t('globals.terms.light') }}
                     </TabsTrigger>
                     <TabsTrigger value="dark" class="gap-2 h-8">
-                      <Moon class="size-4" />
+                      <IconDarkMode class="size-4" />
                       {{ t('globals.terms.dark') }}
                     </TabsTrigger>
                   </TabsList>
@@ -607,11 +607,11 @@
                 <template #left>
                   <TabsList class="w-max justify-start">
                     <TabsTrigger value="light" class="gap-2 h-8">
-                      <Sun class="size-4" />
+                      <IconLightMode class="size-4" />
                       {{ t('globals.terms.light') }}
                     </TabsTrigger>
                     <TabsTrigger value="dark" class="gap-2 h-8">
-                      <Moon class="size-4" />
+                      <IconDarkMode class="size-4" />
                       {{ t('globals.terms.dark') }}
                     </TabsTrigger>
                   </TabsList>
@@ -717,7 +717,7 @@
             @toggle="toggleSection('code')"
           >
             <Alert>
-              <Info class="h-4 w-4" />
+              <IconInfo class="h-4 w-4" />
               <AlertDescription>{{ t('helpCenter.customCodeHint') }}</AlertDescription>
             </Alert>
             <FormField v-slot="{ componentField }" name="custom_css">
@@ -791,7 +791,10 @@ import {
   FormMessage,
   FormDescription
 } from '@shared-ui/components/ui/form/index.js'
-import { X, Sun, Moon, Info } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert/index.js'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'

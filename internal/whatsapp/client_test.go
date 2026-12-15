@@ -148,6 +148,30 @@ func TestSendTextAsReply(t *testing.T) {
 	}
 }
 
+func TestSendReaction(t *testing.T) {
+	for _, emoji := range []string{"👍", ""} {
+		var body map[string]any
+		c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/v26.0/PN1/messages" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			}
+			decode(t, r, &body)
+			writeJSON(w, 200, sendResponse("wamid.r"))
+		})
+		id, err := c.SendReaction(context.Background(), testAccount(), "919876543210", "wamid.orig", emoji)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if id != "wamid.r" {
+			t.Fatalf("unexpected message id %q", id)
+		}
+		reaction, _ := body["reaction"].(map[string]any)
+		if body["type"] != "reaction" || body["to"] != "919876543210" || reaction["message_id"] != "wamid.orig" || reaction["emoji"] != emoji {
+			t.Fatalf("unexpected payload for %q: %v", emoji, body)
+		}
+	}
+}
+
 func TestSendMedia(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -188,6 +212,21 @@ func TestSendMedia(t *testing.T) {
 				t.Fatalf("filename present=%v, want %v", ok, tc.wantName)
 			}
 		})
+	}
+}
+
+func TestSendVoiceMedia(t *testing.T) {
+	var body map[string]any
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		decode(t, r, &body)
+		writeJSON(w, 200, sendResponse("wamid.5"))
+	})
+	if _, err := c.SendMedia(context.Background(), testAccount(), "919876543210", "voice", "MEDIA1", "ignored", "voice.ogg", ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	audio, _ := body["audio"].(map[string]any)
+	if body["type"] != "audio" || audio["id"] != "MEDIA1" || audio["voice"] != true || audio["caption"] != nil {
+		t.Fatalf("unexpected voice payload: %v", body)
 	}
 }
 

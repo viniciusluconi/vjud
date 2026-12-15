@@ -5,6 +5,7 @@ package aiagent
 import (
 	"database/sql"
 	"embed"
+	"github.com/abhinavxd/libredesk/internal/orvya"
 	"math"
 	"slices"
 	"strings"
@@ -35,6 +36,11 @@ type queries struct {
 	GetAssistant            *sqlx.Stmt `query:"get-assistant"`
 	GetAssistantByUserID    *sqlx.Stmt `query:"get-assistant-by-user-id"`
 	GetAssistantUserIDs     *sqlx.Stmt `query:"get-assistant-user-ids"`
+	GetPacedAssistantUsers  *sqlx.Stmt `query:"get-paced-assistant-user-ids"`
+	GetPacedCandidates      *sqlx.Stmt `query:"get-paced-candidates"`
+	CountPendingTranscripts *sqlx.Stmt `query:"count-pending-transcripts"`
+	GetCalendar             *sqlx.Stmt `query:"get-business-hours-calendar"`
+	CountAITurnsLastDay     *sqlx.Stmt `query:"count-ai-turns-last-day"`
 	InsertAssistantUser     *sqlx.Stmt `query:"insert-assistant-user"`
 	InsertAssistant         *sqlx.Stmt `query:"insert-assistant"`
 	UpdateAssistant         *sqlx.Stmt `query:"update-assistant"`
@@ -51,6 +57,19 @@ type queries struct {
 	GetAssistantWindowStats *sqlx.Stmt `query:"get-assistant-window-stats"`
 	GetAssistantExpectation *sqlx.Stmt `query:"get-assistant-expectation-by-user-id"`
 	InsertAIAgentEvent      *sqlx.Stmt `query:"insert-ai-agent-event"`
+
+	InsertThreadMessage   *sqlx.Stmt `query:"insert-thread-message"`
+	GetThreadMessage      *sqlx.Stmt `query:"get-thread-message"`
+	GetThreadMessages     *sqlx.Stmt `query:"get-thread-messages"`
+	GetOpenThreadMessages *sqlx.Stmt `query:"get-open-thread-messages"`
+	GetConvThreadMessages *sqlx.Stmt `query:"get-conversation-thread-messages"`
+	GetThreads            *sqlx.Stmt `query:"get-threads"`
+	UpsertThreadRead      *sqlx.Stmt `query:"upsert-thread-read"`
+	GetDueThreadSchedules *sqlx.Stmt `query:"get-due-thread-schedules"`
+	GetOpenConvSchedules  *sqlx.Stmt `query:"get-open-conversation-schedules"`
+	GetActiveLessons      *sqlx.Stmt `query:"get-active-lessons"`
+	InsertLesson          *sqlx.Stmt `query:"insert-lesson"`
+	SetLessonActive       *sqlx.Stmt `query:"set-lesson-active"`
 
 	InsertFAQSuggestion           *sqlx.Stmt `query:"insert-faq-suggestion"`
 	CountFAQByConversation        *sqlx.Stmt `query:"count-faq-suggestions-by-conversation"`
@@ -76,6 +95,11 @@ type Manager struct {
 	notifier *notifier.Service
 	redis    *redis.Client
 
+	// orvya reads the office's records (read-only); nil when the integration is off.
+	orvya *orvya.Client
+	// whatsAppTyping shows "typing..." to the customer on a WhatsApp inbox; nil when unavailable.
+	whatsAppTyping func(inboxID int, sourceID string)
+
 	maxSteps           int
 	maxHistoryMessages int
 
@@ -93,7 +117,9 @@ type Manager struct {
 	miningMu       sync.Mutex
 
 	assistantUserIDs map[int]bool
-	userIDsMu        sync.RWMutex
+	// pacedUserIDs are human-paced assistants: the pacing sweeper schedules their replies.
+	pacedUserIDs map[int]bool
+	userIDsMu    sync.RWMutex
 
 	closed   bool
 	closedMu sync.RWMutex
@@ -188,6 +214,7 @@ func (m *Manager) GetAssistant(id int) (models.Assistant, error) {
 	if err != nil {
 		return a, err
 	}
+	a.Pacing.Normalize()
 	toolIDs, err := m.getTools(a.ID)
 	if err != nil {
 		return a, err
@@ -244,6 +271,7 @@ func (m *Manager) GetAssistantByUserID(userID int) (models.Assistant, error) {
 	if err := m.q.GetAssistantByUserID.Get(&a, userID); err != nil {
 		return a, err
 	}
+	a.Pacing.Normalize()
 	toolIDs, err := m.getTools(a.ID)
 	if err != nil {
 		return a, err
@@ -281,7 +309,7 @@ func (m *Manager) CreateAssistant(a models.Assistant) (models.Assistant, error) 
 	}
 
 	var id int
-	if err := tx.Stmtx(m.q.InsertAssistant).QueryRow(userID, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled).Scan(&id); err != nil {
+	if err := tx.Stmtx(m.q.InsertAssistant).QueryRow(userID, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled, a.HumanPaced, a.Pacing).Scan(&id); err != nil {
 		m.lo.Error("error creating assistant", "error", err)
 		return models.Assistant{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
@@ -318,7 +346,7 @@ func (m *Manager) UpdateAssistant(id int, a models.Assistant) (models.Assistant,
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.Stmtx(m.q.UpdateAssistant).Exec(id, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled); err != nil {
+	if _, err := tx.Stmtx(m.q.UpdateAssistant).Exec(id, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled, a.HumanPaced, a.Pacing); err != nil {
 		m.lo.Error("error updating assistant", "error", err)
 		return models.Assistant{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
@@ -423,6 +451,7 @@ func (m *Manager) validate(a *models.Assistant) error {
 		a.MaxTurns = 6
 	}
 	a.Languages = normalizeLanguages(a.Languages)
+	a.Pacing.Normalize()
 	return nil
 }
 
@@ -452,10 +481,36 @@ func (m *Manager) refreshAssistantUserIDs() error {
 	for _, id := range ids {
 		set[id] = true
 	}
+	var pacedIDs []int
+	if err := m.q.GetPacedAssistantUsers.Select(&pacedIDs); err != nil {
+		m.lo.Error("error loading human-paced assistant user ids", "error", err)
+		return err
+	}
+	paced := make(map[int]bool, len(pacedIDs))
+	for _, id := range pacedIDs {
+		paced[id] = true
+	}
 	m.userIDsMu.Lock()
 	m.assistantUserIDs = set
+	m.pacedUserIDs = paced
 	m.userIDsMu.Unlock()
 	return nil
+}
+
+func (m *Manager) isPacedUser(userID int) bool {
+	m.userIDsMu.RLock()
+	defer m.userIDsMu.RUnlock()
+	return m.pacedUserIDs[userID]
+}
+
+func (m *Manager) pacedUserIDList() []int {
+	m.userIDsMu.RLock()
+	defer m.userIDsMu.RUnlock()
+	out := make([]int, 0, len(m.pacedUserIDs))
+	for id := range m.pacedUserIDs {
+		out = append(out, id)
+	}
+	return out
 }
 
 func (m *Manager) isAssistantUser(userID int) bool {

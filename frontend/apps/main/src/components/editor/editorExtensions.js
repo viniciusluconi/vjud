@@ -19,6 +19,9 @@ import { TrailingNode } from './extensions/TrailingNode'
 import mentionSuggestion from './mentionSuggestion'
 import conversationReferenceSuggestion from './conversationReferenceSuggestion'
 import { ConversationReference } from './conversationReferenceExtension'
+import { WhatsAppMarks } from './extensions/WhatsAppMarks'
+import { QuickReplies } from './extensions/QuickReplies'
+import quickReplySuggestion from './quickReplySuggestion'
 
 const lowlight = createLowlight(codeGrammars)
 
@@ -137,14 +140,17 @@ const sharedExtensions = ({
   CustomLink
 ]
 
-export function buildConversationExtensions({ getPlaceholder }) {
+// isWhatsApp is read on every keystroke: the same editor serves replies to any channel.
+export function buildConversationExtensions({ getPlaceholder, isWhatsApp = () => false }) {
   return [
     ...sharedExtensions({ getPlaceholder }),
+    WhatsAppMarks.configure({ enabled: isWhatsApp }),
     CustomMention.configure({
       HTMLAttributes: { class: 'ld-mention' },
       suggestion: mentionSuggestion
     }),
     ConversationReference.configure({ suggestion: conversationReferenceSuggestion }),
+    QuickReplies.configure({ suggestion: quickReplySuggestion }),
     CustomTable.configure({ resizable: false }),
     TableRow,
     CustomTableCell,

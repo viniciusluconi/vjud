@@ -17,7 +17,7 @@
           :aria-label="$t('globals.messages.close')"
           @click="$emit('dismiss')"
         >
-          <X class="size-4" />
+          <IconClose class="size-4" />
         </button>
       </div>
     </div>
@@ -26,7 +26,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 
 defineProps({
   show: {

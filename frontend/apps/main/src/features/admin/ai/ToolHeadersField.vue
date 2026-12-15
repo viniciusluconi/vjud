@@ -19,17 +19,17 @@
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         :aria-label="t('globals.terms.remove')"
         class="text-muted-foreground hover:text-foreground"
         @click="removeHeader(index)"
       >
-        <X class="w-4 h-4" />
+        <IconClose />
       </Button>
     </div>
 
     <Button type="button" variant="ghost" size="sm" class="text-foreground" @click="addHeader">
-      <Plus class="w-4 h-4" />
+      <IconAdd />
       {{ t('admin.ai.tool.addHeader') }}
     </Button>
   </div>
@@ -37,7 +37,8 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Plus, X } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { Input } from '@shared-ui/components/ui/input/index.js'

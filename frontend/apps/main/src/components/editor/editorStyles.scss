@@ -213,3 +213,34 @@
     }
   }
 }
+
+// WhatsApp Web style composer: one line that grows up to about six, then scrolls.
+.editor-wrapper.chat-composer-editor {
+  max-height: 9rem;
+
+  .tiptap.ProseMirror {
+    min-height: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+
+  .tiptap p {
+    margin: 0;
+  }
+
+  .tiptap p.is-editor-empty:first-child::before {
+    font-size: inherit;
+    color: hsl(var(--muted-foreground));
+  }
+}
+
+// On WhatsApp's send screen the composer's editor is the caption, written larger.
+.media-caption .editor-wrapper.chat-composer-editor {
+  max-height: 7.8125rem;
+
+  .tiptap.ProseMirror {
+    min-height: 25px;
+    font-size: 17px;
+    line-height: 25px;
+  }
+}

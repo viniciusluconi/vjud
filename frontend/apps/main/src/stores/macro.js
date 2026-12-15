@@ -9,6 +9,9 @@ import { MACRO_CONTEXT } from '@main/constants/conversation'
 import { useCommandPalette } from '@main/features/command/useCommandPalette'
 import { permissions as perms } from '@/constants/permissions.js'
 
+// The LIMIT of the search-compact query.
+const MACRO_SEARCH_LIMIT = 30
+
 export const useMacroStore = defineStore('macroStore', () => {
     const searchResults = ref([])
     const searchLoading = ref(false)
@@ -39,25 +42,36 @@ export const useMacroStore = defineStore('macroStore', () => {
         remove_tags: perms.CONVERSATIONS_UPDATE_TAGS,
     }
 
-    const macroOptions = computed(() => {
-        let filtered = searchResults.value.map(macro => ({
+    // Drops the actions this agent may not run, then the macros left with nothing to do.
+    const usableMacros = (macros) => macros
+        .map(macro => ({
             ...macro,
-            actions: macro.actions.filter(action => {
+            actions: (macro.actions || []).filter(action => {
                 const permission = actionPermissions[action.type]
                 if (!permission) return true
                 return userStore.can(permission)
             })
         }))
+        .filter(macro => macro.actions.length > 0 || macro.has_message_content)
 
-        // Skip macros that do not have any actions left AND no message content.
-        filtered = filtered.filter(macro => !(macro.actions.length === 0 && !macro.has_message_content))
+    const macroOptions = computed(() => usableMacros(searchResults.value).map(macro => ({
+        ...macro,
+        label: macro.name,
+        value: String(macro.id),
+    })))
 
-        return filtered.map(macro => ({
-            ...macro,
-            label: macro.name,
-            value: String(macro.id),
-        }))
-    })
+    // The quick replies typed with "/" in the composer: macros with a message, searched apart from the command palette.
+    // complete says the server sent every match, so narrowing the query can be done here.
+    const searchQuickReplies = async (query, view) => {
+        const params = { view }
+        if (query.trim()) params.q = query.trim()
+        const response = await api.searchMacros(params)
+        const macros = response?.data?.data || []
+        return {
+            replies: usableMacros(macros).filter(macro => macro.has_message_content),
+            complete: macros.length < MACRO_SEARCH_LIMIT
+        }
+    }
 
     const searchMacros = async (query = '') => {
         const seq = ++searchSeq
@@ -115,6 +129,7 @@ export const useMacroStore = defineStore('macroStore', () => {
         macroContents,
         currentView,
         searchMacros,
+        searchQuickReplies,
         fetchMacroContent,
         clearCache,
         setCurrentView

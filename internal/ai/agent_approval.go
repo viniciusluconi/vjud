@@ -45,6 +45,34 @@ type pendingAgentRun struct {
 	ExpiresAt     time.Time
 	// Approvals is off for customer-facing runs: no agent is present to approve a tool call.
 	Approvals bool
+	// CheckAnswer reviews final answers (see ToolContext.CheckAnswer); Corrections counts the
+	// answers it sent back.
+	CheckAnswer func(answer string) string
+	Corrections int
+}
+
+// maxAnswerCorrections bounds how many times a rejected final answer is sent back to the model.
+const maxAnswerCorrections = 2
+
+// correctAnswer reports whether a final answer was rejected by run.CheckAnswer; if so it appends
+// the answer and the correction to the run, so the next model call rewrites it.
+func (m *Manager) correctAnswer(run *pendingAgentRun, answer string) bool {
+	if run.CheckAnswer == nil || run.Corrections >= maxAnswerCorrections {
+		return false
+	}
+	fix := run.CheckAnswer(stripCodeFence(answer))
+	if fix == "" {
+		return false
+	}
+	run.Corrections++
+	m.lo.Warn("ai run: final answer rejected, asking the model to rewrite it", "attempt", run.Corrections, "answer_len", len(answer))
+	if strings.TrimSpace(answer) == "" {
+		answer = "(resposta vazia)"
+	}
+	run.Messages = append(run.Messages,
+		models.ChatMessage{Role: models.RoleAssistant, Content: answer},
+		models.ChatMessage{Role: models.RoleUser, Content: fix})
+	return true
 }
 
 func (m *Manager) ResumeAgentRun(ctx context.Context, runID string, agentID int, approved bool) (models.AgentRunResult, AgentRunScope, error) {
@@ -134,6 +162,9 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 		}
 		m.lo.Debug("ai run model response", "step", run.Step, "content_len", len(res.Content), "tool_calls", len(res.ToolCalls), "content", res.Content, "prompt_tokens", res.Usage.PromptTokens, "completion_tokens", res.Usage.CompletionTokens)
 		if len(res.ToolCalls) == 0 {
+			if m.correctAnswer(run, res.Content) {
+				continue
+			}
 			m.lo.Debug("ai run final answer", "answer", res.Content)
 			return completedAgentRun(res.Content), nil
 		}
@@ -153,6 +184,11 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 	res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages})
 	if err != nil {
 		return models.AgentRunResult{}, err
+	}
+	for len(res.ToolCalls) == 0 && m.correctAnswer(run, res.Content) {
+		if res, err = m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages}); err != nil {
+			return models.AgentRunResult{}, err
+		}
 	}
 	if strings.TrimSpace(res.Content) == "" {
 		m.lo.Warn("agent produced no answer within the step budget", "max_steps", run.MaxSteps)
@@ -181,7 +217,18 @@ func (m *Manager) processAgentToolCalls(ctx context.Context, run *pendingAgentRu
 		m.appendToolResult(run, toolCall, m.executeToolCall(ctx, run.Registry, toolCall))
 		run.NextToolCall++
 	}
+	stop := false
+	for _, toolCall := range run.ToolCalls {
+		if s, ok := run.Registry[toolCall.Function.Name].(RunStopper); ok && s.StopsRun() {
+			stop = true
+		}
+	}
 	run.ToolCalls = nil
+	if stop {
+		m.lo.Debug("ai run stopped by a tool")
+		result := completedAgentRun("")
+		return &result, nil
+	}
 	return nil, nil
 }
 

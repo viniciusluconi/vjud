@@ -37,6 +37,11 @@
         :isLoading="isLoading"
         v-else-if="inbox.channel === 'whatsapp'"
       />
+      <WhatsAppLinkedDevice
+        v-if="inbox.channel === 'whatsapp' && inbox.id"
+        :inbox-id="inbox.id"
+        class="mt-6"
+      />
     </div>
   </LoadingOverlay>
 </template>
@@ -47,6 +52,7 @@ import api from '@/api'
 import EmailInboxForm from '@/features/admin/inbox/EmailInboxForm.vue'
 import LivechatInboxForm from '@/features/admin/inbox/LivechatInboxForm.vue'
 import WhatsAppInboxForm from '@/features/admin/inbox/WhatsAppInboxForm.vue'
+import WhatsAppLinkedDevice from '@/features/admin/inbox/WhatsAppLinkedDevice.vue'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb/index.js'
 import CopyButton from '@/components/button/CopyButton.vue'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'

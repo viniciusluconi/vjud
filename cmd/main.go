@@ -54,7 +54,9 @@ import (
 	"github.com/abhinavxd/libredesk/internal/template"
 	"github.com/abhinavxd/libredesk/internal/user"
 	"github.com/abhinavxd/libredesk/internal/webhook"
+	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	whatsappapi "github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 	whatsappTemplate "github.com/abhinavxd/libredesk/internal/whatsapp/template"
 	"github.com/abhinavxd/libredesk/internal/ws"
 	"github.com/jmoiron/sqlx"
@@ -146,7 +148,11 @@ type App struct {
 	importer           *importer.Importer
 	whatsappTemplate   *whatsappTemplate.Manager
 	whatsappClient     *whatsappapi.Client
+	whatsappLinked     *linked.Manager
+	waLinkedSender     whatsappChannel.LinkedSender
 	whatsappIngester   atomic.Pointer[WhatsAppIngester]
+	// transcriber turns received voice messages into text in the background.
+	transcriber *transcriber
 	whatsappIngesterMu sync.Mutex
 	// Inbox IDs whose provider credentials were recently rejected, keyed to the last error time.
 	inboxAuthErrors sync.Map
@@ -292,6 +298,7 @@ func main() {
 	waClient := initWhatsAppClient()
 	waTemplates := initWhatsAppTemplates(db, i18n, waClient, inbox)
 	conversation.SetWhatsAppTemplateStore(waTemplates)
+	waLinked, waLinkedSender := initWhatsAppLinked(ctx, db, conversation)
 	conversation.SetArticleReferenceStore(helpCenter)
 
 	fc := initFastCache(rdb)
@@ -366,19 +373,25 @@ func main() {
 		userNotification: userNotification,
 		whatsappClient:   waClient,
 		whatsappTemplate: waTemplates,
+		whatsappLinked:   waLinked,
+		waLinkedSender:   waLinkedSender,
 		notificationPref: notificationPreference,
 		pushNotification: pushNotification,
 		wsHub:            wsHub,
 	}
+	// The WhatsApp assistant shows "typing..." between the messages of a reply.
+	aiAgent.SetWhatsAppTyping(func(inboxID int, sourceID string) { sendWhatsAppTyping(app, inboxID, sourceID) })
 	app.consts.Store(constants)
 	helpCenterCacheOpts.Logger = log.New(helpCenterCacheLogWriter{lo: app.lo}, "", 0)
+
+	app.transcriber = startTranscriber(ctx, app)
 
 	waClient.SetAuthErrorHook(makeWhatsAppAuthErrorHook(app))
 	if err := ensureWhatsAppIngester(app); err != nil {
 		app.lo.Error("error starting whatsapp ingester, inbound whatsapp messages will not be processed", "error", err)
 	}
 
-	startInboxes(ctx, inbox, conversation, user, conversation.SignAvatarURL, waClient, conversation, makeInboxAuthStatusHook(app))
+	startInboxes(ctx, inbox, conversation, user, conversation.SignAvatarURL, waClient, conversation, waLinkedSender, makeInboxAuthStatusHook(app))
 
 	// The outgoing scanner needs the inboxes registered, else queued messages fail with "inbox not found".
 	go conversation.Run(ctx, messageIncomingQWorkers, messageOutgoingQWorkers, messageOutgoingScanInterval)

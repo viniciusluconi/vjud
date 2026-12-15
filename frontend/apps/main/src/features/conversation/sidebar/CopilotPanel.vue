@@ -31,12 +31,12 @@
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            class="group h-7 w-7 shrink-0 text-muted-foreground [&_svg]:size-3.5"
+            size="icon-xs"
+            class="group shrink-0 text-muted-foreground"
             :aria-label="$t('copilot.clearChat')"
             @click="clearChat"
           >
-            <Eraser
+            <IconInkEraser
               class="opacity-50 transition-opacity can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
               aria-hidden="true"
             />
@@ -137,11 +137,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="copyAnswer(msg.content)"
                 >
-                  <Copy class="h-3.5 w-3.5" />
+                  <IconContentCopy />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('globals.terms.copy') }}</TooltipContent>
@@ -151,11 +151,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="insertIntoReply(msg.content)"
                 >
-                  <Reply class="h-3.5 w-3.5" />
+                  <IconReply />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.insertIntoReply') }}</TooltipContent>
@@ -165,11 +165,11 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  class="h-6 w-6 text-muted-foreground"
+                  size="icon-xs"
+                  class="text-muted-foreground"
                   @click="addAsPrivateNote(msg.content)"
                 >
-                  <StickyNote class="h-3.5 w-3.5" />
+                  <IconStickyNote2 />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{{ $t('copilot.addAsPrivateNote') }}</TooltipContent>
@@ -229,7 +229,10 @@ import { Skeleton } from '@shared-ui/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Letter } from 'vue-letter'
 import { DotLoader } from '@shared-ui/components/ui/loader'
-import { Eraser, Copy, Reply, StickyNote } from 'lucide-vue-next'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconInkEraser from '~icons/material-symbols/ink-eraser-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import JunoIcon from './JunoIcon.vue'
 import { useConversationStore } from '@/stores/conversation'
 import { useCopilotStore } from '@/stores/copilot'

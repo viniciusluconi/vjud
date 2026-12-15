@@ -1,7 +1,6 @@
 <script setup>
-import { cn } from '../../../lib/utils';
 import { Button } from '../button';
-import { ChevronsLeft } from 'lucide-vue-next';
+import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline-rounded'
 import { PaginationFirst } from 'reka-ui';
 import { computed } from 'vue';
 
@@ -20,9 +19,9 @@ const delegatedProps = computed(() => {
 
 <template>
   <PaginationFirst v-bind="delegatedProps">
-    <Button :class="cn('w-9 h-9 p-0', props.class)" variant="outline">
+    <Button :class="props.class" variant="outline" size="icon">
       <slot>
-        <ChevronsLeft />
+        <IconKeyboardDoubleArrowLeft />
       </slot>
     </Button>
   </PaginationFirst>

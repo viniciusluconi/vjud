@@ -1,6 +1,6 @@
 <script setup>
 import { DateFormatter, getLocalTimeZone } from '@internationalized/date'
-import { CalendarIcon } from '@radix-icons/vue'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {
@@ -49,7 +49,7 @@ const df = new DateFormatter('en-US', {
                     )
                   "
                 >
-                  <CalendarIcon class="mr-2 h-4 w-4" />
+                  <IconCalendarToday class="mr-2 h-4 w-4" />
                   {{
                     slotProps.componentField.modelValue
                       ? df.format(slotProps.componentField.modelValue.toDate(getLocalTimeZone()))

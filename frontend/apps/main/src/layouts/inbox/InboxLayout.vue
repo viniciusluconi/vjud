@@ -13,14 +13,14 @@
       :default-size="panelSizes[0]"
       :min-size="listMinSize"
       :max-size="45"
-      class="min-w-0 overflow-hidden rounded-xl border border-border bg-background"
+      class="min-w-0 overflow-hidden bg-background"
     >
       <ConversationList />
     </ResizablePanel>
 
     <ResizableHandle
       v-if="!isMobile"
-      class="w-1 bg-transparent after:w-1 can-hover:hover:after:bg-border"
+      class="w-px bg-border after:w-1.5 can-hover:hover:after:bg-border"
       :aria-label="$t('globals.terms.conversation', 2)"
     />
 
@@ -28,7 +28,7 @@
     <ConversationList
       v-if="isMobile"
       v-show="isListRoute"
-      class="h-full w-full overflow-hidden rounded-xl border border-border bg-background"
+      class="h-full w-full overflow-hidden bg-background"
     />
 
     <!-- Conversation Detail Panel -->
@@ -66,8 +66,9 @@ const isMobile = useIsMobile()
 const isSearchRoute = computed(() => route.name === 'search')
 const panelGroupRef = ref(null)
 const { width: panelGroupWidth } = useElementSize(panelGroupRef)
+// Room for the WhatsApp-style header and search box.
 const listMinSize = computed(() =>
-  panelGroupWidth.value > 0 ? Math.min(45, (240 / panelGroupWidth.value) * 100) : 20
+  panelGroupWidth.value > 0 ? Math.min(45, (280 / panelGroupWidth.value) * 100) : 20
 )
 
 // Every detail route is its list route's name plus `-conversation`.

@@ -2,7 +2,10 @@
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Maximize2, Minimize2, FileQuestionMark } from 'lucide-vue-next'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconUnknownDocument from '~icons/material-symbols/unknown-document-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
 import { useHelpStore } from '@widget/store/help.js'
@@ -162,11 +165,11 @@ onMounted(async () => {
         ref="backButton"
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         class="absolute left-2"
         :aria-label="t('globals.messages.goBack')"
         @click="back"
-        ><ArrowLeft class="size-4" aria-hidden="true"
+        ><IconArrowBack aria-hidden="true"
       /></Button>
       <h3 v-if="!help.article" class="text-base font-semibold text-foreground">
         {{ t('globals.terms.help') }}
@@ -175,13 +178,13 @@ onMounted(async () => {
         v-if="canExpand"
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         class="absolute right-2"
         :aria-label="widget.isExpanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
         @click="toggleExpand"
       >
-        <Minimize2 v-if="widget.isExpanded" class="size-4" aria-hidden="true" />
-        <Maximize2 v-else class="size-4" aria-hidden="true" />
+        <IconCloseFullscreen v-if="widget.isExpanded" aria-hidden="true" />
+        <IconOpenInFull v-else aria-hidden="true" />
       </Button>
       <CloseWidgetButton class="absolute right-2 inset-y-0 my-auto" />
     </header>
@@ -232,7 +235,7 @@ onMounted(async () => {
             role="status"
             class="flex flex-col items-center justify-center px-4 py-12 text-center"
           >
-            <FileQuestionMark class="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
+            <IconUnknownDocument class="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
             <p class="text-sm text-muted-foreground">
               {{ t('globals.messages.noResultsFor', { query: help.query.trim() }) }}
             </p>

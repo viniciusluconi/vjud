@@ -12,7 +12,7 @@
             )
           "
         >
-          <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
+          <IconCalendarToday class="mr-2" aria-hidden="true" />
           {{ rangeLabel || placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>
@@ -41,7 +41,7 @@
             )
           "
         >
-          <CalendarIcon class="mr-2 h-4 w-4" aria-hidden="true" />
+          <IconCalendarToday class="mr-2" aria-hidden="true" />
           {{ modelValue ? formatDisplay(modelValue) : placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>
@@ -57,7 +57,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { Calendar as CalendarIcon } from 'lucide-vue-next'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { parseDate } from '@internationalized/date'
 import { format, parseISO } from 'date-fns'
 import { useI18n } from 'vue-i18n'

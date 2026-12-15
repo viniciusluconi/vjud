@@ -2,7 +2,7 @@
 import { useHelpStore } from '@widget/store/help.js'
 import { useWidgetStore } from '@widget/store/widget.js'
 import { Button } from '@shared-ui/components/ui/button'
-import { Search } from 'lucide-vue-next'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 const help = useHelpStore()
 const widget = useWidgetStore()
 const open = (article) => {
@@ -27,7 +27,7 @@ const open = (article) => {
       @click="open()"
     >
       {{ $t('widget.searchArticles') }}
-      <Search class="size-4" aria-hidden="true" />
+      <IconSearch aria-hidden="true" />
     </Button>
     <Button
       v-for="article in help.featured"

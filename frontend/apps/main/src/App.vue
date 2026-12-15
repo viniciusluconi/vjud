@@ -1,35 +1,7 @@
 <template>
-  <div class="flex h-dvh w-full gap-1 bg-canvas p-1 text-foreground">
-    <SidebarProvider v-if="!isMobile" style="--sidebar-width: 3rem" class="w-auto z-50">
-      <ShadcnSidebar collapsible="none" class="overflow-hidden rounded-xl">
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <PrimaryNavItems variant="rail" />
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <NotificationBell />
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  <p>{{ t('globals.terms.notification', 2) }}</p>
-                </TooltipContent>
-              </Tooltip>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarNavUser />
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-      </ShadcnSidebar>
-    </SidebarProvider>
+  <!-- WhatsApp Web's layout: panels meet edge to edge, split by 1px lines. -->
+  <div class="flex h-dvh w-full bg-background text-foreground">
+    <NavRail v-if="!isMobile" class="z-50" />
 
     <!-- Main sidebar that collapses -->
     <div class="flex-1 min-w-0">
@@ -40,14 +12,13 @@
         @create-view="createView"
         @edit-view="editView"
         @delete-view="deleteView"
-        @create-conversation="openCreateConversation()"
       >
         <div
-          class="flex h-full min-h-0 flex-col overflow-hidden rounded-xl"
+          class="flex h-full min-h-0 flex-col overflow-hidden"
           :class="
             route.path.startsWith('/inboxes') && route.name !== 'search'
-              ? 'bg-canvas'
-              : 'border border-border bg-card'
+              ? 'bg-background'
+              : 'bg-card'
           "
         >
           <ConnectionBanner />
@@ -117,20 +88,7 @@ import CreateConversation from '@/features/conversation/CreateConversation.vue'
 import { hasNewConversationDraft } from '@/features/conversation/useNewConversationDraft.js'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import {
-  Sidebar as ShadcnSidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarMenu,
-  SidebarGroupContent,
-  SidebarMenuItem,
-  SidebarProvider
-} from '@shared-ui/components/ui/sidebar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import SidebarNavUser from '@main/components/sidebar/SidebarNavUser.vue'
-import NotificationBell from '@main/components/sidebar/NotificationBell.vue'
-import PrimaryNavItems from '@main/components/sidebar/PrimaryNavItems.vue'
+import NavRail from '@main/components/sidebar/NavRail.vue'
 import { useIsMobile } from '@shared-ui/composables'
 import api from '@main/api'
 import { usePushNotifications } from '@/composables/usePushNotifications'

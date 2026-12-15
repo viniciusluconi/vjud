@@ -79,6 +79,8 @@ type Manager struct {
 	httpClient         *http.Client
 	toolHTTPClient     *http.Client
 	providerHTTPClient *http.Client
+	// transcriptionHTTPClient serves speech to text, which can run for minutes on a self-hosted Whisper.
+	transcriptionHTTPClient *http.Client
 	wg                 sync.WaitGroup
 	// ctx is the app lifecycle context; background embedding work ties to it.
 	ctx context.Context
@@ -179,6 +181,8 @@ func New(opts Opts) (*Manager, error) {
 			Timeout:   60 * time.Second,
 			Transport: transport,
 		},
+		// No client timeout: a transcription is bounded by its context (transcriptionTimeout).
+		transcriptionHTTPClient: &http.Client{Transport: transport},
 	}
 	m.chunkCfg.TokenizerFunc = newTokenCounter(opts.Lo)
 	go func() {
@@ -330,12 +334,13 @@ func (m *Manager) VisionEnabled() bool {
 	if err != nil {
 		return false
 	}
-	return cfg.Vision
+	// Every current Claude model reads images.
+	return cfg.Vision || isClaudeProvider(providerName(cfg))
 }
 
 // UpdateProviderConfig updates a provider type's config; a masked api_key keeps the stored key, a blank one clears it.
 func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderConfig) error {
-	if providerType != models.ProviderTypeCompletion && providerType != models.ProviderTypeEmbedding {
+	if !validProviderType(providerType) {
 		m.lo.Warn("invalid provider type", "providerType", providerType)
 		return envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
@@ -343,6 +348,11 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 	existing, err := m.getRawProviderConfig(providerType)
 	if err != nil {
 		return err
+	}
+
+	// A stored API key and a subscription token are not interchangeable.
+	if strings.Contains(in.APIKey, stringutil.PasswordDummy) && switchesCredentialKind(existing, in) {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
 	}
 
 	apiKey := ""
@@ -363,7 +373,13 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 	}
 
 	cfg := in
-	cfg.Provider = "openai"
+	cfg.Provider = providerName(in)
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
+		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
+	}
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeTranscription {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.transcription.claudeNoAudio"), nil)
+	}
 	cfg.APIKey = apiKey
 	b, err := json.Marshal(cfg)
 	if err != nil {
@@ -386,20 +402,36 @@ func (m *Manager) UpdateProviderConfig(providerType string, in models.ProviderCo
 
 // TestProviderConfig makes one live provider request with the given config; a masked api_key uses the stored key, matching what an update of the same form would store.
 func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConfig) error {
-	if providerType != models.ProviderTypeCompletion && providerType != models.ProviderTypeEmbedding {
+	if !validProviderType(providerType) {
 		return envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 
 	cfg := in
-	cfg.Provider = "openai"
+	cfg.Provider = providerName(in)
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeEmbedding {
+		return envelope.NewError(envelope.InputError, m.i18n.T("admin.ai.provider.claudeNoEmbeddings"), nil)
+	}
+	if isClaudeProvider(cfg.Provider) && providerType == models.ProviderTypeTranscription {
+		return envelope.NewError(envelope.InputError, m.i18n.T("ai.transcription.claudeNoAudio"), nil)
+	}
 	if strings.Contains(cfg.APIKey, stringutil.PasswordDummy) {
 		stored, err := m.getProviderConfig(providerType)
 		if err != nil {
 			return err
 		}
+		if switchesCredentialKind(stored, in) {
+			return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
+		}
 		cfg.APIKey = stored.APIKey
 	}
-	client := NewOpenAIClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())
+	if providerType == models.ProviderTypeTranscription {
+		if err := m.testTranscription(context.Background(), cfg); err != nil {
+			return m.testProviderError(err)
+		}
+		return nil
+	}
+
+	client := m.newProviderClient(cfg)
 
 	if providerType == models.ProviderTypeCompletion {
 		if _, err := client.SendPrompt(context.Background(), models.PromptPayload{SystemPrompt: "You are a connection test.", UserPrompt: "Reply with OK."}); err != nil {
@@ -417,6 +449,15 @@ func (m *Manager) TestProviderConfig(providerType string, in models.ProviderConf
 			"configured", strconv.Itoa(cfg.Dimensions), "returned", strconv.Itoa(len(vec))), nil)
 	}
 	return nil
+}
+
+func validProviderType(t string) bool {
+	return t == models.ProviderTypeCompletion || t == models.ProviderTypeEmbedding || t == models.ProviderTypeTranscription
+}
+
+// switchesCredentialKind reports a change between a subscription token and an API key.
+func switchesCredentialKind(stored, next models.ProviderConfig) bool {
+	return (providerName(stored) == ProviderClaudeCode) != (providerName(next) == ProviderClaudeCode)
 }
 
 // WorkspaceLocation returns UTC when the workspace timezone is unset or invalid.
@@ -491,7 +532,7 @@ func (m *Manager) getProviderClient(providerType string) (ProviderClient, error)
 	if err != nil {
 		return nil, err
 	}
-	return NewOpenAIClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation()), nil
+	return m.newProviderClient(cfg), nil
 }
 
 func (m *Manager) providerError(err error) error {

@@ -7,7 +7,7 @@
         data-preview-theme="light"
         :aria-label="$t('globals.terms.light')"
       >
-        <Sun class="size-3.5" />
+        <IconLightMode class="size-3.5" />
       </TabsTrigger>
       <TabsTrigger
         value="dark"
@@ -15,7 +15,7 @@
         data-preview-theme="dark"
         :aria-label="$t('globals.terms.dark')"
       >
-        <Moon class="size-3.5" />
+        <IconDarkMode class="size-3.5" />
       </TabsTrigger>
     </TabsList>
   </Tabs>
@@ -23,7 +23,8 @@
 
 <script setup>
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
-import { Sun, Moon } from 'lucide-vue-next'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
 
 const theme = defineModel({ type: String, default: 'light' })
 </script>

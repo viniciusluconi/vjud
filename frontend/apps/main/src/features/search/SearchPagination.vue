@@ -19,23 +19,23 @@
           type="button"
           :aria-label="$t('globals.messages.previousPage')"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="STEP_BUTTON_CLASS"
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
         >
-          <ChevronLeft class="h-4 w-4" aria-hidden="true" />
+          <IconChevronLeft aria-hidden="true" />
         </Button>
         <Button
           type="button"
           :aria-label="$t('globals.messages.nextPage')"
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           :class="STEP_BUTTON_CLASS"
           :disabled="!hasMore"
           @click="goToPage(page + 1)"
         >
-          <ChevronRight class="h-4 w-4" aria-hidden="true" />
+          <IconChevronRight aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -43,9 +43,10 @@
 </template>
 
 <script setup>
-const STEP_BUTTON_CLASS = 'h-10 w-10 p-0 sm:h-8 sm:w-8'
+const STEP_BUTTON_CLASS = 'max-sm:size-10'
 
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Select,

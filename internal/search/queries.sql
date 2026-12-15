@@ -137,3 +137,44 @@ AND deleted_at IS NULL
 AND (email ILIKE $1 ESCAPE '\' OR phone_number ILIKE $1 ESCAPE '\'
      OR (first_name || ' ' || COALESCE(last_name, '')) ILIKE $1 ESCAPE '\')
 LIMIT $2;
+
+-- name: forward-targets
+-- Conversations an agent can read, newest first, matched by contact name or number. $11 holds the term's digits, for numbers typed with spaces or dashes.
+SELECT
+    conversations.uuid,
+    conversations.last_message,
+    conversations.last_message_at,
+    (SELECT MAX(c2.last_inbound_at) FROM conversations c2 WHERE c2.contact_id = conversations.contact_id AND c2.inbox_id = conversations.inbox_id) AS contact_last_inbound_at,
+    inboxes.channel AS inbox_channel,
+    users.id AS "contact.id",
+    users.first_name AS "contact.first_name",
+    COALESCE(users.last_name, '') AS "contact.last_name",
+    users.avatar_url AS "contact.avatar_url",
+    users.phone_number AS "contact.phone_number"
+FROM conversations
+JOIN users ON conversations.contact_id = users.id
+JOIN inboxes ON conversations.inbox_id = inboxes.id
+WHERE inboxes.enabled
+  AND inboxes.channel = 'whatsapp'
+  AND users.deleted_at IS NULL
+  AND (
+       $1 = ''
+    OR (users.first_name || ' ' || COALESCE(users.last_name, '')) ILIKE $10 ESCAPE '\'
+    OR ($11 != '' AND (
+           regexp_replace(COALESCE(users.phone_number, ''), '\D', '', 'g') LIKE '%' || $11 || '%'
+        OR EXISTS (
+            SELECT 1 FROM contact_channel_identities cci
+            WHERE cci.contact_id = users.id AND cci.identifier LIKE '%' || $11 || '%'
+        )
+    ))
+  )
+  AND $3
+  AND (
+       $4
+    OR ($5 AND conversations.assigned_user_id = $2)
+    OR ($6 AND conversations.assigned_team_id = ANY($9::int[]))
+    OR ($7 AND conversations.assigned_team_id = ANY($9::int[]) AND conversations.assigned_user_id IS NULL)
+    OR ($8 AND conversations.assigned_user_id IS NULL AND conversations.assigned_team_id IS NULL)
+  )
+ORDER BY conversations.last_message_at DESC NULLS LAST, conversations.id DESC
+LIMIT $12;

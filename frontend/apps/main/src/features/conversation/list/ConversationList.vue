@@ -1,88 +1,103 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <!-- Header -->
-    <div class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
-      <SidebarTrigger class="cursor-pointer" />
-      <h1 class="ui-heading min-w-0 truncate" :title="title">{{ title }}</h1>
-    </div>
-
-    <!-- Bulk Action Toolbar (when items selected) -->
-    <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct" />
-
-    <!-- Filters (hidden when bulk selecting) -->
-    <div v-else class="flex shrink-0 items-center justify-between gap-2 border-b border-border p-2">
-      <!-- Status dropdown-menu, hidden when a view is selected as views are pre-filtered -->
-      <DropdownMenu v-if="!route.params.viewID">
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
-            <div class="min-w-0 truncate">
-              <span class="mr-1 tabular-nums">{{ conversationStore.conversations.total }}</span>
-              <span>{{ statusLabel(conversationStore.getListStatus) }}</span>
-            </div>
-            <ChevronDown class="size-3.5 shrink-0 opacity-50" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem
-            v-for="status in conversationStore.statusOptions"
-            :key="status.value"
-            @click="handleStatusChange(status)"
+    <!-- Header, laid out as WhatsApp's chat list: title, then new conversation and menu. -->
+    <div class="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2 max-lg:pl-1">
+      <SidebarTrigger v-if="isMobile" class="cursor-pointer" />
+      <h1 class="min-w-0 flex-1 truncate text-xl font-bold text-foreground" :title="title">
+        {{ title }}
+      </h1>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="HEADER_BUTTON_CLASS"
+            :aria-label="t('conversation.newConversation')"
+            @click="openNewConversation"
           >
-            {{ status.label }}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <div v-else>
-        <Button type="button" variant="ghost" size="sm" class="text-xs">
-          <span class="tabular-nums">{{ conversationStore.conversations.total }}</span>
-        </Button>
-      </div>
-
-      <!-- Sort dropdown-menu -->
+            <IconAddComment aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('conversation.newConversation') }}</TooltipContent>
+      </Tooltip>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" :class="FILTER_TRIGGER_CLASS">
-            <span class="truncate" :title="conversationStore.getListSortField">{{
-              conversationStore.getListSortField
-            }}</span>
-            <ChevronDown class="size-3.5 shrink-0 opacity-50" aria-hidden="true" />
+        <DropdownMenuTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            :class="HEADER_BUTTON_CLASS"
+            :aria-label="t('globals.messages.moreActions')"
+          >
+            <IconMoreVert aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem @click="handleSortChange('oldest')">
-            {{ $t('conversation.sort.oldestActivity') }}
+        <DropdownMenuContent align="end" class="min-w-56">
+          <DropdownMenuItem @click="router.push(searchRoute)">
+            <IconSearch aria-hidden="true" />
+            {{ t('search.advancedSearch') }}
           </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('newest')">
-            {{ $t('conversation.sort.newestActivity') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('started_first')">
-            {{ $t('conversation.sort.startedFirst') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('started_last')">
-            {{ $t('conversation.sort.startedLast') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('waiting_longest')">
-            {{ $t('conversation.sort.waitingLongest') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('next_sla_target')">
-            {{ $t('conversation.sort.nextSLATarget') }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="handleSortChange('priority_first')">
-            {{ $t('conversation.sort.priorityFirst') }}
+          <DropdownMenuItem @click="shortcutsDialog.show">
+            <IconKeyboard aria-hidden="true" />
+            {{ t('navigation.keyboardShortcuts') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+
+    <!-- Search: filters the conversations already loaded, as you type. -->
+    <div class="shrink-0 px-3 pb-2">
+      <SearchInput
+        v-model="searchTerm"
+        :placeholder="t('conversation.search')"
+        :clear-label="t('globals.messages.clearSearch')"
+        input-class="h-10 rounded-full border-transparent bg-[var(--chat-hover)] shadow-none focus-visible:ring-2 max-lg:h-11"
+        @keydown.esc="searchTerm = ''"
+      />
+    </div>
+
+    <!-- Bulk Action Toolbar (when items selected). Selection is off while searching. -->
+    <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct && !isSearching" />
 
     <!-- Content -->
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+      <!-- The AI assistants' conversations with the team stay pinned first. -->
+      <AIThreadRows v-if="!isSearching" />
+
+      <!-- The full search also finds conversations that are not loaded in the list. -->
+      <router-link
+        v-if="canSearchEverywhere"
+        :to="searchRoute"
+        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-4 text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
+      >
+        <span
+          class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
+          aria-hidden="true"
+        >
+          <IconSearch class="size-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-medium">{{ t('conversation.searchEverywhere') }}</span>
+          <span class="block truncate text-muted-foreground">“{{ trimmedSearchTerm }}”</span>
+        </span>
+      </router-link>
+
       <EmptyList
         v-if="showEmpty"
         key="empty"
         class="px-4 py-8"
         :title="t('conversation.noConversationsFound')"
-        :message="t('conversation.tryAdjustingFilters')"
-        :icon="Inbox"
+        :icon="IconInbox"
+      />
+
+      <EmptyList
+        v-if="showNoMatches"
+        key="no-matches"
+        class="px-4 py-8"
+        :title="t('globals.messages.noResultsFor', { query: trimmedSearchTerm })"
+        message=""
+        :icon="IconSearchOff"
       />
 
       <EmptyList
@@ -91,21 +106,17 @@
         class="px-4 py-8"
         :title="t('conversation.couldNotFetch')"
         :message="conversationStore.conversations.errorMessage"
-        :icon="MessageCircleWarning"
+        :icon="IconFeedback"
       />
 
-      <div
-        v-if="!hasErrored && !conversationStore.conversations.loading"
-        class="divide-y divide-border"
-        :class="{ 'border-b border-border': hasConversations }"
-      >
+      <div v-if="!hasErrored && !conversationStore.conversations.loading">
         <ConversationListItem
-          v-for="conversation in conversationStore.conversationsList"
+          v-for="conversation in visibleConversations"
           :key="conversation.uuid"
           :conversation="conversation"
-          :currentConversation="conversationStore.current"
+          :currentConversation="onAIThread ? null : conversationStore.current"
           :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
-          class="transition-colors duration-200"
+          :selectable="!isSearching"
         />
       </div>
 
@@ -115,7 +126,11 @@
 
       <!-- Load More -->
       <div
-        v-if="!hasErrored && (conversationStore.conversations.hasMore || hasConversations)"
+        v-if="
+          !isSearching &&
+          !hasErrored &&
+          (conversationStore.conversations.hasMore || hasConversations)
+        "
         class="flex justify-center items-center p-5"
       >
         <Button
@@ -126,9 +141,9 @@
           @click="conversationStore.fetchNextConversations"
           :disabled="conversationStore.conversations.fetching"
           :aria-busy="conversationStore.conversations.fetching || undefined"
-          class="text-muted-foreground max-md:h-11 [&_svg]:size-3.5"
+          class="text-muted-foreground max-md:h-11"
         >
-          <Loader2
+          <IconProgressActivity
             v-if="conversationStore.conversations.fetching"
             class="animate-spin"
             aria-hidden="true"
@@ -151,13 +166,17 @@
 </template>
 
 <script setup>
-const FILTER_TRIGGER_CLASS = 'min-w-0 justify-start gap-1.5 px-2 text-xs'
-
-import { computed, watch } from 'vue'
-import { statusLabel } from '@main/utils/conversation-labels'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Inbox, MessageCircleWarning, ChevronDown, Loader2 } from 'lucide-vue-next'
+import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
+import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
+import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,
@@ -166,18 +185,37 @@ import {
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
+import SearchInput from '@shared-ui/components/SearchInput.vue'
+import { useIsMobile } from '@shared-ui/composables'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
+import { useEmitter } from '@/composables/useEmitter'
+import { useKeyboardShortcutsDialog } from '@/composables/useKeyboardShortcutsDialog'
+import { EMITTER_EVENTS } from '@/constants/emitterEvents'
 import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
 import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
+import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
+import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
+
+const HEADER_BUTTON_CLASS =
+  'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground max-lg:size-11'
+// The full search page needs at least this many characters.
+const MIN_FULL_SEARCH_LENGTH = 3
 
 const conversationStore = useConversationStore()
 const teamStore = useTeamStore()
-const { canBulkAct } = useBulkActionPermissions()
+const router = useRouter()
 const route = useRoute()
+// With an AI assistant's conversation open, no conversation row is the current one.
+const onAIThread = computed(() => route.name === 'inbox-ai-conversation')
+const emitter = useEmitter()
+const isMobile = useIsMobile()
+const shortcutsDialog = useKeyboardShortcutsDialog()
+const { canBulkAct } = useBulkActionPermissions()
 const { t } = useI18n()
 
 watch(
@@ -188,33 +226,48 @@ watch(
   { immediate: true }
 )
 
-const hasSelection = computed(() => conversationStore.selectedCount > 0)
+const title = computed(() => t('globals.terms.conversation', 2))
 
-const title = computed(() => {
-  const typeKey = route.meta?.typeKey?.(route)
-  if (typeKey) {
-    return t(typeKey)
-  }
-  const key = route.meta?.titleKey
-  if (!key) return ''
-  return t(key, route.meta?.titleCount || 1)
+const searchTerm = ref('')
+const trimmedSearchTerm = computed(() => searchTerm.value.trim())
+const isSearching = computed(() => trimmedSearchTerm.value.length > 0)
+const visibleConversations = computed(() => {
+  const list = conversationStore.conversationsList
+  if (!isSearching.value) return list
+  return list.filter((conversation) => conversationMatchesSearch(conversation, trimmedSearchTerm.value))
+})
+const canSearchEverywhere = computed(
+  () => trimmedSearchTerm.value.length >= MIN_FULL_SEARCH_LENGTH && !hasErrored.value
+)
+const searchRoute = computed(() => ({
+  name: 'search',
+  query: isSearching.value ? { q: trimmedSearchTerm.value } : {}
+}))
+
+// Bulk actions apply to every selected conversation, hidden ones included: start searching with none.
+watch(isSearching, (searching) => {
+  if (searching) conversationStore.clearSelection()
 })
 
-const handleStatusChange = (status) => {
-  conversationStore.setListStatus(status.name)
-}
+const openNewConversation = () => emitter.emit(EMITTER_EVENTS.OPEN_CREATE_CONVERSATION, {})
 
-const handleSortChange = (order) => {
-  conversationStore.setListSortField(order)
-}
+const hasSelection = computed(() => conversationStore.selectedCount > 0)
 
 const hasConversations = computed(() => conversationStore.conversationsList.length !== 0)
 const hasErrored = computed(() => !!conversationStore.conversations.errorMessage)
 const showEmpty = computed(
   () =>
+    !isSearching.value &&
     !hasConversations.value &&
     !hasErrored.value &&
     !conversationStore.conversations.loading &&
     conversationStore.conversations.initialized
+)
+const showNoMatches = computed(
+  () =>
+    isSearching.value &&
+    visibleConversations.value.length === 0 &&
+    !hasErrored.value &&
+    !conversationStore.conversations.loading
 )
 </script>

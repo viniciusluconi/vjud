@@ -66,6 +66,12 @@ func (m *Manager) Run(ctx context.Context, workers int) {
 			m.worker(ctx)
 		}()
 	}
+	// Human-paced assistants are scheduled by the pacing sweeper instead of answering on arrival.
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.pacingSweeper(ctx)
+	}()
 	miners := min(workers, 2)
 	for range miners {
 		m.wg.Add(1)
@@ -119,6 +125,10 @@ func (m *Manager) HandleConversationEvent(conversationID, assigneeUserID int) {
 		return
 	}
 	if !m.isAssistantUser(assigneeUserID) {
+		return
+	}
+	// Human-paced assistants answer on the sweeper's schedule (quiet period, delay, business hours, pause).
+	if m.isPacedUser(assigneeUserID) {
 		return
 	}
 	m.enqueue(conversationID)
@@ -222,6 +232,10 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	if nonActionableCategories[conv.StatusCategory.String] {
 		return
 	}
+	if assistant.HumanPaced {
+		m.handlePaced(ctx, conv, assistant)
+		return
+	}
 
 	msgs, _, err := m.convo.GetAIConversationMessages(conv.UUID, 1 /** page **/, m.maxHistoryMessages)
 	if err != nil {
@@ -294,7 +308,6 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	var hits []aimodels.SearchResult
 	tools := []ai.Tool{
 		&searchKnowledgeTool{m: m, citationsEnabled: assistant.CitationsEnabled, collect: func(rs []aimodels.SearchResult) { hits = append(hits, rs...) }},
-		&resolveTool{m: m, conv: conv, outcome: outcome},
 	}
 	if assistant.HandoffEnabled {
 		tools = append(tools, &handoffTool{m: m, conv: conv, assistant: assistant, outcome: outcome})
@@ -369,7 +382,7 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		answerSuggestions, confirmSuggestions = nil, nil
 	}
 	if answer != "" {
-		m.lo.Debug("ai agent replying", "conversation_uuid", conv.UUID, "reply_len", len(answer), "resolved", outcome.resolved)
+		m.lo.Debug("ai agent replying", "conversation_uuid", conv.UUID, "reply_len", len(answer))
 		if err := m.postReply(conv, assistant, answer, replyMeta(answerSuggestions, articleIDs)); err != nil {
 			m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffError")))
 			return
@@ -394,10 +407,6 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		m.handoff(conv, assistant, outcome.handoffReason)
 		return
 	}
-	if outcome.resolved && (answer != "" || turns > 0) {
-		m.resolve(conv, assistant)
-		return
-	}
 	if answer == "" {
 		m.lo.Debug("ai agent no answer, handing off", "conversation_uuid", conv.UUID)
 		m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffNoAnswer")))
@@ -414,15 +423,6 @@ func (m *Manager) failedRunReason(outcome *runOutcome, reason string) string {
 		names[i] = t.displayName
 	}
 	return strings.TrimSpace(reason + " " + m.i18n.Ts("ai.agent.handoffToolsCalled", "tools", html.EscapeString(strings.Join(names, ", "))))
-}
-
-// resolve runs after the reply is queued so the CSAT survey sent on resolve follows the answer.
-func (m *Manager) resolve(conv cmodels.Conversation, assistant models.Assistant) {
-	if err := m.convo.UpdateConversationStatus(conv.UUID, 0, cmodels.StatusResolved, "", m.actorUser(assistant)); err != nil {
-		m.lo.Error("error resolving conversation", "conversation_uuid", conv.UUID, "error", err)
-		return
-	}
-	m.recordEvent(assistant.ID, conv.ID, "resolve")
 }
 
 // keepTyping re-broadcasts typing until the returned stop func runs; the widget clears the indicator 5s after the last event.
@@ -565,6 +565,9 @@ func (m *Manager) PreviewReply(ctx context.Context, assistantID int, message str
 	message = strings.TrimSpace(message)
 	if message == "" {
 		return "", nil, nil
+	}
+	if a.HumanPaced {
+		return m.previewPaced(ctx, a, message)
 	}
 	history := []aimodels.ChatMessage{{Role: aimodels.RoleUser, Content: message}}
 	var hits []aimodels.SearchResult

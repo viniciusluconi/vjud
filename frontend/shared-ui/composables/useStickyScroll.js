@@ -45,6 +45,9 @@ export function useStickyScroll (scrollEl, contentEl, options = {}) {
     }
   }
 
+  // True while a scroll this composable made is being reported, so callers can tell it from the user's.
+  const isAutoScrolling = () => isProgrammaticScroll
+
   const onContentResize = () => {
     if (skipAutoScroll() || hasUserScrolled.value) return
     scrollToBottom()
@@ -54,6 +57,9 @@ export function useStickyScroll (scrollEl, contentEl, options = {}) {
     if (contentEl.value && typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(onContentResize)
       resizeObserver.observe(contentEl.value)
+      // The view shrinks too, when a banner or a taller composer appears below it or the
+      // on-screen keyboard opens: keep the latest message in sight then as well.
+      if (scrollEl.value) resizeObserver.observe(scrollEl.value)
     }
   })
 
@@ -61,5 +67,5 @@ export function useStickyScroll (scrollEl, contentEl, options = {}) {
     if (resizeObserver) resizeObserver.disconnect()
   })
 
-  return { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll }
+  return { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll, isAutoScrolling }
 }

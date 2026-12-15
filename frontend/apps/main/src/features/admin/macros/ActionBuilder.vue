@@ -15,7 +15,7 @@
         size="sm"
         class="inline-flex items-center gap-2"
       >
-        <Plus class="w-4 h-4" />
+        <IconAdd />
         {{ config.addButtonText }}
       </Button>
     </div>
@@ -107,7 +107,7 @@
           @click="add"
           class="inline-flex items-center gap-2 border-dashed hover:border-solid"
         >
-          <Plus class="w-4 h-4" />
+          <IconAdd />
           {{ config.addButtonText }}
         </Button>
       </div>
@@ -117,7 +117,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import {
   Select,
   SelectContent,

@@ -1,6 +1,6 @@
 <script setup>
 import { cn } from '../../../lib/utils';
-import { DotsHorizontalIcon } from '@radix-icons/vue';
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
 import { PaginationEllipsis } from 'reka-ui';
 import { computed } from 'vue';
 
@@ -20,10 +20,10 @@ const delegatedProps = computed(() => {
 <template>
   <PaginationEllipsis
     v-bind="delegatedProps"
-    :class="cn('w-9 h-9 flex items-center justify-center', props.class)"
+    :class="cn('w-10 h-10 flex items-center justify-center', props.class)"
   >
     <slot>
-      <DotsHorizontalIcon />
+      <IconMoreHoriz />
     </slot>
   </PaginationEllipsis>
 </template>

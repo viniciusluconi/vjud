@@ -1,7 +1,8 @@
 <script setup>
 import * as z from 'zod'
 import { computed, provide } from 'vue'
-import { PlusIcon, TrashIcon } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { FieldArray, FieldContextKey, useField } from 'vee-validate'
 import { beautifyObjectName, getBaseType } from './utils'
 import AutoFormField from './AutoFormField.vue'
@@ -74,8 +75,8 @@ provide(FieldContextKey, fieldContext)
                   />
 
                   <div class="!my-4 flex justify-end">
-                    <Button type="button" size="icon" variant="secondary" @click="remove(index)">
-                      <TrashIcon :size="16" />
+                    <Button type="button" size="icon-sm" variant="secondary" @click="remove(index)">
+                      <IconDelete />
                     </Button>
                   </div>
                   <Separator v-if="!field.isLast" />
@@ -88,7 +89,7 @@ provide(FieldContextKey, fieldContext)
                 class="mt-4 flex items-center"
                 @click="push(null)"
               >
-                <PlusIcon class="mr-2" :size="16" />
+                <IconAdd class="mr-2" />
                 {{ $t('globals.messages.add') }}
               </Button>
             </AccordionContent>

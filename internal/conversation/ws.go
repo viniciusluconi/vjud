@@ -17,6 +17,7 @@ type broadcastConv struct {
 	*cmodels.ConversationListItem
 	UnreadMessageCount   *struct{} `json:"unread_message_count,omitempty"`
 	MentionedMessageUUID *struct{} `json:"mentioned_message_uuid,omitempty"`
+	Pinned               *struct{} `json:"pinned,omitempty"`
 }
 
 func (m *Manager) BroadcastNewConversation(conv *cmodels.ConversationListItem) {
@@ -194,6 +195,24 @@ func (m *Manager) retainAuthorizedSubscribers(conv *cmodels.ConversationListItem
 		return
 	}
 	m.wsHub.RetainSubscribers(conv.UUID, m.AuthorizedConnectedAgentIDs(conv.AssignedUserID, conv.AssignedTeamID))
+}
+
+// BroadcastToPermittedAgents sends a message to the connected, enabled agents holding the permission.
+func (m *Manager) BroadcastToPermittedAgents(permission, msgType string, data any) {
+	connected := m.wsHub.ConnectedUserIDs()
+	userIDs := make([]int, 0, len(connected))
+	for _, id := range connected {
+		agent, err := m.userStore.GetAgentCachedOrLoad(id)
+		if err != nil || !agent.Enabled || !slices.Contains(agent.Permissions, permission) {
+			continue
+		}
+		userIDs = append(userIDs, id)
+	}
+	// An empty list would reach every user.
+	if len(userIDs) == 0 {
+		return
+	}
+	m.broadcastToUsers(userIDs, wsmodels.Message{Type: msgType, Data: data})
 }
 
 // broadcastToUsers broadcasts a message to a list of users, if the list is empty it broadcasts to all users.

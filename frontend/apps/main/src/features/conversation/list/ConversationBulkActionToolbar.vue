@@ -28,12 +28,12 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.assignAgent')"
           :aria-label="t('actions.assignAgent')"
         >
-          <UserPlus class="w-4 h-4" />
+          <IconPersonAdd />
         </Button>
       </template>
     </SelectAgentCombobox>
@@ -48,12 +48,12 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.assignTeam')"
           :aria-label="t('actions.assignTeam')"
         >
-          <Users class="w-4 h-4" />
+          <IconGroup />
         </Button>
       </template>
     </SelectTeamCombobox>
@@ -67,65 +67,39 @@
       <template #trigger>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           :disabled="bulkLoading"
           :title="t('actions.addTags')"
           :aria-label="t('actions.addTags')"
         >
-          <Tag class="w-4 h-4" />
+          <IconSell />
         </Button>
       </template>
     </SelectTagCombobox>
 
-    <!-- Set Status -->
-    <DropdownMenu v-if="canUpdateStatus">
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          :disabled="bulkLoading"
-          :title="t('actions.setStatus')"
-          :aria-label="t('actions.setStatus')"
-        >
-          <CircleDot class="w-4 h-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem
-          v-for="status in conversationStore.statusOptionsNoSnooze"
-          :key="status.value"
-          @click="bulkUpdateStatus(status.name)"
-        >
-          {{ status.label }}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-
-    <Loader2 v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
+    <IconProgressActivity v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
 
     <Button
       variant="ghost"
-      size="icon"
+      size="icon-sm"
       class="ml-auto"
       :aria-label="t('conversation.bulkActions.clearSelection')"
       @click="conversationStore.clearSelection()"
     >
-      <X class="w-4 h-4" />
+      <IconClose />
     </Button>
   </div>
 </template>
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { UserPlus, Users, Tag, CircleDot, Loader2, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@shared-ui/components/ui/dropdown-menu'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
 import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
@@ -135,9 +109,9 @@ import { useBulkActions } from '@/composables/useBulkActions'
 
 const conversationStore = useConversationStore()
 const { t } = useI18n()
-const { bulkLoading, bulkAssign, bulkAddTag, bulkUpdateStatus } = useBulkActions()
+const { bulkLoading, bulkAssign, bulkAddTag } = useBulkActions()
 
-const { canAssignAgent, canAssignTeam, canUpdateStatus, canUpdateTags } = useBulkActionPermissions()
+const { canAssignAgent, canAssignTeam, canUpdateTags } = useBulkActionPermissions()
 
 const toggleSelectAll = () => {
   if (conversationStore.allSelected) {

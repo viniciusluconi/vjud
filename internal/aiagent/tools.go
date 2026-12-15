@@ -72,9 +72,22 @@ type calledTool struct {
 type runOutcome struct {
 	handedOff     bool
 	handoffReason string
-	resolved      bool
+	// silent and notified are the human-paced outcomes: nothing to send, and a note left for the team.
+	silent        bool
+	silenceReason string
+	notified      bool
+	// previewNotes collects the notes a dry-run (preview) would have written.
+	previewNotes []string
+	// trace lists the paced tool calls in order, for previews.
+	trace []string
 	// calledTools holds each custom tool whose HTTP request was sent, once per tool name.
 	calledTools []calledTool
+	// schedules are the returns the assistant scheduled in this run (agendar_retorno), saved once
+	// the run's reply is sent or its silence decided.
+	schedules []plannedReturn
+	// promisedReturn holds the deadlines promised in team notes, scheduled automatically when the
+	// assistant did not schedule the return itself.
+	promisedReturn []promisedReturn
 }
 
 func (o *runOutcome) toolCalled(name, displayName string) {
@@ -165,28 +178,6 @@ func (t *handoffTool) Execute(ctx context.Context, args string) (string, error) 
 	t.outcome.handedOff = true
 	t.outcome.handoffReason = in.Reason
 	return "The conversation has been handed off to a human. Do not take further action.", nil
-}
-
-type resolveTool struct {
-	m       *Manager
-	conv    cmodels.Conversation
-	outcome *runOutcome
-}
-
-func (t *resolveTool) Name() string { return "resolve" }
-
-func (t *resolveTool) Description() string {
-	return "Mark the conversation as resolved once the customer's issue is fully handled."
-}
-
-func (t *resolveTool) Parameters() types.JSONText { return emptyParams }
-
-// Execute only records the intent; the status change (which sends the CSAT survey) is applied
-// after the assistant's reply is posted, so the survey never reaches the customer first.
-func (t *resolveTool) Execute(ctx context.Context, args string) (string, error) {
-	t.m.lo.Debug("ai agent resolve tool called", "conversation_uuid", t.conv.UUID)
-	t.outcome.resolved = true
-	return "Conversation marked as resolved.", nil
 }
 
 type previousConversationsTool struct {

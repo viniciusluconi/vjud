@@ -3,15 +3,6 @@
     <div class="flex flex-wrap items-center gap-2">
       <div :class="FILTER_CLASS">
         <SelectComboBox
-          :model-value="filters.status"
-          :items="statusItems"
-          :placeholder="t('globals.terms.status')"
-          align="start"
-          @select="toggle('status', $event)"
-        />
-      </div>
-      <div :class="FILTER_CLASS">
-        <SelectComboBox
           :model-value="filters.inbox"
           :items="inboxStore.options"
           :placeholder="t('globals.terms.inbox')"
@@ -31,12 +22,12 @@
       </div>
       <CollapsibleTrigger as-child>
         <Button type="button" variant="outline" class="shrink-0 gap-2 font-normal">
-          <SlidersHorizontal class="size-4" aria-hidden="true" />
+          <IconTune aria-hidden="true" />
           {{ t('globals.messages.moreFilters') }}
           <Badge v-if="advancedFilterCount" variant="secondary" class="tabular-nums">
             {{ advancedFilterCount }}
           </Badge>
-          <ChevronDown :class="['size-4', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
+          <IconExpandMore :class="['size-4', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
         </Button>
       </CollapsibleTrigger>
       <Button
@@ -46,7 +37,7 @@
         class="shrink-0 gap-2 font-normal text-muted-foreground"
         @click="emit('update:filters', emptyFilters())"
       >
-        <X class="size-4" aria-hidden="true" />
+        <IconClose aria-hidden="true" />
         {{ t('globals.messages.clearFilters') }}
       </Button>
     </div>
@@ -97,7 +88,7 @@
         @click="removeTag(tag.value)"
       >
         <span class="truncate">{{ tag.label }}</span>
-        <X aria-hidden="true" />
+        <IconClose aria-hidden="true" />
       </Button>
     </div>
   </Collapsible>
@@ -106,7 +97,9 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconTune from '~icons/material-symbols/tune-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import {
@@ -150,7 +143,6 @@ watch(advancedFilterCount, (count, previousCount) => {
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
-const statusItems = computed(() => asStringValues(conversationStore.statusOptions))
 const priorityItems = computed(() => asStringValues(conversationStore.priorityOptions))
 const inboxStore = useInboxStore()
 const tagStore = useTagStore()
@@ -180,7 +172,6 @@ const removeTag = (value) => {
 }
 
 onMounted(() => {
-  conversationStore.fetchStatuses()
   conversationStore.fetchPriorities()
   inboxStore.fetchInboxes()
 })

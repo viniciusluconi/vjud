@@ -229,9 +229,45 @@
     --border: 213 25% 90%;
     --input: 213 20% 84%;
     --ring: 213.9 92% 55.9%;
-    --radius: 0.5rem;
+    // WhatsApp Web's softer corners: 12px containers and fields, 10px controls.
+    --radius: 0.75rem;
     --private: 35 90% 94%;
     --canvas: 213 20% 85%;
+
+    // The conversation in WhatsApp's roles (wallpaper, received and sent bubbles), mixed from the palette.
+    --chat-wallpaper: color-mix(in srgb, hsl(var(--canvas)) 40%, hsl(var(--card)));
+    --chat-bubble-in: hsl(var(--card));
+    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
+    // WhatsApp Web's roles in the app's palette: a row under the pointer, the open conversation, scrollbars.
+    --chat-hover: hsl(var(--muted));
+    --chat-selected: hsl(var(--accent));
+    // A quoted message inside a bubble or above the composer: the surface a shade darker.
+    --chat-quote: hsl(var(--foreground) / 0.05);
+    --scrollbar-thumb: #cccccc;
+    // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
+    --avatar-brown-surface: #F4DED1;
+    --avatar-brown-content: #855538;
+    --avatar-cobalt-surface: #D2E8FE;
+    --avatar-cobalt-content: #0063CB;
+    --avatar-gray-surface: #EEEEEE;
+    --avatar-gray-content: #757778;
+    --avatar-green-surface: #D9FDD3;
+    --avatar-green-content: #1B8755;
+    --avatar-orange-surface: #FEE2D8;
+    --avatar-orange-content: #C4532D;
+    --avatar-pink-surface: #FFDAE7;
+    --avatar-pink-content: #D42A66;
+    --avatar-purple-surface: #E8E0FF;
+    --avatar-purple-content: #5E47DE;
+    --avatar-red-surface: #FBD8DC;
+    --avatar-red-content: #B80531;
+    --avatar-sky-blue-surface: #CAECFA;
+    --avatar-sky-blue-content: #027EB5;
+    --avatar-teal-surface: #CBF2EE;
+    --avatar-teal-content: #028377;
+    --avatar-yellow-surface: #FFF0D4;
+    --avatar-yellow-content: #9D6C2C;
+    --avatar-outline: rgb(0 0 0 / 0.1);
   }
 
   .dark {
@@ -274,18 +310,72 @@
     --ring: 208.4 100% 73.9%;
     --private: 30 35% 18%;
     --canvas: 208 70% 8%;
+
+    --chat-wallpaper: hsl(var(--background));
+    --chat-bubble-in: hsl(var(--accent));
+    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
+    --chat-hover: hsl(var(--muted));
+    --chat-selected: hsl(var(--accent));
+    --chat-quote: rgb(0 0 0 / 0.18);
+    --scrollbar-thumb: hsl(var(--foreground) / 0.22);
+    // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
+    --avatar-brown-surface: #35271E;
+    --avatar-brown-content: #DBA685;
+    --avatar-cobalt-surface: #092642;
+    --avatar-cobalt-content: #53A6FD;
+    --avatar-gray-surface: #242626;
+    --avatar-gray-content: #BDBDBD;
+    --avatar-green-surface: #103529;
+    --avatar-green-content: #25D366;
+    --avatar-orange-surface: #35221E;
+    --avatar-orange-content: #FC9775;
+    --avatar-pink-surface: #36192A;
+    --avatar-pink-content: #FF72A1;
+    --avatar-purple-surface: #242447;
+    --avatar-purple-content: #A791FF;
+    --avatar-red-surface: #321622;
+    --avatar-red-content: #FB5061;
+    --avatar-sky-blue-surface: #092C3D;
+    --avatar-sky-blue-content: #53BDEB;
+    --avatar-teal-surface: #092D2F;
+    --avatar-teal-content: #42C7B8;
+    --avatar-yellow-surface: #362C1F;
+    --avatar-yellow-content: #FFD279;
+    --avatar-outline: rgb(255 255 255 / 0.1);
   }
 }
 
 .message-bubble {
-  @apply flex flex-col px-4 pt-2 pb-3 w-fit md:min-w-[30%] max-w-full border overflow-x-auto rounded-xl shadow-sm;
+  // WhatsApp's bubble corner, kept apart from the --radius scale.
+  @apply flex flex-col px-2.5 py-1.5 w-fit max-w-full overflow-x-auto rounded-[7.5px];
+  box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
 
   @media (max-width: 767px) {
     overflow-wrap: break-word;
   }
 
+  // WhatsApp Web's text size on desktop; phones keep the larger base size.
+  @media (min-width: 1024px) {
+    font-size: 0.90625rem;
+    line-height: 1.4;
+  }
+
+  // The first bubble of a run has a square corner where its tail joins.
+  &.message-bubble-tail-in {
+    border-top-left-radius: 0;
+  }
+
+  &.message-bubble-tail-out {
+    border-top-right-radius: 0;
+  }
+
   .native-html * {
     max-width: 100%;
+  }
+
+  // The last block's bottom margin would sit inside the bubble and push the text off-centre.
+  .native-html :is(p, ul, ol, blockquote, div):last-child {
+    margin-bottom: 0;
   }
 
   // Force pre blocks to wrap
@@ -297,6 +387,98 @@
   table {
     max-width: 100% !important;
     table-layout: fixed !important;
+  }
+}
+
+// Pictures and documents fill their bubble with a thin margin, as in WhatsApp, and set its width:
+// min-content is the picture's own width, so a caption wraps to it.
+.message-bubble.message-bubble-media {
+  padding: 3px;
+  width: min-content;
+}
+
+// A sticker sits on the wallpaper without a bubble.
+.message-bubble.message-bubble-sticker {
+  padding: 0;
+  width: min-content;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+// Time, ticks and video length drawn over a picture.
+.chat-media-meta {
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.4);
+}
+
+// The read ticks' primary colour, lightened to stand out on a dark picture.
+.chat-tick-read-on-media {
+  color: color-mix(in srgb, hsl(var(--primary)) 45%, white);
+}
+
+// WhatsApp's text formatting inside a message, and under a link in the contact panel's list.
+.message-bubble,
+.shared-link-text {
+  .wa-quote {
+    display: block;
+    margin: 0.125rem 0;
+    padding-left: 0.5rem;
+    border-left: 3px solid hsl(var(--muted-foreground) / 0.45);
+    color: hsl(var(--foreground) / 0.8);
+  }
+
+  .wa-mono,
+  .wa-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+  }
+
+  .wa-code {
+    padding: 0.0625rem 0.25rem;
+    border-radius: 0.25rem;
+    background-color: hsl(var(--foreground) / 0.08);
+  }
+}
+
+// A faint dot grid rather than a picture: some texture behind the bubbles without competing with them.
+.chat-wallpaper {
+  background-color: var(--chat-wallpaper);
+  background-image: radial-gradient(hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.chat-bubble-in {
+  background-color: var(--chat-bubble-in);
+}
+
+.chat-bubble-out {
+  background-color: var(--chat-bubble-out);
+}
+
+.chat-quote {
+  background-color: var(--chat-quote);
+}
+
+// Date and system notices, centred over the wallpaper.
+.chat-chip {
+  background-color: var(--chat-bubble-in);
+  box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
+}
+
+// The tail of the first bubble of a run, just outside its top corner. Takes the bubble's colour class.
+.chat-tail {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+
+  &.chat-tail-in {
+    left: -7px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  &.chat-tail-out {
+    right: -7px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
   }
 }
 
@@ -352,57 +534,33 @@
 }
 
 .box {
-  @apply border shadow-sm rounded-lg;
+  @apply border rounded-lg;
 }
 
 .loading-fade {
   @apply opacity-50 transition-opacity duration-300;
 }
 
-// Scrollbar start
+// Scrollbar start: thin grey bars as in WhatsApp Web.
 * {
-  scrollbar-width: auto;
-  scrollbar-color: hsl(var(--border)) transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-.dark * {
-  scrollbar-color: hsl(var(--border)) transparent;
-}
-
-@supports selector(::-webkit-scrollbar) {
-  * {
-    scrollbar-width: initial;
-    scrollbar-color: initial;
-  }
-
-  .dark * {
-    scrollbar-color: initial;
-  }
-
+// Safari has no scrollbar-color: draw the same thin thumb with its own pseudo-elements.
+@supports not (scrollbar-color: auto) {
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
 
   *::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: transparent;
   }
 
   *::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
+    background: var(--scrollbar-thumb);
     border-radius: 3px;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.5);
-  }
-
-  .dark *::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
-  }
-
-  .dark *::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.5);
   }
 }
 // Scrollbar end

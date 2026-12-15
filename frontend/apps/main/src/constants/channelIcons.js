@@ -1,7 +1,7 @@
-import { MessageSquare } from 'lucide-vue-next'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 
 export const CHANNEL_ICONS = {
-  livechat: MessageSquare,
+  livechat: IconChatBubble,
   whatsapp: WhatsAppIcon
 }

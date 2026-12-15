@@ -235,6 +235,47 @@ func TestExtractMessages_ReplyContext(t *testing.T) {
 	}
 }
 
+func TestExtractMessages_Reaction(t *testing.T) {
+	p := wrapValue(t, `{"messages":[{"from":"1","id":"id4","timestamp":"1716000000","type":"reaction",
+		"reaction":{"message_id":"wamid.TARGET","emoji":"👍"}}]}`)
+	m := p.ExtractMessages()[0]
+	if m.Type != "reaction" || m.ReactionToID != "wamid.TARGET" || m.ReactionEmoji != "👍" {
+		t.Fatalf("reaction not extracted: %+v", m)
+	}
+}
+
+func TestExtractMessages_ReactionRemoved(t *testing.T) {
+	p := wrapValue(t, `{"messages":[{"from":"1","id":"id5","timestamp":"1716000000","type":"reaction",
+		"reaction":{"message_id":"wamid.TARGET"}}]}`)
+	m := p.ExtractMessages()[0]
+	if m.ReactionToID != "wamid.TARGET" || m.ReactionEmoji != "" {
+		t.Fatalf("reaction removal not extracted: %+v", m)
+	}
+}
+
+func TestExtractMessages_Forwarded(t *testing.T) {
+	cases := []struct {
+		name       string
+		context    string
+		forwarded  bool
+		frequently bool
+	}{
+		{"forwarded", `{"forwarded":true}`, true, false},
+		{"frequently forwarded", `{"frequently_forwarded":true}`, true, true},
+		{"reply", `{"from":"1","id":"wamid.QUOTED"}`, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := wrapValue(t, `{"messages":[{"from":"1","id":"id6","timestamp":"1716000000","type":"text",
+				"text":{"body":"hi"},"context":`+c.context+`}]}`)
+			m := p.ExtractMessages()[0]
+			if m.Forwarded != c.forwarded || m.FrequentlyForwarded != c.frequently {
+				t.Fatalf("forwarded = %v/%v, want %v/%v", m.Forwarded, m.FrequentlyForwarded, c.forwarded, c.frequently)
+			}
+		})
+	}
+}
+
 func TestExtractMessages_UnsupportedTypePreserved(t *testing.T) {
 	p := wrapValue(t, `{"messages":[{"from":"1","id":"id3","timestamp":"1716000000","type":"unsupported",
 		"errors":[{"code":131051,"title":"Unsupported message type"}]}]}`)

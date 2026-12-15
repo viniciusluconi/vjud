@@ -39,7 +39,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     v-bind="forwarded"
     :class="
       cn(
-        'flex flex-wrap gap-2 items-center rounded-md border border-input bg-transparent px-3 py-1.5 text-sm',
+        'flex min-h-10 flex-wrap gap-2 items-center rounded-lg border border-input bg-transparent px-3.5 py-1.5 text-sm',
         props.class
       )
     "

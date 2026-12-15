@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import { ChevronRightIcon } from '@radix-icons/vue';
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { ContextMenuSubTrigger, useForwardProps } from "reka-ui";
 import { cn } from "@shared-ui/lib/utils";
 
@@ -23,13 +23,13 @@ const forwardedProps = useForwardProps(delegatedProps);
     v-bind="forwardedProps"
     :class="
       cn(
-        'flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground',
-        inset && 'pl-8',
+        'flex cursor-default select-none items-center min-h-9 gap-3 rounded-xl px-2.5 py-1.5 text-sm [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:mr-0 outline-none focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[state=open]:bg-[var(--chat-hover)] data-[state=open]:text-accent-foreground',
+        inset && 'pl-9',
         props.class,
       )
     "
   >
     <slot />
-    <ChevronRightIcon class="ml-auto h-4 w-4" />
+    <IconChevronRight class="ml-auto h-4 w-4" />
   </ContextMenuSubTrigger>
 </template>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectScrollDownButton, useForwardProps } from 'radix-vue'
-import { ChevronDownIcon } from '@radix-icons/vue'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -25,7 +25,7 @@ const forwardedProps = useForwardProps(delegatedProps)
     :class="cn('flex cursor-default items-center justify-center py-1', props.class)"
   >
     <slot>
-      <ChevronDownIcon />
+      <IconExpandMore />
     </slot>
   </SelectScrollDownButton>
 </template>

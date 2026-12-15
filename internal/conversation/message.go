@@ -233,7 +233,7 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 	err = inb.Send(outbound)
 	if err != nil && err != livechat.ErrClientNotConnected {
 		if inb.Channel() == inbox.ChannelWhatsApp {
-			m.RecordWhatsAppSendFailure(message.UUID, err.Error())
+			m.RecordWhatsAppSendFailure(message.UUID, m.reportWhatsAppSendError(message.InboxID, err))
 		}
 		handleError(err, "error sending message")
 		return
@@ -423,6 +423,7 @@ func (m *Manager) GetMessage(uuid string) (models.Message, error) {
 		}
 		return message, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
+	message.WhatsAppLinked = whatsAppLinked(message.SourceID)
 
 	// Generate signed URLs for attachments.
 	m.SignAttachmentURLs(message.Attachments)
@@ -509,7 +510,8 @@ func (m *Manager) UpdateConversationLastInboundAt(conversationID int, at time.Ti
 	return nil
 }
 
-// GetLatestOpenConversationForContact returns the most recent non-resolved conversation for a (contact, inbox) pair, or sql.ErrNoRows.
+// GetLatestOpenConversationForContact returns the conversation of a (contact, inbox) pair, or sql.ErrNoRows.
+// Each contact has one conversation per inbox and it never closes, so its status is not checked.
 func (m *Manager) GetLatestOpenConversationForContact(contactID, inboxID int) (int, string, error) {
 	var row struct {
 		ID   int    `db:"id"`
@@ -520,22 +522,6 @@ func (m *Manager) GetLatestOpenConversationForContact(contactID, inboxID int) (i
 			return 0, "", err
 		}
 		m.lo.Error("error fetching open conversation for contact", "contact_id", contactID, "inbox_id", inboxID, "error", err)
-		return 0, "", envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
-	}
-	return row.ID, row.UUID, nil
-}
-
-// GetReopenableConversationForContact returns the most recent resolved conversation for a (contact, inbox) pair last resolved within windowHours, or sql.ErrNoRows.
-func (m *Manager) GetReopenableConversationForContact(contactID, inboxID, windowHours int) (int, string, error) {
-	var row struct {
-		ID   int    `db:"id"`
-		UUID string `db:"uuid"`
-	}
-	if err := m.q.GetReopenableConversationByContact.Get(&row, contactID, inboxID, windowHours); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return 0, "", err
-		}
-		m.lo.Error("error fetching reopenable conversation for contact", "contact_id", contactID, "inbox_id", inboxID, "error", err)
 		return 0, "", envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return row.ID, row.UUID, nil
@@ -573,7 +559,13 @@ func (m *Manager) RenderStaffTemplate(conversationUUID string, senderID int, con
 
 // SendPrivateNote inserts a private message in a conversation.
 func (m *Manager) SendPrivateNote(media []mmodels.Media, senderID int, conversationUUID, content string, mentions []models.MentionInput) (models.Message, error) {
+	return m.SendPrivateNoteWithMeta(media, senderID, conversationUUID, content, mentions, nil)
+}
+
+// SendPrivateNoteWithMeta inserts a private message carrying meta, e.g. the message it quotes.
+func (m *Manager) SendPrivateNoteWithMeta(media []mmodels.Media, senderID int, conversationUUID, content string, mentions []models.MentionInput, meta json.RawMessage) (models.Message, error) {
 	message := models.Message{
+		Meta:             meta,
 		ConversationUUID: conversationUUID,
 		SenderID:         senderID,
 		UploadUserID:     senderID,
@@ -1229,11 +1221,8 @@ func (m *Manager) ProcessIncomingWhatsAppMessage(msg models.Message, isNewConver
 		m.lo.Error("error processing incoming message hooks", "conversation_uuid", msg.ConversationUUID, "error", err)
 	}
 
-	if windowErr != nil {
-		return models.Message{}, windowErr
-	}
-
-	return msg, nil
+	// The message is stored even when the window update failed, so the caller still gets it.
+	return msg, windowErr
 }
 
 // MessageExists checks if a message with the given messageID exists.
@@ -1446,6 +1435,15 @@ func (m *Manager) findOrCreateConversation(in models.IncomingMessage) (int, stri
 	conversationID, err = m.messageExistsBySourceID(sourceIDs)
 	if err != nil && err != errConversationNotFound {
 		return 0, "", false, err
+	}
+
+	// Not part of a thread: it joins the contact's conversation in this inbox, if there is one.
+	if conversationID == 0 {
+		id, _, lookupErr := m.GetLatestOpenConversationForContact(in.Contact.ID, in.InboxID)
+		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+			return 0, "", false, lookupErr
+		}
+		conversationID = id
 	}
 
 	// Conversation not found, create one.
@@ -1895,6 +1893,9 @@ func (m *Manager) getConversationMessages(conversationUUID string, page, pageSiz
 	if err := tx.Select(&messages, query, qArgs...); err != nil {
 		m.lo.Error("error fetching conversations", "error", err)
 		return messages, pageSize, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	for i := range messages {
+		messages[i].WhatsAppLinked = whatsAppLinked(messages[i].SourceID)
 	}
 
 	return messages, pageSize, nil

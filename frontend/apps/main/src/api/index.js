@@ -338,14 +338,46 @@ const updateConversationPriority = (uuid, data) =>
   })
 const updateAssigneeLastSeen = (uuid, messageUUID) => http.put(`/api/v1/conversations/${uuid}/last-seen`, { message_uuid: messageUUID })
 const markConversationAsUnread = (uuid) => http.put(`/api/v1/conversations/${uuid}/mark-unread`)
+const pinConversation = (uuid, data) => http.put(`/api/v1/conversations/${uuid}/pin`, data)
+const deleteConversation = (uuid) => http.delete(`/api/v1/conversations/${uuid}`)
 const getConversationMessage = (cuuid, uuid) =>
   http.get(`/api/v1/conversations/${cuuid}/messages/${uuid}`)
 const retryMessage = (cuuid, uuid) =>
   http.put(`/api/v1/conversations/${cuuid}/messages/${uuid}/retry`)
 const deleteMessage = (cuuid, uuid) =>
   http.delete(`/api/v1/conversations/${cuuid}/messages/${uuid}`)
+// An empty emoji takes the reaction back.
+const reactToMessage = (cuuid, uuid, emoji) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/reaction`, { emoji })
+// Turns a voice message's recording into text, stored on the message.
+const transcribeMessage = (cuuid, uuid) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/transcribe`)
+const getTranscriptionStatus = () => http.get('/api/v1/ai/transcription/status')
+// Accepts or rejects the suggestion in an AI assistant's note; accepting has the AI continue the conversation.
+const decideAISuggestion = (cuuid, uuid, accept) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/ai-suggestion`, { accept })
+// The conversation between each AI assistant and the team: requests, send confirmations,
+// scheduled returns and what the assistant learnt.
+const getAIThreads = () => http.get('/api/v1/ai/threads')
+const getAIThreadMessages = (assistantID, params) =>
+  http.get(`/api/v1/ai/threads/${assistantID}/messages`, { params })
+const getAIThreadOpen = (assistantID) => http.get(`/api/v1/ai/threads/${assistantID}/open`)
+const sendAIThreadMessage = (assistantID, data) =>
+  http.post(`/api/v1/ai/threads/${assistantID}/messages`, data, { timeout: AI_TIMEOUT })
+const actOnAIThreadMessage = (assistantID, uuid, action) =>
+  http.post(`/api/v1/ai/threads/${assistantID}/messages/${uuid}/action`, { action })
+const markAIThreadRead = (assistantID, lastReadID) =>
+  http.put(`/api/v1/ai/threads/${assistantID}/read`, { last_read_id: lastReadID })
+const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
+    conversation_uuids: conversationUUIDs
+  })
+const getForwardTargets = (params) => http.get('/api/v1/conversations/forward-targets', { params })
 const getConversationMessages = (uuid, params) =>
   http.get(`/api/v1/conversations/${uuid}/messages`, { params, abortOnRoute: true })
+// The files and links shared in a conversation, for the contact panel's "Media, links and docs".
+const getConversationSharedMedia = (uuid) =>
+  http.get(`/api/v1/conversations/${uuid}/shared-media`, { abortOnRoute: true })
 const sendMessage = (uuid, data) =>
   http.post(`/api/v1/conversations/${uuid}/messages`, data, {
     headers: {
@@ -450,6 +482,15 @@ const updateWhatsAppEmbeddedSignupSettings = (data) =>
   http.put('/api/v1/settings/whatsapp-embedded-signup', data)
 const syncWhatsAppTemplates = (inboxId) =>
   http.post(`/api/v1/whatsapp/templates/sync?inbox_id=${inboxId}`, {})
+const getWhatsAppLinkedDevice = (inboxId) => http.get(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`)
+// Connecting to WhatsApp and waiting for the first QR code takes a few seconds.
+const linkWhatsAppDevice = (inboxId) =>
+  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, {}, { timeout: 30000 })
+const unlinkWhatsAppDevice = (inboxId) =>
+  http.delete(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, { timeout: 40000 })
+const getWhatsAppLinkedReady = (inboxId) => http.get(`/api/v1/whatsapp/linked-device/${inboxId}/ready`)
+const resumeWhatsAppLinkedDevice = (inboxId) =>
+  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device/resume`, {})
 const getWhatsAppOpenConversation = (contactId, inboxId) =>
   http.get(`/api/v1/whatsapp/contacts/${contactId}/open-conversation`, {
     params: { inbox_id: inboxId }
@@ -728,6 +769,7 @@ export default {
   getOverviewTagDistribution,
   getConversationMessage,
   getConversationMessages,
+  getConversationSharedMedia,
   getConversationTranscript,
   getTranscriptTemplate,
   getCurrentUser,
@@ -760,6 +802,14 @@ export default {
   createConversation,
   sendMessage,
   retryMessage,
+  reactToMessage,
+  pinConversation,
+  deleteConversation,
+  forwardMessage,
+  transcribeMessage,
+  decideAISuggestion,
+  getTranscriptionStatus,
+  getForwardTargets,
   deleteMessage,
   createUser,
   createInbox,
@@ -774,6 +824,11 @@ export default {
   deleteWhatsAppTemplate,
   syncWhatsAppTemplates,
   getWhatsAppEmbeddedSignupConfig,
+  getWhatsAppLinkedDevice,
+  linkWhatsAppDevice,
+  unlinkWhatsAppDevice,
+  getWhatsAppLinkedReady,
+  resumeWhatsAppLinkedDevice,
   connectWhatsAppEmbeddedSignup,
   getWhatsAppEmbeddedSignupSettings,
   updateWhatsAppEmbeddedSignupSettings,
@@ -934,5 +989,11 @@ export default {
   updateNotificationPreferences,
   createPushSubscription,
   deletePushSubscription,
-  getContactPageVisits
+  getContactPageVisits,
+  getAIThreads,
+  getAIThreadMessages,
+  getAIThreadOpen,
+  sendAIThreadMessage,
+  actOnAIThreadMessage,
+  markAIThreadRead
 }

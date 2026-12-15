@@ -17,7 +17,7 @@
               <span class="min-w-0 truncate">{{ selectedLabel }}</span>
             </slot>
           </span>
-          <CaretSortIcon class="h-4 w-4 shrink-0 opacity-50" />
+          <IconUnfoldMore class="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </slot>
     </PopoverTrigger>
@@ -33,7 +33,7 @@
       >
         <template #default="{ item }">
           <slot name="item" :item="item">{{ item.label }}</slot>
-          <CheckIcon
+          <IconCheck
             v-if="String(value) === item.value"
             class="ml-auto h-4 w-4 shrink-0"
             aria-hidden="true"
@@ -53,7 +53,7 @@
               @select="handleSelect"
             >
               <slot name="item" :item="item">{{ item.label }}</slot>
-              <CheckIcon
+              <IconCheck
                 :class="
                   cn('ml-auto h-4 w-4', String(value) === item.value ? 'opacity-100' : 'opacity-0')
                 "
@@ -68,7 +68,8 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { CaretSortIcon, CheckIcon } from '@radix-icons/vue'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { cn } from '@shared-ui/lib/utils'
 import { useRemoteSearch } from '@shared-ui/composables/useRemoteSearch'
 import { Button } from '@shared-ui/components/ui/button'

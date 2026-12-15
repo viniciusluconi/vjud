@@ -1,30 +1,72 @@
 <script setup>
+import { computed, useSlots } from 'vue'
 import { AvatarFallback } from 'radix-vue'
+import IconGroupFilled from '~icons/material-symbols/group-rounded'
+import IconPersonFilled from '~icons/material-symbols/person-rounded'
+import { avatarColor } from '../../../utils/avatar'
 
 const props = defineProps({
   delayMs: { type: Number, required: false },
   asChild: { type: Boolean, required: false },
-  as: { type: null, required: false }
+  as: { type: null, required: false },
+  // The name the colour comes from. Without it, the slot's text stands in.
+  name: { type: String, required: false, default: undefined },
+  // A team or group shows WhatsApp's group icon instead of the person.
+  group: { type: Boolean, required: false, default: false }
 })
+
+const slots = useSlots()
+
+const slotText = () => {
+  const collect = (nodes) =>
+    (nodes || [])
+      .map((node) => {
+        if (typeof node === 'string') return node
+        if (typeof node?.children === 'string') return node.children
+        if (Array.isArray(node?.children)) return collect(node.children)
+        return ''
+      })
+      .join('')
+  return collect(slots.default?.()).trim()
+}
+
+const label = computed(() => (props.name !== undefined ? props.name : slotText()))
+const colorStyle = computed(() => {
+  const color = avatarColor(label.value)
+  return {
+    '--avatar-surface': `var(--avatar-${color}-surface)`,
+    '--avatar-content': `var(--avatar-${color}-content)`
+  }
+})
+const forwarded = computed(() => ({ delayMs: props.delayMs, asChild: props.asChild, as: props.as }))
 </script>
 
 <template>
+  <!-- WhatsApp Web's placeholder: the colour's surface with a person, or a group for teams. -->
   <AvatarFallback
-    v-bind="props"
-    class="avatar-initials flex size-full items-center justify-center font-medium"
+    v-bind="forwarded"
+    class="avatar-placeholder flex size-full items-center justify-center rounded-[inherit]"
+    :style="colorStyle"
   >
-    <slot />
+    <component
+      :is="group ? IconGroupFilled : IconPersonFilled"
+      class="avatar-placeholder-icon"
+      aria-hidden="true"
+    />
   </AvatarFallback>
 </template>
 
 <style scoped>
-.avatar-initials {
-  background-color: color-mix(in srgb, hsl(var(--primary)) 12%, hsl(var(--card)));
-  color: hsl(var(--foreground));
-  background-image:
-    radial-gradient(circle at 27% 17%, hsl(var(--card) / 0.45), transparent 55%),
-    radial-gradient(circle at 30% 30%, hsl(var(--primary) / 0.25), transparent 95%),
-    radial-gradient(circle at 70% 70%, hsl(var(--success) / 0.2), transparent 90%);
-  letter-spacing: 0.02em;
+.avatar-placeholder {
+  container-type: size;
+  background-color: var(--avatar-surface);
+  color: var(--avatar-content);
+  box-shadow: inset 0 0 0 1px var(--avatar-outline);
+}
+
+/* Material Symbols' filled person (or group), 32px on a 48px avatar. */
+.avatar-placeholder-icon {
+  width: 66.7cqw;
+  height: 66.7cqw;
 }
 </style>

@@ -1,29 +1,21 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  CalendarClock,
-  CheckCircle2,
-  CircleDot,
-  Contact,
-  Download,
-  Flag,
-  Link2,
-  MailOpen,
-  MessageSquare,
-  PenLine,
-  RotateCcw,
-  Sparkles,
-  StickyNote,
-  Tag,
-  TagIcon,
-  UserCheck,
-  UserPlus,
-  UserX,
-  Users,
-  UsersRound,
-  Zap
-} from 'lucide-vue-next'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconBolt from '~icons/material-symbols/bolt-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconDrafts from '~icons/material-symbols/drafts-outline-rounded'
+import IconEditNote from '~icons/material-symbols/edit-note-outline-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useUsersStore } from '@main/stores/users'
@@ -32,34 +24,11 @@ import { useTagStore } from '@main/stores/tag'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents'
 import { permissions as perms } from '@main/constants/permissions'
-import { CONVERSATION_DEFAULT_STATUSES, TAG_ACTION } from '@main/constants/conversation'
+import { TAG_ACTION } from '@main/constants/conversation'
 import { MACROS_COMMAND } from '@main/features/command/useCommandPalette'
 import { SECTIONS } from '@main/features/command/sections'
 
-export const SNOOZE_COMMAND = 'conv.snooze'
-export const SNOOZE_CUSTOM_COMMAND = 'conv.snooze.custom'
-
-const SNOOZE_PRESETS = [
-  { minutes: 60, unitKey: 'globals.terms.hour', count: 1 },
-  { minutes: 180, unitKey: 'globals.terms.hour', count: 3 },
-  { minutes: 360, unitKey: 'globals.terms.hour', count: 6 },
-  { minutes: 720, unitKey: 'globals.terms.hour', count: 12 },
-  { minutes: 1440, unitKey: 'globals.terms.day', count: 1 },
-  { minutes: 2880, unitKey: 'globals.terms.day', count: 2 },
-  { minutes: 4320, unitKey: 'globals.terms.day', count: 3 },
-  { minutes: 10080, unitKey: 'globals.terms.week', count: 1 }
-]
-
-const REOPENABLE_STATUSES = [
-  CONVERSATION_DEFAULT_STATUSES.RESOLVED,
-  CONVERSATION_DEFAULT_STATUSES.CLOSED,
-  CONVERSATION_DEFAULT_STATUSES.SNOOZED
-]
-
-export const formatSnoozeDuration = (minutes) =>
-  minutes % 60 === 0 && minutes >= 60 ? `${minutes / 60}h` : `${minutes}m`
-
-export function useConversationCommands({ openSnoozeDatePicker }) {
+export function useConversationCommands() {
   const router = useRouter()
   const { t } = useI18n()
   const emitter = useEmitter()
@@ -71,92 +40,13 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
 
   const section = SECTIONS.CONVERSATION
 
-  const snoozeCommands = () => [
-    {
-      id: SNOOZE_COMMAND,
-      label: t('globals.terms.snooze'),
-      section,
-      icon: CalendarClock,
-      permission: perms.CONVERSATIONS_UPDATE_STATUS,
-      group: true,
-      shortcut: ['Alt', 'Z'],
-      placeholder: t('command.snoozeFor')
-    },
-    ...SNOOZE_PRESETS.map(({ minutes, unitKey, count }) => ({
-      id: `conv.snooze.${minutes}`,
-      label: `${count} ${t(unitKey, count)}`,
-      parent: SNOOZE_COMMAND,
-      icon: CalendarClock,
-      run: () => conversationStore.snoozeConversation(formatSnoozeDuration(minutes))
-    })),
-    {
-      id: SNOOZE_CUSTOM_COMMAND,
-      label: t('globals.messages.pickDateAndTime'),
-      parent: SNOOZE_COMMAND,
-      icon: CalendarClock,
-      run: openSnoozeDatePicker
-    }
-  ]
-
-  const statusCommands = (conv) => {
-    const commands = []
-    const current = conv.status
-    if (current !== CONVERSATION_DEFAULT_STATUSES.RESOLVED) {
-      commands.push({
-        id: 'conv.resolve',
-        label: t('globals.terms.resolve'),
-        keywords: ['close', 'done'],
-        section,
-        icon: CheckCircle2,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        shortcut: ['Alt', 'E'],
-        run: () => conversationStore.updateStatus(conv.uuid, CONVERSATION_DEFAULT_STATUSES.RESOLVED)
-      })
-    }
-    if (REOPENABLE_STATUSES.includes(current)) {
-      commands.push({
-        id: 'conv.reopen',
-        label: t('globals.terms.reopen'),
-        keywords: [t('globals.terms.open')],
-        section,
-        icon: RotateCcw,
-        permission: perms.CONVERSATIONS_UPDATE_STATUS,
-        shortcut: ['Alt', 'O'],
-        run: () => conversationStore.updateStatus(conv.uuid, CONVERSATION_DEFAULT_STATUSES.OPEN)
-      })
-    }
-    commands.push(...snoozeCommands())
-    commands.push({
-      id: 'conv.status',
-      label: t('actions.setStatus'),
-      keywords: [t('globals.terms.status')],
-      section,
-      icon: CircleDot,
-      permission: perms.CONVERSATIONS_UPDATE_STATUS,
-      group: true
-    })
-    for (const status of conversationStore.statusOptions) {
-      if (status.name === current) continue
-      const isSnooze = status.name === CONVERSATION_DEFAULT_STATUSES.SNOOZED
-      commands.push({
-        id: `conv.status.${status.value}`,
-        label: status.label,
-        parent: 'conv.status',
-        icon: isSnooze ? CalendarClock : CircleDot,
-        navigateTo: isSnooze ? SNOOZE_COMMAND : undefined,
-        run: isSnooze ? undefined : () => conversationStore.updateStatus(conv.uuid, status.name)
-      })
-    }
-    return commands
-  }
-
   const priorityCommands = (conv) => [
     {
       id: 'conv.priority',
       label: t('actions.setPriority'),
       keywords: [t('globals.terms.priority')],
       section,
-      icon: Flag,
+      icon: IconFlag,
       permission: perms.CONVERSATIONS_UPDATE_PRIORITY,
       group: true,
       shortcut: ['Alt', 'P']
@@ -167,7 +57,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         id: `conv.priority.${priority.value}`,
         label: priority.label,
         parent: 'conv.priority',
-        icon: Flag,
+        icon: IconFlag,
         run: () => {
           conv.priority = priority.name
           conv.priority_id = priority.value
@@ -189,7 +79,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('conversation.assignSelfAction'),
         keywords: ['self', 'me'],
         section,
-        icon: UserCheck,
+        icon: IconHowToReg,
         permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
         run: () => assignAgent(userStore.userID)
       })
@@ -199,7 +89,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('actions.assignAgent'),
       keywords: [t('globals.terms.agent')],
       section,
-      icon: UserPlus,
+      icon: IconPersonAdd,
       permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
       group: true,
       shortcut: ['Alt', 'A'],
@@ -211,7 +101,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
             id: `conv.assign-agent.${agent.value}`,
             label: agent.label,
             parent: 'conv.assign-agent',
-            icon: UserPlus,
+            icon: IconPersonAdd,
             run: () => assignAgent(agent.value)
           }))
     })
@@ -221,7 +111,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('command.unassignAgent'),
         keywords: [t('globals.terms.agent'), 'remove'],
         section,
-        icon: UserX,
+        icon: IconPersonRemove,
         permission: perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE,
         run: () => conversationStore.removeAssignee('user')
       })
@@ -236,7 +126,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('actions.assignTeam'),
         keywords: [t('globals.terms.team')],
         section,
-        icon: Users,
+        icon: IconGroup,
         permission: perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE,
         group: true,
         placeholder: t('command.searchTeams'),
@@ -247,7 +137,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
               id: `conv.assign-team.${team.value}`,
               label: team.label,
               parent: 'conv.assign-team',
-              icon: UsersRound,
+              icon: IconGroup,
               run: () =>
                 conversationStore.updateAssignee('team', { assignee_id: parseInt(team.value) })
             }))
@@ -257,7 +147,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('conversation.sidebar.suggestTags'),
         keywords: ['ai', t('globals.terms.tag')],
         section,
-        icon: Sparkles,
+        icon: IconAutoAwesome,
         permission: perms.CONVERSATIONS_UPDATE_TAGS,
         run: () =>
           emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.SUGGEST_TAGS)
@@ -269,7 +159,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('command.unassignTeam'),
         keywords: [t('globals.terms.team'), 'remove'],
         section,
-        icon: UserX,
+        icon: IconPersonRemove,
         permission: perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE,
         run: () => conversationStore.removeAssignee('team')
       })
@@ -285,7 +175,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
         label: t('actions.addTags'),
         keywords: [t('globals.terms.tag')],
         section,
-        icon: Tag,
+        icon: IconSell,
         permission: perms.CONVERSATIONS_UPDATE_TAGS,
         group: true,
         placeholder: t('command.searchTags'),
@@ -296,7 +186,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
               id: `conv.add-tag.${tag.value}`,
               label: tag.label,
               parent: 'conv.add-tag',
-              icon: TagIcon,
+              icon: IconSell,
               run: () =>
                 conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.ADD, [tag.value])
             }))
@@ -309,7 +199,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
           label: t('actions.removeTags'),
           keywords: [t('globals.terms.tag')],
           section,
-          icon: Tag,
+          icon: IconSell,
           permission: perms.CONVERSATIONS_UPDATE_TAGS,
           group: true
         },
@@ -317,7 +207,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
           id: `conv.remove-tag.${tag}`,
           label: tag,
           parent: 'conv.remove-tag',
-          icon: TagIcon,
+          icon: IconSell,
           run: () => conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.REMOVE, [tag])
         }))
       )
@@ -331,7 +221,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('command.switchToReply'),
       keywords: [t('globals.terms.reply')],
       section,
-      icon: MessageSquare,
+      icon: IconChatBubble,
       permission: perms.MESSAGES_WRITE,
       shortcut: ['Alt', 'R'],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, 'reply')
@@ -341,7 +231,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('command.switchToPrivateNote'),
       keywords: [t('globals.terms.privateNote'), t('globals.terms.note')],
       section,
-      icon: StickyNote,
+      icon: IconStickyNote2,
       permission: perms.MESSAGES_WRITE_PRIVATE,
       shortcut: ['Alt', 'N'],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, 'private_note')
@@ -351,7 +241,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('command.focusReplyBox'),
       keywords: [t('globals.terms.reply'), 'editor', 'compose'],
       section,
-      icon: PenLine,
+      icon: IconEditNote,
       permission: [perms.MESSAGES_WRITE, perms.MESSAGES_WRITE_PRIVATE],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_FOCUS)
     }
@@ -368,7 +258,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('actions.applyMacro'),
       keywords: [t('globals.terms.macro')],
       section,
-      icon: Zap,
+      icon: IconBolt,
       shortcut: ['Ctrl', 'M'],
       navigateTo: MACROS_COMMAND
     },
@@ -377,7 +267,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('globals.messages.markAsUnread'),
       keywords: ['unread'],
       section,
-      icon: MailOpen,
+      icon: IconDrafts,
       run: () => conversationStore.markAsUnread(conv.uuid)
     },
     {
@@ -385,7 +275,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('globals.messages.copyLink'),
       keywords: [t('globals.terms.copy'), t('globals.terms.link'), 'url'],
       section,
-      icon: Link2,
+      icon: IconLink,
       run: copyLink
     },
     {
@@ -393,7 +283,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('conversation.downloadTranscript'),
       keywords: ['export'],
       section,
-      icon: Download,
+      icon: IconDownload,
       group: true
     },
     {
@@ -401,7 +291,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('globals.terms.plainText'),
       keywords: ['txt', 'text'],
       parent: 'conv.transcript',
-      icon: Download,
+      icon: IconDownload,
       run: () =>
         emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.DOWNLOAD_TRANSCRIPT)
     },
@@ -409,7 +299,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       id: 'conv.transcript.pdf',
       label: t('globals.terms.pdf'),
       parent: 'conv.transcript',
-      icon: Download,
+      icon: IconDownload,
       run: () =>
         emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.DOWNLOAD_TRANSCRIPT_PDF)
     },
@@ -418,7 +308,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
       label: t('conversation.summarize'),
       keywords: ['ai', t('globals.terms.summary')],
       section,
-      icon: Sparkles,
+      icon: IconAutoAwesome,
       permission: perms.MESSAGES_WRITE_PRIVATE,
       run: () => emitter.emit(EMITTER_EVENTS.CONVERSATION_ACTION, CONVERSATION_ACTIONS.SUMMARIZE)
     },
@@ -429,7 +319,7 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
             label: t('command.openContact'),
             keywords: [t('globals.terms.contact')],
             section,
-            icon: Contact,
+            icon: IconContactPage,
             permission: perms.CONTACTS_READ,
             run: () => router.push({ name: 'contact-detail', params: { id: conv.contact_id } })
           }
@@ -442,7 +332,6 @@ export function useConversationCommands({ openSnoozeDatePicker }) {
     const conv = conversationStore.current
     if (!conv) return []
     return [
-      ...statusCommands(conv),
       ...priorityCommands(conv),
       ...agentCommands(conv),
       ...teamCommands(conv),

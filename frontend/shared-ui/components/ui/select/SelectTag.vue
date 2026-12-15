@@ -33,12 +33,12 @@
           ref="addButtonRef"
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-xs"
           :aria-label="placeholder"
-          class="h-7 w-7 shrink-0 text-muted-foreground"
+          class="shrink-0 text-muted-foreground"
           @blur="handleBlur"
         >
-          <Plus aria-hidden="true" />
+          <IconAdd aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" class="p-0">
@@ -96,7 +96,7 @@
         <ComboboxContent>
           <CommandList
             position="popper"
-            class="w-[--radix-popper-anchor-width] rounded-md mt-2 border bg-popover text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2"
+            class="w-[--radix-popper-anchor-width] rounded-[18px] mt-2 border bg-popover text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2"
           >
             <CommandEmpty v-if="!searching">{{
               $t('globals.messages.noResultsFound')
@@ -146,7 +146,7 @@ import {
 } from 'radix-vue'
 import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
 import { useField } from 'vee-validate'
-import { Plus } from 'lucide-vue-next'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'

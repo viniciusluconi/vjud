@@ -1,0 +1,82 @@
+package conversation
+
+import (
+	"errors"
+	"time"
+
+	"github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
+)
+
+// WhatsAppLinkedDevices decides whether an inbox's number can send from a linked
+// device of its WhatsApp Business app, which is outside Meta's 24h window, and
+// hears what Cloud API says about the number.
+type WhatsAppLinkedDevices interface {
+	SendCheck(inboxID int, toPhone string) linked.Verdict
+	ReportCloudAPIError(inboxID, code int, detail string)
+}
+
+// SetWhatsAppLinkedDevices wires the linked devices after construction. Nil keeps the 24h window strict.
+func (m *Manager) SetWhatsAppLinkedDevices(l WhatsAppLinkedDevices) {
+	m.whatsappLinked = l
+}
+
+// WhatsAppLinkedStatus says whether the inbox sends outside the 24h window through a linked device, and if not, why.
+func (m *Manager) WhatsAppLinkedStatus(inboxID int) linked.Verdict {
+	if m.whatsappLinked == nil {
+		return linked.Verdict{Code: linked.BlockUnlinked}
+	}
+	return m.whatsappLinked.SendCheck(inboxID, "")
+}
+
+// WhatsAppLinkedReady reports whether the inbox sends outside the 24h window through a linked device.
+func (m *Manager) WhatsAppLinkedReady(inboxID int) bool {
+	return m.WhatsAppLinkedStatus(inboxID).Allowed
+}
+
+// whatsAppLinkedBlockedMessage tells the agent why the linked device does not send,
+// whether that ends on its own, and that a template still goes out.
+func (m *Manager) whatsAppLinkedBlockedMessage(v linked.Verdict) string {
+	reason := m.i18n.T("conversation.whatsapp.linkedBlocked.reason." + v.Code)
+	useTemplate := m.i18n.T("conversation.whatsapp.linkedBlocked.useTemplate")
+	// An ended restriction: what it was, and that an admin has to resume.
+	if v.Code == linked.BlockAwaitingConfirmation {
+		if v.Kind != "" {
+			reason = m.i18n.T("conversation.whatsapp.linkedBlocked.reason."+v.Kind) + " " + reason
+		}
+		return reason + " " + useTemplate
+	}
+	resume := m.i18n.T("conversation.whatsapp.linkedBlocked.needsConfirmation")
+	if v.AutoResume {
+		resume = m.i18n.T("conversation.whatsapp.linkedBlocked.autoResume")
+	}
+	return reason + " " + resume + " " + useTemplate
+}
+
+// reportWhatsAppSendError passes what a failed send says about the number to the
+// linked devices, and returns the reason to show on the message.
+func (m *Manager) reportWhatsAppSendError(inboxID int, err error) string {
+	var blocked *linked.BlockedError
+	if errors.As(err, &blocked) {
+		return m.whatsAppLinkedBlockedMessage(blocked.Verdict)
+	}
+	if errors.Is(err, linked.ErrNotReady) {
+		// The device dropped between queueing and sending.
+		return m.whatsAppLinkedBlockedMessage(linked.Verdict{Code: linked.BlockNotConnected, AutoResume: true})
+	}
+	var me *whatsapp.MetaAPIError
+	if m.whatsappLinked != nil && errors.As(err, &me) {
+		m.whatsappLinked.ReportCloudAPIError(inboxID, me.Code, me.Message)
+	}
+	return err.Error()
+}
+
+// ApplyWhatsAppStatusByUUID records a delivery status of a message by its UUID,
+// whatever WhatsApp ID it carries now.
+func (m *Manager) ApplyWhatsAppStatusByUUID(messageUUID, status string, at time.Time) error {
+	var sourceID string
+	if err := m.db.Get(&sourceID, `SELECT COALESCE(source_id, '') FROM conversation_messages WHERE uuid = $1`, messageUUID); err != nil {
+		return err
+	}
+	return m.ApplyWhatsAppStatus(sourceID, status, at, "", 0)
+}

@@ -119,15 +119,18 @@ type Manager struct {
 	wsHub                      *ws.Hub
 	template                   *template.Manager
 	whatsappTemplate           WhatsAppTemplateStore
+	whatsappLinked             WhatsAppLinkedDevices
 	incomingMessageQueue       chan models.IncomingMessage
 	outgoingMessageQueue       chan models.Message
 	outgoingProcessingMessages sync.Map
-	closed                     bool
-	closedMu                   sync.RWMutex
-	wg                         sync.WaitGroup
-	continuityConfig           ContinuityConfig
-	subjectRefFormat           string
-	aiAgent                    AIAgentEngine
+	// reactionSends holds the reactions sent to WhatsApp until their status arrives, keyed by WhatsApp message ID.
+	reactionSends    sync.Map
+	closed           bool
+	closedMu         sync.RWMutex
+	wg               sync.WaitGroup
+	continuityConfig ContinuityConfig
+	subjectRefFormat string
+	aiAgent          AIAgentEngine
 }
 
 type replyNotificationGroup struct {
@@ -381,6 +384,10 @@ type queries struct {
 	ReOpenConversation                  *sqlx.Stmt `query:"re-open-conversation"`
 	UnsnoozeAll                         *sqlx.Stmt `query:"unsnooze-all"`
 	DeleteConversation                  *sqlx.Stmt `query:"delete-conversation"`
+	GetConversationPins                 *sqlx.Stmt `query:"get-conversation-pins"`
+	PinConversation                     *sqlx.Stmt `query:"pin-conversation"`
+	UnpinConversation                   *sqlx.Stmt `query:"unpin-conversation"`
+	GetPinnedConversationUUIDs          *sqlx.Stmt `query:"get-pinned-conversation-uuids"`
 	RemoveConversationAssignee          *sqlx.Stmt `query:"remove-conversation-assignee"`
 
 	// Draft queries.
@@ -393,6 +400,8 @@ type queries struct {
 	GetMessage                         *sqlx.Stmt `query:"get-message"`
 	GetCSATMessages                    *sqlx.Stmt `query:"get-csat-messages"`
 	GetMessages                        string     `query:"get-messages"`
+	GetConversationSharedFiles         *sqlx.Stmt `query:"get-conversation-shared-files"`
+	GetConversationLinkMessages        *sqlx.Stmt `query:"get-conversation-link-messages"`
 	GetContactUnreadPreviewMessages    *sqlx.Stmt `query:"get-contact-unread-preview-messages"`
 	GetOutgoingPendingMessages         *sqlx.Stmt `query:"get-outgoing-pending-messages"`
 	GetMessageSourceIDs                *sqlx.Stmt `query:"get-message-source-ids"`
@@ -409,11 +418,15 @@ type queries struct {
 	UpdateMessageSourceIDByUUID        *sqlx.Stmt `query:"update-message-source-id-by-uuid"`
 	ApplyWhatsAppMessageStatus         *sqlx.Stmt `query:"apply-whatsapp-message-status"`
 	MergeMessageMetaByUUID             *sqlx.Stmt `query:"merge-message-meta-by-uuid"`
+	GetPendingTranscriptMessages       *sqlx.Stmt `query:"get-pending-transcript-messages"`
+	GetReplyRefByUUID                  *sqlx.Stmt `query:"get-reply-ref-by-uuid"`
+	GetReplyRefBySourceID              *sqlx.Stmt `query:"get-reply-ref-by-source-id"`
+	SetMessageReaction                 *sqlx.Stmt `query:"set-message-reaction"`
+	GetMessageIDBySourceID             *sqlx.Stmt `query:"get-message-id-by-source-id"`
 	GetWhatsAppReadReceiptTarget       *sqlx.Stmt `query:"get-whatsapp-read-receipt-target"`
 	UpdateConversationLastInboundAt    *sqlx.Stmt `query:"update-conversation-last-inbound-at"`
 	GetContactWindowInboundAt          *sqlx.Stmt `query:"get-contact-window-inbound-at"`
 	GetLatestOpenConversationByContact *sqlx.Stmt `query:"get-latest-open-conversation-by-contact-inbox"`
-	GetReopenableConversationByContact *sqlx.Stmt `query:"get-latest-reopenable-conversation-by-contact-inbox"`
 	DeleteMessage                      *sqlx.Stmt `query:"delete-message"`
 	DeletePrivateMessage               *sqlx.Stmt `query:"delete-private-message"`
 
@@ -1117,6 +1130,11 @@ func (c *Manager) UpdateConversationStatus(uuid string, statusID int, status, sn
 			return envelope.NewError(envelope.InputError, err.Error(), nil)
 		}
 		status = s.Name
+	}
+
+	// Conversations have no status: each contact keeps one conversation, always open.
+	if status != models.StatusOpen {
+		return envelope.NewError(envelope.InputError, c.i18n.T("conversation.statusDisabled"), nil)
 	}
 
 	if status == models.StatusSnoozed && snoozeDur == "" {
@@ -2154,6 +2172,7 @@ func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs 
 		PageSize:     pageSize,
 		Location:     c.FilterLocation(),
 		ReuseMatches: true,
+		LeadingOrder: "pinned DESC",
 	}, filtersJSON, ListFilterAllowedFields, ListFilterRenderers)
 }
 

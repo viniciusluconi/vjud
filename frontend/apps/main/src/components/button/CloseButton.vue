@@ -8,14 +8,14 @@
     :aria-label="ariaLabel"
   >
     <slot>
-      <X size="16" />
+      <IconClose />
     </slot>
   </Button>
 </template>
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { X } from 'lucide-vue-next'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 
 defineProps({
   onClose: {

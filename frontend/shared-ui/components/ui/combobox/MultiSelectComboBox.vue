@@ -22,7 +22,7 @@
           >
             {{ modelValue.length }}
           </span>
-          <CaretSortIcon class="h-4 w-4 opacity-50" aria-hidden="true" />
+          <IconUnfoldMore class="h-4 w-4 opacity-50" aria-hidden="true" />
         </span>
       </Button>
     </PopoverTrigger>
@@ -46,7 +46,7 @@
               <slot name="item" :item="item">
                 <span class="truncate">{{ item.label }}</span>
               </slot>
-              <CheckIcon
+              <IconCheck
                 class="ml-auto h-4 w-4 shrink-0"
                 :class="isSelected(item.value) ? 'opacity-100' : 'opacity-0'"
                 aria-hidden="true"
@@ -61,7 +61,8 @@
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { CaretSortIcon, CheckIcon } from '@radix-icons/vue'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
 import {

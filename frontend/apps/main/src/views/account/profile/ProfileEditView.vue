@@ -7,7 +7,7 @@
       </div>
       <AvatarUpload
         :src="userStore.avatar"
-        :initials="userStore.getInitials"
+        :name="userStore.getFullName"
         :label="$t('globals.messages.upload')"
         :disabled="isSaving"
         @upload="onCropped"

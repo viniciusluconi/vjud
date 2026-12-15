@@ -4,11 +4,11 @@
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        class="size-7 text-muted-foreground"
+        size="icon-xs"
+        class="text-muted-foreground"
         :aria-label="$t('globals.terms.help')"
       >
-        <CircleHelp aria-hidden="true" />
+        <IconHelp aria-hidden="true" />
       </Button>
     </PopoverTrigger>
     <PopoverContent align="start" class="w-[28rem] max-w-[calc(100vw-2rem)]">
@@ -20,7 +20,7 @@
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
-import { CircleHelp } from 'lucide-vue-next'
+import IconHelp from '~icons/material-symbols/help-outline-rounded'
 
 defineProps({
   text: {
