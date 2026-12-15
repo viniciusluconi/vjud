@@ -20,6 +20,7 @@ import (
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
+	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 	wtmodels "github.com/abhinavxd/libredesk/internal/whatsapp/template/models"
 	"github.com/jmoiron/sqlx"
 )
@@ -326,9 +327,18 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		rendered = renderTemplateBody(t.BodyContent, templateParams)
 	} else {
 		if !m.whatsAppWindowOpen(conv.ContactID, conv.InboxID) {
-			// Outside the window only the WhatsApp Business app, through its linked device, sends free-form messages.
-			if !m.WhatsAppLinkedReady(conv.InboxID) {
-				return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+			// Outside the window only the WhatsApp Business app, through its linked device, sends free-form messages,
+			// and only while the number shows no sign of a restriction.
+			v := linked.Verdict{Code: linked.BlockUnlinked}
+			if m.whatsappLinked != nil {
+				v = m.whatsappLinked.SendCheck(conv.InboxID, toPhone)
+			}
+			if !v.Allowed {
+				if v.Code == linked.BlockUnlinked {
+					return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+				}
+				m.lo.Warn("whatsapp reply outside the 24h window refused: linked device sends are blocked", "conversation_uuid", conversationUUID, "inbox_id", conv.InboxID, "code", v.Code, "kind", v.Kind, "detail", v.Detail)
+				return content, envelope.NewError(envelope.InputError, m.whatsAppLinkedBlockedMessage(v), nil)
 			}
 			send.ViaLinkedDevice = true
 		}

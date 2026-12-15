@@ -40,10 +40,33 @@ type WebhookValue struct {
 	Reason                  string           `json:"reason"`
 	Errors                  []WebhookError   `json:"errors"`
 
+	// Number health fields (phone_number_quality_update, account_update).
+	CurrentLimit    string                   `json:"current_limit"`
+	BanInfo         *WebhookBanInfo          `json:"ban_info"`
+	RestrictionInfo []WebhookRestrictionInfo `json:"restriction_info"`
+	ViolationInfo   *WebhookViolationInfo    `json:"violation_info"`
+
 	// WhatsApp Business app coexistence fields.
 	MessageEchoes []WebhookMessage   `json:"message_echoes"`
 	History       []WebhookHistory   `json:"history"`
 	StateSync     []WebhookStateSync `json:"state_sync"`
+}
+
+// WebhookBanInfo is the state of a ban in an account_update DISABLED_UPDATE event.
+type WebhookBanInfo struct {
+	WABABanState string `json:"waba_ban_state"`
+	WABABanDate  string `json:"waba_ban_date"`
+}
+
+// WebhookRestrictionInfo is one restriction in an account_update ACCOUNT_RESTRICTION event.
+type WebhookRestrictionInfo struct {
+	RestrictionType string      `json:"restriction_type"`
+	Expiration      json.Number `json:"expiration"`
+}
+
+// WebhookViolationInfo is the violation in an account_update ACCOUNT_VIOLATION event.
+type WebhookViolationInfo struct {
+	ViolationType string `json:"violation_type"`
 }
 
 // WebhookHistory is one chunk of the WhatsApp Business app chat history sync.
@@ -338,6 +361,43 @@ func (p *WebhookPayload) ExtractAccountUpdates() []ParsedAccountUpdate {
 				continue
 			}
 			out = append(out, ParsedAccountUpdate{WABAID: e.ID, Event: c.Value.Event})
+		}
+	}
+	return out
+}
+
+// ExtractNumberHealthEvents returns what Meta says about the number's standing:
+// quality rating changes and account restrictions, bans and violations.
+func (p *WebhookPayload) ExtractNumberHealthEvents() []ParsedHealthEvent {
+	var out []ParsedHealthEvent
+	for _, e := range p.Entry {
+		for _, c := range e.Changes {
+			v := c.Value
+			switch c.Field {
+			case "phone_number_quality_update":
+				out = append(out, ParsedHealthEvent{Field: c.Field, Event: v.Event, Detail: v.CurrentLimit})
+			case "account_update":
+				ev := ParsedHealthEvent{Field: c.Field, Event: v.Event}
+				switch {
+				case v.BanInfo != nil:
+					ev.Detail = v.BanInfo.WABABanState
+				case v.ViolationInfo != nil:
+					ev.Detail = v.ViolationInfo.ViolationType
+				case len(v.RestrictionInfo) > 0:
+					types := make([]string, 0, len(v.RestrictionInfo))
+					for _, r := range v.RestrictionInfo {
+						types = append(types, r.RestrictionType)
+						if t := parseUnixSeconds(r.Expiration.String()); t.After(ev.Until) {
+							ev.Until = t
+						}
+					}
+					ev.Detail = strings.Join(types, ",")
+				}
+				switch strings.ToUpper(v.Event) {
+				case "ACCOUNT_RESTRICTION", "ACCOUNT_VIOLATION", "DISABLED_UPDATE":
+					out = append(out, ev)
+				}
+			}
 		}
 	}
 	return out

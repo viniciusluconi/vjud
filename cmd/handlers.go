@@ -413,6 +413,7 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/api/v1/inboxes/{id}/whatsapp-linked-device", perm(handleGetWhatsAppLinkedDevice, "inboxes:manage"))
 	g.POST("/api/v1/inboxes/{id}/whatsapp-linked-device", perm(handleLinkWhatsAppDevice, "inboxes:manage"))
 	g.DELETE("/api/v1/inboxes/{id}/whatsapp-linked-device", perm(handleUnlinkWhatsAppDevice, "inboxes:manage"))
+	g.POST("/api/v1/inboxes/{id}/whatsapp-linked-device/resume", perm(handleResumeWhatsAppLinkedDevice, "inboxes:manage"))
 	g.GET("/api/v1/whatsapp/templates", auth(handleListWhatsAppTemplates))
 	g.GET("/api/v1/whatsapp/templates/{id}", perm(handleGetWhatsAppTemplate, "inboxes:manage"))
 	g.POST("/api/v1/whatsapp/templates", perm(handleCreateWhatsAppTemplate, "inboxes:manage"))

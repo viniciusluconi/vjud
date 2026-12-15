@@ -233,7 +233,7 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 	err = inb.Send(outbound)
 	if err != nil && err != livechat.ErrClientNotConnected {
 		if inb.Channel() == inbox.ChannelWhatsApp {
-			m.RecordWhatsAppSendFailure(message.UUID, err.Error())
+			m.RecordWhatsAppSendFailure(message.UUID, m.reportWhatsAppSendError(message.InboxID, err))
 		}
 		handleError(err, "error sending message")
 		return

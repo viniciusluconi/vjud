@@ -201,7 +201,9 @@ import { getTextFromHTML } from '@shared-ui/utils/string'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
 import { WHATSAPP_CHANNEL, isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate'
-import { whatsAppLinkedReady } from '@main/features/conversation/useWhatsAppLinkedReady.js'
+import { whatsAppLinkedStatus } from '@main/features/conversation/useWhatsAppLinkedReady.js'
+import { isLinkedBlocked, linkedBlockLines } from '@main/features/conversation/whatsappLinkedBlock.js'
+import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 import { useUserStore } from '@main/stores/user'
 import { useDraftManager } from '@main/composables/useDraftManager'
 import api from '@main/api'
@@ -590,15 +592,18 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
   }
 
   if (!isPrivate && conversationStore.current.inbox_channel === WHATSAPP_CHANNEL) {
-    if (
-      !isWhatsAppWindowOpen(conversationStore.current) &&
-      !(await whatsAppLinkedReady(conversationStore.current.inbox_id))
-    ) {
-      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-        variant: 'destructive',
-        description: t('conversation.whatsapp.error.windowClosed')
-      })
-      return
+    if (!isWhatsAppWindowOpen(conversationStore.current)) {
+      const linked = await whatsAppLinkedStatus(conversationStore.current.inbox_id)
+      if (!linked.ready) {
+        // A restricted number sends only templates: say why, not just that the window closed.
+        emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+          variant: 'destructive',
+          description: isLinkedBlocked(linked)
+            ? linkedBlockLines(linked, t, formatMessageTimestamp).join(' ')
+            : t('conversation.whatsapp.error.windowClosed')
+        })
+        return
+      }
     }
   }
 

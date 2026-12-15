@@ -45,6 +45,12 @@ const pairingTimeout = 3 * time.Minute
 // How long a send may wait to be matched with the copy Meta's webhook echoes back.
 const echoMatchWindow = 10 * time.Minute
 
+// How long a number found not to be on WhatsApp is not looked up again.
+const missingRecipientTTL = 6 * time.Hour
+
+// How often the number's delivery rate and expired throttles are checked.
+const healthCheckInterval = 5 * time.Minute
+
 var ErrNotReady = errors.New("the WhatsApp linked device is not connected")
 
 // Status describes an inbox's linked device.
@@ -76,6 +82,12 @@ type session struct {
 	cancel context.CancelFunc
 	// Recipients resolved to their WhatsApp user ID, by phone number.
 	jids map[string]types.JID
+	// Numbers found not to be on WhatsApp, and when, so retries do not look them up again.
+	missing map[string]time.Time
+
+	// Sends of the number go out one at a time, sendGap apart.
+	sendMu   sync.Mutex
+	lastSend time.Time
 }
 
 type Manager struct {
@@ -84,6 +96,7 @@ type Manager struct {
 	container *sqlstore.Container
 	lo        *logf.Logger
 	onStatus  StatusFunc
+	health    *health
 
 	mu       sync.Mutex
 	sessions map[int]*session
@@ -112,6 +125,13 @@ func New(ctx context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return nil, fmt.Errorf("creating linked device tables: %w", err)
 	}
+	if _, err := db.ExecContext(ctx, healthSchema); err != nil {
+		return nil, fmt.Errorf("creating whatsapp number health tables: %w", err)
+	}
+	h, err := newHealth(healthDB{ctx: ctx, db: db}, lo, time.Now)
+	if err != nil {
+		return nil, fmt.Errorf("loading whatsapp number restrictions: %w", err)
+	}
 	container := sqlstore.NewWithDB(db.DB, "postgres", waLogger{lo: lo})
 	if err := container.Upgrade(ctx); err != nil {
 		return nil, fmt.Errorf("upgrading whatsmeow store: %w", err)
@@ -124,6 +144,7 @@ func New(ctx context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 		db:        db,
 		container: container,
 		lo:        lo,
+		health:    h,
 		sessions:  map[int]*session{},
 	}
 
@@ -140,6 +161,7 @@ func New(ctx context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 		}
 	}
 	go m.pruneSends()
+	go m.watchHealth()
 	return m, nil
 }
 
@@ -168,6 +190,12 @@ func (m *Manager) restore(inboxID int, rawJID string) error {
 	m.mu.Lock()
 	m.sessions[inboxID] = s
 	m.mu.Unlock()
+	// Reconnecting a banned device only repeats the ban. An admin resuming sends reconnects it.
+	if m.health.hasOpen(inboxID, SignalTemporaryBan, SignalAccountBanned) {
+		m.setState(s, StateConnecting, "waiting for an admin to resume after a ban")
+		m.lo.Warn("whatsapp linked device not reconnected: the number has an open ban restriction", "inbox_id", inboxID)
+		return nil
+	}
 	go func() {
 		if err := s.client.Connect(); err != nil {
 			m.lo.Error("error connecting whatsapp linked device", "inbox_id", inboxID, "error", err)
@@ -181,7 +209,7 @@ func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
 	cli.EnableAutoReconnect = true
 	// Messages reach Libredesk through Meta's webhooks; the device only sends.
 	cli.ManualHistorySyncDownload = true
-	s := &session{client: cli, jids: map[string]types.JID{}}
+	s := &session{client: cli, jids: map[string]types.JID{}, missing: map[string]time.Time{}}
 	cli.AddEventHandler(func(evt any) { m.handleEvent(inboxID, s, evt) })
 	return s
 }
@@ -202,14 +230,43 @@ func (m *Manager) handleEvent(inboxID int, s *session, evt any) {
 		}
 		m.lo.Info("whatsapp linked device paired", "inbox_id", inboxID, "business_name", e.BusinessName)
 	case *events.LoggedOut:
-		m.lo.Warn("whatsapp linked device was logged out", "inbox_id", inboxID, "reason", e.Reason.String())
+		m.lo.Warn("whatsapp linked device was logged out", "inbox_id", inboxID, "reason", e.Reason.String(), "on_connect", e.OnConnect)
+		// 403 (locked) and 406 (banned) are WhatsApp's own logouts, not a person removing the device.
+		if e.OnConnect && (e.Reason == events.ConnectFailureMainDeviceGone || e.Reason == events.ConnectFailureUnknownLogout) {
+			m.health.report(inboxID, SignalAccountBanned, e.Reason.String(), time.Time{})
+		}
 		m.dropSession(inboxID, s, "logged out from the phone")
 	case *events.TemporaryBan:
 		m.lo.Error("whatsapp temporarily banned the linked device", "inbox_id", inboxID, "ban", e.String())
+		var until time.Time
+		if e.Expire > 0 {
+			until = time.Now().Add(e.Expire)
+		}
+		m.health.report(inboxID, SignalTemporaryBan, e.Code.String(), until)
 		m.setState(s, StateConnecting, e.String())
+	case *events.NotifyAccountReachoutTimelock:
+		// WhatsApp stopped the number from starting chats with new people.
+		if e.IsActive {
+			m.lo.Error("whatsapp restricted the number from messaging new contacts", "inbox_id", inboxID, "enforcement", e.EnforcementType, "ends", e.TimeEnforcementEnds.Time)
+			m.health.report(inboxID, SignalReachoutTimelock, e.EnforcementType, e.TimeEnforcementEnds.Time)
+		} else {
+			m.lo.Info("whatsapp lifted the number's restriction on messaging new contacts", "inbox_id", inboxID)
+			m.health.lift(inboxID, SignalReachoutTimelock)
+		}
 	case *events.ClientOutdated:
 		m.lo.Error("whatsapp refused the linked device as outdated, update the whatsmeow library", "inbox_id", inboxID)
 		m.setState(s, StateConnecting, "client outdated")
+	case *events.StreamReplaced:
+		// Another process connected with this device's keys, e.g. a second Libredesk on the same database.
+		// Two clients fighting over one device looks like abuse; this one stops.
+		m.lo.Error("whatsapp linked device was replaced by another connection with the same keys, not reconnecting", "inbox_id", inboxID)
+		m.setState(s, StateConnecting, "stream replaced by another connection")
+	case *events.ConnectFailure:
+		m.lo.Error("whatsapp refused the linked device connection", "inbox_id", inboxID, "reason", e.Reason.String(), "message", e.Message)
+		m.setState(s, StateConnecting, "connect failure "+e.Reason.String())
+	case *events.CATRefreshError:
+		m.lo.Error("whatsapp linked device auth token refresh failed", "inbox_id", inboxID, "error", e.Error)
+		m.setState(s, StateConnecting, "auth token refresh failed")
 	case *events.Receipt:
 		m.handleReceipt(e)
 	}
@@ -228,7 +285,7 @@ func (m *Manager) handleReceipt(e *events.Receipt) {
 	m.mu.Lock()
 	fn := m.onStatus
 	m.mu.Unlock()
-	if fn == nil || len(e.MessageIDs) == 0 {
+	if len(e.MessageIDs) == 0 {
 		return
 	}
 	ids := make([]string, len(e.MessageIDs))
@@ -236,8 +293,12 @@ func (m *Manager) handleReceipt(e *events.Receipt) {
 		ids[i] = string(id)
 	}
 	var uuids []string
-	if err := m.db.SelectContext(m.ctx, &uuids, `SELECT message_uuid FROM whatsapp_linked_sends WHERE wa_message_id = ANY($1)`, pq.Array(ids)); err != nil {
+	if err := m.db.SelectContext(m.ctx, &uuids, `UPDATE whatsapp_linked_sends SET delivered_at = COALESCE(delivered_at, $2)
+		WHERE wa_message_id = ANY($1) RETURNING message_uuid`, pq.Array(ids), e.Timestamp); err != nil {
 		m.lo.Error("error looking up linked device receipt", "error", err)
+		return
+	}
+	if fn == nil {
 		return
 	}
 	for _, u := range uuids {
@@ -304,12 +365,9 @@ func (m *Manager) Status(inboxID int) Status {
 	return st
 }
 
-// Ready reports whether the inbox's device is paired and connected.
+// Ready reports whether the inbox's device is connected and the number's state lets it send.
 func (m *Manager) Ready(inboxID int) bool {
-	m.mu.Lock()
-	s, ok := m.sessions[inboxID]
-	m.mu.Unlock()
-	return ok && s.client.IsConnected() && s.client.IsLoggedIn()
+	return m.SendCheck(inboxID, "").Allowed
 }
 
 // StartPairing starts showing QR codes for the inbox, unless a device is already paired.
@@ -442,9 +500,13 @@ func (m *Manager) recipient(ctx context.Context, s *session, phone string) (type
 	phone = strings.TrimPrefix(strings.TrimSpace(phone), "+")
 	m.mu.Lock()
 	jid, ok := s.jids[phone]
+	missingAt, missing := s.missing[phone]
 	m.mu.Unlock()
 	if ok {
 		return jid, nil
+	}
+	if missing && time.Since(missingAt) < missingRecipientTTL {
+		return types.JID{}, fmt.Errorf("the number %s is not on WhatsApp", phone)
 	}
 	res, err := s.client.IsOnWhatsApp(ctx, []string{"+" + phone})
 	if err != nil {
@@ -458,6 +520,9 @@ func (m *Manager) recipient(ctx context.Context, s *session, phone string) (type
 			return r.JID, nil
 		}
 	}
+	m.mu.Lock()
+	s.missing[phone] = time.Now()
+	m.mu.Unlock()
 	return types.JID{}, fmt.Errorf("the number %s is not on WhatsApp", phone)
 }
 
@@ -485,10 +550,36 @@ func (m *Manager) SendMedia(ctx context.Context, inboxID int, id, messageUUID, t
 }
 
 func (m *Manager) send(ctx context.Context, inboxID int, id, messageUUID, toPhone, text string, msg *waE2E.Message, media *Media) error {
+	if v := m.SendCheck(inboxID, toPhone); !v.Allowed {
+		m.lo.Warn("whatsapp linked device send blocked", "inbox_id", inboxID, "message_uuid", messageUUID, "code", v.Code, "kind", v.Kind, "detail", v.Detail)
+		return &BlockedError{Verdict: v}
+	}
 	s, err := m.readySession(inboxID)
 	if err != nil {
 		return err
 	}
+	// One send of the number at a time, spaced like a person sending.
+	s.sendMu.Lock()
+	defer s.sendMu.Unlock()
+	if wait := sendGap(s.lastSend, time.Now(), randomJitter()); wait > 0 {
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+	defer func() { s.lastSend = time.Now() }()
+	err = m.deliver(ctx, s, inboxID, id, messageUUID, toPhone, text, msg, media)
+	m.health.recordOutcome(inboxID, err != nil)
+	if isRateLimit(err) {
+		m.health.report(inboxID, SignalRateLimited, err.Error(), time.Time{})
+	}
+	return err
+}
+
+func (m *Manager) deliver(ctx context.Context, s *session, inboxID int, id, messageUUID, toPhone, text string, msg *waE2E.Message, media *Media) error {
 	to, err := m.recipient(ctx, s, toPhone)
 	if err != nil {
 		return err
@@ -585,7 +676,7 @@ func (m *Manager) MatchEcho(wamid, toPhone, text string) (string, error) {
 			WHERE to_phone = $1 AND NOT echoed AND created_at > NOW() - $3::INTERVAL
 				AND btrim(text_content) = btrim($2)
 			ORDER BY created_at LIMIT 1)
-		RETURNING message_uuid`, normalizePhone(toPhone), text, fmt.Sprintf("%d seconds", int(echoMatchWindow.Seconds())))
+		RETURNING message_uuid`, normalizePhone(toPhone), text, pgInterval(echoMatchWindow))
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}

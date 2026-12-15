@@ -1,7 +1,23 @@
 <template>
   <div>
     <div
-      v-if="messageType !== 'private_note' && !windowOpen && linkedReady"
+      v-if="messageType !== 'private_note' && !windowOpen && linkedBlocked"
+      class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-destructive/40"
+      role="alert"
+    >
+      <div class="flex items-start gap-2 text-sm">
+        <ShieldAlert class="size-4 mt-0.5 text-destructive shrink-0" />
+        <div class="space-y-0.5">
+          <p class="font-medium">{{ $t('conversation.whatsapp.linkedBlocked.title') }}</p>
+          <p v-for="line in linkedBlockedLines" :key="line" class="text-muted-foreground">{{ line }}</p>
+        </div>
+      </div>
+      <Button size="sm" variant="outline" @click="openTemplatePicker">
+        {{ $t('globals.messages.sendTemplate') }}
+      </Button>
+    </div>
+    <div
+      v-else-if="messageType !== 'private_note' && !windowOpen && linkedReady"
       class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-border"
     >
       <div class="flex items-start gap-2 text-sm">
@@ -70,7 +86,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Lightbulb, Smartphone, TriangleAlert } from 'lucide-vue-next'
+import { Lightbulb, ShieldAlert, Smartphone, TriangleAlert } from 'lucide-vue-next'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,
@@ -88,7 +104,9 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'
 import { WHATSAPP_WINDOW_MS as WINDOW_MS, whatsAppWindowInboundAt } from './whatsappTemplate.js'
 import { useWhatsAppTemplatePicker } from './useWhatsAppTemplatePicker.js'
-import { useWhatsAppLinkedReady } from './useWhatsAppLinkedReady.js'
+import { useWhatsAppLinkedStatus } from './useWhatsAppLinkedReady.js'
+import { isLinkedBlocked, linkedBlockLines } from './whatsappLinkedBlock.js'
+import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 
 const CLOSING_SOON_MS = 4 * 60 * 60 * 1000
 
@@ -118,8 +136,14 @@ const windowRemainingMs = computed(() => {
 
 const windowOpen = computed(() => windowRemainingMs.value > 0)
 
-// Outside the window a linked device of the WhatsApp Business app still sends free-form replies.
-const linkedReady = useWhatsAppLinkedReady(() => conversationStore.current?.inbox_id)
+// Outside the window a linked device of the WhatsApp Business app still sends free-form replies,
+// unless the number shows signs of a restriction: then only a template goes out.
+const linkedStatus = useWhatsAppLinkedStatus(() => conversationStore.current?.inbox_id)
+const linkedReady = computed(() => linkedStatus.value.ready)
+const linkedBlocked = computed(() => isLinkedBlocked(linkedStatus.value))
+const linkedBlockedLines = computed(() =>
+  linkedBlockLines(linkedStatus.value, t, formatMessageTimestamp)
+)
 
 const windowClosingSoon = computed(
   () => windowOpen.value && windowRemainingMs.value <= CLOSING_SOON_MS

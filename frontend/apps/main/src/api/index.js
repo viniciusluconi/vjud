@@ -468,6 +468,8 @@ const linkWhatsAppDevice = (inboxId) =>
 const unlinkWhatsAppDevice = (inboxId) =>
   http.delete(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, { timeout: 40000 })
 const getWhatsAppLinkedReady = (inboxId) => http.get(`/api/v1/whatsapp/linked-device/${inboxId}/ready`)
+const resumeWhatsAppLinkedDevice = (inboxId) =>
+  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device/resume`, {})
 const getWhatsAppOpenConversation = (contactId, inboxId) =>
   http.get(`/api/v1/whatsapp/contacts/${contactId}/open-conversation`, {
     params: { inbox_id: inboxId }
@@ -800,6 +802,7 @@ export default {
   linkWhatsAppDevice,
   unlinkWhatsAppDevice,
   getWhatsAppLinkedReady,
+  resumeWhatsAppLinkedDevice,
   connectWhatsAppEmbeddedSignup,
   getWhatsAppEmbeddedSignupSettings,
   updateWhatsAppEmbeddedSignupSettings,

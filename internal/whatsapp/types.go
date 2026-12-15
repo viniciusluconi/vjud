@@ -185,6 +185,15 @@ type ParsedAccountUpdate struct {
 	Event  string
 }
 
+// ParsedHealthEvent is a webhook event about the number's standing.
+type ParsedHealthEvent struct {
+	Field  string
+	Event  string
+	Detail string
+	// Until is when a restriction ends, when Meta says.
+	Until time.Time
+}
+
 type ParsedStatus struct {
 	ErrorCode int
 	MessageID string
