@@ -38,6 +38,7 @@ type queries struct {
 	GetAssistantUserIDs     *sqlx.Stmt `query:"get-assistant-user-ids"`
 	GetPacedAssistantUsers  *sqlx.Stmt `query:"get-paced-assistant-user-ids"`
 	GetPacedCandidates      *sqlx.Stmt `query:"get-paced-candidates"`
+	CountPendingTranscripts *sqlx.Stmt `query:"count-pending-transcripts"`
 	GetCalendar             *sqlx.Stmt `query:"get-business-hours-calendar"`
 	CountAITurnsLastDay     *sqlx.Stmt `query:"count-ai-turns-last-day"`
 	InsertAssistantUser     *sqlx.Stmt `query:"insert-assistant-user"`

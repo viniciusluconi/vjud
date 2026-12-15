@@ -14,7 +14,10 @@ import (
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,6 +35,9 @@ const (
 	// maxTranscriptionPromptBytes keeps the vocabulary hint inside Whisper's 224-token prompt.
 	maxTranscriptionPromptBytes = 600
 	maxTranscriptionRetries     = 2
+	// transcriptionTimeout bounds one transcription. Whisper on this server's CPU takes about as long
+	// as the recording, so it allows for long voice messages.
+	transcriptionTimeout = 20 * time.Minute
 )
 
 var (
@@ -75,10 +81,35 @@ func transcriptionExtension(contentType string) (string, bool) {
 	return ext, ok
 }
 
-// TranscriptionEnabled reports whether a transcription provider has a key and a model.
+// TranscriptionEnabled reports whether a transcription provider is set up: a model, and an API key
+// unless the endpoint is a Whisper server on this machine or its private network.
 func (m *Manager) TranscriptionEnabled() bool {
 	cfg, err := m.getRawProviderConfig(models.ProviderTypeTranscription)
-	return err == nil && cfg.APIKey != "" && cfg.Model != ""
+	return err == nil && transcriptionConfigured(cfg)
+}
+
+func transcriptionConfigured(cfg models.ProviderConfig) bool {
+	return cfg.Model != "" && (cfg.APIKey != "" || keylessTranscriptionURL(cfg.BaseURL))
+}
+
+// keylessTranscriptionURL reports whether a base URL points at a self-hosted server: localhost, a
+// loopback or private IP, or a single-label host such as a Docker Compose service ("whisper").
+func keylessTranscriptionURL(baseURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || u.Host == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || (!strings.Contains(host, ".") && !strings.Contains(host, ":")) {
+		return true
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return false
 }
 
 // Transcribe returns the text spoken in an audio file, or "" when nothing was said.
@@ -87,7 +118,7 @@ func (m *Manager) Transcribe(ctx context.Context, audio []byte, contentType stri
 	if err != nil {
 		return "", err
 	}
-	if cfg.APIKey == "" || cfg.Model == "" {
+	if !transcriptionConfigured(cfg) {
 		return "", ErrTranscriptionDisabled
 	}
 	return m.transcribeWith(ctx, cfg, audio, contentType)
@@ -131,7 +162,7 @@ func (m *Manager) transcribeWith(ctx context.Context, cfg models.ProviderConfig,
 		return "", err
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, overallRequestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, transcriptionTimeout)
 	defer cancel()
 	for attempt := 0; ; attempt++ {
 		text, retryAfter, retryable, err := m.transcriptionRequest(ctx, baseURL, cfg.APIKey, formType, body)
@@ -193,10 +224,16 @@ func (m *Manager) transcriptionRequest(ctx context.Context, baseURL, apiKey, for
 	if err != nil {
 		return "", 0, false, fmt.Errorf("creating request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
 	req.Header.Set("Content-Type", formType)
 
-	resp, err := m.providerHTTPClient.Do(req)
+	client := m.transcriptionHTTPClient
+	if client == nil {
+		client = m.providerHTTPClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", 0, false, ctx.Err()
@@ -234,7 +271,7 @@ func (m *Manager) transcriptionRequest(ctx context.Context, baseURL, apiKey, for
 
 // testTranscription sends one second of silence, which checks the key, the URL and the model.
 func (m *Manager) testTranscription(ctx context.Context, cfg models.ProviderConfig) error {
-	if cfg.APIKey == "" {
+	if cfg.APIKey == "" && !keylessTranscriptionURL(cfg.BaseURL) {
 		return ErrApiKeyNotSet
 	}
 	_, err := m.transcribeWith(ctx, cfg, silentWAV(time.Second), "audio/wav")

@@ -1154,6 +1154,13 @@ UPDATE conversation_messages SET source_id = $1 WHERE id = $2;
 -- name: update-message-source-id-by-uuid
 UPDATE conversation_messages SET source_id = $2, updated_at = NOW() WHERE uuid = $1;
 
+-- name: get-pending-transcript-messages
+-- Voice messages whose transcription was queued and never finished (the app stopped meanwhile).
+SELECT uuid FROM conversation_messages
+WHERE created_at > NOW() - $1::interval
+  AND meta->>'transcript_status' = 'pending'
+ORDER BY created_at;
+
 -- name: merge-message-meta-by-uuid
 UPDATE conversation_messages m
 SET meta = COALESCE(m.meta, '{}'::jsonb) || $2::jsonb,

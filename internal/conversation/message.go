@@ -1221,11 +1221,8 @@ func (m *Manager) ProcessIncomingWhatsAppMessage(msg models.Message, isNewConver
 		m.lo.Error("error processing incoming message hooks", "conversation_uuid", msg.ConversationUUID, "error", err)
 	}
 
-	if windowErr != nil {
-		return models.Message{}, windowErr
-	}
-
-	return msg, nil
+	// The message is stored even when the window update failed, so the caller still gets it.
+	return msg, windowErr
 }
 
 // MessageExists checks if a message with the given messageID exists.

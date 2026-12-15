@@ -151,6 +151,8 @@ type App struct {
 	whatsappLinked     *linked.Manager
 	waLinkedSender     whatsappChannel.LinkedSender
 	whatsappIngester   atomic.Pointer[WhatsAppIngester]
+	// transcriber turns received voice messages into text in the background.
+	transcriber *transcriber
 	whatsappIngesterMu sync.Mutex
 	// Inbox IDs whose provider credentials were recently rejected, keyed to the last error time.
 	inboxAuthErrors sync.Map
@@ -381,6 +383,8 @@ func main() {
 	aiAgent.SetWhatsAppTyping(func(inboxID int, sourceID string) { sendWhatsAppTyping(app, inboxID, sourceID) })
 	app.consts.Store(constants)
 	helpCenterCacheOpts.Logger = log.New(helpCenterCacheLogWriter{lo: app.lo}, "", 0)
+
+	app.transcriber = startTranscriber(ctx, app)
 
 	waClient.SetAuthErrorHook(makeWhatsAppAuthErrorHook(app))
 	if err := ensureWhatsAppIngester(app); err != nil {

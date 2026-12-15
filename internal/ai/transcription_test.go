@@ -145,3 +145,38 @@ func TestSilentWAVHeader(t *testing.T) {
 		t.Errorf("unexpected WAV: len %d, header %q", len(wav), wav[:12])
 	}
 }
+
+func TestKeylessTranscriptionURL(t *testing.T) {
+	for url, want := range map[string]bool{
+		"http://whisper:8000/v1":         true,
+		"http://localhost:8000/v1":       true,
+		"http://127.0.0.1:8000/v1":       true,
+		"http://172.18.0.9:8000/v1":      true,
+		"http://192.168.1.20/v1":         true,
+		"http://[::1]:8000/v1":           true,
+		"https://api.groq.com/openai/v1": false,
+		"https://api.openai.com/v1":      false,
+		"http://8.8.8.8/v1":              false,
+		"":                               false,
+		"whisper:8000":                   false,
+	} {
+		if got := keylessTranscriptionURL(url); got != want {
+			t.Errorf("keylessTranscriptionURL(%q) = %v, want %v", url, got, want)
+		}
+	}
+}
+
+func TestTranscriptionConfiguredWithoutKey(t *testing.T) {
+	local := models.ProviderConfig{BaseURL: "http://whisper:8000/v1", Model: "Systran/faster-whisper-small"}
+	if !transcriptionConfigured(local) {
+		t.Error("a local Whisper with a model needs no key")
+	}
+	remote := models.ProviderConfig{BaseURL: "https://api.groq.com/openai/v1", Model: "whisper-large-v3-turbo"}
+	if transcriptionConfigured(remote) {
+		t.Error("a remote provider without a key must stay off")
+	}
+	local.Model = ""
+	if transcriptionConfigured(local) {
+		t.Error("no model means off")
+	}
+}

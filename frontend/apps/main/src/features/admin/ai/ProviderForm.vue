@@ -68,6 +68,9 @@
                   v-bind="componentField"
                 />
               </FormControl>
+              <FormDescription v-if="showTranscriptionFields">{{
+                t('admin.ai.transcriptionKeyHint')
+              }}</FormDescription>
               <FormMessage />
             </FormItem>
           </FormField>
@@ -316,8 +319,21 @@ const embeddingPresets = [
   }
 ]
 
-// Speech to text through an OpenAI-compatible /audio/transcriptions endpoint.
-const transcriptionPresets = [
+// Speech to text through an OpenAI-compatible /audio/transcriptions endpoint. The first two run on
+// this server (the "whisper" service of the deploy compose), free and with no API key.
+const transcriptionPresets = computed(() => [
+  {
+    value: 'local-turbo',
+    label: t('admin.ai.localWhisperTurbo'),
+    base_url: 'http://whisper:8000/v1',
+    model: 'deepdml/faster-whisper-large-v3-turbo-ct2'
+  },
+  {
+    value: 'local-small',
+    label: t('admin.ai.localWhisperSmall'),
+    base_url: 'http://whisper:8000/v1',
+    model: 'Systran/faster-whisper-small'
+  },
   {
     value: 'groq-turbo',
     label: 'Groq whisper-large-v3-turbo',
@@ -342,10 +358,10 @@ const transcriptionPresets = [
     base_url: 'https://api.openai.com/v1',
     model: 'gpt-4o-transcribe'
   }
-]
+])
 
 const presets = computed(() => {
-  if (props.showTranscriptionFields) return transcriptionPresets
+  if (props.showTranscriptionFields) return transcriptionPresets.value
   return props.showEmbeddingFields ? embeddingPresets : completionPresets
 })
 const modelPlaceholder = computed(() => {

@@ -414,6 +414,7 @@ type queries struct {
 	UpdateMessageSourceIDByUUID        *sqlx.Stmt `query:"update-message-source-id-by-uuid"`
 	ApplyWhatsAppMessageStatus         *sqlx.Stmt `query:"apply-whatsapp-message-status"`
 	MergeMessageMetaByUUID             *sqlx.Stmt `query:"merge-message-meta-by-uuid"`
+	GetPendingTranscriptMessages       *sqlx.Stmt `query:"get-pending-transcript-messages"`
 	GetReplyRefByUUID                  *sqlx.Stmt `query:"get-reply-ref-by-uuid"`
 	GetReplyRefBySourceID              *sqlx.Stmt `query:"get-reply-ref-by-source-id"`
 	SetMessageReaction                 *sqlx.Stmt `query:"set-message-reaction"`

@@ -240,8 +240,8 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	// A voice message is stored with its words, so the AI assistant reads them with it.
-	transcript := transcribeInboundAudio(ctx, app, attachments)
+	// A voice message is stored as awaiting its transcript, which the transcriber adds in the background.
+	transcript := inboundTranscriptMeta(app, attachments)
 
 	defer lockWhatsAppConversation(contactID, inboxID)()
 
@@ -292,7 +292,10 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		Meta:             withMetaPatch(buildInboundMeta(app, m), transcript),
 	}
 
-	if _, err := app.conversation.ProcessIncomingWhatsAppMessage(msg, isNewConversation, m.Timestamp); err != nil {
+	stored, err := app.conversation.ProcessIncomingWhatsAppMessage(msg, isNewConversation, m.Timestamp)
+	// A stored message is transcribed even when a later step failed and the ingest will be retried.
+	queueInboundTranscript(app, transcript, stored.UUID)
+	if err != nil {
 		return fmt.Errorf("processing whatsapp message: %w", err)
 	}
 	return nil

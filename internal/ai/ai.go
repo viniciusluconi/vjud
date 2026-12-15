@@ -79,6 +79,8 @@ type Manager struct {
 	httpClient         *http.Client
 	toolHTTPClient     *http.Client
 	providerHTTPClient *http.Client
+	// transcriptionHTTPClient serves speech to text, which can run for minutes on a self-hosted Whisper.
+	transcriptionHTTPClient *http.Client
 	wg                 sync.WaitGroup
 	// ctx is the app lifecycle context; background embedding work ties to it.
 	ctx context.Context
@@ -179,6 +181,8 @@ func New(opts Opts) (*Manager, error) {
 			Timeout:   60 * time.Second,
 			Transport: transport,
 		},
+		// No client timeout: a transcription is bounded by its context (transcriptionTimeout).
+		transcriptionHTTPClient: &http.Client{Transport: transport},
 	}
 	m.chunkCfg.TokenizerFunc = newTokenCounter(opts.Lo)
 	go func() {

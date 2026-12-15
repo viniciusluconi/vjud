@@ -151,6 +151,15 @@ WHERE id = $1 AND status = 'pending';
 -- User IDs of human-paced assistants: their conversations are scheduled by the pacing sweeper, not answered on arrival.
 SELECT a.user_id FROM ai_assistants a JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL WHERE a.human_paced;
 
+-- name: count-pending-transcripts
+-- Recent voice messages from the contact still being transcribed; the paced reply waits for them.
+SELECT COUNT(*) FROM conversation_messages
+WHERE conversation_id = $1
+  AND type = 'incoming'
+  AND sender_type = 'contact'
+  AND created_at > NOW() - $2::interval
+  AND meta->>'transcript_status' = 'pending';
+
 -- name: get-paced-candidates
 -- Open conversations assigned to the given assistant users whose latest public message is from the contact.
 SELECT c.id AS conversation_id, c.assigned_user_id, i.channel AS inbox_channel,

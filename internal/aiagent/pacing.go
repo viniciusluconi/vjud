@@ -35,6 +35,9 @@ const (
 	// quickPrepLead is how long after the customer's last message a quick reply starts being
 	// prepared; it is held until its send time, and dropped if the customer writes again.
 	quickPrepLead = 3 * time.Second
+	// transcriptWaitLimit is how long a paced reply waits for the customer's voice message to be
+	// transcribed; past it the assistant answers with the recording marked as untranscribed.
+	transcriptWaitLimit = 30 * time.Minute
 
 	// WhatsApp allows free-form replies for 24 hours after the customer's last message; keep a margin
 	// so a reply prepared near the edge is not rejected by Meta.
@@ -397,9 +400,24 @@ func (m *Manager) sweepPaced(ctx context.Context) {
 			m.windowExpired(row.ConversationID, row.LastInboundID, a)
 			continue
 		}
+		if m.awaitingTranscript(row.ConversationID) {
+			continue
+		}
 		m.lo.Debug("ai pacing: reply due", "conversation_id", row.ConversationID, "due", d.Due, "last_inbound_id", row.LastInboundID)
 		m.enqueue(row.ConversationID)
 	}
+}
+
+// awaitingTranscript reports whether a recent voice message from the customer is still being
+// transcribed, so the reply waits to read what was said.
+func (m *Manager) awaitingTranscript(convID int) bool {
+	var n int
+	interval := strconv.Itoa(int(transcriptWaitLimit.Seconds())) + " seconds"
+	if err := m.q.CountPendingTranscripts.Get(&n, convID, interval); err != nil {
+		m.lo.Error("error checking pending transcripts for ai pacing", "conversation_id", convID, "error", err)
+		return false
+	}
+	return n > 0
 }
 
 // loadCalendar reads a business-hours record; a missing or unset one means always open.
