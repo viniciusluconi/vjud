@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"math/rand/v2"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -44,6 +46,11 @@ const (
 	// combined. The per-call 60s clock (ai.overallRequestTimeout) nests inside it.
 	emailRunTimeout    = 3 * time.Minute
 	livechatRunTimeout = 90 * time.Second
+
+	// Chat replies go out as separate bubbles with a short typing pause between them.
+	maxChatBubbles = 4
+	bubblePauseMin = 1200 * time.Millisecond
+	bubblePauseMax = 3500 * time.Millisecond
 )
 
 // nonActionableCategories are status categories the assistant skips; it replies only to open
@@ -288,6 +295,10 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	if len(contactLines) == 0 {
 		systemPrompt += "\n\n" + noContactIdentityNote
 	}
+	chat := conv.InboxChannel != channelEmail
+	if chat {
+		systemPrompt += "\n\n" + chatStyleNote
+	}
 	loc := m.ai.WorkspaceLocation()
 	history := m.buildHistory(msgs, conv.ContactID, loc)
 	// Keep customer-controlled data (contact fields, subject, attributes) out of the system prompt; it
@@ -383,12 +394,29 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	}
 	if answer != "" {
 		m.lo.Debug("ai agent replying", "conversation_uuid", conv.UUID, "reply_len", len(answer))
-		if err := m.postReply(conv, assistant, answer, replyMeta(answerSuggestions, articleIDs)); err != nil {
-			m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffError")))
-			return
+		bubbles := []string{answer}
+		if chat {
+			bubbles = splitChatBubbles(answer)
+		}
+		bubbleIDs := bubbleArticleIDs(bubbles, articleIDs)
+		for i, bubble := range bubbles {
+			var suggestions []string
+			if i == len(bubbles)-1 {
+				suggestions = answerSuggestions
+			}
+			if i > 0 {
+				m.typingPause(ctx, conv.UUID, bubble)
+			}
+			if err := m.postReply(conv, assistant, bubble, replyMeta(suggestions, bubbleIDs[i])); err != nil {
+				m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffError")))
+				return
+			}
 		}
 	}
 	if confirm != "" {
+		if chat && answer != "" {
+			m.typingPause(ctx, conv.UUID, confirm)
+		}
 		if len(confirmSuggestions) == 0 {
 			confirmSuggestions = []string{m.i18n.T("globals.messages.yes"), m.i18n.T("ai.agent.needMoreHelp")}
 		}
@@ -423,6 +451,82 @@ func (m *Manager) failedRunReason(outcome *runOutcome, reason string) string {
 		names[i] = t.displayName
 	}
 	return strings.TrimSpace(reason + " " + m.i18n.Ts("ai.agent.handoffToolsCalled", "tools", html.EscapeString(strings.Join(names, ", "))))
+}
+
+// typingPause waits about as long as a person takes to type the next bubble, showing the typing
+// indicator on the widget meanwhile.
+func (m *Manager) typingPause(ctx context.Context, conversationUUID, next string) {
+	pause := bubblePauseMin + time.Duration(len([]rune(next)))*15*time.Millisecond
+	pause = min(pause, bubblePauseMax) + randomDuration(0, 500*time.Millisecond)
+	stop := m.keepTyping(conversationUUID)
+	sleepCtx(ctx, pause)
+	stop()
+}
+
+func randomDuration(lo, hi time.Duration) time.Duration {
+	if hi <= lo {
+		return lo
+	}
+	return lo + rand.N(hi-lo)
+}
+
+var (
+	bubbleBreakRegexp = regexp.MustCompile(`\n[ \t]*\n\s*`)
+	listItemRegexp    = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s`)
+)
+
+// splitChatBubbles turns a chat reply into separate messages at blank lines. A list stays in one
+// message together with the line that introduces it, and anything past maxChatBubbles joins the last.
+func splitChatBubbles(answer string) []string {
+	answer = strings.TrimSpace(strings.ReplaceAll(answer, "\r\n", "\n"))
+	var bubbles []string
+	for _, part := range bubbleBreakRegexp.Split(answer, -1) {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if n := len(bubbles); n > 0 && listItemRegexp.MatchString(part) {
+			prev := bubbles[n-1]
+			lines := strings.Split(prev, "\n")
+			if last := lines[len(lines)-1]; listItemRegexp.MatchString(last) || strings.HasSuffix(strings.TrimSpace(last), ":") {
+				bubbles[n-1] = prev + "\n" + part
+				continue
+			}
+		}
+		bubbles = append(bubbles, part)
+	}
+	if len(bubbles) > maxChatBubbles {
+		bubbles = append(bubbles[:maxChatBubbles-1], strings.Join(bubbles[maxChatBubbles-1:], "\n\n"))
+	}
+	if len(bubbles) == 0 {
+		return []string{answer}
+	}
+	return bubbles
+}
+
+// bubbleArticleIDs gives each bubble the articles it cites inline; articles cited nowhere inline
+// (listed via [[sources]]) go with the last bubble.
+func bubbleArticleIDs(bubbles []string, articleIDs []int) [][]int {
+	out := make([][]int, len(bubbles))
+	if len(articleIDs) == 0 {
+		return out
+	}
+	used := map[int]bool{}
+	for i, bubble := range bubbles {
+		for _, id := range articleIDs {
+			if strings.Contains(bubble, fmt.Sprintf("[[cite:%d]]", id)) {
+				out[i] = append(out[i], id)
+				used[id] = true
+			}
+		}
+	}
+	last := len(bubbles) - 1
+	for _, id := range articleIDs {
+		if !used[id] {
+			out[last] = append(out[last], id)
+		}
+	}
+	return out
 }
 
 // keepTyping re-broadcasts typing until the returned stop func runs; the widget clears the indicator 5s after the last event.
