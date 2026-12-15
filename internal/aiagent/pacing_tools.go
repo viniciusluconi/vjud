@@ -61,7 +61,7 @@ func (t *silenceTool) Execute(_ context.Context, args string) (string, error) {
 	t.outcome.silent = true
 	t.outcome.silenceReason = strings.TrimSpace(in.Motivo)
 	t.outcome.trace = append(t.outcome.trace, "nao_responder: "+t.outcome.silenceReason)
-	return "Registrado: nenhuma mensagem será enviada ao devedor. Não escreva texto na resposta.", nil
+	return "Registrado: nenhuma mensagem será enviada ao devedor. Encerre sem escrever texto. Se na verdade você ainda vai responder ao devedor, não chame outra ferramenta por causa disso: escreva a <mensagem> agora e ela substitui esta decisão.", nil
 }
 
 // notifyTeamTool writes the internal note of the attendance base (item 4.3) and alerts the team,

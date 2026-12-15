@@ -306,8 +306,11 @@ func TestPacedAnswerCheck(t *testing.T) {
 	if len(out.trace) != 4 {
 		t.Fatalf("each correction must show in the trace, got %v", out.trace)
 	}
-	out.silent = true
-	if fix := check(""); fix != "" {
-		t.Fatalf("a silent run must not be sent back, got %q", fix)
+	out.silent, out.silenceReason = true, "placeholder"
+	if fix := check(""); fix != "" || !out.silent {
+		t.Fatalf("a silent run with no message must stay silent and not be sent back, got %q silent=%v", fix, out.silent)
+	}
+	if fix := check("<mensagem>Bom dia.</mensagem>"); fix != "" || out.silent || out.silenceReason != "" {
+		t.Fatalf("a valid message written after nao_responder must replace the silence; fix=%q silent=%v", fix, out.silent)
 	}
 }

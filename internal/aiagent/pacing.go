@@ -726,10 +726,17 @@ Escreva agora a resposta final ao devedor, inteira entre <mensagem> e </mensagem
 
 // pacedAnswerCheck rejects a final answer that would send nothing (no <mensagem>, an empty one or
 // one with internal terms), so the model gets a chance to rewrite it instead of the customer
-// going unanswered. A run that chose silence is left alone.
+// going unanswered. In a run that chose silence, a valid <mensagem> written afterwards is the
+// model's final decision and replaces the silence (Opus 5.5 sometimes calls nao_responder as a
+// placeholder before answering); with no valid message the silence stands.
 func pacedAnswerCheck(outcome *runOutcome) func(string) string {
 	return func(answer string) string {
 		if outcome.silent {
+			if _, _, blocked := extractPacedMessage(answer); blocked == "" {
+				outcome.silent = false
+				outcome.trace = append(outcome.trace, "nao_responder substituído pela mensagem escrita depois ("+outcome.silenceReason+")")
+				outcome.silenceReason = ""
+			}
 			return ""
 		}
 		if _, _, blocked := extractPacedMessage(answer); blocked != "" {
