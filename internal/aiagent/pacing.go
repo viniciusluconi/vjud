@@ -3,9 +3,10 @@ package aiagent
 // Human-paced mode: the WhatsApp attendant behaviour. Replies are not sent on arrival; a sweeper
 // picks conversations whose customer is waiting and runs the assistant only when a person would
 // answer: after the customer stops typing, after a short random wait, within business hours,
-// never on top of the office (a message from the office pauses the assistant until the next
-// business day) and only inside WhatsApp's 24-hour customer service window. The assistant may
-// stay silent and notifies the team through internal notes instead of handing the conversation off.
+// never on top of the office (after a message from the office the assistant stays silent until the
+// next business day, and what the customer wrote meanwhile is not answered the next day) and only
+// inside WhatsApp's 24-hour customer service window. The assistant may stay silent and notifies
+// the team through internal notes instead of handing the conversation off.
 
 import (
 	"context"
@@ -243,6 +244,10 @@ type pacedDecision struct {
 	SendAt time.Time
 	// WindowEnd is when WhatsApp stops accepting free-form replies; zero when not applicable.
 	WindowEnd time.Time
+	// OfficePaused is set when the reply would fall in the pause after an office message: the
+	// office is handling the conversation, so the assistant stays silent instead of answering
+	// the next business day.
+	OfficePaused bool
 }
 
 func pacingSeed(convID, msgID int) uint32 {
@@ -271,16 +276,16 @@ func decidePaced(st pacedState, cal calendar, p models.Pacing, whatsapp bool) pa
 		sendAt = earliest
 	}
 
-	movedToMorning := false
+	movedToMorning, officePaused := false, false
 	if !p.OfficePauseDisabled && !st.LastOfficeAt.IsZero() {
 		if until := cal.nextBusinessDayOpening(st.LastOfficeAt); earliest.Before(until) {
 			earliest = until
-			movedToMorning = true
+			movedToMorning, officePaused = true, true
 		}
 	}
 	due := earliest
 	if p.AnyTime {
-		// Replies go out at any hour; only the office pause moves them to the next business morning.
+		// Replies go out at any hour; only the office pause holds them (and then OfficePaused silences them).
 	} else if open := cal.nextOpen(earliest); open.After(earliest) || movedToMorning {
 		due = open
 		movedToMorning = true
@@ -294,7 +299,7 @@ func decidePaced(st pacedState, cal calendar, p models.Pacing, whatsapp bool) pa
 	if movedToMorning || sendAt.Before(due) {
 		sendAt = due
 	}
-	d := pacedDecision{Due: due, SendAt: sendAt}
+	d := pacedDecision{Due: due, SendAt: sendAt, OfficePaused: officePaused}
 	if whatsapp && !p.WindowGuardDisabled {
 		d.WindowEnd = st.LastInboundAt.Add(whatsAppWindow - whatsAppWindowMargin)
 	}
@@ -393,6 +398,10 @@ func (m *Manager) sweepPaced(ctx context.Context) {
 			LastOfficeAt:   row.LastOfficeAt.Time,
 		}
 		d := decidePaced(st, cal, a.Pacing, row.InboxChannel == channelWhatsApp)
+		if d.OfficePaused {
+			m.officePausedSilence(row.ConversationID, row.LastInboundID, a)
+			continue
+		}
 		if now.Before(d.Due) {
 			continue
 		}
@@ -479,6 +488,14 @@ func (m *Manager) countFailure(convID, msgID int) int {
 	}
 	m.redis.Expire(c, key, 24*time.Hour)
 	return int(n)
+}
+
+// officePausedSilence leaves a customer message to the team: someone from the office wrote in the
+// conversation, and what the customer sends until the next business day is not answered the next day.
+func (m *Manager) officePausedSilence(convID, msgID int, a models.Assistant) {
+	m.markHandled(convID, msgID)
+	m.recordEvent(a.ID, convID, "silence")
+	m.lo.Info("ai paced: office wrote in this conversation, staying silent", "conversation_id", convID, "last_inbound_id", msgID)
 }
 
 // windowExpired leaves the waiting customer to the team: WhatsApp no longer accepts a free-form reply.

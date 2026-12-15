@@ -73,12 +73,12 @@ func TestQuickReplyDecision(t *testing.T) {
 			t.Fatalf("prep should start %v after the message, got %v", quickPrepLead, d.Due.Sub(in))
 		}
 	}
-	// The pause after an office message still moves the reply to the next business day.
+	// The pause after an office message still applies to quick replies: the assistant stays silent.
 	biz := newCalendar(time.UTC, false, []byte(`{"Monday":{"open":"08:00","close":"18:00"},"Tuesday":{"open":"08:00","close":"18:00"}}`), nil)
 	mon := time.Date(2026, 12, 14, 15, 0, 0, 0, time.UTC)
 	d := decidePaced(pacedState{ConversationID: 9, LastInboundID: 1, LastInboundAt: mon, LastOfficeAt: mon.Add(-time.Minute)}, biz, p, true)
-	if d.Due.Before(time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC)) || d.SendAt.Before(d.Due) {
-		t.Fatalf("office pause lost: due %v send %v", d.Due, d.SendAt)
+	if !d.OfficePaused || d.Due.Before(time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC)) {
+		t.Fatalf("office pause lost: %+v", d)
 	}
 	// Zero maximum keeps the minute-based pacing.
 	p2 := models.Pacing{AnyTime: true}

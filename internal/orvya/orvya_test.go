@@ -109,7 +109,7 @@ func TestFormatCNJ(t *testing.T) {
 }
 
 func TestContactName(t *testing.T) {
-	if got := ContactName("INGRID DOS SANTOS - Devedora"); got != "INGRID DOS SANTOS" {
+	if got := ContactName("JOANA DOS TESTES - Devedora"); got != "JOANA DOS TESTES" {
 		t.Fatal(got)
 	}
 	if got := ContactName("  Ana   Paula  Souza "); got != "Ana Paula Souza" {
@@ -118,10 +118,10 @@ func TestContactName(t *testing.T) {
 }
 
 func TestNames(t *testing.T) {
-	if NormalizeName("INGRID DOS SANTOS - Devedora") != "ingrid dos santos" || NormalizeName("João  Conceição") != "joao conceicao" {
+	if NormalizeName("JOANA DOS TESTES - Devedora") != "joana dos testes" || NormalizeName("João  Conceição") != "joao conceicao" {
 		t.Fatal("normalize")
 	}
-	if FirstName("INGRID DOS SANTOS - Devedora") != "Ingrid" {
+	if FirstName("JOANA DOS TESTES - Devedora") != "Joana" {
 		t.Fatal("first name")
 	}
 	if FormatBRL(123456789) != "R$ 1.234.567,89" || FormatBRL(5) != "R$ 0,05" {

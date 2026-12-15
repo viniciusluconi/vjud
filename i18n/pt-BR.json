@@ -2087,7 +2087,7 @@
   "admin.ai.assistant.pacing.anyTime": "Responder a qualquer hora (24 horas, todos os dias)",
   "admin.ai.assistant.pacing.anyTimeHint": "O assistente responde também à noite, em fins de semana e feriados. O horário acima passa a definir só os dias úteis do escritório: os prazos que o assistente promete e a pausa depois de uma mensagem do escritório.",
   "admin.ai.assistant.pacing.officePause": "Pausar quando o escritório escrever",
-  "admin.ai.assistant.pacing.officePauseHint": "Uma mensagem do escritório (celular, WhatsApp Web ou outro atendente) para o assistente naquela conversa até o próximo dia útil.",
+  "admin.ai.assistant.pacing.officePauseHint": "Uma mensagem do escritório (celular, WhatsApp Web ou outro atendente) para o assistente naquela conversa até o próximo dia útil. O que o cliente escrever nesse período fica com a equipe: o assistente não responde no dia seguinte.",
   "admin.ai.assistant.pacing.windowGuard": "Respeitar a janela de 24 horas do WhatsApp",
   "admin.ai.assistant.pacing.windowGuardHint": "Com a janela fechada, o assistente não envia e deixa uma nota para a equipe responder com um modelo aprovado.",
   "admin.ai.assistant.pacing.ignoredFieldsHint": "Neste modo, as opções de tom, tamanho, transferência e referências a artigos não são usadas: as instruções e os limites definem a voz, e a equipe de reserva é a avisada pelas notas do assistente.",

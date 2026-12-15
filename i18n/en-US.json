@@ -2087,7 +2087,7 @@
   "admin.ai.assistant.pacing.anyTime": "Reply at any time (24/7)",
   "admin.ai.assistant.pacing.anyTimeHint": "The assistant also replies at night, on weekends and holidays. The business hours above then only define the office working days: the deadlines the assistant promises and the pause after an office message.",
   "admin.ai.assistant.pacing.officePause": "Pause when the office writes",
-  "admin.ai.assistant.pacing.officePauseHint": "A message from the office (phone, WhatsApp Web or another agent) stops the assistant in that conversation until the next business day.",
+  "admin.ai.assistant.pacing.officePauseHint": "A message from the office (phone, WhatsApp Web or another agent) stops the assistant in that conversation until the next business day. What the customer writes in that time is left to the team: the assistant does not answer it the next day.",
   "admin.ai.assistant.pacing.windowGuard": "Respect WhatsApp's 24-hour window",
   "admin.ai.assistant.pacing.windowGuardHint": "When the window has closed, the assistant does not send and leaves a note for the team to answer with an approved template.",
   "admin.ai.assistant.pacing.ignoredFieldsHint": "In this mode the tone, length, handoff and article reference options are not used: the instructions and guardrails define the voice, and the fallback team is the one notified by the assistant's notes.",
