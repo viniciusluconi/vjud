@@ -84,6 +84,7 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/reaction", perm(handleReactToMessage, "messages:write"))
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/forward", perm(handleForwardMessage, "messages:write"))
 	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/transcribe", perm(handleTranscribeMessage, "messages:write"))
+	g.POST("/api/v1/conversations/{cuuid}/messages/{uuid}/ai-suggestion", perm(handleDecideAISuggestion, "messages:write"))
 	g.GET("/api/v1/ai/transcription/status", perm(handleGetTranscriptionStatus, "messages:read"))
 	g.DELETE("/api/v1/conversations/{cuuid}/messages/{uuid}", perm(handleDeleteMessage, "messages:write_private"))
 	g.POST("/api/v1/conversations", perm(handleCreateConversation, "conversations:write"))

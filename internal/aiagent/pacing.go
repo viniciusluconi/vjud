@@ -501,12 +501,32 @@ const (
 
 // teamNote posts a system note from the assistant, mentioning its team unless it is a plain record.
 func (m *Manager) teamNote(conv cmodels.Conversation, a models.Assistant, kind, text string, tags []string) {
-	body := "<p><strong>IA · " + strings.ToUpper(noteKindLabel(kind)) + "</strong></p><p>" + htmlLines(text) + "</p>"
+	m.postTeamNote(conv, a, kind, "<p><strong>"+noteHeader(kind)+"</strong></p><p>"+htmlLines(text)+"</p>", nil, tags)
+}
+
+// teamNoteContent posts a note laid out for the team; a suggestion goes in its meta, where the
+// team accepts or rejects it.
+func (m *Manager) teamNoteContent(conv cmodels.Conversation, a models.Assistant, n teamNoteContent, tags []string) {
+	m.postTeamNote(conv, a, n.Kind, n.html(), suggestionMeta(n), tags)
+}
+
+// pacedOrvyaHooks are the side effects of the Orvya tools in a real conversation.
+func (m *Manager) pacedOrvyaHooks(conv cmodels.Conversation, a models.Assistant) orvyaHooks {
+	return orvyaHooks{
+		teamNote: func(n teamNoteContent) { m.teamNoteContent(conv, a, n, nil) },
+		nameContact: func(name string) error {
+			first, last := contactNameFromOrvya(name, conv.Contact.FirstName, conv.Contact.LastName)
+			return m.user.SetContactName(conv.ContactID, first, last)
+		},
+	}
+}
+
+func (m *Manager) postTeamNote(conv cmodels.Conversation, a models.Assistant, kind, body string, meta json.RawMessage, tags []string) {
 	var mentions []cmodels.MentionInput
 	if kind != noteUrgencyRegister && a.FallbackTeamID.Valid {
 		mentions = []cmodels.MentionInput{{Type: cmodels.MentionTypeTeam, ID: int(a.FallbackTeamID.Int)}}
 	}
-	if _, err := m.convo.SendPrivateNote(nil, a.UserID, conv.UUID, body, mentions); err != nil {
+	if _, err := m.convo.SendPrivateNoteWithMeta(nil, a.UserID, conv.UUID, body, mentions, meta); err != nil {
 		m.lo.Error("error posting ai team note", "conversation_uuid", conv.UUID, "error", err)
 	}
 	tags = append(tags, kindTag(kind))
@@ -568,6 +588,12 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		}
 		msgs = append(msgs, msg)
 	}
+	// A suggestion the team accepted comes first: the assistant continues the conversation with it,
+	// answering anything the debtor wrote in the meantime too.
+	if s, ok := m.pendingAcceptedSuggestion(conv.ID); ok {
+		m.runAcceptedSuggestion(ctx, conv, a, msgs, s)
+		return
+	}
 	last := lastPublic(msgs)
 	if last == nil || last.Type != cmodels.MessageIncoming || last.SenderType != cmodels.SenderTypeContact {
 		return
@@ -603,9 +629,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, conv: conv, assistant: a, outcome: outcome},
 	}
-	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, func(text string) {
-		m.teamNote(conv, a, noteUrgencyRegister, text, nil)
-	})...)
+	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
 	tctx := ai.ToolContext{
 		ContactID:        conv.Contact.ID,
 		ContactType:      conv.Contact.Type,
@@ -896,6 +920,9 @@ func (m *Manager) buildPacedHistory(msgs []cmodels.Message, contactID, systemUse
 			}
 			text += strings.Join(markers, "\n")
 		}
+		if msg.Private && isAIReply(msg) {
+			text += suggestionDecisionLine(meta)
+		}
 		content := "[" + formatPacedTime(msg.CreatedAt, loc) + " · " + label + "]\n" + text
 		history = append(history, aimodels.ChatMessage{Role: role, Content: content, Images: images})
 	}
@@ -980,6 +1007,7 @@ COMO LER O HISTÓRICO
   NOTA INTERNA DA EQUIPE = orientação da equipe, que o devedor não vê;
   NOTA INTERNA registrada por você (IA) = nota que você já deixou para a equipe.
 - Os marcadores são metadados: nunca os copie na sua resposta.
+- Quando a equipe aceita a sugestão de uma nota sua, você é chamado de novo e o histórico termina com uma NOTA INTERNA DA EQUIPE dizendo o que foi aprovado: continue a conversa com o devedor conforme essa sugestão.
 - O que a equipe escreveu (mensagens do ESCRITÓRIO e notas internas da equipe) não foi escrito por você, prevalece sobre as suas mensagens e vale como a posição atual do escritório. Não contradiga nem repita.
 - Marcadores como [áudio sem transcrição], [imagem não lida] e [arquivo ... conteúdo não lido] indicam conteúdo que você não conseguiu ver; siga as instruções do escritório para esses casos.
 - Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente horário, espera ou demora, salvo para retomar com naturalidade ("Bom dia. Sobre o que o senhor perguntou ontem: ...").
@@ -992,11 +1020,12 @@ NÃO PRESUMA O QUE O DEVEDOR QUER
 
 FERRAMENTAS
 - nao_responder: decisão final de ficar em silêncio, quando as instruções mandarem (por exemplo, só "ok", "obrigado", emoji, figurinha ou reação sem nada pendente; "vou ver e te falo"; mensagem que não é para o escritório; ofensa sem pergunta nem pedido; ameaça de violência; pedido de não receber mensagens já confirmado). Não é pausa nem espera: se você vai escrever uma <mensagem> nesta vez, não a chame. Depois de usá-la, encerre sem escrever nada.
-- acionar_equipe: deixa uma nota interna para a equipe, que nunca é enviada ao devedor. Use sempre que as instruções mandarem registrar ou acionar a equipe, com o tipo certo: registro, execucao, decisao, urgente ou nao_receber_mensagens. Chame antes de escrever a <mensagem>: o resultado volta para você e então você escreve a mensagem, dizendo o que será feito e até quando.
+- acionar_equipe: deixa uma nota interna para a equipe, que nunca é enviada ao devedor. Use sempre que as instruções mandarem registrar ou acionar a equipe, com o tipo certo: registro, execucao, decisao, urgente ou nao_receber_mensagens. Chame antes de escrever a <mensagem>: o resultado volta para você e então você escreve a mensagem.
+- Prometa retorno ("te envio", "te retorno", "te respondo por aqui até ...") só quando o devedor ficou esperando algo que o escritório vai fazer ou responder: boleto ou link, proposta, valor, resposta a um pedido de decisão, ou a resposta à pergunta dele que você não pôde dar. Se você já respondeu o que ele perguntou, pare na resposta: não acrescente "vou conferir", "vou verificar" nem "te retorno", mesmo que tenha acionado a equipe.
 - Uma mesma resposta pode exigir as duas coisas, por exemplo: ameaça de violência = acionar_equipe (urgente) e depois nao_responder.
 - buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.
 - Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: "vou pagar dia 9", "paguei a parcela", "mandei o comprovante"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.
-- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).
+- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada e não diga que o acordo está errado ou incompleto: siga o que o resultado manda. Se o que o devedor pediu não depende desses dados, responda normalmente e pare aí.
 
 REGRAS DE SAÍDA
 - A mensagem ao devedor vai entre <mensagem> e </mensagem>. Só o que estiver dentro dessa marcação é enviado; o resto é descartado.
@@ -1013,7 +1042,7 @@ REGRAS DE SAÍDA
 var classicPromptReplacer = strings.NewReplacer(
 	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, alguns segundos depois da última mensagem dele. Responda a tudo o que ele escreveu desde a última mensagem sua ou do escritório, numa resposta só. Não comente",
 	"- Você só é chamado quando há mensagem do devedor ainda sem resposta, já dentro do horário de resposta e depois da espera. Não comente",
-	"\n- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.\n- Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: \"vou pagar dia 9\", \"paguei a parcela\", \"mandei o comprovante\"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.\n- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada: siga o que o resultado manda (frase curta ao devedor e acionar_equipe).",
+	"\n- buscar_pessoa_por_telefone, confirmar_identidade, buscar_processos_da_pessoa e buscar_acordo: leem os dados do escritório (processos, partes e acordos), só para leitura. registrar_no_acordo: acrescenta nas observações do acordo uma informação que o devedor deu sobre ele (data em que vai pagar, mesmo depois do vencimento, ou pagamento que diz ter feito); não muda parcela, data, valor nem situação e não vale como aceite. Fora isso, nada do que você faz cria ou altera acordo. Use-as como as instruções mandam, antes de escrever a <mensagem>, e nunca as cite ao devedor.\n- Quando o devedor só informa algo sobre o acordo, sem pedir resposta do escritório (por exemplo: \"vou pagar dia 9\", \"paguei a parcela\", \"mandei o comprovante\"), use registrar_no_acordo e diga que deixou registrado no sistema. Nesses casos não prometa retorno nem prazo e não acione a equipe por causa disso.\n- Se uma consulta responder FALHA_CONSULTA ou DADOS_INCOMPLETOS, não invente nem complete nada e não diga que o acordo está errado ou incompleto: siga o que o resultado manda. Se o que o devedor pediu não depende desses dados, responda normalmente e pare aí.",
 	"",
 	"tabelas ou links formatados. Emoji só de vez em quando, no máximo um. Quebra de linha só no bloco dos dados de pagamento.",
 	"tabelas, links formatados ou emojis. Quebra de linha só no bloco da proposta ou dos dados de pagamento.",
@@ -1074,7 +1103,7 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
-	tools = append(tools, m.orvyaTools(a, 0, "", outcome, nil)...)
+	tools = append(tools, m.orvyaTools(a, 0, "", outcome, orvyaHooks{})...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
@@ -1185,7 +1214,7 @@ func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID 
 		&silenceTool{outcome: outcome},
 		&notifyTeamTool{m: m, assistant: a, outcome: outcome, dryRun: true},
 	}
-	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, nil)...)
+	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, orvyaHooks{})...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, buildPacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)

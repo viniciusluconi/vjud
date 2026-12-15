@@ -272,6 +272,25 @@ func NormalizeName(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
+// ContactName is the person's name as registered, without a trailing " - Devedora" style suffix
+// and with single spaces.
+func ContactName(name string) string {
+	if i := strings.Index(name, " - "); i > 0 {
+		name = name[:i]
+	}
+	return strings.Join(strings.Fields(name), " ")
+}
+
+// FormatCNJ writes a 20-digit lawsuit number as NNNNNNN-DD.AAAA.J.TR.OOOO; anything else is
+// returned as is.
+func FormatCNJ(number string) string {
+	d := onlyDigits(number)
+	if len(d) != 20 || len(d) != len(strings.TrimSpace(number)) {
+		return number
+	}
+	return d[:7] + "-" + d[7:9] + "." + d[9:13] + "." + d[13:14] + "." + d[14:16] + "." + d[16:]
+}
+
 // FirstName returns the first word of a name, capitalized.
 func FirstName(name string) string {
 	f := strings.Fields(strings.TrimSpace(strings.SplitN(name, " - ", 2)[0]))
@@ -433,18 +452,18 @@ func (c *Client) AgreementsOf(ctx context.Context, lawsuitIDs []string) ([]Agree
 }
 
 var (
-	lineRe  = regexp.MustCompile(`(?i)^\s*(?:PARCELA\s*(\d+))?.*?VENCIMENTO\s*:\s*(.*?)\s*-\s*VALOR\s*:\s*(.*?)\s*(?:-\s*STATUS\s*:\s*(.*))?$`)
+	// The office writes the due date as "VENCIMENTO:" or "Venc.:".
+	lineRe  = regexp.MustCompile(`(?i)^\s*(?:PARCELA\s*(\d+))?.*?VENC(?:IMENTO|\.)?\s*:\s*(.*?)\s*-\s*VALOR\s*:\s*(.*?)\s*(?:-\s*STATUS\s*:\s*(.*))?$`)
 	dateRe  = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{2,4})$`)
 	moneyRe = regexp.MustCompile(`R?\$?\s*([0-9][0-9.]*,[0-9]{2}|[0-9]+)`)
 )
 
 // ParseInstallments reads the "PARCELA NN - VENCIMENTO: dd/mm/aaaa - VALOR: R$ x - STATUS: ..."
-// lines. Anything it cannot read with certainty is reported in problems, so the assistant passes
-// the case to the team instead of guessing.
+// lines (also "Parcela NN - Venc.: ..."). Anything it cannot read with certainty is reported in
+// problems, naming the installment, so the assistant passes the case to the team instead of guessing.
 func ParseInstallments(text string) ([]Installment, []string) {
 	var out []Installment
 	var problems []string
-	seen := map[int]bool{}
 	for _, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
 		if line == "" {
@@ -452,16 +471,16 @@ func ParseInstallments(text string) ([]Installment, []string) {
 		}
 		m := lineRe.FindStringSubmatch(line)
 		if m == nil {
-			problems = append(problems, "linha de parcela fora do padrão")
+			problems = append(problems, "uma linha de parcela fora do padrão")
 			continue
 		}
 		var in Installment
 		if m[1] != "" {
 			in.Number, _ = strconv.Atoi(m[1])
-			if seen[in.Number] {
-				problems = append(problems, fmt.Sprintf("parcela %02d aparece mais de uma vez", in.Number))
-			}
-			seen[in.Number] = true
+		}
+		name := "parcela sem número"
+		if in.Number > 0 {
+			name = fmt.Sprintf("parcela %02d", in.Number)
 		}
 		due := strings.TrimSpace(m[2])
 		switch {
@@ -470,12 +489,12 @@ func ParseInstallments(text string) ([]Installment, []string) {
 		case dateRe.MatchString(due):
 			t, ok := parseBRDate(due)
 			if !ok {
-				problems = append(problems, "vencimento inválido: "+due)
+				problems = append(problems, name+" com vencimento inválido ("+due+")")
 			}
 			in.DueDate = t
 			in.Due = t.Format("02/01/2006")
 		default:
-			problems = append(problems, "vencimento não informado")
+			problems = append(problems, name+" sem vencimento")
 			in.Due = "não informado"
 		}
 		mm := moneyRe.FindStringSubmatch(m[3])
@@ -484,21 +503,61 @@ func ParseInstallments(text string) ([]Installment, []string) {
 			cents, ok = parseBRL(mm[1])
 		}
 		if !ok || cents <= 0 {
-			problems = append(problems, "valor de parcela não informado")
+			problems = append(problems, name+" sem valor legível")
 		}
 		in.Cents = cents
 		in.Value = FormatBRL(cents)
 		in.RawState = strings.TrimSpace(m[4])
 		in.Status = classifyStatus(in.RawState)
 		if in.Status == "não informado" {
-			problems = append(problems, "situação de parcela não informada")
+			if in.RawState == "" {
+				problems = append(problems, name+" sem status")
+			} else {
+				problems = append(problems, name+" com status que não diz se foi paga ("+in.RawState+")")
+			}
 		}
 		out = append(out, in)
 	}
 	if len(out) == 0 {
-		problems = append(problems, "acordo sem parcelas registradas")
+		problems = append(problems, "nenhuma linha de parcela legível na descrição do acordo")
 	}
+	problems = append(problems, renumberRepeated(out)...)
 	return out, dedupe(problems)
+}
+
+// renumberRepeated handles installment numbers typed more than once. The office often copies the
+// first line and keeps "PARCELA 01" on every row: when the repeated rows have different due dates
+// the numbering is only a typo, so the numbers are dropped and the rows are told apart by due date.
+// The same number with the same due date is a duplicated row and is reported.
+func renumberRepeated(in []Installment) []string {
+	byNumber := map[int][]Installment{}
+	for _, it := range in {
+		if it.Number > 0 {
+			byNumber[it.Number] = append(byNumber[it.Number], it)
+		}
+	}
+	repeated := false
+	var problems []string
+	for n, rows := range byNumber {
+		if len(rows) < 2 {
+			continue
+		}
+		repeated = true
+		dues := map[string]bool{}
+		for _, r := range rows {
+			if dues[r.Due] {
+				problems = append(problems, fmt.Sprintf("parcela %02d repetida com o mesmo vencimento (%s)", n, r.Due))
+				break
+			}
+			dues[r.Due] = true
+		}
+	}
+	if repeated && len(problems) == 0 {
+		for i := range in {
+			in[i].Number = 0
+		}
+	}
+	return problems
 }
 
 func dedupe(s []string) []string {
@@ -513,8 +572,16 @@ func dedupe(s []string) []string {
 	return out
 }
 
+var (
+	parenRe = regexp.MustCompile(`\([^)]*\)`)
+	// "INTEIRA ESCRITÓRIO" only says the whole installment goes to the office (fees); written alone
+	// it marks an installment not received yet ("Recebido em ..." is how payment is written).
+	officeShareRe = regexp.MustCompile(`^(?:parcela\s+)?inteira\s+(?:(?:p/|para)\s*(?:o\s+)?)?escritorio\W*$`)
+)
+
 func classifyStatus(s string) string {
 	l, _, _ := transform.String(accentStripper, strings.ToLower(strings.TrimSpace(s)))
+	l = strings.TrimSpace(parenRe.ReplaceAllString(l, " "))
 	switch {
 	case l == "":
 		return "não informado"
@@ -523,6 +590,8 @@ func classifyStatus(s string) string {
 	case strings.HasPrefix(l, "receb"), strings.HasPrefix(l, "pago"), strings.HasPrefix(l, "paga "), strings.HasPrefix(l, "quitad"):
 		return "paga"
 	case strings.HasPrefix(l, "pendente"):
+		return "em aberto"
+	case officeShareRe.MatchString(l):
 		return "em aberto"
 	}
 	return "não informado"

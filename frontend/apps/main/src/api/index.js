@@ -351,6 +351,9 @@ const reactToMessage = (cuuid, uuid, emoji) =>
 const transcribeMessage = (cuuid, uuid) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/transcribe`)
 const getTranscriptionStatus = () => http.get('/api/v1/ai/transcription/status')
+// Accepts or rejects the suggestion in an AI assistant's note; accepting has the AI continue the conversation.
+const decideAISuggestion = (cuuid, uuid, accept) =>
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/ai-suggestion`, { accept })
 const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
   http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
     conversation_uuids: conversationUUIDs
@@ -788,6 +791,7 @@ export default {
   reactToMessage,
   forwardMessage,
   transcribeMessage,
+  decideAISuggestion,
   getTranscriptionStatus,
   getForwardTargets,
   deleteMessage,

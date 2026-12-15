@@ -193,6 +193,13 @@
                 :sender-name="viewerSenderName"
               />
 
+              <!-- Accept or reject the suggestion in an AI assistant's note to the team. -->
+              <AISuggestionActions
+                v-if="showAISuggestion"
+                :message="message"
+                :conversation-uuid="convStore.current?.uuid || message.conversation_uuid"
+              />
+
               <!-- CSAT Response -->
               <CSATResponseDisplay :message="message" />
 
@@ -386,6 +393,8 @@ import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import BubbleAttachmentPreview from '@main/features/conversation/message/attachment/BubbleAttachmentPreview.vue'
 import MessageEnvelope from './MessageEnvelope.vue'
 import CSATResponseDisplay from './CSATResponseDisplay.vue'
+import AISuggestionActions from './AISuggestionActions.vue'
+import { hasAISuggestion } from './aiSuggestion.js'
 import api from '@main/api'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { getMessageDeliveryStatus } from './messageDeliveryStatus.js'
@@ -417,7 +426,8 @@ const isExpanded = ref(false)
 const measureExpandable = () => {
   const el = contentWrapperEl.value
   if (!el) return
-  isExpandable.value = el.scrollHeight > COLLAPSE_THRESHOLD_PX
+  // An AI note with a suggestion stays whole: the team reads all of it before accepting.
+  isExpandable.value = !showAISuggestion.value && el.scrollHeight > COLLAPSE_THRESHOLD_PX
 }
 
 onMounted(async () => {
@@ -627,6 +637,9 @@ const expandFadeStyle = computed(() => ({
 }))
 
 const isPrivateMessage = computed(() => isOutgoing.value && props.message.private)
+const showAISuggestion = computed(
+  () => isPrivateMessage.value && isAIAssistant.value && !isDeleted.value && hasAISuggestion(props.message)
+)
 
 // Over a picture the time is white; on a sticker it sits in a small pill of the bubble's colour.
 const statusClasses = computed(() => {
@@ -863,6 +876,8 @@ const canInlineStatus = computed(
     !statusOnMedia.value &&
     !pendingSpinner.value &&
     !(isExpandable.value && !isExpanded.value) &&
+    // The suggestion buttons sit between the text and the time.
+    !showAISuggestion.value &&
     (hasText.value
       ? nonInlineAttachments.value.length === 0 || attachmentsFirst.value
       : attachmentsFirst.value && nonInlineAttachments.value.length > 0)

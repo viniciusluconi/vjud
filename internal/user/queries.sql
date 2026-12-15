@@ -263,6 +263,13 @@ WHERE id = $1
   AND first_name = $4
   AND COALESCE(last_name, '') = '';
 
+-- name: set-contact-name
+UPDATE users SET first_name = $2, last_name = $3, updated_at = now()
+WHERE id = $1
+  AND type = 'contact'
+  AND deleted_at IS NULL
+  AND (first_name IS DISTINCT FROM $2 OR COALESCE(last_name, '') IS DISTINCT FROM $3);
+
 -- name: get-contact-id-by-channel-identity
 SELECT contact_id FROM contact_channel_identities WHERE channel = $1::channels AND identifier = $2;
 

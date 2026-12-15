@@ -30,7 +30,7 @@ const (
 	// used to guess CPFs or names.
 	orvyaMaxConfirmTries = 5
 
-	orvyaUnavailableMsg = "FALHA_CONSULTA: o cadastro do escritório não respondeu agora. Não informe nenhum dado de processo, valor ou acordo e não invente nada. Diga ao devedor, numa frase curta, que vai confirmar a informação e retorna por aqui, e use acionar_equipe (execucao) informando que a consulta ao cadastro falhou."
+	orvyaUnavailableMsg = "FALHA_CONSULTA: o cadastro do escritório não respondeu agora. Não informe nenhum dado de processo, valor ou acordo e não invente nada. Se o que o devedor pediu não depende desses dados (dúvida de como funciona, pagar o boleto depois do vencimento, pedido para mudar o acordo), responda normalmente pelo manual e pare aí, sem dizer que vai conferir nada. Só se a resposta depender dos dados dele, diga numa frase curta que vai confirmar e te retorna por aqui até o próximo dia útil, e use acionar_equipe (execucao) informando que a consulta ao cadastro falhou."
 	// orvyaMaxNotesPerDay bounds the observations one conversation writes to Orvya per day.
 	orvyaMaxNotesPerDay = 3
 
@@ -57,6 +57,8 @@ type orvyaState struct {
 	Notes     int      `json:"notes,omitempty"`
 	NotesDay  string   `json:"notes_day,omitempty"`
 	NoteTexts []string `json:"note_texts,omitempty"`
+	// ContactNamed is the Orvya name the contact was given, so it is renamed once.
+	ContactNamed string `json:"contact_named,omitempty"`
 }
 
 // orvyaStore keeps orvyaState per conversation: Redis for real conversations, memory for previews.
@@ -103,16 +105,24 @@ func (s *orvyaStore) save(st orvyaState) {
 	}
 }
 
+// orvyaHooks are the side effects of the Orvya tools in a real conversation; previews leave them nil.
+type orvyaHooks struct {
+	// teamNote leaves a "registro" note in the conversation for each observation written to Orvya.
+	teamNote func(n teamNoteContent)
+	// nameContact gives the conversation's contact the name registered in Orvya once the identity
+	// is confirmed, so both systems show the same person.
+	nameContact func(orvyaName string) error
+}
+
 // orvyaTools returns the Orvya tools, or nil when the integration is off or the assistant is not
 // in quick-reply mode (the new WhatsApp mode, whose instructions know these tools). convID 0 keeps
 // the state in memory and writes nothing to Orvya (previews); contactPhone is the conversation's
-// WhatsApp number; teamNote, when set, leaves a "registro" note in the conversation for each
-// observation written to Orvya.
-func (m *Manager) orvyaTools(a models.Assistant, convID int, contactPhone string, outcome *runOutcome, teamNote func(text string)) []ai.Tool {
+// WhatsApp number.
+func (m *Manager) orvyaTools(a models.Assistant, convID int, contactPhone string, outcome *runOutcome, hooks orvyaHooks) []ai.Tool {
 	if m.orvya == nil || !a.Pacing.QuickReplies() {
 		return nil
 	}
-	env := &orvyaEnv{m: m, store: &orvyaStore{m: m, convID: convID}, phone: contactPhone, outcome: outcome, convID: convID, teamNote: teamNote}
+	env := &orvyaEnv{m: m, store: &orvyaStore{m: m, convID: convID}, phone: contactPhone, outcome: outcome, convID: convID, hooks: hooks}
 	return []ai.Tool{
 		&orvyaPhoneTool{env},
 		&orvyaConfirmTool{env},
@@ -123,12 +133,12 @@ func (m *Manager) orvyaTools(a models.Assistant, convID int, contactPhone string
 }
 
 type orvyaEnv struct {
-	m        *Manager
-	store    *orvyaStore
-	phone    string
-	outcome  *runOutcome
-	convID   int
-	teamNote func(text string)
+	m       *Manager
+	store   *orvyaStore
+	phone   string
+	outcome *runOutcome
+	convID  int
+	hooks   orvyaHooks
 }
 
 func (e *orvyaEnv) trace(s string) {
@@ -149,7 +159,29 @@ func (e *orvyaEnv) confirmed(ctx context.Context) (orvya.Person, bool, error) {
 		return orvya.Person{}, false, nil
 	}
 	p, ok, err := e.m.orvya.PersonByID(ctx, st.ConfirmedID)
+	if err == nil && ok {
+		e.nameContact(p.Name)
+	}
 	return p, ok, err
+}
+
+// nameContact renames the contact after the person confirmed in Orvya, once per conversation.
+// Conversations confirmed before this existed get the name on their next lookup.
+func (e *orvyaEnv) nameContact(name string) {
+	if e.hooks.nameContact == nil || strings.TrimSpace(name) == "" {
+		return
+	}
+	st := e.store.load()
+	if st.ContactNamed == name {
+		return
+	}
+	if err := e.hooks.nameContact(name); err != nil {
+		e.m.lo.Error("error naming contact after orvya", "conversation_id", e.convID, "error", err)
+		return
+	}
+	st.ContactNamed = name
+	e.store.save(st)
+	e.trace("contato renomeado com o nome do cadastro")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -266,6 +298,7 @@ func (t *orvyaConfirmTool) Execute(ctx context.Context, args string) (string, er
 	t.store.save(st)
 	t.m.lo.Info("orvya identity confirmed", "conversation_id", t.convID, "method", method)
 	t.trace("confirmar_identidade: confirmada por " + method)
+	t.nameContact(person.Name)
 	return "CONFIRMADA (" + method + "): " + person.Name + ". Agora use buscar_processos_da_pessoa.", nil
 }
 
@@ -429,7 +462,7 @@ func (t *orvyaLawsuitsTool) Execute(ctx context.Context, _ string) (string, erro
 	t.trace(fmt.Sprintf("buscar_processos_da_pessoa: %d processo(s)", len(ls)))
 	t.m.lo.Info("orvya lawsuits lookup", "conversation_id", t.convID, "lawsuits", len(ls))
 	if len(ls) == 0 {
-		return "Nenhum processo em que " + p.Name + " seja a parte cobrada. Não informe nada sobre processos: diga que vai pedir para a equipe conferir e use acionar_equipe (execucao).", nil
+		return "Nenhum processo em que " + p.Name + " seja a parte cobrada. Não informe nada sobre processos. Se ele perguntou sobre o processo, o acordo ou quanto deve, diga numa frase que vai conferir e te retorna por aqui até o próximo dia útil, e use acionar_equipe (execucao) dizendo que o cadastro não mostra processo dele como parte cobrada.", nil
 	}
 	ids := make([]string, len(ls))
 	for i, l := range ls {
@@ -453,7 +486,7 @@ func (t *orvyaLawsuitsTool) Execute(ctx context.Context, _ string) (string, erro
 			}
 		}
 		fmt.Fprintf(&b, "%d) processo %s · quem cobra: %s · valor da causa: %s · distribuído em %s · %s · situação: %s",
-			i+1, strOr(l.Number, "sem número"), orDashList(creditors), moneyOr(l.ClaimValue), strOr(l.Distributed, "data não informada"),
+			i+1, lawsuitNumber(l.Number), orDashList(creditors), moneyOr(l.ClaimValue), strOr(l.Distributed, "data não informada"),
 			strings.TrimSpace(strOr(l.Division, "")+" "+strOr(l.Forum, "")), lawsuitStatusPT(l.Status))
 		if st := agCount[l.ID]; len(st) > 0 {
 			fmt.Fprintf(&b, " · acordo registrado (%s): use buscar_acordo", strings.Join(st, ", "))
@@ -500,7 +533,7 @@ func (t *orvyaAgreementTool) Execute(ctx context.Context, args string) (string, 
 	numberOf := map[string]string{}
 	var ids []string
 	for _, l := range ls {
-		n := strOr(l.Number, "sem número")
+		n := lawsuitNumber(l.Number)
 		if want != "" && (l.Number == nil || !strings.Contains(onlyDigitsStr(*l.Number), want)) {
 			continue
 		}
@@ -548,7 +581,9 @@ func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now t
 		fmt.Fprintf(&b, "Acordo do processo %s · %s · registrado em %s\n", numberOf[a.LawsuitID], agreementStatusPT(a.Status), a.CreatedAt)
 		if len(problems) > 0 {
 			incomplete = true
-			fmt.Fprintf(&b, "DADOS_INCOMPLETOS (%s): não informe parcelas, valores nem situação deste acordo; diga que vai confirmar e use acionar_equipe (execucao) com o motivo.\n", strings.Join(problems, "; "))
+			fmt.Fprintf(&b, "DADOS_INCOMPLETOS: a leitura automática não conseguiu ler com segurança as parcelas deste acordo no cadastro: %s. Não informe parcelas, valores nem situação deste acordo. "+
+				"Se o devedor perguntou algo que depende desses dados (qual parcela está em aberto, quanto falta, valor ou vencimento de uma parcela), diga numa frase que vai confirmar e te retorna por aqui até o próximo dia útil, e use acionar_equipe (execucao) com exatamente este motivo, sem dizer que o acordo está errado ou incompleto. "+
+				"Se o que ele pediu não depende disso (pagar o boleto depois do vencimento, pedido para mudar o acordo, dúvida de como funciona), responda normalmente pelo manual e pare aí: não diga que vai conferir nada e não acione a equipe por causa disto.\n", strings.Join(problems, "; "))
 			continue
 		}
 		var total, paid, open, overdue int64
@@ -666,7 +701,7 @@ func (t *orvyaNoteTool) Execute(ctx context.Context, args string) (string, error
 		if want != "" && (l.Number == nil || !strings.Contains(onlyDigitsStr(*l.Number), want)) {
 			continue
 		}
-		numberOf[l.ID] = strOr(l.Number, "sem número")
+		numberOf[l.ID] = lawsuitNumber(l.Number)
 		ids = append(ids, l.ID)
 	}
 	if len(ids) == 0 {
@@ -719,8 +754,12 @@ func (t *orvyaNoteTool) Execute(ctx context.Context, args string) (string, error
 	t.store.save(st)
 	t.m.lo.Info("orvya agreement note written", "conversation_id", t.convID, "agreement_id", target.ID)
 	t.trace("registrar_no_acordo: registrado no acordo do processo " + number)
-	if t.teamNote != nil {
-		t.teamNote("REGISTRADO NO ORVYA, nas observações do acordo do processo " + number + ":\n" + line)
+	if t.hooks.teamNote != nil {
+		t.hooks.teamNote(teamNoteContent{
+			Kind:  noteUrgencyRegister,
+			Lines: []noteLine{{Label: "Registrado no Orvya", Text: "observações do acordo do processo " + number}},
+			Quote: line,
+		})
 	}
 	return orvyaNoteDone(number), nil
 }
@@ -769,6 +808,11 @@ func lawsuitStatusPT(s string) string {
 		return "encerrado"
 	}
 	return "não informada"
+}
+
+// lawsuitNumber is the lawsuit number with the CNJ mask, as the team reads it.
+func lawsuitNumber(p *string) string {
+	return orvya.FormatCNJ(strOr(p, "sem número"))
 }
 
 func strOr(p *string, def string) string {
