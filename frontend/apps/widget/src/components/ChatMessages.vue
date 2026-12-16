@@ -11,7 +11,7 @@
     >
       <div
         ref="contentEl"
-        class="p-4 flex flex-col gap-4"
+        class="px-4 pt-4 pb-5 flex flex-col gap-4"
         :style="chatStore.quickRepliesHeight ? { paddingBottom: `${chatStore.quickRepliesHeight + 16}px` } : null"
       >
         <!-- Chat Intro -->
@@ -56,7 +56,7 @@
             <div
               v-else
               :class="[
-                'max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-5 break-words transition-colors duration-200',
+                'max-w-[85%] px-4 py-3 rounded-[20px] text-sm leading-[1.4] break-words transition-colors duration-200',
                 message.author.type === 'contact' || message.author.type === 'visitor'
                   ? [
                       'text-primary-foreground',
@@ -128,9 +128,9 @@
 
             <div
               v-if="!groupWithNext"
-              class="text-[10px] text-muted-foreground mt-1 flex items-center gap-2"
+              class="text-xs leading-3 text-muted-foreground mt-1.5 flex items-center gap-2"
             >
-              <span v-if="message.author.type === 'agent'">
+              <span v-if="message.author.type === 'agent' || message.author.type === 'ai_assistant'">
                 {{ message.author.first_name }} {{ message.author.last_name }}
                 •
                 {{ getMessageTime(message.created_at) }}

@@ -20,15 +20,15 @@
                 throw new Error('inboxID is required');
             }
 
-            this.IFRAME_BORDER_RADIUS = '20px';
-            this.IFRAME_BOX_SHADOW = 'rgba(11, 34, 54, 0.2) 0px 1px 2px 0px, rgba(11, 34, 54, 0.18) 0px 4px 16px 0px';
-            this.LAUNCHER_DROP_SHADOW = 'drop-shadow(rgba(11, 34, 54, 0.2) 0px 1px 2px) drop-shadow(rgba(11, 34, 54, 0.18) 0px 2px 16px)';
+            this.IFRAME_BORDER_RADIUS = '24px';
+            this.IFRAME_BOX_SHADOW = 'rgba(9, 14, 21, 0.16) 0px 5px 40px 0px';
+            this.LAUNCHER_BOX_SHADOW = 'rgba(9, 14, 21, 0.06) 0px 1px 6px 0px, rgba(9, 14, 21, 0.16) 0px 2px 32px 0px';
             this.IFRAME_WIDTH = '400px';
-            this.IFRAME_HEIGHT = '700px';
+            this.IFRAME_HEIGHT = '704px';
             this.EXPANDED_WIDTH = '750px';
             this.MOBILE_BREAKPOINT = 600;
-            this.LAUNCHER_SIZE = 50;
-            this.LAUNCHER_IFRAME_GAP = 20;
+            this.LAUNCHER_SIZE = 48;
+            this.LAUNCHER_IFRAME_GAP = 16;
             this.DEFAULT_LAUNCHER_ICON_SCALE = 100;
             this.LAUNCHER_HOVER_SCALE = 1.08;
             this.LAUNCHER_OPEN_SCALE = 0.9;
@@ -37,7 +37,7 @@
             this.OPEN_MS = 200;
             this.CLOSE_MS = 150;
             this.reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-            this.MOBILE_LAUNCHER_SIZE = 50;
+            this.MOBILE_LAUNCHER_SIZE = 48;
             this.CAMPAIGN_POLL_MIN = 2;
             this.CAMPAIGN_POLL_MAX = 60;
 
@@ -246,7 +246,7 @@
                 display: flex;
                 justify-content: center;
                 align-items: center;
-                filter: ${this.LAUNCHER_DROP_SHADOW};
+                box-shadow: ${this.LAUNCHER_BOX_SHADOW};
                 transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
             `;
 
@@ -265,7 +265,7 @@
 
             this.defaultIcon = document.createElement('img');
             this.defaultIcon.alt = '';
-            this.defaultIcon.src = branding.launcher?.logo_url || (this.config.baseURL + DEFAULT_LAUNCHER_LOGO_PATH);
+            this.defaultIcon.src = this.launcherIconSrc();
             this.defaultIcon.style.transition = iconTransition;
             this.styleLauncherIcon();
             this.iconContainer.appendChild(this.defaultIcon);
@@ -301,7 +301,7 @@
                 position: absolute;
                 top: -5px;
                 right: -5px;
-                background-color: #ef4444;
+                background-color: #df2020;
                 color: white;
                 border-radius: 50%;
                 width: 20px;
@@ -371,19 +371,30 @@
             return this.widgetSettings?.launcher?.icon_scale || this.DEFAULT_LAUNCHER_ICON_SCALE;
         }
 
+        // The default launcher shows a chat bubble drawn in the icon colour; a custom logo is shown as uploaded.
+        launcherIconSrc () {
+            if (!this.usesDefaultLauncherLogo()) return this.branding().launcher?.logo_url;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${this.launcherIconColor()}" d="M8 3h9a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H9.4l-4.3 3.2A.7.7 0 0 1 4 21.6V7a4 4 0 0 1 4-4z"/></svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
         styleLauncherIcon () {
             if (!this.defaultIcon) return;
+            const style = this.defaultIcon.style;
+            style.filter = 'none';
+            if (this.usesDefaultLauncherLogo()) {
+                style.width = '26px';
+                style.height = '26px';
+                style.borderRadius = '0';
+                style.objectFit = 'contain';
+                return;
+            }
             const scale = this.launcherIconScale();
             const full = scale >= 100;
-            const style = this.defaultIcon.style;
             style.width = `${scale}%`;
             style.height = `${scale}%`;
             style.borderRadius = full ? '50%' : '0';
             style.objectFit = full ? 'cover' : 'contain';
-            // The bundled Libredesk logo is drawn in a single colour: white in light mode, black in dark mode.
-            style.filter = this.usesDefaultLauncherLogo()
-                ? (this.isDarkTheme() ? 'brightness(0)' : 'brightness(0) invert(1)')
-                : 'none';
         }
 
         // An empty launcher logo, or one pointing at the bundled launcher-logo.png, means the default logo.
@@ -392,9 +403,8 @@
             return !logoUrl || logoUrl.endsWith(DEFAULT_LAUNCHER_LOGO_PATH);
         }
 
-        // Icon colour on the launcher: follows the light/dark mode with the default logo, else contrasts with the launcher.
+        // Icon colour on the launcher (chat bubble and close chevron): contrasts with the launcher colour.
         launcherIconColor () {
-            if (this.usesDefaultLauncherLogo()) return this.isDarkTheme() ? '#000000' : '#ffffff';
             return this.contrastColor(this.launcherColor());
         }
 
@@ -420,7 +430,7 @@
             if (!this.toggleButton) return;
             const branding = this.branding();
             this.toggleButton.style.backgroundColor = this.launcherColor();
-            this.defaultIcon.src = branding.launcher?.logo_url || (this.config.baseURL + DEFAULT_LAUNCHER_LOGO_PATH);
+            this.defaultIcon.src = this.launcherIconSrc();
             this.styleLauncherIcon();
             const path = this.arrowIcon.querySelector('path');
             if (path) path.setAttribute('fill', this.launcherIconColor());

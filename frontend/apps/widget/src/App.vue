@@ -51,6 +51,13 @@ if (widgetConfig) {
   widgetStore.updateConfig(widgetConfig)
 }
 
+// Font choices offered in the inbox settings; Inter and Geist are bundled in /static/public/static/fonts.
+const FONT_STACKS = {
+  system: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+  inter: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  geist: "'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+}
+
 const customColorStyle = computed(() => {
   const style = {}
   const colors = widgetStore.branding?.colors
@@ -60,6 +67,13 @@ const customColorStyle = computed(() => {
   }
   return style
 })
+
+// Set on <html> so dropdowns portalled to document.body use the same font.
+watch(
+  () => FONT_STACKS[widgetStore.config?.messenger?.font] || FONT_STACKS.system,
+  (stack) => document.documentElement.style.setProperty('--ld-font', stack),
+  { immediate: true }
+)
 
 // Dropdowns and dialogs portal to document.body, outside the app wrapper.
 watch(

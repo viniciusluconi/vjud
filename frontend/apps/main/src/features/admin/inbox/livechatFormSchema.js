@@ -293,6 +293,31 @@ export const createFormSchema = (t) =>
             })
           }
         }),
+      messenger: z
+        .object({
+          font: z.enum(['system', 'inter', 'geist']).default('system'),
+          show_team_avatars: z.boolean().default(false),
+          sound: z.boolean().default(true),
+          home_space: z.boolean().default(true),
+          privacy_notice: z
+            .object({
+              enabled: z.boolean().default(false),
+              text: z.string().optional().or(z.literal('')),
+              link_text: z.string().optional().or(z.literal('')),
+              url: optionalUrl(t)
+            })
+            .default({ enabled: false })
+            .superRefine((notice, ctx) => {
+              if (notice.enabled && !notice.text?.trim() && !notice.url) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  path: ['text'],
+                  message: t('globals.messages.required')
+                })
+              }
+            })
+        })
+        .default({}),
       features: z.object({
         file_upload: z.boolean(),
         emoji: z.boolean(),

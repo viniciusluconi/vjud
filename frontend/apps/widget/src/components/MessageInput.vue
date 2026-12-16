@@ -16,27 +16,12 @@
         @select="sendQuickReply"
       />
     </div>
-    <!-- Message Input -->
-    <div class="p-2 border-t">
-      <!-- Unified Input Container: single row with the actions, the message and the send button.
-           The message grows upwards for long texts; the buttons stay on the last line. -->
+    <!-- Composer: the message on top, the actions and the send button on the row below. -->
+    <div class="px-4 pt-1 pb-3">
       <div
-        class="flex items-end gap-1 p-1.5 border border-input rounded-lg bg-background transition-colors duration-150 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
+        class="rounded-2xl border border-input bg-background transition-[border-color,box-shadow] duration-150 focus-within:border-foreground focus-within:ring-1 focus-within:ring-foreground"
       >
-        <!-- Message Input Actions (file upload + emoji) -->
-        <MessageInputActions
-          class="shrink-0"
-          :fileUploadEnabled="config.features?.file_upload || false"
-          :emojiEnabled="config.features?.emoji || false"
-          :uploading="isUploading"
-          :canUploadFiles="!!chatStore.currentConversation?.uuid"
-          :disabled="isSending"
-          @fileUpload="handleFileUpload"
-          @emojiSelect="handleEmojiSelect"
-        />
-
-        <!-- Textarea Container -->
-        <div class="min-w-0 flex-1 px-1 py-1.5">
+        <div class="px-4 pt-3 pb-1">
           <Textarea
             v-model="newMessage"
             @keydown="handleKeydown"
@@ -46,24 +31,52 @@
             :disabled="isSending"
             maxlength="10000"
             rows="1"
-            class="block w-full max-h-32 resize-none border-0 bg-transparent focus:ring-0 focus:outline-none focus-visible:ring-0 p-0 shadow-none leading-5"
-            style="min-height: 20px; height: 20px"
+            class="block w-full max-h-32 resize-none border-0 bg-transparent focus:ring-0 focus:outline-none focus-visible:ring-0 p-0 shadow-none text-sm leading-[21px] placeholder:text-muted-foreground"
+            style="min-height: 21px; height: 21px"
             ref="messageInput"
           ></Textarea>
         </div>
-
-        <!-- Send Button -->
-        <Button
-          type="button"
-          @click="sendMessage"
-          :aria-label="$t('globals.messages.send')"
-          size="icon-sm"
-          class="shrink-0 disabled:opacity-50 disabled:cursor-not-allowed border-0"
-          :disabled="!newMessage.trim() || isUploading || isSending"
-        >
-          <IconArrowUpward aria-hidden="true" />
-        </Button>
+        <div class="flex items-center gap-1 px-2 pb-2">
+          <MessageInputActions
+            class="shrink-0"
+            :fileUploadEnabled="config.features?.file_upload || false"
+            :emojiEnabled="config.features?.emoji || false"
+            :uploading="isUploading"
+            :canUploadFiles="!!chatStore.currentConversation?.uuid"
+            :disabled="isSending"
+            @fileUpload="handleFileUpload"
+            @emojiSelect="handleEmojiSelect"
+          />
+          <button
+            type="button"
+            @click="sendMessage"
+            :aria-label="$t('globals.messages.send')"
+            class="ml-auto flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed"
+            :class="
+              canSend
+                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                : 'bg-foreground/10 text-background'
+            "
+            :disabled="!canSend"
+          >
+            <IconArrowUpward class="size-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
+      <p
+        v-if="privacyNotice"
+        class="mt-2 text-center text-xs leading-[14px] text-muted-foreground"
+      >
+        {{ privacyNotice.text }}
+        <a
+          v-if="privacyNotice.url"
+          :href="privacyNotice.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline underline-offset-2 hover:text-foreground"
+          >{{ privacyNotice.link_text || privacyNotice.url }}</a
+        >
+      </p>
     </div>
   </div>
 </template>
@@ -72,7 +85,6 @@
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
-import { Button } from '@shared-ui/components/ui/button'
 import ReplyButtons from './ReplyButtons.vue'
 import { Textarea } from '@shared-ui/components/ui/textarea'
 import { useWidgetStore } from '@widget/store/widget.js'
@@ -103,6 +115,14 @@ const newMessage = computed({
 const isUploading = ref(false)
 const isSending = ref(false)
 const config = computed(() => widgetStore.config)
+const canSend = computed(() => !!newMessage.value.trim() && !isUploading.value && !isSending.value)
+
+// "By chatting with us, you agree to our Privacy Policy", shown under the composer when turned on.
+const privacyNotice = computed(() => {
+  const notice = config.value.messenger?.privacy_notice
+  if (!notice?.enabled || !(notice.text?.trim() || notice.url)) return null
+  return notice
+})
 const quickReplies = computed(() => {
   if (chatStore.currentConversation?.uuid) return []
   const audience = userStore.isVisitor ? config.value.visitors : config.value.users
@@ -330,7 +350,7 @@ watch(newMessage, () => {
   nextTick(() => {
     const textarea = getTextareaEl()
     if (!textarea) return
-    textarea.style.height = '20px'
+    textarea.style.height = '21px'
     textarea.style.height = Math.min(textarea.scrollHeight, 128) + 'px'
   })
 })

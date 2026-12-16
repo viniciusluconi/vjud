@@ -1,23 +1,28 @@
 <template>
-  <div class="flex items-center p-2 border-b border-border bg-background gap-3 relative">
-    <div class="flex items-center gap-2 justify-start">
-      <Button
+  <div
+    class="relative flex h-16 shrink-0 items-center gap-1.5 border-b border-border bg-background px-[13px]"
+  >
+    <div class="flex min-w-0 items-center gap-1.5">
+      <button
         type="button"
-        @click="$emit('goBack')"
-        variant="ghost"
-        size="icon-sm"
+        class="ld-icon-button size-[38px] text-muted-foreground hover:text-foreground"
         :aria-label="$t('globals.messages.goBack')"
+        @click="$emit('goBack')"
       >
-        <IconArrowBack />
-      </Button>
+        <IconArrowBack aria-hidden="true" />
+      </button>
       <ChatTitle />
     </div>
-    <div class="flex items-center gap-2 ml-auto">
+    <div class="ml-auto flex shrink-0 items-center">
       <DropdownMenu v-if="!widgetStore.isMobileFullScreen || canDownloadTranscript">
         <DropdownMenuTrigger as-child>
-          <Button type="button" variant="ghost" size="icon-sm" :aria-label="$t('globals.terms.more')">
-            <IconMoreHoriz />
-          </Button>
+          <button
+            type="button"
+            class="ld-icon-button size-[38px] text-muted-foreground hover:text-foreground"
+            :aria-label="$t('globals.terms.more')"
+          >
+            <IconMoreHoriz aria-hidden="true" />
+          </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
@@ -44,8 +49,7 @@
 </template>
 
 <script setup>
-import { Button } from '@shared-ui/components/ui/button'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/chevron-left-rounded'
 import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
 import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'

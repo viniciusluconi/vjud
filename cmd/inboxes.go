@@ -621,6 +621,16 @@ func validateInbox(app *App, inbox imodels.Inbox, isUpdate bool) error {
 			return envelope.NewError(envelope.InputError, app.i18n.T("validation.invalidUrl"), nil)
 		}
 
+		// Validate messenger options.
+		switch config.Messenger.Font {
+		case "", "system", "inter", "geist":
+		default:
+			return envelope.NewError(envelope.InputError, app.i18n.T("validation.invalidValue"), nil)
+		}
+		if u := config.Messenger.PrivacyNotice.URL; u != "" && !httputil.IsValidHTTPURL(u) {
+			return envelope.NewError(envelope.InputError, app.i18n.T("validation.invalidUrl"), nil)
+		}
+
 		// Validate trusted domains.
 		// Valid formats: example.com, *.example.com, sub.example.com, example.com:8080
 		for _, domain := range config.TrustedDomains {

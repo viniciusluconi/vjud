@@ -91,6 +91,25 @@ type LauncherLayout struct {
 	IconScale int             `json:"icon_scale"`
 }
 
+// PrivacyNotice is the line shown under the composer ("By chatting with us, you agree to our Privacy Policy").
+type PrivacyNotice struct {
+	Enabled  bool   `json:"enabled"`
+	Text     string `json:"text"`
+	LinkText string `json:"link_text"`
+	URL      string `json:"url"`
+}
+
+// MessengerConfig holds the messenger look and behaviour options. Pointer fields are on when unset,
+// so inboxes saved before these options existed keep their behaviour.
+type MessengerConfig struct {
+	// Font is "system" (default), "inter" or "geist".
+	Font            string        `json:"font"`
+	ShowTeamAvatars bool          `json:"show_team_avatars"`
+	Sound           *bool         `json:"sound,omitempty"`
+	HomeSpace       *bool         `json:"home_space,omitempty"`
+	PrivacyNotice   PrivacyNotice `json:"privacy_notice"`
+}
+
 type PreChatFormField struct {
 	Key               string `json:"key"`
 	Type              string `json:"type"`
@@ -191,6 +210,7 @@ type Config struct {
 	ChatReplyExpectationMessage    string            `json:"chat_reply_expectation_message"`
 	SessionDuration                string            `json:"session_duration"`
 	PreChatForm                    PreChatFormConfig `json:"prechat_form"`
+	Messenger                      MessengerConfig   `json:"messenger"`
 }
 
 // Client represents a connected chat client

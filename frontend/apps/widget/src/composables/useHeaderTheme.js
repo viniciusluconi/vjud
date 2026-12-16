@@ -6,21 +6,26 @@ export function useHeaderTheme () {
   const homeScreen = computed(() => widget.branding?.home_screen)
   const choice = computed(() => homeScreen.value?.header_text_color)
 
+  // Without a configured background the header is painted in the primary colour, as in the default messenger.
+  const usesPrimary = computed(() => !homeScreen.value?.background?.type)
+
   const textColorClass = computed(() => {
     if (choice.value === 'black') return 'text-black'
     if (choice.value === 'white') return 'text-white'
-    return ''
+    return usesPrimary.value ? 'text-primary-foreground' : 'text-foreground'
   })
 
   const subTextColorClass = computed(() => {
-    if (choice.value === 'black') return 'text-black/70'
-    if (choice.value === 'white') return 'text-white/70'
-    return 'text-muted-foreground'
+    if (choice.value === 'black') return 'text-black/60'
+    if (choice.value === 'white') return 'text-white/60'
+    return usesPrimary.value ? 'text-primary-foreground/60' : 'text-muted-foreground'
   })
 
   const backgroundStyle = computed(() => {
     const background = homeScreen.value?.background
-    if (!background?.type) return {}
+    if (!background?.type) {
+      return { background: 'linear-gradient(to bottom, hsl(var(--primary)), hsl(var(--primary) / 0.82))' }
+    }
     if (background.type === 'solid' && background.color) {
       return { backgroundColor: background.color }
     }
@@ -39,9 +44,7 @@ export function useHeaderTheme () {
     return {}
   })
 
-  const showFade = computed(
-    () => Boolean(homeScreen.value?.background?.type) && Boolean(homeScreen.value?.fade_background)
-  )
+  const showFade = computed(() => usesPrimary.value || Boolean(homeScreen.value?.fade_background))
 
   const fadeStyle = {
     background:

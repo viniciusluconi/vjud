@@ -1,17 +1,19 @@
 <template>
-  <div class="flex items-center justify-center gap-3">
-    <Avatar class="size-10">
+  <div class="flex min-w-0 items-center gap-2">
+    <Avatar class="size-8 shrink-0" :class="{ 'rounded-[16.7%]': !chatTitle.hasAssignee }">
       <AvatarImage :src="chatTitle.avatarUrl" />
-      <AvatarFallback>{{ chatTitle.avatarFallback }}</AvatarFallback>
+      <AvatarFallback :class="{ 'rounded-[16.7%]': !chatTitle.hasAssignee }">{{
+        chatTitle.avatarFallback
+      }}</AvatarFallback>
     </Avatar>
-    <div class="flex flex-col">
-      <h3 class="text-base font-bold text-foreground">
+    <div class="flex min-w-0 flex-col">
+      <h1 class="truncate text-sm font-semibold leading-[18px] text-foreground">
         {{ chatTitle.name }}
-      </h3>
-      <p v-if="chatTitle.expectation" class="text-xs text-muted-foreground">
+      </h1>
+      <p v-if="chatTitle.expectation" class="truncate text-[13px] leading-[18px] text-muted-foreground">
         {{ chatTitle.expectation }}
       </p>
-      <p class="text-xs text-muted-foreground">
+      <p class="truncate text-[13px] leading-[18px] text-muted-foreground empty:hidden">
         <!-- Show business hours status meaning we are out of business hours -->
         <span v-if="businessHoursStatus">
           {{ businessHoursStatus }}

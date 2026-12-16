@@ -110,6 +110,46 @@ type chatSettingsResponse struct {
 	DefaultBusinessHoursID int                           `json:"default_business_hours_id,omitempty"`
 	WorkingHoursUTCOffset  *int                          `json:"working_hours_utc_offset,omitempty"`
 	CustomAttributes       map[int]customAttributeWidget `json:"custom_attributes,omitempty"`
+	TeamMembers            []widgetTeamMember            `json:"team_members,omitempty"`
+}
+
+// widgetTeamMember is a teammate shown on the messenger home screen when "show team avatars" is on.
+type widgetTeamMember struct {
+	ID        int    `json:"id"`
+	FirstName string `json:"first_name"`
+	AvatarURL string `json:"avatar_url"`
+}
+
+// maxWidgetTeamMembers is how many teammate avatars the messenger home screen shows.
+const maxWidgetTeamMembers = 3
+
+// widgetTeamMembers returns up to three enabled agents that have an avatar, online agents first.
+func widgetTeamMembers(app *App) []widgetTeamMember {
+	agents, err := app.user.GetAgents()
+	if err != nil {
+		app.lo.Error("error fetching agents for widget team avatars", "error", err)
+		return nil
+	}
+	offline := func(agent umodels.UserCompact) int {
+		if agent.AvailabilityStatus == umodels.Online {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(agents, func(a, b umodels.UserCompact) int { return cmp.Compare(offline(a), offline(b)) })
+	members := make([]widgetTeamMember, 0, maxWidgetTeamMembers)
+	for _, agent := range agents {
+		if !agent.Enabled || !agent.AvatarURL.Valid || agent.AvatarURL.String == "" {
+			continue
+		}
+		avatar := agent.AvatarURL
+		app.conversation.SignAvatarURL(&avatar)
+		members = append(members, widgetTeamMember{ID: agent.ID, FirstName: agent.FirstName, AvatarURL: avatar.String})
+		if len(members) == maxWidgetTeamMembers {
+			break
+		}
+	}
+	return members
 }
 
 // conversationResponseWithBusinessHours includes business hours info for the widget
@@ -148,6 +188,10 @@ func handleGetChatSettings(r *fastglue.Request) error {
 		HasCampaigns:         slices.ContainsFunc(config.Campaigns, func(c proactive.Campaign) bool { return c.Enabled }),
 		CampaignDelaySeconds: earliestCampaignDelay(config.Campaigns),
 		CustomAttributes:     customAttributes,
+	}
+
+	if config.Messenger.ShowTeamAvatars {
+		response.TeamMembers = widgetTeamMembers(app)
 	}
 
 	// Get business hours data if office hours feature is enabled.

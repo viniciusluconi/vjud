@@ -1,22 +1,26 @@
 <template>
-  <a :href="announcement.url" target="_blank" rel="noopener noreferrer" class="block no-underline">
-    <Card
-      class="overflow-hidden rounded-xl border-border/80 shadow-sm transition-[background-color,box-shadow] can-hover:hover:bg-accent can-hover:hover:shadow-md"
-    >
-      <img :src="announcement.image_url" :alt="announcement.title" class="w-full h-auto" />
-      <CardContent class="p-4 text-sm">
-        <div class="font-semibold leading-snug">{{ announcement.title }}</div>
-        <div v-if="announcement.description" class="mt-1 text-muted-foreground leading-relaxed">
-          {{ announcement.description }}
-        </div>
-      </CardContent>
-    </Card>
+  <a
+    :href="announcement.url"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="ld-card block overflow-hidden no-underline transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  >
+    <img
+      v-if="announcement.image_url"
+      :src="announcement.image_url"
+      :alt="announcement.title"
+      class="h-auto w-full border-b border-border"
+    />
+    <div class="px-5 py-4 text-sm leading-[21px]">
+      <div class="font-semibold text-foreground">{{ announcement.title }}</div>
+      <div v-if="announcement.description" class="mt-0.5 text-muted-foreground">
+        {{ announcement.description }}
+      </div>
+    </div>
   </a>
 </template>
 
 <script setup>
-import { Card, CardContent } from '@shared-ui/components/ui/card'
-
 defineProps({
   announcement: {
     type: Object,

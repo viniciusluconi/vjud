@@ -35,6 +35,10 @@ export const useWidgetStore = defineStore('widget', () => {
 
     const branding = computed(() => config.value.branding?.[isDark.value ? 'dark' : 'light'] || {})
 
+    // The Home space can be turned off; the messenger then opens on the Messages space.
+    const homeEnabled = computed(() => config.value.messenger?.home_space !== false)
+    const homeView = () => (homeEnabled.value ? 'home' : 'messages')
+
     // Actions
     const setOpen = (open) => {
         isOpen.value = open
@@ -44,7 +48,7 @@ export const useWidgetStore = defineStore('widget', () => {
         // Clear expanded state memory when widget is closed
         wasExpandedBeforeLeaving.value = false
         isOpen.value = false
-        currentView.value = 'home'
+        currentView.value = homeView()
         isInChatView.value = false
         // Auto-collapse when closing widget
         if (isExpanded.value) {
@@ -84,7 +88,7 @@ export const useWidgetStore = defineStore('widget', () => {
             wasExpandedBeforeLeaving.value = isExpanded.value
         }
 
-        currentView.value = 'home'
+        currentView.value = homeView()
         isInChatView.value = false
         if (isExpanded.value) {
             collapseWidget()
@@ -99,6 +103,7 @@ export const useWidgetStore = defineStore('widget', () => {
 
     const updateConfig = (newConfig) => {
         config.value = { ...newConfig }
+        if (currentView.value === 'home' && !homeEnabled.value) currentView.value = 'messages'
     }
 
     const setMobileFullScreen = (isMobile) => {
@@ -160,6 +165,7 @@ export const useWidgetStore = defineStore('widget', () => {
         isChatView,
         isDark,
         branding,
+        homeEnabled,
 
         // Actions
         setOpen,

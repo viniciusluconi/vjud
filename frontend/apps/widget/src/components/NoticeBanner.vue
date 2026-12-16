@@ -1,14 +1,16 @@
 <template>
-  <div class="bg-secondary/30 border border-secondary rounded-md p-4" v-if="noticeText" role="status">
-    <div class="flex items-center justify-center gap-3">
-      <IconWarning class="size-4 flex-shrink-0 text-secondary-foreground" />
-      <p class="text-sm text-secondary-foreground">{{ noticeText }}</p>
-    </div>
+  <div
+    v-if="noticeText"
+    class="flex items-start gap-2.5 rounded-xl border border-border bg-muted px-4 py-3"
+    role="status"
+  >
+    <IconCampaign class="mt-px size-[18px] shrink-0 text-primary" aria-hidden="true" />
+    <p class="text-sm leading-[1.4] text-foreground whitespace-pre-line">{{ noticeText }}</p>
   </div>
 </template>
 
 <script setup>
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconCampaign from '~icons/material-symbols/campaign-outline-rounded'
 
 defineProps({
   noticeText: {

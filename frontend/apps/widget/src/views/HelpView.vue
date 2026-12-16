@@ -103,7 +103,7 @@ const openArticle = async ({ id, slug, locale: articleLocale }) => {
     }
     help.article = response.data.data
     await nextTick()
-    backButton.value?.$el?.focus()
+    backButton.value?.focus()
   } catch {
     if (valid(identity)) error.value = t('globals.messages.helpLoadError')
   } finally {
@@ -116,7 +116,7 @@ const openCollection = async (collection) => {
   help.scrollTop = 0
   await nextTick()
   if (scroller.value) scroller.value.scrollTop = 0
-  backButton.value?.$el?.focus()
+  backButton.value?.focus()
 }
 const back = async () => {
   let selector
@@ -159,34 +159,36 @@ onMounted(async () => {
 
 <template>
   <div class="flex flex-col h-full">
-    <header class="relative flex items-center justify-center p-4 border-b min-h-[3.75rem]">
-      <Button
-        v-if="help.article || currentCollection || help.results !== null"
-        ref="backButton"
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        class="absolute left-2"
-        :aria-label="t('globals.messages.goBack')"
-        @click="back"
-        ><IconArrowBack aria-hidden="true"
-      /></Button>
-      <h3 v-if="!help.article" class="text-base font-semibold text-foreground">
-        {{ t('globals.terms.help') }}
-      </h3>
-      <Button
-        v-if="canExpand"
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        class="absolute right-2"
-        :aria-label="widget.isExpanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
-        @click="toggleExpand"
-      >
-        <IconCloseFullscreen v-if="widget.isExpanded" aria-hidden="true" />
-        <IconOpenInFull v-else aria-hidden="true" />
-      </Button>
-      <CloseWidgetButton class="absolute right-2 inset-y-0 my-auto" />
+    <header
+      class="relative shrink-0 px-[13px] py-2"
+      :class="{ 'border-b border-border': help.article }"
+    >
+      <div class="flex h-9 items-center justify-center">
+        <button
+          v-if="help.article || currentCollection || help.results !== null"
+          ref="backButton"
+          type="button"
+          class="ld-icon-button absolute left-[13px] top-2 text-muted-foreground hover:text-foreground"
+          :aria-label="t('globals.messages.goBack')"
+          @click="back"
+        >
+          <IconArrowBack aria-hidden="true" />
+        </button>
+        <h1 v-if="!help.article" class="text-lg font-semibold leading-none text-foreground">
+          {{ t('globals.terms.help') }}
+        </h1>
+        <button
+          v-if="canExpand"
+          type="button"
+          class="ld-icon-button absolute right-[53px] top-2 text-muted-foreground hover:text-foreground"
+          :aria-label="widget.isExpanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
+          @click="toggleExpand"
+        >
+          <IconCloseFullscreen v-if="widget.isExpanded" aria-hidden="true" />
+          <IconOpenInFull v-else aria-hidden="true" />
+        </button>
+        <CloseWidgetButton class="absolute right-[13px] top-2" />
+      </div>
     </header>
     <div class="relative flex flex-col flex-1 min-h-0">
       <div
@@ -208,8 +210,9 @@ onMounted(async () => {
         </div>
       </template>
       <template v-else>
-        <form class="p-3 border-b" @submit.prevent="search">
+        <form class="shrink-0 border-b border-border px-[13px] pb-2.5" @submit.prevent="search">
           <SearchInput
+            input-class="h-[42px] rounded-xl border-0 bg-muted shadow-none text-sm focus-visible:ring-1 focus-visible:ring-ring"
             ref="searchInput"
             v-model="help.query"
             :placeholder="t('widget.searchArticles')"

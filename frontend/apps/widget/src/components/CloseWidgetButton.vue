@@ -1,19 +1,22 @@
 <template>
-  <Button
-    v-if="widgetStore.isMobileFullScreen"
-    @click="closeWidget"
-    variant="ghost"
-    size="sm"
+  <button
+    type="button"
+    class="ld-icon-button"
+    :class="colorClass"
     :aria-label="$t('globals.messages.closeChat')"
+    @click="closeWidget"
   >
-    <IconClose />
-  </Button>
+    <IconClose aria-hidden="true" />
+  </button>
 </template>
 
 <script setup>
-import { Button } from '@shared-ui/components/ui/button'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-rounded'
 import { useWidgetStore } from '@widget/store/widget.js'
+
+defineProps({
+  colorClass: { type: String, default: 'text-muted-foreground hover:text-foreground' }
+})
 
 const widgetStore = useWidgetStore()
 const closeWidget = () => widgetStore.closeWidget()

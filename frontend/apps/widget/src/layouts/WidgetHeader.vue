@@ -1,7 +1,10 @@
 <template>
-  <div class="relative flex items-center justify-center p-4 border-b">
-    <h3 class="text-base font-semibold text-foreground">{{ title }}</h3>
-    <CloseWidgetButton class="absolute right-2 inset-y-0 my-auto" />
+  <div class="relative shrink-0 border-b border-border px-[13px] py-2">
+    <div class="flex h-9 items-center justify-center">
+      <h1 class="truncate px-12 text-lg font-semibold leading-none text-foreground">{{ title }}</h1>
+      <CloseWidgetButton class="absolute right-[13px] top-2" />
+    </div>
+    <slot />
   </div>
 </template>
 <script setup>

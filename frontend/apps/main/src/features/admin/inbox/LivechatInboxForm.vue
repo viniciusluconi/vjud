@@ -293,6 +293,42 @@
                     />
                   </FormItem>
                 </FormField>
+
+                <FormField v-slot="{ componentField }" name="config.messenger.font">
+                  <FormItem>
+                    <FormLabel>{{ $t('admin.inbox.livechat.font') }}</FormLabel>
+                    <FormControl>
+                      <RadioGroup v-bind="componentField" class="flex flex-wrap gap-4">
+                        <div
+                          v-for="font in MESSENGER_FONTS"
+                          :key="font.value"
+                          class="flex items-center space-x-2"
+                        >
+                          <RadioGroupItem :id="`font-${font.value}`" :value="font.value" />
+                          <Label :for="`font-${font.value}`" :style="{ fontFamily: font.stack }">{{
+                            $t(font.label)
+                          }}</Label>
+                        </div>
+                      </RadioGroup>
+                    </FormControl>
+                    <FormDescription>{{ $t('admin.inbox.livechat.font.description') }}</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                </FormField>
+
+                <FormField
+                  v-slot="{ componentField, handleChange }"
+                  name="config.messenger.show_team_avatars"
+                >
+                  <FormItem>
+                    <SwitchField
+                      :title="$t('admin.inbox.livechat.showTeamAvatars')"
+                      :description="$t('admin.inbox.livechat.showTeamAvatars.description')"
+                      :checked="componentField.modelValue"
+                      @update:checked="handleChange"
+                    />
+                  </FormItem>
+                </FormField>
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="branding" data-section="branding">
@@ -754,12 +790,82 @@
                 </div>
               </AccordionContent>
             </AccordionItem>
+            <AccordionItem value="privacyNotice" data-section="privacyNotice">
+              <AccordionTrigger class="text-base">{{
+                $t('admin.inbox.livechat.privacyNotice')
+              }}</AccordionTrigger>
+              <AccordionContent force-mount class="space-y-8 pt-2">
+                <div class="space-y-4">
+                  <FormField
+                    v-slot="{ componentField, handleChange }"
+                    name="config.messenger.privacy_notice.enabled"
+                  >
+                    <FormItem>
+                      <SwitchField
+                        :title="$t('admin.inbox.livechat.privacyNotice.enabled')"
+                        :description="$t('admin.inbox.livechat.privacyNotice.description')"
+                        :checked="componentField.modelValue"
+                        @update:checked="handleChange"
+                      />
+                    </FormItem>
+                  </FormField>
+
+                  <template v-if="form.values.config?.messenger?.privacy_notice?.enabled">
+                    <FormField v-slot="{ componentField }" name="config.messenger.privacy_notice.text">
+                      <FormItem>
+                        <FormLabel>{{ $t('admin.inbox.livechat.privacyNotice.text') }}</FormLabel>
+                        <FormControl>
+                          <Input v-bind="componentField" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                    <div class="grid grid-cols-2 gap-4">
+                      <FormField
+                        v-slot="{ componentField }"
+                        name="config.messenger.privacy_notice.link_text"
+                      >
+                        <FormItem>
+                          <FormLabel>{{ $t('admin.inbox.livechat.privacyNotice.linkText') }}</FormLabel>
+                          <FormControl>
+                            <Input v-bind="componentField" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      </FormField>
+                      <FormField v-slot="{ componentField }" name="config.messenger.privacy_notice.url">
+                        <FormItem>
+                          <FormLabel>{{ $t('admin.inbox.livechat.privacyNotice.url') }}</FormLabel>
+                          <FormControl>
+                            <Input v-bind="componentField" type="url" placeholder="https://" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      </FormField>
+                    </div>
+                  </template>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
             <AccordionItem value="homeApps" data-section="homeApps">
               <AccordionTrigger class="text-base">{{
                 $t('globals.terms.homeScreenApp', 2)
               }}</AccordionTrigger>
               <AccordionContent force-mount class="space-y-8 pt-2">
                 <div class="space-y-4">
+                  <FormField
+                    v-slot="{ componentField, handleChange }"
+                    name="config.messenger.home_space"
+                  >
+                    <FormItem>
+                      <SwitchField
+                        :title="$t('admin.inbox.livechat.homeSpace')"
+                        :description="$t('admin.inbox.livechat.homeSpace.description')"
+                        :checked="componentField.modelValue"
+                        @update:checked="handleChange"
+                      />
+                    </FormItem>
+                  </FormField>
                   <FormField name="config.home_apps">
                     <FormItem>
                       <div class="space-y-3">
@@ -989,6 +1095,17 @@
                       <FormItem>
                         <SwitchField
                           :title="$t('conversation.downloadTranscript')"
+                          :checked="componentField.modelValue"
+                          @update:checked="handleChange"
+                        />
+                      </FormItem>
+                    </FormField>
+
+                    <FormField v-slot="{ componentField, handleChange }" name="config.messenger.sound">
+                      <FormItem>
+                        <SwitchField
+                          :title="$t('admin.inbox.livechat.features.sound')"
+                          :description="$t('admin.inbox.livechat.features.sound.description')"
                           :checked="componentField.modelValue"
                           @update:checked="handleChange"
                         />
@@ -1565,6 +1682,7 @@ const SECTION_TAB = {
   launcher: 'appearance',
   messages: 'content',
   noticeBanner: 'content',
+  privacyNotice: 'content',
   homeApps: 'content',
   help: 'content',
   campaigns: 'content',
@@ -1599,6 +1717,10 @@ const FIELD_SECTION = [
   ['config.launcher', 'launcher'],
   ['config.home_apps', 'homeApps'],
   ['config.notice_banner', 'noticeBanner'],
+  ['config.messenger.privacy_notice', 'privacyNotice'],
+  ['config.messenger.home_space', 'homeApps'],
+  ['config.messenger.sound', 'features'],
+  ['config.messenger', 'appearance'],
   ['config.greeting_message', 'messages'],
   ['config.introduction_message', 'messages'],
   ['config.chat_introduction', 'messages'],
@@ -1750,22 +1872,58 @@ window.Libredesk.onUnreadCountChange(function(count) {});
 window.Libredesk.destroy();`
 })
 
-function defaultBranding(theme) {
-  const isDark = theme === 'dark'
+// Font choices for the messenger; Inter and Geist are bundled with Libredesk.
+const MESSENGER_FONTS = [
+  { value: 'system', label: 'admin.inbox.livechat.font.system', stack: 'system-ui, sans-serif' },
+  { value: 'inter', label: 'admin.inbox.livechat.font.inter', stack: "'Inter', sans-serif" },
+  { value: 'geist', label: 'admin.inbox.livechat.font.geist', stack: "'Geist', sans-serif" }
+]
+
+function defaultMessenger() {
+  return {
+    font: 'system',
+    show_team_avatars: false,
+    sound: true,
+    home_space: true,
+    privacy_notice: {
+      enabled: false,
+      text: t('admin.inbox.livechat.default.privacyNoticeText'),
+      link_text: t('admin.inbox.livechat.default.privacyNoticeLinkText'),
+      url: ''
+    }
+  }
+}
+
+// Fills the messenger options an inbox saved before they existed; sound and home_space are on unless turned off.
+function normalizeMessenger(messenger = {}) {
+  const defaults = defaultMessenger()
+  return {
+    ...defaults,
+    ...messenger,
+    font: messenger.font || defaults.font,
+    sound: messenger.sound !== false,
+    home_space: messenger.home_space !== false,
+    privacy_notice: { ...defaults.privacy_notice, ...messenger.privacy_notice }
+  }
+}
+
+// Both modes start from the same branding; each can then be edited on its own.
+function defaultBranding() {
   return {
     colors: { primary: '#2563eb' },
     logo_url: '',
     launcher: { logo_url: '', color: '#000000' },
+    // The home header starts in the primary colour with white text, fading into the page.
     home_screen: {
-      header_text_color: isDark ? 'white' : 'black',
+      header_text_color: 'white',
       background: {
         type: 'solid',
-        color: isDark ? WIDGET_BG.dark : WIDGET_BG.light,
+        color: '#2563eb',
         gradient_start: DEFAULT_GRADIENT_START,
         gradient_end: DEFAULT_GRADIENT_END,
         image_url: ''
       },
-      fade_background: false
+      fade_background: true
     }
   }
 }
@@ -1826,6 +1984,7 @@ const form = useForm({
       trusted_domains: '',
       blocked_ips: '',
       home_apps: [],
+      messenger: defaultMessenger(),
       visitors: {
         start_conversation_button_text: t('admin.inbox.livechat.default.startConversation'),
         allow_start_conversation: true,
@@ -2172,6 +2331,7 @@ watch(
           campaigns: newValues.config?.campaigns || [],
           campaign_cooldown: newValues.config?.campaign_cooldown || '24h',
           help: newValues.config?.help || defaultWidgetHelp(),
+          messenger: normalizeMessenger(newValues.config?.messenger),
           features: {
             ...newValues.config?.features,
             transcript: newValues.config?.features?.transcript ?? false

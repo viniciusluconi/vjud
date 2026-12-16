@@ -10,33 +10,33 @@
         :style="{ bottom: windowBottom + 'px' }"
       >
         <div
-          class="libredesk-widget-preview flex flex-col h-full bg-background text-foreground rounded-2xl overflow-hidden border border-border"
-          :style="[primaryStyle, { boxShadow: IFRAME_BOX_SHADOW }]"
+          class="libredesk-widget-preview flex flex-col h-full bg-background text-foreground rounded-[24px] overflow-hidden"
+          :style="[primaryStyle, { boxShadow: IFRAME_BOX_SHADOW, fontFamily: previewFont }]"
           :class="isDark ? 'dark' : 'light'"
         >
           <!-- Chat view -->
           <template v-if="view === 'chat'">
             <!-- Chat header -->
-            <div class="flex items-center p-2 border-b border-border gap-3 shrink-0">
+            <div class="flex h-16 items-center gap-1.5 border-b border-border px-[13px] shrink-0">
               <button
                 type="button"
                 :aria-label="$t('globals.messages.back')"
                 :class="BACK_BUTTON_CLASS"
                 @click="view = 'messages'"
               >
-                <IconArrowBack class="size-[18px]" />
+                <IconArrowBack class="size-5" />
               </button>
-              <div class="flex items-center gap-2">
+              <div class="flex min-w-0 items-center gap-2">
                 <div
-                  class="size-10 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
+                  class="size-8 rounded-[16.7%] bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
                 >
                   <img :src="launcherLogo" alt="" class="w-full h-full object-cover" />
                 </div>
-                <div class="flex flex-col">
-                  <h3 class="text-base font-bold leading-tight">
+                <div class="flex min-w-0 flex-col">
+                  <h3 class="truncate text-sm font-semibold leading-[18px]">
                     {{ config.brand_name || $t('globals.terms.name') }}
                   </h3>
-                  <p class="text-xs text-muted-foreground flex items-center gap-1">
+                  <p class="text-[13px] leading-[18px] text-muted-foreground flex items-center gap-1">
                     <template v-if="replyExpectation">{{ replyExpectation }}</template>
                     <template v-else>
                       <span class="inline-block w-2 h-2 rounded-full bg-success"></span>
@@ -45,10 +45,9 @@
                   </p>
                 </div>
               </div>
-              <div
-                class="ml-auto flex items-center justify-center size-8 rounded-md text-muted-foreground"
-              >
-                <IconOpenInFull class="size-4" />
+              <div class="ml-auto flex items-center text-muted-foreground">
+                <span :class="BACK_BUTTON_CLASS"><IconMoreHoriz class="size-5" /></span>
+                <span :class="BACK_BUTTON_CLASS"><IconClose class="size-5" /></span>
               </div>
             </div>
 
@@ -125,12 +124,10 @@
                 </div>
                 <div
                   v-if="config.notice_banner?.enabled && config.notice_banner?.text"
-                  class="bg-secondary/30 border border-secondary rounded-lg p-4"
+                  class="flex items-start gap-2.5 rounded-xl border border-border bg-muted px-4 py-3"
                 >
-                  <div class="flex items-center justify-center gap-3">
-                    <IconWarning class="size-4 shrink-0 text-secondary-foreground" />
-                    <p class="text-sm text-secondary-foreground">{{ config.notice_banner.text }}</p>
-                  </div>
+                  <IconCampaign class="mt-px size-[18px] shrink-0 text-primary" />
+                  <p class="text-sm leading-[1.4] whitespace-pre-line">{{ config.notice_banner.text }}</p>
                 </div>
                 <div
                   v-if="!openedExisting && quickReplies.length"
@@ -154,7 +151,7 @@
                     :class="m.type === 'user' ? 'items-end' : 'items-start'"
                   >
                     <div
-                      class="max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-5 break-words"
+                      class="max-w-[85%] px-4 py-3 rounded-[20px] text-sm leading-[1.4] break-words"
                       :class="
                         m.type === 'user'
                           ? 'bg-primary text-primary-foreground'
@@ -163,7 +160,7 @@
                     >
                       {{ m.content }}
                     </div>
-                    <div v-if="m.type === 'agent'" class="text-[10px] text-muted-foreground mt-1">
+                    <div v-if="m.type === 'agent'" class="text-xs text-muted-foreground mt-1.5">
                       {{ config.brand_name || $t('globals.terms.name') }}
                     </div>
                   </div>
@@ -171,30 +168,39 @@
               </div>
 
               <!-- Message input -->
-              <div class="border-t border-border shrink-0">
-                <div class="p-2">
-                  <div class="border border-input rounded-md bg-background">
-                    <div class="p-2">
-                      <textarea
-                        :placeholder="$t('globals.terms.typeMessage')"
-                        rows="1"
-                        readonly
-                        class="w-full resize-none border-0 bg-transparent p-0 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                      ></textarea>
-                    </div>
-                    <div class="flex justify-between items-center px-2 pb-2">
-                      <div class="flex items-center gap-2 text-muted-foreground">
-                        <IconAttachFile v-if="config.features?.file_upload" />
-                        <IconMood v-if="config.features?.emoji" />
-                      </div>
-                      <div
-                        class="flex items-center justify-center h-9 w-9 rounded-full bg-primary text-primary-foreground"
-                      >
-                        <IconArrowUpward />
-                      </div>
-                    </div>
+              <div class="px-4 pt-1 pb-3 shrink-0">
+                <div class="rounded-2xl border border-input bg-background">
+                  <div class="px-4 pt-3 pb-1">
+                    <textarea
+                      :placeholder="$t('globals.terms.typeMessage')"
+                      rows="1"
+                      readonly
+                      class="block w-full resize-none border-0 bg-transparent p-0 text-sm leading-[21px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    ></textarea>
+                  </div>
+                  <div class="flex items-center gap-1 px-2 pb-2">
+                    <span v-if="config.features?.file_upload" :class="COMPOSER_ACTION_CLASS">
+                      <IconAttachFile class="size-5" />
+                    </span>
+                    <span v-if="config.features?.emoji" :class="COMPOSER_ACTION_CLASS">
+                      <IconMood class="size-5" />
+                    </span>
+                    <span
+                      class="ml-auto flex size-8 items-center justify-center rounded-full bg-foreground/10 text-background"
+                    >
+                      <IconArrowUpward class="size-5" />
+                    </span>
                   </div>
                 </div>
+                <p
+                  v-if="privacyNotice"
+                  class="mt-2 text-center text-xs leading-[14px] text-muted-foreground"
+                >
+                  {{ privacyNotice.text }}
+                  <span v-if="privacyNotice.url" class="underline underline-offset-2">{{
+                    privacyNotice.link_text || privacyNotice.url
+                  }}</span>
+                </p>
               </div>
             </template>
 
@@ -211,7 +217,7 @@
               <div v-if="view === 'home'" class="relative h-full bg-background">
                 <div
                   class="pointer-events-none absolute inset-x-0 top-0"
-                  :style="[headerStyle, { height: `${headerHeight}px` }]"
+                  :style="[headerStyle, { height: `${headerHeight + 56}px` }]"
                 >
                   <div
                     v-if="showFade"
@@ -220,104 +226,104 @@
                   ></div>
                 </div>
                 <div class="relative h-full overflow-y-auto">
-                  <div ref="headerRef">
-                    <div class="px-7 pb-7 pt-7">
-                      <img
-                        v-if="config.logo_url"
-                        :src="config.logo_url"
-                        :alt="config.brand_name"
-                        class="max-h-7 max-w-full"
-                      />
-                      <div class="mt-20" :class="textColorClass">
+                  <div>
+                    <div ref="headerRef" class="px-10 pb-6 pt-8">
+                      <div class="flex h-10 items-center gap-3 pr-10">
+                        <img
+                          v-if="config.logo_url"
+                          :src="config.logo_url"
+                          :alt="config.brand_name"
+                          class="max-h-10 max-w-[160px] object-contain"
+                        />
+                        <div
+                          v-if="config.messenger?.show_team_avatars"
+                          class="ml-auto flex items-center -space-x-0.5"
+                        >
+                          <span
+                            v-for="n in 3"
+                            :key="n"
+                            class="flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground"
+                          >
+                            <IconPerson class="size-6" aria-hidden="true" />
+                          </span>
+                        </div>
+                      </div>
+                      <div class="mt-[70px]">
                         <h2
-                          class="text-3xl font-semibold leading-tight tracking-tight break-words"
+                          class="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] break-words"
                           :class="subTextColorClass"
                         >
                           {{ parsedGreeting }}
                         </h2>
                         <p
-                          class="mt-2 text-3xl font-semibold leading-tight tracking-tight break-words"
+                          class="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] break-words"
+                          :class="textColorClass"
                         >
                           {{ parsedIntroduction }}
                         </p>
                       </div>
                     </div>
-                    <div v-if="canStartConversation" class="relative z-10 px-4 pb-5">
-                      <Button
+                    <div v-if="canStartConversation" class="relative z-10 px-5 pb-2.5">
+                      <button
                         type="button"
-                        size="lg"
-                        class="w-full font-semibold shadow-md"
+                        :class="CARD_CLASS"
+                        class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
                         @click="startNew"
                       >
-                        {{ startButtonText }}
-                        <IconArrowForward aria-hidden="true" />
-                      </Button>
+                        <span class="text-sm font-semibold leading-5">{{ startButtonText }}</span>
+                        <IconSend class="size-5 shrink-0 text-primary" aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
 
-                  <div v-if="homeItems.length" class="flex flex-col gap-3 px-4 pt-1 pb-5">
+                  <div v-if="homeItems.length" class="flex flex-col gap-2.5 px-5 pb-5">
                     <template v-for="(item, index) in homeItems" :key="index">
-                      <section
-                        v-if="item.type === 'help'"
-                        class="space-y-1 rounded-xl border border-border/80 bg-card p-2 shadow-sm"
-                      >
-                        <Button
+                      <section v-if="item.type === 'help'" :class="CARD_CLASS" class="p-2">
+                        <button
                           type="button"
-                          variant="outline"
-                          class="h-10 w-full justify-between px-2"
+                          class="flex h-10 w-full items-center justify-between rounded-lg bg-muted px-3 text-sm font-semibold"
                           @click="view = 'help'"
                         >
                           {{ $t('widget.searchArticles') }}
-                          <IconSearch aria-hidden="true" />
-                        </Button>
-                        <Button
+                          <IconSearch class="size-5 text-primary" aria-hidden="true" />
+                        </button>
+                        <button
                           v-for="article in featuredArticles"
                           :key="article.id"
                           type="button"
-                          variant="ghost"
-                          class="w-full h-auto justify-start px-2 py-1.5 text-left whitespace-normal"
+                          class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm leading-[21px] text-muted-foreground hover:bg-muted"
                           @click="view = 'help'"
                         >
-                          {{ article.title }}
-                        </Button>
+                          <span class="min-w-0 flex-1">{{ article.title }}</span>
+                          <IconChevronRight class="size-5 shrink-0 text-primary" aria-hidden="true" />
+                        </button>
                       </section>
-                      <Card
+                      <div
                         v-else-if="item.type === 'announcement'"
-                        class="overflow-hidden rounded-xl border-border/80 shadow-sm transition-[background-color,box-shadow] can-hover:hover:bg-accent can-hover:hover:shadow-md"
+                        :class="CARD_CLASS"
+                        class="overflow-hidden"
                       >
                         <img
                           v-if="item.image_url"
                           :src="item.image_url"
                           :alt="item.title"
-                          class="w-full h-auto"
+                          class="w-full h-auto border-b border-border"
                         />
-                        <CardContent class="p-4 text-sm">
-                          <div class="font-semibold leading-snug">
+                        <div class="px-5 py-4 text-sm leading-[21px]">
+                          <div class="font-semibold">
                             {{ item.title || $t('globals.terms.announcement') }}
                           </div>
-                          <div
-                            v-if="item.description"
-                            class="mt-1 text-muted-foreground leading-relaxed"
-                          >
+                          <div v-if="item.description" class="mt-0.5 text-muted-foreground">
                             {{ item.description }}
                           </div>
-                        </CardContent>
-                      </Card>
-                      <Card
-                        v-else
-                        class="rounded-xl border-border/80 shadow-sm transition-[background-color,box-shadow] can-hover:hover:bg-accent can-hover:hover:shadow-md"
-                      >
-                        <CardContent class="flex items-center gap-3 p-4">
-                          <span
-                            class="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground"
-                            >{{ item.text || item.url }}</span
-                          >
-                          <IconOpenInNew
-                            class="size-[15px] shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </CardContent>
-                      </Card>
+                        </div>
+                      </div>
+                      <div v-else :class="CARD_CLASS" class="flex items-center gap-3 px-5 py-4">
+                        <span class="min-w-0 flex-1 text-sm font-semibold leading-5">{{
+                          item.text || item.url
+                        }}</span>
+                        <IconOpenInNew class="size-[18px] shrink-0 text-primary" aria-hidden="true" />
+                      </div>
                     </template>
                   </div>
                 </div>
@@ -325,24 +331,32 @@
 
               <!-- Help -->
               <div v-else-if="view === 'help'" class="h-full flex flex-col">
-                <header class="flex items-center gap-2 border-b border-border p-3 shrink-0">
+                <header class="relative flex h-[52px] items-center justify-center px-[13px] shrink-0">
                   <button
                     v-if="helpCollection"
                     type="button"
                     :aria-label="$t('globals.messages.back')"
                     :class="BACK_BUTTON_CLASS"
+                    class="absolute left-[13px]"
                     @click="helpPath.pop()"
                   >
-                    <IconArrowBack class="size-4" />
+                    <IconArrowBack class="size-5" />
                   </button>
-                  <h3 class="font-medium truncate">{{ $t('globals.terms.help') }}</h3>
+                  <h3 class="text-lg font-semibold leading-none">{{ $t('globals.terms.help') }}</h3>
+                  <span :class="BACK_BUTTON_CLASS" class="absolute right-[13px] text-muted-foreground">
+                    <IconClose class="size-5" />
+                  </span>
                 </header>
-                <div class="relative p-3 border-b border-border shrink-0">
+                <div class="relative border-b border-border px-[13px] pb-2.5 shrink-0">
                   <IconSearch
-                    class="absolute left-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    class="absolute left-6 top-[21px] size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <Input class="pl-10" :placeholder="$t('widget.searchArticles')" readonly />
+                  <Input
+                    class="h-[42px] rounded-xl border-0 bg-muted pl-10 shadow-none"
+                    :placeholder="$t('widget.searchArticles')"
+                    readonly
+                  />
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto">
                   <p
@@ -362,80 +376,75 @@
               </div>
               <!-- Messages -->
               <div v-else class="h-full flex flex-col relative">
-                <div class="flex items-center justify-center p-4 border-b border-border shrink-0">
-                  <h3 class="text-base font-semibold text-foreground">
+                <div
+                  class="relative flex h-[53px] items-center justify-center border-b border-border px-[13px] shrink-0"
+                >
+                  <h3 class="text-lg font-semibold leading-none text-foreground">
                     {{ $t('globals.terms.message', 2) }}
                   </h3>
+                  <span :class="BACK_BUTTON_CLASS" class="absolute right-[13px] text-muted-foreground">
+                    <IconClose class="size-5" />
+                  </span>
                 </div>
-                <div class="flex-1 overflow-y-auto pb-20">
+                <div class="flex-1 overflow-y-auto px-2.5 pb-24">
                   <button
                     type="button"
-                    class="w-full p-4 border-b border-border hover:bg-accent/50 cursor-pointer transition-colors text-left"
+                    class="flex w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-accent"
                     @click="openExisting"
                   >
-                    <div class="flex items-center gap-3">
-                      <div
-                        class="size-10 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
-                      >
-                        <img :src="launcherLogo" alt="" class="w-full h-full object-cover" />
-                      </div>
-                      <div class="flex-1 min-w-0">
-                        <div class="text-sm font-medium text-foreground mb-0.5">
+                    <div
+                      class="size-10 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
+                    >
+                      <img :src="launcherLogo" alt="" class="w-full h-full object-cover" />
+                    </div>
+                    <div class="min-w-0 flex-1 border-b border-border py-4">
+                      <div class="flex items-center justify-between gap-2 text-sm leading-[21px]">
+                        <span class="truncate text-foreground">
                           {{ config.brand_name || $t('globals.terms.name') }}
-                        </div>
-                        <p class="text-sm text-muted-foreground truncate">
-                          {{ sampleLastMessage }}
-                        </p>
+                        </span>
+                        <span class="shrink-0 text-muted-foreground">2min</span>
                       </div>
-                      <IconChevronRight class="w-4 h-4 text-muted-foreground shrink-0" />
+                      <p class="truncate text-sm leading-[21px] text-muted-foreground">
+                        {{ sampleLastMessage }}
+                      </p>
                     </div>
                   </button>
                 </div>
-                <div v-if="canStartFromMessages" class="absolute bottom-0 inset-x-0">
-                  <div
-                    class="h-20 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none"
-                  ></div>
-                  <div class="absolute bottom-4 inset-x-0 mx-auto w-fit z-10">
-                    <Button type="button" @click="startNew">{{ messagesButtonText }}</Button>
+                <div
+                  v-if="canStartFromMessages"
+                  class="pointer-events-none absolute bottom-0 inset-x-0 h-[90px] bg-gradient-to-t from-background to-transparent"
+                >
+                  <div class="pointer-events-auto absolute bottom-5 inset-x-0 mx-auto w-fit">
+                    <Button
+                      type="button"
+                      class="h-10 gap-2 rounded-[10px] px-4 font-semibold shadow-[0_0_25px_0_rgb(9_14_21/0.12)]"
+                      @click="startNew"
+                    >
+                      {{ messagesButtonText }}
+                      <IconSend class="size-[18px]" aria-hidden="true" />
+                    </Button>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div class="flex border-t border-border bg-background shrink-0">
+            <div
+              v-if="previewTabs.length > 1"
+              class="flex border-t border-border bg-background shrink-0"
+              :style="{ boxShadow: BAR_SHADOW }"
+            >
               <button
+                v-for="tab in previewTabs"
+                :key="tab.value"
                 type="button"
                 :class="[
                   PREVIEW_NAV_TAB_CLASS,
-                  view === 'home' ? 'text-primary' : 'text-muted-foreground'
+                  view === tab.value ? 'text-foreground font-semibold' : 'text-muted-foreground'
                 ]"
-                @click="view = 'home'"
+                @click="view = tab.value"
               >
-                <IconHome class="w-5 h-5" aria-hidden="true" />
-                <span class="text-xs font-medium">{{ $t('globals.terms.home') }}</span>
-              </button>
-              <button
-                type="button"
-                :class="[
-                  PREVIEW_NAV_TAB_CLASS,
-                  view === 'messages' ? 'text-primary' : 'text-muted-foreground'
-                ]"
-                @click="view = 'messages'"
-              >
-                <IconForum class="w-5 h-5" aria-hidden="true" />
-                <span class="text-xs font-medium">{{ $t('globals.terms.message', 2) }}</span>
-              </button>
-              <button
-                v-if="showHelpTab"
-                type="button"
-                :class="[
-                  PREVIEW_NAV_TAB_CLASS,
-                  view === 'help' ? 'text-primary' : 'text-muted-foreground'
-                ]"
-                @click="view = 'help'"
-              >
-                <IconHelp class="w-5 h-5" aria-hidden="true" />
-                <span class="text-xs font-medium">{{ $t('globals.terms.help') }}</span>
+                <component :is="view === tab.value ? tab.activeIcon : tab.icon" class="size-6" aria-hidden="true" />
+                <span class="text-sm leading-5">{{ tab.label }}</span>
               </button>
             </div>
           </template>
@@ -492,6 +501,19 @@
           fill="currentColor"
         />
       </svg>
+      <svg
+        v-else-if="usesDefaultLauncherLogo"
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        :style="{ color: launcherIconColor }"
+        aria-hidden="true"
+      >
+        <path
+          fill="currentColor"
+          d="M8 3h9a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H9.4l-4.3 3.2A.7.7 0 0 1 4 21.6V7a4 4 0 0 1 4-4z"
+        />
+      </svg>
       <img
         v-else
         :src="launcherLogo"
@@ -504,43 +526,56 @@
 </template>
 
 <script setup>
-const IFRAME_BOX_SHADOW = 'rgba(11, 34, 54, 0.2) 0px 1px 2px 0px, rgba(11, 34, 54, 0.18) 0px 4px 16px 0px'
-const LAUNCHER_DROP_SHADOW =
-  'drop-shadow(rgba(11, 34, 54, 0.2) 0px 1px 2px) drop-shadow(rgba(11, 34, 54, 0.18) 0px 2px 16px)'
+const IFRAME_BOX_SHADOW = 'rgba(9, 14, 21, 0.16) 0px 5px 40px 0px'
+const LAUNCHER_BOX_SHADOW =
+  'rgba(9, 14, 21, 0.06) 0px 1px 6px 0px, rgba(9, 14, 21, 0.16) 0px 2px 32px 0px'
+const BAR_SHADOW = '0 0 25px 0 rgb(9 14 21 / 0.06)'
 const BACK_BUTTON_CLASS =
-  'flex items-center justify-center size-8 rounded-md hover:bg-accent text-foreground'
-const PREVIEW_NAV_TAB_CLASS = 'flex w-full flex-col items-center justify-center gap-1 py-4'
+  'flex items-center justify-center size-9 rounded-[10px] hover:bg-foreground/5 text-muted-foreground'
+const COMPOSER_ACTION_CLASS = 'flex size-8 items-center justify-center rounded-md text-muted-foreground'
+const CARD_CLASS =
+  'block rounded-xl border border-border bg-card shadow-[0_4px_28px_0_rgb(9_14_21/0.06),0_1px_4px_0_rgb(9_14_21/0.06)]'
+const PREVIEW_NAV_TAB_CLASS = 'flex w-full flex-col items-center justify-center gap-1 pt-3.5 pb-3'
 
 import { computed, ref, watch } from 'vue'
 import PoweredBy from '@shared-ui/components/PoweredBy.vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
-import { Card, CardContent } from '@shared-ui/components/ui/card'
 import { Input } from '@shared-ui/components/ui/input'
 import { Textarea } from '@shared-ui/components/ui/textarea'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
-import IconArrowForward from '~icons/material-symbols/arrow-forward-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/chevron-left-rounded'
 import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
 import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
 import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import IconClose from '~icons/material-symbols/close-outline-rounded'
 import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconForum from '~icons/material-symbols/forum-outline-rounded'
+import IconCampaign from '~icons/material-symbols/campaign-outline-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChatFilled from '~icons/material-symbols/chat-rounded'
 import IconHelp from '~icons/material-symbols/help-outline-rounded'
+import IconHelpFilled from '~icons/material-symbols/help-rounded'
 import IconHome from '~icons/material-symbols/home-outline-rounded'
+import IconHomeFilled from '~icons/material-symbols/home-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz'
+import IconPerson from '~icons/material-symbols/person-rounded'
+import IconSend from '~icons/material-symbols/send-rounded'
 import IconMood from '~icons/material-symbols/mood-outline-rounded'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
 import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 import IconSearch from '~icons/material-symbols/search-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import HelpCollectionList from '@shared-ui/components/HelpCollectionList.vue'
 import { hexToHSL, getContrastingHSL } from '@shared-ui/utils/color'
 import { renderTemplate } from '@shared-ui/utils/string'
 
 const DEFAULT_LAUNCHER_LOGO = '/static/public/launcher-logo.png'
 const HEX_COLOR = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i
-const LAUNCHER_SIZE = 50
+const LAUNCHER_SIZE = 48
+// Same stacks as the widget's font setting.
+const FONT_STACKS = {
+  system: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+  inter: "'Inter', system-ui, sans-serif",
+  geist: "'Geist', system-ui, sans-serif"
+}
 const DEFAULT_LAUNCHER_ICON_SCALE = 100
 const SNIPPET_LENGTH = 240
 
@@ -557,11 +592,36 @@ const props = defineProps({
 
 const { t } = useI18n()
 
+const previewFont = computed(() => FONT_STACKS[props.config.messenger?.font] || FONT_STACKS.system)
+const homeSpace = computed(() => props.config.messenger?.home_space !== false)
+const privacyNotice = computed(() => {
+  const notice = props.config.messenger?.privacy_notice
+  if (!notice?.enabled || !(notice.text?.trim() || notice.url)) return null
+  return notice
+})
+const previewTabs = computed(() => {
+  const tabs = []
+  if (homeSpace.value) {
+    tabs.push({ value: 'home', label: t('globals.terms.home'), icon: IconHome, activeIcon: IconHomeFilled })
+  }
+  tabs.push({ value: 'messages', label: t('globals.terms.message', 2), icon: IconChat, activeIcon: IconChatFilled })
+  if (showHelpTab.value) {
+    tabs.push({ value: 'help', label: t('globals.terms.help'), icon: IconHelp, activeIcon: IconHelpFilled })
+  }
+  return tabs
+})
+
 const open = ref(true)
 const headerRef = ref(null)
 const { height: headerHeight } = useElementSize(headerRef)
 
-const view = ref('home')
+const view = ref(props.config.messenger?.home_space === false ? 'messages' : 'home')
+watch(
+  () => props.config.messenger?.home_space,
+  (enabled) => {
+    if (enabled === false && view.value === 'home') view.value = 'messages'
+  }
+)
 // The preview can't send/receive, so a sample conversation stands in for a real one.
 const openedExisting = ref(false)
 
@@ -600,7 +660,9 @@ const replyExpectation = computed(() =>
 
 const headerStyle = computed(() => {
   const bg = props.config.home_screen?.background
-  if (!bg?.type) return {}
+  if (!bg?.type) {
+    return { background: 'linear-gradient(to bottom, hsl(var(--primary)), hsl(var(--primary) / 0.82))' }
+  }
   switch (bg.type) {
     case 'solid':
       return bg.color ? { backgroundColor: bg.color } : {}
@@ -622,21 +684,20 @@ const headerStyle = computed(() => {
 })
 
 const headerTextColor = computed(() => props.config.home_screen?.header_text_color)
+const usesPrimaryHeader = computed(() => !props.config.home_screen?.background?.type)
 const textColorClass = computed(() => {
   if (headerTextColor.value === 'black') return 'text-black'
   if (headerTextColor.value === 'white') return 'text-white'
-  return ''
+  return usesPrimaryHeader.value ? 'text-primary-foreground' : 'text-foreground'
 })
 const subTextColorClass = computed(() => {
-  if (headerTextColor.value === 'black') return 'text-black/70'
-  if (headerTextColor.value === 'white') return 'text-white/70'
-  return 'text-muted-foreground'
+  if (headerTextColor.value === 'black') return 'text-black/60'
+  if (headerTextColor.value === 'white') return 'text-white/60'
+  return usesPrimaryHeader.value ? 'text-primary-foreground/60' : 'text-muted-foreground'
 })
 
 const showFade = computed(
-  () =>
-    Boolean(props.config.home_screen?.background?.type) &&
-    Boolean(props.config.home_screen?.fade_background)
+  () => usesPrimaryHeader.value || Boolean(props.config.home_screen?.fade_background)
 )
 const fadeStyle = {
   background:
@@ -744,7 +805,7 @@ const onLeft = computed(() => props.config.launcher?.position === 'left')
 const clampSpacing = (value) => Math.min(Number(value) || 20, 40)
 const clampedSide = computed(() => clampSpacing(props.config.launcher?.spacing?.side))
 const clampedBottom = computed(() => clampSpacing(props.config.launcher?.spacing?.bottom))
-const windowBottom = computed(() => clampedBottom.value + LAUNCHER_SIZE + 12)
+const windowBottom = computed(() => clampedBottom.value + LAUNCHER_SIZE + 16)
 const launcherIconScale = computed(
   () => Number(props.config.launcher?.icon_scale) || DEFAULT_LAUNCHER_ICON_SCALE
 )
@@ -770,17 +831,14 @@ const launcherColor = computed(() => {
   const primary = props.config.colors?.primary
   return HEX_COLOR.test(primary) ? primary : '#000000'
 })
-const launcherIconColor = computed(() => {
-  if (usesDefaultLauncherLogo.value) return isDark.value ? '#000000' : '#ffffff'
-  return `hsl(${getContrastingHSL(launcherColor.value)})`
-})
+const launcherIconColor = computed(() => `hsl(${getContrastingHSL(launcherColor.value)})`)
 const campaignStyle = computed(() => ({
   bottom: windowBottom.value + 'px',
   [onLeft.value ? 'left' : 'right']: clampedSide.value + 'px',
   width: `min(280px, calc(100% - ${clampedSide.value * 2}px))`
 }))
 const launcherStyle = computed(() => ({
-  filter: LAUNCHER_DROP_SHADOW,
+  boxShadow: LAUNCHER_BOX_SHADOW,
   width: LAUNCHER_SIZE + 'px',
   height: LAUNCHER_SIZE + 'px',
   backgroundColor: launcherColor.value,
@@ -810,5 +868,37 @@ const launcherStyle = computed(() => ({
   .ld-preview-window-leave-to {
     transform: none;
   }
+}
+</style>
+
+<style>
+/* Same neutral palette as the widget (apps/widget/src/assets/widget.css), so the preview matches it. */
+.libredesk-widget-preview.light {
+  --background: 0 0% 100%;
+  --foreground: 220 13% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 220 13% 9%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 220 13% 9%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 216 4% 44%;
+  --accent: 0 0% 96%;
+  --accent-foreground: 220 13% 9%;
+  --border: 0 0% 93%;
+  --input: 0 0% 90%;
+}
+.libredesk-widget-preview.dark {
+  --background: 220 9% 10%;
+  --foreground: 0 0% 98%;
+  --card: 220 8% 14%;
+  --card-foreground: 0 0% 98%;
+  --secondary: 220 7% 18%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 220 7% 18%;
+  --muted-foreground: 220 5% 66%;
+  --accent: 220 7% 20%;
+  --accent-foreground: 0 0% 98%;
+  --border: 220 6% 21%;
+  --input: 220 6% 26%;
 }
 </style>

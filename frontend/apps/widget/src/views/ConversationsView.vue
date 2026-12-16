@@ -1,23 +1,19 @@
 <template>
   <div class="flex flex-col h-full relative">
-    <!-- Header -->
     <WidgetHeader :title="$t('globals.terms.message', 2)" />
 
-    <!-- Messages List -->
-    <div class="flex-1 overflow-y-auto pb-20">
+    <div class="flex-1 overflow-y-auto pb-24">
       <ConversationsList />
     </div>
 
-    <!-- Floating button with gradient fade -->
-    <div class="absolute bottom-0 inset-x-0">
-      <!-- Gradient fade overlay -->
-      <div
-        class="h-20 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none"
-      ></div>
-
-      <!-- Floating button -->
-      <div class="absolute bottom-4 inset-x-0 mx-auto w-fit z-10">
-        <StartConversationButton />
+    <!-- Floating button over a fade to the background -->
+    <div class="pointer-events-none absolute bottom-0 inset-x-0 h-[90px] bg-gradient-to-t from-background to-transparent">
+      <div class="pointer-events-auto absolute bottom-5 inset-x-0 mx-auto w-fit">
+        <StartConversationButton
+          arrow
+          fallback-label="globals.messages.sendUsMessage"
+          class="shadow-[0_0_25px_0_rgb(9_14_21/0.12)]"
+        />
       </div>
     </div>
   </div>

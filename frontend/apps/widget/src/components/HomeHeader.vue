@@ -1,28 +1,34 @@
 <template>
   <div class="relative">
     <div
-      class="px-7 pb-7"
-      :class="widgetStore.isMobileFullScreen ? 'pt-[max(3.5rem,env(safe-area-inset-top))]' : 'pt-7'"
+      class="px-10 pb-6"
+      :class="widgetStore.isMobileFullScreen ? 'pt-[max(2rem,env(safe-area-inset-top))]' : 'pt-8'"
     >
-      <img
-        v-if="widgetStore.branding?.logo_url"
-        :src="widgetStore.branding?.logo_url"
-        :alt="config.brand_name"
-        class="max-h-7 max-w-full"
-      />
-      <div class="mt-20" :class="textColorClass">
-        <h2
-          class="text-3xl font-semibold leading-tight tracking-tight break-words"
+      <div class="flex h-10 items-center gap-3 pr-10">
+        <img
+          v-if="widgetStore.branding?.logo_url"
+          :src="widgetStore.branding?.logo_url"
+          :alt="config.brand_name"
+          class="max-h-10 max-w-[160px] object-contain"
+        />
+        <TeamAvatars class="ml-auto" />
+      </div>
+      <div class="mt-[70px]">
+        <h1
+          class="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] break-words"
           :class="subTextColorClass"
         >
           {{ parsedGreeting }}
-        </h2>
-        <p class="mt-2 text-3xl font-semibold leading-tight tracking-tight break-words">
+        </h1>
+        <h1
+          class="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] break-words"
+          :class="textColorClass"
+        >
           {{ parsedIntroduction }}
-        </p>
+        </h1>
       </div>
     </div>
-    <div class="relative z-10 px-4 pb-5">
+    <div class="relative z-10 space-y-2.5 px-5 pb-2.5">
       <slot />
     </div>
   </div>
@@ -34,6 +40,7 @@ import { useUserStore } from '@widget/store/user.js'
 import { useWidgetStore } from '@widget/store/widget.js'
 import { useHeaderTheme } from '@widget/composables/useHeaderTheme.js'
 import { renderTemplate } from '@shared-ui/utils/string.js'
+import TeamAvatars from '@widget/components/TeamAvatars.vue'
 
 const props = defineProps({
   config: {

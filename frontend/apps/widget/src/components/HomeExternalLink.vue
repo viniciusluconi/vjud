@@ -3,24 +3,17 @@
     :href="link.url"
     target="_blank"
     rel="noopener noreferrer"
-    class="block rounded-xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    class="ld-card flex items-center gap-3 px-5 py-4 no-underline transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
   >
-    <Card
-      class="rounded-xl border-border/80 shadow-sm transition-[background-color,box-shadow] can-hover:hover:bg-accent can-hover:hover:shadow-md"
-    >
-      <CardContent class="flex items-center gap-3 p-4">
-        <span class="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground">
-          {{ link.text }}
-        </span>
-        <IconOpenInNew class="size-[15px] shrink-0 text-muted-foreground" aria-hidden="true" />
-      </CardContent>
-    </Card>
+    <span class="min-w-0 flex-1 text-sm font-semibold leading-5 text-foreground">
+      {{ link.text }}
+    </span>
+    <IconOpenInNew class="size-[18px] shrink-0 text-primary" aria-hidden="true" />
   </a>
 </template>
 
 <script setup>
-import { Card, CardContent } from '@shared-ui/components/ui/card'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-rounded'
 
 defineProps({
   link: {
