@@ -116,8 +116,8 @@ ON CONFLICT (app_session_id) DO UPDATE SET
 -- name: delete-notification-device
 DELETE FROM notification_devices WHERE app_session_id = $1;
 
--- name: delete-notification-device-by-id
-DELETE FROM notification_devices WHERE id = $1;
+-- name: forget-notification-device
+DELETE FROM notification_devices WHERE id = $1 AND token = $2;
 
 -- name: reply-delivery-state
 SELECT c.assigned_user_id, c.assigned_team_id,

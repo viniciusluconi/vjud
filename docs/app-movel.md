@@ -26,6 +26,8 @@ nunca manda esse cabeçalho sozinho, por isso ele dispensa o `X-CSRFTOKEN`.
 A sessão acaba depois de `app.server.app_session_lifetime` sem uso (30 dias), quando a pessoa a encerra, ou quando o agente troca a senha, é
 desativado ou apagado.
 
+Tirar a pessoa do provedor externo não encerra a sessão do aparelho, que se renova com o uso. Desative o agente no painel.
+
 ## Entrada por provedor externo
 
 1. O app sorteia um `verifier` e abre, na janela de entrada do iPhone, `/api/v1/oidc/{id}/login?next=/api/v1/app/oidc/authorize?challenge=…&state=…`.
@@ -34,7 +36,8 @@ desativado ou apagado.
 3. `/app/oidc/authorize` troca essa sessão, que tem de ter acabado de nascer, por um código de uso único que vale 2 minutos, e volta ao app.
 4. O app manda o código e o `verifier` em `/app/oidc/exchange` e recebe o token.
 
-Nada muda no cadastro do provedor: o endereço de retorno é o mesmo do web.
+O código também deixa de valer se, nesse meio tempo, a senha mudar ou o agente for desativado. Nada muda no cadastro do provedor: o endereço
+de retorno é o mesmo do web.
 
 ## Avisos no iPhone
 

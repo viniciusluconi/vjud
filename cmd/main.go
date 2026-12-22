@@ -421,6 +421,9 @@ func main() {
 		MaxRequestBodySize:   ko.MustInt("app.server.max_body_size"),
 		MaxKeepaliveDuration: ko.MustDuration("app.server.keepalive_timeout"),
 		ReadBufferSize:       ko.Int("app.server.read_buffer_size"),
+
+		// A malformed request would go to the log with its headers, and the session with them.
+		SecureErrorLogMessage: true,
 	}
 
 	go func() {

@@ -30,7 +30,9 @@ const (
 	appAuthorizePath = "/api/v1/app/oidc/authorize"
 
 	appCodeKeyPrefix = "app_login_code:"
-	appCodeLifetime  = 2 * time.Minute
+	// appCutKeyPrefix holds when an agent was last signed out of everywhere: earlier codes no longer count.
+	appCutKeyPrefix = "app_login_cut:"
+	appCodeLifetime = 2 * time.Minute
 	// appChallengeLength is a SHA-256 in base64url, without padding.
 	appChallengeLength = 43
 	maxAppStateLength  = 100
@@ -53,6 +55,7 @@ type appExchangeRequest struct {
 type appLoginCode struct {
 	UserID    int    `json:"user_id"`
 	Challenge string `json:"challenge"`
+	IssuedAt  int64  `json:"issued_at"`
 }
 
 // initAppHandlers registers the routes of the mobile app, documented in docs/app-movel.md. Everything else
@@ -90,13 +93,7 @@ func handleCreateAppSession(r *fastglue.Request) error {
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
-	return openAppSession(r, user, req.Device)
-}
-
-// openAppSession creates the phone's session and answers with its token, which is only shown now.
-func openAppSession(r *fastglue.Request, user umodels.User, device appmodels.Device) error {
-	app := r.Context.(*App)
-	token, session, err := app.appSession.Create(user.ID, device)
+	session, err := openAppSession(r, user, req.Device)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -107,7 +104,18 @@ func openAppSession(r *fastglue.Request, user umodels.User, device appmodels.Dev
 	if err := app.activityLog.Login(user.ID, user.Email.String, httputil.ClientIP(r.RequestCtx, app.clientIPHeader)); err != nil {
 		app.lo.Error("error creating login activity log", "error", err)
 	}
-	return r.SendEnvelope(map[string]any{"token": token, "expires_at": session.ExpiresAt, "user": user})
+	return r.SendEnvelope(session)
+}
+
+// openAppSession creates the phone's session. Its token is only shown now, in this answer.
+func openAppSession(r *fastglue.Request, user umodels.User, device appmodels.Device) (map[string]any, error) {
+	app := r.Context.(*App)
+	token, session, err := app.appSession.Create(user.ID, device)
+	if err != nil {
+		return nil, err
+	}
+	r.RequestCtx.Response.Header.Set("Cache-Control", "no-store")
+	return map[string]any{"token": token, "expires_at": session.ExpiresAt, "user": user}, nil
 }
 
 // handleGetAppSessions lists the phones the agent is signed in on.
@@ -176,6 +184,10 @@ func handleAppAuthorize(r *fastglue.Request) error {
 	if len(challenge) != appChallengeLength || state == "" {
 		return fail(oidcErrLoginFailed)
 	}
+	// As in authenticateUser, an agent's session does not count on a domain that runs custom code.
+	if isHelpCenter, err := isHelpCenterHost(app, r); err != nil || isHelpCenter {
+		return fail(oidcErrLoginFailed)
+	}
 	// Only a sign-in that has just happened counts: a link must not turn an old web session into the app's.
 	if !app.auth.SignedInWithin(r, appCodeLifetime) {
 		return fail(oidcErrSessionExpired)
@@ -191,7 +203,7 @@ func handleAppAuthorize(r *fastglue.Request) error {
 		return fail(oidcErrLoginFailed)
 	}
 	code := base64.RawURLEncoding.EncodeToString(raw)
-	value, err := json.Marshal(appLoginCode{UserID: user.ID, Challenge: challenge})
+	value, err := json.Marshal(appLoginCode{UserID: user.ID, Challenge: challenge, IssuedAt: time.Now().UnixNano()})
 	if err != nil {
 		return fail(oidcErrLoginFailed)
 	}
@@ -231,6 +243,15 @@ func handleAppExchange(r *fastglue.Request) error {
 	if subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(pending.Challenge)) != 1 {
 		return sendErrorEnvelope(r, expired)
 	}
+	// A new password or a disabled account, since the code was made, ends it as it ends the sessions.
+	cut, err := app.redis.Get(r.RequestCtx, appCutKey(pending.UserID)).Int64()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		app.lo.Error("error reading when the agent was signed out", "user_id", pending.UserID, "error", err)
+		return sendErrorEnvelope(r, expired)
+	}
+	if pending.IssuedAt <= cut {
+		return sendErrorEnvelope(r, expired)
+	}
 	user, err := app.user.GetAgent(pending.UserID, "")
 	if err != nil {
 		return sendErrorEnvelope(r, err)
@@ -238,7 +259,12 @@ func handleAppExchange(r *fastglue.Request) error {
 	if !user.Enabled {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("user.accountDisabled"), nil))
 	}
-	return openAppSession(r, user, req.Device)
+	// The sign-in itself was recorded when the identity provider sent the agent back.
+	session, err := openAppSession(r, user, req.Device)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(session)
 }
 
 // handleUpsertNotificationDevice makes the phone that asks receive the agent's notifications.
@@ -277,10 +303,15 @@ func currentAppSession(r *fastglue.Request) int {
 
 // endUserSessions signs an agent out of every browser and phone.
 func endUserSessions(r *fastglue.Request, app *App, userID int) error {
+	// The access has already changed, so one of them failing does not keep the others.
+	phones := app.appSession.DeleteByUser(userID)
+	if err := app.redis.Set(r.RequestCtx, appCutKey(userID), time.Now().UnixNano(), appCodeLifetime).Err(); err != nil {
+		app.lo.Error("error ending app login codes", "user_id", userID, "error", err)
+	}
 	if err := app.auth.DestroyUserSessions(r.RequestCtx, userID); err != nil {
 		return err
 	}
-	return app.appSession.DeleteByUser(userID)
+	return phones
 }
 
 func redirectToApp(r *fastglue.Request, args url.Values) error {
@@ -293,4 +324,8 @@ func redirectToApp(r *fastglue.Request, args url.Values) error {
 func appCodeKey(code string) string {
 	sum := sha256.Sum256([]byte(code))
 	return appCodeKeyPrefix + hex.EncodeToString(sum[:])
+}
+
+func appCutKey(userID int) string {
+	return appCutKeyPrefix + strconv.Itoa(userID)
 }

@@ -2,6 +2,7 @@ package notifier
 
 import (
 	"encoding/hex"
+	"strings"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/jmoiron/sqlx"
@@ -10,11 +11,11 @@ import (
 const maxDeviceToken = 200
 
 type deviceQueries struct {
-	List       *sqlx.Stmt `query:"get-notification-devices"`
-	Release    *sqlx.Stmt `query:"release-notification-device"`
-	Upsert     *sqlx.Stmt `query:"upsert-notification-device"`
-	Delete     *sqlx.Stmt `query:"delete-notification-device"`
-	DeleteByID *sqlx.Stmt `query:"delete-notification-device-by-id"`
+	List    *sqlx.Stmt `query:"get-notification-devices"`
+	Release *sqlx.Stmt `query:"release-notification-device"`
+	Upsert  *sqlx.Stmt `query:"upsert-notification-device"`
+	Delete  *sqlx.Stmt `query:"delete-notification-device"`
+	Forget  *sqlx.Stmt `query:"forget-notification-device"`
 }
 
 // NotificationDevice is a phone where the app is installed and signed in.
@@ -28,7 +29,7 @@ type deviceStore interface {
 	List(userID int) ([]NotificationDevice, error)
 	Upsert(sessionID int, device NotificationDevice) error
 	Delete(sessionID int) error
-	DeleteByID(id int) error
+	Forget(device NotificationDevice) error
 }
 
 type sqlDeviceStore struct {
@@ -65,8 +66,9 @@ func (s *sqlDeviceStore) Delete(sessionID int) error {
 	return err
 }
 
-func (s *sqlDeviceStore) DeleteByID(id int) error {
-	_, err := s.q.DeleteByID.Exec(id)
+// Forget deletes a phone that Apple no longer reaches, unless it has registered a new token meanwhile.
+func (s *sqlDeviceStore) Forget(device NotificationDevice) error {
+	_, err := s.q.Forget.Exec(device.ID, device.Token)
 	return err
 }
 
@@ -77,6 +79,8 @@ func (m *PushManager) DevicesEnabled() bool {
 
 // UpsertDevice registers the phone of an app session, replacing its previous token.
 func (m *PushManager) UpsertDevice(sessionID int, device NotificationDevice) error {
+	// The same token written in another way would be another phone.
+	device.Token = strings.ToLower(device.Token)
 	if !validDevice(device) {
 		return envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.badRequest"), nil)
 	}

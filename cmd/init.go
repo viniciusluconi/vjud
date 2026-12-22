@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/abhinavxd/libredesk/internal/appsession"
 	"github.com/abhinavxd/libredesk/internal/orvya"
@@ -1398,7 +1399,11 @@ func loadAPNsConfig() (notifier.APNsConfig, error) {
 	if file := ko.String("notification.apns.key_file"); file != "" {
 		key, err := os.ReadFile(file)
 		if err != nil {
-			return notifier.APNsConfig{}, err
+			// The error has the name of the file, which is the key itself when someone puts its content here.
+			if failed, ok := errors.AsType[*os.PathError](err); ok {
+				err = failed.Err
+			}
+			return notifier.APNsConfig{}, fmt.Errorf("opening notification.apns.key_file: %w", err)
 		}
 		cfg.Key = key
 	}

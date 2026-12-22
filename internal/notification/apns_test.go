@@ -1,18 +1,23 @@
 package notifier
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	nmodels "github.com/abhinavxd/libredesk/internal/notification/models"
@@ -51,10 +56,15 @@ type fakeAPNs struct {
 	requests []apnsRequest
 	answers  []string
 	statuses []int
+	// hold keeps the answers waiting, when it is there.
+	hold chan struct{}
 }
 
 func (f *fakeAPNs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
+	if f.hold != nil {
+		<-f.hold
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	index := min(len(f.requests), len(f.statuses)-1)
@@ -65,13 +75,16 @@ func (f *fakeAPNs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type fakeDeviceStore struct {
 	devices []NotificationDevice
-	deleted []int
+	deleted []NotificationDevice
 }
 
 func (s *fakeDeviceStore) List(int) ([]NotificationDevice, error) { return s.devices, nil }
 func (s *fakeDeviceStore) Upsert(int, NotificationDevice) error   { return nil }
 func (s *fakeDeviceStore) Delete(int) error                       { return nil }
-func (s *fakeDeviceStore) DeleteByID(id int) error                { s.deleted = append(s.deleted, id); return nil }
+func (s *fakeDeviceStore) Forget(d NotificationDevice) error {
+	s.deleted = append(s.deleted, d)
+	return nil
+}
 
 func newAPNsTest(t *testing.T, apple *fakeAPNs) (*PushManager, *fakeDeviceStore, *ecdsa.PublicKey) {
 	t.Helper()
@@ -102,8 +115,8 @@ func TestAPNsRequest(t *testing.T) {
 	delivery := pushDelivery{UserID: 7,
 		Payload:   nmodels.PushPayload{Title: "2 novas intimações", Body: "Projudi (TJPR) · prazo mais próximo em 10/12/2099", Tag: "court_notice_/viajud/intimacoes/projudi", URL: "/viajud/intimacoes/projudi"},
 		Reference: nmodels.NotificationReference{Type: nmodels.NotificationTypeCourtNotice}}
-	require.NoError(t, m.deliver(t.Context(), delivery))
-	require.NoError(t, m.deliver(t.Context(), delivery))
+	require.NoError(t, m.deliverToDevices(t.Context(), delivery))
+	require.NoError(t, m.deliverToDevices(t.Context(), delivery))
 	require.Len(t, apple.requests, 2)
 	assert.Empty(t, devices.deleted)
 
@@ -136,7 +149,7 @@ func TestAPNsKeepsPrivateDataOffTheLockScreen(t *testing.T) {
 			apple := &fakeAPNs{statuses: []int{http.StatusOK}, answers: []string{""}}
 			m, _, _ := newAPNsTest(t, apple)
 			m.checker.(*replyDeliveryStub).allowed.Store(true)
-			require.NoError(t, m.deliver(t.Context(), pushDelivery{UserID: 7,
+			require.NoError(t, m.deliverToDevices(t.Context(), pushDelivery{UserID: 7,
 				Payload:   nmodels.PushPayload{Title: party + " mencionou você em #" + caseNumber, Body: content, Tag: "t_" + caseNumber, URL: "/inboxes/assigned/conversation/1b4e28ba"},
 				Reference: nmodels.NotificationReference{Type: nType, ConversationID: null.IntFrom(1)}}))
 			require.Len(t, apple.requests, 1)
@@ -164,7 +177,7 @@ func TestAPNsForgetsAPhoneThatIsGone(t *testing.T) {
 	}{
 		"app removed":     {http.StatusGone, `{"reason": "Unregistered"}`, true},
 		"token not valid": {http.StatusBadRequest, `{"reason": "BadDeviceToken"}`, true},
-		"another app":     {http.StatusBadRequest, `{"reason": "DeviceTokenNotForTopic"}`, true},
+		"wrong topic":     {http.StatusBadRequest, `{"reason": "DeviceTokenNotForTopic"}`, false},
 		"too many":        {http.StatusTooManyRequests, `{"reason": "TooManyRequests"}`, false},
 		"apple is down":   {http.StatusServiceUnavailable, ``, false},
 		"wrong key":       {http.StatusForbidden, `{"reason": "InvalidProviderToken"}`, false},
@@ -172,7 +185,7 @@ func TestAPNsForgetsAPhoneThatIsGone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			apple := &fakeAPNs{statuses: []int{tt.status}, answers: []string{tt.answer}}
 			m, devices, _ := newAPNsTest(t, apple)
-			require.NoError(t, m.deliver(t.Context(), pushDelivery{UserID: 7, Reference: nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}}))
+			require.NoError(t, m.deliverToDevices(t.Context(), pushDelivery{UserID: 7, Reference: nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}}))
 			assert.Equal(t, tt.gone, len(devices.deleted) == 1)
 			assert.Len(t, apple.requests, 1, "a failure is not repeated")
 		})
@@ -182,10 +195,96 @@ func TestAPNsForgetsAPhoneThatIsGone(t *testing.T) {
 func TestAPNsRenewsAnExpiredToken(t *testing.T) {
 	apple := &fakeAPNs{statuses: []int{http.StatusForbidden, http.StatusOK}, answers: []string{`{"reason": "ExpiredProviderToken"}`, ""}}
 	m, devices, _ := newAPNsTest(t, apple)
-	require.NoError(t, m.deliver(t.Context(), pushDelivery{UserID: 7, Reference: nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}}))
+	require.NoError(t, m.deliverToDevices(t.Context(), pushDelivery{UserID: 7, Reference: nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}}))
 	require.Len(t, apple.requests, 2)
-	assert.NotEqual(t, apple.requests[0].header.Get("Authorization"), apple.requests[1].header.Get("Authorization"))
+	refused, renewed := apple.requests[0].header.Get("Authorization"), apple.requests[1].header.Get("Authorization")
+	assert.NotEqual(t, refused, renewed)
 	assert.Empty(t, devices.deleted)
+
+	// Another request that was using the refused one takes the same new token.
+	again, err := m.apns.providerToken(strings.TrimPrefix(refused, "bearer "))
+	require.NoError(t, err)
+	assert.Equal(t, renewed, "bearer "+again)
+}
+
+// A firewall may drop the connection without telling: what comes next must not wait for it forever.
+func TestAPNsLeavesADeadConnection(t *testing.T) {
+	m, _, _ := newAPNsTest(t, &fakeAPNs{statuses: []int{http.StatusOK}, answers: []string{""}})
+	device := NotificationDevice{Token: testDeviceToken, Environment: EnvironmentProduction}
+	apple := strings.TrimPrefix(m.apns.hosts[EnvironmentProduction], "https://")
+	trusted := m.apns.client.Transport.(*http.Transport).TLSClientConfig
+
+	fresh, err := newAPNsClient(APNsConfig{KeyID: "K", TeamID: "T", Topic: testAPNsTopic, Key: firstOf(testAPNsKey(t))}, testutil.NewI18n(t))
+	require.NoError(t, err)
+	transport := fresh.client.Transport.(*http.Transport)
+	assert.Equal(t, apnsPingAfter, transport.HTTP2.SendPingTimeout)
+	transport.HTTP2.SendPingTimeout, transport.HTTP2.PingTimeout = 50*time.Millisecond, 50*time.Millisecond
+	transport.TLSClientConfig = &tls.Config{RootCAs: trusted.RootCAs}
+	transport.Proxy = nil
+	var dead atomic.Bool
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		conn, err := new(net.Dialer).DialContext(ctx, network, apple)
+		first := !dead.Load()
+		return silencedConn{conn, func() bool { return first && dead.Load() }}, err
+	}
+	fresh.hosts = map[string]string{EnvironmentProduction: "https://example.com"}
+
+	require.NoError(t, fresh.send(t.Context(), device, pushDelivery{}, nil /** badge **/))
+	dead.Store(true)
+	require.Error(t, fresh.send(t.Context(), device, pushDelivery{}, nil /** badge **/))
+	require.NoError(t, fresh.send(t.Context(), device, pushDelivery{}, nil /** badge **/), "it opened another connection")
+}
+
+func firstOf[A, B any](a A, _ B) A { return a }
+
+// silencedConn is a connection whose bytes stop reaching the other side.
+type silencedConn struct {
+	net.Conn
+	silenced func() bool
+}
+
+func (c silencedConn) Write(b []byte) (int, error) {
+	if c.silenced() {
+		return len(b), nil
+	}
+	return c.Conn.Write(b)
+}
+
+func TestSlowAppleDoesNotHoldTheBrowsers(t *testing.T) {
+	hold := make(chan struct{})
+	m, _, _ := newAPNsTest(t, &fakeAPNs{statuses: []int{http.StatusOK}, answers: []string{""}, hold: hold})
+	t.Cleanup(func() { close(hold) })
+	notified := make(chan int)
+	m.store = &fakePushStore{subscriptions: []PushSubscription{{ID: 1}}}
+	m.publicKey, m.privateKey, m.concurrency = "public", "private", 1
+	m.queue, m.phones = make(chan pushDelivery, 5), make(chan pushDelivery, 5)
+	m.sender = func(context.Context, []byte, PushSubscription, string, string, string) (*http.Response, error) {
+		notified <- 1
+		return nil, nil
+	}
+	go m.Run(t.Context())
+	for range 3 {
+		require.True(t, m.Send(7, nmodels.PushPayload{}, nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}))
+	}
+	for range 3 {
+		select {
+		case <-notified:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the browser waited for Apple")
+		}
+	}
+}
+
+func TestAPNsErrorsKeepTheTokenOut(t *testing.T) {
+	m, _, _ := newAPNsTest(t, &fakeAPNs{})
+	m.apns.hosts = map[string]string{EnvironmentProduction: "https://127.0.0.1:1"}
+	err := m.apns.send(t.Context(), NotificationDevice{Token: testDeviceToken, Environment: EnvironmentProduction}, pushDelivery{}, nil /** badge **/)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), testDeviceToken)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err = m.apns.send(ctx, NotificationDevice{Token: testDeviceToken, Environment: EnvironmentProduction}, pushDelivery{}, nil /** badge **/)
+	assert.ErrorIs(t, err, context.Canceled)
 }
 
 func TestAPNsConfiguration(t *testing.T) {
@@ -206,7 +305,7 @@ func TestAPNsConfiguration(t *testing.T) {
 }
 
 func TestPushIsOffWithoutAnyKey(t *testing.T) {
-	m := &PushManager{queue: make(chan pushDelivery, 1)}
+	m := &PushManager{phones: make(chan pushDelivery, 1)}
 	assert.False(t, m.Send(1, nmodels.PushPayload{}, nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}))
 	m.apns = &apnsClient{}
 	assert.True(t, m.Send(1, nmodels.PushPayload{}, nmodels.NotificationReference{Type: nmodels.NotificationTypeMention}), "a phone is enough")
@@ -234,6 +333,15 @@ func TestDeviceStore(t *testing.T) {
 	require.NoError(t, store.Upsert(anaSession, NotificationDevice{Token: "bb", Environment: EnvironmentSandbox}))
 	require.Len(t, list(ana), 1, "a session has one phone, and Apple may change its token")
 	assert.Equal(t, "bb", list(ana)[0].Token)
+
+	// Apple refuses the old token after the phone has registered the new one.
+	old := list(ana)[0]
+	require.NoError(t, store.Upsert(anaSession, NotificationDevice{Token: "cc", Environment: EnvironmentProduction}))
+	require.NoError(t, store.Forget(old))
+	require.Len(t, list(ana), 1)
+	require.NoError(t, store.Forget(list(ana)[0]))
+	require.Empty(t, list(ana))
+	require.NoError(t, store.Upsert(anaSession, NotificationDevice{Token: "bb", Environment: EnvironmentProduction}))
 
 	// The same phone, now with another agent: the first one's notices must not reach it any more.
 	require.NoError(t, store.Upsert(brunoSession, NotificationDevice{Token: "bb", Environment: EnvironmentProduction}))

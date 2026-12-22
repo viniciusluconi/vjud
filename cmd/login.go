@@ -109,6 +109,13 @@ func handleLogout(r *fastglue.Request) error {
 		app.lo.Error("error creating logout activity log", "error", err)
 	}
 
+	// The mobile app has a session of its own.
+	if session := currentAppSession(r); session != 0 {
+		if err := app.appSession.Delete(session, auser.ID); err != nil {
+			return sendErrorEnvelope(r, err)
+		}
+	}
+
 	if err := app.auth.DestroySession(r); err != nil {
 		app.lo.Error("error destroying session", "error", err)
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))

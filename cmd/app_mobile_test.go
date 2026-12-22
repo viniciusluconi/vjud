@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -74,8 +75,8 @@ func newAppTest(t *testing.T, name string) *appTest {
 }
 
 type appCall struct {
-	method, path, body, token, cookie string
-	params                            map[string]string
+	method, path, body, token, cookie, origin string
+	params                                    map[string]string
 }
 
 // do runs a handler as the router would, and returns the status, the data and the Location.
@@ -83,7 +84,7 @@ func (e *appTest) do(h fastglue.FastRequestHandler, c appCall) (int, json.RawMes
 	e.t.Helper()
 	ctx := &fasthttp.RequestCtx{}
 	ctx.Init(&fasthttp.Request{}, nil /** remoteAddr **/, nil /** logger **/)
-	ctx.Request.SetRequestURI(testAppBaseURL + c.path)
+	ctx.Request.SetRequestURI(cmp.Or(c.origin, testAppBaseURL) + c.path)
 	ctx.Request.Header.SetMethod(c.method)
 	if c.body != "" {
 		ctx.Request.Header.SetContentType("application/json")
@@ -136,6 +137,13 @@ func (e *appTest) webSession() string {
 	return string(cookie.Value())
 }
 
+// endSessions is what a new password or a disabled account does.
+func (e *appTest) endSessions() error {
+	ctx := &fasthttp.RequestCtx{}
+	ctx.Init(&fasthttp.Request{}, nil /** remoteAddr **/, nil /** logger **/)
+	return endUserSessions(&fastglue.Request{RequestCtx: ctx, Context: e.App}, e.App, e.agent)
+}
+
 func (e *appTest) me(token string) int {
 	e.t.Helper()
 	status, _, _ := e.do(auth(handleGetCurrentAgent), appCall{method: "GET", path: "/api/v1/agents/me", token: token})
@@ -148,6 +156,12 @@ func TestAppSession(t *testing.T) {
 	assert.Equal(t, fasthttp.StatusOK, e.me(token))
 	assert.Equal(t, fasthttp.StatusUnauthorized, e.me(token+"x"))
 	assert.Equal(t, fasthttp.StatusUnauthorized, e.me("vja_"))
+
+	// The iPhone would keep the answers on disk.
+	_, _, answer := e.do(auth(handleGetCurrentAgent), appCall{method: "GET", path: "/api/v1/agents/me", token: token})
+	assert.Equal(t, "no-store", string(answer.Response.Header.Peek("Cache-Control")))
+	_, _, answer = e.do(auth(handleGetCurrentAgent), appCall{method: "GET", path: "/api/v1/agents/me", cookie: e.webSession()})
+	assert.Empty(t, answer.Response.Header.Peek("Cache-Control"), "nothing changes for the web")
 
 	// A change needs no CSRF token: the browser never sends this header by itself.
 	status, _, _ := e.do(auth(func(r *fastglue.Request) error { return r.SendEnvelope(true) }), appCall{method: "POST", path: "/x", token: token})
@@ -182,6 +196,11 @@ func TestAppSession(t *testing.T) {
 	assert.Equal(t, 2, logins)
 	assert.Equal(t, 1, logouts)
 
+	token = e.signIn("iPhone da Ana")
+	status, _, _ = e.do(auth(handleLogout), appCall{method: "POST", path: "/api/v1/auth/logout", token: token})
+	assert.Equal(t, fasthttp.StatusOK, status)
+	assert.Equal(t, fasthttp.StatusUnauthorized, e.me(token), "the web's way out ends it too")
+
 	// The web has no app session to end.
 	status, _, _ = e.do(auth(handleDeleteAppSession), appCall{method: "GET", path: "/x", cookie: e.webSession(), params: map[string]string{"id": "current"}})
 	assert.Equal(t, fasthttp.StatusBadRequest, status)
@@ -210,10 +229,14 @@ func TestAppSessionEndsWithTheAgentsAccess(t *testing.T) {
 	e := newAppTest(t, "access")
 
 	token := e.signIn("iPhone")
-	ctx := &fasthttp.RequestCtx{}
-	ctx.Init(&fasthttp.Request{}, nil /** remoteAddr **/, nil /** logger **/)
-	require.NoError(t, endUserSessions(&fastglue.Request{RequestCtx: ctx, Context: e.App}, e.App, e.agent))
+	require.NoError(t, e.endSessions())
 	assert.Equal(t, fasthttp.StatusUnauthorized, e.me(token), "a new password signs every phone out")
+
+	token = e.signIn("iPhone")
+	e.redis.SetError("LOADING")
+	assert.Error(t, e.endSessions())
+	e.redis.SetError("")
+	assert.Equal(t, fasthttp.StatusUnauthorized, e.me(token), "even when the web's sessions cannot be ended")
 
 	token = e.signIn("iPhone")
 	require.Equal(t, fasthttp.StatusOK, e.me(token))
@@ -244,8 +267,9 @@ func TestAppSignInWithIdentityProvider(t *testing.T) {
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
 
+	origin := ""
 	authorize := func(query, cookie string) url.Values {
-		status, _, ctx := e.do(handleAppAuthorize, appCall{method: "GET", path: appAuthorizePath + "?" + query, cookie: cookie})
+		status, _, ctx := e.do(handleAppAuthorize, appCall{method: "GET", path: appAuthorizePath + "?" + query, cookie: cookie, origin: origin})
 		require.Equal(t, fasthttp.StatusFound, status)
 		location := string(ctx.Response.Header.Peek("Location"))
 		require.True(t, strings.HasPrefix(location, appReturnURL+"?"), location)
@@ -287,6 +311,13 @@ func TestAppSignInWithIdentityProvider(t *testing.T) {
 	status, _ = exchange(code, verifier)
 	assert.Equal(t, fasthttp.StatusUnauthorized, status, "a code expires")
 
+	code = authorize(query, e.webSession()).Get("code")
+	require.NoError(t, e.endSessions())
+	status, _ = exchange(code, verifier)
+	assert.Equal(t, fasthttp.StatusUnauthorized, status, "a new password ends the codes made before it")
+	status, _ = exchange(authorize(query, e.webSession()).Get("code"), verifier)
+	assert.Equal(t, fasthttp.StatusOK, status)
+
 	// An old web session is not a sign-in: a link could open this address by itself.
 	old := e.webSession()
 	require.NoError(t, e.App.redis.HSet(t.Context(), "session:"+old, "login_at", time.Now().Add(-time.Hour).Unix()).Err())
@@ -294,6 +325,14 @@ func TestAppSignInWithIdentityProvider(t *testing.T) {
 	assert.Equal(t, oidcErrSessionExpired, authorize(query, "").Get("error"))
 	assert.Equal(t, oidcErrLoginFailed, authorize("state=abc&challenge=curto", e.webSession()).Get("error"))
 	assert.Equal(t, oidcErrLoginFailed, authorize("challenge="+challenge, e.webSession()).Get("error"))
+
+	e.db.MustExec(`INSERT INTO help_centers (name, slug, custom_domain) VALUES ('Docs', 'docs', 'https://help.example.com')`)
+	origin = "https://help.example.com"
+	assert.Equal(t, oidcErrLoginFailed, authorize(query, e.webSession()).Get("error"), "the help center's domain runs custom code")
+
+	var logins int
+	require.NoError(t, e.db.Get(&logins, `SELECT COUNT(*) FROM activity_logs WHERE activity_type = 'agent_login'`))
+	assert.Zero(t, logins, "the return from the identity provider already records the sign-in")
 }
 
 // A refusal at the identity provider goes back to the app instead of the web's login page.
@@ -329,6 +368,10 @@ func TestNotificationDevice(t *testing.T) {
 		return
 	}
 	assert.Equal(t, fasthttp.StatusOK, put(appCall{token: token, body: device}))
+	other := strings.Replace(device, strings.Repeat("ab", 32), strings.Repeat("AB", 32), 1)
+	assert.Equal(t, fasthttp.StatusOK, put(appCall{token: e.signIn("iPhone"), body: other}))
+	assert.Equal(t, 1, count(), "the same phone, whatever the case of its token")
+	assert.Equal(t, fasthttp.StatusOK, put(appCall{token: token, body: device}))
 	assert.Equal(t, fasthttp.StatusBadRequest, put(appCall{token: token, body: `{"token": "../x", "environment": "production"}`}))
 	assert.Equal(t, 1, count())
 
@@ -340,4 +383,13 @@ func TestNotificationDevice(t *testing.T) {
 	status, _, _ = e.do(auth(handleDeleteAppSession), appCall{method: "DELETE", path: "/x", token: token, params: map[string]string{"id": "current"}})
 	require.Equal(t, fasthttp.StatusOK, status)
 	assert.Zero(t, count(), "signing out silences the phone")
+}
+
+// The key goes in the setting next to it by mistake, and the error goes to the log.
+func TestAPNsKeyStaysOutOfTheError(t *testing.T) {
+	ko.Set("notification.apns.key_file", "-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMGByqGSM49")
+	t.Cleanup(func() { ko.Delete("notification.apns.key_file") })
+	_, err := loadAPNsConfig()
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "MIGT")
 }

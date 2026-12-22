@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,10 @@ const (
 	apnsProductionURL = "https://api.push.apple.com"
 	apnsSandboxURL    = "https://api.sandbox.push.apple.com"
 	apnsTimeout       = 15 * time.Second
+	// The connection stays open for a long time, and a firewall may drop it without telling: it is checked
+	// whenever Apple takes long to answer.
+	apnsPingAfter   = 5 * time.Second
+	apnsPingTimeout = 5 * time.Second
 	// Apple refuses a provider token older than an hour, and one that is renewed too often.
 	apnsTokenLifetime = 45 * time.Minute
 
@@ -112,6 +117,7 @@ func newAPNsClient(cfg APNsConfig, i18n *i18n.I18n) (*apnsClient, error) {
 				Proxy: http.ProxyFromEnvironment,
 				// Apple only answers over HTTP/2.
 				ForceAttemptHTTP2:   true,
+				HTTP2:               &http.HTTP2Config{SendPingTimeout: apnsPingAfter, PingTimeout: apnsPingTimeout},
 				TLSHandshakeTimeout: 10 * time.Second,
 				IdleConnTimeout:     10 * time.Minute,
 			},
@@ -147,31 +153,34 @@ func (c *apnsClient) send(ctx context.Context, device NotificationDevice, delive
 	if err != nil {
 		return err
 	}
-	status, reason, err := c.post(ctx, device, delivery.Payload.Tag, body)
+	token, err := c.providerToken("" /** refused **/)
+	if err != nil {
+		return err
+	}
+	status, reason, err := c.post(ctx, device, token, delivery.Payload.Tag, body)
 	if err != nil {
 		return err
 	}
 	if status == http.StatusForbidden && reason == "ExpiredProviderToken" {
-		c.expireToken()
-		if status, reason, err = c.post(ctx, device, delivery.Payload.Tag, body); err != nil {
+		if token, err = c.providerToken(token); err != nil {
+			return err
+		}
+		if status, reason, err = c.post(ctx, device, token, delivery.Payload.Tag, body); err != nil {
 			return err
 		}
 	}
 	switch {
 	case status == http.StatusOK:
 		return nil
-	case status == http.StatusGone, reason == "BadDeviceToken", reason == "DeviceTokenNotForTopic", reason == "Unregistered":
+	case status == http.StatusGone, reason == "BadDeviceToken", reason == "Unregistered":
 		return errDeviceGone
 	default:
+		// It includes a topic that is not the app's: a wrong setting must not make the server forget every phone.
 		return fmt.Errorf("apns answered %d %s", status, reason)
 	}
 }
 
-func (c *apnsClient) post(ctx context.Context, device NotificationDevice, tag string, body []byte) (int, string, error) {
-	token, err := c.providerToken()
-	if err != nil {
-		return 0, "", err
-	}
+func (c *apnsClient) post(ctx context.Context, device NotificationDevice, token, tag string, body []byte) (int, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.hosts[device.Environment]+"/3/device/"+device.Token, bytes.NewReader(body))
 	if err != nil {
 		return 0, "", err
@@ -189,6 +198,10 @@ func (c *apnsClient) post(ctx context.Context, device NotificationDevice, tag st
 
 	resp, err := c.client.Do(req)
 	if err != nil {
+		// The address in the error has the phone's token, which must not reach the log.
+		if failed, ok := errors.AsType[*url.Error](err); ok {
+			err = failed.Err
+		}
 		return 0, "", err
 	}
 	defer resp.Body.Close()
@@ -205,11 +218,12 @@ func (c *apnsClient) post(ctx context.Context, device NotificationDevice, tag st
 	return resp.StatusCode, answer.Reason, nil
 }
 
-// providerToken is the signed statement of who this server is.
-func (c *apnsClient) providerToken() (string, error) {
+// providerToken is the signed statement of who this server is. refused is one that Apple no longer takes: it is
+// only replaced once, no matter how many requests were using it.
+func (c *apnsClient) providerToken(refused string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.token != "" && time.Since(c.issuedAt) < apnsTokenLifetime {
+	if c.token != "" && c.token != refused && time.Since(c.issuedAt) < apnsTokenLifetime {
 		return c.token, nil
 	}
 	now := time.Now()
@@ -221,10 +235,4 @@ func (c *apnsClient) providerToken() (string, error) {
 	}
 	c.token, c.issuedAt = signed, now
 	return signed, nil
-}
-
-func (c *apnsClient) expireToken() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.token = ""
 }

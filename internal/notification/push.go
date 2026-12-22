@@ -45,16 +45,18 @@ type pushSettingStore interface {
 }
 
 type PushManager struct {
-	store       pushSubscriptionStore
-	devices     deviceStore
-	apns        *apnsClient
-	unread      func(userID int) (int, error)
-	lo          *logf.Logger
-	i18n        *i18n.I18n
-	publicKey   string
-	privateKey  string
-	subject     string
-	queue       chan pushDelivery
+	store      pushSubscriptionStore
+	devices    deviceStore
+	apns       *apnsClient
+	unread     func(userID int) (int, error)
+	lo         *logf.Logger
+	i18n       *i18n.I18n
+	publicKey  string
+	privateKey string
+	subject    string
+	queue      chan pushDelivery
+	// phones has its own queue and workers, so that a slow Apple never holds the browsers' notifications.
+	phones      chan pushDelivery
 	checker     DeliveryChecker
 	concurrency int
 	sender      pushSender
@@ -103,6 +105,7 @@ func NewPushManager(opts PushManagerOpts) (*PushManager, error) {
 		privateKey:  privateKey,
 		subject:     vapidSubject(opts.RootURL),
 		queue:       make(chan pushDelivery, opts.QueueSize),
+		phones:      make(chan pushDelivery, opts.QueueSize),
 		checker:     opts.Checker,
 		concurrency: opts.Concurrency,
 	}
@@ -165,8 +168,19 @@ func (m *PushManager) Send(userID int, payload nmodels.PushPayload, reference nm
 }
 
 func (m *PushManager) enqueue(delivery pushDelivery) bool {
+	var browsers, phones bool
+	if m.webEnabled() {
+		browsers = m.add(m.queue, delivery)
+	}
+	if m.apns != nil {
+		phones = m.add(m.phones, delivery)
+	}
+	return browsers || phones
+}
+
+func (m *PushManager) add(queue chan<- pushDelivery, delivery pushDelivery) bool {
 	select {
-	case m.queue <- delivery:
+	case queue <- delivery:
 		return true
 	default:
 		m.lo.Error("push notification queue is full", "user_id", delivery.UserID)
@@ -177,30 +191,25 @@ func (m *PushManager) enqueue(delivery pushDelivery) bool {
 func (m *PushManager) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for range m.concurrency {
-		wg.Go(func() { m.worker(ctx) })
+		wg.Go(func() { m.worker(ctx, m.queue, m.deliver) })
+		if m.apns != nil {
+			wg.Go(func() { m.worker(ctx, m.phones, m.deliverToDevices) })
+		}
 	}
 	wg.Wait()
 }
 
-func (m *PushManager) worker(ctx context.Context) {
+func (m *PushManager) worker(ctx context.Context, queue <-chan pushDelivery, deliver func(context.Context, pushDelivery) error) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case delivery := <-m.queue:
-			if err := m.deliver(ctx, delivery); err != nil {
+		case delivery := <-queue:
+			if err := deliver(ctx, delivery); err != nil {
 				m.lo.Error("error sending push notification", "user_id", delivery.UserID, "error", err)
 			}
 		}
 	}
-}
-
-func (m *PushManager) deliver(ctx context.Context, delivery pushDelivery) error {
-	deliver, err := m.checker.ShouldDeliver(delivery.UserID, delivery.Reference, nmodels.NotificationChannelPush)
-	if err != nil || !deliver {
-		return err
-	}
-	return errors.Join(m.deliverToDevices(ctx, delivery), m.deliverToBrowsers(ctx, delivery))
 }
 
 func (m *PushManager) webEnabled() bool {
@@ -209,8 +218,9 @@ func (m *PushManager) webEnabled() bool {
 
 // deliverToDevices sends the notification to the agent's phones.
 func (m *PushManager) deliverToDevices(ctx context.Context, delivery pushDelivery) error {
-	if m.apns == nil {
-		return nil
+	deliver, err := m.checker.ShouldDeliver(delivery.UserID, delivery.Reference, nmodels.NotificationChannelPush)
+	if err != nil || !deliver {
+		return err
 	}
 	devices, err := m.devices.List(delivery.UserID)
 	if err != nil || len(devices) == 0 {
@@ -225,7 +235,7 @@ func (m *PushManager) deliverToDevices(ctx context.Context, delivery pushDeliver
 	for _, device := range devices {
 		err := m.apns.send(ctx, device, delivery, badge)
 		if errors.Is(err, errDeviceGone) {
-			err = m.devices.DeleteByID(device.ID)
+			err = m.devices.Forget(device)
 		}
 		if err != nil && !errors.Is(err, context.Canceled) {
 			m.lo.Error("error sending notification to phone", "device_id", device.ID, "error", err)
@@ -234,10 +244,10 @@ func (m *PushManager) deliverToDevices(ctx context.Context, delivery pushDeliver
 	return nil
 }
 
-func (m *PushManager) deliverToBrowsers(ctx context.Context, delivery pushDelivery) error {
-	// Without the web keys, the queue only has what goes to the phones.
-	if m.apns != nil && !m.webEnabled() {
-		return nil
+func (m *PushManager) deliver(ctx context.Context, delivery pushDelivery) error {
+	deliver, err := m.checker.ShouldDeliver(delivery.UserID, delivery.Reference, nmodels.NotificationChannelPush)
+	if err != nil || !deliver {
+		return err
 	}
 	subscriptions, err := m.store.List(delivery.UserID)
 	if err != nil {

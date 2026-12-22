@@ -127,6 +127,8 @@ func authenticateAppSession(r *fastglue.Request, app *App, token string) (models
 	}
 	r.RequestCtx.SetUserValue("auth_method", authMethodSession)
 	r.RequestCtx.SetUserValue(appSessionKey, session.ID)
+	// The iPhone keeps answers on disk unless told not to. Files that may stay say so afterwards.
+	r.RequestCtx.Response.Header.Set("Cache-Control", "no-store")
 	return user, nil
 }
 

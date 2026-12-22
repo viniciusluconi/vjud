@@ -80,7 +80,8 @@ func setSystemUserPass(ctx context.Context, db *sqlx.DB) {
 	if err := auth_.DestroyUserSessions(ctx, rd, id); err != nil {
 		log.Fatalf("error destroying system user sessions: %v", err)
 	}
-	if err := appsession.DeleteUserSessions(db, id); err != nil {
+	// Before --upgrade there is no table, and no phone signed in.
+	if err := appsession.DeleteUserSessions(db, id); err != nil && !dbutil.IsTableNotExistError(err) {
 		log.Fatalf("error destroying system user app sessions: %v", err)
 	}
 	fmt.Println("password updated successfully. Login with email 'System' and the new password.")
