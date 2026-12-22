@@ -3,20 +3,17 @@ name: App móvel
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths:
+    paths: &arquivos
       - 'mobile/**'
       - 'i18n/**'
+      # The theme and the pure rules the app takes from the web.
       - 'frontend/shared-ui/assets/styles/main.scss'
       - 'frontend/tailwind.config.cjs'
+      - 'frontend/apps/main/src/features/viajud/lib/**'
       - '.github/workflows/mobile.yml'
   push:
     branches: [main]
-    paths:
-      - 'mobile/**'
-      - 'i18n/**'
-      - 'frontend/shared-ui/assets/styles/main.scss'
-      - 'frontend/tailwind.config.cjs'
-      - '.github/workflows/mobile.yml'
+    paths: *arquivos
 
 permissions:
   contents: read
@@ -24,6 +21,11 @@ permissions:
 concurrency:
   group: mobile-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+env:
+  NODE: '24'
+  # Apple requires the iOS 26 SDK or later; Expo SDK 58 requires Xcode 26.4 or later.
+  XCODE: '26.6'
 
 jobs:
   segredos:
@@ -57,3 +59,109 @@ jobs:
           else
             echo "prontos=nao" >> "$GITHUB_OUTPUT"
           fi
+
+  verificar:
+    name: Tipos, lint e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Tema e ícones em dia com o web
+        run: |
+          npm run tema -- --conferir
+          npm run icones -- --conferir
+
+      - name: Tipos
+        run: npm run tipos
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes
+        run: npm test -- --ci
+
+  ios:
+    name: Build de iOS
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        working-directory: .
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i ios
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json') }}
+
+      - name: Dependências nativas
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Compilar para o simulador
+        env:
+          EXPO_PUBLIC_TESTE: '1'
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/Vjud.xcworkspace -scheme Vjud -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/simulador ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            | tee build-simulador.log | xcbeautify --renderer github-actions
+          ls -la build/simulador/Build/Products/Release-iphonesimulator
+
+      - name: Registro da compilação
+        if: failure()
+        run: grep -nE "error:|fatal error|❌|\*\* BUILD FAILED" build-simulador.log | head -60 || true
+
+      - name: Abrir no simulador
+        run: |
+          xcrun simctl list devices available | head -40
+          APARELHO=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17 Pro'))")
+          xcrun simctl boot "$APARELHO"
+          xcrun simctl bootstatus "$APARELHO" -b
+          xcrun simctl install "$APARELHO" build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
+          xcrun simctl launch "$APARELHO" com.viniciusluconi.vjud
+          sleep 15
+          mkdir -p capturas
+          xcrun simctl io "$APARELHO" screenshot capturas/abertura.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios
+          path: |
+            mobile/capturas
+            mobile/ios/Podfile.lock
+            mobile/build-simulador.log
+          if-no-files-found: warn

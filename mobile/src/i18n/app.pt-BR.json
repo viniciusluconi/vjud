@@ -1,0 +1,9 @@
+{
+  "app.error.offline": "Sem conexão com a internet. Nada foi enviado.",
+  "app.error.noAnswer": "O servidor não respondeu. Confira a sua conexão.",
+  "app.error.timeout": "O servidor demorou demais para responder.",
+  "app.error.server": "O servidor não conseguiu atender agora. Tente de novo em instantes.",
+  "app.lock.prompt": "Entrar no Vjud",
+  "app.server.notVjud": "Não encontramos o Vjud neste endereço.",
+  "app.session.expired": "Sua sessão terminou. Entre de novo."
+}
