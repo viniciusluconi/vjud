@@ -1,0 +1,59 @@
+name: App móvel
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'mobile/**'
+      - 'i18n/**'
+      - 'frontend/shared-ui/assets/styles/main.scss'
+      - 'frontend/tailwind.config.cjs'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'i18n/**'
+      - 'frontend/shared-ui/assets/styles/main.scss'
+      - 'frontend/tailwind.config.cjs'
+      - '.github/workflows/mobile.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  segredos:
+    # Says which Apple secrets are registered. Only the names are printed, never a value.
+    name: Segredos da Apple
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      prontos: ${{ steps.conferir.outputs.prontos }}
+    steps:
+      - id: conferir
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          faltam=0
+          for nome in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY APPLE_TEAM_ID; do
+            if [ -n "${!nome}" ]; then
+              echo "$nome: cadastrado"
+              echo "- ✅ \`$nome\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              faltam=$((faltam + 1))
+              echo "::warning title=Falta um segredo da Apple::$nome não está cadastrado."
+              echo "- ❌ \`$nome\`" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if [ "$faltam" -eq 0 ]; then
+            echo "prontos=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "prontos=nao" >> "$GITHUB_OUTPUT"
+          fi
