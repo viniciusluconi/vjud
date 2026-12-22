@@ -56,6 +56,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/team"
 	tmpl "github.com/abhinavxd/libredesk/internal/template"
 	"github.com/abhinavxd/libredesk/internal/user"
+	"github.com/abhinavxd/libredesk/internal/viajud"
 	"github.com/abhinavxd/libredesk/internal/view"
 	"github.com/abhinavxd/libredesk/internal/webhook"
 	whatsappapi "github.com/abhinavxd/libredesk/internal/whatsapp"
@@ -1052,18 +1053,7 @@ func initFastCache(rdb *redis.Client) *fastcache.FastCache {
 
 // initRedis inits postgres DB.
 func initDB() *sqlx.DB {
-	dsn := fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
-		ko.MustString("db.host"),
-		ko.MustInt("db.port"),
-		ko.MustString("db.user"),
-		ko.MustString("db.password"),
-		ko.MustString("db.database"),
-		ko.String("db.ssl_mode"),
-		ko.String("db.params"),
-	)
-
-	db, err := sqlx.Connect("postgres", dsn)
+	db, err := sqlx.Connect("postgres", dbDSN())
 	if err != nil {
 		log.Fatalf("error connecting to DB: %v", err)
 	}
@@ -1073,6 +1063,19 @@ func initDB() *sqlx.DB {
 	db.SetConnMaxLifetime(ko.MustDuration("db.max_lifetime"))
 
 	return db
+}
+
+func dbDSN() string {
+	return fmt.Sprintf(
+		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s %s",
+		ko.MustString("db.host"),
+		ko.MustInt("db.port"),
+		ko.MustString("db.user"),
+		ko.MustString("db.password"),
+		ko.MustString("db.database"),
+		ko.String("db.ssl_mode"),
+		ko.String("db.params"),
+	)
 }
 
 // initRedis inits role manager.
@@ -1129,6 +1132,25 @@ func initAI(ctx context.Context, db *sqlx.DB, i18n *i18n.I18n, dialControl ssrf.
 	})
 	if err != nil {
 		log.Fatalf("error initializing AI manager: %v", err)
+	}
+	return m
+}
+
+// initViajud inits the Viajud manager.
+func initViajud(db *sqlx.DB, aiManager *ai.Manager, dispatcher *notifier.Dispatcher, hub *ws.Hub) *viajud.Manager {
+	m, err := viajud.New(viajud.Opts{
+		DB:         db,
+		Lo:         initLogger("viajud"),
+		AI:         aiManager,
+		Notifier:   dispatcher,
+		Hub:        hub,
+		DSN:        dbDSN(),
+		DataDir:    cmp.Or(ko.String("viajud.data_dir"), "viajud-data"),
+		RobotURL:   cmp.Or(ko.String("viajud.robot_url"), "http://127.0.0.1:8765"),
+		RobotToken: ko.String("viajud.robot_token"),
+	})
+	if err != nil {
+		log.Fatalf("error initializing viajud manager: %v", err)
 	}
 	return m
 }

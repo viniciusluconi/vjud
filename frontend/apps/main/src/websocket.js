@@ -5,6 +5,7 @@ import { useUserStore } from './stores/user'
 import { useConnectionStore } from './stores/connection'
 import { useAIThreadStore } from './stores/aiThread'
 import { WS_EVENT, WS_EPHEMERAL_TYPES } from './constants/websocket'
+import { viajudEvents } from '@main/features/viajud/lib/events'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound'
 
 export class WebSocketClient {
@@ -78,6 +79,7 @@ export class WebSocketClient {
       // Thread messages sent while disconnected.
       this.aiThreadStore.fetchThreads()
       if (this.aiThreadStore.viewing) this.aiThreadStore.fetchMessages(this.aiThreadStore.viewing)
+      viajudEvents.emit('reconnect')
     }
   }
 
@@ -162,6 +164,10 @@ export class WebSocketClient {
         [WS_EVENT.AI_THREAD_MESSAGE_UPDATE]: () => this.aiThreadStore.onMessageUpdate(data.data),
         [WS_EVENT.AGENT_AVAILABILITY_UPDATE]: () =>
           this.usersStore.setAvailability(data.data.agent_id, data.data.availability_status),
+        // Court cases and lists: the open screen asks for what changed.
+        [WS_EVENT.VIAJUD_CASES]: () => viajudEvents.emit('processos', data.data?.ids || []),
+        [WS_EVENT.VIAJUD_LISTS]: () => viajudEvents.emit('listas', data.data?.sistemas || []),
+        [WS_EVENT.VIAJUD_NEW_NOTICES]: () => viajudEvents.emit('novas', data.data),
       }
 
       const handler = handlers[data.type]

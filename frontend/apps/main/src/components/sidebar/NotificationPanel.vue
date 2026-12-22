@@ -142,6 +142,7 @@ import IconClose from '~icons/material-symbols/close-outline-rounded'
 import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
 import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconGavel from '~icons/material-symbols/gavel-outline-rounded'
 import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
 import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
 import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
@@ -165,7 +166,8 @@ const notificationStyles = {
   assignment: { icon: IconPersonAdd, class: 'text-accent-foreground' },
   new_reply: { icon: IconChatBubble, class: 'text-primary' },
   new_reply_participating: { icon: IconChatBubble, class: 'text-primary' },
-  conversation_reopened: { icon: IconReplay, class: 'text-accent-foreground' }
+  conversation_reopened: { icon: IconReplay, class: 'text-accent-foreground' },
+  court_notice: { icon: IconGavel, class: 'text-primary' }
 }
 
 const getNotificationStyle = (type) => {
@@ -182,6 +184,16 @@ const handleNotificationClick = async (notification) => {
   // Mark as read if unread
   if (!notification.is_read) {
     await notificationStore.markAsRead(notification.id)
+  }
+
+  // Court notices have no conversation: they open the court's list.
+  if (notification.notification_type === 'court_notice') {
+    const url = notification.meta?.url
+    if (url?.startsWith('/')) {
+      emit('close')
+      router.push(url)
+    }
+    return
   }
 
   // Navigate to conversation if available

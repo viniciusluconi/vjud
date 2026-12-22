@@ -1,0 +1,227 @@
+{
+ "type": "object",
+ "properties": {
+  "numero": {
+   "type": "string"
+  },
+  "cliente": {
+   "type": "string"
+  },
+  "polo_cliente": {
+   "type": "string"
+  },
+  "parte_contraria": {
+   "type": "string"
+  },
+  "fase": {
+   "type": "string"
+  },
+  "ato_pendente": {
+   "type": "string"
+  },
+  "providencia": {
+   "type": "string"
+  },
+  "justificativa": {
+   "type": "string"
+  },
+  "gerar_peca": {
+   "type": "boolean"
+  },
+  "motivo_sem_peca": {
+   "type": "string"
+  },
+  "depende_do_cliente": {
+   "type": "boolean"
+  },
+  "nome_arquivo": {
+   "type": "string"
+  },
+  "situacao_sem_peca": {
+   "type": "string",
+   "enum": [
+    "mera_ciencia",
+    "ato_atendido",
+    "sem_medida_cabivel",
+    "dispensa_expressa"
+   ]
+  },
+  "modelo_utilizado": {
+   "type": "string"
+  },
+  "tipo_peticao_projudi": {
+   "type": "string",
+   "enum": [
+    "alvara",
+    "cancelamento_audiencia",
+    "manifestacao"
+   ]
+  },
+  "prazo": {
+   "type": "object",
+   "properties": {
+    "base_legal": {
+     "type": "string"
+    },
+    "contagem": {
+     "type": "string"
+    },
+    "termo_final_estimado": {
+     "type": "string"
+    },
+    "observacao": {
+     "type": "string"
+    }
+   }
+  },
+  "calculo": {
+   "type": "object",
+   "properties": {
+    "necessario": {
+     "type": "boolean"
+    },
+    "criterio": {
+     "type": "string",
+     "enum": [
+      "legal",
+      "titulo",
+      "contratual",
+      "correcao"
+     ]
+    },
+    "indice": {
+     "type": "string",
+     "enum": [
+      "ipca15",
+      "ipca",
+      "inpc"
+     ]
+    },
+    "indice_anterior": {
+     "type": "string"
+    },
+    "taxa_anterior": {
+     "type": "number"
+    },
+    "taxa_posterior": {
+     "type": "number"
+    },
+    "data_calculo": {
+     "type": "string"
+    },
+    "credor": {
+     "type": "string"
+    },
+    "devedor": {
+     "type": "string"
+    },
+    "parcelas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "descricao": {
+        "type": "string"
+       },
+       "valor": {
+        "type": "number"
+       },
+       "data": {
+        "type": "string"
+       },
+       "juros_desde": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "descricao",
+       "valor",
+       "data"
+      ]
+     }
+    },
+    "abatimentos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "descricao": {
+        "type": "string"
+       },
+       "valor": {
+        "type": "number"
+       },
+       "data": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "valor",
+       "data"
+      ]
+     }
+    },
+    "acrescimos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "descricao": {
+        "type": "string"
+       },
+       "percentual": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "descricao",
+       "percentual"
+      ]
+     }
+    },
+    "fontes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "documentos_anexar": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "riscos": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "observacoes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "mensagem_cliente": {
+   "type": "string"
+  },
+  "regra_sugerida": {
+   "type": "string"
+  },
+  "peca": {
+   "type": "string"
+  }
+ },
+ "required": [
+  "numero",
+  "ato_pendente",
+  "providencia",
+  "justificativa",
+  "gerar_peca",
+  "prazo",
+  "peca"
+ ]
+}

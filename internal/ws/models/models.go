@@ -17,6 +17,9 @@ const (
 	MessageTypeAgentAvailability     = "agent_availability_update"
 	MessageTypeConversationDeleted   = "conversation_deleted"
 	MessageTypeConversationPin       = "conversation_pin"
+	MessageTypeViajudCases           = "viajud_processos"
+	MessageTypeViajudLists           = "viajud_listas"
+	MessageTypeViajudNew             = "viajud_novas"
 )
 
 // WSMessage represents a WS message.

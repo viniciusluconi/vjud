@@ -21,6 +21,13 @@
 
 Visit [libredesk.io](https://libredesk.io) for more info. Check out the [**live demo**](https://demo.libredesk.io/).
 
+## Viajud
+
+This fork carries **Viajud**, a module for Brazilian law firms, inside the same app: it reads the court deadlines from Projudi and eproc, downloads the case files, drafts the petition with the AI provider set in the workspace, calculates the debt and files the petition or waives the deadline in court. It uses the same agents, roles, notifications and database.
+
+- [How it works, the API and the permissions](docs/viajud.md)
+- [The court robot](robo/README.md), a separate process that the app talks to
+
 ## Features
 
 ### Inbox and channels

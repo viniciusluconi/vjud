@@ -77,6 +77,8 @@ type AnthropicClient struct {
 	lastTools []anthropic.BetaToolUnionParam
 	// now is the clock; tests replace it.
 	now func() time.Time
+	// stream reads the reply as it is written: a long document outlives the API's limit for a single response.
+	stream bool
 }
 
 // NewAnthropicClient builds a Claude client from the provider config.
@@ -137,11 +139,29 @@ func (a *AnthropicClient) SendChatCompletion(ctx context.Context, payload models
 	}
 	a.lo.Debug("claude request", "model", params.Model, "messages", len(params.Messages), "tools", len(params.Tools), "system_blocks", len(params.System))
 
-	resp, err := a.client.Beta.Messages.New(ctx, params)
+	resp, err := a.send(ctx, params)
 	if err != nil {
 		return models.ChatCompletionResult{}, err
 	}
 	return a.parseResponse(resp, now)
+}
+
+func (a *AnthropicClient) send(ctx context.Context, params anthropic.BetaMessageNewParams) (*anthropic.BetaMessage, error) {
+	if !a.stream {
+		return a.client.Beta.Messages.New(ctx, params)
+	}
+	stream := a.client.Beta.Messages.NewStreaming(ctx, params)
+	defer stream.Close()
+	var msg anthropic.BetaMessage
+	for stream.Next() {
+		if err := msg.Accumulate(stream.Current()); err != nil {
+			return nil, fmt.Errorf("reading claude reply: %w", err)
+		}
+	}
+	if err := stream.Err(); err != nil {
+		return nil, err
+	}
+	return &msg, nil
 }
 
 type nowKey struct{}

@@ -39,6 +39,8 @@ import { useStorage } from '@vueuse/core'
 import IconBarChart from '~icons/material-symbols/bar-chart-rounded'
 import IconChat from '~icons/material-symbols/chat-outline-rounded'
 import IconChatFilled from '~icons/material-symbols/chat-rounded'
+import IconGavel from '~icons/material-symbols/gavel-outline-rounded'
+import IconGavelFilled from '~icons/material-symbols/gavel-rounded'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconGroupFilled from '~icons/material-symbols/group-rounded'
 import IconSettings from '~icons/material-symbols/settings-outline-rounded'
@@ -88,6 +90,15 @@ const items = computed(() =>
       to: { name: 'contacts' },
       isActive: route.path.startsWith('/contacts'),
       show: userStore.can('contacts:read_all')
+    },
+    {
+      key: 'viajud',
+      icon: IconGavel,
+      activeIcon: IconGavelFilled,
+      label: t('viajud.title'),
+      to: { name: 'viajud' },
+      isActive: route.path.startsWith('/viajud'),
+      show: userStore.can('viajud:read')
     },
     {
       key: 'reports',

@@ -14,6 +14,9 @@ export const WS_EVENT = {
     CONVERSATION_DELETED: 'conversation_deleted',
     AI_THREAD_MESSAGE: 'ai_thread_message',
     AI_THREAD_MESSAGE_UPDATE: 'ai_thread_message_update',
+    VIAJUD_CASES: 'viajud_processos',
+    VIAJUD_LISTS: 'viajud_listas',
+    VIAJUD_NEW_NOTICES: 'viajud_novas',
 }
 
 // Message types that should not be queued because they become stale quickly

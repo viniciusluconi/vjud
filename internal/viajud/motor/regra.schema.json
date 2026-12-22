@@ -1,0 +1,41 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "regras",
+  "substituidas",
+  "resumo"
+ ],
+ "properties": {
+  "regras": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 5,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "texto",
+     "escopo"
+    ],
+    "properties": {
+     "texto": {
+      "type": "string"
+     },
+     "escopo": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "substituidas": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   }
+  },
+  "resumo": {
+   "type": "string"
+  }
+ }
+}
