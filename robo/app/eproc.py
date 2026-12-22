@@ -331,7 +331,8 @@ def consultar_opcoes(nav, numero, assinatura, evento, prazos):
     try:
         resultado = None
         alvo = _alvo_guardado(nav.sistema, numero, assinatura)
-        if alvo:
+        # Com o navegador fechado (robô reiniciado ou ocioso), não há sessão: reler as listas abre e refaz o login.
+        if alvo and not nav._fechado():
             try:
                 resultado = portal.opcoes(nav, alvo, evento, prazos)
             except (portal.ErroPortal, portal.ErroNavegador):
@@ -472,7 +473,7 @@ def _falha(prot, mensagem, nada_saiu=False):
             _encerrar(con, r, "falhou", mensagem)
         elif r and r["estado"] == "enviando":
             # Guarda o motivo real (sem endereços, que levam o token da sessão) para orientar a conferência.
-            detalhe = re.sub(r"https?://\S+", "", str(mensagem or "")).strip()[:200]
+            detalhe = re.sub(r"https?://\S+", "", str(mensagem or "")).strip()[:350]
             incerto = INCERTO_RENUNCIA if r["renuncia"] else INCERTO
             _encerrar(con, r, "incerto", f"{incerto} Detalhe: {detalhe}" if detalhe else incerto)
 
@@ -507,7 +508,8 @@ def executar(nav, prot):
         nao_aberto = alvo.pop("prazo_nao_aberto", False)
         if nao_aberto:
             prazos = [{**a, "opcional": True} if a.get("data") in nao_aberto else a for a in prazos]
-        seq = portal.peticionar(nav, alvo, r["evento"], prazos, documentos, pasta, etapa, substituir)
+        seq = portal.peticionar(nav, alvo, r["evento"], prazos, documentos, pasta, etapa, substituir,
+                                _diagnostico_pendentes)
         mensagem = "Petição protocolada no eproc."
         if nao_aberto:
             mensagem += " O eproc não permitiu abrir o prazo antes (intimação pelo DJEN: ele abre sozinho depois da publicação)."

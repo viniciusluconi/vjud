@@ -188,9 +188,11 @@ def principal():
     db.iniciar()
     apoio.cadastrar_acessos()
     cliente = apoio.cliente("Equipe", admin=True)
-    casos = {str(n): criar_caso(n, n in (1,6), n == 2, 10 <= n <= 12, n == 13) for n in range(1, 15)}
+    casos = {str(n): criar_caso(n, n in (1,6,15), n == 2, 10 <= n <= 12, n == 13) for n in range(1, 18)}
     lista_pendentes = {"botao": True, "aberturas": [], "nao_apto": False}
     preparar_pdf(casos["6"], "900", "Peça.pdf", pdf(106))
+    preparar_pdf(casos["15"], "901", "Peça.pdf", pdf(115), tipo="5")      # de uma tentativa anterior, com outro tipo
+    preparar_pdf(casos["15"], "902", "Cálculo.pdf", pdf(116), tipo="4")
     for n in (7,8,9):
         nome = "Peça.pdf" if n == 9 else "Petição_antiga_v1.pdf"
         antigo = SAIDA / str(n) / "anterior" / nome
@@ -243,7 +245,7 @@ def principal():
             assert req.method == "GET"
             return route.fulfill(content_type="application/pdf", body=c["pdfs"][q["doc"][0]])
         if acao == "excluir_documento_anexo":
-            assert req.method == "POST" and req.post_data == "901" and caso_id in ("7","9")
+            assert req.method == "POST" and (caso_id, req.post_data) in (("7","901"), ("9","901"), ("15","901"), ("15","902"))
             c["removidos"].append(c["pendentes"].pop(req.post_data))
             return route.fulfill(body="ok")
         if acao == "processo_movimento_consultar":
@@ -258,6 +260,8 @@ def principal():
             if acao == "protocolar":
                 assert req.method == "POST"
                 c["envios"].append(parse_qs(req.post_data, keep_blank_values=True))
+                if c.get("recusa"):         # o eproc recebe o formulário, não efetiva o ato e mantém os PDFs na seleção
+                    return route.fulfill(content_type="text/html; charset=utf-8", body=c["recusa"])
                 c["publicados"] = c["envios"][-1]["documentos"][0].split(",")
                 assert c["publicados"] == list(c["pendentes"])
                 c["pendentes"].clear()
@@ -457,6 +461,33 @@ def principal():
         r = aguardar(14)
         assert r["estado"] == "falhou" and "nada foi enviado" in r["mensagem"] and "audiência" in r["mensagem"], r["mensagem"]
         assert not casos["14"]["envios"] and "motivo" not in previa(14)
+        # PDF que ficou na seleção com outro tipo: sai (com os seguintes, pela ordem) e é reenviado como confirmado agora.
+        assert enviar(15, pedido(previa(15))).status_code == 202
+        r = aguardar(15)
+        assert r["recibo"] == "Evento 9", r["mensagem"]
+        assert [d["id"] for d in casos["15"]["removidos"]] == ["901", "902"]
+        assert casos["15"]["uploads"] == [(pdf(115),"3","0"),(pdf(116),"4","0")] and casos["15"]["publicados"] == ["112","113"]
+        # O eproc não efetiva o ato: fica "a conferir", com o que ele respondeu (na página ou num aviso) e a página guardada.
+        for n, recusa in ((16, '<div id="divInfraExcecao">Evento indisponível para a fase.</div>'),
+                          (17, "<script>alert('Evento indisponível para a fase.')</script>")):
+            casos[str(n)]["recusa"] = recusa
+            assert enviar(n, pedido(previa(n))).status_code == 202
+            r = aguardar(n)
+            assert r["estado"] == "incerto" and "O eproc respondeu: “Evento indisponível para a fase." in r["mensagem"], r["mensagem"]
+        assert len(list(DIAGNOSTICO.glob("eproc_*_protocolo.html"))) >= 1
+        # Navegador fechado (robô reiniciado ou ocioso): a consulta reabre a sessão pela leitura das listas.
+        nav._listar = lambda opcoes=None: (abrir() if nav._fechado() else None, listar_original(opcoes))[1]
+        def fechar():
+            nav.page.close()
+            nav.browser_teste.close()
+            nav.pw.stop()
+            nav.pw = nav.ctx = nav.page = None
+        nav._fechar_teste = fechar
+        nav.executar("fechar_teste")
+        casos["4"]["estranho"] = False
+        plano = pedido(previa(4))
+        r = cliente.post("/api/processos/4/eproc/opcoes", json={k: plano[k] for k in ("evento", "assinatura", "versao")})
+        assert r.is_success and r.json()["prazos"] == [6], r.text
         print("OK: protocolo individual e em lote, PDFs pendentes, reutilização, troca autorizada de versão, recibos e conciliação.")
     finally:
         nav.executar("sair")

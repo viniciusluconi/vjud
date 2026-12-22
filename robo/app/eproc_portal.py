@@ -236,10 +236,19 @@ def _linhas_documentos(pag, numero):
     return linhas
 
 
+def _classificacao_diverge(linha, doc):
+    """O que o eproc guardou de diferente na classificação do PDF: tipo, sigilo ou descrição."""
+    return [campo for campo, lido, esperado in (
+        ("tipo", linha["tipo"], doc["tipo_id"]), ("sigilo", linha["sigilo"], doc["sigilo_id"]),
+        ("descrição", linha["obs"], doc.get("observacao", ""))) if lido != esperado]
+
+
 def _conferir_pdf(pag, linha, doc):
-    if (nome_no_eproc(linha["nome"]) != nome_no_eproc(doc["nome"]) or linha["bytes"] != doc["bytes"]
-            or linha["tipo"] != doc["tipo_id"] or linha["sigilo"] != doc["sigilo_id"] or linha["obs"] != doc.get("observacao", "")):
-        raise ErroPortal("Nome, ordem, tamanho, tipo ou sigilo de um PDF na seleção do eproc diverge da conferência.")
+    campos = [campo for campo, lido, esperado in (
+        ("nome ou ordem", nome_no_eproc(linha["nome"]), nome_no_eproc(doc["nome"])),
+        ("tamanho", linha["bytes"], doc["bytes"])) if lido != esperado] + _classificacao_diverge(linha, doc)
+    if campos:
+        raise ErroPortal(f"O PDF “{linha['nome'][:120]}” na seleção do eproc diverge da conferência: {', '.join(campos)}.")
     # Sempre confira o conteúdo já preparado. Para uma nova inclusão, confira-o
     # também quando o tribunal tiver alterado o nome fornecido pelo aplicativo.
     sha = linha.get("sha256")
@@ -533,9 +542,24 @@ def abrir_prazo(nav, url_lista, alvo, etapa, diagnostico=lambda html, sufixo: No
             pass
 
 
-def peticionar(nav, alvo, evento, prazos, documentos, pasta, etapa, substituir=()):
+def peticionar(nav, alvo, evento, prazos, documentos, pasta, etapa, substituir=(), diagnostico=lambda html, sufixo: None):
     with _formulario(nav, alvo) as (pag, ultimo):
-        return _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substituir)
+        return _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substituir, diagnostico)
+
+
+def _resposta_do_envio(pag):
+    """A página que o eproc devolveu depois de Peticionar: (html, mensagem de erro que ela mostra, se houver)."""
+    try:
+        return pag.content(), pag.evaluate(r"""() => {
+            const limpo = t => (t || '').replace(/\s+/g, ' ').trim();
+            const erro = [...document.querySelectorAll('[id*="InfraExcecao"], [class*="infraExcecao"], #divInfraMensagens')]
+              .map(e => limpo(e.innerText || e.value)).find(Boolean);
+            if (erro) return erro;
+            // Sem os autos nem o formulário, a página inteira é a resposta.
+            return document.querySelector('#tblEventos, #frmProcessoLista') ? '' : limpo(document.body?.innerText);
+        }""")
+    except ErroNavegador:
+        return "", ""
 
 
 # Renúncia ao prazo: evento próprio do formulário Movimentar/Peticionar, sem documentos (manuais do eproc para
@@ -717,7 +741,8 @@ def _retirar_pendente(pag, numero, anterior):
     _excluir_da_selecao(pag, id_doc)
 
 
-def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substituir):
+def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substituir,
+            diagnostico=lambda html, sufixo: None):
     numero = alvo["numero"]
     avisos = []
     envio_final = False
@@ -739,7 +764,8 @@ def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substit
     def retirar(anteriores):
         nonlocal confirmacao_exclusao
         for anterior in anteriores:
-            etapa(f"Substituindo o PDF pendente da versão {anterior['versao']} na seleção do eproc.")
+            etapa(f"Substituindo o PDF pendente da versão {anterior['versao']} na seleção do eproc." if "versao" in anterior
+                  else "Reenviando com a classificação confirmada o PDF que já estava na seleção do eproc.")
             confirmacao_exclusao = pergunta_exclusao(anterior["nome"])
             try:
                 _retirar_pendente(pag, numero, anterior)
@@ -755,18 +781,23 @@ def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substit
         visiveis = {l["id"]: l for l in pendentes}
         if any(s["id"] not in visiveis or any(s[k] != visiveis[s["id"]][k] for k in ("nome","sha256")) for s in substituir):
             raise ErroPortal("Os documentos pendentes mudaram desde a conferência. Abra novamente a seleção.")
-        classificados = []
+        classificados, reenviar = [], []
         sigilo_inicial = pag.locator("#selIdSigilo_1").input_value()
         for linha in pendentes:
             if linha["id"] in por_id:
                 continue
-            ordem = len(classificados)
+            ordem = len(classificados) + len(reenviar)
             if ordem >= len(documentos) or linha["sha256"] != documentos[ordem]["sha256"]:
                 raise ErroPortal(f"Há um PDF pendente diferente da seleção confirmada: “{linha['nome'][:120]}”. Revise os "
                                  "documentos no aplicativo ou retire-o da seleção no eproc.")
             doc = _classificar(pag, 1, documentos[ordem])
-            _conferir_pdf(pag, linha, doc)
-            classificados.append(doc)
+            if reenviar or (_classificacao_diverge(linha, doc) and nome_no_eproc(linha["nome"]) == nome_no_eproc(doc["nome"])):
+                # O mesmo PDF ficou na seleção, de uma tentativa anterior, com outra classificação: ele sai e é enviado
+                # de novo como foi confirmado agora. Os seguintes também, para manter a ordem da petição.
+                reenviar.append(linha)
+            else:
+                _conferir_pdf(pag, linha, doc)
+                classificados.append(doc)
             pag.locator("#selIdSigilo_1").select_option(value=sigilo_inicial)
         faltantes = documentos[len(classificados):]
         nomes = {nome_no_eproc(d["nome"]) for d in faltantes}
@@ -775,6 +806,7 @@ def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substit
         colisoes = [s for s in substituir if nome_no_eproc(s["nome"]) in nomes]
         restantes = [s for s in substituir if s not in colisoes]
         retirar(colisoes)
+        retirar(reenviar)
         if faltantes:
             etapa("Enviando os PDFs conferidos para a seleção de documentos do eproc.")
             for i, d in enumerate(faltantes, 1):
@@ -805,6 +837,17 @@ def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substit
         envio_final = vigia.ativo = True
         with pag.expect_navigation(wait_until="domcontentloaded", timeout=60000):
             botao.click()
-        return _conferir_evento(pag, numero, alvo["url"], ultimo, evento, ids, documentos)
+        html, resposta = _resposta_do_envio(pag)
+        try:
+            return _conferir_evento(pag, numero, alvo["url"], ultimo, evento, ids, documentos)
+        except (ErroPortal, ErroNavegador) as e:
+            # O evento não apareceu: o que o eproc respondeu ao envio é o que explica, e a página já saiu da tela.
+            try:
+                diagnostico(html, "protocolo")
+            except Exception:  # noqa: BLE001 - o diagnóstico nunca derruba a operação
+                pass
+            motivo = str(e) if isinstance(e, ErroPortal) else "O eproc não abriu os autos para a conferência."
+            aviso = re.sub(r"https?://\S+", "", " ".join(filter(None, [*avisos, resposta]))).strip()[:220]
+            raise ErroPortal(f"O eproc respondeu: “{aviso}”. {motivo}" if aviso else motivo) from None
     except ErroNavegador:
         raise _erro_da_etapa(avisos, vigia) from None
