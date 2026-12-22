@@ -468,7 +468,7 @@ def _executar_no_processo(nav, sistema, processo, comando, opcoes, timeout=2400,
             raise                     # cadastrado pelo número (fora da lista): abre pela pesquisa, reler a lista não ajuda
         r = nav.executar("listar", opcoes_lista(sistema), timeout=1200)
         gravar_lista(sistema, r["processos"], r["avisos"], f"{len(r['processos'])} processo(s)",
-                     marcar_ausentes=not r.get("incompleta"))
+                     marcar_ausentes=not r.get("incompleta"), nao_lidas=r.get("nao_lidas") or ())
         novo = next((x for x in r["processos"] if x.get("numero") == processo["numero"]), None)
         if not novo:
             raise RuntimeError("O processo não abriu no tribunal e não está mais na lista de intimações.") from None
