@@ -4,6 +4,7 @@ import (
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/httputil"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
 )
@@ -21,15 +22,8 @@ func handleLogin(r *fastglue.Request) error {
 		loginReq loginRequest
 	)
 
-	if localLoginDisabledInConfig() {
-		oidcProviders, err := app.oidc.GetAll()
-		if err != nil {
-			return sendErrorEnvelope(r, err)
-		}
-		if !isLocalLoginEnabled(oidcProviders) {
-			return r.SendErrorEnvelope(fasthttp.StatusForbidden, app.i18n.T("auth.localLoginDisabled"), nil, envelope.PermissionError)
-		}
-		app.lo.Warn("local login is disabled in config but no OIDC provider is enabled, allowing password login")
+	if err := checkLocalLogin(app); err != nil {
+		return sendErrorEnvelope(r, err)
 	}
 
 	// Decode JSON request.
@@ -37,19 +31,9 @@ func handleLogin(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
-	if loginReq.Email == "" || loginReq.Password == "" {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
-	}
-
-	// Verify email and password.
-	user, err := app.user.VerifyPassword(loginReq.Email, []byte(loginReq.Password))
+	user, err := verifyPasswordLogin(app, loginReq)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
-	}
-
-	// Check if user is enabled.
-	if !user.Enabled {
-		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("user.accountDisabled"), nil))
 	}
 
 	if err := app.auth.SaveSession(amodels.User{
@@ -79,6 +63,37 @@ func handleLogin(r *fastglue.Request) error {
 	}
 
 	return r.SendEnvelope(user)
+}
+
+// checkLocalLogin refuses the login by password when only the identity provider may be used.
+func checkLocalLogin(app *App) error {
+	if !localLoginDisabledInConfig() {
+		return nil
+	}
+	oidcProviders, err := app.oidc.GetAll()
+	if err != nil {
+		return err
+	}
+	if !isLocalLoginEnabled(oidcProviders) {
+		return envelope.NewError(envelope.PermissionError, app.i18n.T("auth.localLoginDisabled"), nil)
+	}
+	app.lo.Warn("local login is disabled in config but no OIDC provider is enabled, allowing password login")
+	return nil
+}
+
+// verifyPasswordLogin returns the enabled agent with this email and password.
+func verifyPasswordLogin(app *App, req loginRequest) (umodels.User, error) {
+	if req.Email == "" || req.Password == "" {
+		return umodels.User{}, envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.badRequest"), nil)
+	}
+	user, err := app.user.VerifyPassword(req.Email, []byte(req.Password))
+	if err != nil {
+		return user, err
+	}
+	if !user.Enabled {
+		return user, envelope.NewError(envelope.GeneralError, app.i18n.T("user.accountDisabled"), nil)
+	}
+	return user, nil
 }
 
 // handleLogout logs out the user and redirects to the dashboard.

@@ -28,6 +28,8 @@ client_ip_header = ""
 disable_secure_cookies = false
 # Session lifetime duration.
 session_lifetime = "9h"
+# How long a phone stays signed in to the mobile app without being used. Each use starts it over.
+app_session_lifetime = "720h"
 # Request read and write timeouts.
 read_timeout = "60s"
 write_timeout = "60s"
@@ -123,6 +125,17 @@ outgoing_queue_size = 5000
 concurrency = 2
 # Maximum number of notifications that can be queued
 queue_size = 2000
+
+# Notifications to the mobile app on iPhones, through Apple (APNs). Off while there is no key.
+# Create the key in Apple Developer > Certificates, Identifiers & Profiles > Keys. See docs/app-movel.md.
+[notification.apns]
+# Key ID and Team ID, 10 characters each.
+key_id = ""
+team_id = ""
+# Path of the .p8 file. Or put its content in `key`, for example through LIBREDESK_NOTIFICATION__APNS__KEY.
+key_file = ""
+# Bundle identifier of the app.
+topic = "com.viniciusluconi.vjud"
 
 [automation]
 # Number of workers processing automation rules

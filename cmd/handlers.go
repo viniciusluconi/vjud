@@ -375,6 +375,9 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	// Viajud: court deadlines, case files and filings.
 	initViajudHandlers(g)
 
+	// Mobile app: its sessions and the phones that receive notifications.
+	initAppHandlers(g)
+
 	// CSAT.
 	g.POST("/api/v1/csat/{uuid}/response", rateLimit(handleSubmitCSATResponse, "public"))
 

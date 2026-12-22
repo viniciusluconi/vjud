@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -172,6 +173,10 @@ func handleOIDCCallback(r *fastglue.Request) error {
 }
 
 func redirectLoginError(r *fastglue.Request, code, next string) error {
+	// A sign-in started by the mobile app goes back to it, not to the web's login page.
+	if strings.HasPrefix(next, appAuthorizePath+"?") {
+		return r.RedirectURI(next+"&error="+url.QueryEscape(code), fasthttp.StatusFound, nil, "")
+	}
 	args := map[string]any{"error": code}
 	if next != "" {
 		args["next"] = next

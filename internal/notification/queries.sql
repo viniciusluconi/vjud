@@ -96,6 +96,29 @@ DELETE FROM notification_push_subscriptions WHERE user_id = $1 AND endpoint = $2
 -- name: delete-push-subscription-by-id
 DELETE FROM notification_push_subscriptions WHERE id = $1;
 
+-- name: get-notification-devices
+SELECT d.id, d.token, d.environment
+FROM notification_devices d
+JOIN app_sessions s ON s.id = d.app_session_id
+WHERE s.user_id = $1 AND s.expires_at > now();
+
+-- name: release-notification-device
+DELETE FROM notification_devices WHERE token = $1 AND app_session_id <> $2;
+
+-- name: upsert-notification-device
+INSERT INTO notification_devices (app_session_id, token, environment)
+VALUES ($1, $2, $3)
+ON CONFLICT (app_session_id) DO UPDATE SET
+    token = EXCLUDED.token,
+    environment = EXCLUDED.environment,
+    updated_at = now();
+
+-- name: delete-notification-device
+DELETE FROM notification_devices WHERE app_session_id = $1;
+
+-- name: delete-notification-device-by-id
+DELETE FROM notification_devices WHERE id = $1;
+
 -- name: reply-delivery-state
 SELECT c.assigned_user_id, c.assigned_team_id,
     EXISTS (

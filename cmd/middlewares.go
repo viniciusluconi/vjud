@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/abhinavxd/libredesk/internal/appsession"
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/image"
@@ -19,6 +22,9 @@ const (
 	authMethodSession   = "session"
 	authMethodSignedURL = "signed_url"
 	authMethodPublic    = "public"
+
+	// appSessionKey holds the id of the mobile app's session, when the request comes from it.
+	appSessionKey = "app_session_id"
 
 	// rateLimitPaidKey holds the rule name a request was already charged for upstream of the router.
 	rateLimitPaidKey = "rate_limit_paid"
@@ -46,6 +52,12 @@ func authenticateUser(r *fastglue.Request, app *App) (models.User, error) {
 		return user, err
 	} else if isHelpCenter {
 		return user, envelope.NewError(envelope.GeneralError, app.i18n.T("auth.invalidOrExpiredSession"), nil)
+	}
+
+	// The mobile app sends its own session in the header. Browsers never add it by themselves, so it
+	// needs no CSRF token.
+	if token := appsession.TokenFromHeader(string(r.RequestCtx.Request.Header.Peek("Authorization"))); token != "" {
+		return authenticateAppSession(r, app, token)
 	}
 
 	// Session-based authentication - Check CSRF first.
@@ -85,6 +97,36 @@ func authenticateUser(r *fastglue.Request, app *App) (models.User, error) {
 	}
 
 	r.RequestCtx.SetUserValue("auth_method", authMethodSession)
+	return user, nil
+}
+
+// authenticateAppSession returns the agent signed in to the mobile app with this token.
+func authenticateAppSession(r *fastglue.Request, app *App, token string) (models.User, error) {
+	invalid := envelope.NewError(envelope.GeneralError, app.i18n.T("auth.invalidOrExpiredSession"), nil)
+	session, err := app.appSession.Validate(token)
+	if errors.Is(err, appsession.ErrInvalid) {
+		return models.User{}, invalid
+	}
+	// The phone forgets its session on a 401, so a database failure must not look like one: callers answer
+	// an error that is not an envelope with a 500.
+	if err != nil {
+		return models.User{}, fmt.Errorf("validating app session: %w", err)
+	}
+	user, err := app.user.GetAgentCachedOrLoad(session.UserID)
+	if err != nil {
+		if e, ok := err.(envelope.Error); ok && e.ErrorType == envelope.NotFoundError {
+			return user, invalid
+		}
+		return user, fmt.Errorf("loading the agent of an app session: %s", err)
+	}
+	if !user.Enabled {
+		if err := app.appSession.DeleteByUser(user.ID); err != nil {
+			app.lo.Error("error ending app sessions of disabled agent", "user_id", user.ID, "error", err)
+		}
+		return user, envelope.NewError(envelope.PermissionError, app.i18n.T("user.accountDisabled"), nil)
+	}
+	r.RequestCtx.SetUserValue("auth_method", authMethodSession)
+	r.RequestCtx.SetUserValue(appSessionKey, session.ID)
 	return user, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/abhinavxd/libredesk/internal/appsession"
 	"github.com/abhinavxd/libredesk/internal/orvya"
 	"log"
 	"os"
@@ -957,6 +958,20 @@ func initAuth(o *oidc.Manager, rd *redis.Client, i18n *i18n.I18n, dialControl ss
 	return auth
 }
 
+// initAppSession initializes the sessions of the mobile app.
+func initAppSession(db *sqlx.DB, i18n *i18n.I18n) *appsession.Manager {
+	m, err := appsession.New(appsession.Opts{
+		DB:       db,
+		Lo:       initLogger("app-session"),
+		I18n:     i18n,
+		Lifetime: ko.Duration("app.server.app_session_lifetime"),
+	})
+	if err != nil {
+		log.Fatalf("error initializing app sessions: %v", err)
+	}
+	return m
+}
+
 // reloadAuth reloads the auth providers.
 func reloadAuth(app *App) error {
 	app.lo.Info("reloading auth manager")
@@ -1345,7 +1360,11 @@ func initReplyDeliveryChecker(notifications *notifier.UserNotificationManager, a
 	return notifier.NewReplyDeliveryChecker(notifications, agents, prefs)
 }
 
-func initPushNotification(db *sqlx.DB, settings *setting.Manager, i18n *i18n.I18n, checker notifier.DeliveryChecker) *notifier.PushManager {
+func initPushNotification(db *sqlx.DB, settings *setting.Manager, i18n *i18n.I18n, checker notifier.DeliveryChecker, notifications *notifier.UserNotificationManager) *notifier.PushManager {
+	apns, err := loadAPNsConfig()
+	if err != nil {
+		log.Printf("error reading the APNs key, notifications to the mobile app are off: %v", err)
+	}
 	m, err := notifier.NewPushManager(notifier.PushManagerOpts{
 		DB:          db,
 		Settings:    settings,
@@ -1355,11 +1374,35 @@ func initPushNotification(db *sqlx.DB, settings *setting.Manager, i18n *i18n.I18
 		Concurrency: ko.MustInt("notification.concurrency"),
 		QueueSize:   ko.MustInt("notification.queue_size"),
 		Checker:     checker,
+		APNs:        apns,
+		Unread: func(userID int) (int, error) {
+			stats, err := notifications.GetStats(userID)
+			return stats.UnreadCount, err
+		},
 	})
 	if err != nil {
 		log.Fatalf("error initializing push notification manager: %v", err)
 	}
 	return m
+}
+
+// loadAPNsConfig reads the key that delivers notifications to the mobile app: from a file, or from the
+// setting itself, so that it can come from the environment.
+func loadAPNsConfig() (notifier.APNsConfig, error) {
+	cfg := notifier.APNsConfig{
+		KeyID:  ko.String("notification.apns.key_id"),
+		TeamID: ko.String("notification.apns.team_id"),
+		Topic:  cmp.Or(ko.String("notification.apns.topic"), "com.viniciusluconi.vjud"),
+		Key:    []byte(ko.String("notification.apns.key")),
+	}
+	if file := ko.String("notification.apns.key_file"); file != "" {
+		key, err := os.ReadFile(file)
+		if err != nil {
+			return notifier.APNsConfig{}, err
+		}
+		cfg.Key = key
+	}
+	return cfg, nil
 }
 
 // initNotifDispatcher initializes the notification dispatcher.

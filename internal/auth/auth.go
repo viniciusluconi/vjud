@@ -338,6 +338,7 @@ func (a *Auth) SaveSession(user amodels.User, r *fastglue.Request) error {
 	if err := sess.SetMulti(map[string]any{
 		"id":         user.ID,
 		"indexed":    true,
+		"login_at":   time.Now().Unix(),
 		"email":      user.Email,
 		"first_name": user.FirstName,
 		"last_name":  user.LastName,
@@ -453,6 +454,19 @@ func (a *Auth) ValidateSession(r *fastglue.Request) (models.User, error) {
 		FirstName: firstName,
 		LastName:  lastName,
 	}, nil
+}
+
+// SignedInWithin tells whether the agent signed in on this browser no longer than d ago.
+func (a *Auth) SignedInWithin(r *fastglue.Request, d time.Duration) bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	sess, err := a.sess.Acquire(r.RequestCtx, r, r)
+	if err != nil {
+		return false
+	}
+	at, err := sess.Int64(sess.Get("login_at"))
+	return err == nil && time.Since(time.Unix(at, 0)) <= d
 }
 
 // DestroySession destroys session
