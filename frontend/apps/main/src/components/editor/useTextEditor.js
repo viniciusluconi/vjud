@@ -1,5 +1,6 @@
 import { ref, watch, onUnmounted } from 'vue'
 import { useEditor } from '@tiptap/vue-3'
+import { Selection } from '@tiptap/pm/state'
 import { useInlineImageUpload } from '@main/composables/useInlineImageUpload'
 
 export function useTextEditor({
@@ -118,8 +119,24 @@ export function useTextEditor({
     editor.value?.destroy()
   })
 
+  // Tiptap's own focus command only acts on the next frame. If the agent clicked a recipient field
+  // meanwhile, the rest of the address was typed into the message, so the field is checked in the
+  // same moment the focus is taken.
   const focus = (position) => {
-    editor.value?.commands.focus(position)
+    if (position === 'end' && editor.value) {
+      const { state, view } = editor.value
+      view.dispatch(state.tr.setSelection(Selection.atEnd(state.doc)))
+    }
+    const focusedBefore = document.activeElement
+    const takeFocus = () => {
+      if (!editor.value || editor.value.isDestroyed) return
+      const focused = document.activeElement
+      if (focused !== focusedBefore && focused?.matches('input, textarea')) return
+      editor.value.view.focus()
+    }
+    // A phone only opens its keyboard while it handles the tap.
+    if (window.matchMedia?.('(pointer: coarse)').matches) takeFocus()
+    requestAnimationFrame(takeFocus)
   }
 
   return { editor, insertImages, extractMentions, focus }
