@@ -114,7 +114,34 @@ def conferir_assinatura():
     assert pipeline.assinatura([legado]) != pipeline.assinatura([{**legado, "final_prazo": "23/12/2026"}])
 
 
+def conferir_releitura_na_coleta():
+    """O endereço vencido faz a coleta reler a lista. Se a de pendentes falhar nessa hora, as pendentes guardadas ficam."""
+    numero = "5000123-45.2024.8.16.0021"
+    pendente = {"evento": "Citação", "data_envio": "02/12/2026", "situacao": "ciencia"}
+    aberta = {"evento": "Despacho", "data_envio": "01/12/2026", "situacao": "cumprimento"}
+    pipeline.gravar_lista("eproc", [{"numero": numero, "url": "velho", "intimacoes": [pendente, aberta]}], [], "")
+
+    class Nav:
+        def executar(self, comando, *args, **kwargs):
+            if comando == "listar":
+                return {"processos": [{"numero": numero, "url": "novo", "intimacoes": [aberta]}], "avisos": ["pendentes não lida"],
+                        "incompleta": True, "nao_lidas": ["ciencia"]}
+            if args[0]["url"] == "velho":
+                raise RuntimeError("página vencida")
+            return "autos"
+
+    lido, processo = pipeline._executar_no_processo(Nav(), "eproc", {"numero": numero, "url": "velho", "intimacoes": []},
+                                                    "coletar", {})
+    guardadas = db.json_carregar(db.um("SELECT dados FROM processos WHERE sistema='eproc' AND numero=?", (numero,))["dados"])
+    assert lido == "autos" and processo["url"] == "novo"
+    assert [a["situacao"] for a in guardadas["intimacoes"]] == ["cumprimento", "ciencia"], guardadas
+    db.executar("DELETE FROM intimacoes_recebidas")
+    db.executar("DELETE FROM processos")
+    db.executar("DELETE FROM listas")
+
+
 def main_teste():
+    conferir_releitura_na_coleta()
     db.iniciar()
     conferir_assinatura()
     db.cfg_gravar("eproc_url_login", "https://sso.tjpr.jus.br/login-teste")
