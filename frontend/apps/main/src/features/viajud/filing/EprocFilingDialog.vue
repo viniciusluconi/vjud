@@ -140,7 +140,7 @@ watch(
     for (const item of items.value) {
       if (!problems[item.id]) continue
       const problem = item.incluido && eprocProblem(item)
-      problems[item.id] = problem ? t(problem.key) : ''
+      problems[item.id] = problem ? t(problem.key, problem.params || {}) : ''
     }
   },
   { deep: true }
@@ -151,7 +151,7 @@ const send = async () => {
   let missing = false
   for (const item of included.value) {
     const problem = eprocProblem(item)
-    problems[item.id] = problem ? t(problem.key) : ''
+    problems[item.id] = problem ? t(problem.key, problem.params || {}) : ''
     missing ||= Boolean(problem)
   }
   if (missing) {

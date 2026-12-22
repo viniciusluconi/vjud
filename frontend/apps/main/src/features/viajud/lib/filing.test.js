@@ -221,6 +221,34 @@ describe('eproc filing', () => {
     expect(eprocProblem(item)).toMatchObject({ key: 'viajud.filing.eproc.problem.type' })
   })
 
+  it('gives the petition the type the event requires, and stops when it is changed', () => {
+    const embargos = {
+      eventos: ['PETIÇÃO', 'EMBARGOS DE DECLARAÇÃO'],
+      tipos: ['PETIÇÃO', 'EMBARGOS DE DECLARAÇÃO', 'OUTROS'],
+      tipo_peca: 'EMBARGOS DE DECLARAÇÃO',
+      tipo_exigido: 'EMBARGOS DE DECLARAÇÃO'
+    }
+    const item = applyEprocOptions(
+      { ...start(), evento: 'EMBARGOS DE DECLARAÇÃO' },
+      { ...answer, ...embargos }
+    )
+    expect(item.documentos[0].tipo).toBe('EMBARGOS DE DECLARAÇÃO')
+    expect(eprocProblem(item)).toBeNull()
+    item.documentos[0].tipo = 'PETIÇÃO'
+    expect(eprocProblem(item)).toEqual({
+      field: 'documentos',
+      key: 'viajud.filing.eproc.problem.requiredType',
+      params: { type: 'EMBARGOS DE DECLARAÇÃO' }
+    })
+    // Back to an event without that type.
+    const back = applyEprocOptions(
+      { ...item, evento: 'PETIÇÃO' },
+      { ...answer, tipo_peca: 'PETIÇÃO', tipo_exigido: '' }
+    )
+    expect(back.documentos[0].tipo).toBe('PETIÇÃO')
+    expect(eprocProblem(back)).toBeNull()
+  })
+
   it('asks how the documents named in the petition go', () => {
     const item = queried({ previstos: ['Procuração'] })
     expect(eprocProblem(item)).toMatchObject({ field: 'conferencia' })

@@ -115,6 +115,7 @@ export function eprocItem(preview, { eventos, tipos, sigilos }) {
     tipos: tipos || [],
     sigilos: sigilos || [],
     obrigatorio: false,
+    tipoExigido: '',
     elegiveis: [],
     pendentes: [],
     documentos: (preview.gerados || []).map((file) => ({
@@ -179,6 +180,7 @@ export function applyEprocOptions(item, options) {
     eventos: events,
     evento: event,
     obrigatorio: Boolean(options.obrigatorio),
+    tipoExigido: options.tipo_exigido || '',
     // The only deadline comes checked; among several the agent chooses.
     elegiveis: eligible.map((deadline) => ({ ...deadline, marcado: eligible.length === 1 })),
     pendentes: (options.pendentes || []).map((pdf) => ({
@@ -193,13 +195,16 @@ export function applyEprocOptions(item, options) {
     })),
     tipos: types,
     sigilos: secrecy,
-    documentos: item.documentos.map((document) => ({
+    documentos: item.documentos.map((document, index) => ({
       ...document,
       tipo: document.arquivo
         ? othersType(types)
-        : types.includes(document.tipo)
-          ? document.tipo
-          : '',
+        : // The petition goes with the type eproc expects for the event.
+          index === 0 && options.tipo_peca
+          ? options.tipo_peca
+          : types.includes(document.tipo)
+            ? document.tipo
+            : '',
       sigilo: secrecy.includes(document.sigilo) ? document.sigilo : secrecy[0]
     })),
     pronto: types.length > 0 && (!options.obrigatorio || eligible.length > 0)
@@ -212,7 +217,8 @@ export const eprocReady = (items) => {
 }
 
 /**
- * eprocProblem names what is missing in one case before sending: the field and an i18n key, or null.
+ * eprocProblem names what is missing in one case before sending: the field and an i18n key (with its
+ * params), or null.
  */
 export function eprocProblem(item) {
   if (item.obrigatorio && !item.elegiveis.some((deadline) => deadline.marcado)) {
@@ -223,6 +229,17 @@ export function eprocProblem(item) {
   }
   if (item.documentos.some((document) => !document.tipo)) {
     return { field: 'documentos', key: 'viajud.filing.eproc.problem.type' }
+  }
+  // eproc refuses the filing when no document has the type named after the event.
+  if (
+    item.tipoExigido &&
+    !item.documentos.some((document) => document.tipo.trim() === item.tipoExigido)
+  ) {
+    return {
+      field: 'documentos',
+      key: 'viajud.filing.eproc.problem.requiredType',
+      params: { type: item.tipoExigido }
+    }
   }
   if (
     item.documentos.some((document) => needsDescription(document) && !document.observacao.trim())

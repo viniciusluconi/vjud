@@ -48,10 +48,10 @@ function menu(campo,opcoes,selecionar){
     b.onclick=()=>{el(campo).value=op;div.hidden=true;selecionar(op);};div.append(b);
   }
 }
-el('lblListarEvento').onclick=()=>menu('txtEvento',['PETIÇÃO','PETIÇÃO - JUNTADA DE DOCUMENTO'],async evento=>{
+el('lblListarEvento').onclick=()=>menu('txtEvento',['PETIÇÃO','PETIÇÃO - JUNTADA DE DOCUMENTO','EMBARGOS DE DECLARAÇÃO'],async evento=>{
   el('hdnEvento').value='3';el('divExibeLoading').hidden=false;
   await fetch('?acao_ajax=preparar_movimentacao&caso=CASO',{method:'POST'});
-  el('prazos').innerHTML=evento==='PETIÇÃO'?`<fieldset id="fldPrazo">
+  el('prazos').innerHTML=evento!=='PETIÇÃO - JUNTADA DE DOCUMENTO'?`<fieldset id="fldPrazo">
   <label><input type="checkbox" name="selPrazo[]" value="6" checked>Intimação (DIA) - Ref. Evento 6 - Parte</label>
   <label><input type="checkbox" name="selPrazo[]" value="2" checked>Intimação (01/01/2026 11:10:00) - Ref. Evento 2 - Outra parte</label></fieldset>`:'';
   el('divExibeLoading').hidden=true;
@@ -65,8 +65,8 @@ function adicionar(){
     <input id="txtObservacao_${i}">`;
   el('documentos').append(g);
   g.querySelector('[type=file]').onchange=e=>el('fleArquivo_'+i).value=e.target.files[0].name;
-  el('lblListarTipo_'+i).onclick=()=>menu('txtTipo_'+i,['PETIÇÃO','CÁLCULOS','COMPROVANTES','CONTRATO SOCIAL','OUTROS'],
-    op=>el('selTipoArquivo_'+i).value=({'PETIÇÃO':'3','CÁLCULOS':'4','COMPROVANTES':'5','CONTRATO SOCIAL':'6','OUTROS':'11'})[op]);
+  el('lblListarTipo_'+i).onclick=()=>menu('txtTipo_'+i,[...(el('txtEvento').value==='EMBARGOS DE DECLARAÇÃO'?['EMBARGOS DE DECLARAÇÃO']:[]),'PETIÇÃO','CÁLCULOS','COMPROVANTES','CONTRATO SOCIAL','OUTROS'],
+    op=>el('selTipoArquivo_'+i).value=({'EMBARGOS DE DECLARAÇÃO':'46','PETIÇÃO':'3','CÁLCULOS':'4','COMPROVANTES':'5','CONTRATO SOCIAL':'6','OUTROS':'11'})[op]);
 }
 adicionar();el('lblAdicionarDocumento').onclick=adicionar;
 function inserir(d) {
@@ -188,7 +188,7 @@ def principal():
     db.iniciar()
     apoio.cadastrar_acessos()
     cliente = apoio.cliente("Equipe", admin=True)
-    casos = {str(n): criar_caso(n, n in (1,6,15), n == 2, 10 <= n <= 12, n == 13) for n in range(1, 18)}
+    casos = {str(n): criar_caso(n, n in (1,6,15), n == 2, 10 <= n <= 12, n == 13) for n in range(1, 20)}
     lista_pendentes = {"botao": True, "aberturas": [], "nao_apto": False}
     preparar_pdf(casos["6"], "900", "Peça.pdf", pdf(106))
     preparar_pdf(casos["15"], "901", "Peça.pdf", pdf(115), tipo="5")      # de uma tentativa anterior, com outro tipo
@@ -245,7 +245,7 @@ def principal():
             assert req.method == "GET"
             return route.fulfill(content_type="application/pdf", body=c["pdfs"][q["doc"][0]])
         if acao == "excluir_documento_anexo":
-            assert req.method == "POST" and (caso_id, req.post_data) in (("7","901"), ("9","901"), ("15","901"), ("15","902"))
+            assert req.method == "POST" and (caso_id, req.post_data) in (("19","112"), ("7","901"), ("9","901"), ("15","901"), ("15","902"))
             c["removidos"].append(c["pendentes"].pop(req.post_data))
             return route.fulfill(body="ok")
         if acao == "processo_movimento_consultar":
@@ -261,6 +261,7 @@ def principal():
                 assert req.method == "POST"
                 c["envios"].append(parse_qs(req.post_data, keep_blank_values=True))
                 if c.get("recusa"):         # o eproc recebe o formulário, não efetiva o ato e mantém os PDFs na seleção
+                    c["envios"].pop()
                     return route.fulfill(content_type="text/html; charset=utf-8", body=c["recusa"])
                 c["publicados"] = c["envios"][-1]["documentos"][0].split(",")
                 assert c["publicados"] == list(c["pendentes"])
@@ -475,6 +476,32 @@ def principal():
             r = aguardar(n)
             assert r["estado"] == "incerto" and "O eproc respondeu: “Evento indisponível para a fase." in r["mensagem"], r["mensagem"]
         assert len(list(DIAGNOSTICO.glob("eproc_*_protocolo.html"))) >= 1
+        # O evento exige um documento com o nome dele: a peça já vem com esse tipo, e a recusa do tribunal não fica "a conferir".
+        embargos = "EMBARGOS DE DECLARAÇÃO"
+        db.executar("UPDATE processos SET resultado=? WHERE id IN (18,19)", (db.json_texto({"providencia": "Opor embargos de declaração"}),))
+        item = previa(18)
+        assert item["evento"] == embargos and item["gerados"][0]["tipo"] == embargos, item
+        o = cliente.post("/api/processos/18/eproc/opcoes", json={k: item[k] for k in ("evento", "assinatura", "versao")}).json()
+        assert o["tipo_peca"] == o["tipo_exigido"] == embargos and embargos in o["tipos"], o
+        o = cliente.post("/api/processos/18/eproc/opcoes", json={"evento": "PETIÇÃO", "assinatura": item["assinatura"], "versao": 1}).json()
+        assert o["tipo_peca"] == "PETIÇÃO" and not o["tipo_exigido"], o
+        assert enviar(18, pedido(item)).status_code == 202
+        r = aguardar(18)
+        assert r["recibo"] == "Evento 9" and casos["18"]["uploads"] == [(pdf(118), "46", "0")], r["mensagem"]
+        # A resposta real do TJPR (22/12/2026): texto oculto, mostrado num aviso só depois que a página abre.
+        casos["19"]["recusa"] = ('<form id="frmProcessoLista"></form><textarea id="txaInfraValidacao" style="display:none">O evento '
+                                 'selecionado exige a juntada de um documento do tipo :\nEMBARGOS DE DECLARAÇÃO\nVerifique os eventos e '
+                                 'documentos selecionados.</textarea><script>setTimeout(()=>alert(txaInfraValidacao.value),300)</script>')
+        errado = pedido(previa(19))
+        errado["gerados"][0]["tipo"] = "PETIÇÃO"
+        assert enviar(19, errado).status_code == 202
+        r = aguardar(19)
+        assert r["estado"] == "falhou" and "nada foi protocolado" in r["mensagem"] and f"do tipo : {embargos}" in r["mensagem"], r["mensagem"]
+        # Corrigido o tipo, a nova tentativa troca o PDF que ficou na seleção e protocola.
+        casos["19"].pop("recusa")
+        assert enviar(19, pedido(previa(19))).status_code == 202
+        r = aguardar(19)
+        assert r["recibo"] == "Evento 9" and casos["19"]["uploads"][-1][1] == "46", r["mensagem"]
         # Navegador fechado (robô reiniciado ou ocioso): a consulta reabre a sessão pela leitura das listas.
         nav._listar = lambda opcoes=None: (abrir() if nav._fechado() else None, listar_original(opcoes))[1]
         def fechar():

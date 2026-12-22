@@ -82,7 +82,7 @@ Viajud (nomes em português); instantes em ISO 8601.
 | POST `/protocolos/projudi` | file | `{itens:[{id, versao, assinatura, tipo, catalogo_token, urgente, anexos:[{token, descricao}]}], digital}` → `{enfileirados, recusados}` |
 | POST `/processos/{id}/protocolo/anexos` | file | multipart `arquivo` → `{token, nome, bytes}` |
 | POST `/protocolos/eproc/previa` | file | `{ids}` → `{itens, eventos, tipos, sigilos}` |
-| POST `/processos/{id}/eproc/opcoes` | file | `{versao, assinatura, evento}` |
+| POST `/processos/{id}/eproc/opcoes` | file | `{versao, assinatura, evento}` → `{eventos, prazos, tipos, sigilos, pendentes, obrigatorio, tipo_peca, tipo_exigido}` |
 | POST `/processos/{id}/eproc/protocolar` | file | multipart `pedido` (JSON) e `anexos` |
 | POST `/processos/{id}/eproc/renuncia/previa`, `/eproc/renunciar` | file | |
 | POST `/renuncias/projudi/previa`, `/renuncias/projudi` | file | `{id, chave}` / `{id, chave, versao, assinatura, confirmar, confirmar_pendencia_cliente}` |

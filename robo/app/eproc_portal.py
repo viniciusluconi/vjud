@@ -547,13 +547,18 @@ def peticionar(nav, alvo, evento, prazos, documentos, pasta, etapa, substituir=(
         return _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substituir, diagnostico)
 
 
+# Validação do próprio tribunal: o ato não foi lançado (TJPR, 22/12/2026).
+RE_RECUSA = re.compile(r"o evento selecionado exige", re.I)
+
+
 def _resposta_do_envio(pag):
     """A página que o eproc devolveu depois de Peticionar: (html, mensagem de erro que ela mostra, se houver)."""
     try:
         return pag.content(), pag.evaluate(r"""() => {
             const limpo = t => (t || '').replace(/\s+/g, ' ').trim();
-            const erro = [...document.querySelectorAll('[id*="InfraExcecao"], [class*="infraExcecao"], #divInfraMensagens')]
-              .map(e => limpo(e.innerText || e.value)).find(Boolean);
+            // #txaInfraValidacao fica oculto, e a página só o mostra num aviso instantes depois de abrir.
+            const erro = [...document.querySelectorAll('#txaInfraValidacao, [id*="InfraExcecao"], [class*="infraExcecao"], #divInfraMensagens')]
+              .map(e => limpo(e.value || e.innerText)).find(Boolean);
             if (erro) return erro;
             // Sem os autos nem o formulário, a página inteira é a resposta.
             return document.querySelector('#tblEventos, #frmProcessoLista') ? '' : limpo(document.body?.innerText);
@@ -848,6 +853,8 @@ def _enviar(pag, alvo, ultimo, evento, prazos, documentos, pasta, etapa, substit
                 pass
             motivo = str(e) if isinstance(e, ErroPortal) else "O eproc não abriu os autos para a conferência."
             aviso = re.sub(r"https?://\S+", "", " ".join(filter(None, [*avisos, resposta]))).strip()[:220]
+            if isinstance(e, ErroPortal) and RE_RECUSA.search(aviso):
+                raise ErroNaoEnviado(f"O eproc recusou a petição, e nada foi protocolado: “{aviso}”") from None
             raise ErroPortal(f"O eproc respondeu: “{aviso}”. {motivo}" if aviso else motivo) from None
     except ErroNavegador:
         raise _erro_da_etapa(avisos, vigia) from None

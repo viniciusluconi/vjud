@@ -2767,6 +2767,7 @@
   "viajud.filing.eproc.problem.deadline": "Selecione o prazo a encerrar neste processo.",
   "viajud.filing.eproc.problem.replace": "Confirme a substituição do PDF da versão anterior.",
   "viajud.filing.eproc.problem.type": "Selecione o tipo de cada documento.",
+  "viajud.filing.eproc.problem.requiredType": "O eproc exige um documento do tipo {type} neste evento. Ajuste o tipo da peça.",
   "viajud.filing.eproc.problem.description": "Escreva a descrição de cada documento do tipo OUTROS.",
   "viajud.filing.eproc.problem.conference": "Informe como os documentos indicados na peça serão apresentados.",
   "viajud.filing.eproc.problem.attachments": "Adicione os PDFs indicados para este processo.",

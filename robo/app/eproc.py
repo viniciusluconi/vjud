@@ -31,6 +31,23 @@ EVENTOS = ["PETIÇÃO", "PETIÇÃO - JUNTADA DE DOCUMENTO", "PETIÇÃO - EMENDA 
            "PETIÇÃO - PEDIDO DE RETIRADA DE RESTRIÇÃO NO SERASAJUD", "PETIÇÃO - DESINTERESSE NA AUTOCOMPOSIÇÃO (ART. 334 CPC)"]
 TIPOS = ["PETIÇÃO", "CÁLCULOS", "COMPROVANTES", "CNPJ", "CONTRATO SOCIAL", "DECLARAÇÃO", "NOTA FISCAL", "EXTRATO",
          "PROCURAÇÃO", "ACORDO", "EMENDA DA INICIAL", "OUTROS"]
+# O eproc recusa o ato se nenhum documento tiver o tipo que o evento pede ("O evento selecionado exige a juntada de um
+# documento do tipo : EMBARGOS DE DECLARAÇÃO"). Quando há um tipo com o nome do evento, é ele; aqui, os de nome diferente
+# (listas do TJPR, 22/12/2026). Os demais eventos vão com PETIÇÃO.
+TIPO_DA_PECA = {**{e: e for e in ("EXECUÇÃO/CUMPRIMENTO DE SENTENÇA", "CONTESTAÇÃO", "RÉPLICA", "ALEGAÇÕES FINAIS",
+                                  "CONTRARRAZÕES", "EMBARGOS DE DECLARAÇÃO", "MEMORIAIS", "RECONVENÇÃO",
+                                  "EXCEÇÃO DE PRÉ-EXECUTIVIDADE", "APELAÇÃO", "RECURSO INOMINADO",
+                                  "EMBARGOS À AÇÃO MONITÓRIA")},
+                "PETIÇÃO - EMENDA A INICIAL": "EMENDA DA INICIAL",
+                "PETIÇÃO - IMPUGNAÇÃO AOS CÁLCULOS": "IMPUGNAÇÃO",
+                "IMPUGNAÇÃO AO CUMPRIMENTO DE SENTENÇA": "IMPUGNAÇÃO",
+                "IMPUGNAÇÃO AOS EMBARGOS": "IMPUGNAÇÃO",
+                "TERMO DE ACORDO": "ACORDO",
+                "PROPOSTA DE CONCILIAÇÃO": "PROPOSTA DE ACORDO",
+                "PETIÇÃO - PEDIDO DE RECONSIDERAÇÃO": "PEDIDO DE RECONSIDERAÇÃO",
+                "PETIÇÃO - PEDIDO DE LIMINAR/ANTECIPAÇÃO DE TUTELA": "PEDIDO DE LIMINAR/ANTECIPAÇÃO DE TUTELA",
+                "APRESENTAÇÃO DE QUESITOS": "QUESITOS PERÍCIA",
+                "DEFESA PRÉVIA": "DEFESA PRÉVIA/DEFESA PRELIMINAR/RESPOSTA DO RÉU"}
 SIGILOS = ["Padrão do eproc", "Sem Sigilo (Nível 0)", "Segredo de Justiça (Nível 1)"]
 CONSULTA = """SELECT p.*, t.estado AS protocolo_estado,
               EXISTS(SELECT 1 FROM protocolos_eproc h WHERE h.processo_id=p.id AND h.estado='incerto') AS incerto
@@ -73,6 +90,13 @@ class Pedido(BaseModel):
 
 def normal(texto):
     return unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode().casefold()
+
+
+def tipo_da_peca(evento, tipos=None):
+    """O tipo de documento da peça para o evento, entre os `tipos` que o eproc oferece nele (vazio se nenhum serve)."""
+    if tipos is None:
+        return TIPO_DA_PECA.get(evento, "PETIÇÃO")
+    return next((t for t in (evento, TIPO_DA_PECA.get(evento), "PETIÇÃO") if t in tipos), "")
 
 
 def sugestao(res):
@@ -160,7 +184,7 @@ def previa(ids, usuario):
             caminhos = _aptos(p, usuario)
             res = db.json_carregar(p["resultado"], {}) or {}
             evento = sugestao(res)
-            tipo_peca = "EMENDA DA INICIAL" if evento == "PETIÇÃO - EMENDA A INICIAL" else "PETIÇÃO"
+            tipo_peca = tipo_da_peca(evento)
             arquivos = [{"nome": arq.name, "caminho": arq.relative_to(SAIDA).as_posix(),
                          "sha256": _hash(arq), "tipo": tipo_peca if i == 0 else "CÁLCULOS"}
                         for i, arq in enumerate(caminhos)]
@@ -308,6 +332,10 @@ def opcoes(pid, usuario, pedido):
         versoes = _versoes_pendentes(p, pendentes)
         for d in pendentes:
             d["versao"] = versoes[d["id"]]
+        tipos = resultado["tipos"]
+        resultado["tipo_peca"] = tipo_da_peca(pedido.evento, tipos)
+        # Exigido só quando o tipo tem o nome do evento; nos outros casos é sugestão.
+        resultado["tipo_exigido"] = pedido.evento if pedido.evento in tipos and pedido.evento != "PETIÇÃO" else ""
         return resultado
     except (sistemas.ErroSistema, portal.ErroPortal, Erro) as exc:
         raise Erro(str(exc) if "://" not in str(exc) else "Confira o acesso ao eproc em Configurações.") from None

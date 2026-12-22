@@ -2767,6 +2767,7 @@
   "viajud.filing.eproc.problem.deadline": "Choose the deadline to close in this case.",
   "viajud.filing.eproc.problem.replace": "Confirm the replacement of the earlier version's PDF.",
   "viajud.filing.eproc.problem.type": "Choose the type of every document.",
+  "viajud.filing.eproc.problem.requiredType": "eproc requires a document of type {type} for this event. Change the petition's type.",
   "viajud.filing.eproc.problem.description": "Describe every document of type OUTROS.",
   "viajud.filing.eproc.problem.conference": "Say how the documents named in the petition will be presented.",
   "viajud.filing.eproc.problem.attachments": "Add the PDFs named for this case.",
