@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 
 import type { Conversation, Message, ReplyRef } from '@/api/types/atendimento'
 import { t } from '@/i18n'
@@ -11,6 +11,7 @@ import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
 import { isPicture, listedFiles, pictureSource, thumbnailPath } from './attachments'
 import { officeName } from './messageActions'
+import { Touch } from './Touch'
 import { Runs } from './WhatsAppText'
 import { readInline } from './whatsappText'
 
@@ -58,12 +59,11 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
       : undefined
 
   return (
-    <Pressable
+    <Touch
       onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={[name, text].filter(Boolean).join(': ')}
-      style={({ pressed }) => [styles.quote, pressed && styles.pressed, style]}
+      style={[styles.quote, style]}
+      pressedStyle={styles.pressed}
     >
       <View style={[styles.bar, ofOffice ? styles.barOffice : styles.barContact]} />
       <View style={[styles.body, compact && styles.compact]}>
@@ -93,7 +93,7 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
           cachePolicy="memory"
         />
       ) : null}
-    </Pressable>
+    </Touch>
   )
 }
 

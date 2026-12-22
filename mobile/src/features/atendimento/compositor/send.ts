@@ -29,7 +29,7 @@ import { linkedBlock, linkedQuery, windowLeft } from './whatsapp'
 // From the field to the server: what the web checks before sending, in its order, and what each kind of message
 // takes.
 
-export interface Outgoing {
+interface Outgoing {
   conversation: Conversation
   kind: Kind
   quote?: ReplyRef
@@ -224,9 +224,7 @@ async function dispatch(outgoing: Outgoing, content: Content) {
       const back = giveBack(slot, {
         ...content,
         ...(from ? { text: '', tokens: [], source: undefined } : {}),
-        files: files.slice(
-          files.length - rest.filter(({ body }) => body.attachments.length).length
-        ),
+        files: files.slice(files.length - rest.flatMap(({ message }) => message.files).length),
         replyTo: from ? undefined : quote
       })
       if (back) rest.forEach(({ message }) => discardOutgoing(message.echoId))

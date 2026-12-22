@@ -22,6 +22,8 @@ const KEPT = 5 * 60_000
 export const conversationKeys = {
   /** Every list of conversations. Each is an infinite query of `Page<ConversationListItem>`. */
   lists: ['conversas'] as const,
+  /** Everything about every conversation that was opened. */
+  opened: ['conversa'] as const,
   /** Everything about one conversation. */
   one: (uuid: string) => ['conversa', uuid] as const,
   detail: (uuid: string) => ['conversa', uuid, 'dados'] as const,

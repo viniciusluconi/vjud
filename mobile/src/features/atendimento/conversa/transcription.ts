@@ -4,8 +4,7 @@ import { api } from '@/api/client'
 import type { Message } from '@/api/types/atendimento'
 
 /** What is under a recording: nothing, how its transcription is going, or a way to ask for it. */
-export type TranscriptState =
-  'pending' | 'done' | 'empty' | 'failed' | 'unsupported' | 'available' | null
+type TranscriptState = 'pending' | 'done' | 'empty' | 'failed' | 'unsupported' | 'available' | null
 
 export const transcriptOf = (message: Message) => (message.meta.transcript ?? '').trim()
 

@@ -40,7 +40,7 @@ export const forwardMessage = (options: Options) =>
 const nameOf = ({ contact }: ForwardTarget) => fullName(contact) || contact.phone_number || ''
 
 /** forwardOutcome says how sending to several conversations ended. */
-export function forwardOutcome(results: ForwardResult[]): { done: boolean; text: string } {
+function forwardOutcome(results: ForwardResult[]): { done: boolean; text: string } {
   const sent = results.filter(({ ok }) => ok).length
   const error = results.find(({ ok }) => !ok)?.error ?? ''
   if (!sent) return { done: false, text: error || t('conversation.forward.failed') }

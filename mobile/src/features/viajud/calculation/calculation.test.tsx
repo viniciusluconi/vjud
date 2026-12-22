@@ -223,6 +223,18 @@ test('an amount without the date of the interest says that it will have none', a
   expect(screen.queryByText(warning)).toBeNull()
 })
 
+test('VoiceOver, which does not reach the button inside the field, can empty the date', async () => {
+  await open()
+  const field = () => screen.getByRole('button', { name: 'Juros desde' })
+  expect(field().props.accessibilityActions).toBeUndefined()
+  await type('Valor (R$)', '100')
+  await setDate('juros_desde', '2025-02-10')
+  expect(field()).toHaveAccessibilityValue({ text: '10/02/2025' })
+  expect(field().props.accessibilityActions).toEqual([{ name: 'clear', label: 'Limpar a data' }])
+  await fireEvent(field(), 'accessibilityAction', { nativeEvent: { actionName: 'clear' } })
+  expect(useCalculation.getState().form?.parcelas[0]?.juros_desde).toBe('')
+})
+
 test('the result has the numbers and the texts of the web', async () => {
   await open({ [CALCULATE]: RESULT })
   await press('Calcular')

@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 // Who gets the answer to an e-mail. It starts from who was in the last message, as the web does
 // (utils/email-recipients.js and email-sender.js).
 
-export type RecipientField = 'to' | 'cc' | 'bcc'
+type RecipientField = 'to' | 'cc' | 'bcc'
 
 /** What is written in the fields, with commas. */
 export interface Recipients extends Record<RecipientField, string> {

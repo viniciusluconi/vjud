@@ -239,8 +239,9 @@ test('with the app open there is no alert for the conversation on the screen', a
   expect(await shows('/viajud/intimacoes/eproc')).toBe(true)
 })
 
-test('signing out tells the server, and the iPhone stops listening even without an answer', async () => {
+test('signing out tells the server, and the iPhone stops listening whatever else fails', async () => {
   await start()
+  native.dismissAllNotificationsAsync.mockRejectedValueOnce(new Error('not now'))
   asked = serve({
     [`DELETE ${DEVICES}`]: () => {
       throw new Refusal(500, '')

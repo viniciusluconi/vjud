@@ -40,6 +40,15 @@ test('the page is as tall as its content', async () => {
   expect(page()).toHaveStyle({ height: 320 })
 })
 
+test('an e-mail that comes back to the screen has its height from the start', async () => {
+  const view = await renderUi(<EmailBody html="<p>Segue a minuta</p>" />)
+  expect(page()).toHaveStyle({ height: 1 })
+  await fireEvent(page(), 'height', 540)
+  await view.unmount()
+  await renderUi(<EmailBody html="<p>Segue a minuta</p>" />)
+  expect(page()).toHaveStyle({ height: 540 })
+})
+
 test('a link opens outside, and only after the touch', async () => {
   await renderUi(<EmailBody html='<a href="https://exemplo.invalid/nota">Nota</a>' />)
   expect(openURL).not.toHaveBeenCalled()

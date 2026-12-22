@@ -33,7 +33,7 @@ export function suggestionOf(message: Message): AISuggestion | null {
 }
 
 /** suggestionResult says what the AI did after its suggestion was accepted. */
-export function suggestionResult({ status, applied_at: applied, result }: AISuggestion) {
+function suggestionResult({ status, applied_at: applied, result }: AISuggestion) {
   if (status !== 'accepted') return null
   if (!applied) return t('conversation.aiSuggestion.working')
   return t(RESULTS[result ?? 'failed'] ?? RESULTS.failed)

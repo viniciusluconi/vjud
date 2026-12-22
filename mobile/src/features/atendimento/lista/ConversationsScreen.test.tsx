@@ -158,7 +158,9 @@ test('the inbox of the last time shows even when it is past the edge', async () 
   await open({ [ALL]: conversationPage([]) })
   const chip = await screen.findByRole('button', { name: 'E-mail' })
   const place = (x: number) =>
-    fireEvent(chip, 'layout', { nativeEvent: { layout: { x, y: 0, width: 100, height: 36 } } })
+    fireEvent(chip.parent!, 'layout', {
+      nativeEvent: { layout: { x, y: 0, width: 100, height: 36 } }
+    })
   await place(200)
   expect(scrollTo).not.toHaveBeenCalled()
   const { width } = Dimensions.get('window')

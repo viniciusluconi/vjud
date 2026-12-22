@@ -32,7 +32,7 @@ export interface Box {
 }
 
 /** mediaBox is the size of a picture on its own, by its shape. Until that is known it is a 4:3 frame. */
-export function mediaBox(ratio: number | undefined, room: number): Box {
+function mediaBox(ratio: number | undefined, room: number): Box {
   let width = MAX_WIDTH
   let height = MAX_WIDTH * 0.75
   if (ratio && ratio >= MAX_WIDTH / MAX_HEIGHT) {

@@ -57,12 +57,14 @@ const usable = (macros: MacroCompact[]) =>
     }))
     .filter((macro) => macro.actions.length > 0 || macro.has_message_content)
 
-/** macroTextQuery is a macro's message, in HTML. */
+/**
+ * macroTextQuery is a macro's message, in HTML. It is brought to the end even when the list that asked for it
+ * closes: it may have been chosen.
+ */
 export const macroTextQuery = (id: number) =>
   queryOptions({
     queryKey: ['macro', id],
-    queryFn: async ({ signal }) =>
-      (await api.get<Macro>(`/api/v1/macros/${id}`, { signal })).message_content ?? '',
+    queryFn: async () => (await api.get<Macro>(`/api/v1/macros/${id}`)).message_content ?? '',
     staleTime: 5 * 60_000
   })
 

@@ -25,7 +25,7 @@ export interface Unread {
 type Author = Pick<CurrentAgent, 'id' | 'first_name' | 'last_name' | 'email' | 'avatar_url'>
 
 /** outgoingAsMessage draws what is on its way out as the message it will be. */
-export function outgoingAsMessage(outgoing: OutgoingMessage, me: Author): Message {
+function outgoingAsMessage(outgoing: OutgoingMessage, me: Author): Message {
   const { echoId, createdAt, replyTo } = outgoing
   return {
     id: 0,
@@ -71,7 +71,7 @@ const sameDay = (a: Message, b: Message) =>
   isSameDay(new Date(a.created_at), new Date(b.created_at))
 
 /** follows: whether a bubble goes on with the run of the one before it, without a tail nor a name. */
-export function follows(before: Message | undefined, message: Message) {
+function follows(before: Message | undefined, message: Message) {
   return (
     before !== undefined &&
     before.type !== 'activity' &&
@@ -100,6 +100,7 @@ export function buildRows(
   // A private message that is not of the office is never drawn.
   const drawn = messages.filter((message) => !(message.private && message.type === 'incoming'))
   const all = [...waiting.map(({ message }) => message), ...drawn]
+  const days = new Set<string>()
 
   return all.flatMap((message, index) => {
     const before = all[index + 1]
@@ -119,7 +120,10 @@ export function buildRows(
     if (unread?.uuid === message.uuid) rows.push({ key: 'unread', kind: 'unread', unread })
     if (!before || !sameDay(before, message)) {
       const day = new Date(message.created_at).toDateString()
-      rows.push({ key: day, kind: 'day', date: message.created_at })
+      // On a phone with the wrong time, what is being sent may bring a day that is there already.
+      const key = days.has(day) ? `${day} ${message.uuid}` : day
+      days.add(day)
+      rows.push({ key, kind: 'day', date: message.created_at })
     }
     return rows
   })

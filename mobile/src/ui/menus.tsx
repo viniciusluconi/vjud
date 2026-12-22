@@ -214,6 +214,7 @@ export interface Option<T> {
 
 interface PickOptions<T> {
   title: string
+  description?: string
   options: Option<T>[]
   /** Shows a field to filter the options. On by itself in long lists. */
   search?: boolean
@@ -254,6 +255,7 @@ function OneSheet<T>({
       onRequestClose={() => close()}
       onClosed={onClosed}
       title={props.title}
+      description={props.description}
       tall={filter.search}
     >
       <OptionList
@@ -284,6 +286,7 @@ function ManySheet<T>({
       onRequestClose={() => close()}
       onClosed={onClosed}
       title={props.title}
+      description={props.description}
       tall={filter.search}
     >
       <OptionList

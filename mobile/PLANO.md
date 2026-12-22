@@ -18,7 +18,7 @@ Fica de fora: administração (`/admin`), relatórios e o que só existe para te
 
 ## Navegação
 
-Cinco abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais.
+Cinco abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais; quem não lê conversas não vê Conversas.
 
 | Aba | O que abre | No web |
 |---|---|---|
@@ -48,8 +48,8 @@ continua atendendo essas listas, e o app as oferece, como pedido.
    servidor ainda sem essas rotas, o app usa a sessão do web, de 9 horas.
 7. **Credencial** no Keychain, só neste aparelho. A senha nunca é guardada. O Face ID é opcional e protege o próprio
    item do Keychain.
-8. **Dados do servidor ficam só na memória.** Arquivos abertos ficam no cache enquanto o app está em uso e são
-   apagados ao abrir de novo e ao sair.
+8. **Dados do servidor ficam só na memória.** O cache de rede do iOS é desligado. Arquivos abertos ficam no cache do
+   app enquanto ele está em uso e são apagados ao abrir de novo e ao sair.
 9. **Nada é repetido sozinho.** Uma leitura pode ser refeita; o que muda alguma coisa, nunca.
 
 ## Protocolo e renúncia
@@ -60,6 +60,26 @@ Não têm volta. As telas seguem `features/viajud/filing` do web passo a passo:
 - o envio só sai pelo último botão, depois da confirmação, e nenhum gesto o dispara nem fecha a tela;
 - o pedido sai uma vez. Se a conexão cair depois disso, o app não repete: mostra a situação e leva à conferência;
 - os testes usam só tribunais simulados e dados inventados (`testes/ficticio`).
+
+## O que ficou diferente do web
+
+Tudo o que está em "O que entra" foi feito. Isto não é igual:
+
+| Onde | No app | Por quê |
+|---|---|---|
+| Conversa e e-mail novo | negrito, itálico e riscado aparecem como marcas (`*assim*`) enquanto se escreve; sublinhado, cor e tabela não se criam | o campo do iPhone guarda texto simples; o que é enviado sai formatado |
+| E-mail | imagens vão como anexo, não no meio do texto | idem |
+| Câmera | só fotos; vídeos vêm da biblioteca | o iPhone grava em MOV, que o WhatsApp não aceita, e o app não converte |
+| Respostas prontas | não se criam nem se administram | fica na administração do web |
+| Certificado e acesso ao tribunal | o app diz onde se cadastra | idem |
+| Detalhes da conversa | a transcrição sai em texto, não em PDF | não há gerador de PDF no app |
+| Foto e documento abertos | reagir, encaminhar e ir para a mensagem ficam no menu da mensagem, não no visualizador | o visualizador não conhece a mensagem |
+| Nota de contato | campo simples, sem barra de formatação | idem conversa |
+| Perfil | a foto vem da biblioteca | – |
+| Conversas | equipes, Minha caixa, Menções, Não atribuídas e visualizações | o web as esconde; o servidor atende, e o pedido as inclui |
+
+O app faz a mais: Face ID, capa de privacidade, avisos no iPhone, aparelhos conectados, seleção de todos os processos
+de um tribunal, busca de contatos junto com a das conversas e pergunta antes de apagar ou trocar o que foi escrito.
 
 ## Material reaproveitado e licença
 
@@ -72,6 +92,9 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 | Cores, medidas e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
 | Fonte Inter | rsms/inter | SIL OFL 1.1 (`assets/fonts/Inter-OFL.txt`) |
 | Ícones Material Symbols | Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
+| Marca do WhatsApp | `frontend/apps/main/src/components/icons/WhatsAppIcon.vue` | marca da Meta: usada só para dizer de que canal é a conversa |
+| Códigos dos países | `internal/countries/countries.json` (LibreDesk), com os nomes em português do CLDR | AGPL-3.0 e Unicode-3.0 |
+| Emojis e seus nomes em português | emojibase-data 18, com os nomes do CLDR | MIT e Unicode-3.0 |
 | Bibliotecas de `package.json` | npm | MIT, Apache-2.0 e BSD |
 
 **Antes de publicar na App Store.** Os termos da loja limitam cópia e uso de um jeito que a AGPL não permite impor

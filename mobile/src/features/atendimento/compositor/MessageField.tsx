@@ -20,6 +20,8 @@ export interface FieldProps {
   onFocus?: () => void
   onBlur?: () => void
   placeholder: string
+  /** What it is, for who does not see the screen, when the placeholder does not say it. */
+  label?: string
   editable?: boolean
   autoFocus?: boolean
   /** Takes all the room it has, as in the full editor, instead of growing with the text. */
@@ -28,7 +30,7 @@ export interface FieldProps {
 }
 
 /** MessageField is where a message is written. It grows with the text up to the height in `style`. */
-export function MessageField({ ref, onSelect, fill, style, ...props }: FieldProps) {
+export function MessageField({ ref, onSelect, label, fill, style, ...props }: FieldProps) {
   const { colors, scheme } = useTheme()
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   useImperativeHandle(ref, () => ({
@@ -42,7 +44,7 @@ export function MessageField({ ref, onSelect, fill, style, ...props }: FieldProp
       {...props}
       multiline
       onSelectionChange={({ nativeEvent }) => onSelect(nativeEvent.selection)}
-      accessibilityLabel={props.placeholder}
+      accessibilityLabel={label ?? props.placeholder}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       placeholderTextColor={colors.mutedForeground}
       selectionColor={colors.primary}

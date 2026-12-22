@@ -94,6 +94,14 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
     router.back()
   }, [deleted, focused])
   useEffect(() => {
+    if (!deleted) return
+    // Forgotten only when the screen is gone, or it would ask for it again.
+    return () => {
+      queryClient.removeQueries({ queryKey: conversationQuery(uuid).queryKey })
+      queryClient.removeQueries({ queryKey: conversationKeys.messages(uuid) })
+    }
+  }, [deleted, uuid])
+  useEffect(() => {
     if (!focused) pausePlayback()
   }, [focused])
   useEffect(() => closePlayer, [])

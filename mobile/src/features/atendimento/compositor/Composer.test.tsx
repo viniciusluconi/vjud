@@ -162,8 +162,8 @@ describe('answer and private note', () => {
     expect(screen.queryByText('Nota privada')).toBeNull()
 
     await choose('Nota privada')
-    await screen.findByText('Nota privada')
-    expect(field().props.value).toBe('')
+    await waitFor(() => expect(field().props.value).toBe(''))
+    expect(field().props.accessibilityLabel).toBe('Nota privada')
     await type('Ligar antes das 18h')
     await press('Enviar')
     await waitFor(() => expect(sent()).toHaveLength(1))
@@ -294,6 +294,23 @@ describe('what comes ready', () => {
     await waitFor(() => expect(sent()).toMatchObject([{ attachments: [3] }]))
   })
 
+  test('what is typed while a quick reply comes is kept', async () => {
+    let answer: (macro: object) => void = () => undefined
+    await open({
+      more: {
+        'GET /api/v1/macros/search': [
+          { id: 1, name: 'Boas-vindas', actions: [], has_message_content: true }
+        ],
+        'GET /api/v1/macros/1': () => new Promise((resolve) => (answer = resolve))
+      }
+    })
+    await type('Oi! /boas')
+    await fireEvent.press(await screen.findByRole('button', { name: /^\/Boas-vindas/ }))
+    await type('Oi! /boas Tudo bem?')
+    await act(async () => answer({ message_content: '<p>Seja bem-vinda!</p>' }))
+    await waitFor(() => expect(field().props.value).toBe('Oi! Seja bem-vinda! Tudo bem?'))
+  })
+
   test('"/" lists the quick replies, and one takes the place of what was typed after it', async () => {
     await open({
       more: {
@@ -403,6 +420,28 @@ describe('the AI', () => {
     await press('Rejeitar')
     await waitFor(() => expect(field().props.value).toBe('Faltam 3 parcelas.'))
     expect(answered).toEqual(['decline'])
+  })
+
+  test('what is selected is written in another way, and the rest stays', async () => {
+    const { asked } = await open({
+      more: {
+        'GET /api/v1/ai/prompts': [{ id: 1, key: 'make_concise', title: 'Make Concise' }],
+        'POST /api/v1/ai/completion': '<p>vence <strong>dia 12</strong></p>'
+      }
+    })
+    const text = 'O boleto vence no dia 12 de janeiro. Obrigada!'
+    await type(text)
+    const start = text.indexOf('vence')
+    const end = text.indexOf('.')
+    await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start, end } } })
+    await press('Reescrever com IA')
+    // The server's own prompts come named in English.
+    await fireEvent.press(await screen.findByRole('menuitem', { name: 'Encurtar' }))
+    await waitFor(() => expect(field().props.value).toBe('O boleto vence *dia 12*. Obrigada!'))
+    expect(asked.find(({ what }) => what.endsWith('/completion'))?.body).toEqual({
+      prompt_key: 'make_concise',
+      content: '<p>vence no dia 12 de janeiro</p>'
+    })
   })
 
   test('a failure says why and leaves the text alone', async () => {

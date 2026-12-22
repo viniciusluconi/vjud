@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
 import type { Message, Page } from '@/api/types/atendimento'
+import { onSignOut } from '@/session'
 import { conversationKeys } from '../queries'
 
 /** What is known of a conversation's messages: from the last one back, without gaps. */
@@ -43,6 +44,8 @@ function remember(uuid: string, fields: Partial<Message>) {
   news.set(uuid, { at: Date.now(), fields: { ...before, ...fields } })
   if (news.size > NEWS_KEPT) news.delete(news.keys().next().value!)
 }
+
+onSignOut(() => news.clear())
 
 function withNews(message: Message, since: number) {
   const update = news.get(message.uuid)

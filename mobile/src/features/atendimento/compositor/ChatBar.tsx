@@ -116,6 +116,7 @@ export function ChatBar({ composer, field, onFiles, ...menu }: Props) {
                 onFocus={() => setEmoji(false)}
                 onBlur={composer.onBlur}
                 placeholder={t('globals.terms.typeMessage')}
+                label={isNote ? t('globals.terms.privateNote', 1) : undefined}
                 style={styles.text}
               />
             </View>

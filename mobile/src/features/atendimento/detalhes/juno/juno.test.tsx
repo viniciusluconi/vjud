@@ -119,12 +119,11 @@ test('a tool is only used after the person sees what it will do and agrees', asy
     'POST /api/v1/ai/tool-runs/r1/approve': answered('Sem novidades.')
   })
   await write('Consulte o andamento')
-  await fireEvent.press(await screen.findByRole('button', { name: 'Detalhes' }))
   expect(await screen.findByText(/"processo": "0001"/)).toBeOnTheScreen()
   expect(asked.some(({ what }) => what.includes('tool-runs'))).toBe(false)
   await fireEvent.press(button('Aprovar e executar'))
   expect(await screen.findByText('Sem novidades.')).toBeOnTheScreen()
-  expect(screen.queryByRole('button', { name: 'Detalhes' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Aprovar e executar' })).toBeNull()
 })
 
 test('a tool request that expired leaves the chat, and nothing is used', async () => {
@@ -140,10 +139,9 @@ test('a tool request that expired leaves the chat, and nothing is used', async (
       throw new Refusal(404, 'Esta solicitação não está mais disponível.')
     }
   })
-  await fireEvent.press(await screen.findByRole('button', { name: 'Detalhes' }))
   await fireEvent.press(await screen.findByRole('button', { name: 'Aprovar e executar' }))
   await waitFor(() => expect(screen.queryByText('Consulte o andamento')).toBeNull())
-  expect(screen.queryByRole('button', { name: 'Detalhes' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Aprovar e executar' })).toBeNull()
   expect(notices()).toEqual(['error: Esta solicitação não está mais disponível.'])
 })
 

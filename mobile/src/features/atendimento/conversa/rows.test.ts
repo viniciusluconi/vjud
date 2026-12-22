@@ -107,6 +107,14 @@ test('ten is as far as the server counts', () => {
   expect(unreadOf(messages, 10, ME.id)).toMatchObject({ count: 10, many: true })
 })
 
+test('no two rows have the same key when the clock of the phone is a day behind', () => {
+  const rows = build(
+    [message({ uuid: 'a', created_at: at(21, 9) }), message({ uuid: 'b', created_at: at(22, 9) })],
+    [outgoing({ createdAt: at(21, 9, 30) })]
+  )
+  expect(new Set(rows.map(({ key }) => key)).size).toBe(rows.length)
+})
+
 test('a private message that is not of the office is not drawn', () => {
   expect(read(build([message({ private: true })]))).toEqual([])
 })

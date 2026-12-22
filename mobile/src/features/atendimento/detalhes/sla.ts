@@ -3,7 +3,7 @@ import { differenceInMinutes } from 'date-fns'
 import { t } from '@/i18n'
 import { relativeTime } from '@/lib/dates'
 
-export interface Sla {
+interface Sla {
   /** `left` while there is time, `late` when it passed or was done after it, and `met` when done in time. */
   state: 'left' | 'late' | 'met'
   /** How much is left, or how late it is. */

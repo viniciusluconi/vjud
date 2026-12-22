@@ -203,6 +203,11 @@ export function Thread({
           keyboardDismissMode="interactive"
           accessibilityRole="list"
         />
+        {rows.length ? null : (
+          <View style={styles.date}>
+            <DayChip label={t('globals.messages.noMessagesYet')} />
+          </View>
+        )}
         <FloatingDate row={older.loading ? undefined : top} moving={dragging} />
       </View>
       <KeyboardStickyView offset={{ opened: insets.bottom }}>

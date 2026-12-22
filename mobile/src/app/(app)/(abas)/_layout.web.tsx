@@ -1,8 +1,7 @@
 import { Tabs } from 'expo-router'
 import { Image } from 'react-native'
 
-import { tabs } from '@/navigation/tabs'
-import { useCan } from '@/session/store'
+import { useTabs } from '@/navigation/tabs'
 import { useTheme } from '@/theme'
 import { fonts } from '@/theme/typography'
 
@@ -12,7 +11,7 @@ export const unstable_settings = { anchor: 'inicio' }
 /** The browser version only serves the preview used while developing: a bar in the place of the iPhone's. */
 export default function TabsLayout() {
   const { colors } = useTheme()
-  const viajud = useCan('viajud:read')
+  const tabs = useTabs()
   return (
     <Tabs
       screenOptions={{
@@ -29,7 +28,7 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.label,
-            href: tab.viajud && !viajud ? null : undefined,
+            href: tab.hidden ? null : undefined,
             tabBarIcon: ({ focused, color }) => (
               <Image
                 source={focused ? tab.activeIcon : tab.icon}

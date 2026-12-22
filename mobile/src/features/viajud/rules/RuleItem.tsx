@@ -209,7 +209,8 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: withAlpha(colors.primary, 0.1)
   },
   relaxed: { lineHeight: 22 },
-  menu: { marginTop: -space(1), marginRight: -space(2) },
+  // The drawing has its own air around it, which the text can use.
+  menu: { marginTop: -space(1), marginHorizontal: -space(2) },
   form: { gap: space(2) },
   buttons: { flexDirection: 'row', gap: space(2) }
 }))

@@ -1,7 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 
-import { tabs } from '@/navigation/tabs'
-import { useCan } from '@/session/store'
+import { useTabs } from '@/navigation/tabs'
 import { useTheme } from '@/theme'
 import { fonts } from '@/theme/typography'
 
@@ -11,7 +10,7 @@ export const unstable_settings = { anchor: 'inicio' }
 /** The iPhone's own tab bar, with the web's icons. */
 export default function TabsLayout() {
   const { colors } = useTheme()
-  const viajud = useCan('viajud:read')
+  const tabs = useTabs()
   return (
     <NativeTabs
       // The idle colour is the iPhone's own: since iOS 26 it does not take another for the icons.
@@ -24,7 +23,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger
           key={tab.name}
           name={tab.name}
-          hidden={tab.viajud && !viajud}
+          hidden={tab.hidden}
           testID={`aba-${tab.name}`}
         >
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>

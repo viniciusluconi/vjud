@@ -7,6 +7,7 @@ import { fullName } from '@/lib/text'
 import { useSession } from '@/session/store'
 import { Avatar } from '@/ui/Avatar'
 import { pickMany, pickOne, type Option } from '@/ui/menus'
+import { PriorityIcon } from '@/ui/rows'
 import {
   conversationQuery,
   patchConversation,
@@ -163,7 +164,11 @@ export async function choosePriority(current: string | null | undefined) {
   const priorities = await queryClient.fetchQuery(prioritiesQuery)
   return pickOne({
     title: t('placeholders.selectPriority'),
-    options: priorities.map(({ name }) => ({ value: name, label: priorityLabel(name) })),
+    options: priorities.map(({ name }) => ({
+      value: name,
+      label: priorityLabel(name),
+      leading: <PriorityIcon name={name} />
+    })),
     selected: current ?? undefined
   })
 }

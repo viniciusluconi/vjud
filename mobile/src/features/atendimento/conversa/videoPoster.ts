@@ -1,6 +1,7 @@
 import { createVideoPlayer, type VideoThumbnail } from 'expo-video'
 import { useEffect, useState } from 'react'
 
+import { onSignOut } from '@/session'
 import { filePath, pictureSource, type FileLike } from './attachments'
 
 /** The first frame of a video and its length, shown while it is not playing. */
@@ -44,6 +45,8 @@ function posterOf(path: string) {
   }
   return poster
 }
+
+onSignOut(() => posters.clear())
 
 /** useVideoPoster gives the poster once it is known. */
 export function useVideoPoster(file: FileLike, video: boolean) {

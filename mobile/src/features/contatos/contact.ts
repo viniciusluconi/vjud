@@ -42,7 +42,7 @@ const PHONE_MAX = 20
 const PHONE = /^\+?[\d\s()-]*\d[\d\s()-]*$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export type RecordErrors = Partial<Record<keyof ContactRecord, string>>
+type RecordErrors = Partial<Record<keyof ContactRecord, string>>
 
 /** checkRecord gives what is wrong in each field. `stored` is the contact as it is in the server. */
 export function checkRecord(record: ContactRecord, stored?: ContactFull): RecordErrors {
@@ -146,10 +146,10 @@ function showContact(contact: ContactFull) {
       }
   )
   // The rows of the lists do not say whose the conversation is, but what was read of an open one does.
-  const read = queryClient.getQueriesData<Partial<Conversation>>({
-    queryKey: conversationKeys.one('').slice(0, 1)
+  const opened = queryClient.getQueriesData<Partial<Conversation>>({
+    queryKey: conversationKeys.opened
   })
-  for (const [, conversation] of read) {
+  for (const [, conversation] of opened) {
     if (conversation?.uuid && conversation.contact_id === contact.id)
       patchConversation(conversation.uuid, { contact })
   }

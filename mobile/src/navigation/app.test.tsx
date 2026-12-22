@@ -75,7 +75,13 @@ test('no address opens a screen for who did not sign in', async () => {
 })
 
 test('no screen breaks when the server answers nothing it asked for', async () => {
-  const app = await open('/', ['viajud:read', 'viajud:write', 'viajud:file', 'viajud:manage'])
+  const app = await open('/', [
+    'viajud:read',
+    'viajud:write',
+    'viajud:file',
+    'viajud:manage',
+    'conversations:read_all'
+  ])
   await isAt('/inicio')
   const broken: string[] = []
   for (const address of addresses) {
@@ -90,7 +96,8 @@ test('no screen breaks when the server answers nothing it asked for', async () =
 
 test.each([
   { permissions: ['viajud:read'], first: '/inicio' },
-  { permissions: [], first: '/conversas' }
+  { permissions: ['conversations:read_assigned'], first: '/conversas' },
+  { permissions: [], first: '/mais' }
 ])(
   'with $permissions the app starts at $first, signed in before or now',
   async ({ permissions, first }) => {

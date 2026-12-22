@@ -9,6 +9,7 @@ import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { isOnline } from '@/realtime/network'
 import { fileExtension } from '@/shared/viajud'
+import { useMedia } from './media'
 
 /** A file kept by the server: a petition, a document of the case or an attachment. */
 export interface ServerFile {
@@ -26,7 +27,7 @@ Image.configureCache({ maxMemoryCost: 256 * 1024 * 1024 })
 // session ends.
 const folder = () => new Directory(Paths.cache, 'arquivos')
 
-/** clearFiles deletes every file and picture brought from the server. */
+/** clearFiles deletes every file and picture brought from the server, and forgets what was in the viewer. */
 export function clearFiles() {
   // The second is where the file picker leaves its copies, when the app closed before deleting them.
   for (const directory of [folder(), new Directory(Paths.cache, 'DocumentPicker')]) {
@@ -34,6 +35,7 @@ export function clearFiles() {
   }
   void Image.clearMemoryCache()
   void Image.clearDiskCache()
+  useMedia.setState({ items: [], index: 0 })
 }
 
 const LONGEST_NAME = 100

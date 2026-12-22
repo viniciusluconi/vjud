@@ -27,12 +27,13 @@ async function askValue(
   attribute: CustomAttribute,
   value: unknown
 ): Promise<AttributeValue | undefined> {
-  const { data_type: type, name, values } = attribute
+  const { data_type: type, name, description, values } = attribute
   const current = showValue(attribute, value)
   if (type === 'list') {
     const options = values.map((option) => ({ value: option as string | null, label: option }))
     return pickOne({
       title: name,
+      description,
       options: current ? [{ value: null, label: t('globals.terms.none') }, ...options] : options,
       selected: current
     })

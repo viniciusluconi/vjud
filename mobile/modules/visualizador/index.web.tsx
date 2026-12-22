@@ -24,7 +24,12 @@ export function PdfReader({ file, surface, style, onLoad, onPage }: PdfReaderPro
   )
 }
 
-export function QuickLook({ file, style }: QuickLookProps) {
+export function QuickLook({ file, style, onFail }: QuickLookProps) {
+  // A browser only shows pictures by itself.
+  const known = /\.(?:png|jpe?g|gif|webp)$/i.test(file)
+  useEffect(() => {
+    if (!known) onFail()
+  }, [known, onFail])
   return (
     <View style={style}>
       <iframe src={file} style={{ ...fill, objectFit: 'contain' }} />

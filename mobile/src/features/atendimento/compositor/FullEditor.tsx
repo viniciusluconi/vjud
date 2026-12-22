@@ -108,6 +108,7 @@ export function FullEditor({
           onSelect={composer.onSelect}
           onBlur={composer.onBlur}
           placeholder={t('globals.terms.typeMessage')}
+          label={isNote ? t('globals.terms.privateNote', 1) : undefined}
           style={styles.text}
         />
         {generating ? <Working radius={radius.lg} /> : null}
@@ -277,7 +278,13 @@ const useStyles = createStyles((colors) => ({
   tabs: { flex: 1 },
   quote: { paddingHorizontal: space(4), paddingTop: space(2) },
   copy: { paddingHorizontal: space(2) },
-  writing: { flex: 1, minHeight: 88, paddingHorizontal: space(4), paddingVertical: space(3) },
+  writing: {
+    flex: 1,
+    minHeight: 88,
+    marginHorizontal: space(2),
+    paddingHorizontal: space(2),
+    paddingVertical: space(3)
+  },
   text: { fontSize: 16, lineHeight: 24 },
   bottom: { gap: space(2), paddingHorizontal: space(4) },
   bar: {

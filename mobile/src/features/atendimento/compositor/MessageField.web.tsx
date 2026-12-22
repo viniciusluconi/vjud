@@ -8,7 +8,7 @@ import type { FieldProps } from './MessageField'
 export type { FieldHandle, FieldProps } from './MessageField'
 
 /** The browser version only serves the preview used while developing, where a field does not grow by itself. */
-export function MessageField({ ref, onSelect, fill, style, ...props }: FieldProps) {
+export function MessageField({ ref, onSelect, label, fill, style, ...props }: FieldProps) {
   const { colors } = useTheme()
   const field = useRef<HTMLTextAreaElement>(null)
   useImperativeHandle(ref, () => ({
@@ -29,7 +29,7 @@ export function MessageField({ ref, onSelect, fill, style, ...props }: FieldProp
       multiline
       rows={1}
       onSelectionChange={({ nativeEvent }) => onSelect(nativeEvent.selection)}
-      accessibilityLabel={props.placeholder}
+      accessibilityLabel={label ?? props.placeholder}
       placeholderTextColor={colors.mutedForeground}
       style={[
         { fontFamily: fonts.normal, color: colors.foreground, padding: 0 },

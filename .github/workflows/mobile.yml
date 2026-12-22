@@ -118,12 +118,16 @@ jobs:
 
       # Most changes are only in the app's own code. The native part, which takes most of the time, is compiled again
       # only when something it is made of changes.
+      - name: Impressão digital da parte nativa
+        id: digital
+        run: echo "hash=$(npx fingerprint fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_OUTPUT"
+
       - name: Parte nativa já compilada
         id: nativo
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.APP }}
-          key: app-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/**', 'mobile/modules/**') }}
+          key: app-${{ env.XCODE }}-${{ steps.digital.outputs.hash }}
 
       - name: Trocar o código do app
         if: steps.nativo.outputs.cache-hit

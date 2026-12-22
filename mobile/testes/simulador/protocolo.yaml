@@ -1,0 +1,24 @@
+# Files a petition at the fake court, which ends without telling how. The person touches the last button twice; the
+# script then counts the orders the court received.
+appId: com.viniciusluconi.vjud
+---
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 40-antes-do-protocolo, ENDERECO: 'processo/${PROTOCOLO}?aba=peca' }
+- tapOn: Assinar e protocolar no Projudi
+- extendedWaitUntil:
+    visible: Tipo de movimento
+    timeout: 60000
+- takeScreenshot: ${PASTA}/41-conferencia
+- scrollUntilVisible:
+    element: Ao confirmar, você autoriza.*
+    direction: DOWN
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: ${PASTA}/42-conferencia-lida
+- doubleTapOn: Assinar e protocolar 1 processo
+- extendedWaitUntil:
+    visible: Conferir protocolo
+    timeout: 90000
+- takeScreenshot: ${PASTA}/43-protocolo-sem-confirmacao

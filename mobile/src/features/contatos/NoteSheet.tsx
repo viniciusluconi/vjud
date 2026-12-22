@@ -20,7 +20,7 @@ import { BASE, contactKeys, contactNotesQuery } from './queries'
 export const writeNote = (contactId: number) =>
   present((overlay) => <NoteSheet {...overlay} contactId={contactId} />)
 
-// What was typed stays with the contact while the app is open: closing the sheet by accident loses nothing.
+// What was typed waits half an hour with the contact: closing the sheet by accident loses nothing.
 const draftKey = (contactId: number) => [...contactKeys.one(contactId), 'rascunho']
 
 function NoteSheet({

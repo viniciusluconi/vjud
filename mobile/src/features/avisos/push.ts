@@ -245,10 +245,14 @@ onSignOut(async () => {
   waiting = ''
   started = false
   usePush.setState(INITIAL, true)
-  await AsyncStorage.multiRemove([MUTED_KEY, ANSWERED_KEY])
-  if (Platform.OS !== 'ios') return
-  // What is on the iPhone's own list is about the work of who left.
-  await Notifications.dismissAllNotificationsAsync()
-  // Without a connection the server was not told, and would go on: the iPhone itself stops listening.
-  await Notifications.unregisterForNotificationsAsync()
+  const forget = AsyncStorage.multiRemove([MUTED_KEY, ANSWERED_KEY])
+  if (Platform.OS !== 'ios') return forget
+  // Each one is done even when another fails.
+  await Promise.allSettled([
+    forget,
+    // Without a connection the server was not told, and would go on: the iPhone itself stops listening.
+    Notifications.unregisterForNotificationsAsync(),
+    // What is on the iPhone's own list is about the work of who left.
+    Notifications.dismissAllNotificationsAsync()
+  ])
 })

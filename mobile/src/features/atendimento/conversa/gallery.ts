@@ -35,7 +35,7 @@ function mediaItem(message: Message, file: FileLike, me: number | undefined): Me
 }
 
 /** galleryOf lists the photos and videos of a conversation. Stickers, notes and deleted messages stay out. */
-export const galleryOf = (messages: Message[], me: number | undefined) =>
+const galleryOf = (messages: Message[], me: number | undefined) =>
   [...messages]
     .reverse()
     .filter((message) => !message.private && !isDeleted(message))

@@ -14,7 +14,7 @@ export interface Token {
   mention?: Mention
 }
 
-export interface Mention {
+interface Mention {
   id: number
   type: 'agent' | 'team'
 }

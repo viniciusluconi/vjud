@@ -30,12 +30,14 @@ export function windowNotice(left: number) {
 
 // ---------------------------------------------------------------- the linked phone
 
-/** Whether the inbox's number still writes after the 24 hours, by the phone linked to it. */
+/**
+ * Whether the inbox's number still writes after the 24 hours, by the phone linked to it. The answer is waited for
+ * even when the notice closes: a message may depend on it.
+ */
 export const linkedQuery = (inbox: number) =>
   queryOptions({
     queryKey: ['aparelho-vinculado', inbox],
-    queryFn: ({ signal }) =>
-      api.get<LinkedReady>(`/api/v1/whatsapp/linked-device/${inbox}/ready`, { signal }),
+    queryFn: () => api.get<LinkedReady>(`/api/v1/whatsapp/linked-device/${inbox}/ready`),
     staleTime: 30_000
   })
 
@@ -104,7 +106,7 @@ const variablesOf = (text: string | null | undefined) => [
 ]
 
 /** A blank of a template, with the name the server gives it. */
-export interface TemplateField {
+interface TemplateField {
   key: string
   label: string
   /** Which part of the message it is in. */

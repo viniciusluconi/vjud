@@ -1,6 +1,5 @@
 import { fileSource } from '@/api/client'
 import type { Attachment } from '@/api/types/atendimento'
-import { t } from '@/i18n'
 
 // How a message's files are laid out, as in WhatsApp: photos and videos as media, recordings as a player and
 // everything else as a document.
@@ -90,11 +89,3 @@ export const thumbnailPath = (file: Pick<FileLike, 'uuid' | 'url'>) =>
 /** pictureSource is what an image needs to show a file, from the server or from the phone. */
 export const pictureSource = (path: string) =>
   /^(\/|https?:)/i.test(path) ? fileSource(path) : { uri: path }
-
-/** fileKind names a file for who does not see it. */
-export function fileKind(file: Pick<FileLike, 'content_type'>) {
-  if (isPicture(file)) return t('conversation.media.image')
-  if (isVideo(file)) return t('conversation.media.video')
-  if (isAudio(file)) return t('conversation.media.audio')
-  return t('conversation.media.document')
-}

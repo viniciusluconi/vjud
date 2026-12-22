@@ -5,7 +5,7 @@ import { FlatList, Pressable, ScrollView, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import type { CopilotMessage, UUID } from '@/api/types/atendimento'
+import type { CopilotMessage, ToolApproval, UUID } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { tellFailure } from '@/features/contatos/failure'
 import { t } from '@/i18n'
@@ -18,7 +18,6 @@ import { Skeleton } from '@/ui/Card'
 import { Header } from '@/ui/Header'
 import { Input } from '@/ui/Input'
 import { confirm, pickOne } from '@/ui/menus'
-import { present } from '@/ui/overlay'
 import { htmlToText, RichText } from '@/ui/RichText'
 import { copyText } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
@@ -27,7 +26,6 @@ import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { insertIntoReply } from '../../compositor/drafts'
-import { ToolApprovalBox } from '../../compositor/ToolApprovalBox'
 import { conversationKeys, knownConversation } from '../../queries'
 import {
   addAsNote,
@@ -78,85 +76,89 @@ export function JunoScreen() {
     ...(thinking ? THINKING : [])
   ]
   return (
-    <Screen
-      header={
-        <Header
-          title={JUNO}
-          leave="back"
-          actions={
-            messages?.length ? (
-              <IconButton
-                header
-                icon="ink-eraser-outline-rounded"
-                label={t('copilot.clearChat')}
-                disabled={thinking}
-                onPress={() => void erase()}
-              />
-            ) : null
-          }
-        >
-          <PersonaBar />
-        </Header>
-      }
+    // Around the header too: it measures itself by its place in what is around it.
+    <KeyboardAvoidingView
+      behavior="padding"
+      // The space for the home indicator is already at the end of the screen.
+      keyboardVerticalOffset={-insets.bottom}
+      style={styles.fill}
     >
-      {messages ? (
-        <KeyboardAvoidingView
-          behavior="padding"
-          keyboardVerticalOffset={-insets.bottom}
-          style={styles.fill}
-        >
-          {isError ? (
-            <View style={styles.error}>
-              <ErrorNote error={error} onRetry={() => void refetch()} />
-            </View>
-          ) : null}
-          {lines.length ? (
-            <FlatList
-              inverted
-              data={lines.reverse()}
-              keyExtractor={(_, index) => String(lines.length - index)}
-              renderItem={({ item }) =>
-                item === 'thinking' ? (
-                  <Thinking />
-                ) : (
-                  <Line message={item} uuid={uuid} busy={thinking} />
-                )
-              }
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              contentContainerStyle={styles.list}
-            />
-          ) : (
-            <Welcome onAsk={(question) => void send(question)} />
-          )}
-          <View style={[styles.bar, { paddingBottom: insets.bottom + space(3) }]}>
-            <Input
-              multiline
-              value={text}
-              onChangeText={setText}
-              placeholder={t('copilot.placeholder')}
-              accessibilityLabel={t('copilot.placeholder')}
-              style={styles.field}
-              trailing={
+      <Screen
+        header={
+          <Header
+            title={JUNO}
+            leave="back"
+            actions={
+              messages?.length ? (
                 <IconButton
-                  icon="send-rounded"
-                  label={t('globals.messages.send')}
-                  color={text.trim() ? 'primary' : 'mutedForeground'}
-                  disabled={!text.trim() || thinking}
-                  onPress={() => void send(text.trim())}
+                  header
+                  icon="ink-eraser-outline-rounded"
+                  label={t('copilot.clearChat')}
+                  disabled={thinking}
+                  onPress={() => void erase()}
                 />
-              }
-            />
-          </View>
-        </KeyboardAvoidingView>
-      ) : isError ? (
-        <Centered>
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        </Centered>
-      ) : (
-        <Loading />
-      )}
-    </Screen>
+              ) : null
+            }
+          >
+            <PersonaBar />
+          </Header>
+        }
+      >
+        {messages ? (
+          <>
+            {isError ? (
+              <View style={styles.error}>
+                <ErrorNote error={error} onRetry={() => void refetch()} />
+              </View>
+            ) : null}
+            {lines.length ? (
+              <FlatList
+                inverted
+                data={lines.reverse()}
+                keyExtractor={(_, index) => String(lines.length - index)}
+                renderItem={({ item }) =>
+                  item === 'thinking' ? (
+                    <Thinking />
+                  ) : (
+                    <Line message={item} uuid={uuid} busy={thinking} />
+                  )
+                }
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                contentContainerStyle={styles.list}
+              />
+            ) : (
+              <Welcome onAsk={(question) => void send(question)} />
+            )}
+            <View style={[styles.bar, { paddingBottom: insets.bottom + space(3) }]}>
+              <Input
+                multiline
+                value={text}
+                onChangeText={setText}
+                placeholder={t('copilot.placeholder')}
+                accessibilityLabel={t('copilot.placeholder')}
+                style={styles.field}
+                trailing={
+                  <IconButton
+                    icon="send-rounded"
+                    label={t('globals.messages.send')}
+                    color={text.trim() ? 'primary' : 'mutedForeground'}
+                    disabled={!text.trim() || thinking}
+                    onPress={() => void send(text.trim())}
+                  />
+                }
+              />
+            </View>
+          </>
+        ) : isError ? (
+          <Centered>
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          </Centered>
+        ) : (
+          <Loading />
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
   )
 }
 
@@ -176,6 +178,7 @@ function PersonaBar() {
     value: id,
     label: name
   }))
+  const name = options.find(({ value }) => value === persona)?.label ?? JUNO
   const choose = async () => {
     const chosen = await pickOne({ title: t('app.juno.persona'), options, selected: persona })
     if (chosen !== undefined) setPersona(chosen)
@@ -186,10 +189,11 @@ function PersonaBar() {
       hitSlop={{ top: 8, bottom: 4 }}
       accessibilityRole="combobox"
       accessibilityLabel={t('app.juno.persona')}
+      accessibilityValue={{ text: name }}
       style={styles.persona}
     >
       <Text size="xs" color="mutedForeground" numberOfLines={1}>
-        {options.find(({ value }) => value === persona)?.label ?? JUNO}
+        {name}
       </Text>
       <Icon name="unfold-more-rounded" size={14} color="mutedForeground" />
     </Pressable>
@@ -256,7 +260,7 @@ function Line({ message, uuid, busy }: { message: CopilotMessage; uuid: UUID; bu
       <Face size={24} />
       <View style={styles.said}>
         {message.approval ? (
-          <Permission message={message} uuid={uuid} busy={busy} />
+          <Permission approval={message.approval} uuid={uuid} busy={busy} />
         ) : (
           <>
             <View style={[styles.bubble, styles.answer]}>
@@ -327,39 +331,62 @@ function AnswerActions({ html, uuid }: { html: string; uuid: UUID }) {
   )
 }
 
+// Where the tool's name goes in the sentence, to write it in another weight.
+const NAME = '\u0000'
+
+function readable(text: string) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return text
+  }
+}
+
 /** Permission is where she stops to ask whether she may use something outside the conversation. */
 function Permission({
-  message,
+  approval,
   uuid,
   busy
 }: {
-  message: CopilotMessage
+  approval: ToolApproval
   uuid: UUID
   busy: boolean
 }) {
   const styles = useStyles()
-  const { approval } = message
-  if (!approval) return null
-  const review = async () => {
-    const approved = await present<boolean>((overlay) => (
-      <ToolApprovalBox {...overlay} approval={approval} />
-    ))
-    if (approved !== undefined) await decide(uuid, approval, approved)
-  }
+  const [before, after] = t('ai.toolApprovalDescription', { tool: NAME }).split(NAME)
   return (
     <View style={styles.permission}>
       <Text weight="semibold">{t('ai.toolApprovalTitle')}</Text>
-      <Text color="mutedForeground">
-        {t('ai.toolApprovalDescription', { tool: approval.tool_display_name })}
+      <Text size="xs" color="mutedForeground">
+        {before}
+        <Text size="xs" weight="medium">
+          {approval.tool_display_name}
+        </Text>
+        {after}
       </Text>
-      <Button
-        size="sm"
-        variant="outline"
-        label={t('copilot.details')}
-        disabled={busy}
-        onPress={() => void review()}
-        style={styles.details}
-      />
+      <View style={styles.request}>
+        <Text size="xs" weight="medium">
+          {t('globals.terms.arguments')}
+        </Text>
+        <Text size="xs" style={styles.arguments}>
+          {readable(approval.arguments)}
+        </Text>
+      </View>
+      <View style={styles.decision}>
+        <Button
+          size="sm"
+          variant="outline"
+          label={t('globals.messages.reject')}
+          disabled={busy}
+          onPress={() => void decide(uuid, approval, false)}
+        />
+        <Button
+          size="sm"
+          label={t('globals.messages.approveAndRun')}
+          disabled={busy}
+          onPress={() => void decide(uuid, approval, true)}
+        />
+      </View>
     </View>
   )
 }
@@ -446,7 +473,15 @@ const useStyles = createStyles((colors) => ({
     borderColor: colors.border,
     backgroundColor: colors.card
   },
-  details: { alignSelf: 'flex-end' },
+  request: { gap: space(1) },
+  arguments: {
+    padding: space(3),
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.muted,
+    fontFamily: 'Menlo'
+  },
+  decision: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space(2) },
   thoughts: { flex: 1, maxWidth: '85%', gap: space(3), paddingVertical: space(2.5) },
   bar: {
     paddingHorizontal: space(3),
@@ -454,5 +489,5 @@ const useStyles = createStyles((colors) => ({
     borderTopWidth: 1,
     borderTopColor: colors.border
   },
-  field: { alignItems: 'flex-end' }
+  field: { alignItems: 'flex-end', backgroundColor: colors.background }
 }))

@@ -47,7 +47,7 @@ export const chatQuery = (uuid: UUID) =>
       })) ?? []
   })
 
-export interface Persona {
+interface Persona {
   id: number
   name: string
 }

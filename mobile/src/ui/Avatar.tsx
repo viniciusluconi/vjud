@@ -54,6 +54,7 @@ export function Avatar({ name, uri, size = 40, group, assistant, presence, style
             style={styles.photo}
             contentFit="cover"
             transition={100}
+            cachePolicy="memory"
             recyclingKey={uri ?? undefined}
             onError={() => setBroken(uri ?? '')}
           />

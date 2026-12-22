@@ -40,7 +40,7 @@ const FORMATS: Record<Format, RecordingOptions> = {
 /** Heard by the speaker, and with the ringer off too. */
 const LISTENING = { allowsRecording: false, playsInSilentMode: true }
 
-export type RecorderState = 'starting' | 'recording' | 'paused'
+type RecorderState = 'starting' | 'recording' | 'paused'
 
 /** Thrown when the person does not let the app use the microphone. */
 export class MicrophoneDenied extends Error {}

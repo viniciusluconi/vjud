@@ -74,7 +74,7 @@ function Video({ file, onFail }: { file: FileLike; onFail: () => void }) {
       contentFit="contain"
       allowsPictureInPicture={false}
       accessibilityLabel={file.name}
-      style={StyleSheet.absoluteFill}
+      style={{ width: '100%', height: '100%' }}
     />
   )
 }

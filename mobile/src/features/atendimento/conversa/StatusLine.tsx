@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 
 import type { Conversation, Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
@@ -9,6 +9,7 @@ import { createStyles, space, useTheme, type ColorName } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { BUBBLE_COLORS, type BubbleTone } from './Bubble'
+import { Touch } from './Touch'
 
 type Tick = 'sent' | 'delivered' | 'read'
 type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: string | null }
@@ -138,12 +139,9 @@ export function StatusLine({
   }
 
   return (
-    <Pressable
+    <Touch
       onPress={onPress}
-      disabled={!onPress}
       hitSlop={16}
-      accessible
-      accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={[...before, { label: time }, ...after]
         .map(({ label }) => label)
         .filter(Boolean)
@@ -162,7 +160,7 @@ export function StatusLine({
         {time}
       </Text>
       {after.map(draw)}
-    </Pressable>
+    </Touch>
   )
 }
 

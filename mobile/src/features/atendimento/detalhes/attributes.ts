@@ -41,7 +41,7 @@ export function readTyped(
   const text = typed.trim()
   if (!text) return { error: t('globals.terms.required') }
   if (type === 'number') {
-    const value = Number(text.replace(',', '.'))
+    const value = readNumber(text)
     return Number.isFinite(value) ? { value } : { error: t('validation.invalidValue') }
   }
   if (type === 'link') return isUrl(text) ? { value: text } : { error: t('validation.invalidUrl') }
@@ -49,6 +49,12 @@ export function readTyped(
     return { error: hint || t('validation.invalidValue') }
   return { value: text }
 }
+
+const WITH_THOUSANDS = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/
+
+/** readNumber reads a number as it is written in Brazil: "1.250" is one thousand two hundred and fifty. */
+const readNumber = (text: string) =>
+  Number((WITH_THOUSANDS.test(text) ? text.replaceAll('.', '') : text).replace(',', '.'))
 
 /** The rule is written by the administrator. One that is not valid does not stop anyone, as in the web. */
 function follows(regex: string, text: string) {

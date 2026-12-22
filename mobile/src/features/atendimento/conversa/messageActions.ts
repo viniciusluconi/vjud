@@ -131,7 +131,7 @@ export function quoteOf(message: Message): ReplyRef {
 
 // ---------------------------------------------------------------- reactions
 
-export interface ReactionGroup {
+interface ReactionGroup {
   emoji: string
   count: number
 }

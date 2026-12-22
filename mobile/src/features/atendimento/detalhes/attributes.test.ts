@@ -40,8 +40,14 @@ test('only an address of the web opens as a link', () => {
   expect(linkOf(field('text'), 'https://pasta.example.com')).toBeNull()
 })
 
-test('what is typed becomes the value of its kind, or tells what is wrong', () => {
+test('a number is read as it is written in Brazil', () => {
   expect(readTyped(field('number'), ' 1250,50 ')).toEqual({ value: 1250.5 })
+  expect(readTyped(field('number'), '1.250')).toEqual({ value: 1250 })
+  expect(readTyped(field('number'), '-1.250.000,5')).toEqual({ value: -1250000.5 })
+  expect(readTyped(field('number'), '1.25')).toEqual({ value: 1.25 })
+})
+
+test('what is typed becomes the value of its kind, or tells what is wrong', () => {
   expect(readTyped(field('number'), '-3')).toEqual({ value: -3 })
   expect(readTyped(field('number'), 'mil')).toEqual({ error: 'Valor inválido' })
   expect(readTyped(field('link'), 'pasta do cliente')).toEqual({ error: 'URL inválida' })

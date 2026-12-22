@@ -95,6 +95,13 @@ export function DateField({
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={{ text: value ? isoDayToBR(value) : placeholder }}
+      // VoiceOver takes the field as one thing and does not reach the button inside it.
+      accessibilityActions={
+        clearable && value ? [{ name: 'clear', label: t('app.date.clear') }] : undefined
+      }
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === 'clear') onChange('')
+      }}
       onPress={async () => {
         const chosen = await pickDate({ title, value: fromIsoDay(value) })
         if (chosen) onChange(toIsoDay(chosen))

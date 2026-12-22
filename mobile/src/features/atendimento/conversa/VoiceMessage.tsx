@@ -37,8 +37,6 @@ const FLAT = Array<number>(BARS).fill(0.08)
 const STEP_SECONDS = 5
 const TRANSCRIPT_LINES = 4
 
-export const voiceWidth = (room: number) => Math.min(WIDTH, room)
-
 interface Props {
   file: FileLike
   message: Message
@@ -102,7 +100,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   )
 
   return (
-    <View style={{ width: voiceWidth(room) }}>
+    <View style={{ width: Math.min(WIDTH, room) }}>
       <View style={styles.player}>
         {outgoing ? null : photo}
         <Pressable

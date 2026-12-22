@@ -63,16 +63,27 @@ id() { node -p "require('$TRABALHO/ids.json').$1"; }
 NOMES=(
   -e "PROCESSO=$(id "processos['projudi-completo'].id")"
   -e "INCERTO=$(id "processos['projudi-incerto'].id")"
+  -e "PROTOCOLO=$(id "processos['cenario-projudi-protocolo-incerto'].id")"
   -e "WHATSAPP=$(id "conversas['whatsapp-longa'].uuid")"
   -e "EMAIL=$(id "conversas['email-contrato'].uuid")"
   -e "CONTATO=$(id "contatos['marcos.antunes']")"
 )
 percorrer() {
-  xcrun simctl ui "$UDID" appearance "$2"
-  mkdir -p "capturas/$1"
+  mkdir -p "capturas/$2"
   maestro --device "$UDID" test --debug-output "build/maestro-$1" \
-    -e "PASTA=capturas/$1" "${NOMES[@]}" "testes/simulador/$1.yaml"
+    -e "PASTA=capturas/$2" "${NOMES[@]}" "testes/simulador/$1.yaml"
 }
-# The first walk signs in; the second one opens again with the session kept in the Keychain.
-percorrer claro light
-percorrer escuro dark
+# A walk that fails does not keep the others from showing their pictures.
+FALHOU=0
+xcrun simctl ui "$UDID" appearance light
+percorrer claro claro || FALHOU=1
+percorrer protocolo claro || FALHOU=1
+PEDIDOS="$(curl -fsS http://127.0.0.1:9101/_ficticio/pedidos)"
+[ "$(jq '[.por_processo[].protocolar // 0] | add // 0' <<<"$PEDIDOS")" = 1 ] || {
+  echo "::error::O tribunal simulado devia ter recebido um protocolo: $(jq -c .por_processo <<<"$PEDIDOS")"
+  FALHOU=1
+}
+# The app opens again with the session kept in the Keychain.
+xcrun simctl ui "$UDID" appearance dark
+percorrer escuro escuro || FALHOU=1
+exit "$FALHOU"

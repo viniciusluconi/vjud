@@ -21,7 +21,7 @@ import { Text } from '@/ui/Text'
 import type { Frame } from './context'
 import { QUICK_REACTIONS, type Capabilities } from './messageActions'
 
-export type MessageAction = 'reply' | 'copy' | 'react' | 'forward' | 'delete'
+type MessageAction = 'reply' | 'copy' | 'react' | 'forward' | 'delete'
 
 /** What was chosen: something to do, or one of the quick reactions. */
 type Choice = { action: MessageAction } | { emoji: string }
@@ -190,7 +190,6 @@ function MessageMenu({
       <Animated.View
         style={[styles.menu, side, { top: place.menu }, grow]}
         onLayout={({ nativeEvent }) => setMenuHeight(nativeEvent.layout.height)}
-        accessibilityViewIsModal
         accessibilityRole="menu"
       >
         {replyAndReact === 'hidden'

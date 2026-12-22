@@ -1,3 +1,4 @@
+import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import {
   AccessibilityInfo,
@@ -116,6 +117,7 @@ export function CourtScreen({
         {...measures}
       >
         {loading ? <NoteBox tone="progress">{loading}</NoteBox> : null}
+        {loading || sending ? <Awake /> : null}
         {children}
       </KeyboardAwareScrollView>
       {final ? (
@@ -138,6 +140,12 @@ export function CourtScreen({
       ) : null}
     </Screen>
   )
+}
+
+/** Awake keeps the screen on. An iPhone that locks itself drops what is being asked, and a court takes its time. */
+function Awake() {
+  useKeepAwake()
+  return null
 }
 
 /** useAnnounce says a text to who does not see the screen, as soon as it changes. */

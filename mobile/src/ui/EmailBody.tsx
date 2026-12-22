@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useWindowDimensions } from 'react-native'
 
 import { openLink } from '@/navigation/links'
+import { onSignOut } from '@/session'
 import { EmailPage } from '../../modules/visualizador'
 import { cleanEmail, emailDocument, touchedPicture } from './email'
 import { openPictures } from './pictures'
@@ -11,14 +12,26 @@ interface Props {
   html: string
 }
 
+const KEPT = 50
+// How tall each e-mail turned out. One that comes back to the screen has its size from the start, and does not push
+// the messages around it.
+const heights = new Map<string, number>()
+onSignOut(() => heights.clear())
+
+function remember(page: string, height: number) {
+  heights.set(page, height)
+  if (heights.size > KEPT) heights.delete(heights.keys().next().value!)
+}
+
 /**
  * EmailBody shows an e-mail as it was written, in an isolated page: no scripts, no session, no address of the
  * server. Links open outside, and pictures in the viewer.
  */
 export function EmailBody({ html }: Props) {
   const { fontScale } = useWindowDimensions()
-  const [height, setHeight] = useState(1)
   const shown = useSame(html)
+  const page = emailDocument(shown, Math.min(fontScale, MAX_FONT_SCALE))
+  const [height, setHeight] = useState(heights.get(page) ?? 1)
 
   const open = (address: string) => {
     const picture = touchedPicture(address)
@@ -28,9 +41,12 @@ export function EmailBody({ html }: Props) {
 
   return (
     <EmailPage
-      html={emailDocument(shown, Math.min(fontScale, MAX_FONT_SCALE))}
+      html={page}
       style={{ height }}
-      onHeight={setHeight}
+      onHeight={(measured) => {
+        setHeight(measured)
+        remember(page, measured)
+      }}
       onLink={open}
     />
   )

@@ -1,9 +1,11 @@
-import { File } from 'expo-file-system'
+import { Directory, File } from 'expo-file-system'
+import { Image } from 'expo-image'
 import * as Sharing from 'expo-sharing'
 
 import { configureClient } from '@/api/client'
 import { useNetwork } from '@/realtime/network'
-import { downloadFile, fileKind, openFile, safeName, shareFile } from './files'
+import { clearFiles, downloadFile, fileKind, openFile, safeName, shareFile } from './files'
+import { useMedia } from './media'
 
 const SERVER = 'https://vjud.exemplo.invalid'
 const SESSION = { Authorization: 'Bearer vja_teste' }
@@ -19,13 +21,14 @@ jest.mock('expo-file-system', () => {
   const join = (parts: (string | { uri: string })[]) =>
     parts.map((part) => (typeof part === 'string' ? part : part.uri)).join('/')
   class Directory {
+    static deleted: string[] = []
     uri: string
-    exists = false
+    exists = true
     constructor(...parts: (string | { uri: string })[]) {
       this.uri = join(parts)
     }
     create = jest.fn()
-    delete = jest.fn()
+    delete = () => Directory.deleted.push(this.uri)
   }
   class File {
     static downloadFileAsync = jest.fn()
@@ -195,6 +198,22 @@ describe('a file whose name does not say what it is', () => {
     expect(await bring('Planilha', text('PK\u0003\u0004'))).toBe('Planilha')
     expect(await bring('minuta.docx', text('%PDF-1.4'))).toBe('minuta.docx')
   })
+})
+
+test('when the session ends nothing that was opened stays', () => {
+  useMedia.setState({
+    items: [{ kind: 'image', name: 'recibo.jpg', path: '/uploads/a1' }],
+    index: 0
+  })
+  const cleared = [
+    jest.spyOn(Image, 'clearMemoryCache').mockResolvedValue(true),
+    jest.spyOn(Image, 'clearDiskCache').mockResolvedValue(true)
+  ]
+  clearFiles()
+  const mock = Directory as unknown as { deleted: string[] }
+  expect(mock.deleted).toEqual(['file:///cache/arquivos', 'file:///cache/DocumentPicker'])
+  for (const clear of cleared) expect(clear).toHaveBeenCalled()
+  expect(useMedia.getState().items).toEqual([])
 })
 
 test('a file goes to the viewer that can show it', () => {

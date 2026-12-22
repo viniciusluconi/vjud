@@ -1,29 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
-import { isApiError } from '@/api/errors'
 import type { UploadFile } from '@/api/multipart'
-import type {
-  AgentRunResult,
-  Conversation,
-  MacroCompact,
-  Message,
-  UUID
-} from '@/api/types/atendimento'
+import type { Conversation, MacroCompact, Message, UUID } from '@/api/types/atendimento'
 import { queryClient } from '@/api/queries'
 import { t } from '@/i18n'
 import { useCan } from '@/session/store'
 import { confirm } from '@/ui/menus'
-import { present } from '@/ui/overlay'
 import { toast } from '@/ui/toast'
 import { quoteOf } from '../conversa/messageActions'
 import { threadQuery } from '../conversa/messages'
 import { draftsQuery } from '../queries'
-import { answerTool, generateReply, rewrite } from './ai'
 import {
   contentFromHtml,
+  contentOf,
   edit,
-  htmlOf,
   openDrafts,
   slotOf,
   startingKind,
@@ -41,8 +32,8 @@ import type { FieldHandle } from './MessageField'
 import { recipientsOf, type Recipients } from './recipients'
 import { sendContent } from './send'
 import type { Token } from './text'
-import { ToolApprovalBox } from './ToolApprovalBox'
 import { startTyping, stopTyping } from './typing'
+import { useAI } from './useAI'
 
 export interface ComposerProps {
   conversation: Conversation
@@ -97,29 +88,7 @@ export function useComposer(
 
   const recipients = useRecipients(conversation, kind === 'reply' && channel === 'email')
 
-  // ---------------------------------------------------------------- the AI
-
-  const [generating, setGenerating] = useState(false)
-  const work = useRef<AbortController>(null)
-  // What it was writing for this conversation is of no use in another one.
-  useEffect(() => () => work.current?.abort(), [])
-
-  const withAI = async (ask: (signal: AbortSignal) => Promise<string | undefined>) => {
-    if (generating) return
-    const controller = new AbortController()
-    work.current = controller
-    setGenerating(true)
-    try {
-      const html = await ask(controller.signal)
-      if (html !== undefined && !controller.signal.aborted) {
-        edit(slot, contentFromHtml(html, slot.rich))
-      }
-    } catch (error) {
-      toast.error(error)
-    } finally {
-      setGenerating(false)
-    }
-  }
+  const { generating, generate, rewrite } = useAI({ conversation: uuid, slot, selection, apply })
 
   // ---------------------------------------------------------------- sending
 
@@ -190,27 +159,8 @@ export function useComposer(
     recipients,
 
     generating,
-    /** Writes an answer, from what is in the field when there is something there. */
-    generate: () =>
-      withAI(async (signal) => {
-        let result: AgentRunResult = await generateReply(uuid, content.text, signal)
-        while (result.status === 'approval_required' && result.approval) {
-          const { approval } = result
-          const approved = await present<boolean>((overlay) => (
-            <ToolApprovalBox {...overlay} approval={approval} />
-          ))
-          try {
-            result = await answerTool(approval, approved === true, signal)
-          } catch (error) {
-            // While the tool can still be answered, it is asked again: the server waits for it.
-            if (signal.aborted || isGone(error)) throw error
-            toast.error(error)
-          }
-        }
-        return result.content ?? ''
-      }),
-    rewrite: (prompt: string) =>
-      withAI((signal) => rewrite(prompt, htmlOf(content, slot.rich), signal)),
+    generate,
+    rewrite,
 
     /**
      * Uses a macro: its message takes the place of a range of the text, or of all of it, and its actions wait
@@ -221,17 +171,19 @@ export function useComposer(
         const html = macro.has_message_content
           ? await queryClient.fetchQuery(macroTextQuery(macro.id))
           : ''
-        if (html && !range && isTyped(content) && !(await confirmReplacing())) return
-        const staged = stagedMacro(content.macro, macro, range !== undefined)
+        if (html && !range && isTyped(contentOf(slot)) && !(await confirmReplacing())) return
+        // The person may have gone on writing while the message came.
+        const now = contentOf(slot)
+        const staged = stagedMacro(now.macro, macro, range !== undefined)
+        const written = contentFromHtml(html, slot.rich)
+        const others = range ? now.text.slice(0, range.start) + now.text.slice(range.end) : ''
         if (!html) edit(slot, { macro: staged })
-        else if (range && content.text.trim() !== content.text.slice(range.start, range.end)) {
-          const { text, tokens } = contentFromHtml(html, slot.rich)
-          apply(insert(content.text, range, text), {
-            tokens: [...content.tokens, ...tokens],
+        else if (range && others.trim()) {
+          apply(insert(now.text, range, written.text), {
+            tokens: [...now.tokens, ...written.tokens],
             macro: staged
           })
         } else {
-          const written = contentFromHtml(html, slot.rich)
           const end = written.text.length
           apply(
             { text: written.text, selection: { start: end, end } },
@@ -314,6 +266,3 @@ function useRecipients(conversation: Conversation, used: boolean) {
     set: (next: Partial<Recipients>) => setTyped({ answer, change: { ...change, ...next } })
   }
 }
-
-/** The server answers with one of these when the tool can no longer be answered. */
-const isGone = (error: unknown) => isApiError(error) && [403, 404, 409].includes(error.status ?? 0)

@@ -15,6 +15,7 @@ import { Sheet } from '@/ui/Sheet'
 import { Text } from '@/ui/Text'
 import type { OpenConversation } from './context'
 import { groupReactions, officeName } from './messageActions'
+import { Touch } from './Touch'
 
 interface Options {
   reactions: Reaction[]
@@ -118,13 +119,12 @@ function Person({
     : fullName(conversation.contact)
   const photo = ofOffice ? agentById(reaction.user_id)?.avatar_url : conversation.contact.avatar_url
   return (
-    <Pressable
+    <Touch
       onPress={onRemove}
-      disabled={!onRemove}
-      accessibilityRole={onRemove ? 'button' : undefined}
       accessibilityLabel={`${name}: ${reaction.emoji}`}
-      accessibilityHint={onRemove ? t('app.thread.touchToRemove') : undefined}
-      style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+      accessibilityHint={onRemove && t('app.thread.touchToRemove')}
+      style={styles.person}
+      pressedStyle={styles.pressed}
     >
       <Avatar name={ofOffice ? reaction.name : name} uri={photo} size={40} />
       <View style={styles.name}>
@@ -140,7 +140,7 @@ function Person({
       <Text allowFontScaling={false} style={styles.emoji}>
         {reaction.emoji}
       </Text>
-    </Pressable>
+    </Touch>
   )
 }
 

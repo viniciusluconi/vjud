@@ -282,6 +282,16 @@ describe('when the server refuses', () => {
     expect(thread()).toHaveLength(1)
   })
 
+  test('a note goes with all its files, and all of them come back', async () => {
+    post.mockRejectedValue(refusal())
+    write({ text: 'Segue a documentação', files: [photo, contract] }, note)
+    await sendContent({ conversation, kind: 'private_note' })
+    await settled()
+    expect(bodies()).toHaveLength(1)
+    expect(contentOf(note).files).toEqual([photo, contract])
+    expect(useOutbox.getState().messages).toEqual([])
+  })
+
   test('with something else in the field, it waits in the thread for the person', async () => {
     post.mockRejectedValueOnce(refusal())
     write({ text: 'Oi' })

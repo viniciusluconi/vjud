@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { api } from '@/api/client'
+import { queryClient } from '@/api/queries'
 import type { ContactNote } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
@@ -19,10 +20,9 @@ import { RichText } from '@/ui/RichText'
 import { Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { queryClient } from '@/api/queries'
 import { tellFailure } from './failure'
-import { BASE, contactKeys, contactNotesQuery } from './queries'
 import { writeNote } from './NoteSheet'
+import { BASE, contactKeys, contactNotesQuery } from './queries'
 
 const FIRST = 10
 
