@@ -19,7 +19,7 @@ import {
   waitFor
 } from './comum.mjs'
 import { AGENTS, EMAIL_DOMAIN } from './dados-atendimento.mjs'
-import { keepIndexesFresh, resumeRunning, seed } from './semear.mjs'
+import { keepIndexesFresh, presetLanguage, resumeRunning, seed } from './semear.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const MARKER = '.vjud-ficticio'
@@ -228,6 +228,7 @@ async function main() {
     }
     await once(binary, ['--config', config, '--install', '--idempotent-install', '--yes'], options)
     await once(binary, ['--config', config, '--upgrade', '--yes'], options)
+    await presetLanguage(db)
   } else if (!fs.existsSync(path.join(folder, 'ids.json'))) {
     throw new Error(`Não há ambiente em ${folder}. Inicie uma vez sem --sem-semear.`)
   }

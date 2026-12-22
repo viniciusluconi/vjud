@@ -56,7 +56,8 @@ const config: ExpoConfig = {
   },
   web: { bundler: 'metro', output: 'single' },
   plugins: [
-    'expo-router',
+    // Without the page that lists every route, which is only for development.
+    ['expo-router', { sitemap: false }],
     'expo-localization',
     'expo-sharing',
     'expo-video',

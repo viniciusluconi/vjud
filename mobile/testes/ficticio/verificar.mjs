@@ -178,6 +178,8 @@ async function agents() {
     'senha errada é recusada',
     (await refused(new Api(environment.servidor).login(`helena@${EMAIL_DOMAIN}`, 'errada'))) >= 400
   )
+  const refusal = await helena.post(`${VIAJUD}/regras`, { texto: 'Sem IA' }).catch((error) => error)
+  check('as mensagens do servidor vêm em português', /chave de API/.test(refusal.body?.message))
   const settings = await helena.get('/api/v1/config')
   check('nome do site', settings['app.site_name'], 'Vjud')
   check('idioma', settings['app.lang'], 'pt-BR')
@@ -531,6 +533,23 @@ async function fullCases() {
       'application/pdf'
     )
   }
+  const { arquivos } = await helena.get(
+    `${VIAJUD}/processos/${ids.processos['projudi-completo'].id}`
+  )
+  check(
+    'tipos de arquivo do processo completo',
+    arquivos.map((file) => file.tipo),
+    [
+      'peca_pdf',
+      'peca_docx',
+      'calculo_pdf',
+      'calculo_docx',
+      'documento_relacionado_pdf',
+      'pacote',
+      'documentos',
+      'processo_completo'
+    ]
+  )
   const calculation = await helena.post(`${VIAJUD}/calculo`, {
     criterio: 'legal',
     indice: 'ipca15',

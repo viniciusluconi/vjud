@@ -12,6 +12,7 @@ import { createStyles, space, useTheme } from '@/theme'
 import { Button } from '@/ui/Button'
 import { confirm } from '@/ui/menus'
 import { OverlayHost } from '@/ui/overlay'
+import { Spinner } from '@/ui/Spinner'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 
@@ -33,9 +34,23 @@ export function Gate() {
           <ErrorState error={notice} onRetry={() => void retryRestore()} />
           <Leave />
         </>
-      ) : null}
+      ) : (
+        <Waiting />
+      )}
     </Cover>
   )
+}
+
+const PATIENCE_MS = 1000
+
+/** Waiting shows that something is going on, but only when the server takes long to answer. */
+function Waiting() {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), PATIENCE_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return late ? <Spinner size={24} /> : null
 }
 
 /** LockCover hides the app when it comes back after a while, until Face ID says who is there. */
@@ -101,21 +116,16 @@ function Locked({ onUnlock }: { onUnlock: () => Promise<void> }) {
 
 /** Leave gives a way out to who cannot open the session here any more. */
 function Leave() {
-  return (
-    <Button
-      variant="link"
-      label={t('app.lock.leave')}
-      onPress={async () => {
-        const sure = await confirm({
-          title: t('app.lock.leaveTitle'),
-          description: t('app.lock.leaveDescription'),
-          action: t('navigation.logout'),
-          variant: 'destructive'
-        })
-        if (sure) await signOut()
-      }}
-    />
-  )
+  const leave = async () => {
+    const sure = await confirm({
+      title: t('app.lock.leaveTitle'),
+      description: t('app.lock.leaveDescription'),
+      action: t('navigation.logout'),
+      variant: 'destructive'
+    })
+    if (sure) await signOut()
+  }
+  return <Button variant="link" label={t('app.lock.leave')} onPress={() => void leave()} />
 }
 
 const useStyles = createStyles((colors) => ({

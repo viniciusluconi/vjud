@@ -6,8 +6,8 @@ web lado a lado, para os testes do cliente da API e para as capturas de tela no 
 
 **Nenhum tribunal é contatado.** O robô daqui (`robo.mjs`) não abre navegador nem conhece endereço de
 tribunal: só responde ao servidor local e escreve no banco local. O WhatsApp (Graph API da Meta) e o correio
-também são de mentira e ficam no mesmo processo. O servidor recebe um proxy que não leva a lugar nenhum, para
-que nada saia para a internet.
+também são de mentira e ficam no mesmo processo. Os scripts só aceitam endereços desta máquina, e o servidor
+recebe um proxy que não leva a lugar nenhum, para que nada saia para a internet.
 
 Tudo é inventado: os números de processo terminam em `-00`, que nenhum processo real tem; os telefones são da
 faixa +55 11 90000; os e-mails usam `.invalid` e `example.com`. Não coloque dado real aqui.
@@ -17,7 +17,9 @@ faixa +55 11 90000; os e-mails usam `.invalid` e `example.com`. Não coloque dad
 - Node 22 ou mais novo, sem instalar pacote nenhum
 - Postgres em execução, com um usuário que possa criar bancos, e o `psql` (no PATH, no Homebrew ou na variável `PSQL`)
 - Redis em execução
-- O binário do servidor, com os arquivos embutidos:
+- O binário do servidor com os arquivos embutidos: `make build`, na raiz do repositório, gera o `./libredesk`
+
+Se o web já foi compilado e só o Go mudou, basta refazer o binário:
 
 ```sh
 go build -o libredesk ./cmd
@@ -34,18 +36,18 @@ seu usuário, sem senha: `--dsn postgres://$(whoami)@127.0.0.1:5432`.
 node iniciar.mjs --binario ./libredesk --pasta /tmp/vjud-ficticio
 ```
 
-Leva uns 15 segundos e escreve uma linha JSON com os endereços e os pids. Para parar, Ctrl-C ou `kill` no
+Leva uns 20 segundos e escreve uma linha JSON com os endereços e os pids. Para parar, Ctrl-C ou `kill` no
 `pid` (ele para o servidor e o robô).
 
-| Opção | Padrão | |
-|---|---|---|
-| `--porta` | 9100 | servidor |
-| `--robo` | 9101 | robô e Graph API; a porta seguinte recebe os e-mails |
-| `--dsn` | `postgres://libredesk:libredesk@127.0.0.1:5432` | servidor do Postgres, sem o nome do banco |
-| `--banco` | `vjud_ficticio` | tem de começar com `vjud_ficticio` |
-| `--redis` | `127.0.0.1:6379/5` | não aceita o banco 0 |
-| `--so-semear` | | recria o banco, grava os dados e sai |
-| `--sem-semear` | | inicia com o banco e a pasta que já existem |
+| Opção          | Padrão                                          |                                                      |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| `--porta`      | 9100                                            | servidor                                             |
+| `--robo`       | 9101                                            | robô e Graph API; a porta seguinte recebe os e-mails |
+| `--dsn`        | `postgres://libredesk:libredesk@127.0.0.1:5432` | servidor do Postgres, sem o nome do banco            |
+| `--banco`      | `vjud_ficticio`                                 | tem de começar com `vjud_ficticio`                   |
+| `--redis`      | `127.0.0.1:6379/5`                              | não aceita o banco 0                                 |
+| `--so-semear`  |                                                 | recria o banco, grava os dados e sai                 |
+| `--sem-semear` |                                                 | inicia com o banco e a pasta que já existem          |
 
 O banco do Postgres, o do Redis e a pasta de trabalho são **apagados a cada início**. Para dois ambientes ao
 mesmo tempo, mude os três e as portas.
@@ -57,12 +59,12 @@ Use `http://localhost:9100`, e não `127.0.0.1`: sem HTTPS, o servidor só aceit
 
 Senha de todos: `SenhaDeTeste!123` (só existe neste ambiente).
 
-| E-mail | Função | Viajud |
-|---|---|---|
-| `helena@exemplo.invalid` | Admin | tudo: ver, trabalhar, protocolar e administrar |
-| `rafael@exemplo.invalid` | Advogado | ver e trabalhar; não protocola |
-| `camila@exemplo.invalid` | Atendimento | sem acesso |
-| `bruno@exemplo.invalid` | Consulta de prazos | só ver; sem conversas |
+| E-mail                   | Função             | Viajud                                         |
+| ------------------------ | ------------------ | ---------------------------------------------- |
+| `helena@exemplo.invalid` | Admin              | tudo: ver, trabalhar, protocolar e administrar |
+| `rafael@exemplo.invalid` | Advogado           | ver e trabalhar; não protocola                 |
+| `camila@exemplo.invalid` | Atendimento        | sem acesso                                     |
+| `bruno@exemplo.invalid`  | Consulta de prazos | só ver; sem conversas                          |
 
 O administrador do sistema é `System`, com a senha `SistemaDeTeste!123`.
 
@@ -82,14 +84,14 @@ Responde como `robo/app` e grava os mesmos registros, então as telas mudam sozi
 protocolo ou renúncia leva uns 10 segundos. O que acontece depende dos **dois últimos dígitos do número
 sequencial** (os sete antes do hífen):
 
-| Final | Cenário | |
-|---|---|---|
-| 91 | recusa | recusado na hora; nada é gravado |
-| 92 | incerto | termina sem a resposta do tribunal; alguém precisa conferir |
-| 93 | lento | a resposta ao pedido leva 30 s; depois segue normalmente |
-| 94 | queda | a conexão cai com o pedido já gravado; o protocolo termina assim mesmo |
-| 95 | falha | falha antes do envio; na renúncia do eproc, por PDFs parados na seleção |
-| outros | sucesso | |
+| Final  | Cenário |                                                                         |
+| ------ | ------- | ----------------------------------------------------------------------- |
+| 91     | recusa  | recusado na hora; nada é gravado                                        |
+| 92     | incerto | termina sem a resposta do tribunal; alguém precisa conferir             |
+| 93     | lento   | a resposta ao pedido leva 30 s; depois segue normalmente                |
+| 94     | queda   | a conexão cai com o pedido já gravado; o protocolo termina assim mesmo  |
+| 95     | falha   | falha antes do envio; na renúncia do eproc, por PDFs parados na seleção |
+| outros | sucesso |                                                                         |
 
 Os processos `cenario-…` do `ids.json` são para isso, um para cada ato e cenário. Cada um serve uma vez.
 
@@ -101,14 +103,14 @@ Os processos `cenario-…` do `ids.json` são para isso, um para cada ato e cen�
 
 Endereços só deste ambiente, sem senha, na porta do robô:
 
-| | |
-|---|---|
-| `GET /_ficticio/pedidos` | os pedidos recebidos, com a conta por processo; `DELETE` zera |
-| `GET /_ficticio/enviadas` | as mensagens de WhatsApp enviadas |
+|                            |                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /_ficticio/pedidos`   | os pedidos recebidos, com a conta por processo; `DELETE` zera                       |
+| `GET /_ficticio/enviadas`  | as mensagens de WhatsApp enviadas                                                   |
 | `POST /_ficticio/controle` | `{"acao": "mensagem", "texto": "…"}` faz o cliente da conversa longa escrever agora |
-| | `{"acao": "ler_lista", "sistema": "projudi"}` lê uma lista sem ninguém pedir |
-| | `{"acao": "terminar_leitura"}` termina a leitura da JFPR |
-| | `{"acao": "cair", "segundos": 20}` deixa o robô sem responder |
+|                            | `{"acao": "ler_lista", "sistema": "projudi"}` lê uma lista sem ninguém pedir        |
+|                            | `{"acao": "terminar_leitura"}` termina a leitura da JFPR                            |
+|                            | `{"acao": "cair", "segundos": 20}` deixa o robô sem responder                       |
 
 ## Conferência
 
@@ -125,4 +127,8 @@ node verificar.mjs --pasta /tmp/vjud-ficticio --cenarios   # também usa o robô
   página vira "SCRIPT EXECUTADO".
 - `nota-de-voz.ogg` é voz sintética, sem gravação de ninguém. Foi feita com o ffmpeg, a partir de um texto
   escrito para a voz inglesa do Flite soar como português:
-  `ffmpeg -f lavfi -i "flite=textfile=voz.txt:voice=slt" -ac 1 -ar 16000 -c:a libopus -b:a 16k nota-de-voz.ogg`
+
+```sh
+ffmpeg -f lavfi -i "flite=textfile=voz.txt:voice=slt" -af highpass=f=120 -ac 1 -ar 16000 \
+  -c:a libopus -b:a 16k -application voip nota-de-voz.ogg
+```

@@ -355,6 +355,18 @@ const FULL_SPEC = {
   ]
 }
 
+const RELATED = {
+  origin: caseNumber('projudi', '0000877', YEAR - 1),
+  movement: '41.1',
+  blocks: [
+    { titulo: 'Sentença' },
+    'Trata-se de ação declaratória ajuizada pelo emitente das notas promissórias, que alegou a entrega parcial dos móveis.',
+    'A prova dos autos mostra que a entrega e a montagem foram concluídas no prazo. As notas são exigíveis, e o inadimplemento está comprovado.',
+    'Ante o exposto, julgo improcedente o pedido, com resolução do mérito (art. 487, I, do CPC).',
+    { centro: 'Documento assinado eletronicamente. Juízo fictício.' }
+  ]
+}
+
 const fullProjudiAnalysis = (item) => ({
   fase: 'Execução de título extrajudicial, fase de penhora',
   ato_pendente:
@@ -390,6 +402,7 @@ const fullProjudiAnalysis = (item) => ({
   observacoes: [
     'O pagamento parcial de R$ 1.250,00 (mov. 33.2) foi abatido na data em que ocorreu.',
     'O demonstrativo segue em arquivo separado, com a memória de cada parcela.',
+    `Processo de origem ${RELATED.origin} · mov. ${RELATED.movement} · Sentença: confirma o inadimplemento e foi usada como apoio.`,
     'A pesquisa RENAJUD de mov. 27.1 foi negativa e tem mais de 5 meses: pode ser repetida se a nova ordem falhar.'
   ],
   mensagem_cliente: `Olá! Temos novidade no processo contra ${item.other}.\n\nO juiz bloqueou R$ 684,90 na conta dele. Vamos pedir a liberação desse valor para você e uma nova ordem de bloqueio, que se repete por 30 dias, para cobrar o restante.\n\nQualquer pagamento que ele fizer direto para você precisa ser avisado, porque entra no cálculo.`,
@@ -1144,6 +1157,7 @@ export const CASES = [
       message: 'Peça pronta para conferência.',
       events: fullProjudiEvents,
       calculation: FULL_SPEC,
+      related: RELATED,
       collectedFiles: true,
       orientation:
         'Pedir o levantamento do valor bloqueado antes de tudo. O cliente tem pressa e aceita parcelar o saldo.',

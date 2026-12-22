@@ -55,7 +55,8 @@ import {
   projudiCover,
   simplePackage,
   writeDocument,
-  writePackage
+  writePackage,
+  writeRelated
 } from './documentos.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -74,9 +75,16 @@ const text = (key, params = {}) => {
 /** keepIndexesFresh tells the server the indexes were just updated, so it does not try to download them. */
 export const keepIndexesFresh = (db) =>
   db.exec(
-    `INSERT INTO viajud.config (chave, valor) VALUES ('indices_atualizados_em', ${lit(new Date().toISOString().slice(0, 19) + 'Z')})
+    `INSERT INTO viajud.config (chave, valor) VALUES ('indices_atualizados_em', ${lit(`${new Date().toISOString().slice(0, 19)}Z`)})
      ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor;`
   )
+
+/**
+ * presetLanguage goes before the server starts: changed later by the API, the language only reaches part of
+ * its messages, and the others stay in English until it starts again.
+ */
+export const presetLanguage = (db) =>
+  db.exec(`UPDATE settings SET value = '"pt-BR"'::jsonb WHERE key = 'app.lang';`)
 
 /** resumeRunning puts back the cases that are being worked on, which the server interrupts when it starts. */
 export async function resumeRunning(db, running) {
@@ -1302,6 +1310,9 @@ async function buildCase(ctx, item, admin) {
       arquivos: made,
       criado_em: madeAt
     })
+    if (current && item.related) {
+      made.push(writeRelated(data, { ...item.related, number, version: item.version, day }))
+    }
     if (current) {
       files = [...made, ...files]
       Object.assign(result, content)

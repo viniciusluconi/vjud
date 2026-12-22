@@ -2,6 +2,8 @@
 import crypto from 'node:crypto'
 import net from 'node:net'
 
+import { localOnly } from './comum.mjs'
+
 export const WHATSAPP = {
   phoneNumberId: '100000000000001',
   wabaId: '200000000000001',
@@ -29,6 +31,7 @@ const refusal = (message, code = 100) => ({
  */
 export class GraphApi {
   constructor({ server, db }) {
+    localOnly(new URL(server).hostname, 'O endereço do servidor')
     this.server = server
     this.db = db
     this.counter = 0

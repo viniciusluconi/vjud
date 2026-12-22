@@ -38,6 +38,17 @@ export function readArgs(argv, { flags = [], known = [] } = {}) {
   return out
 }
 
+/**
+ * localOnly refuses an address out of this machine: the database and the cache are erased at each start, and
+ * nothing here may reach the internet.
+ */
+export function localOnly(host, what) {
+  if (!['localhost', '127.0.0.1'].includes(host)) {
+    throw new Error(`${what} só pode ser localhost ou 127.0.0.1, e não "${host}".`)
+  }
+  return host
+}
+
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** waitFor calls `check` until it returns something truthy, and fails after `timeout` milliseconds. */
@@ -85,7 +96,7 @@ export function parseDsn(dsn) {
   if (!/^postgres(ql)?:$/.test(url.protocol))
     throw new Error('O endereço do banco começa com postgres://')
   return {
-    host: url.hostname,
+    host: localOnly(url.hostname, 'O endereço do Postgres'),
     port: url.port || '5432',
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password)
@@ -179,7 +190,11 @@ export function lit(value) {
 export function parseRedis(text) {
   const match = /^(?:redis:\/\/)?([^:/]+):(\d+)\/(\d+)$/.exec(text)
   if (!match) throw new Error('O endereço do Redis tem a forma 127.0.0.1:6379/5')
-  return { host: match[1], port: Number(match[2]), db: Number(match[3]) }
+  return {
+    host: localOnly(match[1], 'O endereço do Redis'),
+    port: Number(match[2]),
+    db: Number(match[3])
+  }
 }
 
 function parseReply(buffer, at = 0) {
@@ -262,6 +277,7 @@ export class ApiError extends Error {
 /** Api is one signed-in person: it keeps the session cookies and repeats the CSRF one in a header. */
 export class Api {
   constructor(base) {
+    localOnly(new URL(base).hostname, 'O endereço do servidor')
     this.base = base.replace(/\/$/, '')
     this.cookies = new Map()
   }

@@ -128,6 +128,20 @@ export function writeDocument(
   }))
 }
 
+/** writeRelated keeps a document of the original case, which the robot reads when an analysis needs it. */
+export function writeRelated(data, { number, version, origin, movement, blocks, day }) {
+  const dir = outputFolder(data, 'Documentos relacionados', day)
+  const name = `${number} v${version} - origem ${origin} mov ${movement}.pdf`
+  const header = courtHeader('Autos de origem')
+  fs.writeFileSync(path.join(dir, name), pdf({ title: name, family: 'times', header, blocks }))
+  return {
+    tipo: 'documento_relacionado_pdf',
+    rotulo: 'Documento dos autos de origem',
+    nome: name,
+    caminho: relative(data, path.join(dir, name))
+  }
+}
+
 // ----------------------------------------------------------------------------------- case packages
 
 // The office's clock with its offset, as the robot writes it.

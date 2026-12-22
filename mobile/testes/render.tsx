@@ -14,15 +14,20 @@ const METRICS = {
   insets: { top: 62, left: 0, right: 0, bottom: 34 }
 }
 
-const Providers = ({ children }: { children: ReactNode }) => (
+/** What the app has around every screen. */
+export const AppFrame = ({ children }: { children: ReactNode }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        {children}
-        <OverlayHost />
-      </ThemeProvider>
+      <ThemeProvider>{children}</ThemeProvider>
     </QueryClientProvider>
   </SafeAreaProvider>
+)
+
+const Providers = ({ children }: { children: ReactNode }) => (
+  <AppFrame>
+    {children}
+    <OverlayHost />
+  </AppFrame>
 )
 
 /** renderUi draws a component with what the app has around it, and a place for menus and questions. */

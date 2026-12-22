@@ -28,7 +28,7 @@ import { packageFiles, refreshPackage, simplePackage, writeDocument } from './do
 
 /**
  * What happens to a filing or a waiver, by the last two digits of the case's sequential number (the seven
- * digits before the hyphen: 0000191-00.2026.8.16.0021 ends in 91). Any other case succeeds.
+ * digits before the hyphen: 0001291-00.2026.8.16.0999 ends in 91). Any other case succeeds.
  */
 export const SCENARIOS = {
   91: 'recusa', // refused at once: nothing is recorded

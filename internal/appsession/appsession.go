@@ -28,9 +28,9 @@ const (
 	// tokenPrefix tells the app's tokens apart from other bearer tokens, in code and in secret scanners.
 	tokenPrefix = "vja_"
 	tokenBytes  = 32
-	// renewAfter spares a write on every request.
-	renewAfter = time.Hour
-	maxText    = 100
+	// maxRenewAfter spares a write on every request.
+	maxRenewAfter = time.Hour
+	maxText       = 100
 )
 
 // ErrInvalid means the token is unknown, was ended or has expired.
@@ -43,10 +43,11 @@ var (
 
 // Manager creates, checks and ends the app's sessions.
 type Manager struct {
-	q        queries
-	lo       *logf.Logger
-	i18n     *i18n.I18n
-	lifetime time.Duration
+	q          queries
+	lo         *logf.Logger
+	i18n       *i18n.I18n
+	lifetime   time.Duration
+	renewAfter time.Duration
 }
 
 // Opts contains options for initializing the Manager.
@@ -77,7 +78,14 @@ func New(opts Opts) (*Manager, error) {
 	if lifetime <= 0 {
 		lifetime = DefaultLifetime
 	}
-	return &Manager{q: q, lo: opts.Lo, i18n: opts.I18n, lifetime: lifetime}, nil
+	return &Manager{
+		q:        q,
+		lo:       opts.Lo,
+		i18n:     opts.I18n,
+		lifetime: lifetime,
+		// A lifetime shorter than the interval would end while the phone is in use.
+		renewAfter: min(maxRenewAfter, lifetime/2),
+	}, nil
 }
 
 // Create signs a phone in and returns its token, which is not stored and cannot be read again.
@@ -112,7 +120,7 @@ func (m *Manager) Validate(token string) (models.Session, error) {
 		m.lo.Error("error fetching app session", "error", err)
 		return session, err
 	}
-	if time.Since(session.LastUsedAt) > renewAfter {
+	if time.Since(session.LastUsedAt) > m.renewAfter {
 		if _, err := m.q.Renew.Exec(session.ID, time.Now().Add(m.lifetime)); err != nil {
 			m.lo.Error("error renewing app session", "session_id", session.ID, "error", err)
 		}

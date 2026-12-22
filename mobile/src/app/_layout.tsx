@@ -43,9 +43,11 @@ export default function RootLayout() {
     // What was opened the last time does not stay on the phone.
     clearFiles()
     const stops = [watchNetwork(), watchApp()]
-    void Promise.all([loadAppearance(), loadFonts()])
-      .then(restoreSession)
-      .finally(() => SplashScreen.hideAsync())
+    void Promise.all([loadAppearance(), loadFonts()]).finally(() => {
+      // The first screen repeats the opening image, and tells how the saved session is going.
+      void SplashScreen.hideAsync()
+      void restoreSession()
+    })
     return () => stops.forEach((stop) => stop())
   }, [])
 

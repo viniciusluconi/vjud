@@ -102,6 +102,19 @@ func TestSessionExpiresWhenUnusedAndRenewsWhenUsed(t *testing.T) {
 	assert.Equal(t, maxText, length)
 }
 
+func TestShortLifetimeIsRenewedWhileInUse(t *testing.T) {
+	m, db := newTestManager(t, "short", 30*time.Minute)
+	token, _, err := m.Create(addAgent(t, db, "ana@example.com"), models.Device{Platform: "ios", Name: "iPhone"})
+	require.NoError(t, err)
+
+	db.MustExec(`UPDATE app_sessions SET last_used_at = now() - INTERVAL '20 minutes', expires_at = now() + INTERVAL '10 minutes'`)
+	_, err = m.Validate(token)
+	require.NoError(t, err)
+	var expiresAt time.Time
+	require.NoError(t, db.Get(&expiresAt, `SELECT expires_at FROM app_sessions`))
+	assert.WithinDuration(t, time.Now().Add(30*time.Minute), expiresAt, time.Minute)
+}
+
 func TestTokenFromHeader(t *testing.T) {
 	for header, want := range map[string]string{
 		"Bearer vja_abc":   "vja_abc",

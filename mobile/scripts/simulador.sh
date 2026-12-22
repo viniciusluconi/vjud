@@ -58,10 +58,20 @@ if ! command -v maestro >/dev/null; then
   PATH="$PWD/build/maestro/bin:$PATH"
 fi
 
+# The ids of the fictitious office change at each start; the walk knows them by name.
+id() { node -p "require('$TRABALHO/ids.json').$1"; }
+NOMES=(
+  -e "PROCESSO=$(id "processos['projudi-completo'].id")"
+  -e "INCERTO=$(id "processos['projudi-incerto'].id")"
+  -e "WHATSAPP=$(id "conversas['whatsapp-longa'].uuid")"
+  -e "EMAIL=$(id "conversas['email-contrato'].uuid")"
+  -e "CONTATO=$(id "contatos['marcos.antunes']")"
+)
 percorrer() {
   xcrun simctl ui "$UDID" appearance "$2"
   mkdir -p "capturas/$1"
-  maestro --device "$UDID" test --debug-output "build/maestro-$1" -e "PASTA=capturas/$1" "testes/simulador/$1.yaml"
+  maestro --device "$UDID" test --debug-output "build/maestro-$1" \
+    -e "PASTA=capturas/$1" "${NOMES[@]}" "testes/simulador/$1.yaml"
 }
 # The first walk signs in; the second one opens again with the session kept in the Keychain.
 percorrer claro light

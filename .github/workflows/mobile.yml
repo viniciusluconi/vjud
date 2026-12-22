@@ -111,7 +111,7 @@ jobs:
       - run: |
           mkdir -p frontend/dist/main frontend/dist/widget
           echo '<!doctype html>' | tee frontend/dist/main/index.html > frontend/dist/widget/index.html
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags '-s -w' -o servidor-mac ./cmd
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -ldflags '-s -w' -o servidor-mac ./cmd
           go install github.com/knadh/stuffbin/...
           "$(go env GOPATH)/bin/stuffbin" -a stuff -in servidor-mac -out servidor-mac \
             frontend/dist i18n schema.sql static/email-templates static/public static/widget.js
@@ -124,8 +124,10 @@ jobs:
 
   ios:
     name: Build de iOS
-    runs-on: macos-26
-    timeout-minutes: 90
+    # GitHub's Macs with Apple's chip are often all taken, and a job that waits 15 minutes is dropped. The Intel ones
+    # build the same app for the simulator.
+    runs-on: macos-26-intel
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: mobile
@@ -165,7 +167,7 @@ jobs:
           xcodebuild build \
             -workspace ios/Vjud.xcworkspace -scheme Vjud -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/simulador ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build/simulador ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO \
             | tee build-simulador.log | xcbeautify --renderer github-actions
 
       - name: Registro da compilação
