@@ -223,37 +223,7 @@ export const FILTERS = [
 
 export const filterById = (id) => FILTERS.find((filter) => filter.id === id) || FILTERS[0]
 
-// First what needs checking or failed, then what is still to do, and last what is settled.
-const STATE_ORDER = [
-  'incerto',
-  'renuncia_incerta',
-  'renuncia_parcial',
-  'erro',
-  'falhou',
-  'renuncia_falhou',
-  'nova',
-  'concluido',
-  'coletado',
-  'sem_peca',
-  'cancelado',
-  'na_fila',
-  'coletando',
-  'analisando',
-  'calculando',
-  'corrigindo',
-  'gerando',
-  'protocolando',
-  'renunciando',
-  'cumprido',
-  'protocolado',
-  'renunciado'
-]
-const statePosition = (item, act) => {
-  const position = STATE_ORDER.indexOf(caseState(item, act))
-  return position < 0 ? STATE_ORDER.length : position
-}
-
-export const ORDERS = ['prazo', 'situacao', 'processo']
+export const ORDERS = ['prazo', 'situacao', 'processo', 'intimacao']
 
 function matchesSearch(item, term) {
   const text = [
@@ -267,42 +237,57 @@ function matchesSearch(item, term) {
   return foldText(text).includes(term)
 }
 
+const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
+
+// What is empty (no deadline, no text) stays last in both directions.
+function compareValues(a, b, sign) {
+  const missing = (value) => value === '' || value === null || value === undefined
+  if (missing(a) || missing(b)) return missing(a) - missing(b)
+  return sign * (typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(a, b))
+}
+
 /**
  * listCases gives the cases of a list after its filters, each with its notices: a case appears once,
- * placed by its first notice, and its notices follow the same order.
+ * placed by its first notice, and its notices follow the same order. Ties go by the nearest deadline.
  *
+ * @param {object[]} items
+ * @param {object} [options] `order` is one of ORDERS and `direction` 'asc' or 'desc'; `stateName` gives
+ *   the text of a state, to order the states from A to Z as they are read.
  * @returns {{ item: object, rows: object[] }[]}
  */
 export function listCases(
   items,
-  { situations = SITUATIONS, filter = 'todas', search = '', order = 'prazo', userId = null } = {}
+  {
+    situations = SITUATIONS,
+    filter = 'todas',
+    search = '',
+    order = 'prazo',
+    direction = 'asc',
+    stateName = (state) => state,
+    userId = null
+  } = {}
 ) {
   const { test } = filterById(filter)
   const term = foldText(search.trim())
-  const due = (item, row) => noticeDue(row.notice, item.sistema) ?? Infinity
+  const sign = direction === 'desc' ? -1 : 1
+  const due = (item, row) => noticeDue(row.notice, item.sistema)
+  const valueOf = {
+    prazo: due,
+    processo: (item) => String(item.numero || ''),
+    intimacao: (item, row) => String(row.notice.evento || '').trim(),
+    situacao: (item, row) => stateName(caseState(item, row.act))
+  }[order]
+  const compare = (a, b) => compareValues(a.value, b.value, sign) || compareValues(a.due, b.due, 1)
   return items
     .filter((item) => inSituation(item, situations) && test(item, userId))
     .filter((item) => !term || matchesSearch(item, term))
     .map((item) => {
-      const rows = noticeRows(item, situations).sort(
-        (a, b) => due(item, a) - due(item, b) || a.index - b.index
-      )
-      return {
-        item,
-        rows,
-        due: Math.min(...rows.map((row) => due(item, row))),
-        position: Math.min(...rows.map((row) => statePosition(item, row.act)))
-      }
+      const rows = noticeRows(item, situations)
+        .map((row) => ({ row, value: valueOf(item, row), due: due(item, row) }))
+        .sort((a, b) => compare(a, b) || a.row.index - b.row.index)
+      return { item, rows: rows.map(({ row }) => row), value: rows[0]?.value, due: rows[0]?.due }
     })
-    .sort((a, b) => {
-      const byDue = a.due === b.due ? 0 : a.due - b.due
-      const main = {
-        prazo: byDue,
-        processo: String(a.item.numero).localeCompare(String(b.item.numero)),
-        situacao: a.position - b.position || byDue
-      }[order]
-      return main || a.item.id - b.item.id
-    })
+    .sort((a, b) => compare(a, b) || a.item.id - b.item.id)
     .map(({ item, rows }) => ({ item, rows }))
 }
 

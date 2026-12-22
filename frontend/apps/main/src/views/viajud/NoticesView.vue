@@ -38,12 +38,13 @@
 
       <NoticesFilters
         v-model:search="desk.search"
-        v-model:order="desk.order"
+        :order="desk.order"
         v-model:filter="desk.filter"
         v-model:situations="desk.situations"
         :software="isEproc(system) ? 'eproc' : 'projudi'"
         :situation-counts="situationCounts"
         :filter-counts="filterCounts"
+        @update:order="orderBy"
       />
 
       <div
@@ -77,6 +78,9 @@
           v-else
           :cases="shown"
           :selected="selected"
+          :order="desk.order"
+          :direction="desk.direction"
+          @sort="toggleOrder"
           @select="select"
           @select-all="selectAll"
           @run="actions.run"
@@ -150,7 +154,14 @@ import ListStatus from '@main/features/viajud/notices/ListStatus.vue'
 import NoticeCards from '@main/features/viajud/notices/NoticeCards.vue'
 import NoticesFilters from '@main/features/viajud/notices/NoticesFilters.vue'
 import NoticesTable from '@main/features/viajud/notices/NoticesTable.vue'
-import { desk, hasFilters, openDesk, resetFilters } from '@main/features/viajud/notices/deskState'
+import {
+  desk,
+  hasFilters,
+  openDesk,
+  orderBy,
+  resetFilters,
+  toggleOrder
+} from '@main/features/viajud/notices/deskState'
 import { useNoticesBulk } from '@main/features/viajud/notices/useNoticesBulk'
 
 const PER_PAGE_OPTIONS = [25, 50, 100]
@@ -218,6 +229,8 @@ const visible = computed(() =>
     filter: desk.filter,
     search: desk.search,
     order: desk.order,
+    direction: desk.direction,
+    stateName: (state) => t(`viajud.state.${state}`),
     userId: store.agent.userId
   })
 )
@@ -328,9 +341,18 @@ watch(
   { immediate: true }
 )
 
-watch([() => desk.search, () => desk.order, () => desk.filter, () => desk.situations], () => {
-  desk.page = 1
-})
+watch(
+  [
+    () => desk.search,
+    () => desk.order,
+    () => desk.direction,
+    () => desk.filter,
+    () => desk.situations
+  ],
+  () => {
+    desk.page = 1
+  }
+)
 
 useViajudEvents(() => load({ silent: true }))
 

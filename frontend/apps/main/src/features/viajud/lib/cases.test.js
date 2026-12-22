@@ -374,6 +374,27 @@ describe('listCases', () => {
     expect(ids({ order: 'situacao' })).toEqual([2, 1, 3])
   })
 
+  it('turns the order around, keeping what has no deadline last', () => {
+    expect(ids({ direction: 'desc' })).toEqual([2, 1, 3])
+    expect(listCases(list, { direction: 'desc' })[0].rows.map((row) => row.index)).toEqual([0, 1])
+    expect(ids({ order: 'processo', direction: 'desc' })).toEqual([1, 2, 3])
+  })
+
+  it('orders by the text of the notice and by the name of the state, without minding accents', () => {
+    const notices = [
+      make({ id: 1, intimacoes: [{ evento: 'Sentença' }] }),
+      make({ id: 2, intimacoes: [{ evento: '' }] }),
+      make({ id: 3, status: 'erro', intimacoes: [{ evento: 'Édito' }] }),
+      make({ id: 4, intimacoes: [{ evento: 'despacho' }] })
+    ]
+    const order = (options) => listCases(notices, options).map(({ item }) => item.id)
+    expect(order({ order: 'intimacao' })).toEqual([4, 3, 1, 2])
+    expect(order({ order: 'intimacao', direction: 'desc' })).toEqual([1, 3, 4, 2])
+    const stateName = (state) => ({ nova: 'Aguardando', erro: 'Erro' })[state]
+    expect(order({ order: 'situacao', stateName })).toEqual([1, 2, 4, 3])
+    expect(order({ order: 'situacao', direction: 'desc', stateName })).toEqual([3, 1, 2, 4])
+  })
+
   it('filters by situation, state and text', () => {
     expect(ids({ situations: ['ciencia'] })).toEqual([3])
     expect(ids({ filter: 'erro' })).toEqual([2])

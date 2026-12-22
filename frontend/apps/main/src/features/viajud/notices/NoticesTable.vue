@@ -24,10 +24,35 @@
               <IconAll v-else class="size-3.5" aria-hidden="true" />
             </Checkbox>
           </th>
-          <th scope="col">{{ t('viajud.case.title') }}</th>
-          <th scope="col">{{ t('viajud.notice.title') }}</th>
-          <th scope="col">{{ t('viajud.notice.deadline') }}</th>
-          <th scope="col">{{ t('viajud.notice.state') }}</th>
+          <SortHeader
+            column="processo"
+            :label="t('viajud.case.title')"
+            :order="order"
+            :direction="direction"
+            @sort="$emit('sort', $event)"
+          />
+          <SortHeader
+            column="intimacao"
+            :label="t('viajud.notice.title')"
+            :order="order"
+            :direction="direction"
+            @sort="$emit('sort', $event)"
+          />
+          <SortHeader
+            column="prazo"
+            :label="t('viajud.notice.deadline')"
+            :order="order"
+            :direction="direction"
+            date
+            @sort="$emit('sort', $event)"
+          />
+          <SortHeader
+            column="situacao"
+            :label="t('viajud.notice.state')"
+            :order="order"
+            :direction="direction"
+            @sort="$emit('sort', $event)"
+          />
           <th scope="col">
             <span class="sr-only">{{ t('globals.terms.action', 2) }}</span>
           </th>
@@ -138,14 +163,17 @@ import CaseTags from './CaseTags.vue'
 import NoticeActions from './NoticeActions.vue'
 import NoticePeriod from './NoticePeriod.vue'
 import NoticeState from './NoticeState.vue'
+import SortHeader from './SortHeader.vue'
 import { useNoticeRow } from './useNoticeRow'
 
 const props = defineProps({
   // From listCases: [{ item, rows }]
   cases: { type: Array, required: true },
-  selected: { type: Set, required: true }
+  selected: { type: Set, required: true },
+  order: { type: String, required: true },
+  direction: { type: String, required: true }
 })
-const emit = defineEmits(['select', 'selectAll', 'run', 'open'])
+const emit = defineEmits(['select', 'selectAll', 'run', 'open', 'sort'])
 
 const { t } = useI18n()
 const store = useViajudStore()

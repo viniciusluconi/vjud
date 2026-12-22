@@ -4,6 +4,7 @@ import { SITUATIONS } from '../lib/cases'
 const defaults = () => ({
   search: '',
   order: 'prazo',
+  direction: 'asc',
   filter: 'todas',
   situations: [...SITUATIONS],
   page: 1,
@@ -21,5 +22,17 @@ export function openDesk(system) {
 
 export const resetFilters = () => Object.assign(desk, defaults())
 
+/** orderBy picks an order from its start: the nearest deadline, or A. */
+export const orderBy = (order) => Object.assign(desk, { order, direction: 'asc' })
+
+/** toggleOrder is a click on a column: orders by it and, when it already does, turns it around. */
+export const toggleOrder = (order) => {
+  if (desk.order === order) desk.direction = desk.direction === 'asc' ? 'desc' : 'asc'
+  else orderBy(order)
+}
+
 export const hasFilters = () =>
-  desk.filter !== 'todas' || desk.order !== 'prazo' || Boolean(desk.search)
+  desk.filter !== 'todas' ||
+  desk.order !== 'prazo' ||
+  desk.direction !== 'asc' ||
+  Boolean(desk.search)
