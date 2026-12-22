@@ -1,0 +1,28 @@
+import { tAny } from '@/i18n'
+import { describeUpcoming, describeWhen, type RuleText } from '@/shared/viajud'
+
+const write = (text: RuleText | null, fallback: string) =>
+  text ? tAny(text.key, text.params) : fallback
+
+const grouped = new Intl.NumberFormat('pt-BR')
+const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** "hoje às 14:30", "03/12 às 09:00" */
+export const when = (value: string | null | undefined) => write(describeWhen(value), value ?? '')
+
+/** "às 14:30", "amanhã às 06:00" */
+export const upcoming = (value: string | null | undefined) => write(describeUpcoming(value), '')
+
+export const count = (value: number | null | undefined) => grouped.format(value ?? 0)
+
+export const number = (value: number | null | undefined, decimals = 2) =>
+  value === null || value === undefined
+    ? '–'
+    : value.toLocaleString('pt-BR', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      })
+
+/** Money is always in reais. */
+export const money = (value: number | null | undefined) =>
+  value === null || value === undefined ? '–' : reais.format(value)

@@ -1,0 +1,85 @@
+# App do Vjud para iPhone: plano
+
+App nativo em React Native, com Expo e TypeScript, feito do zero nesta pasta. A referência de telas, regras e
+visual é o app web deste repositório. Nesta etapa é só iOS; o Android vem depois.
+
+- Como rodar e as convenções do código: [LEIA-ME.md](LEIA-ME.md)
+- O que o servidor ganhou para o app: [docs/app-movel.md](../docs/app-movel.md)
+
+## O que entra
+
+| Área | No app |
+|---|---|
+| Viajud | Início, Intimações por tribunal, Processos, página do processo (Análise, Peça, Petições, Intimações e Autos), protocolo e renúncia no Projudi e no eproc, Cálculo e Aprendizado |
+| Atendimento | Caixas de entrada, equipes, visualizações, busca, conversa com mensagens, anexos, notas privadas e respostas prontas, nova conversa, contatos |
+| Conta | Notificações, perfil, disponibilidade, tema, aparelhos conectados, Face ID e sair |
+
+Fica de fora: administração (`/admin`), relatórios e o que só existe para teclado (paleta de comandos e atalhos).
+
+## Navegação
+
+Cinco abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais.
+
+| Aba | O que abre | No web |
+|---|---|---|
+| Início | números do dia, prazos, erros e listas dos tribunais | `/viajud/inicio` |
+| Intimações | a lista de um tribunal; os outros ficam no topo | `/viajud/intimacoes/:tribunal` |
+| Processos | busca e lista de processos | `/viajud/processos` |
+| Conversas | listas, equipes e visualizações | `/inboxes/…` |
+| Mais | conta, contatos, cálculo, aprendizado, tema e sair | menu lateral e menu do usuário |
+
+O processo, a conversa, o contato e os outros detalhes entram por cima das abas, com o gesto de voltar. Formulários
+abrem em folha. Protocolo, renúncia e arquivos abrem em tela cheia e só fecham pelo botão.
+
+O web mostra hoje uma lista única de conversas: as rotas de equipes e de visualizações levam a ela. O servidor
+continua atendendo essas listas, e o app as oferece, como pedido.
+
+## Decisões
+
+1. **Nada de site dentro do app.** As telas são nativas. O único navegador embutido mostra o corpo de e-mails em
+   HTML, sem scripts e sem acesso à sessão.
+2. **Cores, medidas e ícones vêm do web.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa diferença.
+   O lint recusa cor solta nas telas.
+3. **Textos** vêm de `i18n/pt-BR.json`. O que só o app diz fica em `src/i18n/textos/`, e um teste impede repetição.
+4. **Regras** de situação, prazo, cálculo e protocolo são as do web (`features/viajud/lib`), importadas direto, com
+   os testes delas rodando também aqui. Não há segunda versão.
+5. **Servidor** é uma configuração: a pessoa escreve o endereço na primeira entrada. Só HTTPS.
+6. **Sessão** própria do app, que dura 30 dias sem uso e pode ser encerrada em Mais › Aparelhos conectados. Num
+   servidor ainda sem essas rotas, o app usa a sessão do web, de 9 horas.
+7. **Credencial** no Keychain, só neste aparelho. A senha nunca é guardada. O Face ID é opcional e protege o próprio
+   item do Keychain.
+8. **Dados do servidor ficam só na memória.** Arquivos abertos ficam no cache enquanto o app está em uso e são
+   apagados ao abrir de novo e ao sair.
+9. **Nada é repetido sozinho.** Uma leitura pode ser refeita; o que muda alguma coisa, nunca.
+
+## Protocolo e renúncia
+
+Não têm volta. As telas seguem `features/viajud/filing` do web passo a passo:
+
+- a prévia vem do servidor e mostra tudo que será enviado; nada fica marcado de antemão;
+- o envio só sai pelo último botão, depois da confirmação, e nenhum gesto o dispara nem fecha a tela;
+- o pedido sai uma vez. Se a conexão cair depois disso, o app não repete: mostra a situação e leva à conferência;
+- os testes usam só tribunais simulados e dados inventados (`testes/ficticio`).
+
+## Material reaproveitado e licença
+
+O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. Isto veio de fora dele:
+
+| O quê | De onde | Licença |
+|---|---|---|
+| Textos em português | `i18n/pt-BR.json` (LibreDesk e tradutores, mais os do Viajud) | AGPL-3.0 |
+| Regras do Viajud | `frontend/apps/main/src/features/viajud/lib` (escritas neste repositório) | AGPL-3.0, com autoria do dono do repositório |
+| Cores, medidas e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
+| Fonte Inter | rsms/inter | SIL OFL 1.1 (`assets/fonts/Inter-OFL.txt`) |
+| Ícones Material Symbols | Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
+| Bibliotecas de `package.json` | npm | MIT, Apache-2.0 e BSD |
+
+**Antes de publicar na App Store.** Os termos da loja limitam cópia e uso de um jeito que a AGPL não permite impor
+a terceiros, e por isso apps com código GPL de outras pessoas já foram retirados de lá. O TestFlight interno serve
+para o escritório testar; para publicar, é preciso uma destas saídas:
+
+1. autorização escrita dos autores do LibreDesk para distribuir na App Store o que é deles (textos e valores do tema); ou
+2. trocar por textos e valores próprios o que veio do LibreDesk, deixando no app só material do dono do repositório.
+
+Nos dois casos: manter o código-fonte da versão publicada acessível, com link no app, e incluir os avisos da Inter e
+dos Material Symbols. Vale confirmar com quem cuida de propriedade intelectual no escritório.

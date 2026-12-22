@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { create } from 'zustand'
 
+import { fonts } from './typography'
 import { bubble, colors, easing, radius, textSizes } from './values.generated'
 
 export type Scheme = 'light' | 'dark'
@@ -82,18 +83,18 @@ export function FixedTheme({ scheme, children }: { scheme: Scheme; children: Rea
   return <ThemeContext.Provider value={themes[scheme]}>{children}</ThemeContext.Provider>
 }
 
-type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle }
+type AnyStyle = ViewStyle | TextStyle | ImageStyle
 
 /**
  * createStyles makes a hook that gives a component's styles for the current theme. Both versions are built
  * once, when the file loads.
  */
-export function createStyles<T extends NamedStyles<T>>(
-  factory: (colors: Colors, theme: Theme) => T & NamedStyles<T>
-) {
+export function createStyles<T extends { [P in keyof T]: AnyStyle }>(
+  factory: (colors: Colors, theme: Theme) => T & { [name: string]: AnyStyle }
+): () => T {
   const styles = {
-    light: StyleSheet.create(factory(themes.light.colors, themes.light)),
-    dark: StyleSheet.create(factory(themes.dark.colors, themes.dark))
+    light: StyleSheet.create(factory(themes.light.colors, themes.light)) as T,
+    dark: StyleSheet.create(factory(themes.dark.colors, themes.dark)) as T
   }
   return () => styles[useTheme().scheme]
 }
@@ -105,6 +106,13 @@ export function withAlpha(color: string, alpha: number) {
   const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex[1]!.slice(at, at + 2), 16))
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
+
+const navigationFonts = {
+  regular: { fontFamily: fonts.normal, fontWeight: '400' },
+  medium: { fontFamily: fonts.medium, fontWeight: '500' },
+  bold: { fontFamily: fonts.semibold, fontWeight: '600' },
+  heavy: { fontFamily: fonts.bold, fontWeight: '700' }
+} as const
 
 /** useNavigationTheme colours what the navigator itself draws, between screens. */
 export function useNavigationTheme() {
@@ -119,7 +127,8 @@ export function useNavigationTheme() {
         text: colors.foreground,
         border: colors.border,
         notification: colors.primary
-      }
+      },
+      fonts: navigationFonts
     }),
     [scheme, colors]
   )

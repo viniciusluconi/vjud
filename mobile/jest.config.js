@@ -3,6 +3,8 @@ const WEB_RULES = '<rootDir>/../frontend/apps/main/src/features/viajud/lib'
 
 module.exports = {
   preset: 'jest-expo/ios',
+  // Animations run without their native half.
+  resolver: 'react-native-reanimated/jest/resolver',
   roots: ['<rootDir>/src', '<rootDir>/scripts', WEB_RULES],
   setupFilesAfterEnv: ['<rootDir>/testes/preparar.ts'],
   testMatch: ['**/*.test.{ts,tsx,js}'],

@@ -8,6 +8,8 @@ export type ErrorKind =
   | 'forbidden'
   | 'notFound'
   | 'input'
+  /** Too many requests in a short time. */
+  | 'busy'
   | 'server'
 
 interface Details {
@@ -55,12 +57,14 @@ export function kindOfStatus(status: number): ErrorKind {
   if (status === 401) return 'unauthorized'
   if (status === 403) return 'forbidden'
   if (status === 404) return 'notFound'
+  if (status === 429) return 'busy'
   if (status >= 400 && status < 500) return 'input'
   return 'server'
 }
 
 /** errorMessage is what to tell the person about any error; empty when they gave up themselves. */
 export function errorMessage(error: unknown): string {
+  if (typeof error === 'string') return error
   if (isCanceled(error)) return ''
   if (isApiError(error) && error.message) return error.message
   return t('globals.messages.somethingWentWrong')

@@ -1,0 +1,56 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render } from '@testing-library/react-native'
+import type { ReactElement, ReactNode } from 'react'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+
+import { queryClient } from '@/api/queries'
+import type { CurrentAgent } from '@/api/types/account'
+import { useSession } from '@/session/store'
+import { ThemeProvider } from '@/theme'
+import { OverlayHost } from '@/ui/overlay'
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 402, height: 874 },
+  insets: { top: 62, left: 0, right: 0, bottom: 34 }
+}
+
+const Providers = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider initialMetrics={METRICS}>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        {children}
+        <OverlayHost />
+      </ThemeProvider>
+    </QueryClientProvider>
+  </SafeAreaProvider>
+)
+
+/** renderUi draws a component with what the app has around it, and a place for menus and questions. */
+export const renderUi = (ui: ReactElement) => render(ui, { wrapper: Providers })
+
+/** signInAs puts a fictitious person in the session, with these permissions. */
+export function signInAs(permissions: string[], agent: Partial<CurrentAgent> = {}) {
+  useSession.setState({
+    status: 'signedIn',
+    credential: {
+      kind: 'app',
+      server: 'https://vjud.exemplo.invalid',
+      token: 'vja_teste',
+      expiresAt: '2027-01-21T12:00:00Z',
+      userId: 7,
+      email: 'helena@exemplo.invalid'
+    },
+    agent: {
+      id: 7,
+      first_name: 'Helena',
+      last_name: 'Duarte',
+      email: 'helena@exemplo.invalid',
+      avatar_url: null,
+      availability_status: 'online',
+      roles: [],
+      teams: [],
+      permissions,
+      ...agent
+    }
+  })
+}

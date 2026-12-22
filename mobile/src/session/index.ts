@@ -1,4 +1,11 @@
-import { api, configureClient, readEnvelope, send, type Connection } from '@/api/client'
+import {
+  api,
+  configureClient,
+  readEnvelope,
+  send,
+  type Answer,
+  type Connection
+} from '@/api/client'
 import { ApiError, isApiError } from '@/api/errors'
 import type { AppInfo, CurrentAgent, PublicConfig } from '@/api/types/account'
 import { t } from '@/i18n'
@@ -35,10 +42,41 @@ configureClient({
     return credential && connectionOf(credential)
   },
   isOnline,
-  onUnauthorized: () => {
-    if (useSession.getState().status === 'signedIn') void endSession(t('app.session.expired'))
-  }
+  onUnauthorized: () => void confirmExpired()
 })
+
+let confirming = false
+
+/**
+ * confirmExpired asks who is signed in before ending the session: with the web's cookies the server also
+ * answers 401 when its database fails for a moment.
+ */
+async function confirmExpired() {
+  const { status, credential } = useSession.getState()
+  if (confirming || status !== 'signedIn' || !credential) return
+  confirming = true
+  try {
+    const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
+    if (answer.status === 401 && useSession.getState().credential === credential) {
+      await endSession(t('app.session.expired'))
+    }
+  } catch {
+    // Without an answer nothing is known: the next request finds out.
+  } finally {
+    confirming = false
+  }
+}
+
+/** readAgent takes the signed-in person out of an answer. A role without permissions comes as null. */
+function readAgent(answer: Answer): CurrentAgent {
+  const agent = readEnvelope<CurrentAgent>(answer)
+  return {
+    ...agent,
+    roles: agent.roles ?? [],
+    permissions: agent.permissions ?? [],
+    teams: agent.teams ?? []
+  }
+}
 
 const anonymous = (server: string): Connection => ({ server, headers: {} })
 
@@ -62,7 +100,7 @@ export async function getAppInfo(server: string, signal?: AbortSignal): Promise<
   }
 }
 
-interface AppLogin {
+export interface AppLogin {
   token: string
   expires_at: string
   user: CurrentAgent
@@ -103,7 +141,7 @@ export async function openAppSession(server: string, appInfo: AppInfo, login: Ap
 async function start(credential: Credential, appInfo: AppInfo | null) {
   // The answer of the sign-in does not bring the permissions, which decide what the app shows.
   const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
-  const agent = readEnvelope<CurrentAgent>(answer)
+  const agent = readAgent(answer)
   await saveCredential(credential, false)
   useSession.setState({
     status: 'signedIn',
@@ -140,7 +178,7 @@ async function loadAgent(credential: Credential) {
   try {
     const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
     if (answer.status === 401) return await endSession(t('app.session.expired'))
-    const agent = readEnvelope<CurrentAgent>(answer)
+    const agent = readAgent(answer)
     useSession.setState({ status: 'signedIn', agent, notice: '' })
     void getAppInfo(credential.server).then(
       (appInfo) => useSession.setState({ appInfo }),
@@ -162,11 +200,14 @@ export async function retryRestore() {
   else await restoreSession()
 }
 
-/** refreshAgent reads the person's data and permissions again. */
+/** refreshAgent reads the person's data and permissions again: the office may have changed them. */
 export async function refreshAgent() {
-  const agent = await api.get<CurrentAgent>('/api/v1/agents/me')
-  useSession.setState({ agent })
-  return agent
+  const { credential } = useSession.getState()
+  if (!credential) return
+  const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
+  if (answer.status === 401) return endSession(t('app.session.expired'))
+  const agent = readAgent(answer)
+  if (useSession.getState().credential === credential) useSession.setState({ agent })
 }
 
 /** setLockEnabled turns the Face ID lock on or off, rewriting the credential with the new protection. */

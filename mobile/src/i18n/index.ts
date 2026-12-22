@@ -1,10 +1,35 @@
 import web from '@web/textos'
 
-import app from './app.pt-BR.json'
 import { compileText, formatText, type TextParams } from './format'
+import arquivos from './textos/arquivos.json'
+import base from './textos/base.json'
+import busca from './textos/busca.json'
+import calculo from './textos/calculo.json'
+import compositor from './textos/compositor.json'
+import conta from './textos/conta.json'
+import contatos from './textos/contatos.json'
+import conversa from './textos/conversa.json'
+import conversas from './textos/conversas.json'
+import processos from './textos/processos.json'
+import tribunal from './textos/tribunal.json'
+import viajud from './textos/viajud.json'
 
 // The app speaks Brazilian Portuguese. A text the web already has comes from i18n/pt-BR.json; what only the
-// app says is in app.pt-BR.json, and a test keeps the two from having the same key.
+// app says is in `textos/`, by area, and a test keeps a key from having two texts.
+const app = {
+  ...arquivos,
+  ...base,
+  ...busca,
+  ...calculo,
+  ...compositor,
+  ...conta,
+  ...contatos,
+  ...conversa,
+  ...conversas,
+  ...processos,
+  ...tribunal,
+  ...viajud
+}
 const texts: Record<string, string> = { ...web, ...app }
 const compiled = new Map<string, ReturnType<typeof compileText>>()
 

@@ -143,7 +143,10 @@ export function readEnvelope<T>(answer: Answer): T {
   }
   if (answer.ok && envelope && envelope.status !== 'error') return envelope.data as T
   const status = answer.ok ? 502 : answer.status
-  throw new ApiError(kindOfStatus(status), envelope?.message || t('app.error.server'), {
+  const kind = kindOfStatus(status)
+  // The server writes this one in English.
+  const text = kind === 'busy' ? t('globals.messages.tooManyRequests') : envelope?.message
+  throw new ApiError(kind, text || t('app.error.server'), {
     status,
     type: envelope?.error_type,
     data: envelope?.data,

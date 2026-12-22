@@ -8,6 +8,8 @@ export type ToastTone = 'success' | 'error' | 'warning' | 'info'
 export interface ToastAction {
   label: string
   onPress: () => void
+  /** How long the notice stays, in milliseconds. */
+  duration?: number
 }
 
 export interface ToastItem {
@@ -40,7 +42,7 @@ function show(tone: ToastTone, text: string, action?: ToastAction) {
       -MAX_ITEMS
     )
   }))
-  setTimeout(() => dismissToast(id), action ? LIFETIME * 2 : LIFETIME)
+  setTimeout(() => dismissToast(id), action ? (action.duration ?? LIFETIME * 2) : LIFETIME)
 }
 
 /** toast tells how something ended, over any screen. */

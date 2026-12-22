@@ -1,20 +1,12 @@
-import { View } from 'react-native'
+import { Redirect } from 'expo-router'
 
-import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { Text } from '@/ui/Text'
-import { caseState } from '@web/viajud/cases'
-import { officeClock } from '@web/viajud/dates'
-import { titleCase } from '@web/viajud/text'
+import { routes } from '@/navigation/routes'
+import { useCan, useSession } from '@/session/store'
 
+/** The app opens on Viajud's home, or on the conversations for who does not have the module. */
 export default function Index() {
-  return (
-    <View>
-      <Icon name="gavel-rounded" />
-      <Text>
-        {t('viajud.nav.home')} {titleCase('EXECUÇÃO DE TÍTULO')} {officeClock().day}{' '}
-        {caseState({ status: 'nova' })}
-      </Text>
-    </View>
-  )
+  const signedIn = useSession((state) => state.status === 'signedIn')
+  const viajud = useCan('viajud:read')
+  if (!signedIn) return <Redirect href={routes.signIn()} />
+  return <Redirect href={viajud ? routes.home() : routes.conversations()} />
 }

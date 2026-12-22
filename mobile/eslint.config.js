@@ -9,7 +9,7 @@ module.exports = defineConfig([
   expo,
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/theme/**'],
     rules: {
       'no-console': 'error',
       // Colours come from the theme, which comes from the web.

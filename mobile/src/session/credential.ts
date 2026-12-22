@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import * as SecureStore from 'expo-secure-store'
 
-import { t } from '@/i18n'
+import * as keychain from './keychain'
 
 /** How this phone proves who it is. The password is never kept: only what the server gave in exchange. */
 export type Credential = { server: string; userId: number; email: string } & (
@@ -14,15 +13,6 @@ const KEY = 'vjud.sessao'
 const LOCK_KEY = 'vjud.faceid'
 const INSTALLED_KEY = 'vjud.instalado'
 
-// It never leaves this phone, not even in a backup, and only opens while the phone is unlocked.
-const accessible = SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
-
-const optionsFor = (locked: boolean): SecureStore.SecureStoreOptions => ({
-  keychainAccessible: accessible,
-  // With the lock on, the Keychain itself asks for Face ID before giving the credential back.
-  ...(locked ? { requireAuthentication: true, authenticationPrompt: t('app.lock.prompt') } : {})
-})
-
 export const isLockEnabled = async () => (await AsyncStorage.getItem(LOCK_KEY)) === '1'
 
 /** readCredential gives the saved credential, or null. It rejects when Face ID is refused. */
@@ -33,7 +23,7 @@ export async function readCredential(): Promise<Credential | null> {
     await AsyncStorage.setItem(INSTALLED_KEY, '1')
     return null
   }
-  const saved = await SecureStore.getItemAsync(KEY, optionsFor(await isLockEnabled()))
+  const saved = await keychain.read(KEY, await isLockEnabled())
   if (!saved) return null
   try {
     return JSON.parse(saved) as Credential
@@ -44,15 +34,15 @@ export async function readCredential(): Promise<Credential | null> {
 
 export async function saveCredential(credential: Credential, locked: boolean) {
   // An item keeps the protection it was created with, so changing it means writing it again.
-  await SecureStore.deleteItemAsync(KEY)
-  await SecureStore.setItemAsync(KEY, JSON.stringify(credential), optionsFor(locked))
+  await keychain.remove(KEY)
+  await keychain.write(KEY, JSON.stringify(credential), locked)
   if (locked) await AsyncStorage.setItem(LOCK_KEY, '1')
   else await AsyncStorage.removeItem(LOCK_KEY)
   await AsyncStorage.setItem(INSTALLED_KEY, '1')
 }
 
 export async function deleteCredential() {
-  await SecureStore.deleteItemAsync(KEY)
+  await keychain.remove(KEY)
   await AsyncStorage.removeItem(LOCK_KEY)
 }
 

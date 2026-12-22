@@ -1,7 +1,9 @@
+import fs from 'fs'
+import path from 'path'
+
 import web from '@web/textos'
 
 import { t } from '.'
-import app from './app.pt-BR.json'
 import { compileText, formatText } from './format'
 
 const format = (message: string, params?: Parameters<typeof formatText>[1], count?: number) =>
@@ -40,6 +42,12 @@ test('reads the web texts', () => {
   expect(t('globals.terms.contact', 2)).toBe('Contatos')
 })
 
-test('the app only adds texts the web does not have', () => {
-  expect(Object.keys(app).filter((key) => key in web)).toEqual([])
+test('a text exists once: in the web, or in one file of the app', () => {
+  const folder = path.join(__dirname, 'textos')
+  const keys = fs
+    .readdirSync(folder)
+    .flatMap((file) => Object.keys(JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))))
+  expect(keys.filter((key) => key in web)).toEqual([])
+  expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
+  expect(keys.filter((key) => t(key as Parameters<typeof t>[0]) === key)).toEqual([])
 })
