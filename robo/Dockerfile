@@ -7,12 +7,12 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 LANG=C.UTF-8 \
     VIAJUD_HOST=0.0.0.0
 
 # LibreOffice: PDF das peças. Tesseract e poppler: OCR e páginas em imagem. Java 17: assinador do TJPR (o JDK compila o
-# adaptador). Liberation: a fonte equivalente à do timbrado.
+# adaptador). Liberation: a fonte equivalente à do timbrado. libatomic1: o Node que vem no Playwright.
 RUN mkdir -p /usr/share/man/man1 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui tesseract-ocr tesseract-ocr-por poppler-utils openjdk-17-jdk-headless \
-      fonts-liberation fontconfig curl ca-certificates tini \
+      fonts-liberation fontconfig libatomic1 curl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/viajud/robo
