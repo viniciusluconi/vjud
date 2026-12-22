@@ -1,0 +1,30 @@
+# Signs in and walks through the main screens, in the light theme.
+appId: com.viniciusluconi.vjud
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: servidor
+    timeout: 60000
+- takeScreenshot: ${PASTA}/01-servidor
+- tapOn:
+    id: servidor
+- inputText: http://localhost:9100
+- tapOn:
+    id: continuar
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 30000
+- takeScreenshot: ${PASTA}/02-entrar
+- tapOn:
+    id: email
+- inputText: helena@exemplo.invalid
+- tapOn:
+    id: senha
+- inputText: SenhaDeTeste!123
+- tapOn:
+    id: entrar
+- runFlow: telas.yaml

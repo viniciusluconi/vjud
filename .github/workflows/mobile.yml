@@ -17,6 +17,8 @@ on:
 
 permissions:
   contents: read
+  # The build for the iPhone takes the server that another job of the same run made.
+  actions: read
 
 concurrency:
   group: mobile-${{ github.event.pull_request.number || github.ref }}
@@ -26,6 +28,8 @@ env:
   NODE: '24'
   # Apple requires the iOS 26 SDK or later; Expo SDK 58 requires Xcode 26.4 or later.
   XCODE: '26.6'
+  # Drives the simulator (testes/simulador).
+  MAESTRO: '2.14.0'
 
 jobs:
   segredos:
@@ -92,10 +96,36 @@ jobs:
       - name: Testes
         run: npm test -- --ci
 
+  servidor:
+    # The real server, to open the app on the simulator with fictitious data. It does not carry the web's pages.
+    name: Servidor para o simulador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - run: |
+          mkdir -p frontend/dist/main frontend/dist/widget
+          echo '<!doctype html>' | tee frontend/dist/main/index.html > frontend/dist/widget/index.html
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags '-s -w' -o servidor-mac ./cmd
+          go install github.com/knadh/stuffbin/...
+          "$(go env GOPATH)/bin/stuffbin" -a stuff -in servidor-mac -out servidor-mac \
+            frontend/dist i18n schema.sql static/email-templates static/public static/widget.min.js:static/widget.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servidor-mac
+          path: servidor-mac
+          retention-days: 1
+
   ios:
     name: Build de iOS
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -107,7 +137,6 @@ jobs:
         run: |
           sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
           xcodebuild -version
-          xcodebuild -showsdks | grep -i ios
 
       - uses: actions/setup-node@v4
         with:
@@ -122,7 +151,7 @@ jobs:
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json') }}
+          key: pods-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json', 'mobile/modules/**') }}
 
       - name: Dependências nativas
         working-directory: mobile/ios
@@ -138,30 +167,84 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/simulador ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
             | tee build-simulador.log | xcbeautify --renderer github-actions
-          ls -la build/simulador/Build/Products/Release-iphonesimulator
 
       - name: Registro da compilação
         if: failure()
         run: grep -nE "error:|fatal error|❌|\*\* BUILD FAILED" build-simulador.log | head -60 || true
 
-      - name: Abrir no simulador
+      - name: Percorrer as telas no simulador
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          xcrun simctl list devices available | head -40
-          APARELHO=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17 Pro'))")
-          xcrun simctl boot "$APARELHO"
-          xcrun simctl bootstatus "$APARELHO" -b
-          xcrun simctl install "$APARELHO" build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
-          xcrun simctl launch "$APARELHO" com.viniciusluconi.vjud
-          sleep 15
-          mkdir -p capturas
-          xcrun simctl io "$APARELHO" screenshot capturas/abertura.png
+          # The server takes less time than the app, so by now it is ready.
+          for _ in $(seq 20); do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n servidor-mac -D build && break
+            sleep 15
+          done
+          scripts/simulador.sh build/servidor-mac
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios
+          name: capturas
           path: |
             mobile/capturas
             mobile/ios/Podfile.lock
-            mobile/build-simulador.log
           if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registros
+          path: |
+            mobile/build-simulador.log
+            mobile/build/ficticio.log
+            mobile/build/ficticio/*.log
+            mobile/build/maestro-*
+          if-no-files-found: warn
+          retention-days: 7
+
+  testflight:
+    # Putting the label "testflight" on the pull request sends one build, for internal tests only. While the secrets
+    # are missing it goes as far as it can and says what is left.
+    name: Enviar ao TestFlight
+    needs: [segredos, verificar, ios]
+    if: github.event.action == 'labeled' && github.event.label.name == 'testflight'
+    runs-on: macos-26
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        working-directory: .
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Dependências nativas
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Arquivar, assinar e enviar
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ "${{ needs.segredos.outputs.prontos }}" = sim ]; then
+            scripts/enviar-testflight.sh enviar
+          else
+            scripts/enviar-testflight.sh ensaio
+            echo '::error::O app está pronto, mas nada foi enviado: faltam segredos da Apple (veja o job "Segredos da Apple").'
+            exit 1
+          fi

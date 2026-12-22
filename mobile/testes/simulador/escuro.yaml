@@ -1,0 +1,5 @@
+# Opens the app again, already signed in, and walks through the same screens in the dark theme.
+appId: com.viniciusluconi.vjud
+---
+- launchApp
+- runFlow: telas.yaml

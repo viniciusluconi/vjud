@@ -1,0 +1,19 @@
+# The main screens, for who already signed in.
+appId: com.viniciusluconi.vjud
+---
+# The iPhone may offer to keep the password.
+- tapOn:
+    text: Agora Não|Agora não|Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: Início
+    timeout: 60000
+- takeScreenshot: ${PASTA}/10-inicio
+- tapOn: Intimações
+- takeScreenshot: ${PASTA}/20-intimacoes
+- tapOn: Processos
+- takeScreenshot: ${PASTA}/30-processos
+- tapOn: Conversas
+- takeScreenshot: ${PASTA}/40-conversas
+- tapOn: Mais
+- takeScreenshot: ${PASTA}/50-mais

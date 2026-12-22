@@ -25,5 +25,6 @@ module.exports = defineConfig([
     }
   },
   { files: ['src/api/client.ts'], rules: { 'no-restricted-globals': 'off' } },
-  { files: ['*.js', 'scripts/**', 'testes/**'], languageOptions: { globals: globals.node } }
+  { files: ['*.js', 'scripts/**', 'testes/**'], languageOptions: { globals: globals.node } },
+  { files: ['**/*.test.js'], languageOptions: { globals: globals.jest } }
 ])
