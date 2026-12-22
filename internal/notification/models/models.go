@@ -28,6 +28,9 @@ const (
 	NotificationTypeSLAResolutionWarn      NotificationType = "sla_resolution_warning"
 	NotificationTypeSLAResolutionBreach    NotificationType = "sla_resolution_breach"
 
+	// NotificationTypeCourtNotice tells the team about new court notices (Viajud).
+	NotificationTypeCourtNotice NotificationType = "court_notice"
+
 	NotificationTypeSLAWarning NotificationType = "sla_warning"
 	NotificationTypeSLABreach  NotificationType = "sla_breach"
 
@@ -49,6 +52,7 @@ var AgentNotificationTypes = []NotificationType{
 	NotificationTypeSLANextResponseBreach,
 	NotificationTypeSLAResolutionWarn,
 	NotificationTypeSLAResolutionBreach,
+	NotificationTypeCourtNotice,
 }
 
 // NotificationChannels are the delivery channels a preference can target.
@@ -95,6 +99,8 @@ type Notification struct {
 	MessageUUID      string
 	ActorFirstName   string
 	ActorLastName    string
+	// URL opens when the push is tapped, for notifications that are not about a conversation.
+	URL string
 }
 
 type EmailNotification struct {

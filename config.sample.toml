@@ -204,3 +204,12 @@ requests_per_minute = 100
 [rate_limit.media]
 enabled = true
 requests_per_minute = 300
+
+# Viajud: court deadlines, case files and filings. See docs/viajud.md.
+[viajud]
+# Address of the court robot (robo/). Keep it off the internet: it holds the court sessions.
+robot_url = "http://127.0.0.1:8765"
+# Secret shared with the robot (VIAJUD_TOKEN there). Generate using `openssl rand -hex 32`.
+robot_token = ""
+# Directory with the case files and petitions, shared with the robot (VIAJUD_DADOS there).
+data_dir = "viajud-data"

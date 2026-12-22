@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,8 @@ type OpenAIClient struct {
 	lo     *logf.Logger
 	client *http.Client
 	loc    *time.Location
+	// timeout replaces overallRequestTimeout when set.
+	timeout time.Duration
 }
 
 type embeddingBatch struct{ start, end int }
@@ -295,7 +298,7 @@ func stripImages(msgs []models.ChatMessage) []models.ChatMessage {
 }
 
 func (o *OpenAIClient) post(ctx context.Context, path string, body map[string]any) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, overallRequestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(o.timeout, overallRequestTimeout))
 	defer cancel()
 
 	bodyBytes, err := json.Marshal(body)

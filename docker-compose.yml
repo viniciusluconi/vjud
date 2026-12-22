@@ -1,7 +1,8 @@
 services:
   # Libredesk app
   app:
-    image: libredesk/libredesk:latest
+    # Built from this repository, which has Viajud. Run `make build` first: the image copies the binary.
+    build: .
     container_name: libredesk_app
     restart: unless-stopped
     ports:
@@ -13,12 +14,49 @@ services:
     networks:
       - libredesk
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+      viajud-dados:
+        condition: service_completed_successfully
     volumes:
       - ./uploads:/libredesk/uploads:rw 
       - ./config.toml:/libredesk/config.toml
+      - viajud-data:/libredesk/viajud-data
     command: [sh, -c, "./libredesk --install --idempotent-install --yes --config /libredesk/config.toml && ./libredesk --upgrade --yes --config /libredesk/config.toml && ./libredesk --config /libredesk/config.toml"]
+
+  # The robot runs without root, so the shared volume must belong to its user (1000) before the app writes there.
+  viajud-dados:
+    image: alpine:3.24
+    command: chown 1000:1000 /dados
+    volumes:
+      - viajud-data:/dados
+
+  # Court robot of Viajud: the browser that reads the lists and files petitions, and the PDF generator.
+  # It has no login of its own, so it publishes no port: only the app reaches it, on the internal network.
+  robo:
+    build: ./robo
+    container_name: libredesk_robo
+    restart: unless-stopped
+    environment:
+      # Same value as viajud.robot_token in config.toml.
+      VIAJUD_TOKEN: ${VIAJUD_TOKEN:?set VIAJUD_TOKEN in .env, the same as viajud.robot_token}
+      # Same value as app.encryption_key in config.toml.
+      VIAJUD_CHAVE: ${VIAJUD_CHAVE:?set VIAJUD_CHAVE in .env, the same as app.encryption_key}
+      VIAJUD_DB_DSN: postgres://${POSTGRES_USER:-libredesk}:${POSTGRES_PASSWORD:-libredesk}@db:5432/${POSTGRES_DB:-libredesk}
+      VIAJUD_DADOS: /dados
+    # Chromium needs more shared memory than Docker's default.
+    shm_size: "1gb"
+    # The petition being filed must reach an end before the browser closes.
+    stop_grace_period: 2m
+    networks:
+      - libredesk
+    depends_on:
+      - db
+      - app
+    volumes:
+      - viajud-data:/dados
 
   # PostgreSQL database
   db:
@@ -62,3 +100,4 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+  viajud-data:

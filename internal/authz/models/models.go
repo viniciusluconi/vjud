@@ -99,6 +99,12 @@ const (
 
 	// Activity log
 	PermActivityLogsManage = "activity_logs:manage"
+
+	// Viajud
+	PermViajudRead   = "viajud:read"
+	PermViajudWrite  = "viajud:write"
+	PermViajudFile   = "viajud:file"
+	PermViajudManage = "viajud:manage"
 )
 
 var validPermissions = map[string]struct{}{
@@ -151,6 +157,10 @@ var validPermissions = map[string]struct{}{
 	PermActivityLogsManage:              {},
 	PermWebhooksManage:                  {},
 	PermContextLinksManage:              {},
+	PermViajudRead:                      {},
+	PermViajudWrite:                     {},
+	PermViajudFile:                      {},
+	PermViajudManage:                    {},
 }
 
 // PermissionExists returns true if the permission exists else false

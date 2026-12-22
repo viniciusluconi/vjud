@@ -1,0 +1,5 @@
+dados/
+testes/
+**/__pycache__/
+*.md
+Dockerfile

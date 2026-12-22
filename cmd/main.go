@@ -33,6 +33,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/search"
 	"github.com/abhinavxd/libredesk/internal/sla"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
+	"github.com/abhinavxd/libredesk/internal/viajud"
 	"github.com/abhinavxd/libredesk/internal/view"
 	"github.com/redis/go-redis/v9"
 
@@ -140,6 +141,7 @@ type App struct {
 	report             *report.Manager
 	webhook            *webhook.Manager
 	contextLink        *contextlink.Manager
+	viajud             *viajud.Manager
 	rateLimit          *ratelimit.Limiter
 	clientIPHeader     string
 	redis              *redis.Client
@@ -326,6 +328,8 @@ func main() {
 	go pushNotification.Run(ctx)
 	go aiAgent.Run(ctx, cmp.Or(ko.Int("ai_agent.worker_count"), 10))
 	go ai.Run(ctx)
+	viajudManager := initViajud(db, ai, notifDispatcher, wsHub)
+	go viajudManager.Run(ctx)
 
 	var app = &App{
 		ctx:              ctx,
@@ -365,6 +369,7 @@ func main() {
 		importer:         initImporter(i18n),
 		webhook:          webhook,
 		contextLink:      initContextLink(db, i18n),
+		viajud:           viajudManager,
 		proactive:        initProactive(db, i18n),
 		rateLimit:        rateLimiter,
 		redis:            rdb,

@@ -49,6 +49,20 @@ func (m *Manager) ImportKnowledgeBaseFromURL(ctx context.Context, rawURL string)
 	return m.CreateKnowledgeBaseItem(title, content, aimodels.KnowledgeSourceURL, u.String(), true)
 }
 
+// FetchPage returns the readable text of a web page. Redirects may leave the host, so callers that
+// restrict hosts must check the page they ask for, and the text is never more than evidence.
+func (m *Manager) FetchPage(ctx context.Context, pageURL string) (string, error) {
+	body, contentType, err := m.fetchURL(ctx, pageURL)
+	if err != nil {
+		return "", err
+	}
+	if !isHTMLContentType(contentType) {
+		return "", fmt.Errorf("unsupported content type %q", contentType)
+	}
+	title, content := stringutil.ExtractReadableContent(body)
+	return strings.TrimSpace(title + "\n\n" + content), nil
+}
+
 func (m *Manager) fetchURL(ctx context.Context, pageURL string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, urlImportTimeout)
 	defer cancel()

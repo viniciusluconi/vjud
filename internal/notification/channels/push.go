@@ -24,11 +24,15 @@ func (p *push) Channel() models.NotificationChannel {
 
 func (p *push) Send(delivery Delivery) Result {
 	n := delivery.Notification
+	route, tag := n.URL, n.URL
+	if route == "" {
+		route, tag = pushRoute(n.Type, n.ConversationUUID, n.MessageUUID), n.ConversationUUID
+	}
 	sent := p.sender.Send(delivery.Recipient.UserID, models.PushPayload{
 		Title: n.Title,
 		Body:  n.Body.String,
-		Tag:   fmt.Sprintf("%s_%s", n.Type, n.ConversationUUID),
-		URL:   pushRoute(n.Type, n.ConversationUUID, n.MessageUUID),
+		Tag:   fmt.Sprintf("%s_%s", n.Type, tag),
+		URL:   route,
 	}, models.NotificationReference{Type: n.Type, ConversationID: n.ConversationID, MessageID: n.MessageID, NotificationID: delivery.NotificationID})
 	return Result{Sent: sent}
 }

@@ -34,6 +34,10 @@ const (
 // claudeCodeSlots caps concurrent CLI processes, each of which takes a few hundred MB.
 var claudeCodeSlots = make(chan struct{}, 2)
 
+// claudeCodeDocumentSlots is a separate pool for document runs, which take minutes and would
+// otherwise hold up the live chat's replies.
+var claudeCodeDocumentSlots = make(chan struct{}, 2)
+
 // ErrInvalidSetupToken is returned when the credential is not a `claude setup-token` token.
 var ErrInvalidSetupToken = errors.New("the Claude subscription connection needs a token from `claude setup-token` (it starts with " + claudeCodeTokenPrefix + ")")
 
@@ -52,6 +56,7 @@ type ClaudeCodeClient struct {
 	// bin and baseURL are replaced by tests.
 	bin     string
 	baseURL string
+	slots   chan struct{}
 }
 
 // NewClaudeCodeClient builds a CLI-backed Claude client; cfg.APIKey holds the setup token.
@@ -59,7 +64,7 @@ func NewClaudeCodeClient(cfg models.ProviderConfig, lo *logf.Logger, loc *time.L
 	if loc == nil {
 		loc = time.UTC
 	}
-	return &ClaudeCodeClient{cfg: cfg, lo: lo, loc: loc, bin: "claude"}
+	return &ClaudeCodeClient{cfg: cfg, lo: lo, loc: loc, bin: "claude", slots: claudeCodeSlots}
 }
 
 // SendPrompt sends one system + user prompt and returns the text reply.
@@ -123,8 +128,8 @@ func (c *ClaudeCodeClient) SendChatCompletion(ctx context.Context, payload model
 		defer cancel()
 	}
 	select {
-	case claudeCodeSlots <- struct{}{}:
-		defer func() { <-claudeCodeSlots }()
+	case c.slots <- struct{}{}:
+		defer func() { <-c.slots }()
 	case <-ctx.Done():
 		return empty, ctx.Err()
 	}

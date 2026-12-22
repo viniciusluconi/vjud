@@ -1,0 +1,326 @@
+[
+ {
+  "ato": {
+   "evento": "JUNTADA DE INTIMAÇÃO (10 dias úteis)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "juntada de intimação",
+  "chave": "bfb27aaa06cfedaa4f419f6bf5890489d01de74564353d41f86d3bad46a96e30"
+ },
+ {
+  "ato": {
+   "evento": "JUNTADA DE INTIMAÇÃO (10 dias úteis)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "juntada de intimação",
+  "chave": "f84206a0f82d2352c7033e56c8ffec675c10cb289bf270f8c70f4f7031447dbc"
+ },
+ {
+  "ato": {
+   "evento": "JUNTADA DE INTIMAÇÃO (10 dias úteis)",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "juntada de intimação",
+  "chave": "cb6ae60a731a2787ddf5db846a1e257bf5f4017231a4f99341441df1fc3e1add"
+ },
+ {
+  "ato": {
+   "evento": "JUNTADA DE INTIMAÇÃO (10 dias úteis)",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "juntada de intimação",
+  "chave": "e5d5e8d21892307c3837bd997a740d6a5a8d120f32977ad740c0894b17d6f962"
+ },
+ {
+  "ato": {
+   "evento": "Audiência de Conciliação CANCELADA Cancelada (8 de Abril de 2027)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "audiência de conciliação cancelada",
+  "chave": "e2ea9e9cc89a35e0e2fe54fd292dd37a98daa32bb2dd640911f9f183ce1cc2cf"
+ },
+ {
+  "ato": {
+   "evento": "Audiência de Conciliação CANCELADA Cancelada (8 de Abril de 2027)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "audiência de conciliação cancelada",
+  "chave": "ecd454502c3650936523b5a7d25d98b0c5218aa7d67cb032a0697a692e59765c"
+ },
+ {
+  "ato": {
+   "evento": "Audiência de Conciliação CANCELADA Cancelada (8 de Abril de 2027)",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "audiência de conciliação cancelada",
+  "chave": "187dcf301fc9e5e725ccdb79f53e53436102628cc7eaa0d1604424c94508f9dd"
+ },
+ {
+  "ato": {
+   "evento": "Audiência de Conciliação CANCELADA Cancelada (8 de Abril de 2027)",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "audiência de conciliação cancelada",
+  "chave": "33217430ec37bc787e5c4eec2a34e64d5e3e3b477dc23077f55cb54a56ca57f9"
+ },
+ {
+  "ato": {
+   "evento": "Expedição de alvará . Veiculado no DJEN em 17/12/2026.",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "expedição de alvará",
+  "chave": "e3f143e1524b7b98777766e5debe142ffdc1b6fab8bba89ee948210c63bc314e"
+ },
+ {
+  "ato": {
+   "evento": "Expedição de alvará . Veiculado no DJEN em 17/12/2026.",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "expedição de alvará",
+  "chave": "9921ac5b8b3d6949292ae9c01fc907502839687edcabf89e8ccc9ccfbf6e8e05"
+ },
+ {
+  "ato": {
+   "evento": "Expedição de alvará . Veiculado no DJEN em 17/12/2026.",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "expedição de alvará",
+  "chave": "0d2a80c80de27ce7b8bddd2817c05a539571949b8aceeb0ad0b5f6424eab2a2d"
+ },
+ {
+  "ato": {
+   "evento": "Expedição de alvará . Veiculado no DJEN em 17/12/2026.",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "expedição de alvará",
+  "chave": "421eb38e943b9c8f1e66e4594fb3c3c9144714922670e4524c93dd981bf06574"
+ },
+ {
+  "ato": {
+   "evento": "Decisão   interlocutória (15 dias) . Veiculado no DJEN em 1/2/2026",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "decisão interlocutória (15 dias)",
+  "chave": "aa6cda2a00b9a82f533256dc0d8ed182c266a7721f82d1d23cd065adf432bb69"
+ },
+ {
+  "ato": {
+   "evento": "Decisão   interlocutória (15 dias) . Veiculado no DJEN em 1/2/2026",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "decisão interlocutória (15 dias)",
+  "chave": "3ea4e2cb3f704d2dfd5418c83f70fca94c325de68b30c10c019f4a4aec1c7378"
+ },
+ {
+  "ato": {
+   "evento": "Decisão   interlocutória (15 dias) . Veiculado no DJEN em 1/2/2026",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "decisão interlocutória (15 dias)",
+  "chave": "bbf3de07afa13f7e99d8b2d39f1bd2f0d908391dd98a6702dd4f8db7b1bec91e"
+ },
+ {
+  "ato": {
+   "evento": "Decisão   interlocutória (15 dias) . Veiculado no DJEN em 1/2/2026",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "decisão interlocutória (15 dias)",
+  "chave": "027bc4ec79f2c94e081a3f2a69b45d62757bce335f1559fda92f2e62c588a627"
+ },
+ {
+  "ato": {
+   "evento": "Sentença (art. 487, I) - \"procedente\" <b>&amp;</b>",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "sentença (art. 487, i) - \"procedente\" <b>&amp;</b>",
+  "chave": "173bba2addcc8c24a7e095776a541c5c86ad8b938e4c75f5ed441a85b4762f3c"
+ },
+ {
+  "ato": {
+   "evento": "Sentença (art. 487, I) - \"procedente\" <b>&amp;</b>",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "sentença (art. 487, i) - \"procedente\" <b>&amp;</b>",
+  "chave": "6d3d1414ea3fd7062eff6300180c6a12356924e3e198b20ad7520c04ec23403f"
+ },
+ {
+  "ato": {
+   "evento": "Sentença (art. 487, I) - \"procedente\" <b>&amp;</b>",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "sentença (art. 487, i) - \"procedente\" <b>&amp;</b>",
+  "chave": "79f98b0240bed645511573f9f4f2ca70c648929f97d55860ad5331a7068158b2"
+ },
+ {
+  "ato": {
+   "evento": "Sentença (art. 487, I) - \"procedente\" <b>&amp;</b>",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "sentença (art. 487, i) - \"procedente\" <b>&amp;</b>",
+  "chave": "ab2f8f97a5f35ff7513d287e38d4733f5ac97ac6dfc07d8882332536425f8852"
+ },
+ {
+  "ato": {
+   "evento": "ﬁm de prazo nº 3 – ﬁnal",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "fim de prazo no 3 – final",
+  "chave": "fd8bff508e9a35c89bedb748d640c22bd9180a68461da5b3807d9347d21e5df6"
+ },
+ {
+  "ato": {
+   "evento": "ﬁm de prazo nº 3 – ﬁnal",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "fim de prazo no 3 – final",
+  "chave": "6d051f6c6311b95fd40970a24c877409099a56ff59715da5707710da692865a6"
+ },
+ {
+  "ato": {
+   "evento": "ﬁm de prazo nº 3 – ﬁnal",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "fim de prazo no 3 – final",
+  "chave": "4dbdda8e27e93d3e89ce46b40cc4dbabf6f8c6ea31886ac04d1a7f412ce10ec1"
+ },
+ {
+  "ato": {
+   "evento": "ﬁm de prazo nº 3 – ﬁnal",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "fim de prazo no 3 – final",
+  "chave": "2877a8e1a2b6252f834900204c426eb2837192d3565edffd029ec07d22f2646f"
+ },
+ {
+  "ato": {
+   "evento": "",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "",
+  "chave": "5edc01aa8156b022bd246721e42a654d562e543cccc6dffbec2b655fc8b615f5"
+ },
+ {
+  "ato": {
+   "evento": "",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "",
+  "chave": "ba089183fcd4683920f8b4921222cc48a10e8b65806f9b32e0269ebc25c52c18"
+ },
+ {
+  "ato": {
+   "evento": "",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "",
+  "chave": "cd20b7412d6ac67d65a897756b4241daceff8ec6e9406c2668df08c2c4ae9d8f"
+ },
+ {
+  "ato": {
+   "evento": "",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "",
+  "chave": "39623ca591e0c65aedf53f332da7505aec1330ee8d66b88be88fcd96b3d6ca57"
+ },
+ {
+  "ato": {
+   "evento": "Despacho (12/03/2026)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "despacho",
+  "chave": "e55e40c1e2f3ef56db59d2e94ec0d4d2eec181c635804f8eae14864623a07ab5"
+ },
+ {
+  "ato": {
+   "evento": "Despacho (12/03/2026)",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "despacho",
+  "chave": "e1d531187c4bd1e2f1c66a1e54c188b42fe8ae83466cde7e57465c2fab5d2c7e"
+ },
+ {
+  "ato": {
+   "evento": "Despacho (12/03/2026)",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "despacho",
+  "chave": "06572aa950111ac36b0ebf059f97aa75ec013c1090766ca56ebc036ba8423a10"
+ },
+ {
+  "ato": {
+   "evento": "Despacho (12/03/2026)",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "despacho",
+  "chave": "175fc7f3fb8f486446ce0c3d5182e37795a7ae30effd560ffe16283ab9732f43"
+ },
+ {
+  "ato": {
+   "evento": "Ação: straße ÀÉÎÕÜ ç",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "ação: strasse àéîõü ç",
+  "chave": "a108dd5146d617a4e2482fc489c2874f5d9ccb521652040267b518cc2854c3d6"
+ },
+ {
+  "ato": {
+   "evento": "Ação: straße ÀÉÎÕÜ ç",
+   "data_envio": "03/11/2026 14:22",
+   "parte_juizo": null
+  },
+  "rubrica": "ação: strasse àéîõü ç",
+  "chave": "34c2dd6d37c7ddba825a4d87bb6419f88d3859d88ee5ab3ead069c03dbf3bcdb"
+ },
+ {
+  "ato": {
+   "evento": "Ação: straße ÀÉÎÕÜ ç",
+   "data_envio": "",
+   "parte_juizo": "José da Silva & Cia."
+  },
+  "rubrica": "ação: strasse àéîõü ç",
+  "chave": "bff5a820744851af9ddea93b94620ce8c30315751101405bcecae1c8448264b9"
+ },
+ {
+  "ato": {
+   "evento": "Ação: straße ÀÉÎÕÜ ç",
+   "data_envio": "",
+   "parte_juizo": null
+  },
+  "rubrica": "ação: strasse àéîõü ç",
+  "chave": "7dcb5bc39bd7135a1a60caf2c6ef57610e9d2d380a8f59dbbe65ce4d56a676af"
+ }
+]
