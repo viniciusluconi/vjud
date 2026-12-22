@@ -206,6 +206,15 @@ const permissions = ref([
       { name: perms.CONTACT_NOTES_WRITE, label: t('admin.role.contactNotes.write') },
       { name: perms.CONTACT_NOTES_DELETE, label: t('admin.role.contactNotes.delete') }
     ]
+  },
+  {
+    name: t('viajud.title'),
+    permissions: [
+      { name: perms.VIAJUD_READ, label: t('admin.role.viajud.read') },
+      { name: perms.VIAJUD_WRITE, label: t('admin.role.viajud.write') },
+      { name: perms.VIAJUD_FILE, label: t('admin.role.viajud.file') },
+      { name: perms.VIAJUD_MANAGE, label: t('admin.role.viajud.manage') }
+    ]
   }
 ])
 

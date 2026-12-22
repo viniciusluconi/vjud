@@ -47,6 +47,7 @@ import {
 } from '@shared-ui/components/ui/alert-dialog'
 import MobileDrawerNav from './MobileDrawerNav.vue'
 import MobileDrawerFooter from './MobileDrawerFooter.vue'
+import ViajudSidebar from './ViajudSidebar.vue'
 import SidebarCountBadge from './SidebarCountBadge.vue'
 import { filterNavItems } from '@main/utils/nav-permissions'
 import { permissions } from '@main/constants/permissions'
@@ -193,6 +194,9 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
         <MobileDrawerFooter />
       </Sidebar>
     </template>
+
+    <!-- Viajud sidebar -->
+    <ViajudSidebar v-if="isActiveParent('/viajud') && userStore.can('viajud:read')" />
 
     <!-- Reports sidebar -->
     <template

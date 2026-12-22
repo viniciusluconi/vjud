@@ -206,7 +206,15 @@ func handleViajudState(r *fastglue.Request) error {
 	systems, up := app.viajud.Systems(r.RequestCtx)
 	out := make([]map[string]any, len(systems))
 	for i, s := range systems {
-		out[i] = map[string]any{"id": s.ID, "nome": s.Name, "tribunal": s.Court, "software": s.Software, "configurado": s.Configured, "grupo": s.Group, "segundo_grau": s.SecondLevel}
+		// The court already tells the systems apart, except in TJPR, which has both.
+		short, level := "eproc", 1
+		if s.Software == "projudi" {
+			short = "Projudi"
+		}
+		if s.SecondLevel {
+			level = 2
+		}
+		out[i] = map[string]any{"id": s.ID, "nome": s.Name, "curto": short, "tribunal": s.Court, "software": s.Software, "configurado": s.Configured, "grupo": s.Group, "grau": level}
 	}
 	return r.SendEnvelope(map[string]any{"robo": up, "sistemas": out})
 }

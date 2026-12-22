@@ -58,7 +58,7 @@ Viajud (nomes em português); instantes em ISO 8601.
 
 | Método e caminho | Permissão | Corpo → resposta |
 |---|---|---|
-| GET `/estado` | read | → `{robo, sistemas:[{id, nome, curto, tribunal, software, configurado}], permissoes:[]}` |
+| GET `/estado` | read | → `{robo, sistemas:[{id, nome, curto, tribunal, software, configurado, grupo, grau}]}` |
 | GET `/inicio` | read | → resumo da tela Início |
 | GET `/fila?sistema=` | read | → `{itens, listas}` |
 | POST `/listas/atualizar` | write | `{sistemas:[id]}` ou `{todas:true}` → `{iniciados, situacao}` |

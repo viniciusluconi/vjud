@@ -7,6 +7,41 @@ export const reportsNavItems = [
   }
 ]
 
+export const viajudNavItems = [
+  {
+    titleKey: 'viajud.nav.home',
+    href: '/viajud/inicio',
+    permission: 'viajud:read',
+    icon: 'home'
+  },
+  {
+    // One entry for each court with an access; the sidebar lists them.
+    titleKey: 'viajud.nav.notices',
+    href: '/viajud/intimacoes',
+    permission: 'viajud:read',
+    icon: 'mail',
+    courts: true
+  },
+  {
+    titleKey: 'viajud.nav.cases',
+    href: '/viajud/processos',
+    permission: 'viajud:read',
+    icon: 'folder_open'
+  },
+  {
+    titleKey: 'viajud.nav.calculation',
+    href: '/viajud/calculo',
+    permission: 'viajud:read',
+    icon: 'calculate'
+  },
+  {
+    titleKey: 'viajud.nav.rules',
+    href: '/viajud/aprendizado',
+    permission: 'viajud:read',
+    icon: 'school'
+  }
+]
+
 export const adminNavItems = [
   {
     titleKey: 'globals.terms.workspace',
@@ -232,6 +267,35 @@ export const adminNavItems = [
         createRouteName: 'new-sso',
         permission: 'oidc:manage',
         icon: 'key'
+      }
+    ]
+  },
+  {
+    titleKey: 'viajud.title',
+    children: [
+      {
+        titleKey: 'viajud.admin.courts',
+        href: '/admin/viajud/tribunais',
+        permission: 'viajud:manage',
+        icon: 'account_balance'
+      },
+      {
+        titleKey: 'viajud.admin.certificate',
+        href: '/admin/viajud/certificado',
+        permission: 'viajud:manage',
+        icon: 'workspace_premium'
+      },
+      {
+        titleKey: 'viajud.admin.options',
+        href: '/admin/viajud/opcoes',
+        permission: 'viajud:manage',
+        icon: 'tune'
+      },
+      {
+        titleKey: 'viajud.admin.aiUsage',
+        href: '/admin/viajud/uso-ia',
+        permission: 'viajud:manage',
+        icon: 'bar_chart'
       }
     ]
   },

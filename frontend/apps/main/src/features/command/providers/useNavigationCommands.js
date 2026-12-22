@@ -11,7 +11,7 @@ import IconPersonRemove from '~icons/material-symbols/person-remove-outline-roun
 import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
 import { navIconMap } from '@main/constants/navIcons'
-import { adminNavItems, reportsNavItems } from '@main/constants/navigation'
+import { adminNavItems, reportsNavItems, viajudNavItems } from '@main/constants/navigation'
 import { permissions } from '@main/constants/permissions'
 import { useUserStore } from '@main/stores/user'
 import { useViewStore } from '@main/stores/view'
@@ -58,6 +58,18 @@ export function useNavigationCommands() {
       label: navItemLabel(item),
       hint: t('globals.terms.report', 2),
       keywords: [t('globals.terms.report', 2)],
+      section: SECTIONS.GOTO,
+      icon: navIconMap[item.icon],
+      permission: item.permission,
+      run: goTo(item.href)
+    }))
+
+  const viajudCommands = () =>
+    viajudNavItems.map((item) => ({
+      id: `goto.viajud.${item.href}`,
+      label: navItemLabel(item),
+      hint: t('viajud.title'),
+      keywords: [t('viajud.title')],
       section: SECTIONS.GOTO,
       icon: navIconMap[item.icon],
       permission: item.permission,
@@ -118,6 +130,7 @@ export function useNavigationCommands() {
       permission: permissions.CONTACTS_READ_ALL,
       run: goTo({ name: 'contacts' })
     },
+    ...viajudCommands(),
     ...reportCommands(),
     ...adminCommands(),
     {

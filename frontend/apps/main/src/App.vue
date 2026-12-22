@@ -92,6 +92,7 @@ import NavRail from '@main/components/sidebar/NavRail.vue'
 import { useIsMobile } from '@shared-ui/composables'
 import api from '@main/api'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { useNewNoticesToast } from '@/features/viajud/composables/useNewNoticesToast'
 
 const route = useRoute()
 const emitter = useEmitter()
@@ -150,6 +151,7 @@ watch([() => notificationStore.unreadCount, () => route.fullPath], ([count]) => 
 
 initWS()
 useIdleDetection()
+useNewNoticesToast()
 
 // Unlock audio on first user interaction (browser autoplay policy)
 const unlockAudio = () => {

@@ -58,6 +58,53 @@ const routes = [
         ]
       },
       {
+        path: '/viajud',
+        name: 'viajud',
+        redirect: '/viajud/inicio',
+        component: () => import('@main/views/viajud/ViajudLayout.vue'),
+        meta: { titleKey: 'viajud.title', hidePageHeader: true },
+        children: [
+          {
+            path: 'inicio',
+            name: 'viajud-home',
+            component: () => import('@main/views/viajud/HomeView.vue'),
+            meta: { titleKey: 'viajud.nav.home', hidePageHeader: true }
+          },
+          {
+            path: 'intimacoes/:system?',
+            name: 'viajud-notices',
+            component: () => import('@main/views/viajud/NoticesView.vue'),
+            props: true,
+            meta: { titleKey: 'viajud.nav.notices', hidePageHeader: true }
+          },
+          {
+            path: 'processos',
+            name: 'viajud-cases',
+            component: () => import('@main/views/viajud/CasesView.vue'),
+            meta: { titleKey: 'viajud.nav.cases', hidePageHeader: true }
+          },
+          {
+            path: 'processos/:id(\\d+)/:tab(analise|peca|peticoes|intimacoes|autos)?',
+            name: 'viajud-case',
+            component: () => import('@main/views/viajud/CaseView.vue'),
+            props: true,
+            meta: { titleKey: 'viajud.case.title', hidePageHeader: true }
+          },
+          {
+            path: 'calculo',
+            name: 'viajud-calculation',
+            component: () => import('@main/views/viajud/CalculationView.vue'),
+            meta: { titleKey: 'viajud.nav.calculation', hidePageHeader: true }
+          },
+          {
+            path: 'aprendizado',
+            name: 'viajud-rules',
+            component: () => import('@main/views/viajud/RulesView.vue'),
+            meta: { titleKey: 'viajud.nav.rules', hidePageHeader: true }
+          }
+        ]
+      },
+      {
         path: '/inboxes/teams/:teamID',
         name: 'teams',
         props: true,
@@ -620,6 +667,41 @@ const routes = [
                 meta: { titleKey: 'contextLink.new' }
               }
             ]
+          },
+          {
+            path: 'viajud',
+            redirect: '/admin/viajud/tribunais'
+          },
+          {
+            path: 'viajud/tribunais',
+            name: 'viajud-courts',
+            component: () => import('@main/views/admin/viajud/CourtsView.vue'),
+            meta: { titleKey: 'viajud.admin.courts' }
+          },
+          {
+            path: 'viajud/tribunais/:system',
+            name: 'viajud-court',
+            props: true,
+            component: () => import('@main/views/admin/viajud/CourtView.vue'),
+            meta: { titleKey: 'viajud.admin.courts' }
+          },
+          {
+            path: 'viajud/certificado',
+            name: 'viajud-certificate',
+            component: () => import('@main/views/admin/viajud/CertificateView.vue'),
+            meta: { titleKey: 'viajud.admin.certificate' }
+          },
+          {
+            path: 'viajud/opcoes',
+            name: 'viajud-options',
+            component: () => import('@main/views/admin/viajud/OptionsView.vue'),
+            meta: { titleKey: 'viajud.admin.options' }
+          },
+          {
+            path: 'viajud/uso-ia',
+            name: 'viajud-ai-usage',
+            component: () => import('@main/views/admin/viajud/AIUsageView.vue'),
+            meta: { titleKey: 'viajud.admin.aiUsage' }
           },
           {
             path: 'conversations',

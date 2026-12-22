@@ -34,7 +34,7 @@ import NotificationBell from './NotificationBell.vue'
 import SidebarNavUser from './SidebarNavUser.vue'
 
 // Admin sits at the bottom, where WhatsApp keeps its settings.
-const TOP_ITEMS = ['inboxes', 'contacts', 'reports']
+const TOP_ITEMS = ['inboxes', 'contacts', 'viajud', 'reports']
 const BOTTOM_ITEMS = ['admin']
 
 const { t } = useI18n()

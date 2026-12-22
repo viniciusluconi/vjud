@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocketClient } from './websocket'
 import { WS_EVENT } from '@main/constants/websocket'
+import { viajudEvents } from '@main/features/viajud/lib/events'
 
 const { conversationStore, connectionStore, aiThreadStore } = vi.hoisted(() => ({
   conversationStore: {
@@ -130,5 +131,26 @@ describe('websocket reconnect timers', () => {
     expect(conversationStore.refreshMessagesAfterReconnect).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1000)
     expect(sockets).toHaveLength(3)
+  })
+})
+
+describe('Viajud events', () => {
+  it('passes what changed on to the open screen', () => {
+    const client = new WebSocketClient()
+    client.connect()
+    const seen = []
+    const listen = (type, value) => seen.push([type, value])
+    viajudEvents.on('*', listen)
+    const receive = (type, data) =>
+      client.handleMessage({ target: sockets[0], data: JSON.stringify({ type, data }) })
+    receive('viajud_processos', { ids: [3, 4] })
+    receive('viajud_listas', { sistemas: ['projudi'] })
+    receive('viajud_novas', { sistema: 'eproc', nome: 'eproc (TJPR)', quantidade: 2 })
+    viajudEvents.off('*', listen)
+    expect(seen).toEqual([
+      ['processos', [3, 4]],
+      ['listas', ['projudi']],
+      ['novas', { sistema: 'eproc', nome: 'eproc (TJPR)', quantidade: 2 }]
+    ])
   })
 })
