@@ -1,6 +1,7 @@
 package proactive
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -152,6 +153,44 @@ func TestMatchesURLHostOnlyPattern(t *testing.T) {
 	for _, tt := range tests {
 		if got := matchesURL([]string{tt.pattern}, tt.url); got != tt.want {
 			t.Errorf("pattern %q against %q: got %v, want %v", tt.pattern, tt.url, got, tt.want)
+		}
+	}
+}
+
+func TestCampaignValidateImageAndQuickReplies(t *testing.T) {
+	base := Campaign{
+		ID:            "8a3660e6-e29b-461c-924f-314c7576f75a",
+		Name:          "Banner",
+		Message:       "Conheça o recurso novo",
+		Audience:      "all",
+		BusinessHours: "any",
+		Repeat:        "once",
+		RepeatHours:   24,
+		Desktop:       true,
+	}
+	for _, image := range []string{"", "https://cdn.example.com/banner.png", "/uploads/banner.png"} {
+		c := base
+		c.ImageURL = image
+		if err := c.Validate(); err != nil {
+			t.Fatalf("image %q: %v", image, err)
+		}
+	}
+	for _, image := range []string{"javascript:alert(1)", "//evil.example/x.png", "banner.png", "data:image/png;base64,AAAA", " https://x.example/a.png"} {
+		c := base
+		c.ImageURL = image
+		if err := c.Validate(); err == nil || err.Error() != "image" {
+			t.Fatalf("image %q: got %v, want image error", image, err)
+		}
+	}
+	c := base
+	c.QuickReplies = []string{"Saber mais", "Falar com o time"}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("valid replies: %v", err)
+	}
+	for _, replies := range [][]string{{" "}, {"1", "2", "3", "4", "5", "6", "7"}, {strings.Repeat("a", 81)}} {
+		c.QuickReplies = replies
+		if err := c.Validate(); err == nil || err.Error() != "quick_replies" {
+			t.Fatalf("replies %q: got %v, want quick_replies error", replies, err)
 		}
 	}
 }

@@ -81,7 +81,7 @@ func handleWidgetCampaign(r *fastglue.Request) error {
 		if err != nil {
 			continue
 		}
-		snapshot := proactive.Snapshot{Message: campaign.Message, Sender: strings.TrimSpace(sender.FullName()), Avatar: sender.AvatarURL.String, SenderID: sender.ID, TeamID: campaign.TeamID}
+		snapshot := proactive.Snapshot{Message: campaign.Message, Image: campaign.ImageURL, QuickReplies: campaign.QuickReplies, Sender: strings.TrimSpace(sender.FullName()), Avatar: sender.AvatarURL.String, SenderID: sender.ID, TeamID: campaign.TeamID}
 		if campaign.SenderID == 0 {
 			snapshot.Sender = config.BrandName
 		}

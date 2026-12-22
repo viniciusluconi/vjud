@@ -12,12 +12,13 @@
       <h4 class="text-sm text-muted-foreground mb-2">{{ $t('globals.messages.noMessagesYet') }}</h4>
     </div>
 
+    <!-- The hovered row hides its own divider and the one of the row above it. -->
     <div v-else class="px-2.5">
       <button
         v-for="conversation in chatStore.getConversations"
         :key="conversation.uuid"
         type="button"
-        class="group flex w-full items-center gap-3 rounded-lg px-3 text-left transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="group flex w-full items-center gap-3 rounded-lg px-3 text-left transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring can-hover:[&:has(+button:hover)>div]:border-transparent"
         @click="openConversation(conversation.uuid)"
       >
         <Avatar class="size-10 flex-shrink-0">
@@ -25,7 +26,7 @@
           <AvatarFallback>{{ avatarFallback(conversation) }}</AvatarFallback>
         </Avatar>
         <div
-          class="flex min-w-0 flex-1 flex-col border-b border-border py-4 group-last:border-b-0"
+          class="flex min-w-0 flex-1 flex-col border-b border-border py-4 group-last:border-b-0 can-hover:group-hover:border-transparent"
         >
           <div class="flex items-center justify-between gap-2">
             <span

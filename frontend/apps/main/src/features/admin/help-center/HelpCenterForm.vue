@@ -196,11 +196,7 @@
               <FormItem>
                 <FormLabel>{{ t('admin.general.faviconURL') }}</FormLabel>
                 <FormControl>
-                  <Input
-                    type="text"
-                    :placeholder="t('helpCenter.faviconHint')"
-                    v-bind="componentField"
-                  />
+                  <ImageUrlInput :placeholder="t('helpCenter.faviconHint')" v-bind="componentField" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -255,7 +251,7 @@
               <FormItem>
                 <FormLabel>{{ t('globals.terms.logoUrl') }}</FormLabel>
                 <FormControl>
-                  <Input type="text" v-bind="componentField" />
+                  <ImageUrlInput v-bind="componentField" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -766,6 +762,7 @@
 </template>
 
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed, ref, inject, onMounted, nextTick } from 'vue'

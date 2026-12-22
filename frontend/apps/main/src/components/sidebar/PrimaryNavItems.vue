@@ -22,7 +22,8 @@
     <SidebarMenuItem v-for="item in shownItems" :key="item.key">
       <SidebarMenuButton asChild :isActive="item.isActive">
         <router-link :to="item.to" :aria-current="item.isActive ? 'page' : undefined">
-          <component :is="item.icon" aria-hidden="true" />
+          <!-- Filled, like the rail and the other side menus. -->
+          <component :is="item.activeIcon || item.icon" aria-hidden="true" />
           <span>{{ item.label }}</span>
         </router-link>
       </SidebarMenuButton>

@@ -17,7 +17,7 @@
     >
       <button
         type="button"
-        class="flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
+        class="flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
         @click="goBack"
       >
         <IconChevronLeft class="h-3.5 w-3.5" />

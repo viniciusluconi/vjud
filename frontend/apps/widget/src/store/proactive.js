@@ -12,6 +12,8 @@ const postToParent = message => {
 export const useProactiveStore = defineStore('proactive', () => {
   const invitation = ref(null)
   const pending = ref(null)
+  // The reply chip the visitor clicked on the invitation, sent as their first message once the chat opens.
+  const queuedReply = ref('')
   const widget = useWidgetStore()
   const chat = useChatStore()
   let browserKey = ''
@@ -24,12 +26,14 @@ export const useProactiveStore = defineStore('proactive', () => {
     generation++
     invitation.value = null
     pending.value = null
+    queuedReply.value = ''
     busy = false
     postToParent({ type: 'CLEAR_CAMPAIGN' })
   }
   // The user opened the invitation and then left the chat view without answering it.
   const abandon = () => {
     pending.value = null
+    queuedReply.value = ''
   }
   const next = async (context, pageGeneration) => {
     if (!browserKey || busy || invitation.value || pending.value || !widget.config.has_campaigns || widget.isOpen || chat.getConversations.some(item => item.unread_message_count > 0)) return
@@ -44,10 +48,12 @@ export const useProactiveStore = defineStore('proactive', () => {
     } catch { return false }
     finally { if (request === generation) busy = false }
   }
-  const event = async (name, id) => {
+  const event = async (name, id, reply = '') => {
     if (!invitation.value || invitation.value.id !== id) return
     const delivery = invitation.value
     if (name === 'opened') {
+      const replies = delivery.snapshot?.quick_replies || []
+      queuedReply.value = typeof reply === 'string' && replies.includes(reply) ? reply : ''
       pending.value = delivery
       invitation.value = null
       chat.setCurrentConversation(null)
@@ -61,6 +67,11 @@ export const useProactiveStore = defineStore('proactive', () => {
   }
   watch(() => widget.isOpen, open => { if (!open) abandon() })
   const replyPayload = () => pending.value ? { delivery_id: pending.value.id, browser_key: browserKey } : {}
-  const replied = () => { pending.value = null; invitation.value = null; postToParent({ type: 'CLEAR_CAMPAIGN' }) }
-  return { setSessionKey, setBrowserKey, invitation, pending, next, event, reset, abandon, replyPayload, replied }
+  const replied = () => { pending.value = null; invitation.value = null; queuedReply.value = ''; postToParent({ type: 'CLEAR_CAMPAIGN' }) }
+  const takeQueuedReply = () => {
+    const reply = queuedReply.value
+    queuedReply.value = ''
+    return reply
+  }
+  return { setSessionKey, setBrowserKey, invitation, pending, queuedReply, takeQueuedReply, next, event, reset, abandon, replyPayload, replied }
 })

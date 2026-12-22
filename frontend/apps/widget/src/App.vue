@@ -230,7 +230,7 @@ const setupParentMessageListeners = () => {
     } else if (event.data.type === 'CAMPAIGN_CONTEXT') {
       await proactive.next(event.data.context, event.data.pageGeneration)
     } else if (event.data.type === 'CAMPAIGN_EVENT') {
-      await proactive.event(event.data.event, event.data.id)
+      await proactive.event(event.data.event, event.data.id, event.data.reply)
     } else if (event.data.type === 'PAGE_VISIT') {
       sendPageVisit(event.data.url, event.data.title)
     } else if (event.data.type === 'OPEN_CONVERSATION') {

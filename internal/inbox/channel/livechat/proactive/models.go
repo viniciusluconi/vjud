@@ -12,6 +12,8 @@ type Campaign struct {
 	Name            string            `json:"name"`
 	Enabled         bool              `json:"enabled"`
 	Message         string            `json:"message"`
+	ImageURL        string            `json:"image_url"`
+	QuickReplies    []string          `json:"quick_replies"`
 	SenderID        int               `json:"sender_id"`
 	TeamID          int               `json:"team_id"`
 	Audience        string            `json:"audience"`
@@ -57,11 +59,13 @@ type Delivery struct {
 }
 
 type Snapshot struct {
-	Message  string `json:"message"`
-	Sender   string `json:"sender"`
-	Avatar   string `json:"avatar"`
-	SenderID int    `json:"sender_id"`
-	TeamID   int    `json:"team_id"`
+	Message      string   `json:"message"`
+	Image        string   `json:"image,omitempty"`
+	QuickReplies []string `json:"quick_replies,omitempty"`
+	Sender       string   `json:"sender"`
+	Avatar       string   `json:"avatar"`
+	SenderID     int      `json:"sender_id"`
+	TeamID       int      `json:"team_id"`
 }
 
 type Stats struct {

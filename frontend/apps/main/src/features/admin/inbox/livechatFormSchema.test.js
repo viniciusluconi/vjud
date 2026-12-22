@@ -202,6 +202,14 @@ describe('Livechat Inbox Form Schema', () => {
     expect(parsed.config.campaigns[0].include_urls).toEqual(['/pricing'])
   })
 
+  test('campaigns saved before banners accept null image and quick replies', () => {
+    const parsed = schema.parse(
+      withConfig({ campaigns: [{ ...validCampaign, image_url: null, quick_replies: null }] })
+    )
+    expect(parsed.config.campaigns[0].image_url).toBe('')
+    expect(parsed.config.campaigns[0].quick_replies).toEqual([])
+  })
+
   test('campaigns require a name and message', () => {
     const result = schema.safeParse(
       withConfig({ campaigns: [{ ...validCampaign, name: ' ', message: '' }] })

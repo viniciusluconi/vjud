@@ -237,9 +237,12 @@
     // The conversation in WhatsApp's roles (wallpaper, received and sent bubbles), mixed from the palette.
     --chat-wallpaper: color-mix(in srgb, hsl(var(--canvas)) 40%, hsl(var(--card)));
     --chat-bubble-in: hsl(var(--card));
-    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
+    // Sent bubbles: a warm light grey (#eff0eb), chosen for the light theme.
+    --chat-bubble-out: #eff0eb;
     // WhatsApp Web's roles in the app's palette: a row under the pointer, the open conversation, scrollbars.
     --chat-hover: hsl(var(--muted));
+    // Search fields: this fill, a little stronger under the pointer and while typing.
+    --chat-hover-strong: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--muted)));
     --chat-selected: hsl(var(--accent));
     // A quoted message inside a bubble or above the composer: the surface a shade darker.
     --chat-quote: hsl(var(--foreground) / 0.05);
@@ -315,6 +318,8 @@
     --chat-bubble-in: hsl(var(--accent));
     --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
     --chat-hover: hsl(var(--muted));
+    // Search fields: this fill, a little stronger under the pointer and while typing.
+    --chat-hover-strong: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--muted)));
     --chat-selected: hsl(var(--accent));
     --chat-quote: rgb(0 0 0 / 0.18);
     --scrollbar-thumb: hsl(var(--foreground) / 0.22);

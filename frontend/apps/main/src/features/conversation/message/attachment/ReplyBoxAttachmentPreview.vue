@@ -31,7 +31,7 @@
           v-if="!attachment.loading"
           type="button"
           @click.prevent="onDelete(attachment.uuid)"
-          class="text-muted-foreground hover:text-destructive focus:outline-none rounded-md transition-colors duration-150"
+          class="text-muted-foreground hover:text-destructive focus:outline-none rounded-full transition-colors duration-150"
           :title="$t('globals.messages.removeAttachment')"
         >
           <IconClose class="size-3.5" />

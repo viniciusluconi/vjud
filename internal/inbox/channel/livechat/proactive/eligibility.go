@@ -13,6 +13,27 @@ import (
 
 var campaignOperators = []string{amodels.RuleOperatorContains, amodels.RuleOperatorNotContains, amodels.RuleOperatorEquals, amodels.RuleOperatorNotEqual, amodels.RuleOperatorSet, amodels.RuleOperatorNotSet, amodels.RuleOperatorGreaterThan, amodels.RuleOperatorLessThan, amodels.RuleOperatorStartsWith}
 
+// A campaign offers at most this many reply buttons, each at most this many characters long.
+const (
+	MaxQuickReplies     = 6
+	MaxQuickReplyLength = 80
+)
+
+// validImageURL accepts an absolute http(s) link, or a path on this server such as /uploads/banner.png.
+func validImageURL(raw string) bool {
+	if len(raw) > 2048 || strings.TrimSpace(raw) != raw {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "" && u.Host == "" {
+		return strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(raw, "//")
+	}
+	return (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
 func (c Campaign) Validate() error {
 	if _, err := uuid.Parse(c.ID); err != nil {
 		return fmt.Errorf("id")
@@ -22,6 +43,17 @@ func (c Campaign) Validate() error {
 	}
 	if strings.TrimSpace(c.Message) == "" || len(c.Message) > 10000 {
 		return fmt.Errorf("message")
+	}
+	if c.ImageURL != "" && !validImageURL(c.ImageURL) {
+		return fmt.Errorf("image")
+	}
+	if len(c.QuickReplies) > MaxQuickReplies {
+		return fmt.Errorf("quick_replies")
+	}
+	for _, reply := range c.QuickReplies {
+		if strings.TrimSpace(reply) == "" || len([]rune(reply)) > MaxQuickReplyLength {
+			return fmt.Errorf("quick_replies")
+		}
 	}
 	if !slices.Contains([]string{"all", "visitors", "users"}, c.Audience) {
 		return fmt.Errorf("audience")

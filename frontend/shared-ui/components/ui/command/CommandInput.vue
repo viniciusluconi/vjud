@@ -37,7 +37,7 @@ const forwardedProps = useForwardProps(delegatedProps)
       :absolute="false"
       class="mr-2 h-4 w-4 shrink-0"
     />
-    <IconSearch v-else class="mr-2 h-4 w-4 shrink-0 opacity-50" />
+    <IconSearch v-else class="mr-2 size-5 shrink-0 text-muted-foreground" />
     <ComboboxInput
       v-bind="{ ...forwardedProps, ...$attrs }"
       auto-focus

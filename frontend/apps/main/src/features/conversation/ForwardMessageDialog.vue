@@ -21,7 +21,7 @@
 
       <div class="px-4 pb-2">
         <label
-          class="flex h-10 items-center gap-3 rounded-full border-2 border-transparent bg-[var(--chat-hover)] px-3.5 transition-colors focus-within:border-primary focus-within:bg-card"
+          class="flex h-10 items-center gap-3 rounded-full bg-[var(--chat-hover)] px-3.5 transition-colors hover:bg-[var(--chat-hover-strong)] focus-within:bg-[var(--chat-hover-strong)]"
         >
           <IconSearch class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input

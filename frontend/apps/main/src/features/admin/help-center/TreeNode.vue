@@ -18,7 +18,7 @@
         <CollapsibleTrigger as-child @click.stop>
           <button
             type="button"
-            class="-m-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            class="-m-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             :aria-label="isOpen ? t('globals.terms.collapse') : t('globals.terms.expand')"
           >
             <IconChevronRight class="h-4 w-4 transition-transform" :class="{ 'rotate-90': isOpen }" />

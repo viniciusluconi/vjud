@@ -1,4 +1,5 @@
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 const HINT_CLASS = 'text-xs text-muted-foreground'
 
@@ -152,7 +153,9 @@ watch(
       id: campaign.value.id,
       sender: senderName(campaign.value.sender_id),
       avatar: agent?.avatar_url || '',
-      message: campaign.value.message
+      message: campaign.value.message,
+      image: (campaign.value.image_url || '').trim(),
+      quick_replies: (campaign.value.quick_replies || []).map((item) => item.trim()).filter(Boolean)
     })
   },
   { deep: true, immediate: true }
@@ -237,6 +240,8 @@ const showInvalidField = async (field) => {
   const targetID = [
     'name',
     'message',
+    'image_url',
+    'quick_replies',
     'include_urls',
     'exclude_urls',
     'delay_seconds',
@@ -522,6 +527,38 @@ onMounted(async () => {
           />
           <p v-if="campaignFieldError('message')" role="alert" class="text-sm text-destructive">
             {{ campaignFieldError('message') }}
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <Label for="campaign-image_url">{{ t('globals.terms.image', 1) }}</Label>
+          <ImageUrlInput
+            id="campaign-image_url"
+            :model-value="campaign.image_url || ''"
+            maxlength="2048"
+            placeholder="https://example.com/banner.png"
+            @update:model-value="update('image_url', $event)"
+            :aria-invalid="!!campaignFieldError('image_url')"
+          />
+          <p :class="HINT_CLASS">{{ t('admin.inbox.livechat.campaignImage.description') }}</p>
+          <p v-if="campaignFieldError('image_url')" role="alert" class="text-sm text-destructive">
+            {{ campaignFieldError('image_url') }}
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <Label for="campaign-quick_replies">{{ t('globals.terms.quickReply', 2) }}</Label>
+          <Textarea
+            id="campaign-quick_replies"
+            :model-value="(campaign.quick_replies || []).join('\n')"
+            :placeholder="t('admin.inbox.livechat.quickReplies.placeholder')"
+            rows="4"
+            @update:model-value="update('quick_replies', $event.split('\n'))"
+            :aria-invalid="!!campaignFieldError('quick_replies')"
+          />
+          <p :class="HINT_CLASS">{{ t('admin.inbox.livechat.campaignReplies.description') }}</p>
+          <p v-if="campaignFieldError('quick_replies')" role="alert" class="text-sm text-destructive">
+            {{ campaignFieldError('quick_replies') }}
           </p>
         </div>
 

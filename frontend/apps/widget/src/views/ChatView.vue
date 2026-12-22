@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useWidgetStore } from '@widget/store/widget.js'
 import { useUserStore } from '@widget/store/user.js'
 import { useChatStore } from '@widget/store/chat.js'
@@ -110,6 +110,15 @@ const isConversationClosed = computed(() => {
 const hasPendingHandoffForm = computed(() => {
   return !!chatStore.getCurrentConversationLastMessage?.meta?.handoff_form_pending
 })
+
+// With the pre-chat form up, a reply chip clicked on the campaign card fills its message field.
+watch(
+  () => showPreChatForm.value && proactive.queuedReply,
+  (reply) => {
+    if (reply) chatStore.preChatDraft.message = proactive.takeQueuedReply()
+  },
+  { immediate: true }
+)
 
 const goBack = () => {
   if (!chatStore.currentConversation?.uuid) proactive.abandon()

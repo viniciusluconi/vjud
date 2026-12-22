@@ -9,12 +9,12 @@
 
     <div v-else-if="!selectedTemplate" :class="fill ? 'flex flex-col flex-1 min-h-0' : ''">
       <div class="relative mb-2 shrink-0">
-        <IconSearch class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <IconSearch class="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref="searchInputRef"
           v-model="search"
           :placeholder="$t('globals.terms.search')"
-          class="px-8"
+          class="pl-10 pr-8 border-transparent bg-[var(--chat-hover)] shadow-none hover:bg-[var(--chat-hover-strong)] focus-visible:bg-[var(--chat-hover-strong)] focus-visible:ring-0"
         />
         <button
           v-if="search"

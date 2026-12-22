@@ -145,7 +145,7 @@ import api from '@/api'
 const ACTION_CLASS =
   'group/action flex w-16 flex-col items-center gap-1.5 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const ACTION_CIRCLE_CLASS =
-  'flex size-12 items-center justify-center rounded-full border border-border bg-background transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-6'
+  'flex size-12 items-center justify-center rounded-full border border-border bg-card transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-6'
 const DETAIL_ROW_CLASS =
   'group/detail flex min-h-12 items-center gap-4 rounded-xl px-4 py-2 text-[15px] leading-5'
 

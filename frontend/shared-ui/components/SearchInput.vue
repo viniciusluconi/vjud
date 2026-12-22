@@ -6,19 +6,20 @@
       variant="muted"
       :absolute="false"
       :center="false"
-      class="absolute left-3 top-1/2 size-4 -translate-y-1/2 pointer-events-none"
+      class="absolute left-3 top-1/2 size-5 -translate-y-1/2 pointer-events-none"
     />
     <IconSearch
       v-else
-      class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none"
+      class="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground pointer-events-none"
       aria-hidden="true"
     />
+    <!-- No border: a filled field that only gets a little darker under the pointer and while typing. -->
     <Input
       ref="input"
       :model-value="modelValue"
       :placeholder="placeholder"
       :aria-label="ariaLabel || placeholder"
-      :class="['pl-10', modelValue ? 'pr-10' : 'pr-3', inputClass]"
+      :class="['pl-10', modelValue ? 'pr-10' : 'pr-3', 'border-transparent bg-[var(--chat-hover)] shadow-none hover:bg-[var(--chat-hover-strong)] focus-visible:bg-[var(--chat-hover-strong)] focus-visible:ring-0', inputClass]"
       @update:model-value="emit('update:modelValue', $event)"
     />
     <slot name="trailing" />

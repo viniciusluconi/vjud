@@ -60,7 +60,8 @@ export function useReplyPreviews() {
             closeChat: t('globals.messages.closeChat'),
             dismiss: t('globals.terms.dismiss'),
             dismissAll: t('widget.dismissPreviews'),
-            open: t('globals.messages.openConversation')
+            open: t('globals.messages.openConversation'),
+            now: t('globals.relativeTime.now')
           },
           theme: {
             background: style.backgroundColor,

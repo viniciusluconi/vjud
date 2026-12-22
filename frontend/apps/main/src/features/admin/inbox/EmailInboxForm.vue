@@ -20,7 +20,7 @@
           :key="provider.value"
           type="button"
           variant="outline"
-          class="h-auto flex-col items-start gap-2 whitespace-normal p-4 text-left"
+          class="h-auto flex-col items-start gap-2 whitespace-normal rounded-xl p-4 text-left"
           @click="selectSetupMethod(provider.value)"
         >
           <span class="flex items-center gap-2 font-semibold">

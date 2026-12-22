@@ -8,6 +8,8 @@ import {
   useForwardPropsEmits
 } from 'radix-vue'
 import { cn } from '@shared-ui/lib/utils'
+import { buttonVariants } from '@shared-ui/components/ui/button'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 
 const props = defineProps({
   forceMount: { type: Boolean, required: false },
@@ -43,7 +45,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       <DialogContent
         :class="
           cn(
-            'relative z-50 grid w-[calc(100%-2rem)] max-w-lg my-4 gap-4 border border-border bg-background p-6 shadow-lg duration-200 rounded-[24px]',
+            'relative z-50 grid w-[calc(100%-2rem)] max-w-lg my-4 gap-4 border border-border bg-card p-6 shadow-lg duration-200 rounded-[24px]',
             props.class
           )
         "
@@ -65,9 +67,9 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
         <DialogClose
           type="button"
-          class="absolute top-4 right-4 p-0.5 transition-colors rounded-md hover:bg-secondary"
+          :class="cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'absolute right-3 top-3 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground')"
         >
-          <Cross2Icon class="w-4 h-4" aria-hidden="true" />
+          <IconClose aria-hidden="true" />
           <span class="sr-only">{{ $t('globals.messages.close') }}</span>
         </DialogClose>
       </DialogContent>

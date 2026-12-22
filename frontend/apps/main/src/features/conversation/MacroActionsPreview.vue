@@ -26,7 +26,7 @@
         <button
           type="button"
           @click.prevent="onRemove(action)"
-          class="p-2 text-muted-foreground hover:text-destructive focus:outline-none rounded-md transition-colors duration-150"
+          class="p-2 text-muted-foreground hover:text-destructive focus:outline-none rounded-full transition-colors duration-150"
           :title="$t('globals.messages.removeAction')"
         >
           <IconClose class="size-3.5" />

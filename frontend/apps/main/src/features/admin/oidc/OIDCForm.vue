@@ -67,7 +67,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.logoUrl') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="https://example.com/logo.svg" v-bind="componentField" />
+            <ImageUrlInput placeholder="https://example.com/logo.svg" v-bind="componentField" />
           </FormControl>
           <FormDescription>{{ $t('admin.sso.logoURLDescription') }}</FormDescription>
           <FormMessage />
@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'

@@ -15,6 +15,8 @@ const (
 	ModelMessages     = "messages"
 	ModelUser         = "users"
 	ModelHelpArticles = "help_articles"
+	// Logos, favicons, banners and other pictures set by URL in the admin: public, never swept as unlinked.
+	ModelBranding = "branding"
 
 	DispositionInline     = "inline"
 	DispositionAttachment = "attachment"
@@ -25,7 +27,7 @@ const (
 
 // IsPublicModel reports whether media linked to the model type is served without authentication.
 func IsPublicModel(modelType string) bool {
-	return modelType == ModelHelpArticles
+	return modelType == ModelHelpArticles || modelType == ModelBranding
 }
 
 // Media represents an uploaded object in DB and storage backend.

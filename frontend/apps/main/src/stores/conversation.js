@@ -218,6 +218,10 @@ export const useConversationStore = defineStore('conversation', () => {
 
   const persistedListStatus = useStorage('conversationListStatus', CONVERSATION_DEFAULT_STATUSES.OPEN)
   const persistedListSortField = useStorage('conversationListSortField', 'newest')
+  // The inbox chip picked above the list ({ id, name, channel }), kept across reloads like WhatsApp's chips.
+  const persistedListInbox = useStorage('conversationListInbox', null, undefined, {
+    serializer: { read: (v) => (v ? JSON.parse(v) : null), write: (v) => JSON.stringify(v) }
+  })
   if (!sortFieldMap[persistedListSortField.value]) {
     persistedListSortField.value = 'newest'
   }
@@ -231,6 +235,8 @@ export const useConversationStore = defineStore('conversation', () => {
     listType: null,
     // One flat list like WhatsApp: every status, latest activity first.
     status: '',
+    // The inbox chip, { id, name, channel }, or null for every inbox.
+    inbox: persistedListInbox.value,
     sortField: 'newest',
     listFilters: [],
     viewID: 0,
@@ -367,7 +373,34 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function belongsToList (conv) {
     const matched = matchesAssignmentScope(conv)
-    return matched === null ? true : matched
+    return (matched === null ? true : matched) && matchesListInbox(conv)
+  }
+
+  // List rows and live pushes carry the inbox's name and channel, not its id.
+  function matchesListInbox (conv) {
+    const inbox = conversations.inbox
+    if (!inbox) return true
+    if (conv.inbox_id) return Number(conv.inbox_id) === Number(inbox.id)
+    return conv.inbox_name === inbox.name && conv.inbox_channel === inbox.channel
+  }
+
+  const inboxFilter = (inbox) => ({
+    model: 'conversations',
+    field: 'inbox_id',
+    operator: 'equals',
+    value: String(inbox.id)
+  })
+
+  // inbox: { id, name, channel } or null. Changing it reloads the list from the first page.
+  function setListInbox (inbox, fetch = true) {
+    const next = inbox ? { id: Number(inbox.id), name: inbox.name, channel: inbox.channel } : null
+    const changed = Number(conversations.inbox?.id || 0) !== Number(next?.id || 0)
+    conversations.inbox = next
+    persistedListInbox.value = next
+    if (fetch && changed) {
+      resetConversations()
+      reFetchConversationsList()
+    }
   }
 
   const conversationsList = computed(() => {
@@ -815,7 +848,9 @@ export const useConversationStore = defineStore('conversation', () => {
     const isStale = () => seq !== contextSeq
     try {
       conversations.errorMessage = ''
-      const response = await makeConversationListRequest(listType, teamID, viewID, filters, page)
+      // The inbox chip is added per request, so a view's own filters stay as they are.
+      const requestFilters = conversations.inbox ? [...filters, inboxFilter(conversations.inbox)] : filters
+      const response = await makeConversationListRequest(listType, teamID, viewID, requestFilters, page)
       if (isStale()) return
       processConversationListResponse(response)
     } catch (error) {
@@ -1245,6 +1280,7 @@ export const useConversationStore = defineStore('conversation', () => {
       return
     }
     if (!canPushInsert(payload)) return
+    if (!matchesListInbox(payload)) return
     if (conversations.status !== '' && payload.status !== conversations.status) return
     if (!conversations.data) conversations.data = []
     conversations.data.unshift(payload)
@@ -1481,6 +1517,7 @@ export const useConversationStore = defineStore('conversation', () => {
     fetchPriorities,
     setListSortField,
     setListStatus,
+    setListInbox,
     removeMacroAction,
     getMacro,
     setMacro,

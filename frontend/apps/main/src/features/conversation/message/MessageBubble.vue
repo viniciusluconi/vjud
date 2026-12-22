@@ -177,7 +177,7 @@
               <div
                 v-if="!isOutgoing && hasQuotedContent"
                 @click="toggleQuote"
-                class="text-xs cursor-pointer text-muted-foreground px-2 py-1 w-max hover:bg-muted hover:text-foreground rounded-md transition-colors duration-200"
+                class="text-xs cursor-pointer text-muted-foreground px-2 py-1 w-max hover:bg-muted hover:text-foreground rounded-full transition-colors duration-200"
               >
                 {{ showQuotedText ? t('conversation.hideQuotedText') : t('conversation.showQuotedText') }}
               </div>
@@ -843,6 +843,8 @@ const STATUS_LAST_LINE_TOLERANCE_PX = 16
 // Sub-pixel slack: layout widths are fractional, so an exact fit can measure a hair short.
 const STATUS_FIT_SLACK_PX = 1
 const STATUS_SPACER_CLASS = 'status-spacer'
+// On the last line, the time and ticks sit a little below the text, towards the bubble's corner.
+const STATUS_DROP_PX = 4
 
 const columnEl = ref(null)
 const bubbleEl = ref(null)
@@ -985,7 +987,7 @@ const layoutStatus = async () => {
 
   const statusBox = status.getBoundingClientRect()
   const marginTop = parseFloat(getComputedStyle(status).marginTop) || 0
-  statusMarginTop.value = marginTop - (statusBox.bottom - fit.line.bottom)
+  statusMarginTop.value = marginTop - (statusBox.bottom - fit.line.bottom) + STATUS_DROP_PX
 }
 
 let resizeObserver = null

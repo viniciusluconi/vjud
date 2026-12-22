@@ -139,7 +139,7 @@
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="h-auto max-w-full rounded-full py-1.5 text-left whitespace-normal shadow-md"
+                    class="h-auto max-w-full rounded-2xl py-1.5 text-left whitespace-normal shadow-md"
                     >{{ reply }}</Button
                   >
                 </div>
@@ -281,7 +281,7 @@
                       <section v-if="item.type === 'help'" :class="CARD_CLASS" class="p-2">
                         <button
                           type="button"
-                          class="flex h-10 w-full items-center justify-between rounded-lg bg-muted px-3 text-sm font-semibold"
+                          class="flex h-10 w-full items-center justify-between rounded-full bg-muted px-3 text-sm font-semibold"
                           @click="view = 'help'"
                         >
                           {{ $t('widget.searchArticles') }}
@@ -453,10 +453,30 @@
     </transition>
 
     <!-- Proactive message, mirrors the card widget.js renders above the launcher. -->
-    <div v-if="campaign && !open" class="absolute" :style="campaignStyle">
+    <div
+      v-if="campaign && !open"
+      class="absolute flex flex-col gap-2"
+      :class="[isDark ? 'dark' : 'light', onLeft ? 'items-start' : 'items-end']"
+      :style="campaignStyle"
+    >
       <div
+        v-if="campaignImage"
+        class="relative w-full flex flex-col gap-2 p-3 border border-border rounded-[18px] bg-background text-foreground shadow-lg"
+      >
+        <img
+          v-if="campaign.avatar"
+          :src="campaign.avatar"
+          alt=""
+          class="absolute -top-2 -start-2 size-8 rounded-lg object-cover shadow"
+        />
+        <img :src="campaignImage" :alt="campaign.message" class="w-full max-h-72 object-cover rounded-xl" />
+        <span class="text-xs text-muted-foreground">
+          {{ campaign.sender }} • {{ $t('globals.relativeTime.now') }}
+        </span>
+      </div>
+      <div
+        v-else
         class="flex items-start border border-border rounded-xl bg-background text-foreground overflow-hidden shadow-lg"
-        :class="isDark ? 'dark' : 'light'"
       >
         <div class="flex items-start gap-2.5 flex-1 min-w-0 p-3 text-left">
           <img
@@ -474,6 +494,14 @@
           <IconClose class="size-4" />
         </div>
       </div>
+      <span
+        v-for="reply in campaign.quick_replies || []"
+        :key="reply"
+        class="max-w-full px-3.5 py-1.5 rounded-full border border-border bg-background text-sm shadow-md"
+        :style="{ color: launcherColor }"
+      >
+        {{ reply }}
+      </span>
     </div>
 
     <!-- Launcher -->
@@ -532,7 +560,7 @@ const LAUNCHER_BOX_SHADOW =
 const BAR_SHADOW = '0 0 25px 0 rgb(9 14 21 / 0.06)'
 const BACK_BUTTON_CLASS =
   'flex items-center justify-center size-9 rounded-[10px] hover:bg-foreground/5 text-muted-foreground'
-const COMPOSER_ACTION_CLASS = 'flex size-8 items-center justify-center rounded-md text-muted-foreground'
+const COMPOSER_ACTION_CLASS = 'flex size-8 items-center justify-center rounded-full text-muted-foreground'
 const CARD_CLASS =
   'block rounded-xl border border-border bg-card shadow-[0_4px_28px_0_rgb(9_14_21/0.06),0_1px_4px_0_rgb(9_14_21/0.06)]'
 const PREVIEW_NAV_TAB_CLASS = 'flex w-full flex-col items-center justify-center gap-1 pt-3.5 pb-3'
@@ -770,6 +798,10 @@ watch(
     if (campaignId !== null) open.value = false
   }
 )
+const campaignImage = computed(() => {
+  const src = campaign.value?.image
+  return src && (/^https?:\/\//i.test(src) || /^\/(?!\/)/.test(src)) ? src : ''
+})
 const campaignText = computed(() => campaign.value?.message?.slice(0, SNIPPET_LENGTH) || '')
 const quickReplies = computed(() => {
   const replies = userTypeConfig.value.quick_replies
@@ -835,7 +867,7 @@ const launcherIconColor = computed(() => `hsl(${getContrastingHSL(launcherColor.
 const campaignStyle = computed(() => ({
   bottom: windowBottom.value + 'px',
   [onLeft.value ? 'left' : 'right']: clampedSide.value + 'px',
-  width: `min(280px, calc(100% - ${clampedSide.value * 2}px))`
+  width: `min(${campaignImage.value ? 300 : 280}px, calc(100% - ${clampedSide.value * 2}px))`
 }))
 const launcherStyle = computed(() => ({
   boxShadow: LAUNCHER_BOX_SHADOW,

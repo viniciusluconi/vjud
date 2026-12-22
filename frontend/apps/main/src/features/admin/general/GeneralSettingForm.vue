@@ -118,20 +118,20 @@
     <fieldset class="min-w-0">
       <legend :class="SECTION_HEADING_CLASS">{{ t('globals.terms.branding') }}</legend>
       <FormGrid>
-        <FormField v-slot="{ field }" name="logo_url" :value="props.initialValues.logo_url">
+        <FormField v-slot="{ componentField }" name="logo_url" :value="props.initialValues.logo_url">
           <FormItem>
             <FormLabel>{{ t('globals.terms.logoUrl') }}</FormLabel>
             <FormControl>
-              <Input type="text" v-bind="field" />
+              <ImageUrlInput v-bind="componentField" />
             </FormControl>
             <FormMessage />
           </FormItem>
         </FormField>
-        <FormField v-slot="{ field }" name="favicon_url" :value="props.initialValues.favicon_url">
+        <FormField v-slot="{ componentField }" name="favicon_url" :value="props.initialValues.favicon_url">
           <FormItem>
             <FormLabel>{{ t('admin.general.faviconURL') }}</FormLabel>
             <FormControl>
-              <Input type="text" v-bind="field" />
+              <ImageUrlInput v-bind="componentField" />
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -188,6 +188,7 @@
 </template>
 
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 const SECTION_HEADING_CLASS = 'mb-4 ui-heading'
 
 import FormGrid from '@shared-ui/components/FormGrid.vue'

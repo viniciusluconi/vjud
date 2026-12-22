@@ -27,6 +27,15 @@
           v-if="proactive.pending && !chatStore.currentConversation?.uuid"
           :pending="proactive.pending"
         />
+        <!-- The campaign's reply buttons sit under its message, on the visitor's side, like any other
+             suggested replies: in the flow of the conversation, never over the message. -->
+        <ReplyButtons
+          v-if="campaignReplies.length"
+          :replies="campaignReplies"
+          align="end"
+          class="mt-3 mb-2 ms-auto max-w-[85%]"
+          @select="emit('suggested-reply', $event)"
+        />
 
         <!-- Messages -->
         <TransitionGroup
@@ -96,7 +105,7 @@
                 role="button"
                 :aria-expanded="isQuotedTextVisible(message.uuid)"
                 :class="[
-                  'text-xs cursor-pointer px-2 py-1 w-max rounded-md transition-colors mt-1',
+                  'text-xs cursor-pointer px-2 py-1 w-max rounded-full transition-colors mt-1',
                   message.author.type === 'contact' || message.author.type === 'visitor'
                     ? 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-primary'
@@ -220,6 +229,11 @@ const emit = defineEmits(['suggested-reply', 'handoff-form-submit'])
 const widgetStore = useWidgetStore()
 const chatStore = useChatStore()
 const proactive = useProactiveStore()
+const campaignReplies = computed(() =>
+  proactive.pending && !chatStore.currentConversation?.uuid
+    ? proactive.pending.snapshot?.quick_replies || []
+    : []
+)
 const messagesContainer = ref(null)
 const contentEl = ref(null)
 const unreadMessages = ref(0)

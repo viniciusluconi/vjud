@@ -19,6 +19,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/image"
 	mmodels "github.com/abhinavxd/libredesk/internal/media/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
+	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
 	"github.com/valyala/fasthttp"
 	"github.com/volatiletech/null/v9"
@@ -75,16 +76,28 @@ func handleMediaUpload(r *fastglue.Request) error {
 		linkedModel = model[0]
 	}
 
-	// Only agents who manage the help center may upload publicly served media.
+	// Only agents who manage the help center may upload publicly served article media; branding
+	// pictures (logos, favicons, banners) need one of the admin permissions whose forms set them.
 	if mmodels.IsPublicModel(linkedModel) {
 		auser := r.RequestCtx.UserValue("user").(amodels.User)
 		agent, err := app.user.GetAgentCachedOrLoad(auser.ID)
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}
-		allowed, err := app.authz.Enforce(agent, "help_center", "manage")
-		if err != nil {
-			return sendErrorEnvelope(r, err)
+		required := [][2]string{{"help_center", "manage"}}
+		if linkedModel == mmodels.ModelBranding {
+			required = brandingUploadPermissions
+		}
+		allowed := false
+		for _, p := range required {
+			ok, err := app.authz.Enforce(agent, p[0], p[1])
+			if err != nil {
+				return sendErrorEnvelope(r, err)
+			}
+			if ok {
+				allowed = true
+				break
+			}
 		}
 		if !allowed {
 			return r.SendErrorEnvelope(fasthttp.StatusForbidden, app.i18n.T("status.deniedPermission"), nil, envelope.PermissionError)
@@ -115,7 +128,12 @@ func handleMediaUpload(r *fastglue.Request) error {
 		)
 	}
 
-	if !slices.Contains(consts.AllowedUploadFileExtensions, "*") && !slices.Contains(consts.AllowedUploadFileExtensions, srcExt) {
+	if linkedModel == mmodels.ModelBranding {
+		// Branding pictures are images only, checked by content, whatever the attachment settings allow.
+		if !isBrandingImage(srcExt, file) {
+			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("media.fileTypeNotAllowed"), nil, envelope.InputError)
+		}
+	} else if !slices.Contains(consts.AllowedUploadFileExtensions, "*") && !slices.Contains(consts.AllowedUploadFileExtensions, srcExt) {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("media.fileTypeNotAllowed"), nil, envelope.InputError)
 	}
 
@@ -354,4 +372,45 @@ func prepareImageUpload(file io.ReadSeeker) (preparedImageUpload, error) {
 		return preparedImageUpload{}, err
 	}
 	return preparedImageUpload{thumbnail: thumbnail, meta: meta, thumbnailErr: thumbnailErr}, nil
+}
+
+// brandingUploadPermissions are the admin permissions, any of which allows uploading a branding picture.
+var brandingUploadPermissions = [][2]string{
+	{"general_settings", "manage"},
+	{"inboxes", "manage"},
+	{"help_center", "manage"},
+	{"oidc", "manage"},
+}
+
+// brandingImageTypes maps each accepted branding picture extension to the content types it may hold.
+var brandingImageTypes = map[string][]string{
+	"svg":  {"image/svg+xml"},
+	"png":  {"image/png"},
+	"jpg":  {"image/jpeg"},
+	"jpeg": {"image/jpeg"},
+	"gif":  {"image/gif"},
+	"webp": {"image/webp"},
+	"ico":  {"image/x-icon", "image/vnd.microsoft.icon"},
+}
+
+// isBrandingImage reports whether the file is a picture of a type allowed for branding, by extension and content.
+func isBrandingImage(ext string, file io.ReadSeeker) bool {
+	types, ok := brandingImageTypes[ext]
+	if !ok {
+		return false
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return false
+	}
+	defer file.Seek(0, io.SeekStart)
+	mtype, err := mimetype.DetectReader(file)
+	if err != nil {
+		return false
+	}
+	for m := mtype; m != nil; m = m.Parent() {
+		if slices.Contains(types, m.String()) {
+			return true
+		}
+	}
+	return false
 }

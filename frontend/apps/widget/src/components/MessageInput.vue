@@ -125,6 +125,8 @@ const privacyNotice = computed(() => {
 })
 const quickReplies = computed(() => {
   if (chatStore.currentConversation?.uuid) return []
+  // Answering a campaign with its own reply buttons: those show under its message, so none float here.
+  if (proactive.pending?.snapshot?.quick_replies?.length) return []
   const audience = userStore.isVisitor ? config.value.visitors : config.value.users
   return audience?.quick_replies ?? []
 })
@@ -261,6 +263,16 @@ const sendQuickReply = (reply) => {
 }
 
 defineExpose({ sendQuickReply })
+
+// A reply chip clicked on the campaign card above the launcher is sent as soon as the chat opens.
+watch(
+  () => proactive.queuedReply,
+  (reply) => {
+    if (!reply || isSending.value || chatStore.currentConversation?.uuid) return
+    sendQuickReply(proactive.takeQueuedReply())
+  },
+  { immediate: true }
+)
 
 // Handle typing events
 const handleTyping = () => {

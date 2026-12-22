@@ -52,9 +52,41 @@
         v-model="searchTerm"
         :placeholder="t('conversation.search')"
         :clear-label="t('globals.messages.clearSearch')"
-        input-class="h-10 rounded-full border-transparent bg-[var(--chat-hover)] shadow-none focus-visible:ring-2 max-lg:h-11"
+        input-class="h-10 rounded-full max-lg:h-11"
         @keydown.esc="searchTerm = ''"
       />
+    </div>
+
+    <!-- WhatsApp's filter chips, one per inbox: the list shows only that inbox's conversations. -->
+    <div
+      v-if="inboxChips.length > 1"
+      role="group"
+      :aria-label="t('globals.terms.inbox', 2)"
+      class="flex shrink-0 gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <button
+        type="button"
+        :class="[CHIP_CLASS, !selectedInboxID ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS]"
+        :aria-pressed="!selectedInboxID"
+        @click="conversationStore.setListInbox(null)"
+      >
+        {{ t('globals.messages.all') }}
+      </button>
+      <button
+        v-for="inbox in inboxChips"
+        :key="inbox.id"
+        type="button"
+        :class="[CHIP_CLASS, selectedInboxID === inbox.id ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS]"
+        :aria-pressed="selectedInboxID === inbox.id"
+        @click="conversationStore.setListInbox(selectedInboxID === inbox.id ? null : inbox)"
+      >
+        <component
+          :is="chipIcon(inbox.channel).icon"
+          :class="['size-4 shrink-0', chipIcon(inbox.channel).class]"
+          aria-hidden="true"
+        />
+        {{ inbox.name }}
+      </button>
     </div>
 
     <!-- Bulk Action Toolbar (when items selected). Selection is off while searching. -->
@@ -109,7 +141,8 @@
         :icon="IconFeedback"
       />
 
-      <div v-if="!hasErrored && !conversationStore.conversations.loading">
+      <!-- 1px between the rounded cards, so neighbours (and a grey hovered or selected one) don't touch. -->
+      <div v-if="!hasErrored && !conversationStore.conversations.loading" class="flex flex-col gap-px">
         <ConversationListItem
           v-for="conversation in visibleConversations"
           :key="conversation.uuid"
@@ -120,7 +153,7 @@
         />
       </div>
 
-      <div v-if="conversationStore.conversations.loading">
+      <div v-if="conversationStore.conversations.loading" class="flex flex-col gap-px">
         <ConversationListItemSkeleton v-for="i in 12" :key="i" :index="i - 1" />
       </div>
 
@@ -172,6 +205,8 @@ import { useI18n } from 'vue-i18n'
 import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
 import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
 import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconWebsite from '~icons/material-symbols/language-rounded'
 import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
 import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
@@ -190,6 +225,8 @@ import SearchInput from '@shared-ui/components/SearchInput.vue'
 import { useIsMobile } from '@shared-ui/composables'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
+import { useInboxStore } from '@/stores/inbox'
+import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
 import { useEmitter } from '@/composables/useEmitter'
 import { useKeyboardShortcutsDialog } from '@/composables/useKeyboardShortcutsDialog'
@@ -206,7 +243,22 @@ const HEADER_BUTTON_CLASS =
 // The full search page needs at least this many characters.
 const MIN_FULL_SEARCH_LENGTH = 3
 
+const CHIP_CLASS =
+  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-9'
+const CHIP_IDLE_CLASS =
+  'bg-[var(--chat-hover)] text-muted-foreground can-hover:hover:bg-[var(--chat-hover-strong)] can-hover:hover:text-foreground'
+const CHIP_ACTIVE_CLASS = 'bg-primary font-medium text-primary-foreground'
+
+// Each chip shows where its inbox's conversations come from: the website's chat, WhatsApp or e-mail.
+const CHIP_ICONS = {
+  livechat: { icon: IconWebsite, class: '' },
+  whatsapp: { icon: WhatsAppIcon, class: 'text-[#25D366]' },
+  email: { icon: IconMail, class: '' }
+}
+const chipIcon = (channel) => CHIP_ICONS[channel] || CHIP_ICONS.email
+
 const conversationStore = useConversationStore()
+const inboxStore = useInboxStore()
 const teamStore = useTeamStore()
 const router = useRouter()
 const route = useRoute()
@@ -227,6 +279,30 @@ watch(
 )
 
 const title = computed(() => t('globals.terms.conversation', 2))
+
+// Enabled inboxes get a chip; a disabled one keeps its chip only while it is the selected one.
+const selectedInboxID = computed(() => Number(conversationStore.conversations.inbox?.id || 0))
+const inboxChips = computed(() =>
+  inboxStore.inboxes
+    .filter((inbox) => inbox.enabled !== false || inbox.id === selectedInboxID.value)
+    .map((inbox) => ({ id: inbox.id, name: inbox.name, channel: inbox.channel }))
+    .sort((a, b) => a.id - b.id)
+)
+inboxStore.fetchInboxes()
+// A remembered chip can point at an inbox since deleted or renamed: drop it or refresh its name.
+watch(
+  () => inboxStore.inboxes,
+  (inboxes) => {
+    const selected = conversationStore.conversations.inbox
+    if (!selected || !inboxes.length) return
+    const inbox = inboxes.find((item) => item.id === selected.id)
+    if (!inbox) conversationStore.setListInbox(null)
+    else if (inbox.name !== selected.name || inbox.channel !== selected.channel) {
+      conversationStore.setListInbox(inbox, false)
+    }
+  },
+  { immediate: true }
+)
 
 const searchTerm = ref('')
 const trimmedSearchTerm = computed(() => searchTerm.value.trim())

@@ -948,3 +948,39 @@ describe('conversation read state', () => {
     expect(store.conversationMessages.map(message => message.uuid)).toEqual([oldMessage.uuid, reply.uuid])
   })
 })
+
+describe('inbox chip', () => {
+  beforeEach(() => localStorage.clear())
+
+  const page = (results) => ({ data: { data: { results, page: 1, total_pages: 1, total: results.length } } })
+
+  it('asks the server for the chosen inbox and keeps the list filters as they were', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page([]))
+    await store.fetchConversationsList(false, 'all')
+
+    store.setListInbox({ id: 3, name: 'WhatsApp Orvya', channel: 'whatsapp' })
+    await vi.waitFor(() => expect(api.getAllConversations).toHaveBeenCalledTimes(2))
+
+    const filters = JSON.parse(api.getAllConversations.mock.calls[1][0].filters)
+    expect(filters).toContainEqual({ model: 'conversations', field: 'inbox_id', operator: 'equals', value: '3' })
+    expect(store.conversations.listFilters).not.toContainEqual(expect.objectContaining({ field: 'inbox_id' }))
+    expect(JSON.parse(localStorage.getItem('conversationListInbox'))).toEqual({ id: 3, name: 'WhatsApp Orvya', channel: 'whatsapp' })
+  })
+
+  it('shows and inserts only conversations from the chosen inbox', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page([]))
+    await store.fetchConversationsList(false, 'all')
+    store.setListInbox({ id: 3, name: 'WhatsApp Orvya', channel: 'whatsapp' }, false)
+
+    store.handleConvPush({ uuid: 'from-livechat', inbox_name: 'Orvya', inbox_channel: 'livechat', status: 'Open' })
+    store.handleConvPush({ uuid: 'from-whatsapp', inbox_name: 'WhatsApp Orvya', inbox_channel: 'whatsapp', status: 'Open' })
+
+    expect(store.conversationsList.map((c) => c.uuid)).toEqual(['from-whatsapp'])
+
+    store.setListInbox(null, false)
+    store.handleConvPush({ uuid: 'from-livechat', inbox_name: 'Orvya', inbox_channel: 'livechat', status: 'Open' })
+    expect(store.conversationsList.map((c) => c.uuid).sort()).toEqual(['from-livechat', 'from-whatsapp'])
+  })
+})

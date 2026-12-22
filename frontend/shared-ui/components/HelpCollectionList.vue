@@ -39,12 +39,14 @@ defineEmits(['collection', 'article'])
         }}
       </h3>
     </div>
+    <!-- Full-width rows: a rectangle with soft corners on hover, not the pill of a regular button,
+         and the dividers above and below the hovered row step aside. -->
     <ul class="px-2 divide-y divide-border">
-      <li v-for="item in articles" :key="`article-${item.id}`">
+      <li v-for="item in articles" :key="`article-${item.id}`" class="can-hover:has-[>button:hover]:!border-transparent can-hover:[&:has(>button:hover)+li]:!border-transparent">
         <Button
           type="button"
           variant="ghost"
-          class="w-full h-auto min-h-12 justify-start gap-3 py-3 px-2 text-left whitespace-normal"
+          class="w-full h-auto min-h-12 justify-start gap-3 py-3 px-2 text-left whitespace-normal rounded-xl motion-safe:[&:active:not(:focus-visible)]:scale-100"
           :data-help-article="item.id"
           @click="$emit('article', item)"
         >
@@ -53,11 +55,15 @@ defineEmits(['collection', 'article'])
           <IconChevronRight class="shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </li>
-      <li v-for="child in searching ? [] : collections" :key="`collection-${child.id}`">
+      <li
+        v-for="child in searching ? [] : collections"
+        :key="`collection-${child.id}`"
+        class="can-hover:has-[>button:hover]:!border-transparent can-hover:[&:has(>button:hover)+li]:!border-transparent"
+      >
         <Button
           type="button"
           variant="ghost"
-          class="w-full h-auto justify-start gap-3 py-4 px-2 text-left whitespace-normal"
+          class="w-full h-auto justify-start gap-3 py-4 px-2 text-left whitespace-normal rounded-xl motion-safe:[&:active:not(:focus-visible)]:scale-100"
           :data-help-collection="child.id"
           @click="$emit('collection', child)"
         >

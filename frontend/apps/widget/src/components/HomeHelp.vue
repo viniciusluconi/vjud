@@ -22,7 +22,7 @@ const open = (article) => {
   <section class="ld-card p-2">
     <button
       type="button"
-      class="flex h-10 w-full items-center justify-between rounded-lg bg-muted px-3 text-sm font-semibold text-foreground transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      class="flex h-10 w-full items-center justify-between rounded-full bg-muted px-3 text-sm font-semibold text-foreground transition-colors can-hover:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       @click="open()"
     >
       {{ $t('widget.searchArticles') }}

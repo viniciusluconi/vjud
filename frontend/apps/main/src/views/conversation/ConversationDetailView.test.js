@@ -102,24 +102,24 @@ afterEach(() => {
 describe('conversation sidebar preferences', () => {
   it('remembers keyboard resizing through a constrained container and collapse', async () => {
     localStorage.setItem('conversationSidebarOpen', 'true')
-    localStorage.setItem('conversationSidebarWidth', '340')
+    localStorage.setItem('conversationSidebarWidthV2', '340')
     containerWidth.value = 1000
     await mount()
     const handle = host.querySelector('[role="separator"]')
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     await settle()
     handle.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }))
-    const savedWidth = Number(localStorage.getItem('conversationSidebarWidth'))
+    const savedWidth = Number(localStorage.getItem('conversationSidebarWidthV2'))
     expect(savedWidth).toBeGreaterThan(340)
     await resizeContainer(650)
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(savedWidth)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(savedWidth)
     await resizeContainer(1000)
     expect(Number(sidebar().getAttribute('data-panel-size'))).toBeCloseTo(savedWidth / 10)
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
     await settle()
     handle.dispatchEvent(new KeyboardEvent('keyup', { key: 'End', bubbles: true }))
     expect(sidebar().getAttribute('data-state')).toBe('collapsed')
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(savedWidth)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(savedWidth)
     emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)
     await settle()
     expect(Number(sidebar().getAttribute('data-panel-size'))).toBeCloseTo(savedWidth / 10)
@@ -127,29 +127,29 @@ describe('conversation sidebar preferences', () => {
 
   it('restores the saved width after the container constrains the sidebar', async () => {
     localStorage.setItem('conversationSidebarOpen', 'true')
-    localStorage.setItem('conversationSidebarWidth', '340')
+    localStorage.setItem('conversationSidebarWidthV2', '340')
     containerWidth.value = 1000
     await mount()
     await resizeContainer(650)
     expect(Number(sidebar().getAttribute('data-panel-size'))).toBeCloseTo(45)
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
     await resizeContainer(1000)
     expect(Number(sidebar().getAttribute('data-panel-size'))).toBeCloseTo(34)
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
   })
 
   it.each([true, false])('keeps the saved open state %s when returning from search', async (open) => {
     localStorage.setItem('conversationSidebarOpen', String(open))
-    localStorage.setItem('conversationSidebarWidth', '340')
+    localStorage.setItem('conversationSidebarWidthV2', '340')
     for (let visit = 0; visit < 2; visit++) {
       await mount()
       expect(localStorage.getItem('conversationSidebarOpen')).toBe(String(open))
-      expect(localStorage.getItem('conversationSidebarWidth')).toBe('340')
+      expect(localStorage.getItem('conversationSidebarWidthV2')).toBe('340')
       containerWidth.value = 1000
       await settle()
       expect(sidebar().getAttribute('data-state')).toBe(open ? 'expanded' : 'collapsed')
       expect(localStorage.getItem('conversationSidebarOpen')).toBe(String(open))
-      expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+      expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
       unmount()
       containerWidth.value = 0
     }
@@ -172,7 +172,7 @@ describe('conversation sidebar preferences', () => {
 
   it('keeps the width when the user closes and reopens the sidebar', async () => {
     localStorage.setItem('conversationSidebarOpen', 'true')
-    localStorage.setItem('conversationSidebarWidth', '340')
+    localStorage.setItem('conversationSidebarWidthV2', '340')
     await mount()
     containerWidth.value = 1000
     await settle()
@@ -180,17 +180,17 @@ describe('conversation sidebar preferences', () => {
     await settle()
     expect(sidebar().getAttribute('data-state')).toBe('collapsed')
     expect(localStorage.getItem('conversationSidebarOpen')).toBe('false')
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
     emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)
     await settle()
     expect(sidebar().getAttribute('data-state')).toBe('expanded')
     expect(localStorage.getItem('conversationSidebarOpen')).toBe('true')
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
   })
 
   it('keeps the desktop preference when the conversation area becomes narrow', async () => {
     localStorage.setItem('conversationSidebarOpen', 'true')
-    localStorage.setItem('conversationSidebarWidth', '340')
+    localStorage.setItem('conversationSidebarWidthV2', '340')
     await mount()
     containerWidth.value = 1000
     await settle()
@@ -198,7 +198,7 @@ describe('conversation sidebar preferences', () => {
     await settle()
     expect(sidebar()).toBeNull()
     expect(localStorage.getItem('conversationSidebarOpen')).toBe('true')
-    expect(Number(localStorage.getItem('conversationSidebarWidth'))).toBeCloseTo(340)
+    expect(Number(localStorage.getItem('conversationSidebarWidthV2'))).toBeCloseTo(340)
     containerWidth.value = 1000
     await settle()
     expect(sidebar().getAttribute('data-state')).toBe('expanded')

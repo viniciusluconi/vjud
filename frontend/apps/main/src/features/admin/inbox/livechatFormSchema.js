@@ -143,6 +143,8 @@ export const defaultCampaign = () => ({
   name: '',
   enabled: false,
   message: '',
+  image_url: '',
+  quick_replies: [],
   sender_id: 0,
   team_id: 0,
   audience: 'all',
@@ -193,6 +195,23 @@ export const createCampaignSchema = (t) =>
       name: z.string().trim().min(1, t('globals.terms.required')).max(128),
       enabled: z.boolean(),
       message: z.string().trim().min(1, t('validation.messageCannotBeEmpty')).max(10000),
+      // Campaigns saved before banners existed come back from the API without these
+      // fields (null), so both are read as empty.
+      image_url: z
+        .preprocess((value) => value ?? '', z.string().trim().max(2048))
+        .refine(
+          (value) => !value || /^https?:\/\/[^\s/]+/i.test(value) || /^\/(?!\/)\S*$/.test(value),
+          t('admin.inbox.livechat.campaignImage.invalid')
+        ),
+      quick_replies: z
+        .array(z.string())
+        .nullish()
+        .transform((items) => (items || []).map((item) => item.trim()).filter(Boolean))
+        .refine((items) => items.length <= 6, t('admin.inbox.livechat.quickReplies.limit'))
+        .refine(
+          (items) => items.every((item) => [...item].length <= 80),
+          t('admin.inbox.livechat.campaignReplies.tooLong')
+        ),
       sender_id: z.number().int().min(0),
       team_id: z.number().int().min(0),
       audience: z.enum(['all', 'visitors', 'users']),

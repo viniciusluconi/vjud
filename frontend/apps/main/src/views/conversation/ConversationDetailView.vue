@@ -43,7 +43,7 @@
         :min-size="240"
         :collapsible="true"
         :collapsed-size="0"
-        class="min-w-0 overflow-hidden bg-background"
+        class="min-w-0 overflow-hidden bg-card"
         @collapse="onSidebarCollapse"
         @expand="onSidebarExpand"
       >
@@ -93,7 +93,9 @@ const useDetailsDrawer = computed(
 )
 const sidebarPanelRef = ref(null)
 const sidebarOpen = useStorage('conversationSidebarOpen', true)
-const sidebarWidth = useStorage('conversationSidebarWidth', 320)
+// 510px by default. A new key, so widths saved under the old 320px default start over at 510px;
+// a width the agent drags to is kept from then on.
+const sidebarWidth = useStorage('conversationSidebarWidthV2', 510)
 const resizingSidebar = ref(false)
 const sheetSidebarOpen = ref(false)
 

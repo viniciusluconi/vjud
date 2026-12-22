@@ -99,11 +99,12 @@ describe('campaign navigation', () => {
     widget.campaignData = { id: 'pricing-message' }
 
     window.history.pushState({}, '', '/checkout')
-    vi.advanceTimersByTime(2000)
+    // With no delay set, the first ask on the new page comes after 1s.
+    vi.advanceTimersByTime(1000)
 
     expect(widget.campaignData).toBeNull()
     expect(widget.postToIframe).toHaveBeenCalledWith({ type: 'CAMPAIGN_CONTEXT', pageGeneration: widget.campaignPageGeneration, context: {
-      url: window.location.href, mobile: widget.isMobile, active_seconds: 2, event: ''
+      url: window.location.href, mobile: widget.isMobile, active_seconds: 1, event: ''
     } })
   })
 })
@@ -154,6 +155,47 @@ describe('opening proactive messages', () => {
     widget.toggleButton.click()
 
     expect(widget.postToIframe.mock.calls.filter(([message]) => message.event === 'opened')).toHaveLength(1)
+  })
+
+  test('shows a banner campaign with its reply chips, and a chip opens the chat with that reply', () => {
+    widget.campaignData = {
+      id: 'banner-message',
+      snapshot: {
+        sender: 'Suporte',
+        message: 'Conheça o recurso novo',
+        image: 'https://cdn.example.com/banner.png',
+        quick_replies: ['Saber mais', ' ', 'Falar com o time']
+      }
+    }
+    widget.previewSignature = ''
+    widget.renderPreviews()
+    const root = widget.previewHost.shadowRoot
+
+    const picture = root.querySelector('.banner-image')
+    expect(picture.src).toBe('https://cdn.example.com/banner.png')
+    expect(picture.alt).toBe('Conheça o recurso novo')
+    expect(root.querySelector('.meta').textContent).toBe('Suporte')
+    expect([...root.querySelectorAll('.reply')].map(item => item.textContent)).toEqual(['Saber mais', 'Falar com o time'])
+
+    root.querySelectorAll('.reply')[1].click()
+
+    expect(widget.postToIframe.mock.calls.map(([message]) => message)).toEqual([
+      { type: 'CAMPAIGN_EVENT', event: 'opened', id: 'banner-message', reply: 'Falar com o time' },
+      { type: 'WIDGET_OPENED' }
+    ])
+    expect(widget.campaignReply).toBe('')
+  })
+
+  test('ignores a banner that is not an http(s) link', () => {
+    widget.campaignData = {
+      id: 'banner-message',
+      snapshot: { sender: 'Suporte', message: 'Texto do convite', image: 'javascript:alert(1)' }
+    }
+    widget.previewSignature = ''
+    widget.renderPreviews()
+
+    expect(widget.previewHost.shadowRoot.querySelector('.banner-image')).toBeNull()
+    expect(widget.previewHost.shadowRoot.querySelector('.text').textContent).toBe('Texto do convite')
   })
 
   test('keeps normal navigation after the message is dismissed', () => {

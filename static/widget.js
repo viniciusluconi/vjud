@@ -21,8 +21,9 @@
             }
 
             this.IFRAME_BORDER_RADIUS = '24px';
-            this.IFRAME_BOX_SHADOW = 'rgba(9, 14, 21, 0.16) 0px 5px 40px 0px';
-            this.LAUNCHER_BOX_SHADOW = 'rgba(9, 14, 21, 0.06) 0px 1px 6px 0px, rgba(9, 14, 21, 0.16) 0px 2px 32px 0px';
+            // Only the chat window has a shadow, a light one that just marks its edge; the launcher has none.
+            this.IFRAME_BOX_SHADOW = 'rgba(9, 14, 21, 0.06) 0px 0px 0px 1px, rgba(9, 14, 21, 0.08) 0px 4px 16px 0px';
+            this.LAUNCHER_BOX_SHADOW = 'none';
             this.IFRAME_WIDTH = '400px';
             this.IFRAME_HEIGHT = '704px';
             this.EXPANDED_WIDTH = '750px';
@@ -38,6 +39,8 @@
             this.CLOSE_MS = 150;
             this.reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
             this.MOBILE_LAUNCHER_SIZE = 48;
+            // The first ask on a page follows the campaigns' delay (at least 1s); retries back off from 2s up to 60s.
+            this.CAMPAIGN_FIRST_ASK_MIN = 1;
             this.CAMPAIGN_POLL_MIN = 2;
             this.CAMPAIGN_POLL_MAX = 60;
 
@@ -671,9 +674,10 @@
             if (!this.iframe) return;
 
             if (!this.isChatVisible && this.campaignData && this.previewHost && this.unreadCount === 0) {
-                this.postToIframe({ type: 'CAMPAIGN_EVENT', event: 'opened', id: this.campaignData.id });
+                this.postToIframe({ type: 'CAMPAIGN_EVENT', event: 'opened', id: this.campaignData.id, ...(this.campaignReply ? { reply: this.campaignReply } : {}) });
                 this.campaignData = null;
             }
+            this.campaignReply = '';
 
             this.isMobile = window.innerWidth <= this.MOBILE_BREAKPOINT;
             this.isChatVisible = true;
@@ -752,7 +756,7 @@
         iframeTransition (durationMs) {
             const fade = `opacity ${durationMs}ms ${this.EASE_OUT}`;
             if (this.reducedMotion) return fade;
-            return `width 0.18s ease, height 0.18s ease, bottom 0.18s ease, border-radius 0.18s ease, box-shadow 0.18s ease, ${fade}, transform ${durationMs}ms ${this.EASE_OUT}`;
+            return `width 0.18s ease, height 0.18s ease, bottom 0.18s ease, border-radius 0.18s ease, ${fade}, transform ${durationMs}ms ${this.EASE_OUT}`;
         }
 
         iframeHiddenTransform () {
@@ -869,7 +873,8 @@
                 const snapshot = invitation.snapshot;
                 data = { ...data, identity: 'campaign', previews: [{
                     key: invitation.id, campaign: true, name: snapshot.sender, avatar: snapshot.avatar,
-                    text: snapshot.message.slice(0, 240),
+                    text: snapshot.message.slice(0, 240), banner: snapshot.image || '',
+                    replies: Array.isArray(snapshot.quick_replies) ? snapshot.quick_replies.filter(r => typeof r === 'string' && r.trim()).slice(0, 6) : [],
                 }] };
             }
             if (!data || !this.widgetLoaded || this.isChatVisible || this.hideLauncher) {
@@ -882,7 +887,8 @@
             let dismissed = this.dismissedPreviews || [];
             try { dismissed = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch {}
             const previews = data.previews.filter(item => !dismissed.includes(item.key)).slice(0, 3);
-            const signature = JSON.stringify([previews, data.theme, data.labels]);
+            const accent = this.launcherColor();
+            const signature = JSON.stringify([previews, data.theme, data.labels, accent]);
             if (signature === this.previewSignature) return;
             this.previewSignature = signature;
             this.previewHost?.remove();
@@ -894,10 +900,11 @@
             Object.assign(host.style, { position: 'fixed', zIndex: '9998', bottom: `${spacing.bottom + this.launcherSize() + 12}px`, [side]: `${spacing.side}px`, width: `min(340px, calc(100vw - ${spacing.side * 2}px))` });
             host.style.setProperty('--align', side === 'left' ? 'flex-start' : 'flex-end');
             host.style.setProperty('--muted', data.theme.muted || data.theme.foreground);
+            host.style.setProperty('--accent', accent);
             this.ensurePreviewFont();
             const root = host.attachShadow({ mode: 'open' });
             const style = document.createElement('style');
-            style.textContent = ':host{font:14px/1.45 "Libredesk Inter",Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;padding:0}button:focus-visible{outline:2px solid;outline-offset:2px}.stack{display:flex;flex-direction:column;gap:10px;align-items:var(--align)}.card{position:relative;display:flex;max-width:100%;border-radius:18px;box-shadow:0 1px 3px rgba(9,14,21,.12),0 8px 28px rgba(9,14,21,.16);animation:rise .22s ease-out}.open{display:flex;gap:10px;align-items:flex-start;min-width:0;padding:12px 14px;text-align:left;border-radius:inherit}.body{display:flex;flex-direction:column;min-width:0;gap:4px}.title{font-size:16px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}.text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line}.avatar{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover}.image{margin-top:6px;max-width:160px;max-height:96px;border-radius:10px;object-fit:cover}.close{position:absolute;top:-8px;inset-inline-end:-8px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--muted);box-shadow:0 1px 3px rgba(9,14,21,.18);opacity:0;transition:opacity .15s}.card:hover .close,.card:focus-within .close{opacity:1}@media(hover:none){.close{opacity:1}}.all{font-size:12px;color:var(--muted);padding:4px 6px;border-radius:6px}.all:hover{text-decoration:underline}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.card{animation:none}}';
+            style.textContent = ':host{font:14px/1.45 "Libredesk Inter",Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;padding:0}button:focus-visible{outline:2px solid;outline-offset:2px}.stack{display:flex;flex-direction:column;gap:10px;align-items:var(--align)}.card{position:relative;display:flex;max-width:100%;border-radius:18px;box-shadow:0 1px 3px rgba(9,14,21,.12),0 8px 28px rgba(9,14,21,.16);animation:rise .22s ease-out}.open{display:flex;gap:10px;align-items:flex-start;min-width:0;padding:12px 14px;text-align:left;border-radius:inherit}.body{display:flex;flex-direction:column;min-width:0;gap:4px}.title{font-size:16px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}.text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line}.avatar{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover}.image{margin-top:6px;max-width:160px;max-height:96px;border-radius:10px;object-fit:cover}.close{position:absolute;top:-8px;inset-inline-end:-8px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--muted);box-shadow:0 1px 3px rgba(9,14,21,.18);opacity:0;transition:opacity .15s}.card:hover .close,.card:focus-within .close{opacity:1}@media(hover:none){.close{opacity:1}}.banner{flex-direction:column;gap:10px;padding:14px;width:100%;box-sizing:border-box}.banner .avatar{position:absolute;top:-10px;inset-inline-start:-10px;width:36px;height:36px;border-radius:10px;box-shadow:0 1px 3px rgba(9,14,21,.18)}.banner-image{display:block;width:100%;height:auto;max-height:360px;object-fit:cover;border-radius:12px}.meta{font-size:13px;color:var(--muted)}.replies{display:flex;flex-direction:column;align-items:var(--align);gap:8px;max-width:100%}.reply{max-width:100%;padding:8px 14px;border-radius:18px;font-size:14px;line-height:1.35;text-align:start;color:var(--accent);box-shadow:0 1px 3px rgba(9,14,21,.12),0 4px 14px rgba(9,14,21,.10);animation:rise .22s ease-out both;transition:transform .12s}.reply:hover{transform:translateY(-1px)}.all{font-size:12px;color:var(--muted);padding:4px 6px;border-radius:6px}.all:hover{text-decoration:underline}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.card{animation:none}}';
             root.append(style);
             const stack = document.createElement('div');
             stack.className = 'stack';
@@ -929,6 +936,25 @@
                     if (!item.campaign) this.postToIframe({ type: 'OPEN_CONVERSATION', uuid: item.conversation });
                     this.showChat();
                 });
+                if (item.banner) {
+                    const picture = safeImage(item.banner, 'banner-image');
+                    if (picture) {
+                        // A banner campaign: the picture carries the message, with the sender under it.
+                        card.style.width = '100%';
+                        open.className = 'open banner';
+                        picture.alt = item.text;
+                        const avatar = safeImage(item.avatar, 'avatar');
+                        if (avatar) open.append(avatar);
+                        const meta = document.createElement('span');
+                        meta.className = 'meta';
+                        meta.textContent = `${item.name} • ${data.labels.now || ''}`.replace(/ • $/, '');
+                        open.append(picture, meta);
+                        card.append(open, this.previewClose(item, data));
+                        stack.append(card);
+                        this.appendReplies(stack, item);
+                        continue;
+                    }
+                }
                 const avatar = safeImage(item.avatar, 'avatar');
                 if (avatar) open.append(avatar);
                 const body = document.createElement('span');
@@ -953,15 +979,9 @@
                 const image = safeImage(item.image, 'image');
                 if (image) body.append(image);
                 open.append(body);
-                const close = document.createElement('button');
-                close.type = 'button';
-                close.className = 'close';
-                close.textContent = '×';
-                close.setAttribute('aria-label', data.labels.dismiss);
-                Object.assign(close.style, { background: data.theme.background, border: `1px solid ${data.theme.border}` });
-                close.addEventListener('click', () => { this.dismissPreview(item.key); this.toggleButton.focus(); });
-                card.append(open, close);
+                card.append(open, this.previewClose(item, data));
                 stack.append(card);
+                this.appendReplies(stack, item);
             }
             if (previews.length > 1) {
                 const all = document.createElement('button');
@@ -974,6 +994,39 @@
             root.append(stack);
             document.body.append(host);
             this.previewHost = host;
+        }
+
+        previewClose (item, data) {
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'close';
+            close.textContent = '×';
+            close.setAttribute('aria-label', data.labels.dismiss);
+            Object.assign(close.style, { background: data.theme.background, border: `1px solid ${data.theme.border}` });
+            close.addEventListener('click', () => { this.dismissPreview(item.key); this.toggleButton.focus(); });
+            return close;
+        }
+
+        // Reply chips under a campaign card: a click opens the chat and sends that text as the visitor's reply.
+        appendReplies (stack, item) {
+            if (!item.campaign || !item.replies?.length) return;
+            const theme = this.previewData?.theme || {};
+            const list = document.createElement('div');
+            list.className = 'replies';
+            item.replies.forEach((text, index) => {
+                const reply = document.createElement('button');
+                reply.type = 'button';
+                reply.className = 'reply';
+                reply.textContent = text;
+                reply.style.animationDelay = `${60 * (index + 1)}ms`;
+                Object.assign(reply.style, { background: theme.background || '#fff', border: `1px solid ${theme.border || 'rgba(9,14,21,.08)'}` });
+                reply.addEventListener('click', () => {
+                    this.campaignReply = text;
+                    this.showChat();
+                });
+                list.append(reply);
+            });
+            stack.append(list);
         }
 
         // @font-face does not apply from inside a shadow root, so the bubbles' font is declared once on the host page.
@@ -994,7 +1047,7 @@
             this.campaignEvent = '';
             this.campaignElapsed = 0;
             this.campaignAsked = false;
-            this.campaignGap = Math.max(this.CAMPAIGN_POLL_MIN, this.campaignDelay);
+            this.campaignGap = Math.max(this.CAMPAIGN_FIRST_ASK_MIN, this.campaignDelay);
             if (this.campaignData) this.dropCampaign(this.campaignData.id);
             this.renderPreviews();
         }
@@ -1002,7 +1055,7 @@
         startCampaignTracking () {
             if (this.campaignInterval) return;
             let last = performance.now();
-            this.campaignGap = Math.max(this.CAMPAIGN_POLL_MIN, this.campaignDelay);
+            this.campaignGap = Math.max(this.CAMPAIGN_FIRST_ASK_MIN, this.campaignDelay);
             this.campaignInterval = setInterval(() => {
                 const now = performance.now();
                 const delta = Math.min((now - last) / 1000, 2);

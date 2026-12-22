@@ -55,7 +55,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@main/stores/user'
 import { useConversationStore } from '@main/stores/conversation'
-import { navIconMap } from '@main/constants/navIcons'
+import { navIconFilledMap } from '@main/constants/navIcons'
 import { useIsMobile } from '@shared-ui/composables'
 
 defineProps({
@@ -182,7 +182,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in filteredContactsNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconMap[item.icon]" v-if="item.icon" />
+                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
                     <span>{{ t(item.allLabelKey) }}</span>
                   </router-link>
                 </SidebarMenuButton>
@@ -210,7 +210,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in filteredReportsNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconMap[item.icon]" v-if="item.icon" />
+                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
                     <span>{{ t(item.titleKey) }}</span>
                   </router-link>
                 </SidebarMenuButton>
@@ -263,11 +263,15 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <SidebarMenuSub>
+                    <!-- Sub-items: text only, smaller than the groups. -->
+                    <SidebarMenuSub class="gap-0.5">
                       <SidebarMenuSubItem v-for="child in item.children" :key="child.titleKey">
-                        <SidebarMenuButton size="sm" :isActive="isActiveParent(child.href)" asChild>
+                        <SidebarMenuButton
+                          size="sm"
+                          :isActive="isActiveParent(child.href)"
+                          asChild
+                        >
                           <router-link :to="child.href">
-                            <component :is="navIconMap[child.icon]" v-if="child.icon" />
                             <span>{{
                               t(child.titleKey, child.isTitleKeyPlural === true ? 2 : 1)
                             }}</span>
@@ -296,7 +300,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in accountNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconMap[item.icon]" v-if="item.icon" />
+                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
                     <span>{{ t(item.titleKey) }}</span>
                   </router-link>
                 </SidebarMenuButton>

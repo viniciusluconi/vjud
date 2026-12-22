@@ -362,11 +362,7 @@
                     <FormItem>
                       <FormLabel>{{ $t('globals.terms.logoUrl') }}</FormLabel>
                       <FormControl>
-                        <Input
-                          type="url"
-                          placeholder="https://example.com/logo.png"
-                          v-bind="componentField"
-                        />
+                        <ImageUrlInput placeholder="https://example.com/logo.png" v-bind="componentField" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -519,11 +515,7 @@
                     <FormItem>
                       <FormLabel>{{ $t('globals.messages.backgroundImageUrl') }}</FormLabel>
                       <FormControl>
-                        <Input
-                          type="url"
-                          placeholder="https://example.com/background.jpg"
-                          v-bind="componentField"
-                        />
+                        <ImageUrlInput placeholder="https://example.com/background.jpg" v-bind="componentField" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -580,11 +572,7 @@
                       <FormItem>
                         <FormLabel>{{ $t('admin.inbox.livechat.launcher.logo') }}</FormLabel>
                         <FormControl>
-                          <Input
-                            type="url"
-                            placeholder="https://example.com/launcher-logo.png"
-                            v-bind="componentField"
-                          />
+                          <ImageUrlInput placeholder="https://example.com/launcher-logo.png" v-bind="componentField" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -914,11 +902,11 @@
                                     @change="updateHomeApps"
                                   />
                                   <FormGrid compact class="gap-2">
-                                    <Input
+                                    <ImageUrlInput
                                       v-model="item.image_url"
-                                      type="url"
                                       :placeholder="$t('globals.messages.coverImageUrl')"
                                       @change="updateHomeApps"
+                                      @uploaded="updateHomeApps"
                                     />
                                     <Input
                                       v-model="item.url"
@@ -1596,6 +1584,7 @@
 </template>
 
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 const HINT_CLASS = '!mt-2 text-muted-foreground text-xs flex items-start gap-1.5'
 
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'

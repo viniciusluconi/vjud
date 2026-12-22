@@ -27,7 +27,7 @@
             :key="name"
             type="button"
             :title="name"
-            class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-accent"
+            class="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-accent"
             :class="{ 'bg-accent': name === model }"
             @click="select(name)"
           >

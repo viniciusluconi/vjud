@@ -130,7 +130,7 @@
                     <Button
                       type="button"
                       variant="outline"
-                      class="h-auto min-w-0 flex-1 justify-start gap-3 px-3 py-2.5 text-left font-normal disabled:opacity-100"
+                      class="h-auto min-w-0 flex-1 justify-start gap-3 rounded-[20px] px-3 py-2.5 text-left font-normal disabled:opacity-100"
                       :class="{ 'font-medium': locale === loadedArticle.locale }"
                       :disabled="locale === loadedArticle.locale"
                       :aria-current="locale === loadedArticle.locale ? 'page' : undefined"
@@ -370,7 +370,7 @@
                   <FormItem>
                     <FormLabel>{{ t('helpCenter.metaImageURL') }}</FormLabel>
                     <FormControl>
-                      <Input type="text" placeholder="https://" v-bind="componentField" />
+                      <ImageUrlInput placeholder="https://" v-bind="componentField" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -469,6 +469,7 @@
 </template>
 
 <script setup>
+import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import { ref, watch, computed, nextTick } from 'vue'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'

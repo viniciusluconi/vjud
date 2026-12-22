@@ -1,7 +1,7 @@
 <template>
   <!-- WhatsApp Web's contact info drawer: a header with close (or back from a list) and the title,
        then the contact, "Media, links and docs" and the conversation's own sections, without tabs. -->
-  <div class="flex h-full min-h-0 flex-col bg-background">
+  <div class="flex h-full min-h-0 flex-col bg-card">
     <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-2">
       <Button
         v-if="view === 'details'"
@@ -44,7 +44,7 @@
           >
             <!-- Lucide's pencil fills the 24px box corner to corner while the X uses its middle:
                  drawn at 16px it covers the same ~15px as the close X; stroke 3 of 24 = the X's 2px. -->
-            <IconEdit class="!size-4" aria-hidden="true" />
+            <IconEdit aria-hidden="true" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ t('contact.editContact') }}</TooltipContent>
