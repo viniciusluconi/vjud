@@ -2,7 +2,6 @@ name: App móvel
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
     paths: &arquivos
       - 'mobile/**'
       - 'i18n/**'
@@ -30,40 +29,9 @@ env:
   XCODE: '26.6'
   # Drives the simulator (testes/simulador).
   MAESTRO: '2.14.0'
+  APP: mobile/build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
 
 jobs:
-  segredos:
-    # Says which Apple secrets are registered. Only the names are printed, never a value.
-    name: Segredos da Apple
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      prontos: ${{ steps.conferir.outputs.prontos }}
-    steps:
-      - id: conferir
-        env:
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          faltam=0
-          for nome in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY APPLE_TEAM_ID; do
-            if [ -n "${!nome}" ]; then
-              echo "$nome: cadastrado"
-              echo "- ✅ \`$nome\`" >> "$GITHUB_STEP_SUMMARY"
-            else
-              faltam=$((faltam + 1))
-              echo "::warning title=Falta um segredo da Apple::$nome não está cadastrado."
-              echo "- ❌ \`$nome\`" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          done
-          if [ "$faltam" -eq 0 ]; then
-            echo "prontos=sim" >> "$GITHUB_OUTPUT"
-          else
-            echo "prontos=nao" >> "$GITHUB_OUTPUT"
-          fi
-
   verificar:
     name: Tipos, lint e testes
     runs-on: ubuntu-latest
@@ -148,7 +116,23 @@ jobs:
 
       - run: npm ci
 
+      # Most changes are only in the app's own code. The native part, which takes most of the time, is compiled again
+      # only when something it is made of changes.
+      - name: Parte nativa já compilada
+        id: nativo
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.APP }}
+          key: app-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/**', 'mobile/modules/**') }}
+
+      - name: Trocar o código do app
+        if: steps.nativo.outputs.cache-hit
+        env:
+          EXPO_PUBLIC_TESTE: '1'
+        run: scripts/trocar-codigo.sh "../$APP"
+
       - uses: actions/cache@v4
+        if: ${{ !steps.nativo.outputs.cache-hit }}
         with:
           path: |
             mobile/ios/Pods
@@ -156,10 +140,13 @@ jobs:
           key: pods-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json', 'mobile/modules/**') }}
 
       - name: Dependências nativas
+        if: ${{ !steps.nativo.outputs.cache-hit }}
         working-directory: mobile/ios
         run: pod install
 
+      # Xcode signs what goes to the simulator by itself, with no certificate. Without that the Keychain refuses the app.
       - name: Compilar para o simulador
+        if: ${{ !steps.nativo.outputs.cache-hit }}
         env:
           EXPO_PUBLIC_TESTE: '1'
         run: |
@@ -167,12 +154,18 @@ jobs:
           xcodebuild build \
             -workspace ios/Vjud.xcworkspace -scheme Vjud -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/simulador ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build/simulador ARCHS=x86_64 \
             | tee build-simulador.log | xcbeautify --renderer github-actions
 
       - name: Registro da compilação
         if: failure()
         run: grep -nE "error:|fatal error|❌|\*\* BUILD FAILED" build-simulador.log | head -60 || true
+
+      - uses: actions/cache/save@v4
+        if: ${{ !steps.nativo.outputs.cache-hit }}
+        with:
+          path: ${{ env.APP }}
+          key: ${{ steps.nativo.outputs.cache-primary-key }}
 
       - name: Percorrer as telas no simulador
         env:
@@ -205,48 +198,3 @@ jobs:
             mobile/build/maestro-*
           if-no-files-found: warn
           retention-days: 7
-
-  testflight:
-    # Putting the label "testflight" on the pull request sends one build, for internal tests only. While the secrets
-    # are missing it goes as far as it can and says what is left.
-    name: Enviar ao TestFlight
-    needs: [segredos, verificar, ios]
-    if: github.event.action == 'labeled' && github.event.label.name == 'testflight'
-    runs-on: macos-26
-    timeout-minutes: 120
-    defaults:
-      run:
-        working-directory: mobile
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Xcode
-        working-directory: .
-        run: sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE }}
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-
-      - run: npm ci
-
-      - name: Dependências nativas
-        working-directory: mobile/ios
-        run: pod install
-
-      - name: Arquivar, assinar e enviar
-        env:
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          if [ "${{ needs.segredos.outputs.prontos }}" = sim ]; then
-            scripts/enviar-testflight.sh enviar
-          else
-            scripts/enviar-testflight.sh ensaio
-            echo '::error::O app está pronto, mas nada foi enviado: faltam segredos da Apple (veja o job "Segredos da Apple").'
-            exit 1
-          fi

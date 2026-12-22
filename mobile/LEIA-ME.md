@@ -31,7 +31,7 @@ npm run lint
 
 | Pasta | O quê |
 |---|---|
-| `app/` | as rotas. Cada arquivo só aponta para a tela em `features/` |
+| `app/` | as rotas. Cada arquivo só aponta para a tela em `features/`. O que está em `app/(app)/` só abre para quem entrou |
 | `features/` | as telas, por área |
 | `ui/` | componentes: botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
 | `theme/` | cores, medidas e letra, gerados do web |
@@ -54,3 +54,17 @@ npm run lint
 - **Estados**: toda tela mostra carregando, vazio, erro e sem conexão. `QueryView` e `ui/states` cobrem os quatro.
 - **Permissões**: `useCan('viajud:write')`. O que a pessoa não pode fazer não aparece.
 - Uma tela é `<Screen header={<Header … />}>`. O `Screen` traz o aviso de conexão e as folhas.
+- **Tela nova**: um arquivo em `app/(app)/`, o endereço em `navigation/routes` e, se abrir por cima das outras, o jeito dela em
+  `app/(app)/_layout.tsx`. `navigation/app.test.tsx` abre todas.
+
+## No GitHub
+
+`.github/workflows/mobile.yml` confere tipos, lint e testes, compila o app e o abre no simulador contra o servidor de verdade, com dados
+inventados (`scripts/simulador.sh`). As imagens de cada tela ficam no artefato `capturas`. A parte nativa só é compilada de novo quando muda;
+no resto das vezes, `scripts/trocar-codigo.sh` põe o código novo no app já compilado.
+
+## TestFlight
+
+O envio é pelo Codemagic (`codemagic.yaml`, na raiz), que guarda a chave e o certificado da Apple. Ele não começa sozinho: no Codemagic, abra
+o app do Vjud, escolha o branch e o fluxo **Vjud › TestFlight**. O build vai só para o teste interno. Antes do primeiro, o fluxo **Vjud ›
+Conferir o cadastro na Apple** diz em um minuto o que ainda falta cadastrar.
