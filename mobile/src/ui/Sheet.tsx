@@ -137,7 +137,7 @@ export function Sheet({
           </Animated.View>
         </KeyboardAvoidingView>
         <OverlayHost active={visible} />
-        <Toaster />
+        <Toaster inside />
       </GestureHandlerRootView>
     </Modal>
   )

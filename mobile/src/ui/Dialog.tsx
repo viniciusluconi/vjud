@@ -111,7 +111,7 @@ export function Dialog({
         </Animated.View>
       </KeyboardAvoidingView>
       <OverlayHost active={visible} />
-      <Toaster />
+      <Toaster inside />
     </Modal>
   )
 }

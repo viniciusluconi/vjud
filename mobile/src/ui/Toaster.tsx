@@ -1,5 +1,5 @@
 import { Platform, Pressable, View } from 'react-native'
-import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { FadeInUp, FadeOutUp, runOnJS } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FullWindowOverlay } from 'react-native-screens'
@@ -20,12 +20,16 @@ const LOOK: Record<ToastTone, { icon: IconName; color: ColorName }> = {
 
 const SWIPE = -20
 
-/** Toaster shows the short notices at the top of the screen, over anything. */
-export function Toaster() {
+/**
+ * Toaster shows the short notices at the top of the screen, over anything. On iOS it has a window of its own; on
+ * the others, each sheet and dialog repeats it `inside`, where it would be covered.
+ */
+export function Toaster({ inside }: { inside?: boolean }) {
   const items = useToasts((state) => state.items)
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  if (!items.length) return null
+  const ownWindow = Platform.OS === 'ios'
+  if (!items.length || (inside && ownWindow)) return null
   const list = (
     <View style={[styles.area, { top: insets.top + space(1) }]} pointerEvents="box-none">
       {items.map((item) => (
@@ -33,8 +37,14 @@ export function Toaster() {
       ))}
     </View>
   )
-  // On iOS only a window of its own stays above a screen presented as a modal.
-  return Platform.OS === 'ios' ? <FullWindowOverlay>{list}</FullWindowOverlay> : list
+  if (!ownWindow) return list
+  return (
+    <FullWindowOverlay>
+      <GestureHandlerRootView style={styles.window} pointerEvents="box-none">
+        {list}
+      </GestureHandlerRootView>
+    </FullWindowOverlay>
+  )
 }
 
 function Toast({ id, tone, text, action }: ToastItem) {
@@ -88,6 +98,7 @@ function Toast({ id, tone, text, action }: ToastItem) {
 }
 
 const useStyles = createStyles((colors) => ({
+  window: { flex: 1 },
   area: { position: 'absolute', left: space(4), right: space(4), gap: space(2) },
   toast: {
     flexDirection: 'row',
