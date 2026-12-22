@@ -39,7 +39,7 @@ export function Toaster({ inside }: { inside?: boolean }) {
   )
   if (!ownWindow) return list
   return (
-    <FullWindowOverlay>
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>
       <GestureHandlerRootView style={styles.window} pointerEvents="box-none">
         {list}
       </GestureHandlerRootView>

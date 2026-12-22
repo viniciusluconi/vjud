@@ -1,1 +1,12 @@
-{}
+{
+  "app.action.undo": "Desfazer",
+  "app.calc.cleared": "Cálculo limpo.",
+  "app.calc.instalment": "Parcela {number}",
+  "app.calc.noInterestDate": "Sem a data em “Juros desde”, esta parcela fica sem juros.",
+  "app.calc.payment": "Pagamento {number}",
+  "app.calc.percentage": "Percentual {number}",
+  "app.keyboard.done": "OK",
+  "app.keyboard.next": "Próximo campo",
+  "app.keyboard.previous": "Campo anterior",
+  "app.rules.uncertain": "A resposta não chegou. A regra pode ter sido cadastrada mesmo assim: confira a lista antes de pedir de novo."
+}

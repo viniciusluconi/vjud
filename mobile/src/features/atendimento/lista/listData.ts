@@ -1,0 +1,201 @@
+import { queryOptions, replaceEqualDeep, type InfiniteData } from '@tanstack/react-query'
+
+import { api } from '@/api/client'
+import { queryClient } from '@/api/queries'
+import type { ConversationListItem, FilterLeaf, Page } from '@/api/types/atendimento'
+import { useSession } from '@/session/store'
+import { conversationKeys, inboxesQuery } from '../queries'
+import type { ListKind, ListRef, OpenList } from './lists'
+
+// What is read of a list and how it is put together. Everything loaded stays in one page: with each message
+// the server's pages move, so they only serve to ask for more.
+
+export type ListData = InfiniteData<Page<ConversationListItem>>
+
+export const PAGE_SIZE = 25
+const REFRESH = 120_000
+
+const PATHS: Record<ListKind, (id?: number) => string> = {
+  all: () => '/conversations/all',
+  assigned: () => '/conversations/assigned',
+  unassigned: () => '/conversations/unassigned',
+  mentioned: () => '/conversations/mentioned',
+  team: (id) => `/teams/${id}/conversations/unassigned`,
+  view: (id) => `/views/${id}/conversations`
+}
+
+export const listKey = ({ list, inbox }: OpenList) =>
+  [...conversationKeys.lists, list.kind, list.id ?? null, inbox] as const
+
+/** openListOf reads back which list a key of the cache is. */
+export function openListOf(key: readonly unknown[]): OpenList {
+  const [kind, id, inbox] = key.slice(conversationKeys.lists.length)
+  return {
+    list: { kind: kind as ListKind, id: (id as number | null) ?? undefined },
+    inbox: inbox as number | null
+  }
+}
+
+function readPage({ list, inbox }: OpenList, page: number, signal?: AbortSignal) {
+  const filter: FilterLeaf = {
+    model: 'conversations',
+    field: 'inbox_id',
+    operator: 'equals',
+    value: String(inbox)
+  }
+  return api.get<Page<ConversationListItem>>(`/api/v1${PATHS[list.kind](list.id)}`, {
+    query: {
+      page,
+      page_size: PAGE_SIZE,
+      order_by: 'conversations.last_message_at',
+      order: 'desc',
+      filters: inbox ? JSON.stringify([filter]) : undefined
+    },
+    signal
+  })
+}
+
+/** listQuery reads the first page, and joins it to what is already loaded. */
+export const listQuery = (open: OpenList) =>
+  queryOptions<ListData>({
+    queryKey: listKey(open),
+    queryFn: async ({ signal, queryKey }) => {
+      const before = queryClient.getQueryData<ListData>(queryKey)
+      const page = await readPage(open, 1, signal)
+      return joinFirstPage(page, before, queryClient.getQueryData<ListData>(queryKey))
+    },
+    placeholderData: () => startingRows(open),
+    refetchInterval: REFRESH,
+    // A live change makes the list look new, but says nothing about what was missed.
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    // Rows change places all the time: they are compared one by one, by conversation, when joined.
+    structuralSharing: false
+  })
+
+/** readMore reads the rows after the ones already loaded. */
+export async function readMore(open: OpenList, loaded: number) {
+  const page = await readPage(open, nextPage(loaded))
+  queryClient.setQueryData<ListData>(listKey(open), (data) => data && joinNextPage(data, page))
+}
+
+/** startOver keeps only the first page, just read, so what left the list further down goes too. */
+export const startOver = (open: OpenList) =>
+  queryClient.setQueryData<ListData>(
+    listKey(open),
+    (data) => data && withRows(data, inOrder(rowsOf(data)).slice(0, PAGE_SIZE), totalOf(data))
+  )
+
+/** startingRows is what the list of everything already has of another one, while the server answers. */
+function startingRows(open: OpenList): ListData | undefined {
+  const all = queryClient.getQueryData<ListData>(listKey({ list: { kind: 'all' }, inbox: null }))
+  const rows = rowsOf(all).filter((row) => enters(row, open))
+  return all && rows.length ? withRows(all, rows) : undefined
+}
+
+// ---------------------------------------------------------------- rows
+
+export const rowsOf = (data: ListData | undefined) =>
+  data?.pages.flatMap((page) => page.results) ?? []
+
+export const totalOf = (data: ListData | undefined) => data?.pages[0]?.total ?? 0
+
+const inOnePage = (page: Page<ConversationListItem>): ListData => ({
+  pages: [page],
+  pageParams: [1]
+})
+
+/** withRows changes the rows of a list. Without a new total, it follows how many entered or left. */
+export function withRows(
+  data: ListData,
+  results: ConversationListItem[],
+  total = Math.max(0, totalOf(data) + results.length - rowsOf(data).length)
+): ListData {
+  return inOnePage({ ...data.pages[0]!, results, total })
+}
+
+const time = ({ last_message_at: at }: ConversationListItem) => (at ? Date.parse(at) : 0)
+
+/** inOrder sorts as the server does: what the person pinned, then the latest message. */
+export const inOrder = (rows: ConversationListItem[]): ConversationListItem[] =>
+  rows
+    // Reading a date is slow, and the list is sorted at each message.
+    .map((row) => ({ row, at: time(row) }))
+    .sort((a, b) => Number(b.row.pinned) - Number(a.row.pinned) || b.at - a.at)
+    .map(({ row }) => row)
+
+/**
+ * belongs tells whether a conversation is part of a list, as far as the app can know: only the server
+ * decides on the mentions and on the filters of a view.
+ */
+export function belongs(row: Assignment, list: ListRef, me: number | undefined): boolean {
+  if (list.kind === 'assigned') return row.assigned_user_id === me
+  if (list.kind === 'unassigned') return !row.assigned_user_id && !row.assigned_team_id
+  if (list.kind === 'team') return row.assigned_team_id === list.id && !row.assigned_user_id
+  return true
+}
+
+type Assignment = Pick<ConversationListItem, 'assigned_user_id' | 'assigned_team_id'>
+
+/** enters tells whether a conversation the list does not have yet goes into it. */
+export function enters(row: ConversationListItem, { list, inbox }: OpenList): boolean {
+  if (list.kind === 'mentioned' || list.kind === 'view') return false
+  if (!belongs(row, list, useSession.getState().agent?.id)) return false
+  if (!inbox) return true
+  // A row brings the name and the channel of its inbox, not its id.
+  const chosen = queryClient.getQueryData(inboxesQuery.queryKey)?.find(({ id }) => id === inbox)
+  return chosen?.name === row.inbox_name && chosen.channel === row.inbox_channel
+}
+
+/** shownRows is what the list shows, in order. */
+export const shownRows = (
+  data: ListData | undefined,
+  list: ListRef,
+  me: number | undefined
+): ConversationListItem[] => inOrder(rowsOf(data).filter((row) => belongs(row, list, me)))
+
+/** nextPage is the server's page where the first row not loaded yet is. */
+export const nextPage = (loaded: number) => Math.floor(loaded / PAGE_SIZE) + 1
+
+export function joinNextPage(data: ListData, page: Page<ConversationListItem>): ListData {
+  const rows = rowsOf(data)
+  const known = new Set(rows.map((row) => row.uuid))
+  const added = page.results.filter((row) => !known.has(row.uuid))
+  // Nothing new is the end, whatever the total. A page without rows even says that it is zero.
+  return withRows(data, [...rows, ...added], added.length ? page.total : rows.length)
+}
+
+/**
+ * joinFirstPage puts a new reading of the first page over the rows already loaded: the page tells all about
+ * its own stretch, and what is older stays. What changed while the answer was on its way is newer than it.
+ */
+export function joinFirstPage(
+  page: Page<ConversationListItem>,
+  before: ListData | undefined,
+  now: ListData | undefined
+): ListData {
+  const old = byUuid(before)
+  const known = byUuid(now)
+  const isNews = (row: ConversationListItem) => old.get(row.uuid) !== row
+
+  const read = page.results.filter(({ uuid }) => known.has(uuid) || !old.has(uuid))
+  const uuids = new Set(read.map((row) => row.uuid))
+  const end = page.results.at(-1)
+  // Without a row in common, more than a page arrived meanwhile and nobody knows what is in between.
+  const continues = page.total > page.results.length && read.some((row) => old.has(row.uuid))
+  const older = [...known.values()].flatMap((row) => {
+    if (uuids.has(row.uuid)) return []
+    if (isNews(row)) return [row]
+    // Everything pinned comes in the first page, so this one no longer is.
+    const rest = row.pinned ? { ...row, pinned: false } : row
+    return continues && end && time(rest) <= time(end) ? [rest] : []
+  })
+  const rows = read.map((row) => {
+    const mine = known.get(row.uuid)
+    return mine && isNews(mine) ? mine : replaceEqualDeep(mine, row)
+  })
+  return inOnePage({ ...page, results: [...rows, ...older] })
+}
+
+const byUuid = (data: ListData | undefined) => new Map(rowsOf(data).map((row) => [row.uuid, row]))

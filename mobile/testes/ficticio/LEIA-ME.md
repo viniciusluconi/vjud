@@ -9,13 +9,14 @@ tribunal: só responde ao servidor local e escreve no banco local. O WhatsApp (G
 também são de mentira e ficam no mesmo processo. Os scripts só aceitam endereços desta máquina, e o servidor
 recebe um proxy que não leva a lugar nenhum, para que nada saia para a internet.
 
-Tudo é inventado: os números de processo terminam em `-00`, que nenhum processo real tem; os telefones são da
-faixa +55 11 90000; os e-mails usam `.invalid` e `example.com`. Não coloque dado real aqui.
+Tudo é inventado: os números de processo têm `-00` como dígito verificador, o que nenhum processo real tem; os
+telefones são da faixa +55 11 90000; os e-mails usam `.invalid` e `example.com`. Não coloque dado real aqui.
 
 ## O que precisa
 
 - Node 22 ou mais novo, sem instalar pacote nenhum
-- Postgres em execução, com um usuário que possa criar bancos, e o `psql` (no PATH, no Homebrew ou na variável `PSQL`)
+- Postgres 13 ou mais novo em execução, com um usuário que possa criar bancos, e o `psql` (no PATH, no Homebrew ou na
+  variável `PSQL`)
 - Redis em execução
 - O binário do servidor com os arquivos embutidos: `make build`, na raiz do repositório, gera o `./libredesk`
 
@@ -32,8 +33,10 @@ seu usuário, sem senha: `--dsn postgres://$(whoami)@127.0.0.1:5432`.
 
 ## Como iniciar
 
+Na raiz do repositório:
+
 ```sh
-node iniciar.mjs --binario ./libredesk --pasta /tmp/vjud-ficticio
+node mobile/testes/ficticio/iniciar.mjs --binario ./libredesk --pasta /tmp/vjud-ficticio
 ```
 
 Leva uns 20 segundos e escreve uma linha JSON com os endereços e os pids. Para parar, Ctrl-C ou `kill` no
@@ -49,8 +52,8 @@ Leva uns 20 segundos e escreve uma linha JSON com os endereços e os pids. Para 
 | `--so-semear`  |                                                 | recria o banco, grava os dados e sai                 |
 | `--sem-semear` |                                                 | inicia com o banco e a pasta que já existem          |
 
-O banco do Postgres, o do Redis e a pasta de trabalho são **apagados a cada início**. Para dois ambientes ao
-mesmo tempo, mude os três e as portas.
+Sem `--sem-semear`, o banco do Postgres, o do Redis e a pasta de trabalho são **apagados**. Para dois ambientes
+ao mesmo tempo, mude os três e as portas.
 
 Use `http://localhost:9100`, e não `127.0.0.1`: sem HTTPS, o servidor só aceita o WebSocket cuja origem é
 `localhost`.
@@ -115,8 +118,8 @@ Endereços só deste ambiente, sem senha, na porta do robô:
 ## Conferência
 
 ```sh
-node verificar.mjs --pasta /tmp/vjud-ficticio              # logo depois de iniciar
-node verificar.mjs --pasta /tmp/vjud-ficticio --cenarios   # também usa o robô; muda os dados
+node mobile/testes/ficticio/verificar.mjs --pasta /tmp/vjud-ficticio              # logo depois de iniciar
+node mobile/testes/ficticio/verificar.mjs --pasta /tmp/vjud-ficticio --cenarios   # também usa o robô; muda os dados
 ```
 
 ## Detalhes

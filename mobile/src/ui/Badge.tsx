@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 
+import { Icon, type IconName } from '@/icons/Icon'
 import { createStyles, space, withAlpha, type ColorName } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from './Text'
@@ -14,10 +15,22 @@ const FOREGROUND: Record<BadgeVariant, ColorName> = {
   outline: 'foreground'
 }
 
-export function Badge({ label, variant = 'default' }: { label: string; variant?: BadgeVariant }) {
+export function Badge({
+  label,
+  variant = 'default',
+  icon,
+  small
+}: {
+  label: string
+  variant?: BadgeVariant
+  icon?: IconName
+  /** Beside a name in a list. */
+  small?: boolean
+}) {
   const styles = useStyles()
   return (
-    <View style={[styles.badge, styles[variant]]}>
+    <View style={[styles.badge, styles[variant], small && styles.small]}>
+      {icon ? <Icon name={icon} size={12} color={FOREGROUND[variant]} /> : null}
       <Text size="xs" weight="semibold" color={FOREGROUND[variant]} numberOfLines={1}>
         {label}
       </Text>
@@ -58,12 +71,14 @@ const useStyles = createStyles((colors, theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    gap: space(1),
     minHeight: 22,
     paddingHorizontal: space(2.5),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'transparent'
   },
+  small: { minHeight: 18, paddingHorizontal: space(1.5) },
   default: { backgroundColor: colors.primary, boxShadow: shadows.small },
   secondary: { backgroundColor: colors.secondary },
   destructive: { backgroundColor: colors.destructive, boxShadow: shadows.small },

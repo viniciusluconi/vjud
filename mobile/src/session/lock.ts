@@ -1,5 +1,5 @@
 import * as LocalAuthentication from 'expo-local-authentication'
-import { AppState } from 'react-native'
+import { AppState, Keyboard } from 'react-native'
 import { create } from 'zustand'
 
 import { t } from '@/i18n'
@@ -34,15 +34,24 @@ export async function unlock() {
   if (await askIdentity()) useLock.setState({ locked: false })
 }
 
-/** watchLock covers the app when it comes back after a while. */
+/**
+ * watchLock covers the app as it leaves, so nothing shows when it comes back. A short absence uncovers it; after a
+ * longer one it asks for Face ID.
+ */
 export function watchLock() {
   let leftAt = 0
   const subscription = AppState.addEventListener('change', (state) => {
-    if (state === 'background') leftAt = Date.now()
-    else if (state === 'active' && leftAt) {
+    if (state === 'background' && useSession.getState().lockEnabled) {
+      // One that was already locked stays so until someone unlocks it.
+      if (!useLock.getState().locked) leftAt = Date.now()
+      // A field in use would bring the keyboard back over the lock.
+      Keyboard.dismiss()
+      useLock.setState({ locked: true })
+    } else if (state === 'active' && leftAt) {
       const away = Date.now() - leftAt
       leftAt = 0
-      if (useSession.getState().lockEnabled && away > GRACE_MS) useLock.setState({ locked: true })
+      if (away > GRACE_MS) void unlock()
+      else useLock.setState({ locked: false })
     }
   })
   return () => {

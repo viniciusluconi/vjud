@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
+import { Keyboard } from 'react-native'
 
-import { isApiError } from '@/api/errors'
+import { errorMessage, isApiError, type ApiError } from '@/api/errors'
 import type {
   FilingRecord,
   ProcessMode,
@@ -13,7 +14,13 @@ import { shareBytes } from '@/features/arquivos/files'
 import { t, tAny } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { routes } from '@/navigation/routes'
-import { isEproc, type CaseAction, type CaseActionId, type CaseTab } from '@/shared/viajud'
+import {
+  hasPetition,
+  isEproc,
+  type CaseAction,
+  type CaseActionId,
+  type CaseTab
+} from '@/shared/viajud'
 import { confirm, confirmWithText } from '@/ui/menus'
 import { copyText } from '@/ui/rows'
 import { toast } from '@/ui/toast'
@@ -45,7 +52,21 @@ const MODE_TOASTS = {
   analisar: 'viajud.toast.queuedGenerate'
 } as const
 
-export const openCase = (id: number, tab?: CaseTab) => router.push(routes.case(id, tab))
+/**
+ * reportFailure tells why something asked of the server was not done. Without an answer it may have been done, so
+ * the person is told to look first, at the case as it is now.
+ */
+export function reportFailure(error: unknown, check = t('viajud.waiver.checkBeforeRetry')) {
+  if (isApiError(error) && !error.uncertain) return toast.error(error)
+  toast.error(`${errorMessage(error)} ${check}`)
+  refreshViajud()
+}
+
+export function openCase(id: number, tab?: CaseTab) {
+  // Found by a search, the case would open under the keyboard.
+  Keyboard.dismiss()
+  router.push(routes.case(id, tab))
+}
 
 /** fileCases opens the review of a filing. Nothing is sent before its last button. */
 export function fileCases(ids: number[], system: string) {
@@ -68,6 +89,15 @@ async function processOne(item: ViajudCase, mode: ProcessMode, orientation?: str
   else if (ignorados[0]?.motivo) toast.info(ignorados[0].motivo)
   else toast.info(t('viajud.toast.alreadyRunning'))
 }
+
+/** Downloading only the files takes the ready petition out of the case until another version is written. */
+const confirmFetchOnly = async (item: ViajudCase) =>
+  !hasPetition(item) ||
+  confirm({
+    title: t('app.case.fetchOnly.title'),
+    description: t('app.case.fetchOnly.description'),
+    action: t('viajud.action.fetchOnly')
+  })
 
 async function copyClientMessage(item: ViajudCase & { resultado?: { mensagem_cliente?: string } }) {
   const text =
@@ -141,6 +171,7 @@ export async function runCaseAction(
       case 'gerar':
       case 'coletar':
       case 'analisar':
+        if (id === 'coletar' && !(await confirmFetchOnly(item))) return
         await processOne(item, id, orientation)
         break
       case 'reservar':
@@ -154,12 +185,9 @@ export async function runCaseAction(
     }
     refreshViajud()
   } catch (error) {
-    toast.error(error)
-    // Without an answer the server may have done it, and someone may have changed the owner first: show how
-    // the case is now.
-    if (!isApiError(error) || error.uncertain || ['reservar', 'assumir', 'liberar'].includes(id)) {
-      refreshViajud()
-    }
+    reportFailure(error)
+    // Someone may have changed the owner first: show who has it now.
+    if (['reservar', 'assumir', 'liberar'].includes(id)) refreshViajud()
   }
 }
 
@@ -174,9 +202,13 @@ export async function settleRecord(
 ) {
   const eproc = isEproc(item.sistema)
   const eprocWaiver = eproc && 'renuncia' in record && record.renuncia
-  let body: SettleBody = { sem_movimento: true }
-  if (happened) {
-    const receipt = await confirmWithText({
+  const settle = async (body: SettleBody) => {
+    if (waiver) await viajudApi.settleWaiver(item.id, record.id, body)
+    else await viajudApi.settleFiling(item.id, record.id, body)
+    toast.success(t('viajud.toast.reconciled'))
+  }
+  const askReceipt = (initial?: string, error?: string) =>
+    confirmWithText({
       title: t('viajud.confirm.receipt.title'),
       description: t(
         eprocWaiver
@@ -185,30 +217,42 @@ export async function settleRecord(
             ? 'viajud.confirm.receipt.eprocPetition'
             : 'viajud.confirm.receipt.projudi'
       ),
-      field: { label: t('viajud.confirm.receipt.field') },
+      field: { label: t('viajud.confirm.receipt.field'), numeric: eproc, initial, error },
       action: t('viajud.confirm.receipt.action')
     })
-    if (!receipt) return
-    body = { confirmacao: receipt }
-  } else {
-    const sure = await confirm({
-      title: t('viajud.confirm.resend.title'),
-      description: t(
-        waiver || eprocWaiver ? 'viajud.confirm.resend.waiver' : 'viajud.confirm.resend.filing'
-      ),
-      action: t('viajud.confirm.resend.action')
-    })
-    if (!sure) return
-  }
+
   try {
-    if (waiver) await viajudApi.settleWaiver(item.id, record.id, body)
-    else await viajudApi.settleFiling(item.id, record.id, body)
-    toast.success(t('viajud.toast.reconciled'))
+    if (happened) {
+      let receipt = await askReceipt()
+      if (!receipt) return
+      while (receipt) {
+        try {
+          await settle({ confirmacao: receipt })
+          break
+        } catch (error) {
+          if (!isRefusal(error)) throw error
+          // What was typed comes back, with the reason, to be corrected.
+          receipt = await askReceipt(receipt, error.message)
+        }
+      }
+    } else {
+      const sure = await confirm({
+        title: t('viajud.confirm.resend.title'),
+        description: t(
+          waiver || eprocWaiver ? 'viajud.confirm.resend.waiver' : 'viajud.confirm.resend.filing'
+        ),
+        action: t('viajud.confirm.resend.action')
+      })
+      if (!sure) return
+      await settle({ sem_movimento: true })
+    }
   } catch (error) {
-    toast.error(error)
+    reportFailure(error)
   }
   refreshViajud()
 }
+
+const isRefusal = (error: unknown): error is ApiError => isApiError(error) && error.kind === 'input'
 
 /** actionName is an action's full name for who does not see the screen: "Protocolar no Projudi · 000…". */
 export const actionName = (action: CaseAction, caseNumber: string) =>

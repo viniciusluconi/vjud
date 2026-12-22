@@ -33,8 +33,7 @@ export async function readCredential(): Promise<Credential | null> {
 }
 
 export async function saveCredential(credential: Credential, locked: boolean) {
-  // An item keeps the protection it was created with, so changing it means writing it again.
-  await keychain.remove(KEY)
+  // Writing it again, with or without Face ID, takes the place of the one that was there.
   await keychain.write(KEY, JSON.stringify(credential), locked)
   if (locked) await AsyncStorage.setItem(LOCK_KEY, '1')
   else await AsyncStorage.removeItem(LOCK_KEY)

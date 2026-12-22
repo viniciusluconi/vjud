@@ -92,6 +92,10 @@ interface ButtonProps extends CommonProps {
   icon?: IconName
   /** Something else before the text, such as the logo of an identity provider. */
   leading?: ReactNode
+  /** A number after the text, such as how many cases a filter has. */
+  count?: number | string
+  /** For one of a group of choices: whether it is the one in use. */
+  selected?: boolean
   /** As wide as its container. */
   block?: boolean
   /** What it says to who does not see the screen, when the label alone is not enough. */
@@ -105,11 +109,13 @@ export function Button({
   size = 'default',
   icon,
   leading,
+  count,
+  selected,
   loading,
   disabled,
   block,
   style,
-  accessibilityLabel = label,
+  accessibilityLabel = count === undefined ? label : `${label}, ${count}`,
   ...props
 }: ButtonProps) {
   const styles = useStyles()
@@ -123,7 +129,7 @@ export function Button({
       still={variant === 'link'}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
+      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading), selected }}
       hitSlop={Math.max(0, (MIN_TARGET - height) / 2)}
       style={[
         styles.base,
@@ -146,6 +152,16 @@ export function Button({
         >
           {label}
         </Text>
+        {count === undefined ? null : (
+          <Text
+            size={text}
+            weight="medium"
+            tabular
+            color={variant === 'default' ? color : 'mutedForeground'}
+          >
+            {count}
+          </Text>
+        )}
       </View>
       {loading ? (
         <View style={styles.spinner}>

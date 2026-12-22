@@ -1,1 +1,19 @@
-{}
+{
+  "app.emoji.activities": "Atividades",
+  "app.emoji.faces": "Rostos e emoções",
+  "app.emoji.flags": "Bandeiras",
+  "app.emoji.food": "Comida e bebida",
+  "app.emoji.nature": "Animais e natureza",
+  "app.emoji.objects": "Objetos",
+  "app.emoji.people": "Pessoas e corpo",
+  "app.emoji.places": "Viagens e lugares",
+  "app.emoji.symbols": "Símbolos",
+  "app.thread.deleted": "Esta conversa foi excluída.",
+  "app.thread.notSent": "Mensagem não enviada",
+  "app.thread.sendAnyway": "Enviar de novo",
+  "app.thread.touchToRemove": "Toque para remover",
+  "app.thread.transcriptFile": "transcricao-{reference}.txt",
+  "app.thread.uncertain": "Envio não confirmado",
+  "app.thread.uncertainDescription": "A conexão caiu depois do envio e não deu para saber se a mensagem chegou. Confira a conversa antes de enviar de novo.",
+  "app.thread.unreadMany": "{count} ou mais mensagens não lidas"
+}

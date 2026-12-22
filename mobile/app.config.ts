@@ -32,6 +32,8 @@ const config: ExpoConfig = {
       NSCameraUsageDescription: 'A câmera é usada para fotografar o que você envia nas conversas.',
       NSPhotoLibraryUsageDescription:
         'As fotos são usadas para enviar imagens nas conversas e no seu perfil.',
+      NSPhotoLibraryAddUsageDescription:
+        'O Vjud salva em Fotos as imagens e os vídeos que você escolher.',
       NSMicrophoneUsageDescription: 'O microfone é usado para gravar mensagens de voz.'
     },
     entitlements: { 'aps-environment': 'production' },

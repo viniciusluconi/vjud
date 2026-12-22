@@ -5,6 +5,7 @@ import { queryClient } from '@/api/queries'
 import type {
   Conversation,
   ConversationListItem,
+  Draft,
   Inbox,
   Page,
   Priority,
@@ -72,6 +73,12 @@ export const settingsQuery = queryOptions({
   queryKey: ['ajustes'],
   queryFn: ({ signal }) => api.get<GeneralSettings>(`${BASE}/settings/general`, { signal }),
   staleTime: KEPT
+})
+
+/** What the person began to write and did not send, in every conversation. The composer keeps it up to date. */
+export const draftsQuery = queryOptions({
+  queryKey: ['rascunhos'],
+  queryFn: ({ signal }) => api.get<Draft[]>(`${BASE}/drafts`, { signal })
 })
 
 type ListData = InfiniteData<Page<ConversationListItem>>

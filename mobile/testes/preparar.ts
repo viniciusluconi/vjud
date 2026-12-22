@@ -36,6 +36,15 @@ jest.mock('react-native/Libraries/Modal/Modal', () => {
   return { __esModule: true, default: Modal }
 })
 
+// The phone's measures, which sheets and dialogs start from.
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  initialWindowMetrics: {
+    frame: { x: 0, y: 0, width: 402, height: 874 },
+    insets: { top: 62, left: 0, right: 0, bottom: 34 }
+  }
+}))
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )

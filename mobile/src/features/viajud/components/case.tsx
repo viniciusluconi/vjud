@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { useAgentById } from '@/api/people'
 import type { CaseFile, Notice, ViajudCase } from '@/api/types/viajud'
@@ -18,7 +18,13 @@ import {
 } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
-import { Button, IconButton, type ButtonSize, type ButtonVariant } from '@/ui/Button'
+import {
+  Button,
+  IconButton,
+  type ButtonSize,
+  type ButtonVariant,
+  type IconButtonSize
+} from '@/ui/Button'
 import { Separator } from '@/ui/Card'
 import { showMenu } from '@/ui/menus'
 import { Text } from '@/ui/Text'
@@ -30,14 +36,17 @@ import { FileTypeIcon } from './badges'
 
 type RunOptions = Parameters<typeof runCaseAction>[2]
 
-/** useCaseAction runs an action of a case once at a time: a second touch waits for the first to end. */
-export function useCaseAction(item: ViajudCase, options?: RunOptions) {
+/**
+ * useCaseAction runs an action of a case once at a time: a second touch waits for the first to end. `options` is
+ * read when an action starts.
+ */
+export function useCaseAction(item: ViajudCase, options?: () => RunOptions) {
   const [running, setRunning] = useState<CaseAction | null>(null)
   const run = async (action: CaseAction) => {
     if (running) return
     setRunning(action)
     try {
-      await runCaseAction(action, item, options)
+      await runCaseAction(action, item, options?.())
     } finally {
       setRunning(null)
     }
@@ -45,7 +54,11 @@ export function useCaseAction(item: ViajudCase, options?: RunOptions) {
   return { running, run }
 }
 
-type CaseActionState = ReturnType<typeof useCaseAction>
+export type CaseActionState = ReturnType<typeof useCaseAction>
+
+/** The rules make the actions anew each time: one is known by what it does, and to which notice. */
+export const isRunning = ({ running }: CaseActionState, { action, chave }: CaseAction) =>
+  running?.action === action && running.chave === chave
 
 /** CaseActionButton is the next step of a case, as a button. */
 export function CaseActionButton({
@@ -54,7 +67,8 @@ export function CaseActionButton({
   state,
   size = 'sm',
   variant = action.action === 'cancelar' ? 'outline' : 'default',
-  block
+  block,
+  style
 }: {
   item: ViajudCase
   action: CaseAction
@@ -62,6 +76,7 @@ export function CaseActionButton({
   size?: ButtonSize
   variant?: ButtonVariant
   block?: boolean
+  style?: StyleProp<ViewStyle>
 }) {
   return (
     <Button
@@ -71,7 +86,8 @@ export function CaseActionButton({
       size={size}
       variant={variant}
       block={block}
-      loading={state.running === action}
+      style={style}
+      loading={isRunning(state, action)}
       disabled={state.running !== null}
       onPress={() => void state.run(action)}
     />
@@ -81,28 +97,37 @@ export function CaseActionButton({
 /** CaseMenuButton opens the other actions of a case. It is not drawn when there is none. */
 export function CaseMenuButton({
   item,
+  primary,
   actions,
   state,
+  size = 'icon-sm',
+  variant,
   header
 }: {
   item: ViajudCase
+  /** The main action, when its own button has no text: the menu names it, before the others. */
+  primary?: CaseAction | null
   actions: CaseAction[]
   state: CaseActionState
+  size?: IconButtonSize
+  variant?: ButtonVariant
   header?: boolean
 }) {
-  if (!actions.length) return null
+  const listed = primary ? [primary, ...actions] : actions
+  if (!listed.length) return null
   return (
     <IconButton
       icon="more-vert-outline-rounded"
       label={t('viajud.action.moreFor', { number: item.numero })}
-      size={header ? 'icon' : 'icon-sm'}
+      size={header ? 'icon' : size}
+      variant={variant}
       header={header}
-      loading={state.running !== null && actions.includes(state.running)}
+      loading={actions.some((action) => isRunning(state, action))}
       disabled={state.running !== null}
       onPress={() =>
         void showMenu({
           title: item.numero,
-          items: actions.map((action) => ({
+          items: listed.map((action) => ({
             label: tAny(action.label),
             icon: ACTION_ICONS[action.action],
             destructive: action.action === 'cancelar',
@@ -139,7 +164,7 @@ export function CaseOwner({
           label={actionName(lock, item.numero)}
           size="icon-xs"
           color="mutedForeground"
-          loading={state.running === lock}
+          loading={isRunning(state, lock)}
           disabled={state.running !== null}
           onPress={() => void state.run(lock)}
         />
@@ -169,8 +194,12 @@ export function TextList({ items }: { items: string[] | null | undefined }) {
     <View style={styles.list}>
       {shown.map((text, index) => (
         <View key={index} style={styles.bulletLine}>
-          <Text style={styles.bullet}>•</Text>
-          <Text style={[styles.shrink, styles.relaxed]}>{text}</Text>
+          <Text size="lg" style={styles.bullet}>
+            •
+          </Text>
+          <Text selectable relaxed style={styles.shrink}>
+            {text}
+          </Text>
         </View>
       ))}
     </View>
@@ -189,32 +218,40 @@ export const openCaseFile = (file: CaseFile) =>
 /** FileList is the files of a case: each one opens, and can be saved or sent. */
 export function FileList({ files }: { files: CaseFile[] }) {
   const styles = useStyles()
-  return files.map((file, index) => (
-    <View key={file.caminho}>
-      {index ? <Separator /> : null}
-      <View style={styles.file}>
-        <FileTypeIcon name={file.nome} />
-        <View style={styles.fileText}>
-          <Text weight="medium" numberOfLines={1}>
-            {fileLabel(file)}
-          </Text>
-          <Text size="xs" color="mutedForeground" numberOfLines={1}>
-            {file.nome}
-          </Text>
+  return (
+    <View style={styles.files}>
+      {files.map((file, index) => (
+        <View key={file.caminho}>
+          {index ? <Separator soft /> : null}
+          <View style={styles.file}>
+            <FileTypeIcon name={file.nome} />
+            <View style={styles.fileText}>
+              <Text weight="medium" numberOfLines={1}>
+                {fileLabel(file)}
+              </Text>
+              <Text size="xs" color="mutedForeground" numberOfLines={1}>
+                {file.nome}
+              </Text>
+            </View>
+            {canPreview(file.nome) ? (
+              <IconButton
+                size="icon-sm"
+                icon="visibility-outline-rounded"
+                label={`${t('viajud.action.open')} · ${fileLabel(file)}`}
+                onPress={() => openCaseFile(file)}
+              />
+            ) : null}
+            <ShareButton file={file} />
+          </View>
         </View>
-        {canPreview(file.nome) ? (
-          <IconButton
-            size="icon-sm"
-            icon="visibility-outline-rounded"
-            label={`${t('viajud.action.open')} · ${fileLabel(file)}`}
-            onPress={() => openCaseFile(file)}
-          />
-        ) : null}
-        <ShareButton file={file} />
-      </View>
+      ))}
     </View>
-  ))
+  )
 }
+
+/** shareCaseFile brings a file of the case and opens the share sheet, where it is saved or sent. */
+export const shareCaseFile = (file: CaseFile) =>
+  shareFile({ name: file.nome, path: filePath(file.caminho) }).catch(toast.error)
 
 function ShareButton({ file }: { file: CaseFile }) {
   const [busy, setBusy] = useState(false)
@@ -226,13 +263,8 @@ function ShareButton({ file }: { file: CaseFile }) {
       loading={busy}
       onPress={async () => {
         setBusy(true)
-        try {
-          await shareFile({ name: file.nome, path: filePath(file.caminho) })
-        } catch (error) {
-          toast.error(error)
-        } finally {
-          setBusy(false)
-        }
+        await shareCaseFile(file)
+        setBusy(false)
       }}
     />
   )
@@ -245,7 +277,7 @@ export function Fact({ label, children }: { label: string; children: string }) {
       <Text size="xs" color="mutedForeground">
         {label}
       </Text>
-      <Text>{children}</Text>
+      <Text selectable>{children}</Text>
     </View>
   )
 }
@@ -295,8 +327,14 @@ export function NoticeDetails({
   ]
   return (
     <View style={styles.notice}>
-      <Text weight="medium">{notice.evento || t('viajud.notice.noDescription')}</Text>
-      {lines ? <Text color="mutedForeground">{lines}</Text> : null}
+      <Text weight="medium" selectable>
+        {notice.evento || t('viajud.notice.noDescription')}
+      </Text>
+      {lines ? (
+        <Text color="mutedForeground" selectable>
+          {lines}
+        </Text>
+      ) : null}
       <View style={styles.facts}>
         {facts.map(([label, value]) =>
           value ? (
@@ -314,9 +352,10 @@ const useStyles = createStyles(() => ({
   shrink: { flexShrink: 1 },
   owner: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), flexShrink: 1 },
   list: { gap: space(1.5) },
-  bulletLine: { flexDirection: 'row', gap: space(2) },
-  bullet: { width: 12, textAlign: 'center' },
-  relaxed: { lineHeight: 22 },
+  bulletLine: { flexDirection: 'row' },
+  bullet: { flexShrink: 0, width: space(5), paddingLeft: 1.5, lineHeight: 21 },
+  // Only between the files is there space around the line.
+  files: { marginVertical: -space(2) },
   file: { flexDirection: 'row', alignItems: 'center', gap: space(2.5), paddingVertical: space(2) },
   fileText: { flex: 1, minWidth: 0 },
   notice: { gap: space(2) },

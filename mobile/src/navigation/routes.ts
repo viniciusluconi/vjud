@@ -35,10 +35,13 @@ export const routes = {
   }),
   waiveEproc: (id: number): Href => ({ pathname: '/renuncia/eproc', params: { id: String(id) } }),
 
-  /** A file of the server in the viewer. Use `openFile`. */
+  /**
+   * A file of the server in the viewer. Use `openFile`. The router decodes a parameter twice, and the address
+   * of a file has names of its own in it ("Cálculo & custas 10%.pdf").
+   */
   file: ({ name, path }: { name: string; path: string }): Href => ({
     pathname: '/arquivo',
-    params: { nome: name, caminho: path }
+    params: { nome: encodeURIComponent(name), caminho: encodeURIComponent(path) }
   }),
 
   /** Photos and videos over the whole screen. Use `openMedia`. */
@@ -54,9 +57,14 @@ export const routes = {
     pathname: '/conversa/detalhes',
     params: { uuid }
   }),
+  /** The photos, documents and links of a conversation, by month. */
+  sharedMedia: (uuid: string): Href => ({ pathname: '/conversa/midia', params: { uuid } }),
+  /** The private chat with the AI about a conversation. */
+  juno: (uuid: string): Href => ({ pathname: '/conversa/juno', params: { uuid } }),
   /** A chat with the AI about the cases and conversations. */
   assistant: (id: string): Href => ({ pathname: '/assistente/[id]', params: { id } }),
-  search: (): Href => '/busca',
+  /** The search in every conversation, already with a term when there is one. */
+  search: (term?: string): Href => ({ pathname: '/busca', params: { termo: term || undefined } }),
   newConversation: (contact?: number): Href => ({
     pathname: '/nova-conversa',
     params: { contato: contact === undefined ? undefined : String(contact) }
@@ -70,6 +78,7 @@ export const routes = {
   contacts: (): Href => '/contatos',
   contact: (id: number): Href => ({ pathname: '/contatos/[id]', params: { id: String(id) } }),
   newContact: (): Href => '/contatos/novo',
+  editContact: (id: number): Href => ({ pathname: '/contatos/editar', params: { id: String(id) } }),
 
   more: (): Href => '/mais',
   notifications: (): Href => '/notificacoes',

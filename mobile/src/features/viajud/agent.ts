@@ -16,4 +16,13 @@ const read = ({ agent }: SessionState): ViajudAgent => {
 /** useViajudAgent tells what the signed-in person may do in Viajud. */
 export const useViajudAgent = () => useSession(useShallow(read))
 
+/**
+ * useCaseAgent is what the person may do with a case, for `caseActions`. The web's rule lets a manager take over,
+ * release and cancel what is someone else's; the server also asks for `viajud:write`.
+ */
+export function useCaseAgent(): ViajudAgent {
+  const agent = useViajudAgent()
+  return { ...agent, canManage: agent.canManage && agent.canWrite }
+}
+
 export const viajudAgent = () => read(useSession.getState())

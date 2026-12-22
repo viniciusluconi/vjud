@@ -30,7 +30,8 @@ export function Avatar({ name, uri, size = 40, group, assistant, presence, style
   const [broken, setBroken] = useState('')
   const { surface, content } = avatarColor(name)
   const source = uri && broken !== uri ? fileSource(uri) : null
-  const icon = Math.round(size * (assistant ? 0.5 : 2 / 3))
+  // The robot fills more of the smallest circle, where half of it could not be told.
+  const icon = Math.round(size * (assistant ? (size > 20 ? 0.5 : 0.7) : 2 / 3))
   return (
     <View style={[{ width: size, height: size }, style]} accessibilityElementsHidden>
       <View

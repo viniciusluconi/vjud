@@ -8,7 +8,7 @@ appId: com.viniciusluconi.vjud
     commands:
       - tapOn: Agora Não|Agora não
 - extendedWaitUntil:
-    visible: Início
+    visible: Cumpridas hoje
     timeout: 60000
 - takeScreenshot: ${PASTA}/10-inicio
 - swipe:
@@ -16,42 +16,46 @@ appId: com.viniciusluconi.vjud
 - swipe:
     direction: UP
 - takeScreenshot: ${PASTA}/11-inicio-prazos
-- tapOn: Intimações
+- tapOn:
+    id: aba-intimacoes
 - waitForAnimationToEnd
 - takeScreenshot: ${PASTA}/20-intimacoes
-- tapOn: Processos
+- tapOn:
+    id: aba-processos
 - waitForAnimationToEnd
 - takeScreenshot: ${PASTA}/30-processos
-- tapOn: Conversas
+- tapOn:
+    id: aba-conversas
 - waitForAnimationToEnd
 - takeScreenshot: ${PASTA}/50-conversas
-- tapOn: Mais
+- tapOn:
+    id: aba-mais
 - waitForAnimationToEnd
 - takeScreenshot: ${PASTA}/80-mais
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 31-processo-analise, ENDERECO: "processo/${PROCESSO}?aba=analise" }
+    env: { NOME: 31-processo-analise, ENDERECO: 'processo/${PROCESSO}?aba=analise' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 32-processo-peca, ENDERECO: "processo/${PROCESSO}?aba=peca" }
+    env: { NOME: 32-processo-peca, ENDERECO: 'processo/${PROCESSO}?aba=peca' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 33-processo-peticoes, ENDERECO: "processo/${PROCESSO}?aba=peticoes" }
+    env: { NOME: 33-processo-peticoes, ENDERECO: 'processo/${PROCESSO}?aba=peticoes' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 34-processo-intimacoes, ENDERECO: "processo/${INCERTO}?aba=intimacoes" }
+    env: { NOME: 34-processo-intimacoes, ENDERECO: 'processo/${INCERTO}?aba=intimacoes' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 35-processo-autos, ENDERECO: "processo/${PROCESSO}?aba=autos" }
+    env: { NOME: 35-processo-autos, ENDERECO: 'processo/${PROCESSO}?aba=autos' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 51-conversa-whatsapp, ENDERECO: "conversa/${WHATSAPP}" }
+    env: { NOME: 51-conversa-whatsapp, ENDERECO: 'conversa/${WHATSAPP}' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 52-conversa-email, ENDERECO: "conversa/${EMAIL}" }
+    env: { NOME: 52-conversa-email, ENDERECO: 'conversa/${EMAIL}' }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 53-conversa-detalhes, ENDERECO: "conversa/detalhes?uuid=${WHATSAPP}" }
+    env: { NOME: 53-conversa-detalhes, ENDERECO: 'conversa/detalhes?uuid=${WHATSAPP}' }
 - runFlow:
     file: abrir.yaml
     env: { NOME: 54-busca, ENDERECO: busca }
@@ -60,7 +64,7 @@ appId: com.viniciusluconi.vjud
     env: { NOME: 60-contatos, ENDERECO: contatos }
 - runFlow:
     file: abrir.yaml
-    env: { NOME: 61-contato, ENDERECO: "contatos/${CONTATO}" }
+    env: { NOME: 61-contato, ENDERECO: 'contatos/${CONTATO}' }
 - runFlow:
     file: abrir.yaml
     env: { NOME: 70-calculo, ENDERECO: calculo }

@@ -5,6 +5,7 @@ import type {
   CaseFile,
   CaseState,
   CourtList,
+  CreatedRules,
   EprocDeadline,
   EprocFilingItem,
   EprocOptions,
@@ -26,12 +27,14 @@ import type {
   CalculationRequest,
   Criterion
 } from '@/api/types/calculo'
+import type { tAny } from '@/i18n'
 import * as calculation from '@web/viajud/calculation'
 import * as cases from '@web/viajud/cases'
 import * as courts from '@web/viajud/courts'
 import * as dates from '@web/viajud/dates'
 import * as files from '@web/viajud/files'
 import * as filing from '@web/viajud/filing'
+import * as rules from '@web/viajud/rules'
 import * as text from '@web/viajud/text'
 
 /** What the signed-in person may do in Viajud. */
@@ -63,6 +66,10 @@ export const describeUpcoming = dates.describeUpcoming as (
   value: unknown,
   now?: Date
 ) => RuleText | null
+/** The instants of a list, the earliest first, without what is not one. */
+export const sortInstants = dates.sortInstants as (
+  values: (string | null | undefined)[]
+) => string[]
 
 export const titleCase = text.titleCase as (value: string | null | undefined) => string
 export const courtUnitName = text.courtUnitName as (
@@ -129,11 +136,13 @@ export const FILTERS = cases.FILTERS as readonly {
   id: NoticeFilter
   test: (item: ViajudCase, userId?: number) => boolean
 }[]
+/** The filter of an id, or the one that shows everything when there is none. */
+export const filterById = cases.filterById as (id: unknown) => (typeof FILTERS)[number]
 export const ORDERS = cases.ORDERS as readonly CasesOrder[]
 
 export const isEproc = cases.isEproc as (system: string) => boolean
 export const isProjudi = cases.isProjudi as (system: string) => boolean
-export const hasPetition = cases.hasPetition as (item: ViajudCase) => boolean
+export const hasPetition = cases.hasPetition as (item: Pick<ViajudCase, 'arquivos'>) => boolean
 export const caseState = cases.caseState as (
   item: ViajudCase,
   act?: NoticeWaiver | null
@@ -372,3 +381,11 @@ export const splitCriterion = calculation.splitCriterion as (text: string) => {
   value: string
 }
 export const indexDecimals = calculation.indexDecimals as (series: string) => number
+
+// ---------------------------------------------------------------- the office's rules
+
+/** Says how many rules the AI wrote, how many they replaced and, when there is one, its own summary. */
+export const generatedRulesSummary = rules.generatedRulesSummary as (
+  t: typeof tAny,
+  created: CreatedRules
+) => string

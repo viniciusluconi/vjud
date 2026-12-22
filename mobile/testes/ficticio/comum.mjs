@@ -108,6 +108,12 @@ export class Database {
     this.server = parseDsn(dsn)
     this.name = name
     this.psql = findPsql()
+    this.running = new Set()
+  }
+
+  /** cancel stops what is running: on SIGINT, psql also cancels the query, which would go on without it. */
+  cancel() {
+    for (const child of this.running) child.kill('SIGINT')
   }
 
   /** exec runs a script, sent through the standard input so its size does not matter. */
@@ -130,6 +136,8 @@ export class Database {
           PGOPTIONS: '-c client_min_messages=warning'
         }
       })
+      this.running.add(child)
+      child.on('close', () => this.running.delete(child))
       const out = []
       const errors = []
       child.stdout.on('data', (chunk) => out.push(chunk))

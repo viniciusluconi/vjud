@@ -20,6 +20,11 @@ export const fixedColors = {
   /** An e-mail from outside keeps its own colours, over white paper. */
   paper: '#ffffff',
   ink: '#1a1a1a',
+  /** Over a photo: the shadow of what is written on it, and the read ticks, lighter than the theme's. */
+  photoShadow: 'rgba(0, 0, 0, 0.4)',
+  readOverPhoto: { light: '#9bbcec', dark: '#c3e3ff' },
+  /** The flash of a message found by a search or a mention. */
+  flash: { light: 'rgba(251, 191, 36, 0.35)', dark: 'rgba(250, 204, 21, 0.2)' },
   file: {
     pdf: '#ef4444',
     text: '#3b82f6',

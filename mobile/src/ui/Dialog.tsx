@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import Animated, {
   Easing,
@@ -13,14 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { createStyles, easing, space } from '@/theme'
 import { shadows, veil } from '@/theme/effects'
-import { OverlayHost } from './overlay'
+import { ModalFrame } from './ModalFrame'
 import { Text } from './Text'
-import { Toaster } from './Toaster'
 
-interface Props {
+interface ContentProps {
   visible: boolean
   onRequestClose: () => void
-  onClosed: () => void
   title: string
   description?: string
   children?: ReactNode
@@ -35,30 +33,44 @@ const CLOSE_MS = 100
 const ease = Easing.bezier(...easing.out)
 
 /** Dialog is the web's dialog at a phone's width: a centred box over the screen. */
-export function Dialog({
+export function Dialog({ onClosed, ...props }: ContentProps & { onClosed: () => void }) {
+  const [gone, setGone] = useState(false)
+  return (
+    <ModalFrame
+      active={props.visible}
+      gone={gone}
+      onRequestClose={props.onRequestClose}
+      onClosed={onClosed}
+    >
+      <Content {...props} onGone={() => setGone(true)} />
+    </ModalFrame>
+  )
+}
+
+function Content({
   visible,
   onRequestClose,
-  onClosed,
+  onGone,
   title,
   description,
   children,
   footer,
   dismissable = false
-}: Props) {
+}: ContentProps & { onGone: () => void }) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
   const reduceMotion = useReducedMotion()
-  const [gone, setGone] = useState(false)
   const shown = useSharedValue(0)
 
   useEffect(() => {
     const duration = visible ? OPEN_MS : CLOSE_MS
     shown.set(
       withTiming(visible ? 1 : 0, { duration, easing: ease }, (finished) => {
-        if (finished && !visible) runOnJS(setGone)(true)
+        if (finished && !visible) runOnJS(onGone)()
       })
     )
+    // `onGone` only sets a state: a new one does not start the animation again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, shown])
 
   const fade = useAnimatedStyle(() => ({ opacity: shown.get() }))
@@ -68,14 +80,7 @@ export function Dialog({
   }))
 
   return (
-    <Modal
-      visible={!gone}
-      transparent
-      statusBarTranslucent
-      animationType="none"
-      onRequestClose={onRequestClose}
-      onDismiss={onClosed}
-    >
+    <>
       <Animated.View style={[styles.veil, fade]}>
         <Pressable
           style={styles.fill}
@@ -83,12 +88,15 @@ export function Dialog({
           accessible={false}
         />
       </Animated.View>
-      <KeyboardAvoidingView behavior="padding" style={styles.center} pointerEvents="box-none">
-        <Animated.View
-          style={[styles.box, { maxHeight: height - insets.top - insets.bottom - space(8) }, box]}
-          accessibilityViewIsModal
-          accessibilityRole="alert"
-        >
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[
+          styles.center,
+          { paddingTop: insets.top + space(4), paddingBottom: insets.bottom + space(4) }
+        ]}
+        pointerEvents="box-none"
+      >
+        <Animated.View style={[styles.box, box]} accessibilityViewIsModal>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.body}
@@ -110,9 +118,7 @@ export function Dialog({
           <View style={styles.footer}>{footer}</View>
         </Animated.View>
       </KeyboardAvoidingView>
-      <OverlayHost active={visible} />
-      <Toaster inside />
-    </Modal>
+    </>
   )
 }
 
@@ -121,6 +127,7 @@ const useStyles = createStyles((colors) => ({
   veil: { ...StyleSheet.absoluteFill, backgroundColor: veil },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: space(4) },
   box: {
+    flexShrink: 1,
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,

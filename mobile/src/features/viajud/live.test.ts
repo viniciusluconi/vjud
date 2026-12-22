@@ -57,12 +57,13 @@ test('an action, or the connection coming back, reads everything again', () => {
 })
 
 test('new notices are told on any screen, with a way to them', () => {
-  const navigate = jest.spyOn(router, 'navigate').mockImplementation(() => undefined)
+  // From a case, `navigate` would open a second copy of the tabs over it.
+  const dismissTo = jest.spyOn(router, 'dismissTo').mockImplementation(() => undefined)
   events.emit('viajud_novas', { sistema: 'projudi', nome: 'Projudi (TJPR)', quantidade: 3 })
   const [toast] = useToasts.getState().items
   expect(toast?.text).toBe('3 novas intimações no Projudi (TJPR)')
   toast?.action?.onPress()
-  expect(navigate).toHaveBeenCalledWith({
+  expect(dismissTo).toHaveBeenCalledWith({
     pathname: '/intimacoes',
     params: { tribunal: 'projudi', filtro: 'novas' }
   })

@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { viajudApi } from '@/api/viajud'
 import type { CourtLists, CourtSystem } from '@/api/types/viajud'
 import { useCan } from '@/session/store'
-import { listIsBusy } from '@/shared/viajud'
+import { isEproc, isProjudi, listIsBusy } from '@/shared/viajud'
 
 // The courts Viajud works with and the state of their lists. The server says which courts exist and which have
 // an access; nothing here names them.
@@ -71,6 +71,9 @@ export const noticesQuery = (system: string) =>
 
 export type Courts = ReturnType<typeof courtsOf>
 
+/** What to call a system while the server has not said its name. */
+const softwareOf = (id: string) => (isEproc(id) ? 'eproc' : isProjudi(id) ? 'Projudi' : id)
+
 /** courtsOf answers what the screens ask about the courts. */
 export function courtsOf(systems: CourtSystem[], lists: CourtLists) {
   const systemById = (id: string) => systems.find((system) => system.id === id)
@@ -93,8 +96,10 @@ export function courtsOf(systems: CourtSystem[], lists: CourtLists) {
       return system ? `${system.tribunal} · ${system.curto || system.nome}` : id
     },
     /** Names a system within a sentence, as the server writes it: "eproc (TJSC)". */
-    nameOf: (id: string) => systemById(id)?.nome || id,
+    nameOf: (id: string) => systemById(id)?.nome || softwareOf(id),
     courtOf: (id: string) => systemById(id)?.tribunal ?? '',
+    /** Its list, or one that comes on it, is being read or waits its turn. */
+    isBusy: (id: string) => originsOf(id).some((origin) => listIsBusy(lists[origin])),
     totalOf: (id: string) =>
       originsOf(id).reduce((total, origin) => total + (lists[origin]?.total ?? 0), 0)
   }

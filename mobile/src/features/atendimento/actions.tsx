@@ -102,6 +102,8 @@ export async function chooseAgent(
   const me = useSession.getState().agent?.id
   const options: Option<number | null>[] = agents
     .filter((agent) => agent.enabled || agent.id === current)
+    // Who is choosing comes first, as in the web.
+    .sort((a, b) => Number(b.id === me) - Number(a.id === me))
     .map((agent) => ({
       value: agent.id,
       label: `${fullName(agent)}${agent.id === me ? ` (${t('globals.terms.you')})` : ''}`,
@@ -151,7 +153,8 @@ export async function chooseTags(current: string[]): Promise<string[] | undefine
   return pickMany({
     title: t('placeholders.selectTags'),
     options: names.map((name) => ({ value: name, label: name })),
-    selected: current
+    selected: current,
+    empty: names.length ? undefined : t('conversation.noLabels')
   })
 }
 

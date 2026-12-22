@@ -1,1 +1,17 @@
-{}
+{
+  "app.file.downloaded": "Baixando… {percent}%",
+  "app.file.downloading": "Baixando…",
+  "app.file.go": "Ir",
+  "app.file.goToPage": "Ir para outra página",
+  "app.file.openElsewhere": "Compartilhe o arquivo para abrir em outro app.",
+  "app.file.pageOf": "Página {page} de {pages}",
+  "app.file.pageRange": "De 1 a {pages}",
+  "app.file.search": "Buscar no documento",
+  "app.file.share": "Compartilhar",
+  "app.link.failed": "Não foi possível abrir este link.",
+  "app.media.notAllowed": "O app não tem permissão para salvar em Fotos.",
+  "app.media.openSettings": "Abrir Ajustes",
+  "app.media.photoSaved": "Foto salva em Fotos",
+  "app.media.save": "Salvar em Fotos",
+  "app.media.videoSaved": "Vídeo salvo em Fotos"
+}

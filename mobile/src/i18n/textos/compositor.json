@@ -1,1 +1,24 @@
-{}
+{
+  "app.composer.camera": "Câmera",
+  "app.composer.cameraDescription": "Libere a câmera nos Ajustes do iPhone para tirar fotos aqui.",
+  "app.composer.cameraTitle": "O Vjud não pode usar a câmera",
+  "app.composer.files": "{count} arquivo para enviar | {count} arquivos para enviar",
+  "app.composer.invalidEmails": "E-mail inválido: {emails} | E-mails inválidos: {emails}",
+  "app.composer.lost": "A conexão caiu e a mensagem não chegou ao servidor.",
+  "app.composer.micDescription": "Libere o microfone nos Ajustes do iPhone para gravar mensagens de voz aqui.",
+  "app.composer.micTitle": "O Vjud não pode usar o microfone",
+  "app.composer.openSettings": "Abrir Ajustes",
+  "app.composer.prompt.add_empathy": "Deixar mais acolhedor",
+  "app.composer.prompt.adjust_positive_tone": "Deixar mais positivo",
+  "app.composer.prompt.fix_grammar_spelling": "Corrigir gramática e ortografia",
+  "app.composer.prompt.make_concise": "Encurtar",
+  "app.composer.prompt.make_friendly": "Deixar mais amigável",
+  "app.composer.prompt.make_professional": "Deixar mais formal",
+  "app.composer.replace": "Substituir",
+  "app.composer.replaceDescription": "A mensagem da macro fica no lugar do que você escreveu.",
+  "app.composer.replaceTitle": "Substituir a mensagem?",
+  "app.composer.rewrite": "Reescrever com IA",
+  "app.composer.table": "Tabela",
+  "app.composer.typeRefused": "O WhatsApp não aceita o arquivo {name}. Envie foto em JPG ou PNG, vídeo em MP4, áudio, PDF ou documento do Office.",
+  "app.composer.waitingPrevious": "Não foi enviada, porque a mensagem anterior ainda não foi confirmada."
+}

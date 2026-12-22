@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { FlatList, Pressable, ScrollView, View } from 'react-native'
+import { FlatList, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
@@ -18,6 +18,8 @@ import { Text } from './Text'
 export interface MenuItem {
   label: string
   icon?: IconName
+  /** In the place of the icon, for a drawing that is not a Material Symbol. */
+  leading?: ReactNode
   /** Under the label, in small text. */
   hint?: string
   destructive?: boolean
@@ -81,7 +83,7 @@ export function MenuRow({
   checked,
   multiple,
   onPress
-}: Omit<MenuItem, 'onPress'> & { leading?: ReactNode; multiple?: boolean; onPress: () => void }) {
+}: Omit<MenuItem, 'onPress'> & { multiple?: boolean; onPress: () => void }) {
   const styles = useStyles()
   const color: ColorName = destructive ? 'destructive' : 'popoverForeground'
   return (
@@ -127,7 +129,16 @@ interface ConfirmOptions {
   cancel?: string
   variant?: ButtonVariant
   /** Asks for a text, given back in `text`. The action waits for it. */
-  field?: { label: string; placeholder?: string; initial?: string; optional?: boolean }
+  field?: {
+    label: string
+    placeholder?: string
+    initial?: string
+    optional?: boolean
+    /** Why the last text was refused, when it is asked for again. */
+    error?: string
+    /** The text is a number. */
+    numeric?: boolean
+  }
 }
 
 /** confirm asks before doing something. False when the person gives up. */
@@ -176,8 +187,14 @@ function ConfirmBox({
       }
     >
       {field ? (
-        <Field label={field.label}>
-          <Input value={text} onChangeText={setText} placeholder={field.placeholder} autoFocus />
+        <Field label={field.label} error={text === field.initial ? field.error : undefined}>
+          <Input
+            value={text}
+            onChangeText={setText}
+            placeholder={field.placeholder}
+            keyboardType={field.numeric ? 'number-pad' : 'default'}
+            autoFocus
+          />
         </Field>
       ) : null}
     </Dialog>
@@ -356,6 +373,9 @@ interface SelectProps<T> {
   disabled?: boolean
   invalid?: boolean
   search?: boolean
+  /** Shows the whole value, in as many lines as it takes, as the web's combobox does. */
+  wrap?: boolean
+  style?: StyleProp<ViewStyle>
 }
 
 /** Select looks like a field and opens a list to choose from. */
@@ -367,7 +387,9 @@ export function Select<T>({
   placeholder,
   disabled,
   invalid,
-  search
+  search,
+  wrap,
+  style
 }: SelectProps<T>) {
   const styles = useStyles()
   const current = options.find((option) => option.value === value)
@@ -384,6 +406,8 @@ export function Select<T>({
       }}
       style={({ pressed }) => [
         styles.select,
+        wrap && styles.wrap,
+        style,
         invalid && styles.invalid,
         pressed && styles.pressedField,
         disabled && styles.disabled
@@ -391,9 +415,9 @@ export function Select<T>({
     >
       {current?.leading}
       <Text
-        size="base"
+        size={wrap ? 'sm' : 'base'}
         color={current ? 'foreground' : 'mutedForeground'}
-        numberOfLines={1}
+        numberOfLines={wrap ? undefined : 1}
         style={styles.rowText}
       >
         {current?.label ?? placeholder ?? ''}
@@ -439,6 +463,7 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.input
   },
+  wrap: { paddingVertical: space(2) },
   invalid: { borderColor: colors.destructive },
   pressedField: { backgroundColor: colors.chatHover }
 }))

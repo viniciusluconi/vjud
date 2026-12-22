@@ -33,8 +33,8 @@ const HELP = `Uso: node iniciar.mjs --binario <libredesk> --pasta <pasta de trab
   --so-semear       recria o banco, grava os dados e sai
   --sem-semear      inicia com o banco e a pasta que já existem
 
-O banco do Postgres, o do Redis e a pasta de trabalho são apagados a cada início. Para dois ambientes ao mesmo
-tempo, mude os três e as portas.`
+Sem --sem-semear, o banco do Postgres, o do Redis e a pasta de trabalho são apagados. Para dois ambientes ao
+mesmo tempo, mude os três e as portas.`
 
 const log = (message) => console.error(`[ficticio] ${message}`)
 const children = []
@@ -210,7 +210,8 @@ async function main() {
           host: server.host,
           port: Number(server.port),
           user: server.user,
-          password: server.password,
+          // The server does not start without one. Homebrew's Postgres has none, and ignores what it gets.
+          password: server.password || 'sem-senha',
           database: args.banco
         },
         redis: { address: `${cache.host}:${cache.port}`, db: cache.db },

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import { useEffect, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Alert, Platform, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FullWindowOverlay } from 'react-native-screens'
 
@@ -10,8 +10,6 @@ import { lockKind, unlock, useLock } from '@/session/lock'
 import { useSession } from '@/session/store'
 import { createStyles, space, useTheme } from '@/theme'
 import { Button } from '@/ui/Button'
-import { confirm } from '@/ui/menus'
-import { OverlayHost } from '@/ui/overlay'
 import { Spinner } from '@/ui/Spinner'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
@@ -77,7 +75,6 @@ function Cover({ children }: { children?: React.ReactNode }) {
     <View style={styles.cover}>
       <Image source={MARK[scheme]} style={styles.mark} contentFit="contain" />
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space(6) }]}>{children}</View>
-      <OverlayHost />
     </View>
   )
 }
@@ -116,16 +113,13 @@ function Locked({ onUnlock }: { onUnlock: () => Promise<void> }) {
 
 /** Leave gives a way out to who cannot open the session here any more. */
 function Leave() {
-  const leave = async () => {
-    const sure = await confirm({
-      title: t('app.lock.leaveTitle'),
-      description: t('app.lock.leaveDescription'),
-      action: t('navigation.logout'),
-      variant: 'destructive'
-    })
-    if (sure) await signOut()
-  }
-  return <Button variant="link" label={t('app.lock.leave')} onPress={() => void leave()} />
+  // The lock covers the app from a window of its own, where only the iPhone's alert opens.
+  const ask = () =>
+    Alert.alert(t('app.lock.leaveTitle'), t('app.lock.leaveDescription'), [
+      { text: t('globals.messages.cancel'), style: 'cancel' },
+      { text: t('navigation.logout'), style: 'destructive', onPress: () => void signOut() }
+    ])
+  return <Button variant="link" label={t('app.lock.leave')} onPress={ask} />
 }
 
 const useStyles = createStyles((colors) => ({

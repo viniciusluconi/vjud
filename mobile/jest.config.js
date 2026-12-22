@@ -1,6 +1,10 @@
 // The web's rules run here with the app's compiler too, together with the tests they already have.
 const WEB_RULES = '<rootDir>/../frontend/apps/main/src/features/viajud/lib'
 
+// The HTML parser and its parts are only published as ES modules, which Jest has to translate.
+const ES_MODULES = 'htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities'
+const { transformIgnorePatterns } = require('jest-expo/ios/jest-preset')
+
 module.exports = {
   preset: 'jest-expo/ios',
   // Animations run without their native half.
@@ -9,6 +13,9 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/testes/preparar.ts'],
   testMatch: ['**/*.test.{ts,tsx,js}'],
   moduleDirectories: ['node_modules', '<rootDir>/node_modules'],
+  transformIgnorePatterns: transformIgnorePatterns.map((pattern) =>
+    pattern.replace('(.pnpm|', `(.pnpm|${ES_MODULES}|`)
+  ),
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@web/viajud/(.*)$': `${WEB_RULES}/$1.js`,

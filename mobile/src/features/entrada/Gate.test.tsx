@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native'
+import { Alert } from 'react-native'
 
 import * as session from '@/session'
 import { useLock } from '@/session/lock'
@@ -42,10 +43,13 @@ test('without an answer from the server it says why, and tries again only when a
 test('leaving the account from here asks first', async () => {
   useSession.setState({ status: 'locked', notice: '' })
   await renderUi(<Gate />)
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined)
   await fireEvent.press(screen.getByRole('button', { name: 'Sair desta conta' }))
   expect(signOut).not.toHaveBeenCalled()
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }))
-  expect(signOut).not.toHaveBeenCalled()
+  const [, , buttons] = alert.mock.calls[0]!
+  expect(buttons?.map(({ text }) => text)).toEqual(['Cancelar', 'Sair'])
+  buttons?.[1]?.onPress?.()
+  expect(signOut).toHaveBeenCalledTimes(1)
 })
 
 test('coming back after a while covers the app until Face ID agrees', async () => {

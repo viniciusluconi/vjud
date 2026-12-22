@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useImperativeHandle,
   useRef,
   useState,
@@ -16,6 +18,11 @@ import { IconButton } from './Button'
 import { Spinner } from './Spinner'
 import { MAX_FONT_SCALE, Text } from './Text'
 
+/** The label over the control, which is also its name for who does not see the screen. */
+const FieldLabel = createContext<string | undefined>(undefined)
+
+const AREA_LINE = 24
+
 export interface InputHandle {
   focus: () => void
   blur: () => void
@@ -27,6 +34,8 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
   disabled?: boolean
   /** Something at the end of the field, inside it. */
   trailing?: ReactNode
+  /** How many lines a text area has before it grows. */
+  lines?: number
   style?: StyleProp<ViewStyle>
 }
 
@@ -36,12 +45,14 @@ export function Input({
   invalid,
   disabled,
   trailing,
+  lines,
   style,
   multiline,
   ...props
 }: InputProps) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
+  const label = useContext(FieldLabel)
   const [focused, setFocused] = useState(false)
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   useImperativeHandle(ref, () => ({
@@ -62,6 +73,7 @@ export function Input({
     >
       <TextInput
         ref={field}
+        accessibilityLabel={label}
         {...props}
         multiline={multiline}
         editable={!disabled}
@@ -70,7 +82,11 @@ export function Input({
         selectionColor={colors.primary}
         cursorColor={colors.primary}
         keyboardAppearance={scheme}
-        style={[styles.text, multiline && styles.areaText]}
+        style={[
+          styles.text,
+          multiline && styles.areaText,
+          lines !== undefined && { minHeight: lines * AREA_LINE + space(5) }
+        ]}
         onFocus={(event) => {
           setFocused(true)
           props.onFocus?.(event)
@@ -141,8 +157,14 @@ export function SearchField({ value, onChangeText, loading, pill, style, ...prop
         {...props}
         value={value}
         onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={(event) => {
+          setFocused(true)
+          props.onFocus?.(event)
+        }}
+        onBlur={(event) => {
+          setFocused(false)
+          props.onBlur?.(event)
+        }}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         placeholderTextColor={colors.mutedForeground}
         selectionColor={colors.primary}
@@ -168,6 +190,8 @@ export function SearchField({ value, onChangeText, loading, pill, style, ...prop
 
 interface FieldProps {
   label?: string
+  /** The label in grey, as in the web's forms outside Viajud. */
+  muted?: boolean
   required?: boolean
   /** Said under the field while there is no error. */
   hint?: string
@@ -177,17 +201,20 @@ interface FieldProps {
 }
 
 /** Field puts a label over a control, and a hint or an error under it. */
-export function Field({ label, required, hint, error, children, style }: FieldProps) {
+export function Field({ label, muted, required, hint, error, children, style }: FieldProps) {
   const styles = useStyles()
   return (
     <View style={[styles.wrap, style]}>
       {label ? (
-        <Text weight="medium" color={error ? 'destructive' : 'foreground'}>
+        <Text
+          weight="medium"
+          color={error ? 'destructive' : muted ? 'mutedForeground' : 'foreground'}
+        >
           {label}
           {required ? <Text color="destructive"> *</Text> : null}
         </Text>
       ) : null}
-      {children}
+      <FieldLabel value={label}>{children}</FieldLabel>
       {error ? (
         <Text size="xs" weight="medium" color="destructive" accessibilityLiveRegion="polite">
           {error}
@@ -224,12 +251,13 @@ const useStyles = createStyles((colors) => ({
     ...type('base'),
     lineHeight: undefined,
     flex: 1,
+    minWidth: 0,
     color: colors.foreground,
     paddingVertical: space(2),
     paddingRight: space(2.5)
   },
   areaText: {
-    lineHeight: 24,
+    lineHeight: AREA_LINE,
     maxHeight: 240,
     paddingVertical: space(2.5),
     textAlignVertical: 'top'
@@ -242,7 +270,7 @@ const useStyles = createStyles((colors) => ({
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     paddingLeft: space(3),
-    paddingRight: space(2),
+    paddingRight: space(1),
     backgroundColor: colors.chatHover
   },
   searchPill: { minHeight: 44, borderRadius: 999 },

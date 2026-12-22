@@ -107,7 +107,15 @@ export function FileTypeIcon({ name }: { name: string }) {
   const color = { pdf: 'destructive', docx: 'primary', otherFile: 'mutedForeground' } as const
   return (
     <View style={[styles.file, styles[look]]} accessibilityElementsHidden>
-      <Text size="11" weight="bold" uppercase color={color[look]} style={styles.extension}>
+      <Text
+        size="11"
+        weight="bold"
+        uppercase
+        color={color[look]}
+        // It is part of the drawing, and larger letters would leave it.
+        allowFontScaling={false}
+        style={styles.extension}
+      >
         {extension || '—'}
       </Text>
     </View>

@@ -1,7 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react-native'
 import type { ReactElement, ReactNode } from 'react'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { queryClient } from '@/api/queries'
 import type { CurrentAgent } from '@/api/types/account'
@@ -9,18 +10,15 @@ import { useSession } from '@/session/store'
 import { ThemeProvider } from '@/theme'
 import { OverlayHost } from '@/ui/overlay'
 
-const METRICS = {
-  frame: { x: 0, y: 0, width: 402, height: 874 },
-  insets: { top: 62, left: 0, right: 0, bottom: 34 }
-}
-
 /** What the app has around every screen. */
 export const AppFrame = ({ children }: { children: ReactNode }) => (
-  <SafeAreaProvider initialMetrics={METRICS}>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>{children}</ThemeProvider>
-    </QueryClientProvider>
-  </SafeAreaProvider>
+  <GestureHandlerRootView>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>{children}</ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  </GestureHandlerRootView>
 )
 
 const Providers = ({ children }: { children: ReactNode }) => (

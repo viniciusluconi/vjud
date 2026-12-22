@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
@@ -55,8 +55,14 @@ export function CheckLine({
   onChange,
   disabled,
   label,
-  hint
-}: ToggleProps & { label: string; hint?: string }) {
+  hint,
+  children
+}: ToggleProps & {
+  label: string
+  hint?: string
+  /** Drawn in place of the label, when it has parts in bold. The label is still what is read aloud. */
+  children?: ReactNode
+}) {
   const styles = useStyles()
   return (
     <Pressable
@@ -78,7 +84,7 @@ export function CheckLine({
         {checked ? <Icon name="check-rounded" size={14} color="primaryForeground" /> : null}
       </View>
       <View style={styles.lineText}>
-        <Text style={disabled && styles.disabled}>{label}</Text>
+        <Text style={disabled && styles.disabled}>{children ?? label}</Text>
         {hint ? (
           <Text size="xs" color="mutedForeground">
             {hint}
@@ -123,8 +129,11 @@ export function Switch({ checked, onChange, disabled, label }: ToggleProps) {
 export interface TabItem<T extends string> {
   value: T
   label: string
-  count?: number
+  /** A text when it is not exact, such as "30+". */
+  count?: number | string
   icon?: IconName
+  /** What it says to who does not see the screen, when the label alone is not enough. */
+  accessibilityLabel?: string
 }
 
 interface TabsProps<T extends string> {
@@ -136,9 +145,34 @@ interface TabsProps<T extends string> {
   style?: StyleProp<ViewStyle>
 }
 
+interface TabBar {
+  scroller: ComponentRef<typeof ScrollView> | null
+  width: number
+  contentWidth: number
+  tabs: Record<string, { x: number; width: number } | undefined>
+  /** The open tab was already brought into view, so later changes of size leave the bar where it is. */
+  placed: boolean
+}
+
+/** showTab scrolls a bar wider than the screen until one of its tabs is in the middle. */
+function showTab(bar: TabBar, value: string, animated: boolean) {
+  const tab = bar.tabs[value]
+  const hidden = bar.contentWidth - bar.width
+  if (!tab || !bar.width || hidden <= 0) return
+  const x = space(4) + tab.x + tab.width / 2 - bar.width / 2
+  bar.scroller?.scrollTo({ x: Math.max(0, Math.min(x, hidden)), animated })
+  bar.placed = true
+}
+
 /** Tabs are pills inside a track. When they do not fit they scroll to the edges of the screen. */
 export function Tabs<T extends string>({ items, value, onChange, fill, style }: TabsProps<T>) {
   const styles = useStyles()
+  const bar = useRef<TabBar>({ scroller: null, width: 0, contentWidth: 0, tabs: {}, placed: false })
+  useEffect(() => showTab(bar.current, value, true), [value])
+  const measured = (change: Partial<TabBar>) => {
+    Object.assign(bar.current, change)
+    if (!bar.current.placed) showTab(bar.current, value, false)
+  }
   const track = (
     <View style={[styles.tabs, fill && styles.tabsFill]} accessibilityRole="tablist">
       {items.map((item) => {
@@ -151,9 +185,12 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
               haptics.selection()
               onChange(item.value)
             }}
+            onLayout={({ nativeEvent: { layout } }) =>
+              measured({ tabs: { ...bar.current.tabs, [item.value]: layout } })
+            }
             hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="tab"
-            accessibilityLabel={item.label}
+            accessibilityLabel={item.accessibilityLabel ?? item.label}
             accessibilityState={{ selected: active }}
             style={[styles.tab, fill && styles.tabFill, active && styles.tabActive]}
           >
@@ -180,11 +217,17 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
   if (fill) return <View style={style}>{track}</View>
   return (
     <ScrollView
+      ref={(scroller) => {
+        bar.current.scroller = scroller
+      }}
       horizontal
       showsHorizontalScrollIndicator={false}
+      scrollsToTop={false}
       style={[styles.tabsScroll, style]}
       contentContainerStyle={styles.tabsContent}
       keyboardShouldPersistTaps="handled"
+      onLayout={({ nativeEvent }) => measured({ width: nativeEvent.layout.width })}
+      onContentSizeChange={(contentWidth) => measured({ contentWidth })}
     >
       {track}
     </ScrollView>

@@ -1,7 +1,10 @@
 import { encodeMultipart } from './multipart'
 
 jest.mock('@/lib/files', () => ({
-  readBytes: async (uri: string) => new TextEncoder().encode(`conteúdo de ${uri}`)
+  readBytes: async (uri: string) => {
+    if (uri === 'apagado.pdf') throw new Error('No such file')
+    return new TextEncoder().encode(`conteúdo de ${uri}`)
+  }
 }))
 
 const decode = (body: Uint8Array) => new TextDecoder().decode(body)
@@ -44,4 +47,13 @@ test('a name cannot break the request', async () => {
     'L'
   )
   expect(decode(body)).toContain('filename="a%22%0D%0AX-Outro: 1.pdf"')
+})
+
+test('a file that cannot be read is told as one, and as nothing sent', async () => {
+  const file = { uri: 'apagado.pdf', name: 'a.pdf', type: 'application/pdf' }
+  await expect(encodeMultipart([['arquivo', file]])).rejects.toMatchObject({
+    kind: 'input',
+    uncertain: false,
+    message: 'Não foi possível ler o arquivo escolhido. Nada foi enviado.'
+  })
 })

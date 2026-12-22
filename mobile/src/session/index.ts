@@ -10,6 +10,7 @@ import { ApiError, isApiError } from '@/api/errors'
 import type { AppInfo, CurrentAgent, PublicConfig } from '@/api/types/account'
 import { t } from '@/i18n'
 import { isOnline } from '@/realtime/network'
+import { closeOverlays } from '@/ui/overlay'
 import {
   connectionOf,
   deleteCredential,
@@ -166,7 +167,9 @@ export async function restoreSession() {
   }
   if (!credential) {
     await deleteCredential()
-    useSession.setState({ status: 'signedOut', lockEnabled: false })
+    // iOS throws the credential away when the faces or the fingers registered on the phone change.
+    const notice = lockEnabled ? t('app.lock.changed') : ''
+    useSession.setState({ status: 'signedOut', lockEnabled: false, notice })
     return
   }
   useSession.setState({ credential, lockEnabled })
@@ -222,6 +225,8 @@ const run = (list: Set<Cleanup>) => Promise.allSettled([...list].map(async (clea
 
 /** endSession forgets the session on this phone, without talking to the server. */
 export async function endSession(notice = '') {
+  // Before the screens go: what is open over one would stay without it.
+  closeOverlays()
   await deleteCredential()
   useSession.setState({
     status: 'signedOut',

@@ -1,0 +1,66 @@
+import { createContext, useContext } from 'react'
+
+import type { Conversation, ConversationListItem, Message } from '@/api/types/atendimento'
+import type { OutgoingMessage } from '../compositor/outbox'
+import type { FileLike } from './attachments'
+
+/** What the thread needs to know of its conversation. The list already knows most of it. */
+export type OpenConversation = Pick<Conversation, 'uuid' | 'inbox_channel'> & {
+  contact: Pick<Conversation['contact'], 'first_name' | 'last_name' | 'avatar_url'>
+} & Partial<
+    Pick<Conversation, 'contact_id'> & {
+      contact_last_seen_at: string | null
+      contact_last_inbound_at: string | null
+    }
+  >
+
+/** openConversation takes what is known, from the conversation itself or from its row in the list. */
+export function openConversation(known: Conversation | ConversationListItem): OpenConversation {
+  const { uuid, inbox_channel, contact } = known
+  if (!('contact_id' in known)) return { uuid, inbox_channel, contact }
+  const { contact_id, contact_last_seen_at, contact_last_inbound_at } = known
+  return {
+    uuid,
+    inbox_channel,
+    contact,
+    contact_id,
+    contact_last_seen_at,
+    contact_last_inbound_at
+  }
+}
+
+/** Where a bubble is on the screen. */
+export interface Frame {
+  x: number
+  y: number
+  width: number
+  height: number
+  /** With its tail, which goes out of the box. */
+  tail?: boolean
+}
+
+/** What a bubble asks of the thread around it. */
+export interface ThreadActions {
+  /** Goes to a quoted message, however far back it is. */
+  showQuoted: (uuid: string) => void
+  openFile: (message: Message, file: FileLike) => void
+  /** The menu of a message, beside its bubble. */
+  openMenu: (message: Message, frame: Frame) => void
+  openReactions: (message: Message) => void
+  /** What to do about a message that was not sent. */
+  openFailure: (message: Message, outgoing?: OutgoingMessage) => void
+  reply: (message: Message) => void
+}
+
+interface ThreadContextValue {
+  conversation: OpenConversation
+  actions: ThreadActions
+}
+
+export const ThreadContext = createContext<ThreadContextValue | null>(null)
+
+export function useThread() {
+  const value = useContext(ThreadContext)
+  if (!value) throw new Error('useThread outside a thread')
+  return value
+}

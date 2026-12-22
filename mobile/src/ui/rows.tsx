@@ -47,7 +47,8 @@ export function Row({
     <Pressable
       onPress={onPress}
       disabled={disabled || !onPress}
-      accessible={!trailing}
+      // What is at the end is only reached by itself when the row does nothing.
+      accessible={!trailing || Boolean(onPress)}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}

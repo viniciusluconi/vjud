@@ -1,4 +1,4 @@
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import { View } from 'react-native'
 
 import { t } from '@/i18n'
@@ -7,6 +7,7 @@ import { createStyles } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { countText } from '@/ui/Badge'
 import { Text } from '@/ui/Text'
+import { onFirstScreen } from './push'
 import { useUnreadCount } from './unread'
 
 /** Bell opens the notifications, from the header of each tab. */
@@ -14,6 +15,7 @@ export function Bell() {
   const styles = useStyles()
   const count = useUnreadCount()
   const label = t('globals.terms.notification', 2)
+  useFocusEffect(onFirstScreen)
   return (
     <IconButton
       header

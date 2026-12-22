@@ -79,7 +79,11 @@ export async function send(
     binary
   }: RequestOptions & { binary?: boolean } = {}
 ): Promise<Answer> {
-  if (!setup.isOnline()) throw new ApiError('offline', t('app.error.offline'))
+  if (!setup.isOnline()) {
+    // Only who asked for a change needs to hear that it did not leave the phone.
+    const text = method === 'GET' ? 'globals.messages.noInternetConnection' : 'app.error.offline'
+    throw new ApiError('offline', t(text))
+  }
 
   const headers: Record<string, string> = { Accept: 'application/json', ...connection.headers }
   let payload: string | Uint8Array | undefined
@@ -182,6 +186,9 @@ export const api = {
   delete: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>('DELETE', path, { ...(body === undefined ? {} : { body }), ...options })
 }
+
+/** reportUnauthorized is for who asks the server for something without `api`, such as a download. */
+export const reportUnauthorized = () => setup.onUnauthorized()
 
 /** fileSource is what an image or a download needs to read a file of the server, with the session. */
 export function fileSource(path: string) {

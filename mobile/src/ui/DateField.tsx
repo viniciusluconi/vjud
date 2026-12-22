@@ -43,6 +43,7 @@ function DateSheet({
           value={date}
           mode={mode}
           display="inline"
+          style={styles.calendar}
           locale="pt-BR"
           themeVariant={scheme}
           accentColor={colors.primary}
@@ -130,6 +131,8 @@ export function DateField({
 
 const useStyles = createStyles((colors) => ({
   picker: { paddingHorizontal: space(4), gap: space(3) },
+  // The iPhone draws it in a size of its own.
+  calendar: { alignSelf: 'center' },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

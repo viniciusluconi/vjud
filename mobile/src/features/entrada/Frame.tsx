@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { AccessibilityInfo, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import Animated, {
   useAnimatedStyle,
@@ -35,6 +35,10 @@ export function Frame({ title, subtitle, error, attempts = 0, children, footer }
   const reduceMotion = useReducedMotion()
   const offset = useSharedValue(0)
   const seen = useRef(attempts)
+
+  useEffect(() => {
+    if (error) AccessibilityInfo.announceForAccessibility(error)
+  }, [attempts, error])
 
   useEffect(() => {
     if (seen.current === attempts) return

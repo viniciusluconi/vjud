@@ -4,14 +4,16 @@ import { currentConnection } from '@/api/client'
 import { watchPeople } from '@/api/people'
 import { queryClient } from '@/api/queries'
 import { clearFiles } from '@/features/arquivos/files'
+import { watchThreads } from '@/features/atendimento/assistente/threads'
 import { watchConversations } from '@/features/atendimento/lista/live'
+import { watchPush } from '@/features/avisos/push'
 import { setAppBadge, watchUnread } from '@/features/avisos/unread'
 import { resetCourts } from '@/features/viajud/courts'
+import { showUnanswered } from '@/features/viajud/filing/order'
 import { watchViajud } from '@/features/viajud/live'
 import { events } from '@/realtime/events'
 import { useNetwork } from '@/realtime/network'
 import { connect, disconnect, pause, resume } from '@/realtime/socket'
-import { closeOverlays } from '@/ui/overlay'
 import { onSignOut, refreshAgent } from './index'
 import { watchLock } from './lock'
 import { comeBack, watchPresence } from './presence'
@@ -34,13 +36,18 @@ export function startServices() {
     if (online && !before.online) resume()
   })
   events.on('reconnected', comeBack)
+  // An order to a court the app was closed in the middle of.
+  void showUnanswered()
   const stops = [
     watchPeople(),
     watchPresence(),
     watchUnread(),
     watchConversations(),
+    watchThreads(),
     watchViajud(),
-    watchLock()
+    watchLock(),
+    // After the lock, which decides first when the app comes back.
+    watchPush()
   ]
   return () => {
     app.remove()
@@ -53,9 +60,8 @@ export function startServices() {
 
 // Nothing of one person stays for the next one.
 onSignOut(() => {
-  closeOverlays()
   queryClient.clear()
   resetCourts()
-  setAppBadge(0)
+  void setAppBadge(0)
   clearFiles()
 })

@@ -1,8 +1,8 @@
-import { router } from 'expo-router'
 import { AppState } from 'react-native'
 
 import { queryClient } from '@/api/queries'
 import { t } from '@/i18n'
+import { openFromAnywhere } from '@/navigation/open'
 import { routes } from '@/navigation/routes'
 import { events, type ServerEvents } from '@/realtime/events'
 import { can } from '@/session/store'
@@ -48,7 +48,7 @@ function onNews({ sistema: system, nome: name, quantidade: count }: ServerEvents
   toast.success(t('viajud.newNotices', { count, court: name || system }, count), {
     label: t('viajud.action.see'),
     duration: NEWS_MS,
-    onPress: () => router.navigate(routes.notices(system, 'novas'))
+    onPress: () => openFromAnywhere(routes.notices(system, 'novas'))
   })
 }
 

@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native'
 import { create } from 'zustand'
 
 import { errorMessage } from '@/api/errors'
@@ -24,6 +25,8 @@ interface ToastState {
 }
 
 const LIFETIME = 4000
+// A long text stays until it can be read, at some twenty letters a second.
+const LETTER_MS = 50
 const MAX_ITEMS = 3
 
 export const useToasts = create<ToastState>(() => ({ items: [] }))
@@ -42,7 +45,9 @@ function show(tone: ToastTone, text: string, action?: ToastAction) {
       -MAX_ITEMS
     )
   }))
-  setTimeout(() => dismissToast(id), action ? (action.duration ?? LIFETIME * 2) : LIFETIME)
+  AccessibilityInfo.announceForAccessibility(text)
+  const lifetime = Math.max(LIFETIME, text.length * LETTER_MS)
+  setTimeout(() => dismissToast(id), action ? (action.duration ?? lifetime * 2) : lifetime)
 }
 
 /** toast tells how something ended, over any screen. */

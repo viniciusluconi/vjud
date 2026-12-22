@@ -9,8 +9,9 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { Icon, type IconName } from '@/icons/Icon'
+import { Icon } from '@/icons/Icon'
 import { createStyles, radius, space, withAlpha } from '@/theme'
+import { Spinner } from './Spinner'
 import { Text } from './Text'
 
 interface CardProps {
@@ -45,7 +46,13 @@ export function Card({ title, count, actions, children, flush, style }: CardProp
         </View>
       ) : null}
       {children === undefined ? null : (
-        <View style={[!flush && styles.body, !title && !flush && styles.bodyAlone]}>
+        <View
+          style={[
+            !flush && styles.body,
+            title && flush && styles.flush,
+            !title && !flush && styles.bodyAlone
+          ]}
+        >
           {children}
         </View>
       )}
@@ -92,14 +99,27 @@ export function FoldingCard({
           color="mutedForeground"
         />
       </Pressable>
-      {open ? <View style={styles.body}>{children}</View> : null}
+      {open ? <View style={[styles.body, styles.folded]}>{children}</View> : null}
     </View>
   )
 }
 
-export function Separator({ inset = 0, style }: { inset?: number; style?: StyleProp<ViewStyle> }) {
+/** Separator is a thin line. `soft` is the lighter one, between the entries of a card. */
+export function Separator({
+  inset = 0,
+  soft,
+  style
+}: {
+  inset?: number
+  soft?: boolean
+  style?: StyleProp<ViewStyle>
+}) {
   const styles = useStyles()
-  return <View style={[styles.separator, { marginHorizontal: inset }, style]} />
+  return (
+    <View
+      style={[styles.separator, soft && styles.separatorSoft, { marginHorizontal: inset }, style]}
+    />
+  )
 }
 
 /** Skeleton holds the place of what is still loading. */
@@ -141,12 +161,11 @@ export function SkeletonList({
 
 export type NoteTone = 'info' | 'progress' | 'warning' | 'error'
 
-const NOTE_ICONS: Record<NoteTone, IconName> = {
-  info: 'info-outline-rounded',
-  progress: 'progress-activity-rounded',
-  warning: 'warning-outline-rounded',
-  error: 'error-outline-rounded'
-}
+const NOTE_LOOK = {
+  info: { icon: 'info-outline-rounded', color: 'mutedForeground' },
+  warning: { icon: 'warning-outline-rounded', color: 'warning600' },
+  error: { icon: 'error-outline-rounded', color: 'destructive' }
+} as const
 
 /** NoteBox is a notice inside a page: what to know, what to check or what went wrong. */
 export function NoteBox({
@@ -159,12 +178,6 @@ export function NoteBox({
   style?: StyleProp<ViewStyle>
 }) {
   const styles = useStyles()
-  const color = {
-    info: 'mutedForeground',
-    progress: 'primary',
-    warning: 'warning600',
-    error: 'destructive'
-  } as const
   return (
     <View
       style={[
@@ -176,9 +189,15 @@ export function NoteBox({
       accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
     >
-      <Icon name={NOTE_ICONS[tone]} size={16} color={color[tone]} style={styles.noteIcon} />
+      <View style={styles.noteIcon}>
+        {tone === 'progress' ? (
+          <Spinner size={16} />
+        ) : (
+          <Icon name={NOTE_LOOK[tone].icon} size={16} color={NOTE_LOOK[tone].color} />
+        )}
+      </View>
       <View style={styles.noteBody}>
-        {typeof children === 'string' ? <Text style={styles.noteText}>{children}</Text> : children}
+        {typeof children === 'string' ? <Text relaxed>{children}</Text> : children}
       </View>
     </View>
   )
@@ -197,8 +216,10 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    alignContent: 'center',
     justifyContent: 'space-between',
-    gap: space(2),
+    columnGap: space(3),
+    rowGap: space(1),
     minHeight: 48,
     paddingHorizontal: space(4),
     paddingTop: space(3)
@@ -207,6 +228,8 @@ const useStyles = createStyles((colors) => ({
   shrink: { flexShrink: 1 },
   body: { paddingHorizontal: space(4), paddingTop: space(2), paddingBottom: space(4) },
   bodyAlone: { paddingTop: space(4) },
+  folded: { paddingTop: 0 },
+  flush: { paddingTop: space(2) },
   fold: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -217,6 +240,7 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: space(2)
   },
   separator: { height: 1, backgroundColor: colors.border },
+  separatorSoft: { backgroundColor: withAlpha(colors.border, 0.6) },
   skeleton: { backgroundColor: withAlpha(colors.primary, 0.1), borderRadius: radius.md },
   skeletons: { gap: space(3) },
   note: {
@@ -239,6 +263,5 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: withAlpha(colors.destructive, 0.1)
   },
   noteIcon: { marginTop: 3 },
-  noteBody: { flex: 1, gap: space(2), alignItems: 'flex-start' },
-  noteText: { lineHeight: 22 }
+  noteBody: { flex: 1, gap: space(2), alignItems: 'flex-start' }
 }))

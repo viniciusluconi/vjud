@@ -1806,5 +1806,10 @@ if (main) {
   createServer(robot).listen(port, '127.0.0.1', () => {
     console.log(`robô fictício em http://127.0.0.1:${port}`)
   })
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0))
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      robot.db.cancel()
+      process.exit(0)
+    })
+  }
 }

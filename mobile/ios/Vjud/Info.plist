@@ -57,6 +57,8 @@
     <string>O Face ID protege a sua entrada no Vjud.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>O microfone é usado para gravar mensagens de voz.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>O Vjud salva em Fotos as imagens e os vídeos que você escolher.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>As fotos são usadas para enviar imagens nas conversas e no seu perfil.</string>
     <key>NSUserActivityTypes</key>

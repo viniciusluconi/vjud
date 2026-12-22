@@ -1,0 +1,62 @@
+import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query'
+
+import { api } from '@/api/client'
+import type {
+  ContactSearchResult,
+  ConversationResult,
+  CursorPage,
+  MessageResult,
+  SearchSort
+} from '@/api/types/atendimento'
+
+/** The server refuses shorter terms. */
+export const MIN_LENGTH = 3
+const PAGE_SIZE = 30
+
+export interface Search {
+  term: string
+  sort: SearchSort
+  filters: string | undefined
+}
+
+/** Results of another term stay on the screen, faded, until the new ones arrive. */
+const search = <T>(
+  key: readonly unknown[],
+  enabled: boolean,
+  read: (cursor: string, signal: AbortSignal) => Promise<CursorPage<T>>
+) =>
+  infiniteQueryOptions({
+    queryKey: ['busca', ...key],
+    queryFn: ({ pageParam, signal }) => read(pageParam, signal),
+    initialPageParam: '',
+    getNextPageParam: (page) => (page.has_more ? page.next_cursor : undefined),
+    enabled,
+    placeholderData: keepPreviousData
+  })
+
+const inConversations =
+  <T>(kind: 'conversations' | 'messages') =>
+  ({ term, sort, filters }: Search, allowed: boolean) =>
+    search<T>([kind, term, sort, filters], allowed && term.length >= MIN_LENGTH, (cursor, signal) =>
+      api.get(`/api/v1/search/${kind}`, {
+        query: { query: term, page_size: PAGE_SIZE, sort, cursor: cursor || undefined, filters },
+        signal
+      })
+    )
+
+export const conversationSearch = inConversations<ConversationResult>('conversations')
+export const messageSearch = inConversations<MessageResult>('messages')
+
+/** contactSearch finds contacts by name, e-mail or phone; the server gives fifteen at most. */
+export const contactSearch = (term: string, allowed: boolean) =>
+  search<ContactSearchResult>(
+    ['contacts', term],
+    allowed && term.length >= MIN_LENGTH,
+    async (_, signal) => {
+      const results = await api.get<ContactSearchResult[]>('/api/v1/contacts/search', {
+        query: { query: term },
+        signal
+      })
+      return { results, per_page: results.length, has_more: false, next_cursor: '' }
+    }
+  )
