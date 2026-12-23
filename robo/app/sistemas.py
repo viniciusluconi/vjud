@@ -58,6 +58,9 @@ SESSAO_GUARDADA_HORAS = 12      # cookies de sessão guardados que ainda valem a
 TENTATIVAS_LOGIN = 3            # login que falhou sem recusa: mais duas tentativas, cada uma de uma tela mais limpa
 DESVIO_MINIMO_S = 3             # diferença de relógio com o tribunal a partir da qual o código TOTP é ajustado
 EXPORTACAO_TIMEOUT_MS = 20 * 60 * 1000       # download do PDF exportado (o maior teste: 80 MB em ~3 min)
+# O serviço de exportação do TJPR responde 403 a qualquer falha dele e pode recusar o arquivo que o Projudi acabou de dar por
+# concluído (visto em 22/12/2026): segundos de espera antes de cada nova tentativa.
+ESPERAS_DOWNLOAD_S = (3, 5, 10, 20, 30)
 # Leituras que podem ser repetidas depois de refazer o login, se a sessão cair no meio. Protocolo e renúncia, nunca:
 # repetir poderia protocolar ou renunciar duas vezes.
 RELER_APOS_RECONEXAO = {"listar", "coletar", "exportar"}
@@ -221,6 +224,10 @@ class ErroRecusaLogin(ErroSistema):
 
 class ErroExportacaoTribunal(ErroSistema):
     """A exportação completa não pôde ser usada (sem a opção, geração recusada, tempo esgotado, download inválido)."""
+
+
+class ErroDownloadRecusado(ErroExportacaoTribunal):
+    """O tribunal gerou o arquivo da exportação, mas não o entregou (403 ou 5xx)."""
 
 
 class ErroConsultaEproc(ErroSistema):
@@ -1723,51 +1730,92 @@ class Navegador:
         """Exportação completa pelo próprio sistema (Projudi: Exportar Processo › Tudo; eproc: Download Completo).
 
         O coletor abre o processo, lê o índice, aciona a exportação e espera o arquivo; o download é feito aqui,
-        com a sessão do navegador, direto para `destino` (os arquivos podem ter dezenas de MB)."""
+        com a sessão do navegador, direto para `destino` (os arquivos podem ter dezenas de MB).
+
+        Projudi: com uma exportação do processo na lista de tarefas, o tribunal não registra outra. O coletor aproveita a
+        que já está lá (`anterior`); a que não serve mais é descartada e dá lugar a uma nova."""
         opcoes = dict(opcoes or {})
         destino = Path(opcoes.pop("destino"))
         self._preparar()
+        if self.sistema == "projudi":
+            self._descartar([t for t in self._exportacoes(processo) if not t["serve"]])
         r = self._comando({"cmd": "exportar", "processo": processo, "opcoes": opcoes})
-        lista = r.get("arquivos") or []
-        if not lista:
-            raise ErroExportacaoTribunal("A exportação do tribunal não indicou nenhum arquivo.")
-        arquivos = []
-        for i, a in enumerate(lista, 1):
-            url = a.get("url") or ""
-            if not exportacao.url_permitida(self.sistema, url):
-                raise ErroExportacaoTribunal("O tribunal indicou um endereço de download fora da lista permitida.")
-            self._progresso(f"{NOME_SISTEMA[self.sistema]}: baixando o processo completo"
-                            + (f" (parte {i} de {len(lista)})…" if len(lista) > 1 else "…"))
-            caminho = destino / f"exportacao_{i:02d}.pdf"
-            self._baixar_exportacao(url, caminho)
-            arquivos.append(str(caminho))
-        for a in lista:          # Projudi: descarta a tarefa (o serviço costuma apagá-la sozinho depois do download)
-            remover = a.get("remover") or ""
-            if remover and exportacao.url_permitida(self.sistema, remover, remover=True):
-                self._descartar_exportacao(remover)
+        try:
+            arquivos = self._baixar_arquivos(processo, r, destino)
+        except ErroExportacaoTribunal:
+            if not r.get("anterior"):
+                raise                    # fica na lista do Projudi: a próxima tentativa começa por ela
+            self._descartar(r["arquivos"])
+            r = self._comando({"cmd": "exportar", "processo": processo, "opcoes": {**opcoes, "nova": True}})
+            arquivos = self._baixar_arquivos(processo, r, destino)
+        lista = r["arquivos"]
+        self._descartar(lista)           # o serviço costuma apagar a tarefa sozinho depois do download
         pacote = r.get("pacote") or {}
         if r.get("avisos_guarda"):
             pacote.setdefault("avisos", []).extend(self._descrever_bloqueios(r["avisos_guarda"]))
         if any(a.get("parcial") for a in lista):
             pacote.setdefault("avisos", []).append("O Projudi concluiu a exportação apenas parcialmente.")
-        return {"pacote": pacote, "arquivos": arquivos}
+        return {"pacote": pacote, "arquivos": arquivos, "anterior": bool(r.get("anterior"))}
+
+    def _exportacoes(self, processo):
+        """As exportações do processo que estão na lista de tarefas do Projudi, baixadas ou não."""
+        return self._comando({"cmd": "exportacoes", "processo": processo}).get("exportacoes") or []
+
+    def _baixar_arquivos(self, processo, r, destino):
+        lista = r.get("arquivos") or []
+        if not lista:
+            raise ErroExportacaoTribunal("A exportação do tribunal não indicou nenhum arquivo.")
+        # A exportação que já estava na lista teve tempo de ficar disponível: se for recusada, é logo trocada por outra.
+        esperas = () if self.eproc else ESPERAS_DOWNLOAD_S[:1] if r.get("anterior") else ESPERAS_DOWNLOAD_S
+        arquivos = []
+        for i, a in enumerate(lista, 1):
+            self._progresso(f"{NOME_SISTEMA[self.sistema]}: baixando o processo completo"
+                            + (f" (parte {i} de {len(lista)})…" if len(lista) > 1 else "…"))
+            caminho = destino / f"exportacao_{i:02d}.pdf"
+            self._baixar_insistindo(processo, a, caminho, esperas)
+            arquivos.append(str(caminho))
+        return arquivos
+
+    def _baixar_insistindo(self, processo, arquivo, caminho, esperas):
+        url, inicio = arquivo.get("url") or "", time.monotonic()
+        for tentativa, espera in enumerate((*esperas, None), 1):
+            if not exportacao.url_permitida(self.sistema, url):
+                raise ErroExportacaoTribunal("O tribunal indicou um endereço de download fora da lista permitida.")
+            try:
+                self._baixar_exportacao(url, caminho)
+            except ErroDownloadRecusado:
+                if espera is None:
+                    raise
+            else:
+                if tentativa > 1:
+                    log.warning("%s: arquivo da exportação entregue na tentativa %s, depois de %.0f s.",
+                                NOME_SISTEMA[self.sistema], tentativa, time.monotonic() - inicio)
+                return
+            self._progresso(f"{NOME_SISTEMA[self.sistema]}: o tribunal ainda não liberou o arquivo do processo completo; "
+                            f"nova tentativa em {espera} s…")
+            time.sleep(espera)
+            # O endereço leva uma chave do tribunal: vale o que estiver agora na lista de tarefas.
+            url = next((t["url"] for t in self._exportacoes(processo) if t["id"] == arquivo.get("id") and t["url"]), url)
 
     def _baixar_exportacao(self, url, caminho):
         # Tempo esgotado ou conexão interrompida são falhas da exportação (não de endereço vencido): o pipeline não
         # deve reler a lista nem pedir outra exportação ao tribunal.
+        cabecalhos = {} if self.eproc else {"Referer": "https://projudi.tjpr.jus.br/projudi/"}
         try:
-            resposta = self.ctx.request.get(url, timeout=EXPORTACAO_TIMEOUT_MS)
-            if resposta.status in (403, 502, 503, 504) and self.sistema == "projudi":
-                # O serviço de exportação do TJPR às vezes recusa o primeiro pedido: repete uma vez, a partir da página.
-                resposta.dispose()
-                time.sleep(3)
-                resposta = self.ctx.request.get(url, timeout=EXPORTACAO_TIMEOUT_MS,
-                                                headers={"Referer": "https://projudi.tjpr.jus.br/projudi/"})
+            resposta = self.ctx.request.get(url, timeout=EXPORTACAO_TIMEOUT_MS, headers=cabecalhos)
         except Exception as e:  # noqa: BLE001
             raise ErroExportacaoTribunal("O download do processo completo não terminou (tempo esgotado ou conexão "
                                          "interrompida).") from e
         try:
             if not resposta.ok:
+                # Sem o endereço: ele leva a chave do arquivo.
+                log.warning("%s: download da exportação recusado (erro %s de %s, %s bytes, %s; parâmetros: %s).",
+                            NOME_SISTEMA[self.sistema], resposta.status, urlparse(resposta.url).hostname,
+                            resposta.headers.get("content-length", "?"), resposta.headers.get("content-type", "sem tipo"),
+                            ", ".join(parse_qs(urlparse(url).query)))
+                if resposta.status in (403, 502, 503, 504):
+                    raise ErroDownloadRecusado("O tribunal gerou o processo completo, mas não entregou o arquivo "
+                                               f"(erro {resposta.status}). Tente de novo em alguns minutos.")
                 raise ErroExportacaoTribunal(f"O download do processo completo falhou (erro {resposta.status} no tribunal).")
             corpo = resposta.body()
         except ErroExportacaoTribunal:
@@ -1783,6 +1831,11 @@ class Navegador:
             raise ErroExportacaoTribunal("O arquivo baixado da exportação não é um PDF.")
         caminho.parent.mkdir(parents=True, exist_ok=True)
         caminho.write_bytes(corpo)
+
+    def _descartar(self, lista):
+        for a in lista:
+            if a.get("remover") and exportacao.url_permitida(self.sistema, a["remover"], remover=True):
+                self._descartar_exportacao(a["remover"])
 
     def _descartar_exportacao(self, url):
         # Como o botão «Descartar» do Projudi (toastnotify.js, apaga_tarefa_MS): GET no serviço de exportação, a partir

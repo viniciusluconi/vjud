@@ -4,6 +4,7 @@ Cobre a separação do PDF exportado por documento (rodapés, marcadores, escane
 recursos compartilhados do eproc), a seleção dos documentos na íntegra, o pacote com catálogo, a lista branca de
 downloads, o fluxo dos coletores no Chromium e a coleta pelo pipeline, inclusive os documentos fora da exportação,
 o reaproveitamento do arquivo pronto do eproc e o retorno à leitura documento a documento quando a exportação falha.
+A exportação que ficou na lista de tarefas do Projudi e o download recusado estão em test_exportacao_pendente.
 """
 import apoio  # noqa: F401 - antes de app: banco e ambiente do teste
 import io
@@ -83,7 +84,7 @@ def rodape_pj(ref, movimento, arquivo=None, pagina=1):
 
 
 INICIAL = "JUNTADA DE PETIÇÃO DE INICIAL"
-PJ_PDF = montar_pdf([
+PJ_PAGINAS = [
     (["1º Juizado Especial Cível de Cascavel", "PODER JUDICIÁRIO DO ESTADO DO PARANÁ", NUM_PJ], []),
     (["Data: 10/11/2026", f"Movimentação: {INICIAL}", "Por: Advogado"], rodape_pj("1.0", INICIAL, pagina=2)),
     (["EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(ÍZA) DE DIREITO", "Execução da nota promissória de R$ 500,00."],
@@ -103,7 +104,9 @@ PJ_PDF = montar_pdf([
     (["Data: 14/11/2026", "Movimentação: JUNTADA DE ATO ORDINATÓRIO"], rodape_pj("5.0", "JUNTADA DE ATO ORDINATÓRIO", pagina=12)),
     (["ATO ORDINATÓRIO - Intime-se o Exequente para se manifestar sobre o bloqueio."],
      rodape_pj("5.1", "JUNTADA DE ATO ORDINATÓRIO", "Ato Ordinatório", 13)),
-], [("1.1 Petição Inicial - 1Inicial.pdf", 2), ("1.2 Procuração - procuracao.pdf", 4), ("1.3 Nota Promissória - np.pdf", 5),
+]
+PJ_PDF = montar_pdf(PJ_PAGINAS, [
+    ("1.1 Petição Inicial - 1Inicial.pdf", 2), ("1.2 Procuração - procuracao.pdf", 4), ("1.3 Nota Promissória - np.pdf", 5),
     ("2.1 SISBAJUD - sisbajud.pdf", 7), ("3.1 Decisão - online.pdf", 9), ("5.1 Ato Ordinatório - online.pdf", 12)])
 PJ_EVENTOS = [
     {"seq": 5, "data": "14/11/2026 10:00", "descricao": "JUNTADA DE ATO ORDINATÓRIO", "documentos": ["5.1 Ato Ordinatório"]},
@@ -142,7 +145,7 @@ def indice_pj():
 
 # ------------------------------------------------------------ unidades
 def testar_separacao(dados):
-    from app import exportacao
+    from app import exportacao, pipeline
     pdf = Path(dados) / "pj.pdf"
     pdf.write_bytes(PJ_PDF)
     pacote, faltantes = exportacao.montar("projudi", {"sistema": "projudi", "numero": NUM_PJ, "eventos": PJ_EVENTOS,
@@ -150,6 +153,9 @@ def testar_separacao(dados):
     docs = {d["id"]: d for d in pacote["documentos"]}
     assert list(docs) == ["1.1", "1.2", "1.3", "2.1", "3.1", "5.1"], list(docs)
     assert faltantes == ["4.1"] and pacote["exportacao"]["faltantes"] == ["4.1"]
+    vencida = pipeline._exportacao_vencida
+    assert not vencida(pacote, [], True) and not vencida(pacote, ["4.1"], None) and vencida(pacote, ["4.1", "6.1"], None)
+    assert vencida(pacote, ["4.1"], True), "do recurso, nada pode faltar"
     assert docs["1.1"]["paginas"] == 2 and len(PdfReader(io.BytesIO(docs["1.1"]["pdf"])).pages) == 2
     assert docs["1.2"]["sem_texto"] and not docs["1.1"]["sem_texto"] and not docs["3.1"]["sem_texto"]
     assert docs["1.1"]["ref"] == "mov. 1.1" and docs["1.1"]["rotulo"] == "Petição Inicial" and docs["5.1"]["data"] == "14/11/2026 10:00"
@@ -234,6 +240,67 @@ MENU_PJ = "".join(
         for d in e["documentos"]) for e in reversed(PJ_EVENTOS))
 
 
+PORTAL_PJ = "https://portal.tjpr.jus.br/projudi-exportacao/api/"
+
+
+def projudi_simulado():
+    estado = {"pedidos": 0, "tarefas": [], "ultimo_id": 9, "recusas": {}, "pdfs": {}, "presas": set()}
+    tarefa_pj(estado, "1", "0009999-00.2026.8.16.0021")          # id 10: de outro processo, não pode ser tocada
+    return estado
+
+
+def tarefa_pj(estado, status="0", numero=NUM_PJ):
+    """Uma exportação na lista de tarefas do Projudi (o cartão "Exportar Processo"). Devolve o id."""
+    estado["ultimo_id"] += 1
+    estado["tarefas"].append({"id": str(estado["ultimo_id"]), "status": status, "fileName": numero[:10] + "_1.pdf",
+                              "consultas": 0, "mensagem": f"<em>Exportar Processo - {numero}</em>"})
+    return estado["tarefas"][-1]["id"]
+
+
+def lista_de_tarefas(estado):
+    """O que o Projudi responde: a exportação em andamento fica pronta na segunda consulta, e o endereço de cada arquivo
+    leva uma chave nova a cada consulta."""
+    saida = []
+    for t in estado["tarefas"]:
+        t["consultas"] += 1
+        if t["status"] == "0" and t["consultas"] > 1:
+            t["status"] = "1"
+        x = {"asyc": True, **{k: t[k] for k in ("id", "status", "fileName", "mensagem")}}
+        if t["status"] != "0":
+            x["urlRemove"] = f"{PORTAL_PJ}remove?token={t['id']}"
+        if t["status"] in ("1", "5"):
+            x["url"] = f"{PORTAL_PJ}download?token={t['id']}.{t['consultas']}"
+        saida.append(x)
+    return saida
+
+
+def servico_de_exportacao(nav, estado, pdf):
+    """O serviço que entrega e descarta os arquivos (portal.tjpr.jus.br). `recusas`: quantas vezes ele recusa cada um;
+    `pdfs`: os que não são `pdf`; `presas`: as que ele não deixa descartar. Devolve os ids baixados e os descartados."""
+    from app import sistemas
+    baixados, descartados = [], []
+
+    def baixar(url, caminho):
+        ident, consulta = parse_qs(urlsplit(url).query)["token"][0].split(".")
+        tarefa = next(t for t in estado["tarefas"] if t["id"] == ident)
+        assert int(consulta) == tarefa["consultas"], "download com o endereço de uma consulta anterior"
+        baixados.append(ident)
+        if estado["recusas"].get(ident, 0) > 0:
+            estado["recusas"][ident] -= 1
+            raise sistemas.ErroDownloadRecusado("O tribunal gerou o processo completo, mas não entregou o arquivo (erro 403).")
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_bytes(estado["pdfs"].get(ident, pdf))
+
+    def descartar(url):
+        ident = parse_qs(urlsplit(url).query)["token"][0]
+        descartados.append(ident)
+        if ident not in estado["presas"]:
+            estado["tarefas"][:] = [t for t in estado["tarefas"] if t["id"] != ident]
+
+    nav._baixar_exportacao, nav._descartar_exportacao = baixar, descartar
+    return baixados, descartados
+
+
 def responder_projudi(estado, inesperadas):
     def responder(route):
         req = route.request
@@ -265,20 +332,12 @@ def responder_projudi(estado, inesperadas):
             return route.fulfill(content_type="application/pdf", body=PJ_CERTIDAO)
         elif u.path == "/projudi/processo/exportar.do" and tj == "tudo":
             estado["pedidos"] += 1
+            if not any(t["fileName"].startswith(NUM_PJ[:10]) for t in estado["tarefas"]):
+                tarefa_pj(estado)
             corpo = "<p>Exportação solicitada.</p>"
         elif u.path == "/projudi/ajaxUtils.do" and q.get("actionType") == ["ajaxGetTarefasAssincronas"]:
             assert req.method == "POST"
-            portal = "https://portal.tjpr.jus.br/projudi-exportacao/api/"
-            tarefas = [{"asyc": True, "fileName": "0009999-00_1.pdf", "id": "10", "status": "1",
-                        "url": portal + "download?token=outro", "urlRemove": portal + "remove?token=outro"}]
-            if estado["pedidos"]:
-                estado["consultas"] += 1
-                nova = {"asyc": True, "fileName": NUM_PJ[:10] + "_1.pdf", "id": str(10 + estado["pedidos"]), "status": "0",
-                        "mensagem": "<em>Exportar Processo</em>"}
-                if estado["consultas"] > 1:
-                    nova.update(status="1", url=portal + "download?token=novo", urlRemove=portal + "remove?token=novo")
-                tarefas.append(nova)
-            return route.fulfill(content_type="text/html; charset=iso-8859-1", body=json.dumps({"tarefas": tarefas}))
+            return route.fulfill(content_type="text/html; charset=iso-8859-1", body=json.dumps({"tarefas": lista_de_tarefas(estado)}))
         else:
             inesperadas.append(req.url)
             return route.fulfill(status=404)
@@ -389,17 +448,17 @@ def testar_fluxos(dados):
     inesperadas = []
 
     # ---- Projudi: Exportar Processo › Tudo, tarefa assíncrona e documento fora da exportação
-    estado_pj = {"pedidos": 0, "consultas": 0}
+    estado_pj = projudi_simulado()
     nav = sistemas.navegador("projudi")
-    baixados, descartados = preparar(nav, "https://projudi.tjpr.jus.br/projudi/usuario/mesaAdvogado.do",
-                                     responder_projudi(estado_pj, inesperadas), PJ_PDF)
+    preparar(nav, "https://projudi.tjpr.jus.br/projudi/usuario/mesaAdvogado.do", responder_projudi(estado_pj, inesperadas), PJ_PDF)
+    baixados, descartados = servico_de_exportacao(nav, estado_pj, PJ_PDF)
     try:
         pipeline.gravar_lista("projudi", [{"numero": NUM_PJ, "url": URL_PJ, "intimacoes": [{"evento": "Ato ordinatório"}]}], [], "t")
         pid = telas.listar_fila("projudi")[0]["id"]
         d = coletar_pelo_pipeline("projudi", cliente, pipeline, pid)
         assert d["status"] == "coletado", d["mensagem"]
-        assert estado_pj["pedidos"] == 1 and baixados == ["https://portal.tjpr.jus.br/projudi-exportacao/api/download?token=novo"]
-        assert descartados == ["https://portal.tjpr.jus.br/projudi-exportacao/api/remove?token=novo"]
+        assert estado_pj["pedidos"] == 1 and baixados == descartados == ["11"]
+        assert [t["id"] for t in estado_pj["tarefas"]] == ["10"]
         coleta = d["coleta"]
         assert coleta["origem"] == "exportacao" and coleta["paginas"] == 13
         refs = {x["ref"]: x for x in coleta["documentos"]}

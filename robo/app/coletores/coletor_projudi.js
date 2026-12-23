@@ -466,38 +466,65 @@
     const arvore = await arvoreViaQuadro(VIAJUD.abs(linkNavegar, p.url), recurso);
     const eventos = indiceDoProcesso(arvore, lerMovimentos(p.doc));
     const pacote = pacoteBase(eventos, { ...processo, numero }, arvore.cabecalho || VIAJUD.textoDoc(p.doc).slice(0, 3000));
-    const antes = new Set((await tarefasAssincronas()).map((t) => String(t.id)));
-    VIAJUD.progresso(`Projudi ${numero}: pedindo a exportação completa (Exportar Processo › Tudo)…`);
-    try {
-      await VIAJUD.html(guardar(VIAJUD.abs(m[0], p.url), { exportacao: true, recurso }));
-    } catch (e) {
-      throw VIAJUD.erroExportacao(`O Projudi não aceitou o pedido de exportação. ${e.message}`);
+    // Com uma exportação do processo na lista de tarefas, o Projudi não registra outra (visto em 22/12/2026, depois de um
+    // download recusado). A que está lá e ainda serve é aproveitada (`anterior`); com `opcoes.nova`, nunca.
+    const daqui = async () => (await exportacoes({ processo: { ...processo, numero } })).exportacoes;
+    const antes = await daqui();
+    const anterior = opcoes.nova !== true && antes.some((t) => t.serve);
+    const ignorar = new Set(antes.filter((t) => !(anterior && t.serve)).map((t) => t.id));
+    if (anterior) {
+      VIAJUD.progresso(`Projudi ${numero}: aproveitando a exportação que já estava na lista de tarefas…`);
+    } else {
+      VIAJUD.progresso(`Projudi ${numero}: pedindo a exportação completa (Exportar Processo › Tudo)…`);
+      try {
+        await VIAJUD.html(guardar(VIAJUD.abs(m[0], p.url), { exportacao: true, recurso }));
+      } catch (e) {
+        throw VIAJUD.erroExportacao(`O Projudi não aceitou o pedido de exportação. ${e.message}`);
+      }
     }
-    const prefixo = numero.slice(0, 10);              // o arquivo se chama "0012079-19_1.pdf"
     const inicio = Date.now();
     const limite = inicio + (opcoes.limiteExportacaoMs || 15 * 60000);
     for (;;) {
-      const nossas = (await tarefasAssincronas()).filter((t) => !antes.has(String(t.id)) && String(t.fileName || '').startsWith(prefixo));
-      const pronta = nossas.find((t) => ['1', '5'].includes(String(t.status)) && t.url);
+      const lista = await daqui();
+      const nossas = lista.filter((t) => !ignorar.has(t.id));
+      const pronta = nossas.find((t) => ['1', '5'].includes(t.status) && t.url);
       if (pronta) {
-        if (recurso && String(pronta.status) !== '1') throw VIAJUD.erroExportacao('O Projudi só disponibilizou uma exportação parcial do recurso.');
+        if (recurso && pronta.status !== '1') throw VIAJUD.erroExportacao('O Projudi só disponibilizou uma exportação parcial do recurso.');
         return {
           pacote,
-          arquivos: [{ url: pronta.url, remover: pronta.urlRemove || '', nome: pronta.fileName || '', parcial: String(pronta.status) === '5' }],
+          anterior,
+          arquivos: [{ id: pronta.id, url: pronta.url, remover: pronta.remover, nome: pronta.nome, parcial: pronta.status === '5' }],
         };
       }
-      const falha = nossas.find((t) => !['0', '1', '5'].includes(String(t.status)) || !t.url && String(t.status) !== '0');
+      const falha = nossas.find((t) => !['0', '1', '5'].includes(t.status) || !t.url && t.status !== '0');
       if (falha) {
-        const motivo = VIAJUD.textoDoc(new DOMParser().parseFromString(falha.mensagem || '', 'text/html'));
+        const motivo = VIAJUD.textoDoc(new DOMParser().parseFromString(falha.mensagem, 'text/html'));
         throw VIAJUD.erroExportacao(`O Projudi não concluiu a exportação. ${VIAJUD.norm(motivo).slice(0, 200)}`);
       }
       if (!nossas.length && Date.now() - inicio > (opcoes.limiteRegistroMs || 90000)) {
-        throw VIAJUD.erroExportacao('O Projudi não registrou a exportação do processo.');
+        throw VIAJUD.erroExportacao(lista.length
+          ? 'O Projudi não registrou a exportação porque já existe outra deste processo na lista de tarefas. No Projudi, clique em "Descartar" no cartão "Exportar Processo" e tente de novo.'
+          : 'O Projudi não registrou a exportação do processo. Tente de novo em alguns minutos.');
       }
       if (Date.now() > limite) throw VIAJUD.erroExportacao('A exportação do Projudi não ficou pronta a tempo.');
       VIAJUD.progresso(`Projudi ${numero}: aguardando o arquivo da exportação…`);
       await VIAJUD.sleep(opcoes.intervaloExportacaoMs || 5000);
     }
+  }
+
+  // As exportações do processo na lista de tarefas do Projudi (o cartão "Exportar Processo", com Download e Descartar).
+  // O arquivo se chama "0012079-19_1.pdf". `serve`: em andamento ou pronta para baixar; ao recurso, a parcial não serve.
+  async function exportacoes({ processo }) {
+    const prefixo = processo.numero.slice(0, 10);
+    const prontas = processo.recurso === true ? ['1'] : ['1', '5'];
+    const lista = (await tarefasAssincronas()).filter((t) => String(t.fileName || '').startsWith(prefixo));
+    return {
+      exportacoes: lista.map((t) => {
+        const status = String(t.status);
+        return { id: String(t.id), status, url: t.url || '', remover: t.urlRemove || '', nome: t.fileName || '', mensagem: t.mensagem || '',
+          serve: status === '0' || (prontas.includes(status) && !!t.url) };
+      }),
+    };
   }
 
   async function coletar({ processo, opcoes = {} }) {
@@ -614,6 +641,7 @@
     listar,
     coletar,
     exportar,
+    exportacoes,
     coletar_aberto: coletarAberto,
     buscar: async () => { throw new Error('No Projudi, abra o processo pelo número e use "Processos abertos nas abas".'); },
   });
