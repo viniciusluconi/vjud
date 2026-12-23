@@ -386,6 +386,8 @@ const canGroup = (a, b) => {
   if (a.type === 'activity' || b.type === 'activity') return false
   if (a.type !== b.type) return false
   if (Boolean(a.private) !== Boolean(b.private)) return false
+  // Sent from the phone, without a name: a reply from here starts its own run to show one.
+  if (Boolean(a.meta?.wa_business_app) !== Boolean(b.meta?.wa_business_app)) return false
   if (a.status === 'failed' || b.status === 'failed') return false
 
   const aSenderId = a.author?.id ?? a.sender_id

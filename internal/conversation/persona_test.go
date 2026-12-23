@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -82,14 +83,20 @@ func TestInboxPersonas(t *testing.T) {
 	personas, err := f.m.inboxPersonas(f.inboxID, 10)
 	require.NoError(t, err)
 	require.Len(t, personas, 10)
-	first, last := map[string]bool{}, map[string]bool{}
+	first, areas := map[string]bool{}, map[string]int{}
 	for _, p := range personas {
 		require.NotContains(t, []string{"Renata", "Vinicius"}, p.FirstName, "a real teammate's name")
-		require.NotContains(t, []string{"Sampaio", "Viana", "Luconi"}, p.LastName, "a real teammate's surname")
-		first[p.FirstName], last[p.LastName] = true, true
+		first[p.FirstName] = true
+		areas[p.LastName]++
 	}
 	require.Len(t, first, 10, "first names must not repeat")
-	require.Len(t, last, 10, "surnames must not repeat")
+	require.Equal(t, map[string]int{"Suporte/TI": 5, "Vendas": 5}, areas)
+
+	photo := models.Persona{FirstName: "Priscila"}.AvatarURL()
+	require.True(t, photo.Valid)
+	_, err = os.Stat("../.." + photo.String)
+	require.NoError(t, err, "the picture must be shipped")
+	require.False(t, models.Persona{FirstName: "Suporte"}.AvatarURL().Valid)
 
 	again, err := f.m.inboxPersonas(f.inboxID, 4)
 	require.NoError(t, err)

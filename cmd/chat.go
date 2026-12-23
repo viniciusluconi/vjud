@@ -130,7 +130,7 @@ func widgetTeamMembers(app *App, inboxID int) []widgetTeamMember {
 	if personas, ok := app.conversation.InboxPersonas(inboxID, maxWidgetTeamMembers); ok {
 		members := make([]widgetTeamMember, 0, len(personas))
 		for _, p := range personas {
-			members = append(members, widgetTeamMember{ID: p.ID, FirstName: p.FirstName, AvatarText: p.AvatarText()})
+			members = append(members, widgetTeamMember{ID: p.ID, FirstName: p.FirstName, AvatarURL: p.AvatarURL().String, AvatarText: p.AvatarText()})
 		}
 		return members
 	}

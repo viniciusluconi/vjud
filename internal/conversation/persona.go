@@ -92,29 +92,25 @@ func (m *Manager) inboxPersonas(inboxID, count int) ([]models.Persona, error) {
 
 // newPersonas draws n names no one in the inbox has. Names of real agents and of other inboxes are used only when the others run out.
 func newPersonas(own, taken []models.Persona, n int) []models.Persona {
-	draw := func(names []string, get func(models.Persona) string) []string {
-		has := func(people []models.Persona, name string) bool {
-			return slices.ContainsFunc(people, func(p models.Persona) bool {
-				return slices.ContainsFunc(strings.Fields(get(p)), func(word string) bool { return strings.EqualFold(word, name) })
-			})
-		}
-		var free, repeated []string
-		for _, i := range rand.Perm(len(names)) {
-			switch {
-			case has(own, names[i]):
-			case has(taken, names[i]):
-				repeated = append(repeated, names[i])
-			default:
-				free = append(free, names[i])
-			}
-		}
-		return append(free, repeated...)
+	has := func(people []models.Persona, name string) bool {
+		return slices.ContainsFunc(people, func(p models.Persona) bool {
+			return slices.ContainsFunc(strings.Fields(p.FirstName), func(word string) bool { return strings.EqualFold(word, name) })
+		})
 	}
-	first := draw(personaFirstNames, func(p models.Persona) string { return p.FirstName })
-	last := draw(personaLastNames, func(p models.Persona) string { return p.LastName })
+	var free, repeated []string
+	for _, i := range rand.Perm(len(personaFirstNames)) {
+		switch name := personaFirstNames[i]; {
+		case has(own, name):
+		case has(taken, name):
+			repeated = append(repeated, name)
+		default:
+			free = append(free, name)
+		}
+	}
+	names := append(free, repeated...)
 	out := make([]models.Persona, 0, n)
-	for i := range min(n, len(first), len(last)) {
-		out = append(out, models.Persona{FirstName: first[i], LastName: last[i]})
+	for i := range min(n, len(names)) {
+		out = append(out, models.Persona{FirstName: names[i], LastName: personaAreas[(len(own)+i)%len(personaAreas)]})
 	}
 	return out
 }
@@ -268,7 +264,7 @@ func personaAssignee(p models.Persona) map[string]any {
 		"id":          p.ID,
 		"first_name":  p.FirstName,
 		"last_name":   p.LastName,
-		"avatar_url":  nil,
+		"avatar_url":  p.AvatarURL(),
 		"avatar_text": p.AvatarText(),
 	}
 }
@@ -349,7 +345,7 @@ func setChatUserPersona(u *umodels.ChatUser, p models.Persona) {
 	u.ID = p.ID
 	u.FirstName = p.FirstName
 	u.LastName = p.LastName
-	u.AvatarURL = null.String{}
+	u.AvatarURL = p.AvatarURL()
 	u.AvatarText = p.AvatarText()
 }
 

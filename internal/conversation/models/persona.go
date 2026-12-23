@@ -12,7 +12,13 @@ const (
 	PersonaUnassigned = "unassigned"
 )
 
-// Persona is a made-up teammate that live chat customers see in place of the real one.
+// personaPhotos are the avatars of the personas that have a picture. The faces are computer generated, of people who do not exist.
+var personaPhotos = map[string]string{
+	"Leandro":  "/static/public/avatars/leandro.jpg",
+	"Priscila": "/static/public/avatars/priscila.jpg",
+}
+
+// Persona is a made-up teammate that live chat customers see in place of the real one. LastName is the area they work in.
 type Persona struct {
 	ID        int    `db:"id"`
 	FirstName string `db:"first_name"`
@@ -23,7 +29,13 @@ func (p Persona) FullName() string {
 	return strings.TrimSpace(p.FirstName + " " + p.LastName)
 }
 
-// AvatarText returns the first two letters of the name, shown as the avatar.
+// AvatarURL returns the picture of the persona, null when it only has letters.
+func (p Persona) AvatarURL() null.String {
+	photo, ok := personaPhotos[p.FirstName]
+	return null.NewString(photo, ok)
+}
+
+// AvatarText returns the first two letters of the name, shown as the avatar without a picture.
 func (p Persona) AvatarText() string {
 	letters := []rune(p.FirstName)
 	return strings.ToUpper(string(letters[:min(2, len(letters))]))
@@ -80,7 +92,7 @@ func (a *MessageAuthor) SetPersona(p Persona) {
 	a.FirstName = p.FirstName
 	a.LastName = p.LastName
 	a.Email = null.String{}
-	a.AvatarURL = null.String{}
+	a.AvatarURL = p.AvatarURL()
 	a.AvatarText = p.AvatarText()
 }
 

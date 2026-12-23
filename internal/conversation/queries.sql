@@ -1636,9 +1636,9 @@ SELECT id, first_name, last_name FROM inbox_personas WHERE inbox_id = $1 ORDER B
 SELECT pg_advisory_xact_lock(hashtext('inbox_personas'), $1::int);
 
 -- name: get-taken-persona-names
-SELECT first_name, last_name FROM inbox_personas
+SELECT first_name FROM inbox_personas
 UNION
-SELECT first_name, COALESCE(last_name, '') FROM users WHERE type IN ('agent', 'ai_assistant');
+SELECT first_name FROM users WHERE type IN ('agent', 'ai_assistant');
 
 -- name: insert-inbox-persona
 INSERT INTO inbox_personas (inbox_id, first_name, last_name) VALUES ($1, $2, $3) RETURNING id;

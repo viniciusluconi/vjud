@@ -512,7 +512,9 @@ const columnWidthClass = computed(() =>
 // A failed message is outlined in red, which a tail would break.
 const isFailed = computed(() => isOutgoing.value && props.message.status === 'failed')
 const showTail = computed(() => !props.groupWithPrev && !isFailed.value && !isSticker.value)
-const showAuthor = computed(() => !props.groupWithPrev && !isFromContact.value)
+// A message sent from the phone, in the WhatsApp app, has no teammate to name.
+const isFromPhone = computed(() => isOutgoing.value && !!props.message.meta?.wa_business_app)
+const showAuthor = computed(() => !props.groupWithPrev && !isFromContact.value && !isFromPhone.value)
 const authorRoute = computed(() => {
   if (!isOutgoing.value) {
     return props.message.author?.id ? { name: 'contact-detail', params: { id: props.message.author.id } } : null

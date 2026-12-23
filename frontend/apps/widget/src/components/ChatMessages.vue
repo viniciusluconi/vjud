@@ -153,6 +153,7 @@
                 class="text-xs leading-3 text-muted-foreground mt-1.5 flex items-center gap-2"
               >
                 <Avatar v-if="message.author.avatar_text" class="size-5">
+                  <AvatarImage :src="message.author.avatar_url || ''" />
                   <AvatarFallback
                     :name="message.author.first_name.charAt(0)"
                     :text="message.author.avatar_text"
@@ -228,7 +229,7 @@ import PreChatForm from './PreChatForm.vue'
 import ReplyButtons from './ReplyButtons.vue'
 import CitedMessageContent from './CitedMessageContent.vue'
 import { TypingIndicator } from '@shared-ui/components/TypingIndicator'
-import { Avatar, AvatarFallback } from '@shared-ui/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { useStickyScroll } from '@shared-ui/composables'

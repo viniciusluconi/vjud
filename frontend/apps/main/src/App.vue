@@ -76,7 +76,8 @@ import { useAiPromptStore } from '@main/stores/aiPrompt'
 import { useViewStore } from './stores/view'
 import { useKeyboardShortcutsDialog } from './composables/useKeyboardShortcutsDialog'
 import KeyboardShortcutsDialog from './components/KeyboardShortcutsDialog.vue'
-import { initAudioContext } from '@shared-ui/composables/useNotificationSound'
+import { initAudioContext, setNotificationSound } from '@shared-ui/composables/useNotificationSound'
+import messageSound from '@shared-ui/assets/notification-message.wav'
 import PageHeader from './components/layout/PageHeader.vue'
 import ViewForm from '@/features/view/ViewForm.vue'
 import AdminBanner from '@/components/banner/AdminBanner.vue'
@@ -152,6 +153,8 @@ watch([() => notificationStore.unreadCount, () => route.fullPath], ([count]) => 
 initWS()
 useIdleDetection()
 useNewNoticesToast()
+
+setNotificationSound(messageSound)
 
 // Unlock audio on first user interaction (browser autoplay policy)
 const unlockAudio = () => {

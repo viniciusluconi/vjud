@@ -1,12 +1,17 @@
 import notificationSound from '../assets/notification.mp3'
 
 const PLAY_THROTTLE_MS = 1500
+let sound = notificationSound
 let audio = null
 let lastPlayedAt = 0
 
+export function setNotificationSound(url) {
+  sound = url
+}
+
 export function initAudioContext() {
   if (audio) return
-  audio = new Audio(notificationSound)
+  audio = new Audio(sound)
   audio.volume = 0.5
   audio.load()
 }

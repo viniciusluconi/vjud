@@ -1,7 +1,6 @@
 package conversation
 
-// Traditional Brazilian names. The most common ones (João, José, Maria, Ana, Pedro...) are left out on purpose, and so are
-// surnames that would turn a pair into a public figure.
+// Traditional Brazilian names. The most common ones (João, José, Maria, Ana, Pedro...) are left out on purpose.
 var personaFirstNames = []string{
 	"Adriana", "Camila", "Cecília", "Cristiane", "Daniela", "Débora", "Elaine", "Fabiana", "Helena", "Letícia",
 	"Lívia", "Luciana", "Marina", "Michele", "Priscila", "Renata", "Rosana", "Simone", "Tatiane", "Vanessa",
@@ -9,8 +8,5 @@ var personaFirstNames = []string{
 	"Maurício", "Murilo", "Otávio", "Rafael", "Renato", "Rodrigo", "Rogério", "Sérgio", "Thiago", "Wagner",
 }
 
-var personaLastNames = []string{
-	"Amaral", "Azevedo", "Barbosa", "Bastos", "Bittencourt", "Brandão", "Cardoso", "Coutinho", "Drummond", "Duarte",
-	"Figueiredo", "Fontes", "Freitas", "Guimarães", "Macedo", "Meireles", "Monteiro", "Moreira", "Nogueira", "Paiva",
-	"Peixoto", "Rezende", "Salgado", "Sampaio", "Siqueira", "Tavares", "Teixeira", "Toledo", "Valente", "Viana",
-}
+// Areas shown in place of a surname, dealt out in turns so every inbox has people in both.
+var personaAreas = []string{"Suporte/TI", "Vendas"}
