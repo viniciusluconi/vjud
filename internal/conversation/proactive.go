@@ -3,6 +3,7 @@ package conversation
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/volatiletech/null/v9"
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/conversation/models"
@@ -50,7 +51,15 @@ func (m *Manager) CreateProactiveConversation(delivery proactive.Delivery, conta
 	if _, err := tx.Stmtx(m.q.AssignProactiveTeam).Exec(id, snapshot.TeamID); err != nil {
 		return models.Message{}, m.proactiveError(err)
 	}
-	invitationMeta, _ := json.Marshal(map[string]any{"proactive_sender": snapshot.Sender, "campaign_id": delivery.CampaignID})
+	invitation := map[string]any{"proactive_sender": snapshot.Sender, "campaign_id": delivery.CampaignID}
+	if snapshot.PersonaID > 0 {
+		// Whoever signed the invitation stays with the customer.
+		if _, err := tx.Stmtx(m.q.InsertConversationPersona).Exec(id, snapshot.PersonaID, null.Int{}, now, null.Time{}); err != nil {
+			return models.Message{}, m.proactiveError(err)
+		}
+		invitation["proactive_named"] = true
+	}
+	invitationMeta, _ := json.Marshal(invitation)
 	messages := []models.Message{
 		{Type: models.MessageOutgoing, Status: models.MessageStatusSent, SenderID: snapshot.SenderID, SenderType: models.SenderTypeAgent, Content: snapshot.Message, Meta: invitationMeta},
 		{Type: models.MessageIncoming, Status: models.MessageStatusReceived, SenderID: contactID, SenderType: models.SenderTypeContact, Content: reply},
@@ -84,6 +93,15 @@ func (m *Manager) CreateProactiveConversation(delivery proactive.Delivery, conta
 func (m *Manager) proactiveError(err error) error {
 	m.lo.Error("error creating proactive conversation", "error", err)
 	return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.errorSendingMessage"), nil)
+}
+
+// namedInvitation reports whether the invitation told the customer the name of who wrote it.
+func namedInvitation(meta json.RawMessage) bool {
+	var snapshot struct {
+		Named bool `json:"proactive_named"`
+	}
+	_ = json.Unmarshal(meta, &snapshot)
+	return snapshot.Named
 }
 
 func proactiveSender(meta json.RawMessage) string {

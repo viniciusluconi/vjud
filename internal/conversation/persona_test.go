@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"encoding/json"
+	"github.com/abhinavxd/libredesk/internal/ws"
 	"os"
 	"strings"
 	"testing"
@@ -11,7 +12,9 @@ import (
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/inbox"
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat"
+	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/require"
 	"github.com/volatiletech/null/v9"
@@ -245,4 +248,56 @@ func requireNoRealName(t *testing.T, v any) {
 	for _, real := range []string{"Vinicius", "Luconi", "real@example.com", "me.png"} {
 		require.False(t, strings.Contains(string(out), real), "%s in %s", real, out)
 	}
+}
+
+func TestInvitationKeepsTheTeammateWhoSignedIt(t *testing.T) {
+	f := newPersonaFixture(t, "personas_invitation", livechat.FictitiousAgentsConfig{Enabled: true, Count: 4})
+	f.m.userStore, f.m.mediaStore, f.m.webhookStore, f.m.wsHub = replyUserStore{}, whatsAppReplyMedia{}, whatsAppReplyWebhook{}, ws.NewHub(f.m.lo, nil /** userStore **/)
+	newcomer := f.contact()
+	drawn := map[int]bool{}
+	for range 60 {
+		p, err := f.m.InvitationPersona(f.inboxID, newcomer)
+		require.NoError(t, err)
+		drawn[p.ID] = true
+	}
+	require.Greater(t, len(drawn), 1, "someone new gets whoever is drawn")
+
+	invite := func(contactID int, persona *models.Persona) string {
+		snapshot, err := json.Marshal(proactive.Snapshot{Message: "Oi! Meu nome é " + persona.FirstName, Sender: persona.FullName(), SenderID: f.agentID, PersonaID: persona.ID})
+		require.NoError(t, err)
+		delivery := proactive.Delivery{CampaignID: uuid.NewString(), InboxID: f.inboxID, Snapshot: snapshot}
+		require.NoError(t, f.db.Get(&delivery.ID, `INSERT INTO widget_campaign_deliveries (campaign_id, inbox_id, browser_key, session_key, contact_id, snapshot, displayed)
+			VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, true) RETURNING id`, delivery.CampaignID, f.inboxID, contactID, snapshot))
+		reply, err := f.m.CreateProactiveConversation(delivery, contactID, "Quero ajuda", nil, map[string]any{}, 10, time.Minute)
+		require.NoError(t, err)
+		return reply.ConversationUUID
+	}
+	signed, err := f.m.InvitationPersona(f.inboxID, newcomer)
+	require.NoError(t, err)
+	conversation := invite(newcomer, signed)
+
+	// The assistant's reply comes from the same person, without a transfer, and so does the invitation in the history.
+	reply := models.Message{ConversationUUID: conversation, Type: models.MessageOutgoing}
+	f.m.engagePersonaForReply(&reply)
+	cp, err := f.m.getConversationPersona(conversation)
+	require.NoError(t, err)
+	require.Equal(t, signed.ID, cp.Persona.ID)
+	require.False(t, cp.TransferredAt.Valid)
+	var meta json.RawMessage
+	require.NoError(t, f.db.Get(&meta, `SELECT m.meta FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.uuid = $1 AND m.type = 'outgoing'`, conversation))
+	messages := []models.Message{{Author: models.MessageAuthor{ID: f.agentID, Type: "ai_assistant", FirstName: "Suporte ODSign"}, Meta: meta}}
+	f.m.MaskMessages(conversation, f.inboxID, messages)
+	require.Equal(t, signed.FirstName, messages[0].Author.FirstName)
+	require.NotContains(t, string(messages[0].Meta), "proactive_sender")
+
+	// Next time, the customer hears from the person they already know.
+	for range 20 {
+		again, err := f.m.InvitationPersona(f.inboxID, newcomer)
+		require.NoError(t, err)
+		require.Equal(t, signed.ID, again.ID)
+	}
+	f.setConfig(livechat.FictitiousAgentsConfig{Enabled: false, Count: 4})
+	none, err := f.m.InvitationPersona(f.inboxID, newcomer)
+	require.NoError(t, err)
+	require.Nil(t, none, "with the real teammates there is no made-up name")
 }

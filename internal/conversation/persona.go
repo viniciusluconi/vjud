@@ -115,6 +115,34 @@ func newPersonas(own, taken []models.Persona, n int) []models.Persona {
 	return out
 }
 
+// InvitationPersona picks who an invitation comes from: the person this customer already knows, else a random one.
+// Returns nil when the inbox shows real teammates.
+func (m *Manager) InvitationPersona(inboxID, contactID int) (*models.Persona, error) {
+	lc := m.personaInbox(inboxID)
+	if lc == nil {
+		return nil, nil
+	}
+	personas, err := m.inboxPersonas(inboxID, lc.FictitiousAgents().Count)
+	if err != nil {
+		return nil, err
+	}
+	if len(personas) == 0 {
+		return nil, fmt.Errorf("inbox %d has no personas", inboxID)
+	}
+	if contactID > 0 {
+		var known int
+		if err := m.q.GetContactLastPersona.Get(&known, contactID, inboxID, 0 /** no conversation yet **/); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("fetching the contact's last persona: %w", err)
+		}
+		for _, p := range personas {
+			if p.ID == known {
+				return &p, nil
+			}
+		}
+	}
+	return &personas[rand.IntN(len(personas))], nil
+}
+
 // createConversationPersona picks the persona of a conversation that has none: the one this customer already knows,
 // else a random one. When live, a returning customer first gets a random persona, as anyone would.
 func (m *Manager) createConversationPersona(conv models.PersonaCandidate, count int, live bool) (*models.ConversationPersona, bool, error) {
@@ -368,13 +396,17 @@ func (m *Manager) MaskMessages(conversationUUID string, inboxID int, messages []
 	}
 }
 
-// maskMessage shows the persona as the author, or the brand for invitations and conversations without a persona.
+// maskMessage shows the persona as the author, or the brand for conversations without a persona and for invitations that do
+// not say who is writing.
 func maskMessage(message *models.Message, cp *models.ConversationPersona, brand string) {
 	if !isTeammate(message.Author.Type) {
 		return
 	}
 	persona := models.Persona{FirstName: brand}
 	if proactiveSender(message.Meta) != "" {
+		if cp != nil && namedInvitation(message.Meta) {
+			persona = cp.Persona
+		}
 		message.Meta = withoutProactiveSender(message.Meta)
 	} else if cp != nil {
 		persona = cp.Persona

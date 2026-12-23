@@ -8,6 +8,7 @@ import (
 	bhmodels "github.com/abhinavxd/libredesk/internal/business_hours/models"
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/jmoiron/sqlx/types"
 	"github.com/volatiletech/null/v9"
 )
@@ -116,5 +117,19 @@ func TestParseCampaignCooldown(t *testing.T) {
 				t.Fatalf("accepted %q", tc.value)
 			}
 		})
+	}
+}
+
+func TestCampaignFirstName(t *testing.T) {
+	email := null.StringFrom("joao.silva@example.com")
+	for want, contacts := range map[string][]umodels.User{
+		"Maria": {{ID: 1, Type: umodels.UserTypeContact, FirstName: "Maria Clara"}, {ID: 1, Type: umodels.UserTypeVisitor, FirstName: "Maria", Email: email}},
+		"":      {{FirstName: "Maria"}, {ID: 1, Type: umodels.UserTypeVisitor, FirstName: "Visitor"}, {ID: 1, Type: umodels.UserTypeVisitor, FirstName: "Joao.silva", Email: email}, {ID: 1, Type: umodels.UserTypeContact}},
+	} {
+		for _, contact := range contacts {
+			if got := campaignFirstName(contact); got != want {
+				t.Errorf("campaignFirstName(%+v) = %q, want %q", contact, got, want)
+			}
+		}
 	}
 }

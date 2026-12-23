@@ -66,6 +66,8 @@ type Snapshot struct {
 	Avatar       string   `json:"avatar"`
 	SenderID     int      `json:"sender_id"`
 	TeamID       int      `json:"team_id"`
+	// PersonaID is the made-up teammate the invitation is from; the conversation it starts keeps them.
+	PersonaID int `json:"persona_id,omitempty"`
 }
 
 type Stats struct {

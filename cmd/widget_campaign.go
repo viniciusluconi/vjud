@@ -85,9 +85,23 @@ func handleWidgetCampaign(r *fastglue.Request) error {
 		if campaign.SenderID == 0 {
 			snapshot.Sender = config.BrandName
 		}
-		if config.FictitiousAgents.Enabled {
-			snapshot.Sender, snapshot.Avatar = config.BrandName, ""
+		agentName := sender.FirstName
+		if campaign.SenderID == 0 {
+			agentName = config.BrandName
 		}
+		if config.FictitiousAgents.Enabled {
+			agentName, snapshot.Sender, snapshot.Avatar = config.BrandName, config.BrandName, ""
+			// An invitation that says who is writing comes from a made-up teammate, and the reply stays with them.
+			if campaign.NamesAgent() {
+				persona, err := app.conversation.InvitationPersona(inbox.ID, contact.ID)
+				if err != nil || persona == nil {
+					app.lo.Error("skipping campaign without a teammate to sign it", "campaign_id", campaign.ID, "error", err)
+					continue
+				}
+				agentName, snapshot.PersonaID, snapshot.Sender, snapshot.Avatar = persona.FirstName, persona.ID, persona.FullName(), persona.AvatarURL().String
+			}
+		}
+		snapshot.Message = proactive.RenderMessage(campaign.Message, campaignFirstName(contact), agentName)
 		candidates = append(candidates, campaignCandidate{campaign, snapshot})
 	}
 	if len(candidates) == 0 {
@@ -217,6 +231,21 @@ func withinWorkingHours(clock string, day, previous bhmodels.WorkingHours) bool 
 		return true
 	}
 	return previous.Open > previous.Close && clock < previous.Close
+}
+
+// campaignFirstName returns the name to greet the contact by, or "" when the one on record was made up for them.
+func campaignFirstName(contact umodels.User) string {
+	names := strings.Fields(contact.FirstName)
+	if contact.ID == 0 || len(names) == 0 {
+		return ""
+	}
+	if contact.Type == umodels.UserTypeVisitor {
+		mailbox, _, _ := strings.Cut(contact.Email.String, "@")
+		if contact.FirstName == "Visitor" || strings.EqualFold(contact.FirstName, mailbox) {
+			return ""
+		}
+	}
+	return names[0]
 }
 
 func campaignSender(app *App, id int) (umodels.User, error) {
