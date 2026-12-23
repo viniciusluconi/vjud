@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Keyboard, View } from 'react-native'
 
 import { errorMessage } from '@/api/errors'
 import type { AppInfo, PublicConfig, SsoProvider } from '@/api/types/account'
@@ -184,6 +184,8 @@ function SignInForm({
   const validEmail = isEmail(email.trim()) || email.trim() === BUILT_IN
 
   const attempt = async (way: 'password' | number, enter: () => Promise<unknown>) => {
+    // Left open, it would come back over the first screen.
+    Keyboard.dismiss()
     setBusy(way)
     setError('')
     try {
