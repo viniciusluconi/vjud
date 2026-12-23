@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useId, type ReactElement } from 'react'
 import { create } from 'zustand'
 
+import { closeMenu, hasMenus, hasNativeViews, whenMenusLeave } from '../../modules/visualizador'
+
 // Dialogs, menus and pickers are asked for by a function and answer with a promise:
 // `if (await confirm({ … })) …`. Each screen and each open sheet has a host that draws them, because iOS
 // only presents something over what is on top.
@@ -29,21 +31,27 @@ interface Overlay {
 interface OverlayState {
   hosts: string[]
   overlays: Overlay[]
+  /** How many of the iPhone's own menus are open. */
+  menus: number
 }
 
-const useOverlays = create<OverlayState>(() => ({ hosts: [], overlays: [] }))
+const useOverlays = create<OverlayState>(() => ({ hosts: [], overlays: [], menus: 0 }))
 
 let nextId = 1
 
 // Longer than any of them takes to leave. If iOS never tells that one left, the next opens anyway.
-const LEAVING_MS = 1000
+const LEAVING_MS = 1500
 
 /** leaving ends when nothing that was closing is still over the screen, because iOS refuses to open two. */
 function leaving() {
-  const closing = useOverlays.getState().overlays.filter((overlay) => !overlay.visible)
+  const closing = useOverlays
+    .getState()
+    .overlays.filter((overlay) => !overlay.visible)
+    .map((overlay) => overlay.gone)
+  if (hasNativeViews) closing.push(whenMenusLeave())
   if (!closing.length) return undefined
   return Promise.race([
-    Promise.all(closing.map((overlay) => overlay.gone)),
+    Promise.all(closing),
     new Promise((resolve) => setTimeout(resolve, LEAVING_MS))
   ])
 }
@@ -88,8 +96,19 @@ export async function present<T>(
   return answer
 }
 
+/** whileOpen counts a menu that the iPhone itself opened over the screens, until it answers. */
+export async function whileOpen<T>(answer: Promise<T>) {
+  const count = (more: number) => useOverlays.setState(({ menus }) => ({ menus: menus + more }))
+  count(1)
+  try {
+    return await answer
+  } finally {
+    count(-1)
+  }
+}
+
 /** useHasOverlay tells that something is over the screens, until it has left. */
-export const useHasOverlay = () => useOverlays(({ overlays }) => overlays.length > 0)
+export const useHasOverlay = () => useOverlays(({ overlays, menus }) => overlays.length + menus > 0)
 
 const takeDown = (chosen: (overlay: Overlay) => boolean) =>
   useOverlays
@@ -98,7 +117,10 @@ const takeDown = (chosen: (overlay: Overlay) => boolean) =>
     .forEach((overlay) => overlay.onClosed())
 
 /** closeOverlays takes down at once whatever is open, such as when the session ends. */
-export const closeOverlays = () => takeDown(() => true)
+export function closeOverlays() {
+  if (hasMenus) void closeMenu()
+  takeDown(() => true)
+}
 
 /** OverlayHost draws the overlays asked for while it is the one on top. */
 export function OverlayHost({ active = true }: { active?: boolean }) {

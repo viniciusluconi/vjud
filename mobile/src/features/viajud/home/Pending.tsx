@@ -3,94 +3,105 @@ import { Pressable, View } from 'react-native'
 
 import type { NoticeFilter, ViajudHome } from '@/api/types/viajud'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
+import { Icon, type IconName } from '@/icons/Icon'
 import { routes } from '@/navigation/routes'
-import { createStyles, radius, space, type ColorName } from '@/theme'
-import { Button } from '@/ui/Button'
-import { Card } from '@/ui/Card'
+import { createStyles, greyFill, space, type ColorName } from '@/theme'
+import { touched } from '@/ui/anchor'
+import { showMenu } from '@/ui/menus'
+import { Group } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { useCourts } from '../courts'
 import { count } from '../format'
-import { Dot } from './Dot'
+import { Lines } from './Lines'
+import { Section } from './Section'
+import { TILE, Tile } from './Tile'
 
 // What needs attention first, then the normal path of the work.
 const LINES = [
-  ['erro', 'destructive'],
-  ['conferir', 'warning'],
-  ['novas', 'primary'],
-  ['andamento', 'mutedForeground'],
-  ['prontas', 'success'],
-  ['sem_peca', 'mutedForeground'],
-  ['minhas', 'mutedForeground']
-] as const satisfies [NoticeFilter, ColorName][]
+  ['erro', 'warning-rounded', 'destructive'],
+  ['conferir', 'fact-check-outline-rounded', 'warning'],
+  ['novas', 'mail-outline-rounded', 'primary'],
+  ['andamento', 'schedule-rounded', 'mutedForeground'],
+  ['prontas', 'description-outline-rounded', 'success'],
+  ['sem_peca', 'draft-outline-rounded', 'mutedForeground'],
+  ['minhas', 'person-rounded', 'mutedForeground']
+] as const satisfies [NoticeFilter, IconName, ColorName][]
+
+const GAP = space(3)
 
 /** Pending is how the notices on the lists are, with the way to each court's list already filtered. */
 export function Pending({ pending }: { pending: ViajudHome['pendentes'] }) {
   return (
-    <Card title={t('viajud.home.situation')}>
-      {LINES.map(([filter, color]) => (
-        <Line key={filter} filter={filter} color={color} group={pending[filter]} />
-      ))}
-    </Card>
+    <Section title={t('viajud.home.situation')}>
+      <Group>
+        <Lines from={space(4) + TILE + GAP}>
+          {LINES.map(([filter, icon, color]) => (
+            <Line key={filter} filter={filter} icon={icon} color={color} group={pending[filter]} />
+          ))}
+        </Lines>
+      </Group>
+    </Section>
   )
 }
 
 function Line({
   filter,
+  icon,
   color,
   group
 }: {
   filter: NoticeFilter
+  icon: IconName
   color: ColorName
   group: ViajudHome['pendentes'][NoticeFilter] | undefined
 }) {
   const styles = useStyles()
-  const { labelOf } = useCourts()
+  const { labelOf, desks } = useCourts()
   const total = group?.total ?? 0
-  const courts = Object.entries(group?.por_sistema ?? {})
+  const placeOf = (system: string) => desks.findIndex(({ id }) => id === system)
+  const courts = Object.entries(group?.por_sistema ?? {}).sort(
+    ([one], [other]) => placeOf(one) - placeOf(other)
+  )
   const name = t(`viajud.filter.${filter}`)
   const open = (system: string) => router.navigate(routes.notices(system, filter))
-  // With one court the line itself opens its list; with more, each has its own button under it.
-  const only = courts.length === 1 ? courts[0]![0] : null
+  // With one court the line leads to its list; with more, it asks which.
+  const choose = () =>
+    courts.length === 1
+      ? open(courts[0]![0])
+      : void showMenu({
+          title: name,
+          items: courts.map(([system, amount]) => ({
+            label: labelOf(system),
+            hint: t('viajud.count.notices', { count: count(amount) }, amount),
+            onPress: () => open(system)
+          }))
+        })
   return (
-    <>
-      <Pressable
-        onPress={only ? () => open(only) : undefined}
-        accessibilityRole={only ? 'button' : 'text'}
-        accessibilityLabel={`${name}: ${count(total)}`}
-        style={({ pressed }) => [styles.line, only && pressed && styles.pressed]}
-      >
-        <Dot size={8} color={total ? color : 'border'} />
-        <Text
-          color={total ? 'foreground' : 'mutedForeground'}
-          numberOfLines={1}
-          style={styles.name}
-        >
-          {name}
-        </Text>
-        <Text weight="semibold" tabular color={total ? 'foreground' : 'mutedForeground'}>
-          {count(total)}
-        </Text>
-        <View style={!only && styles.hidden}>
-          <Icon name="chevron-right-rounded" size={16} color="mutedForeground" />
-        </View>
-      </Pressable>
-      {courts.length > 1 ? (
-        <View style={styles.courts}>
-          {courts.map(([system, amount]) => (
-            <Button
-              key={system}
-              size="xs"
-              variant="secondary"
-              label={labelOf(system)}
-              count={count(amount)}
-              accessibilityLabel={`${name}, ${labelOf(system)}: ${count(amount)}`}
-              onPress={() => open(system)}
-            />
-          ))}
-        </View>
-      ) : null}
-    </>
+    <Pressable
+      onPress={(event) => {
+        touched(event)
+        choose()
+      }}
+      disabled={!courts.length}
+      accessibilityRole={courts.length ? 'button' : 'text'}
+      accessibilityLabel={`${name}: ${count(total)}`}
+      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+    >
+      <Tile icon={icon} color={total ? color : undefined} />
+      <Text size="base" color={total ? 'foreground' : 'mutedForeground'} style={styles.name}>
+        {name}
+      </Text>
+      <Text size="base" color="mutedForeground" tabular>
+        {count(total)}
+      </Text>
+      <View style={!courts.length && styles.hidden}>
+        <Icon
+          name={courts.length > 1 ? 'unfold-more-rounded' : 'chevron-right-rounded'}
+          size={14}
+          color="mutedForeground"
+        />
+      </View>
+    </Pressable>
   )
 }
 
@@ -98,21 +109,12 @@ const useStyles = createStyles((colors) => ({
   line: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(2.5),
-    minHeight: 40,
-    marginHorizontal: -space(2),
-    paddingHorizontal: space(2),
-    borderRadius: radius.xl,
-    borderCurve: 'continuous'
+    gap: GAP,
+    minHeight: 52,
+    paddingHorizontal: space(4),
+    paddingVertical: space(2)
   },
-  pressed: { backgroundColor: colors.chatHover },
+  pressed: { backgroundColor: greyFill(colors) },
   name: { flex: 1 },
-  hidden: { opacity: 0 },
-  courts: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space(1.5),
-    paddingLeft: space(4),
-    paddingBottom: space(2)
-  }
+  hidden: { opacity: 0 }
 }))

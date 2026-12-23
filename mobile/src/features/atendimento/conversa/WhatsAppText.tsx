@@ -14,7 +14,7 @@ function look({ bold, italic, strike, code, link }: Run, colors: Colors): TextSt
     ...(code ? { fontFamily: MONOSPACE } : {}),
     ...(code === 'inline' ? { backgroundColor: withAlpha(colors.foreground, 0.08) } : {}),
     ...(strike ? { textDecorationLine: 'line-through' } : {}),
-    ...(link ? { color: colors.link } : {})
+    ...(link ? { color: colors.link, textDecorationLine: 'underline' } : {})
   }
 }
 

@@ -1,4 +1,9 @@
 {
+  "app.search.clearRecents": "Limpar tudo",
+  "app.search.clearRecentsHint": "Elas só saem desta tela. Nenhuma conversa é apagada.",
+  "app.search.clearRecentsTitle": "Limpar as conversas recentes?",
+  "app.search.fromThree": "Digite {length} letras ou mais para pesquisar em tudo.",
   "app.search.hint": "Pesquise pelo nome, telefone ou e-mail do contato, pelo número de referência da conversa ou por um trecho das mensagens.",
-  "app.search.moreContacts": "A pesquisa mostra até {count} contatos. Se não achou quem procura, escreva mais do nome, do telefone ou do e-mail."
+  "app.search.moreContacts": "A pesquisa mostra até {count} contatos. Se não achou quem procura, escreva mais do nome, do telefone ou do e-mail.",
+  "app.search.offline": "Sem conexão, só aparece o que já foi carregado."
 }

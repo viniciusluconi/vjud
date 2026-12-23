@@ -3,14 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { EprocWaiverItem, ExcludedCase, ProjudiWaiverItem } from '@/api/types/viajud'
 import { t } from '@/i18n'
 import { waiverReady } from '@/shared/viajud'
-import { createStyles } from '@/theme'
 import { NoteBox } from '@/ui/Card'
 import { CheckLine } from '@/ui/controls'
 import { Text } from '@/ui/Text'
 import { CourtScreen } from './CourtScreen'
 import { useOrder, type OrderKind } from './order'
 import { Outcome } from './Outcome'
-import { isExcluded } from './parts'
+import { Box, isExcluded, Subheading } from './parts'
 import type { ReviewProps } from './Review'
 
 // What the waivers of Projudi and eproc have in common.
@@ -106,9 +105,11 @@ export function WaiverScreen<Item extends Preview>({
       {excluded ? (
         <>
           <NoteBox tone="error">{excluded.motivo}</NoteBox>
-          <Text weight="medium" tabular>
-            {excluded.numero}
-          </Text>
+          {excluded.numero ? (
+            <Box>
+              <Subheading tabular>{excluded.numero}</Subheading>
+            </Box>
+          ) : null}
         </>
       ) : null}
       <Outcome kind={kind} error={error} failure={order.failure} startOver={startOver} />
@@ -125,11 +126,10 @@ export function ClientPending({
   waiver: Pick<ReturnType<typeof useWaiver>, 'order' | 'preview' | 'clientChecked' | 'checkClient'>
   several?: boolean
 }) {
-  const styles = useStyles()
   if (!preview?.conferir_cliente) return null
   return (
     <NoteBox tone="warning">
-      <Text style={styles.text}>
+      <Text relaxed>
         {t(
           preview.depende_do_cliente ? 'viajud.waiver.clientPending' : 'viajud.waiver.clientUnknown'
         )}
@@ -143,5 +143,3 @@ export function ClientPending({
     </NoteBox>
   )
 }
-
-const useStyles = createStyles(() => ({ text: { lineHeight: 22 } }))

@@ -1,9 +1,12 @@
-import { Tabs } from 'expo-router'
+import { router, Tabs } from 'expo-router'
+import { Pressable } from 'react-native'
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon, type IconName } from '@/icons/Icon'
 import { useTabs } from '@/navigation/tabs'
-import { useTheme } from '@/theme'
-import { fonts } from '@/theme/typography'
+import { createStyles, greyFill, space } from '@/theme'
+import { Glass } from '@/ui/Glass'
+import { Text } from '@/ui/Text'
 
 // The tab under a screen opened from outside. Without it the router takes the one with the shortest name.
 export const unstable_settings = { anchor: 'inicio' }
@@ -16,31 +19,68 @@ const ICONS: Record<ReturnType<typeof useTabs>[number]['name'], IconName> = {
   mais: 'more-horiz-rounded'
 }
 
+// What the iPhone's floating bar covers.
+const COVERED = 83
+
 /** The browser version only serves the preview used while developing: a bar in the place of the iPhone's. */
 export default function TabsLayout() {
-  const { colors } = useTheme()
+  const styles = useStyles()
+  const insets = useSafeAreaInsets()
   const tabs = useTabs()
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        tabBarLabelStyle: fonts.medium,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border }
-      }}
+      screenOptions={{ headerShown: false }}
+      screenLayout={({ children }) => (
+        <SafeAreaInsetsContext value={{ ...insets, bottom: COVERED }}>
+          {children}
+        </SafeAreaInsetsContext>
+      )}
+      tabBar={({ state }) => (
+        <Glass style={styles.bar}>
+          {tabs
+            .filter((tab) => !tab.hidden)
+            .map(({ name, label }) => {
+              const active = state.routes[state.index]?.name === name
+              return (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => router.navigate(`/${name}`)}
+                  style={[styles.tab, active && styles.active]}
+                >
+                  <Icon name={ICONS[name]} size={24} color="foreground" />
+                  <Text size="11" weight="medium" numberOfLines={1}>
+                    {label}
+                  </Text>
+                </Pressable>
+              )
+            })}
+        </Glass>
+      )}
     >
       {tabs.map((tab) => (
         <Tabs.Screen
           key={tab.name}
           name={tab.name}
-          options={{
-            title: tab.label,
-            href: tab.hidden ? null : undefined,
-            tabBarIcon: ({ color }) => <Icon name={ICONS[tab.name]} tint={color} />
-          }}
+          options={{ href: tab.hidden ? null : undefined }}
         />
       ))}
     </Tabs>
   )
 }
+
+const useStyles = createStyles((colors) => ({
+  bar: {
+    position: 'absolute',
+    left: 21,
+    right: 21,
+    bottom: 21,
+    height: 62,
+    flexDirection: 'row',
+    padding: space(1)
+  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 27 },
+  active: { backgroundColor: greyFill(colors) }
+}))

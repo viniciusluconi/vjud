@@ -61,6 +61,24 @@ test('sends the message once to who was chosen', async () => {
   expect(lastToast()).toBe('Mensagem encaminhada para 2 conversas')
 })
 
+test('does not close while it is being sent', async () => {
+  let arrive: () => void = () => undefined
+  await open(
+    () =>
+      new Promise((resolve) => {
+        arrive = () => resolve([{ conversation_uuid: 'para-Ana', ok: true }])
+      })
+  )
+  await choose('Ana')
+  await send()
+  const close = screen.getByRole('button', { name: 'Fechar' })
+  expect(close).toBeDisabled()
+  await userEvent.press(close)
+  expect(isOpen()).toBe(true)
+  await act(async () => arrive())
+  await waitFor(() => expect(isOpen()).toBe(false))
+})
+
 test('takes five conversations at most', async () => {
   await open([])
   await choose('Ana', 'Bia', 'Caio', 'Davi', 'Eva')

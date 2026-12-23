@@ -45,6 +45,9 @@ const start = (element: Parameters<typeof fireEvent.press>[0]) =>
   act(async () => void fireEvent.press(element))
 const notices = () => useToasts.getState().items.map(({ text }) => text)
 const newText = () => screen.getByLabelText('Texto da nova regra')
+/** The iPhone's own switch tells where it went. */
+const turn = (toggle: Parameters<typeof fireEvent>[0], on: boolean) =>
+  fireEvent(toggle, 'valueChange', on)
 
 beforeEach(() => endSession())
 
@@ -150,11 +153,11 @@ test('a rule is turned off at once, and back on when the server refuses', async 
   })
   const toggle = () => screen.getByRole('switch', { name: 'Ativar regra Regra de número 1.' })
   await screen.findByRole('switch')
-  await fireEvent.press(toggle())
+  await turn(toggle(), false)
   expect(asked.find(({ what }) => what === `PUT ${RULES}/1`)?.body).toEqual({ ativo: false })
   await waitFor(() => expect(toggle()).not.toBeChecked())
   refuse = true
-  await fireEvent.press(toggle())
+  await turn(toggle(), true)
   expect(notices()).toEqual(['Permissão negada'])
   expect(toggle()).not.toBeChecked()
   expect(toggle()).toBeEnabled()
@@ -213,7 +216,7 @@ test('a list that could not be read again stays on the screen, with the reason',
   })
   await screen.findByRole('switch')
   failing = true
-  await fireEvent.press(screen.getByRole('switch'))
+  await turn(screen.getByRole('switch'), false)
   expect(await screen.findByText('Não foi possível acessar os dados do Viajud.')).toBeOnTheScreen()
   expect(screen.getByText('Regra de número 1.')).toBeOnTheScreen()
 })

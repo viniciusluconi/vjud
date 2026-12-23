@@ -8,8 +8,9 @@ import { clockTime } from '@/lib/dates'
 import { useCan } from '@/session/store'
 import { hasAISuggestion, suggestionResultKey } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
-import { Button } from '@/ui/Button'
 import { Text } from '@/ui/Text'
+import { bubble } from './Bubble'
+import { BubbleButton } from './BubbleButton'
 import { isDeleted } from './messageActions'
 import { decideSuggestion } from './requests'
 
@@ -41,17 +42,16 @@ export function Suggestion({
   if (suggestion.status === 'pending') {
     if (!mayDecide) return null
     return (
-      <View style={[styles.box, styles.buttons]}>
-        <Button
-          size="sm"
+      <View style={styles.choices}>
+        <BubbleButton
+          strong
           label={t('conversation.aiSuggestion.accept')}
           loading={busy === 'accept'}
           disabled={busy !== null}
           onPress={() => void decide(true)}
         />
-        <Button
-          size="sm"
-          variant="outline"
+        <BubbleButton
+          last
           label={t('conversation.aiSuggestion.reject')}
           loading={busy === 'reject'}
           disabled={busy !== null}
@@ -69,7 +69,7 @@ export function Suggestion({
       <View style={styles.decision}>
         <Icon
           name={accepted ? 'check-circle-outline-rounded' : 'cancel-outline-rounded'}
-          size={14}
+          size={16}
           color={accepted ? 'primary' : 'mutedForeground'}
         />
         <Text
@@ -85,7 +85,7 @@ export function Suggestion({
         </Text>
       </View>
       {result ? (
-        <Text size="xs" color="mutedForeground" style={styles.result}>
+        <Text size="xs" color="mutedForeground">
           {t(result)}
         </Text>
       ) : null}
@@ -94,14 +94,21 @@ export function Suggestion({
 }
 
 const useStyles = createStyles((colors) => ({
-  box: {
+  // From side to side, down to the end of the bubble.
+  choices: {
     marginTop: space(2),
-    paddingTop: space(2),
-    borderTopWidth: 1,
-    borderTopColor: withAlpha(colors.foreground, 0.1)
+    marginHorizontal: -bubble.paddingHorizontal,
+    marginBottom: -bubble.paddingVertical
   },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  decision: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-  text: { flexShrink: 1 },
-  result: { marginTop: space(0.5) }
+  box: {
+    gap: 2,
+    marginTop: space(2),
+    marginHorizontal: -bubble.paddingHorizontal,
+    paddingHorizontal: bubble.paddingHorizontal,
+    paddingTop: space(2),
+    borderTopWidth: 0.5,
+    borderTopColor: withAlpha(colors.foreground, 0.15)
+  },
+  decision: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  text: { flexShrink: 1 }
 }))

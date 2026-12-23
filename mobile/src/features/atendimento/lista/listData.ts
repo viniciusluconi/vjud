@@ -2,9 +2,17 @@ import { queryOptions, replaceEqualDeep, type InfiniteData } from '@tanstack/rea
 
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
-import type { ConversationListItem, FilterLeaf, Page } from '@/api/types/atendimento'
+import type {
+  Assignee,
+  Channel,
+  ConversationListItem,
+  FilterLeaf,
+  Page,
+  SearchPerson
+} from '@/api/types/atendimento'
 import { useSession } from '@/session/store'
 import { conversationKeys, inboxesQuery } from '../queries'
+import { askLastMessages } from './lastMessages'
 import type { ListKind, ListRef, OpenList } from './lists'
 
 // What is read of a list and how it is put together. Everything loaded stays in one page: with each message
@@ -36,14 +44,14 @@ export function openListOf(key: readonly unknown[]): OpenList {
   }
 }
 
-function readPage({ list, inbox }: OpenList, page: number, signal?: AbortSignal) {
+async function readPage({ list, inbox }: OpenList, page: number, signal?: AbortSignal) {
   const filter: FilterLeaf = {
     model: 'conversations',
     field: 'inbox_id',
     operator: 'equals',
     value: String(inbox)
   }
-  return api.get<Page<ConversationListItem>>(`/api/v1${PATHS[list.kind](list.id)}`, {
+  const answer = await api.get<Page<ConversationListItem>>(`/api/v1${PATHS[list.kind](list.id)}`, {
     query: {
       page,
       page_size: PAGE_SIZE,
@@ -53,6 +61,8 @@ function readPage({ list, inbox }: OpenList, page: number, signal?: AbortSignal)
     },
     signal
   })
+  askLastMessages(answer.results.map((row) => row.uuid))
+  return answer
 }
 
 /** listQuery reads the first page, and joins it to what is already loaded. */
@@ -96,6 +106,36 @@ function startingRows(open: OpenList): ListData | undefined {
 
 // ---------------------------------------------------------------- rows
 
+type OfTheList =
+  | 'unread_message_count'
+  | 'pinned'
+  | 'mentioned_message_uuid'
+  | 'last_message_sender'
+  | 'last_interaction_at'
+
+/**
+ * What a row shows of a conversation. A result of the search does not say what is only of this person, such as what is
+ * pinned, nor who wrote last.
+ */
+export type RowItem = Pick<
+  ConversationListItem,
+  | 'uuid'
+  | 'reference_number'
+  | 'created_at'
+  | 'subject'
+  | 'last_message'
+  | 'last_message_at'
+  | 'assigned_user_id'
+  | 'assigned_team_id'
+  | 'tags'
+> & {
+  contact: Pick<ConversationListItem['contact'], 'first_name' | 'email' | 'avatar_url'> & {
+    last_name: string | null
+  }
+  inbox_channel: Channel | null
+  assignee: (SearchPerson & Partial<Pick<Assignee, 'type'>>) | null
+} & Partial<Pick<ConversationListItem, OfTheList>>
+
 export const rowsOf = (data: ListData | undefined) =>
   data?.pages.flatMap((page) => page.results) ?? []
 
@@ -138,14 +178,16 @@ export function belongs(row: Assignment, list: ListRef, me: number | undefined):
 
 type Assignment = Pick<ConversationListItem, 'assigned_user_id' | 'assigned_team_id'>
 
+/** cameBy tells whether a conversation is of an inbox: a row brings the inbox's name and channel, and not its id. */
+export function cameBy(row: ConversationListItem, inbox: number): boolean {
+  const chosen = queryClient.getQueryData(inboxesQuery.queryKey)?.find(({ id }) => id === inbox)
+  return chosen?.name === row.inbox_name && chosen.channel === row.inbox_channel
+}
+
 /** enters tells whether a conversation the list does not have yet goes into it. */
 export function enters(row: ConversationListItem, { list, inbox }: OpenList): boolean {
   if (list.kind === 'mentioned' || list.kind === 'view') return false
-  if (!belongs(row, list, useSession.getState().agent?.id)) return false
-  if (!inbox) return true
-  // A row brings the name and the channel of its inbox, not its id.
-  const chosen = queryClient.getQueryData(inboxesQuery.queryKey)?.find(({ id }) => id === inbox)
-  return chosen?.name === row.inbox_name && chosen.channel === row.inbox_channel
+  return belongs(row, list, useSession.getState().agent?.id) && (!inbox || cameBy(row, inbox))
 }
 
 /** shownRows is what the list shows, in order. */
@@ -154,6 +196,14 @@ export const shownRows = (
   list: ListRef,
   me: number | undefined
 ): ConversationListItem[] => inOrder(rowsOf(data).filter((row) => belongs(row, list, me)))
+
+/** loadedRows are the conversations of every list in memory, each once. */
+export function loadedRows(): ConversationListItem[] {
+  const me = useSession.getState().agent?.id
+  const lists = queryClient.getQueriesData<ListData>({ queryKey: conversationKeys.lists })
+  const rows = lists.flatMap(([key, data]) => shownRows(data, openListOf(key).list, me))
+  return [...new Map(rows.map((row) => [row.uuid, row])).values()]
+}
 
 /** nextPage is the server's page where the first row not loaded yet is. */
 export const nextPage = (loaded: number) => Math.floor(loaded / PAGE_SIZE) + 1

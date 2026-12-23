@@ -11,17 +11,6 @@ const OUTPUT = path.resolve(__dirname, '../src/theme/values.generated.ts')
 
 const REM = 16
 
-// Tailwind's own scales, which the web uses without changing: [size, line height].
-const TEXT_SIZES = {
-  xs: [12, 16],
-  sm: [14, 20],
-  base: [16, 24],
-  lg: [18, 28],
-  xl: [20, 28],
-  '2xl': [24, 32],
-  '3xl': [30, 36]
-}
-
 const camel = (name) => name.replace(/-+([a-z0-9])/g, (_, letter) => letter.toUpperCase())
 
 /** readRules lists the innermost rules of a stylesheet as { selector, body }, without comments. */
@@ -191,30 +180,6 @@ function readRadius(scale, variables) {
   )
 }
 
-/** readBubble gives the shape of a message bubble and of its tail. */
-function readBubble(rules) {
-  const bubble = rules.find(
-    (rule) => rule.selector === '.message-bubble' && /@apply/.test(rule.body)
-  ).body
-  const tail = rules.find((rule) => rule.selector === '.chat-tail').body
-  const media = rules.find((rule) => rule.selector === '.message-bubble.message-bubble-media').body
-  const shadow = /box-shadow:\s*0 ([\d.]+)px ([\d.]+)px rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/.exec(
-    bubble
-  )
-  const step = (name) => +new RegExp(`${name}-([\\d.]+)`).exec(bubble)[1] * 4
-  return {
-    radius: +/rounded-\[([\d.]+)px\]/.exec(bubble)[1],
-    paddingHorizontal: step('px'),
-    paddingVertical: step('py'),
-    mediaPadding: +/padding:\s*([\d.]+)px/.exec(media)[1],
-    tailWidth: +/width:\s*([\d.]+)px/.exec(tail)[1],
-    tailHeight: +/height:\s*([\d.]+)px/.exec(tail)[1],
-    shadowOffset: +shadow[1],
-    shadowBlur: +shadow[2],
-    shadowColor: formatColor([+shadow[3], +shadow[4], +shadow[5], +shadow[6]])
-  }
-}
-
 const curve = (value) => value.match(/[\d.]+/g).map(Number)
 
 /** readTheme reads both web files into the app's theme. */
@@ -228,7 +193,6 @@ function readTheme(scss, tailwind) {
       dark: readColors(variables.dark, extend.colors)
     },
     radius: readRadius(extend.borderRadius, variables.light),
-    bubble: readBubble(rules),
     easing: Object.fromEntries(
       Object.entries(extend.transitionTimingFunction).map(([name, value]) => [name, curve(value)])
     )
@@ -249,7 +213,7 @@ function toSource(value, indent = '') {
 }
 
 function render(theme) {
-  const blocks = Object.entries({ ...theme, textSizes: TEXT_SIZES }).map(
+  const blocks = Object.entries(theme).map(
     ([name, value]) => `export const ${name} = ${toSource(value)} as const\n`
   )
   return (

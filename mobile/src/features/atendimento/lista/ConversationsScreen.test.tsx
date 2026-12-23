@@ -1,12 +1,15 @@
-import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native'
 import { Dimensions, ScrollView, type ScrollViewInstance } from 'react-native'
 
-import type { ConversationListItem } from '@/api/types/atendimento'
+import { queryClient } from '@/api/queries'
+import type { ConversationListItem, Inbox } from '@/api/types/atendimento'
+import { routes } from '@/navigation/routes'
 import { useToasts } from '@/ui/toast'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
 import { openOptions, renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
+import { inboxesQuery } from '../queries'
 import { ConversationsScreen } from './ConversationsScreen'
 import { chooseInbox, chooseList, useListChoice } from './lists'
 import { useTyping } from './live'
@@ -83,6 +86,7 @@ test('shows each conversation with what matters about it', async () => {
         subject: 'Entrada do acordo',
         last_message: 'Segue\no comprovante',
         last_message_sender: 'agent',
+        last_interaction_at: '2026-12-22T12:00:00Z',
         unread_message_count: 2,
         tags: ['acordo', 'urgente'],
         assigned_team_id: 2,
@@ -98,6 +102,20 @@ test('shows each conversation with what matters about it', async () => {
   ).toBeOnTheScreen()
   expect(
     screen.getByRole('button', { name: /^Maria, .*, Mensagem de b, Responsável: Rafael Moreira$/ })
+  ).toBeOnTheScreen()
+})
+
+test('what is only for the office is not taken for an answer', async () => {
+  await open({
+    [ALL]: conversationPage([
+      person('a', 'Marcos', {
+        last_message_sender: 'agent',
+        last_interaction_at: '2026-12-21T12:00:00Z'
+      })
+    ])
+  })
+  expect(
+    await screen.findByRole('button', { name: /^Marcos, [^,]+, Mensagem de a$/ })
   ).toBeOnTheScreen()
 })
 
@@ -175,16 +193,38 @@ test('without permission for any list, asks for nothing and says so', async () =
   expect(asked.some((request) => request.what.includes('conversations'))).toBe(false)
 })
 
-test('the inbox chosen goes in the request, and its touch again takes it off', async () => {
+const chooseInMenu = async (button: string, option: string) => {
+  await userEvent.press(await screen.findByRole('button', { name: button }))
+  const menu = within(await screen.findByTestId('folha'))
+  await userEvent.press(menu.getByRole('button', { name: option }))
+}
+
+test('the inbox chosen goes in the request, and the same menu takes it off', async () => {
   const asked = await open({ [ALL]: conversationPage([]) })
-  await userEvent.press(await screen.findByRole('button', { name: 'E-mail' }))
+  await chooseInMenu('Caixa de entrada: Todas', 'E-mail')
   await waitFor(() =>
     expect(asked.filter(({ what }) => what === ALL).at(-1)?.query.filters).toBe(
       '[{"model":"conversations","field":"inbox_id","operator":"equals","value":"3"}]'
     )
   )
-  await userEvent.press(screen.getByRole('button', { name: 'E-mail' }))
+  await chooseInMenu('Caixa de entrada: E-mail', 'Todas')
   expect(useListChoice.getState().inbox).toBeNull()
+})
+
+test('there is nothing to filter by in a saved view, nor with a single inbox', async () => {
+  const filter = () => screen.queryByRole('button', { name: /^Caixa de entrada: / })
+  await open({
+    [ALL]: conversationPage([]),
+    'GET /api/v1/views/shared': [{ id: 4, name: 'Urgentes' }],
+    'GET /api/v1/views/4/conversations': conversationPage([])
+  })
+  await screen.findByRole('button', { name: 'Caixa de entrada: Todas' })
+  await userEvent.press(await screen.findByRole('button', { name: 'Visualização: Urgentes' }))
+  expect(filter()).toBeNull()
+  await userEvent.press(screen.getByRole('button', { name: 'Todas' }))
+  expect(filter()).toBeOnTheScreen()
+  queryClient.setQueryData(inboxesQuery.queryKey, [inbox(3, 'E-mail', 'email') as Inbox])
+  await waitFor(() => expect(filter()).toBeNull())
 })
 
 test('while the server answers, shows what is already known of the inbox', async () => {
@@ -194,26 +234,32 @@ test('while the server answers, shows what is already known of the inbox', async
       query.filters ? new Promise(() => {}) : conversationPage([person('a', 'Marcos'), byEmail])
   })
   await screen.findByRole('button', { name: /^Marcos/ })
-  await userEvent.press(screen.getByRole('button', { name: 'E-mail' }))
+  await chooseInMenu('Caixa de entrada: Todas', 'E-mail')
   expect(screen.queryByRole('button', { name: /^Marcos/ })).toBeNull()
   expect(rowOf('Maria')).toBeOnTheScreen()
-  expect(screen.getByText('Carregando')).toBeOnTheScreen()
+  expect(screen.getByRole('progressbar', { name: 'Carregando' })).toBeOnTheScreen()
 })
 
-test('the inbox of the last time shows even when it is past the edge', async () => {
-  const { scrollTo } = (ScrollView as unknown as { prototype: ScrollViewInstance }).prototype
+test('the inbox of the last time is said by the button', async () => {
   chooseInbox(3)
   await open({ [ALL]: conversationPage([]) })
-  const chip = await screen.findByRole('button', { name: 'E-mail' })
-  const place = (x: number) =>
-    fireEvent(chip.parent!, 'layout', {
-      nativeEvent: { layout: { x, y: 0, width: 100, height: 36 } }
-    })
-  await place(200)
-  expect(scrollTo).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: 'Caixa de entrada: E-mail' })).toBeOnTheScreen()
+})
+
+test('the list that is open shows even when it is past the edge', async () => {
+  const { scrollTo } = (ScrollView as unknown as { prototype: ScrollViewInstance }).prototype
+  chooseList({ kind: 'view', id: 4 })
+  await open({
+    'GET /api/v1/views/shared': [{ id: 4, name: 'Urgentes' }],
+    'GET /api/v1/views/4/conversations': conversationPage([])
+  })
+  const chip = await screen.findByRole('button', { name: 'Visualização: Urgentes' })
   const { width } = Dimensions.get('window')
-  await place(width)
-  expect(scrollTo).toHaveBeenLastCalledWith({ x: 112 })
+  await fireEvent(chip.parent!, 'layout', {
+    nativeEvent: { layout: { x: width, y: 0, width: 100, height: 32 } }
+  })
+  // With the margin of the page after it.
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 116, animated: false })
 })
 
 test('a list filtered by an inbox says that the inboxes could not be read', async () => {
@@ -229,7 +275,7 @@ test('a list filtered by an inbox says that the inboxes could not be read', asyn
   expect(await screen.findByText('Algo deu errado')).toBeOnTheScreen()
   broken = false
   await userEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }))
-  expect(await screen.findByRole('button', { name: 'E-mail' })).toBeSelected()
+  expect(await screen.findByRole('button', { name: 'Caixa de entrada: E-mail' })).toBeOnTheScreen()
 })
 
 test('an inbox that no longer exists is not chosen any more', async () => {
@@ -262,22 +308,27 @@ test('the views the office shares, when they fail, are asked for again where the
       return [{ id: 4, name: 'Urgentes' }]
     }
   })
-  await userEvent.press(await screen.findByRole('button', { name: 'Conversas' }))
   expect(await screen.findByText('Algo deu errado')).toBeOnTheScreen()
   broken = false
   await userEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }))
-  await userEvent.press(await screen.findByRole('button', { name: 'Urgentes' }))
+  await userEvent.press(await screen.findByRole('button', { name: 'Visualização: Urgentes' }))
   expect(useListChoice.getState().list).toEqual({ kind: 'view', id: 4 })
 })
 
-test('the search looks at what is loaded, and takes the term to the full search', async () => {
-  await open({ [ALL]: conversationPage([person('a', 'João'), person('b', 'Maria')]) })
-  await screen.findByRole('button', { name: /^João/ })
-  await userEvent.type(screen.getByLabelText('Pesquisar conversas'), 'joa')
-  expect(screen.queryByRole('button', { name: /^Maria/ })).toBeNull()
-  expect(rowOf('João')).toBeOnTheScreen()
-  await userEvent.press(screen.getByRole('button', { name: /Pesquisar em todas/ }))
-  expect(router.navigate).toHaveBeenCalledWith({ pathname: '/busca', params: { termo: 'joa' } })
+test('an empty list that is filtered leads to every conversation', async () => {
+  chooseInbox(3)
+  await open({
+    [ALL]: ({ query }: Asked) => conversationPage(query.filters ? [] : [person('a', 'Marcos')])
+  })
+  expect(await screen.findByText('Nenhuma conversa encontrada')).toBeOnTheScreen()
+  await userEvent.press(screen.getByRole('button', { name: 'Ver todas as conversas' }))
+  expect(await screen.findByRole('button', { name: /^Marcos/ })).toBeOnTheScreen()
+})
+
+test('the field over the list opens the search', async () => {
+  await open({ [ALL]: conversationPage([]) })
+  await userEvent.press(await screen.findByRole('button', { name: 'Pesquisar' }))
+  expect(router.navigate).toHaveBeenCalledWith(routes.search())
 })
 
 test('the end of the list brings the next conversations', async () => {
@@ -421,7 +472,7 @@ describe('several conversations at once', () => {
       'POST /api/v1/conversations/b/tags': true
     })
     await select()
-    expect(screen.getByText('2 selecionadas')).toBeOnTheScreen()
+    expect(screen.getAllByText('2 selecionadas')[0]).toBeOnTheScreen()
     expect(router.navigate).not.toHaveBeenCalled()
     await userEvent.press(screen.getByRole('button', { name: 'Adicionar etiquetas' }))
     await userEvent.press(await screen.findByRole('checkbox', { name: 'urgente' }))
@@ -467,10 +518,73 @@ describe('several conversations at once', () => {
     }
   })
 
-  test('a search or another list forgets what was marked', async () => {
+  test('begins with nothing marked by the menu of the screen, marks everything and leaves', async () => {
     await open({ [ALL]: conversationPage(rows) })
+    await screen.findByRole('button', { name: /^Marcos/ })
+    await choose('Mais ações')
+    await choose('Selecionar conversas')
+    expect(screen.getAllByRole('checkbox', { checked: false })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Atribuir agente' })).toBeDisabled()
+    await choose('Selecionar todas as conversas')
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3)
+    await choose('Limpar seleção')
+    expect(screen.getAllByRole('checkbox', { checked: false })).toHaveLength(3)
+    await choose('Cancelar')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(rowOf('Marcos')).toBeOnTheScreen()
+  })
+
+  test('another list forgets what was marked', async () => {
+    await open({
+      [ALL]: conversationPage(rows),
+      'GET /api/v1/conversations/mentioned': conversationPage([])
+    })
     await select()
-    await userEvent.type(screen.getByLabelText('Pesquisar conversas'), 'm')
+    await act(async () => chooseList({ kind: 'mentioned' }))
+    expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByText('2 selecionadas')).toBeNull()
+  })
+})
+
+describe('the menu of the screen', () => {
+  const view = { id: 4, name: 'Urgentes', visibility: 'user', filters: [] }
+  const inView = {
+    [ALL]: conversationPage([]),
+    'GET /api/v1/views/me': [view],
+    'GET /api/v1/views/4/conversations': conversationPage([])
+  }
+
+  test('is not there for who has nothing in it', async () => {
+    await open({ [ALL]: conversationPage([]) }, ['conversations:read', 'conversations:read_all'])
+    await screen.findByText('Nenhuma conversa encontrada')
+    expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nova visualização' })).toBeNull()
+  })
+
+  test("changes the person's own view, or deletes it after the question", async () => {
+    chooseList({ kind: 'view', id: 4 })
+    const asked = await open({ ...inView, 'DELETE /api/v1/views/me/4': true }, [
+      'conversations:read',
+      'conversations:read_all',
+      'view:manage'
+    ])
+    expect(await screen.findByRole('button', { name: 'Visualização: Urgentes' })).toBeSelected()
+    await choose('Mais ações')
+    expect(openOptions()).toEqual([
+      'Nova visualização',
+      'Editar visualização',
+      'Apagar visualização'
+    ])
+    await choose('Editar visualização')
+    expect(router.navigate).toHaveBeenCalledWith(routes.view(4))
+
+    const deleted = () => asked.filter(({ what }) => what.startsWith('DELETE')).length
+    await choose('Mais ações')
+    await choose('Apagar visualização')
+    expect(await screen.findByText(/a visualização/)).toBeOnTheScreen()
+    expect(deleted()).toBe(0)
+    await choose('Excluir')
+    await waitFor(() => expect(deleted()).toBe(1))
+    await waitFor(() => expect(useListChoice.getState().list).toBeNull())
   })
 })

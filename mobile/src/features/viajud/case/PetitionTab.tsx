@@ -16,11 +16,12 @@ import { EmptyState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { useViajudAgent } from '../agent'
 import { FileTypeIcon } from '../components/badges'
-import { FileList, openCaseFile, type CaseActionState } from '../components/case'
+import { openCaseFile, type CaseActionState } from '../components/case'
 import { when } from '../format'
 import { AdjustPetition } from './AdjustPetition'
 import { CaseOrientation } from './CaseOrientation'
 import { CasePage, type PageFrame } from './CasePage'
+import { FileRows } from './FileRows'
 import { hasAnalysis } from './page'
 import { SuggestedRule } from './SuggestedRule'
 
@@ -36,6 +37,7 @@ export function PetitionTab({
   frame: PageFrame
   state: CaseActionState
 }) {
+  const styles = useStyles()
   const agent = useViajudAgent()
   const disabled = !isSelectable(item, agent.userId)
   const files = item.arquivos ?? []
@@ -48,21 +50,23 @@ export function PetitionTab({
       ) : null}
       {files.length ? (
         <Card
+          flush
           title={t('globals.terms.file', 2)}
           actions={
             files.length > 1 ? (
               <Button
-                size="xs"
+                size="sm"
                 variant="ghost"
                 icon="download-outline-rounded"
                 label={t('viajud.action.downloadAll')}
                 loading={state.downloading}
                 onPress={() => void state.run(DOWNLOAD_ALL)}
+                style={styles.all}
               />
             ) : undefined
           }
         >
-          <FileList files={files} />
+          <FileRows files={files} />
         </Card>
       ) : null}
       {agent.canWrite || item.orientacao ? (
@@ -127,7 +131,9 @@ function PetitionFile({ file, item }: { file: CaseFile; item: CaseDetail }) {
         <View style={styles.file}>
           <FileTypeIcon name={file.nome} />
           <View style={styles.name}>
-            <Text weight="semibold">{version?.nome || file.nome}</Text>
+            <Text size="base" weight="medium">
+              {version?.nome || file.nome}
+            </Text>
             <Text size="xs" color="mutedForeground">
               {[t('viajud.case.version', { version: item.versao }), when(version?.criado_em)]
                 .filter(Boolean)
@@ -150,5 +156,7 @@ function PetitionFile({ file, item }: { file: CaseFile; item: CaseDetail }) {
 const useStyles = createStyles(() => ({
   petition: { gap: space(4) },
   file: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  name: { flex: 1, gap: space(1) }
+  name: { flex: 1, gap: 2 },
+  // What is written on it ends where the buttons of the files do.
+  all: { marginRight: -space(2.5) }
 }))

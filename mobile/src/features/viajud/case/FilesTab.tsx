@@ -7,11 +7,11 @@ import { openFile, shareFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { fileExtension, foldText } from '@/shared/viajud'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
-import { Card, NoteBox } from '@/ui/Card'
+import { BLOCK_RADIUS, Card, NoteBox, Separator } from '@/ui/Card'
 import { SearchField } from '@/ui/Input'
-import { showMenu } from '@/ui/menus'
+import { WithMenu } from '@/ui/menus'
 import { EmptyState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
@@ -43,14 +43,16 @@ export function FilesTab({ item, frame }: { item: CaseDetail; frame: PageFrame }
   const others = found.filter(({ integra }) => integra === false)
   const showOthers = othersOpen || term !== ''
   const rowsOf = (group: CaseDocument[]) =>
-    group.map((document, index) => {
-      const last = index === group.length - 1
-      return (
-        <Slice key={index} last={last} style={last && styles.rowsEnd}>
-          <Document caseId={item.id} document={document} />
-        </Slice>
-      )
-    })
+    group.map((document, index) => (
+      <Slice key={index} last={index === group.length - 1}>
+        {index ? (
+          <View style={styles.line}>
+            <Separator />
+          </View>
+        ) : null}
+        <Document caseId={item.id} document={document} />
+      </Slice>
+    ))
 
   return (
     <CasePage frame={frame} gap={0}>
@@ -70,7 +72,7 @@ export function FilesTab({ item, frame }: { item: CaseDetail; frame: PageFrame }
       {!term || inFull.length ? (
         <Slice first style={styles.heading}>
           <Heading title={t('viajud.files.readInFull')} />
-          <Text color="mutedForeground" tabular>
+          <Text size="base" color="mutedForeground" tabular>
             {inFull.length}
           </Text>
         </Slice>
@@ -88,7 +90,7 @@ export function FilesTab({ item, frame }: { item: CaseDetail; frame: PageFrame }
             disabled={term !== ''}
             accessibilityRole="button"
             accessibilityState={{ expanded: showOthers }}
-            style={styles.fold}
+            style={({ pressed }) => [styles.heading, pressed && styles.pressed]}
           >
             <Heading title={t('viajud.files.others', { count: others.length })} />
             {term ? null : (
@@ -107,7 +109,7 @@ export function FilesTab({ item, frame }: { item: CaseDetail; frame: PageFrame }
         complete={(item.arquivos ?? []).filter(({ tipo }) => tipo === 'processo_completo')}
       />
       {warnings?.length ? (
-        <Card title={t('viajud.files.warnings')} style={styles.block}>
+        <Card title={t('viajud.files.warnings')}>
           <NoteBox tone="warning">
             {warnings.map((warning) => (
               <Paragraph key={warning}>{warning}</Paragraph>
@@ -119,7 +121,7 @@ export function FilesTab({ item, frame }: { item: CaseDetail; frame: PageFrame }
   )
 }
 
-/** Slice is a part of a card, so that each document can be a row of the page. */
+/** Slice is a part of a block, so that each document can be a row of the page. */
 function Slice({
   first,
   last,
@@ -142,7 +144,7 @@ function Slice({
 function Heading({ title }: { title: string }) {
   const styles = useStyles()
   return (
-    <Text size="base" weight="semibold" accessibilityRole="header" style={styles.shrink}>
+    <Text size="base" weight="semibold" accessibilityRole="header" style={styles.title}>
       {title}
     </Text>
   )
@@ -153,50 +155,50 @@ function Document({ caseId, document }: { caseId: number; document: CaseDocument
   const { arquivo: file, data: date, motivo: reason } = document
   const name = nameOf(document)
   const served = { name: `${name}.${fileExtension(file)}`, path: documentPath(caseId, file) }
+  const about = [date, reason].filter(Boolean).join(' · ')
   return (
-    <Pressable
-      disabled={!file}
-      onPress={() => openFile(served)}
-      onLongPress={() =>
-        void showMenu({
-          title: name,
-          description: reason ?? undefined,
-          items: [
-            {
-              label: t('viajud.action.open'),
-              icon: 'visibility-outline-rounded',
-              onPress: () => openFile(served)
-            },
-            {
-              label: t('viajud.action.download'),
-              icon: 'download-outline-rounded',
-              onPress: () => void shareFile(served).catch(toast.error)
-            }
-          ]
-        })
-      }
-      accessibilityRole="button"
-      accessibilityHint={reason ?? undefined}
-      style={({ pressed }) => [styles.document, pressed && styles.pressed]}
+    <WithMenu
+      surface="card"
+      items={[
+        {
+          label: t('viajud.action.open'),
+          icon: 'visibility-outline-rounded',
+          onPress: () => openFile(served)
+        },
+        {
+          label: t('viajud.action.download'),
+          icon: 'download-outline-rounded',
+          onPress: () => void shareFile(served).catch(toast.error)
+        }
+      ]}
     >
-      <Icon name="description-outline-rounded" size={20} color="mutedForeground" />
-      <Text style={styles.name}>
-        {name}
-        {date ? (
-          <Text size="xs" color="mutedForeground">
-            {'  '}
-            {date}
-          </Text>
-        ) : null}
-      </Text>
-      <View>
-        {document.sem_texto ? (
-          <ToneBadge tone="attention" label={t('viajud.files.noText')} />
-        ) : document.ocr ? (
-          <ToneBadge label={t('viajud.files.scanned')} />
-        ) : null}
-      </View>
-    </Pressable>
+      {(onLongPress) => (
+        <Pressable
+          disabled={!file}
+          onPress={() => openFile(served)}
+          onLongPress={onLongPress}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.document, pressed && styles.pressed]}
+        >
+          <Icon name="description-outline-rounded" size={ICON} color="mutedForeground" />
+          <View style={styles.name}>
+            <Text size="base">{name}</Text>
+            <View style={styles.details}>
+              {about ? (
+                <Text size="xs" color="mutedForeground">
+                  {about}
+                </Text>
+              ) : null}
+              {document.sem_texto ? (
+                <ToneBadge tone="attention" label={t('viajud.files.noText')} />
+              ) : document.ocr ? (
+                <ToneBadge label={t('viajud.files.scanned')} />
+              ) : null}
+            </View>
+          </View>
+        </Pressable>
+      )}
+    </WithMenu>
   )
 }
 
@@ -222,7 +224,7 @@ function About({ collection, complete }: { collection: CaseCollection; complete:
         {complete.map((file) => (
           <Button
             key={file.caminho}
-            size="sm"
+            block
             variant="outline"
             icon="visibility-outline-rounded"
             label={file.rotulo || t('viajud.file.processo_completo')}
@@ -235,58 +237,47 @@ function About({ collection, complete }: { collection: CaseCollection; complete:
   )
 }
 
+const ICON = 22
+const GAP = space(3.5)
+
 const useStyles = createStyles((colors) => ({
-  block: { marginBottom: space(4) },
-  slice: {
-    paddingHorizontal: space(2),
-    borderColor: colors.border,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    backgroundColor: colors.card
-  },
-  first: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg
-  },
+  block: { marginBottom: space(6) },
+  slice: { overflow: 'hidden', borderCurve: 'continuous', backgroundColor: colors.card },
+  first: { borderTopLeftRadius: BLOCK_RADIUS, borderTopRightRadius: BLOCK_RADIUS },
   last: {
-    marginBottom: space(4),
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg
+    marginBottom: space(6),
+    borderBottomLeftRadius: BLOCK_RADIUS,
+    borderBottomRightRadius: BLOCK_RADIUS
   },
   heading: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space(2),
-    paddingHorizontal: space(4),
-    paddingTop: space(4),
-    paddingBottom: space(3)
-  },
-  fold: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: space(2),
-    minHeight: 48,
-    paddingHorizontal: space(2),
+    minHeight: 52,
+    paddingHorizontal: space(4),
     paddingVertical: space(2)
   },
-  shrink: { flexShrink: 1 },
-  rowsEnd: { paddingBottom: space(3.5) },
+  title: { flexShrink: 1, flexGrow: 1 },
   none: { paddingHorizontal: space(4), paddingBottom: space(4) },
+  // From where the names begin.
+  line: { paddingLeft: space(4) + ICON + GAP, paddingRight: space(4) },
   document: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(2.5),
-    minHeight: 44,
-    paddingHorizontal: space(2),
-    paddingVertical: space(1.5),
-    borderRadius: radius.xl,
-    borderCurve: 'continuous'
+    gap: GAP,
+    minHeight: 52,
+    paddingHorizontal: space(4),
+    paddingVertical: space(2)
   },
-  pressed: { backgroundColor: colors.chatHover },
-  name: { flex: 1 },
+  pressed: { backgroundColor: greyFill(colors) },
+  name: { flex: 1, minWidth: 0 },
+  details: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space(2),
+    rowGap: space(1)
+  },
   about: { gap: space(2) },
-  complete: { alignSelf: 'flex-start', marginTop: space(1) }
+  complete: { marginTop: space(1) }
 }))

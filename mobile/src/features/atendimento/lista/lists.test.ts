@@ -6,7 +6,8 @@ import {
   openList,
   restoreInbox,
   teamLists,
-  useListChoice
+  useListChoice,
+  type ListOption
 } from './lists'
 
 const agent = (...permissions: string[]) =>
@@ -20,13 +21,16 @@ const agent = (...permissions: string[]) =>
 
 const nothingChosen = { list: null, inbox: null }
 
-test('offers only the lists the person may read', () => {
-  const lists = inboxLists(agent('conversations:read', 'conversations:read_assigned'))
-  expect(lists.map((option) => option.name)).toEqual(['Minha caixa de entrada', 'Menções'])
+test('offers only the lists the person may read, written shorter than they are read aloud', () => {
+  const names = (lists: ListOption[]) => lists.map(({ short, name }) => [short, name])
+  expect(names(inboxLists(agent('conversations:read', 'conversations:read_assigned')))).toEqual([
+    ['Minhas', 'Minha caixa de entrada'],
+    ['Menções', 'Menções']
+  ])
   expect(teamLists(agent('conversations:read'))).toEqual([])
-  expect(teamLists(agent('conversations:read_team_inbox')).map((option) => option.name)).toEqual([
-    'Cível',
-    'Cobrança'
+  expect(names(teamLists(agent('conversations:read_team_inbox')))).toEqual([
+    ['Cível', 'Equipe: Cível'],
+    ['💰 Cobrança', 'Equipe: Cobrança']
   ])
 })
 

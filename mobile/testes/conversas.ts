@@ -1,4 +1,4 @@
-import type { ConversationListItem, Page } from '@/api/types/atendimento'
+import type { ConversationListItem, LastMessage, Page } from '@/api/types/atendimento'
 
 /** conversationRow makes up a conversation of a list: read, with nobody taking care of it. */
 export const conversationRow = (
@@ -49,6 +49,27 @@ export const conversationRow = (
   mentioned_message_uuid: null,
   tags: [],
   pinned: false,
+  ...change
+})
+
+/** lastMessage makes up what the server tells of the message such a row shows: an answer of the office, only sent. */
+export const lastMessage = (
+  conversation: string,
+  change: Partial<LastMessage> = {}
+): LastMessage => ({
+  conversation_uuid: conversation,
+  uuid: `ultima-${conversation}`,
+  type: 'outgoing',
+  private: false,
+  status: 'sent',
+  provider_status: '',
+  sender_id: 7,
+  sender_type: 'agent',
+  content_type: '',
+  file_name: '',
+  files: 0,
+  created_at: '2026-12-22T12:00:00Z',
+  contact_last_seen_at: null,
   ...change
 })
 

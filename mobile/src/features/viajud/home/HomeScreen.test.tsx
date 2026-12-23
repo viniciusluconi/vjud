@@ -7,7 +7,7 @@ import { queryClient } from '@/api/queries'
 import type { ViajudHome } from '@/api/types/viajud'
 import { useNetwork } from '@/realtime/network'
 import { useToasts } from '@/ui/toast'
-import { AppFrame, signInAs } from '../../../../testes/render'
+import { AppFrame, openOptions, signInAs } from '../../../../testes/render'
 import { Refusal, serve } from '../../../../testes/server'
 import { COURTS, courtList, viajudHome } from '../../../../testes/viajud'
 import { homeQuery, resetCourts } from '../courts'
@@ -79,9 +79,13 @@ test('a number opens the list it counts, already filtered', async () => {
       pendentes: { erro: count(3, { projudi: 1, eproc: 2 }), novas: count(2, { eproc_tjsc: 2 }) }
     })
   )
-  // With several courts each has its button; with one, the line itself leads there.
-  await fireEvent.press(await screen.findByRole('button', { name: 'Com erro, TJPR · eproc: 2' }))
-  expect(screen).toHavePathnameWithParams('/intimacoes?tribunal=eproc&filtro=erro')
+  // With one court the line leads to its list; with several it asks which.
+  await fireEvent.press(await screen.findByRole('button', { name: 'Com erro: 3' }))
+  expect(openOptions()).toEqual(['TJPR · Projudi', 'TJPR · eproc'])
+  await fireEvent.press(within(screen.getByTestId('folha')).getByText('2 intimações'))
+  await waitFor(() =>
+    expect(screen).toHavePathnameWithParams('/intimacoes?tribunal=eproc&filtro=erro')
+  )
   await act(async () => screen.getByText('Lista de intimações'))
 })
 
@@ -111,10 +115,16 @@ test('a deadline opens its case, and says when it ends', async () => {
       ]
     })
   )
-  expect(await screen.findByText('Em 5 dias')).toBeOnTheScreen()
-  expect(screen.getByText('Último dia da ciência')).toBeOnTheScreen()
+  expect(await screen.findByText('Em 5 dias · Último dia da ciência')).toBeOnTheScreen()
+  expect(button('1, Hoje, 22/12/2026, Decisão')).toBeOnTheScreen()
   await fireEvent.press(button(/Decisão/))
   expect(screen).toHavePathname('/processo/3')
+})
+
+test('a day with nothing near and nothing wrong says so', async () => {
+  await open(viajudHome())
+  expect(await screen.findByText('Nenhum prazo à frente')).toBeOnTheScreen()
+  expect(screen.getByText('Nenhuma intimação com erro')).toBeOnTheScreen()
 })
 
 test('asking for the lists sends one order, and reads how it is going', async () => {
@@ -168,7 +178,8 @@ test('a court is never called by its code while its name is on the way', async (
   expect(await screen.findByLabelText('Carregando')).toBeOnTheScreen()
   expect(screen.queryByText(/eproc_tjsc/)).toBeNull()
   await act(async () => name({ robo: true, sistemas: COURTS }))
-  expect(await screen.findByRole('button', { name: 'Com erro, TJSC · eproc: 2' })).toBeTruthy()
+  await fireEvent.press(await screen.findByRole('button', { name: 'Com erro: 3' }))
+  expect(openOptions()).toEqual(['TJPR · Projudi', 'TJSC · eproc'])
 })
 
 test('a failed update keeps the numbers and says so', async () => {
@@ -237,6 +248,8 @@ describe('the chart', () => {
       'accessibilityLabel',
       '21/12/2026, Petições protocoladas: 0, Prazos renunciados: 3, Total: 3'
     )
+    // What is seen is shorter: the year is the same for them all.
+    expect(screen.getByText('21/12')).toBeOnTheScreen()
     await fireEvent.press(button('Ver gráfico'))
     expect(screen.getByLabelText(/Intimações cumpridas por dia/)).toBeOnTheScreen()
   })

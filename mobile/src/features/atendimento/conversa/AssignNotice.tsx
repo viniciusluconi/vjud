@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
+import { View } from 'react-native'
+import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { createStyles, radius, space } from '@/theme'
-import { shadows } from '@/theme/effects'
+import { createStyles, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
+import { Glass, OnGlass } from '@/ui/Glass'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { assignAgent } from '../actions'
@@ -33,44 +34,49 @@ export function AssignNotice({
   }
   return (
     <Animated.View
-      entering={FadeInDown.duration(200)}
-      exiting={FadeOutDown.duration(150)}
-      style={styles.notice}
+      entering={ZoomIn.duration(200)}
+      exiting={ZoomOut.duration(150)}
+      style={styles.place}
     >
-      <Text style={styles.text}>{t('conversation.assignSelfPrompt')}</Text>
-      <Button
-        size="sm"
-        label={t('conversation.assignSelfAction')}
-        loading={busy}
-        onPress={() => void assign()}
-      />
-      <IconButton
-        size="icon-xs"
-        icon="close-rounded"
-        color="mutedForeground"
-        label={t('globals.messages.close')}
-        onPress={onClose}
-      />
+      <Glass style={styles.notice}>
+        <OnGlass value>
+          <Text style={styles.text}>{t('conversation.assignSelfPrompt')}</Text>
+          <View style={styles.actions}>
+            <Button
+              size="sm"
+              label={t('conversation.assignSelfAction')}
+              loading={busy}
+              onPress={() => void assign()}
+            />
+            <IconButton
+              size="icon-xs"
+              icon="close-rounded"
+              color="mutedForeground"
+              label={t('globals.messages.close')}
+              onPress={onClose}
+            />
+          </View>
+        </OnGlass>
+      </Glass>
     </Animated.View>
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
+  place: { paddingHorizontal: space(4), paddingBottom: space(2) },
+  // With large letters the buttons go under the text.
   notice: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: space(3),
-    marginHorizontal: space(2),
-    marginTop: space(2),
-    paddingLeft: space(3),
-    paddingRight: space(1),
+    justifyContent: 'flex-end',
+    gap: space(2.5),
+    minHeight: 52,
+    paddingLeft: space(4.5),
+    paddingRight: space(3),
     paddingVertical: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-    boxShadow: shadows.large
+    borderRadius: 26
   },
-  text: { flex: 1 }
+  text: { flexGrow: 1, flexShrink: 1, flexBasis: '40%' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space(2.5) }
 }))

@@ -2,9 +2,15 @@ import { View } from 'react-native'
 
 import type { ViajudHome } from '@/api/types/viajud'
 import { t, type TextKey } from '@/i18n'
-import { createStyles, radius, space } from '@/theme'
+import type { IconName } from '@/icons/Icon'
+import { createStyles, space, type ColorName } from '@/theme'
+import { BLOCK_RADIUS } from '@/ui/Card'
 import { Text } from '@/ui/Text'
 import { count } from '../format'
+import { Tile } from './Tile'
+
+/** Beside its symbol, "1.234" is the longest that fits in the size of a large title. */
+const LONG_NUMBER = 5
 
 const line = (key: TextKey, value: number) => t(key, { count: count(value) })
 
@@ -34,6 +40,8 @@ export function Numbers({ home }: { home: ViajudHome }) {
           lines={[line('viajud.home.lastMonth', done.mes_anterior), ...mine(done.minhas.mes)]}
         />
         <NumberCard
+          icon="inbox-outline-rounded"
+          color="primary"
           title={t('viajud.home.pending')}
           value={pending.todas.total}
           lines={[
@@ -46,25 +54,50 @@ export function Numbers({ home }: { home: ViajudHome }) {
   )
 }
 
-function NumberCard({ title, value, lines }: { title: string; value: number; lines: string[] }) {
+function NumberCard({
+  icon = 'check-rounded',
+  color = 'success',
+  title,
+  value,
+  lines
+}: {
+  icon?: IconName
+  color?: ColorName
+  title: string
+  value: number
+  lines: string[]
+}) {
   const styles = useStyles()
+  const number = count(value)
   return (
     <View
       style={styles.card}
       accessible
-      accessibilityLabel={[`${title}: ${count(value)}`, ...lines].join(', ')}
+      accessibilityLabel={[`${title}: ${number}`, ...lines].join(', ')}
     >
-      <Text weight="medium" color="mutedForeground">
+      <View style={styles.top}>
+        <Tile icon={icon} color={value ? color : undefined} />
+        <Text
+          size={number.length > LONG_NUMBER ? '2xl' : '3xl'}
+          weight="bold"
+          align="right"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.number}
+        >
+          {number}
+        </Text>
+      </View>
+      <Text size="xs" weight="semibold">
         {title}
       </Text>
-      <Text size="3xl" weight="bold" tabular style={styles.number}>
-        {count(value)}
-      </Text>
-      {lines.map((text) => (
-        <Text key={text} size="xs" color="mutedForeground" tabular>
-          {text}
-        </Text>
-      ))}
+      <View>
+        {lines.map((text) => (
+          <Text key={text} size="xs" color="mutedForeground">
+            {text}
+          </Text>
+        ))}
+      </View>
     </View>
   )
 }
@@ -74,12 +107,13 @@ const useStyles = createStyles((colors) => ({
   row: { flexDirection: 'row', gap: space(3) },
   card: {
     flex: 1,
+    gap: space(1),
     padding: space(4),
-    borderRadius: radius.lg,
+    paddingTop: space(3),
+    borderRadius: BLOCK_RADIUS,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.card
   },
-  number: { marginTop: space(1), letterSpacing: -0.75 }
+  top: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  number: { flex: 1, letterSpacing: -0.4 }
 }))

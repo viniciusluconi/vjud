@@ -7,8 +7,8 @@ import { onFirstScreen } from '@/features/avisos/push'
 import { useSession } from '@/session'
 import * as keychain from '@/session/keychain'
 import { useToasts } from '@/ui/toast'
-import { renderUi, signInAs } from '../../../testes/render'
-import { openWith, router } from '../../../testes/router'
+import { openOptions, renderUi, signInAs } from '../../../testes/render'
+import { guard, openWith, router } from '../../../testes/router'
 import { Dropped, Refusal, serve } from '../../../testes/server'
 import { DevicesScreen } from './DevicesScreen'
 import { MoreScreen } from './MoreScreen'
@@ -179,6 +179,13 @@ test('leaving asks first', async () => {
 
 // ---------------------------------------------------------------- photo
 
+/** choosePhoto touches the photo and takes one of the library in the menu it opens. */
+async function choosePhoto() {
+  await start(button('Mudar a foto'))
+  await start(button('Escolher uma foto'))
+  await waitFor(() => expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled())
+}
+
 async function openProfile(routes: Record<string, unknown> = {}) {
   signInAs([], { avatar_url: '/uploads/antiga' })
   const asked = serve({ 'GET /api/v1/agents/me': ME, ...routes })
@@ -195,7 +202,7 @@ test('a photo is chosen, seen and only then sent', async () => {
     'PUT /api/v1/agents/me': { ...ME, avatar_url: '/uploads/nova' }
   })
   expect(button('Salvar alterações')).toBeDisabled()
-  await fireEvent.press(button('Escolher foto'))
+  await choosePhoto()
   expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
     expect.objectContaining({ allowsEditing: true, aspect: [1, 1] })
   )
@@ -213,7 +220,7 @@ test('a refused photo stays there to try again', async () => {
       throw new Refusal(400, 'O tipo de arquivo não é uma imagem')
     }
   })
-  await fireEvent.press(button('Escolher foto'))
+  await choosePhoto()
   await fireEvent.press(button('Salvar alterações'))
   expect(notices()).toEqual(['O tipo de arquivo não é uma imagem'])
   expect(button('Salvar alterações')).toBeEnabled()
@@ -221,12 +228,33 @@ test('a refused photo stays there to try again', async () => {
 })
 
 test('removing the photo asks first', async () => {
-  await openProfile({ 'DELETE /api/v1/agents/me/avatar': true })
+  const asked = await openProfile({ 'DELETE /api/v1/agents/me/avatar': true })
+  await start(button('Mudar a foto'))
   await start(button('Remover foto'))
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Remover foto' }).at(-1)!)
+  expect(await screen.findByText('Remover a sua foto?')).toBeOnTheScreen()
+  expect(asked).toEqual([])
+  await fireEvent.press(button('Remover foto'))
   await waitFor(() => expect(agent().avatar_url).toBeNull())
   expect(notices()).toEqual(['Foto removida'])
-  expect(screen.queryByRole('button', { name: 'Remover foto' })).toBeNull()
+  await start(button('Mudar a foto'))
+  expect(openOptions()).toEqual(['Tirar uma foto', 'Escolher uma foto'])
+})
+
+test('a photo that was not saved is not lost without asking, and can be given up', async () => {
+  const asked = await openProfile()
+  await choosePhoto()
+  const leave = jest.fn()
+  await act(async () => void guard?.({ repeat: leave }))
+  expect(screen.getByText('Descartar a foto escolhida?')).toBeOnTheScreen()
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1)!)
+  await waitFor(() => expect(screen.queryByText('Descartar a foto escolhida?')).toBeNull())
+  expect(leave).not.toHaveBeenCalled()
+
+  await fireEvent.press(button('Cancelar'))
+  expect(button('Voltar')).toBeOnTheScreen()
+  expect(button('Salvar alterações')).toBeDisabled()
+  expect(guard).toBeNull()
+  expect(asked).toEqual([])
 })
 
 test('without an answer it looks at how the photo is now', async () => {
@@ -236,7 +264,7 @@ test('without an answer it looks at how the photo is now', async () => {
     },
     'GET /api/v1/agents/me': { ...ME, avatar_url: '/uploads/nova' }
   })
-  await fireEvent.press(button('Escolher foto'))
+  await choosePhoto()
   await fireEvent.press(button('Salvar alterações'))
   await waitFor(() => expect(agent().avatar_url).toBe('/uploads/nova'))
   expect(asked.filter(({ what }) => what === 'PUT /api/v1/agents/me')).toHaveLength(1)

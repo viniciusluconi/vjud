@@ -8,6 +8,21 @@ test('marks every place where the term is, whatever the case', () => {
   ])
 })
 
+test('finds the term with or without accents, and leaves the text as it was written', () => {
+  expect(splitMatches('Petição do João', 'joao')).toEqual([
+    { text: 'Petição do ', match: false },
+    { text: 'João', match: true }
+  ])
+  expect(splitMatches('peticao', 'PETIÇÃO')).toEqual([{ text: 'peticao', match: true }])
+  // The accent apart from its letter, as some keyboards write it.
+  expect(splitMatches('Joa\u0303o Silva', 'joao')).toEqual([
+    { text: 'João', match: true },
+    { text: ' Silva', match: false }
+  ])
+  // A letter of two halves does not move what comes after it.
+  expect(splitMatches('😀 João', 'joão')[1]).toEqual({ text: 'João', match: true })
+})
+
 test('a text without the term stays whole', () => {
   expect(splitMatches('Boletos', '  ')).toEqual([{ text: 'Boletos', match: false }])
   expect(splitMatches('Boletos', 'xyz')).toEqual([{ text: 'Boletos', match: false }])

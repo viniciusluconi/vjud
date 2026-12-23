@@ -9,6 +9,7 @@ import { runOnJS } from 'react-native-reanimated'
 import { fileSource } from '@/api/client'
 import { t } from '@/i18n'
 import { useNetwork } from '@/realtime/network'
+import { useArea } from '@/ui/area'
 import { Button } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { EmptyState } from '@/ui/states'
@@ -24,8 +25,6 @@ interface Props {
   /** The one on the screen, and not the one beside it. */
   active: boolean
   page: Size
-  /** How much of the page is under the bars. A video stays between them, because of its controls. */
-  bars: { top: number; bottom: number }
   onTap: () => void
   onZoom: (zoomed: boolean) => void
 }
@@ -62,12 +61,7 @@ export function Unavailable({ onRetry }: { onRetry?: () => void }) {
         )}
         action={
           onRetry ? (
-            <Button
-              size="sm"
-              variant="outline"
-              label={t('viajud.action.tryAgain')}
-              onPress={onRetry}
-            />
+            <Button variant="outline" label={t('viajud.action.tryAgain')} onPress={onRetry} />
           ) : undefined
         }
       />
@@ -180,7 +174,9 @@ function Photo({ item, active, page, onTap, onZoom, onFail }: Props & { onFail: 
   )
 }
 
-function Video({ item, active, page, bars, onFail }: Props & { onFail: () => void }) {
+/** Video stays between the bars, which would be over its controls. */
+function Video({ item, active, page, onFail }: Props & { onFail: () => void }) {
+  const { top, bottom } = useArea()
   const player = useVideoPlayer(fileSource(item.path))
   useEventListener(player, 'statusChange', ({ status }) => {
     if (status === 'error') onFail()
@@ -190,7 +186,7 @@ function Video({ item, active, page, bars, onFail }: Props & { onFail: () => voi
     else player.pause()
   }, [active, player])
   return (
-    <View style={[page, { paddingTop: bars.top, paddingBottom: bars.bottom }]}>
+    <View style={[page, { paddingTop: top, paddingBottom: bottom }]}>
       <VideoView
         player={player}
         nativeControls

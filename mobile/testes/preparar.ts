@@ -36,6 +36,28 @@ jest.mock('react-native/Libraries/Modal/Modal', () => {
   return { __esModule: true, default: Modal }
 })
 
+// So does the iPhone's sheet, which would also draw what is in it while closed.
+jest.mock('react-native-screens/experimental', () => {
+  const { createElement, Fragment, useEffect, useRef } = jest.requireActual('react')
+  const FormSheet = ({
+    isOpen,
+    onDismiss,
+    children
+  }: {
+    isOpen: boolean
+    onDismiss?: () => void
+    children?: ReactNode
+  }) => {
+    const shown = useRef(false)
+    useEffect(() => {
+      if (shown.current && !isOpen) onDismiss?.()
+      shown.current = isOpen
+    }, [isOpen, onDismiss])
+    return isOpen ? createElement(Fragment, null, children) : null
+  }
+  return { FormSheet }
+})
+
 // The phone's measures, which sheets and dialogs start from.
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),

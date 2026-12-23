@@ -35,6 +35,7 @@
   "app.signIn.serverInvalid": "Escreva o endereço completo, como vjud.exemplo.com.",
   "app.signIn.serverPlaceholder": "vjud.exemplo.com",
   "app.signIn.ssoOutdated": "Este servidor ainda não permite entrar no app por este meio. Use e-mail e senha ou peça a atualização do servidor.",
+  "app.state.deniedDescription": "Peça ao administrador para liberar esta tela.",
   "app.state.errorTitle": "Não foi possível carregar",
   "app.state.offlineDescription": "Confira a sua conexão e tente de novo.",
   "app.state.unread": "Não lida"

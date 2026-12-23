@@ -34,19 +34,15 @@ export function Downloading({ fraction, onCancel }: { fraction: number; onCancel
         </Animated.View>
       </View>
       <Animated.View entering={FadeIn.delay(LATE_MS)}>
-        <Button
-          size="sm"
-          variant="outline"
-          label={t('globals.messages.cancel')}
-          onPress={onCancel}
-        />
+        {/* Without a fill: glass may not fade in. */}
+        <Button variant="ghost" label={t('globals.messages.cancel')} onPress={onCancel} />
       </Animated.View>
     </View>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space(4) },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space(3) },
   progress: { alignItems: 'center', gap: space(5) },
   details: { alignItems: 'center', gap: space(2) },
   track: {
@@ -56,5 +52,5 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.input,
     overflow: 'hidden'
   },
-  bar: { height: 4, backgroundColor: colors.primary }
+  bar: { height: 4, borderRadius: 2, backgroundColor: colors.primary }
 }))

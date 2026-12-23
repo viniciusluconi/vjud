@@ -9,8 +9,10 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, easing, space, type ColorName } from '@/theme'
+import { createStyles, easing, greyFill, space, type ColorName } from '@/theme'
 import type { TextSize } from '@/theme/typography'
+import { touched } from './anchor'
+import { Glass, useGlass } from './Glass'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
 
@@ -23,21 +25,31 @@ const FOREGROUND: Record<ButtonVariant, ColorName> = {
   destructive: 'destructiveForeground',
   outline: 'foreground',
   secondary: 'secondaryForeground',
-  ghost: 'foreground',
-  link: 'mutedForeground'
+  ghost: 'primary',
+  link: 'link'
 }
 
-const SIZES: Record<ButtonSize, { height: number; padding: number; text: TextSize }> = {
-  default: { height: 40, padding: space(5), text: 'sm' },
-  sm: { height: 32, padding: space(3.5), text: 'xs' },
-  xs: { height: 28, padding: space(2.5), text: 'sm' },
-  lg: { height: 44, padding: space(8), text: 'sm' }
+/** The colour of the glass of each variant. A variant that is not here has no fill at all. */
+const TINT: Partial<Record<ButtonVariant, ColorName | null>> = {
+  default: 'primary',
+  destructive: 'destructive',
+  outline: null,
+  secondary: null
 }
+
+// The iPhone's own heights.
+const SIZES: Record<ButtonSize, { height: number; padding: number; text: TextSize; icon: number }> =
+  {
+    lg: { height: 50, padding: space(6), text: 'base', icon: 20 },
+    default: { height: 44, padding: space(5), text: 'base', icon: 18 },
+    sm: { height: 34, padding: space(3.5), text: 'sm', icon: 16 },
+    xs: { height: 28, padding: space(2.5), text: 'xs', icon: 14 }
+  }
 
 const ICON_SIZES: Record<IconButtonSize, { box: number; icon: number }> = {
-  'icon-lg': { box: 48, icon: 24 },
-  icon: { box: 40, icon: 24 },
-  'icon-sm': { box: 32, icon: 18 },
+  'icon-lg': { box: 50, icon: 24 },
+  icon: { box: 40, icon: 22 },
+  'icon-sm': { box: 34, icon: 18 },
   'icon-xs': { box: 28, icon: 16 }
 }
 
@@ -47,9 +59,10 @@ const press = { duration: 150, easing: Easing.bezier(...easing.out) }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
-/** Scales the button a little while the finger is on it, as the web does. */
+/** Scales the button a little while the finger is on it. Glass answers by itself, and stays `still`. */
 function PressScale({
   style,
+  onPress,
   onPressIn,
   onPressOut,
   still,
@@ -65,6 +78,10 @@ function PressScale({
     <AnimatedPressable
       {...props}
       style={[style, animated]}
+      onPress={(event) => {
+        touched(event)
+        onPress?.(event)
+      }}
       onPressIn={(event) => {
         if (!still && !reduceMotion) scale.set(withTiming(PRESSED_SCALE, press))
         onPressIn?.(event)
@@ -104,7 +121,10 @@ interface ButtonProps extends CommonProps {
   accessibilityLabel?: string
 }
 
-/** Button is the web's button: a pill, in its variants and sizes. */
+/**
+ * Button is the iPhone's capsule. The main ones are of glass, in the colour of the app or in red. The small ones,
+ * which repeat in lists, and the ones on a sheet, which is glass itself, are painted.
+ */
 export function Button({
   label,
   variant = 'default',
@@ -122,37 +142,25 @@ export function Button({
   ...props
 }: ButtonProps) {
   const styles = useStyles()
-  const { height, padding, text } = SIZES[size]
+  const { height, padding, text, icon: iconSize } = SIZES[size]
   const inactive = disabled || loading
-  const color = FOREGROUND[variant]
+  const tint = TINT[variant]
+  const isGlass = useGlass() && tint !== undefined && height >= MIN_TARGET
+  // Without its colour, what is written on it takes the colour of the page.
+  const color = isGlass && disabled ? 'mutedForeground' : FOREGROUND[variant]
   const busy = loading && busyLabel
-  return (
-    <PressScale
-      {...props}
-      disabled={inactive}
-      still={variant === 'link'}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading), selected }}
-      hitSlop={Math.max(0, (MIN_TARGET - height) / 2)}
-      style={[
-        styles.base,
-        styles[variant],
-        { minHeight: height, paddingHorizontal: variant === 'link' ? 0 : padding },
-        block && styles.block,
-        inactive && styles.inactive,
-        style
-      ]}
-    >
+  const box = { minHeight: height, paddingHorizontal: variant === 'link' ? 0 : padding }
+  const content = (
+    <>
       <View style={[styles.content, loading && !busy && styles.hidden]}>
         {busy ? <Spinner size={20} color={color} /> : leading}
-        {icon ? <Icon name={icon} size={16} color={color} /> : null}
+        {icon ? <Icon name={icon} size={iconSize} color={color} /> : null}
         <Text
           size={text}
-          weight="medium"
+          weight={size === 'xs' ? 'medium' : 'semibold'}
           color={color}
           align="center"
-          style={[styles.label, variant === 'link' && styles.underlined]}
+          style={styles.label}
         >
           {busy || label}
         </Text>
@@ -169,9 +177,44 @@ export function Button({
       </View>
       {loading && !busy ? (
         <View style={styles.spinner}>
-          <Spinner size={16} color={color} />
+          <Spinner size={20} color={color} />
         </View>
       ) : null}
+    </>
+  )
+  return (
+    <PressScale
+      {...props}
+      disabled={inactive}
+      still={isGlass || variant === 'link'}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading), selected }}
+      hitSlop={Math.max(0, (MIN_TARGET - height) / 2)}
+      style={
+        isGlass
+          ? [block && styles.block, style]
+          : [
+              styles.base,
+              styles[variant],
+              box,
+              block && styles.block,
+              inactive && styles.inactive,
+              style
+            ]
+      }
+    >
+      {isGlass ? (
+        <Glass
+          interactive={!inactive}
+          tint={disabled ? undefined : (tint ?? undefined)}
+          style={[styles.base, styles.fill, box]}
+        >
+          {content}
+        </Glass>
+      ) : (
+        content
+      )}
     </PressScale>
   )
 }
@@ -182,7 +225,7 @@ interface IconButtonProps extends CommonProps {
   label: string
   size?: IconButtonSize
   color?: ColorName
-  /** A 44-point box around a 24-point icon, as in the headers. */
+  /** A 44-point box, for the glass of a header. */
   header?: boolean
   /** Something it started is still going on. Unlike `loading`, it can be used meanwhile. */
   busy?: boolean
@@ -195,7 +238,7 @@ export function IconButton({
   label,
   variant = 'ghost',
   size = 'icon',
-  color,
+  color = variant === 'ghost' ? 'foreground' : FOREGROUND[variant],
   header,
   loading,
   busy = loading,
@@ -207,12 +250,13 @@ export function IconButton({
   const styles = useStyles()
   const { icon: iconSize } = ICON_SIZES[size]
   const box = header ? MIN_TARGET : ICON_SIZES[size].box
+  const onGlass = useGlass() && header
   const inactive = disabled || loading
-  const tint = color ?? FOREGROUND[variant]
   return (
     <PressScale
       {...props}
       disabled={inactive}
+      still={onGlass}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(busy) }}
@@ -221,15 +265,18 @@ export function IconButton({
         styles.base,
         styles[variant],
         { width: box, height: box },
-        inactive && styles.inactive,
+        // Glass, around it, may not fade: only what is on it.
+        inactive && !header && styles.inactive,
         style
       ]}
     >
-      {busy ? (
-        <Spinner size={iconSize} color={tint} />
-      ) : (
-        <Icon name={icon} size={iconSize} color={tint} />
-      )}
+      <View style={inactive && header && !busy && styles.inactive}>
+        {busy ? (
+          <Spinner size={iconSize} color={color} />
+        ) : (
+          <Icon name={icon} size={iconSize} color={color} />
+        )}
+      </View>
       {children}
     </PressScale>
   )
@@ -237,17 +284,17 @@ export function IconButton({
 
 const useStyles = createStyles((colors) => ({
   base: { alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
+  fill: { alignSelf: 'stretch', flexGrow: 1 },
   default: { backgroundColor: colors.primary },
   destructive: { backgroundColor: colors.destructive },
-  outline: { borderWidth: 1, borderColor: colors.input },
-  secondary: { backgroundColor: colors.secondary },
+  outline: { backgroundColor: greyFill(colors) },
+  secondary: { backgroundColor: greyFill(colors) },
   ghost: {},
   link: {},
   block: { alignSelf: 'stretch' },
-  inactive: { opacity: 0.5 },
+  inactive: { opacity: 0.4 },
   content: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   label: { flexShrink: 1, paddingVertical: space(1) },
-  underlined: { textDecorationLine: 'underline' },
   hidden: { opacity: 0 },
   spinner: { position: 'absolute' }
 }))

@@ -1,18 +1,22 @@
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { ContactFull } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
+import { countryOf, flagOf } from '@/lib/phone'
 import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
-import { Field, Input, type InputHandle, type InputProps } from '@/ui/Input'
-import { Select } from '@/ui/menus'
-import { checkRecord, recordOf, type ContactRecord } from './contact'
-import { countryOptions, PhoneField } from './PhoneField'
+import { Header, HeaderAction } from '@/ui/Header'
+import type { InputHandle, InputProps } from '@/ui/Input'
+import { pickOne } from '@/ui/menus'
+import { Group } from '@/ui/rows'
+import { Screen } from '@/ui/Screen'
+import { KeyboardAwareScrollView } from '@/ui/scroll'
 import { useUnsaved } from '@/ui/useUnsaved'
+import { checkRecord, recordOf, type ContactRecord } from './contact'
+import { DataRow } from './DataRow'
+import { FieldRow, RowInput } from './FieldRow'
+import { countryOptions, PhoneField } from './PhoneField'
 
 const BLANK: ContactRecord = {
   first_name: '',
@@ -41,6 +45,7 @@ const FIELD: InputProps = {
 }
 
 interface Props {
+  title: string
   /** The contact being changed, as it is in the server. Without one, the form is for a new contact. */
   stored?: ContactFull
   submitLabel: string
@@ -48,10 +53,9 @@ interface Props {
   onSubmit: (record: ContactRecord, leave: () => void) => Promise<void>
 }
 
-/** ContactForm is a contact's record in fields. */
-export function ContactForm({ stored, submitLabel, onSubmit }: Props) {
+/** ContactForm is the screen with a contact's record in fields. */
+export function ContactForm({ title, stored, submitLabel, onSubmit }: Props) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const [start] = useState(() => startOf(stored))
   const [record, setRecord] = useState(start)
   const [submitted, setSubmitted] = useState(false)
@@ -68,6 +72,7 @@ export function ContactForm({ stored, submitLabel, onSubmit }: Props) {
   const leave = useUnsaved(changed)
   // Checked when it is sent; from then on each field is told right as it is corrected.
   const errors = submitted ? checkRecord(record, stored) : {}
+  const country = countryOf(record.country)
 
   const submit = async () => {
     setSubmitted(true)
@@ -82,77 +87,113 @@ export function ContactForm({ stored, submitLabel, onSubmit }: Props) {
     await onSubmit(record, leave)
     setBusy(false)
   }
+  const chooseCountry = async () => {
+    const iso = await pickOne({
+      title: t('globals.terms.country'),
+      options: countryOptions,
+      selected: record.country
+    })
+    if (iso !== undefined) change({ country: iso })
+  }
 
   return (
-    <KeyboardAwareScrollView
-      bottomOffset={space(6)}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + space(6) }]}
-    >
-      <View style={[styles.fields, busy && styles.busy]} pointerEvents={busy ? 'none' : 'auto'}>
-        <Field muted label={t('globals.terms.firstName')} error={errors.first_name}>
-          <Input
-            ref={firstName}
-            {...FIELD}
-            onSubmitEditing={() => lastName.current?.focus()}
-            value={record.first_name}
-            onChangeText={(text) => change({ first_name: text })}
-            invalid={Boolean(errors.first_name)}
-            autoCapitalize="words"
-            autoFocus={!stored}
-          />
-        </Field>
-        <Field muted label={t('globals.terms.lastName')}>
-          <Input
-            ref={lastName}
-            {...FIELD}
-            onSubmitEditing={() => email.current?.focus()}
-            value={record.last_name}
-            onChangeText={(text) => change({ last_name: text })}
-            autoCapitalize="words"
-          />
-        </Field>
-        <Field muted label={t('globals.terms.email')} error={errors.email}>
-          <Input
-            ref={email}
-            {...FIELD}
-            onSubmitEditing={() => phone.current?.focus()}
-            value={record.email}
-            onChangeText={(text) => change({ email: text })}
-            invalid={Boolean(errors.email)}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-        </Field>
-        <PhoneField
-          ref={phone}
-          country={record.phone_number_country_code}
-          onCountry={(iso) => change({ phone_number_country_code: iso })}
-          number={record.phone_number}
-          onNumber={(text) => change({ phone_number: text })}
-          error={errors.phone_number}
+    <Screen
+      header={
+        <Header
+          title={title}
+          leave="close"
+          main={
+            <HeaderAction
+              icon="check-rounded"
+              label={submitLabel}
+              loading={busy}
+              onPress={() => void submit()}
+            />
+          }
         />
-        <Field muted label={t('globals.terms.country')}>
-          <Select
-            value={record.country}
-            options={countryOptions}
-            onChange={(iso) => change({ country: iso })}
-            title={t('globals.terms.country')}
-            placeholder={t('globals.terms.select')}
-            style={styles.country}
-          />
-        </Field>
-      </View>
-      <Button block label={submitLabel} loading={busy} onPress={() => void submit()} />
-    </KeyboardAwareScrollView>
+      }
+    >
+      <KeyboardAwareScrollView
+        // What is wrong with a field is under it, and is seen too.
+        bottomOffset={space(16)}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={styles.page}
+      >
+        <View style={[styles.groups, busy && styles.busy]} pointerEvents={busy ? 'none' : 'auto'}>
+          <Group>
+            <FieldRow
+              label={t('globals.terms.firstName')}
+              error={errors.first_name}
+              field={firstName}
+            >
+              <RowInput
+                ref={firstName}
+                {...FIELD}
+                accessibilityLabel={t('globals.terms.firstName')}
+                onSubmitEditing={() => lastName.current?.focus()}
+                value={record.first_name}
+                onChangeText={(text) => change({ first_name: text })}
+                autoCapitalize="words"
+                autoFocus={!stored}
+              />
+            </FieldRow>
+            <FieldRow label={t('globals.terms.lastName')} field={lastName}>
+              <RowInput
+                ref={lastName}
+                {...FIELD}
+                accessibilityLabel={t('globals.terms.lastName')}
+                onSubmitEditing={() => email.current?.focus()}
+                value={record.last_name}
+                onChangeText={(text) => change({ last_name: text })}
+                autoCapitalize="words"
+              />
+            </FieldRow>
+          </Group>
+          <Group>
+            <FieldRow label={t('globals.terms.email')} error={errors.email} field={email}>
+              <RowInput
+                ref={email}
+                {...FIELD}
+                accessibilityLabel={t('globals.terms.email')}
+                onSubmitEditing={() => phone.current?.focus()}
+                value={record.email}
+                onChangeText={(text) => change({ email: text })}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </FieldRow>
+            <PhoneField
+              field={phone}
+              country={record.phone_number_country_code}
+              onCountry={(iso) => change({ phone_number_country_code: iso })}
+              number={record.phone_number}
+              onNumber={(text) => change({ phone_number: text })}
+              error={errors.phone_number}
+            />
+          </Group>
+          <Group>
+            <DataRow
+              stacked
+              label={t('globals.terms.country')}
+              color={country ? 'foreground' : 'mutedForeground'}
+              mark="unfold-more-rounded"
+              onPress={() => void chooseCountry()}
+              accessibilityLabel={t('globals.terms.country')}
+              accessibilityValue={country?.name ?? t('globals.terms.select')}
+            >
+              {country ? `${flagOf(country.iso)} ${country.name}` : t('globals.terms.select')}
+            </DataRow>
+          </Group>
+        </View>
+      </KeyboardAwareScrollView>
+    </Screen>
   )
 }
 
 const useStyles = createStyles(() => ({
-  page: { padding: space(4), paddingTop: space(6), gap: space(8) },
-  fields: { gap: space(6) },
-  busy: { opacity: 0.5 },
-  country: { borderRadius: 999 }
+  page: { paddingHorizontal: space(4), paddingTop: space(2), paddingBottom: space(6) },
+  groups: { gap: space(6) },
+  busy: { opacity: 0.5 }
 }))

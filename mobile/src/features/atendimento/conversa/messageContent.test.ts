@@ -1,5 +1,5 @@
 import type { Message } from '@/api/types/atendimento'
-import { hasText, quotesEmail, withoutQuotedEmail, withTail } from './messageContent'
+import { emojiSize, hasText, quotesEmail, withoutQuotedEmail, withTail } from './messageContent'
 
 const message = (content: string, content_type: 'text' | 'html' = 'html', meta = {}) =>
   ({ content, content_type, meta }) as Message
@@ -47,4 +47,15 @@ test('an e-mail that answers nothing is not touched', () => {
   const html = '<div>Bom dia, Ana &amp; Bruno</div>'
   expect(quotesEmail(html)).toBe(false)
   expect(withoutQuotedEmail(html)).toBe(html)
+})
+
+test('up to three emoji alone are large, and smaller the more they are', () => {
+  const [one, two, three] = ['👍', '❤️🎉', '👨‍👩‍👧‍👦 🇧🇷 1️⃣'].map(emojiSize) as [number, number, number]
+  expect(one).toBeGreaterThan(two)
+  expect(two).toBeGreaterThan(three)
+  expect(three).toBeGreaterThan(0)
+})
+
+test('four emoji, or any with a word or a number, are as large as the text', () => {
+  for (const text of ['👍👍👍👍', 'ok 👍', '1', '2026', '#', '']) expect(emojiSize(text)).toBe(0)
 })

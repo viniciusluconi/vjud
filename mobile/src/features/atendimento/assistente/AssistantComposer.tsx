@@ -5,10 +5,10 @@ import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
-import { shadows } from '@/theme/effects'
 import { IconButton } from '@/ui/Button'
 import { toast } from '@/ui/toast'
-import { MessageField, type FieldHandle } from '../compositor/MessageField'
+import { AskBar } from '../compositor/AskBar'
+import type { FieldHandle } from '../compositor/MessageField'
 import { Quote } from './Quote'
 import { quoteOf } from './thread'
 import { sendToThread } from './threads'
@@ -19,6 +19,8 @@ const MAX_TEXT = 4000
 interface Props {
   assistant: number
   name: string
+  /** What was said before is known: only then it is sure what was sent, if the answer is lost. */
+  ready: boolean
   /** The message being answered. */
   replyTo: AIThreadMessage | null
   onCancelReply: () => void
@@ -30,6 +32,7 @@ interface Props {
 export function AssistantComposer({
   assistant,
   name,
+  ready,
   replyTo,
   onCancelReply,
   onShow,
@@ -39,7 +42,6 @@ export function AssistantComposer({
   const field = useRef<FieldHandle>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
-  const blank = !text.trim()
 
   const answering = replyTo?.uuid
   useEffect(() => {
@@ -61,9 +63,18 @@ export function AssistantComposer({
   }
 
   return (
-    <View style={styles.bar}>
-      <View style={[styles.pill, replyTo && styles.pillWithQuote]}>
-        {replyTo ? (
+    <AskBar
+      ref={field}
+      text={text}
+      // Not turned off while it sends: that would take the keyboard away.
+      onChange={(value) => {
+        if (!sending) setText(value.slice(0, MAX_TEXT))
+      }}
+      placeholder={t(
+        replyTo ? 'aiThread.composer.replyPlaceholder' : 'aiThread.composer.placeholder'
+      )}
+      quote={
+        replyTo ? (
           <View style={styles.quote}>
             <Quote
               compact
@@ -72,69 +83,28 @@ export function AssistantComposer({
               style={styles.quoted}
             />
             <IconButton
-              icon="close-rounded"
+              icon="cancel-outline-rounded"
               label={t('conversation.reply.cancel')}
               color="mutedForeground"
               onPress={onCancelReply}
             />
           </View>
-        ) : null}
-        <View style={styles.row}>
-          <View style={styles.field}>
-            <MessageField
-              ref={field}
-              value={text}
-              // Not turned off while it sends: that would take the keyboard away.
-              onChangeText={(value) => {
-                if (!sending) setText(value.slice(0, MAX_TEXT))
-              }}
-              onSelect={ignore}
-              placeholder={t(
-                replyTo ? 'aiThread.composer.replyPlaceholder' : 'aiThread.composer.placeholder'
-              )}
-              style={styles.text}
-            />
-          </View>
-          <IconButton
-            icon="send-rounded"
-            label={t('globals.messages.send')}
-            variant={blank ? 'ghost' : 'default'}
-            color={blank ? 'mutedForeground' : undefined}
-            disabled={blank}
-            loading={sending}
-            onPress={() => void send()}
-            style={styles.send}
-          />
-        </View>
-      </View>
-    </View>
+        ) : null
+      }
+      busy={!ready}
+      sending={sending}
+      onSend={() => void send()}
+    />
   )
 }
 
-const ignore = () => undefined
-
-const useStyles = createStyles((colors) => ({
-  bar: { paddingHorizontal: space(2), paddingTop: space(1), paddingBottom: space(2) },
-  pill: {
-    minHeight: 52,
-    padding: space(1.5),
-    borderRadius: 26,
-    borderCurve: 'continuous',
-    backgroundColor: colors.card,
-    boxShadow: shadows.composer
+const useStyles = createStyles(() => ({
+  // Its corners follow the field's, which is 6 around it.
+  quote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: space(1.5),
+    paddingLeft: space(1.5)
   },
-  pillWithQuote: { borderRadius: 20 },
-  quote: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingBottom: space(1) },
-  quoted: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'flex-end' },
-  field: {
-    flex: 1,
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: space(3),
-    paddingVertical: space(2)
-  },
-  text: { fontSize: 16, lineHeight: 24, maxHeight: 160 },
-  // Without something to send it rests plain, not faded.
-  send: { opacity: 1 }
+  quoted: { flex: 1, borderRadius: 14, borderCurve: 'continuous' }
 }))

@@ -43,7 +43,7 @@ function Version({ version, current }: { version: CaseVersion; current: boolean 
       <View style={styles.version}>
         <View style={styles.what}>
           <View style={styles.name}>
-            <Text weight="semibold" selectable>
+            <Text size="base" weight="semibold" selectable>
               {nameOf(version)}
             </Text>
             <ToneBadge
@@ -133,6 +133,7 @@ function Files({ version: { versao, arquivos } }: { version: CaseVersion }) {
       {others.length ? (
         <IconButton
           size="icon-sm"
+          variant="outline"
           icon="more-vert-outline-rounded"
           label={t('viajud.versions.otherFiles', { version: versao })}
           loading={sharing !== null && others.includes(sharing)}
@@ -157,8 +158,14 @@ function Files({ version: { versao, arquivos } }: { version: CaseVersion }) {
 
 const useStyles = createStyles(() => ({
   version: { gap: space(3) },
-  what: { gap: space(1) },
-  name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2) },
+  what: { gap: space(1.5) },
+  name: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space(2),
+    rowGap: space(1.5)
+  },
   when: { gap: space(1.5), alignItems: 'flex-start' },
   files: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(2) }
 }))

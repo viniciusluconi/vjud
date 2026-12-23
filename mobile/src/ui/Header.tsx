@@ -1,11 +1,20 @@
 import { useRouter } from 'expo-router'
-import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { use, useState, type ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Animated, {
+  interpolate,
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle
+} from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
+import { EdgeEffect } from '../../modules/visualizador'
+import { Lists, useArea } from './area'
 import { IconButton } from './Button'
-import { useTopInset } from './Screen'
+import { Glass, hasGlass } from './Glass'
+import { InSheet, useSize, useTopInset } from './Screen'
 import { Text } from './Text'
 
 interface HeaderProps {
@@ -13,79 +22,189 @@ interface HeaderProps {
   title: ReactNode
   /**
    * How it leaves: `back` for a pushed screen, `close` for one presented over the others, and nothing for
-   * the first screen of a tab, whose title is larger.
+   * the first screen of a tab, whose title is large and goes up with the content.
    */
   leave?: 'back' | 'close'
-  /** Icon buttons, with `header`. */
+  /** In the place of the button that leaves. An icon button, with `header`. */
+  leading?: ReactNode
+  /** Icon buttons, with `header`. They share one piece of glass. */
   actions?: ReactNode
-  /** The conversation list has no line under its header. */
-  plain?: boolean
-  /** Paints it as the conversation list, instead of as a card. */
-  background?: 'card' | 'background'
+  /** The main thing to do in the screen, apart from the others: see `HeaderAction`. */
+  main?: ReactNode
+  /** What stays under the bar while the content scrolls. */
   children?: ReactNode
+  /** Over a conversation, whose list goes upwards. */
+  overThread?: boolean
 }
 
-/** Header is the web's page header: 56 points, under the phone's status bar. */
+const LARGE = 52
+/** Where the large title ends of fading, and the small one takes its place. */
+const GONE = LARGE - space(3)
+
+/** Header is the iPhone's bar: buttons of glass over the content, which fades as it goes behind them. */
 export function Header({
   title,
   leave,
+  leading,
   actions,
-  plain,
-  background = 'card',
-  children
+  main,
+  children,
+  overThread
 }: HeaderProps) {
   const styles = useStyles()
-  const paddingTop = useTopInset()
+  const { scrollY } = useArea()
+  const lists = use(Lists)
+  const inSheet = use(InSheet)
+  const top = useTopInset()
   const router = useRouter()
+  const start = useSize()
+  const end = useSize()
+  const isText = typeof title === 'string'
+  const isLarge = isText && !leave
+
+  // It goes up with the content, and gives its place to the small one when it is behind the buttons. Pulled down to
+  // refresh, it stays: the mark that turns is under it.
+  const large = useAnimatedStyle(() => {
+    const y = Math.max(0, scrollY?.get() ?? 0)
+    return {
+      opacity: interpolate(y, [LARGE / 2, GONE], [1, 0], 'clamp'),
+      transform: [{ translateY: -y }]
+    }
+  })
+  const small = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY?.get() ?? 0, [GONE, LARGE], [0, 1], 'clamp')
+  }))
+  const below = useAnimatedStyle(() => ({
+    transform: [{ translateY: isLarge ? -Math.min(Math.max(0, scrollY?.get() ?? 0), LARGE) : 0 }]
+  }))
+  // Only the one on the screen is read aloud.
+  const [scrolled, setScrolled] = useState(false)
+  useAnimatedReaction(
+    () => isLarge && (scrollY?.get() ?? 0) >= GONE,
+    (now, before) => {
+      if (now !== before) runOnJS(setScrolled)(now)
+    }
+  )
+  const behind = [StyleSheet.absoluteFill, isLarge && { bottom: LARGE }]
+
   return (
-    <View
-      style={[
-        background === 'card' ? styles.card : styles.background,
-        { paddingTop },
-        !plain && styles.line
-      ]}
-    >
-      <View style={[styles.bar, leave && styles.barWithButton]}>
-        {leave ? (
-          <IconButton
-            header
-            icon={leave === 'back' ? 'chevron-left-rounded' : 'close-rounded'}
-            label={leave === 'back' ? t('globals.messages.back') : t('globals.messages.close')}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          />
-        ) : null}
-        <View style={styles.title}>
-          {typeof title === 'string' ? (
+    <View style={{ paddingTop: inSheet ? space(4) : top }} pointerEvents="box-none">
+      {hasGlass ? (
+        <EdgeEffect list={lists} own={overThread} soft={overThread} style={behind} />
+      ) : (
+        <Animated.View style={[behind, styles.painted, isLarge && small]} />
+      )}
+      <View style={styles.bar} pointerEvents="box-none">
+        <View style={[isText && styles.side, { minWidth: start.width }]} pointerEvents="box-none">
+          <View {...start.view} style={styles.buttons} pointerEvents="box-none">
+            {leading || leave ? (
+              <Glass interactive style={styles.group}>
+                {leading ?? (
+                  <IconButton
+                    header
+                    icon={leave === 'back' ? 'chevron-left-rounded' : 'close-rounded'}
+                    label={
+                      leave === 'back' ? t('globals.messages.back') : t('globals.messages.close')
+                    }
+                    onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+                  />
+                )}
+              </Glass>
+            ) : null}
+          </View>
+        </View>
+        {isText ? (
+          <Animated.View
+            style={[styles.title, isLarge && small]}
+            pointerEvents="none"
+            accessibilityElementsHidden={isLarge && !scrolled}
+          >
             <Text
-              size={leave ? 'base' : 'xl'}
-              weight={leave ? 'semibold' : 'bold'}
+              size="base"
+              weight="semibold"
+              align="center"
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
               accessibilityRole="header"
             >
               {title}
             </Text>
-          ) : (
-            title
-          )}
+          </Animated.View>
+        ) : (
+          <View style={styles.drawn} pointerEvents="box-none">
+            {title}
+          </View>
+        )}
+        <View
+          style={[isText && styles.side, styles.end, { minWidth: end.width }]}
+          pointerEvents="box-none"
+        >
+          <View {...end.view} style={styles.buttons} pointerEvents="box-none">
+            {actions ? (
+              <Glass interactive style={styles.group}>
+                {actions}
+              </Glass>
+            ) : null}
+            {main}
+          </View>
         </View>
-        {actions}
       </View>
-      {children}
+      {isLarge ? (
+        <Animated.View
+          style={[styles.large, large]}
+          pointerEvents="none"
+          accessibilityElementsHidden={scrolled}
+        >
+          <Text
+            size="3xl"
+            weight="bold"
+            numberOfLines={1}
+            // Its row has only this much room.
+            maxFontSizeMultiplier={1.2}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+        </Animated.View>
+      ) : null}
+      {children ? <Animated.View style={below}>{children}</Animated.View> : null}
     </View>
   )
 }
 
+/** HeaderAction is the main thing to do in a screen, in the colour of the app. */
+export function HeaderAction(props: Pick<Parameters<typeof IconButton>[0], ActionProps>) {
+  const styles = useStyles()
+  const inactive = props.disabled || props.loading
+  return (
+    <Glass interactive={!inactive} tint={inactive ? undefined : 'primary'} style={styles.group}>
+      <IconButton header color={inactive ? 'mutedForeground' : 'primaryForeground'} {...props} />
+    </Glass>
+  )
+}
+
+type ActionProps = 'icon' | 'label' | 'disabled' | 'loading' | 'onPress' | 'testID'
+
 const useStyles = createStyles((colors) => ({
-  card: { backgroundColor: colors.card },
-  background: { backgroundColor: colors.background },
-  line: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  painted: {
+    backgroundColor: colors.card,
+    borderBottomWidth: 0.5,
+    borderBottomColor: colors.border
+  },
   bar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 56,
-    paddingLeft: space(4),
-    paddingRight: space(2)
+    minHeight: 44,
+    marginBottom: space(2.5),
+    paddingHorizontal: space(4),
+    gap: space(2)
   },
-  barWithButton: { paddingLeft: space(1), gap: space(1) },
-  title: { flex: 1, minWidth: 0 }
+  // The same room at both ends, so the title is in the middle; one too long takes what is left between them.
+  side: { flexGrow: 1, flexShrink: 0, flexBasis: 0, alignItems: 'flex-start' },
+  end: { alignItems: 'flex-end' },
+  buttons: { flexDirection: 'row', gap: space(3) },
+  group: { flexDirection: 'row', gap: space(1.5), minHeight: 44 },
+  title: { flexShrink: 1, minWidth: 0, justifyContent: 'center' },
+  drawn: { flex: 1, minWidth: 0 },
+  large: { height: LARGE, justifyContent: 'center', paddingHorizontal: space(4) }
 }))

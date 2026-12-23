@@ -13,8 +13,8 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
-import { Bubble } from './Bubble'
+import { createStyles } from '@/theme'
+import { Bubble, GAPS } from './Bubble'
 
 const DELAYS = [0, 150, 300]
 const BOUNCE_MS = 500
@@ -29,7 +29,7 @@ export function TypingBubble() {
       accessibilityLabel={t('globals.terms.typing')}
       accessibilityLiveRegion="polite"
     >
-      <Bubble tone="in">
+      <Bubble tail tone="in">
         <View style={styles.dots}>
           {DELAYS.map((delay) => (
             <Dot key={delay} delay={delay} />
@@ -58,12 +58,8 @@ function Dot({ delay }: { delay: number }) {
 }
 
 const useStyles = createStyles((colors) => ({
-  row: { alignItems: 'flex-start', marginTop: space(3) },
-  dots: {
-    flexDirection: 'row',
-    gap: space(1),
-    paddingHorizontal: space(0.5),
-    paddingVertical: space(2)
-  },
+  row: { alignItems: 'flex-start', marginTop: GAPS.other },
+  // As tall as a line of text with what is around it.
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 25, paddingHorizontal: 2 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mutedForeground }
 }))

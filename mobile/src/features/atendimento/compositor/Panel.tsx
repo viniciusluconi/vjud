@@ -3,10 +3,11 @@ import { useWindowDimensions, View } from 'react-native'
 import { useKeyboardState } from 'react-native-keyboard-controller'
 
 import { createStyles, space } from '@/theme'
-import { shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
+import { Floating } from './Floating'
 
 const MAX_HEIGHT = 352
+const RADIUS = 26
 
 /** Panel opens over what it is in, such as the list of quick replies over the field. */
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
@@ -16,32 +17,29 @@ export function Panel({ title, children }: { title?: string; children: ReactNode
   // No more than half of what the keyboard leaves of the screen.
   const maxHeight = Math.min(MAX_HEIGHT, (height - keyboard) / 2)
   return (
-    <View style={[styles.panel, { maxHeight }]}>
-      {title ? (
-        <Text size="13" weight="medium" color="mutedForeground" style={styles.title}>
-          {title}
-        </Text>
-      ) : null}
-      {children}
-    </View>
+    <Floating style={[styles.panel, { maxHeight }]}>
+      {/* The glass itself is not clipped, or it would lose its edge. */}
+      <View style={styles.content}>
+        {title ? (
+          <Text size="xs" weight="semibold" color="mutedForeground" style={styles.title}>
+            {title}
+          </Text>
+        ) : null}
+        {children}
+      </View>
+    </Floating>
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   panel: {
     position: 'absolute',
-    zIndex: 1,
-    left: space(2),
-    right: space(2),
+    left: 0,
+    right: 0,
     bottom: '100%',
-    marginBottom: space(1),
-    overflow: 'hidden',
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.popover,
-    boxShadow: shadows.menu
+    marginBottom: space(2),
+    borderRadius: RADIUS
   },
-  title: { paddingHorizontal: space(4), paddingTop: space(2.5), paddingBottom: space(1) }
+  content: { flexShrink: 1, overflow: 'hidden', borderRadius: RADIUS, borderCurve: 'continuous' },
+  title: { paddingHorizontal: space(4), paddingTop: space(3.5), paddingBottom: space(1) }
 }))

@@ -1,9 +1,8 @@
 import { router, useFocusEffect, useScrollToTop } from 'expo-router'
-import { useCallback, useRef, useState } from 'react'
-import { FlatList, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { View, type FlatList as NativeFlatList } from 'react-native'
+import { useSharedValue, withTiming } from 'react-native-reanimated'
 
-import { teamsQuery } from '@/api/people'
-import type { ConversationListItem } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
@@ -11,34 +10,39 @@ import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
-import { conversationMatchesSearch } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { IconButton } from '@/ui/Button'
-import { Header } from '@/ui/Header'
+import { Header, HeaderAction } from '@/ui/Header'
+import { showMenu, type MenuItem } from '@/ui/menus'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { FlatList } from '@/ui/scroll'
 import { Centered, EmptyState, ErrorNote } from '@/ui/states'
+import { closeSwipe } from '@/ui/SwipeRow'
 import { threadsQuery } from '../assistente/threads'
-import { useDrafts } from '../compositor/drafts'
-import { draftsQuery, settingsQuery } from '../queries'
+import { viewMenu } from '../visualizacoes/viewMenu'
+import { useViews } from '../visualizacoes/views'
 import { AssistantRows } from './AssistantRows'
 import { ConversationRow } from './ConversationRow'
-import { InboxChips } from './InboxChips'
-import { listKey, listQuery, readMore, shownRows, startOver, totalOf } from './listData'
-import { openList, useListChoice, type OpenList } from './lists'
-import { ListSearch, SearchEverywhere } from './ListSearch'
+import {
+  listKey,
+  listQuery,
+  readMore,
+  shownRows,
+  startOver,
+  totalOf,
+  type RowItem
+} from './listData'
+import { chooseInbox, chooseList, openList, useListChoice, type OpenList } from './lists'
 import { ListError, ListFooter, ListMessage, ListSkeleton } from './ListStates'
-import { ListTitle } from './ListTitle'
-import { draftTexts } from './preview'
-import { openRowMenu } from './rowActions'
-import { SelectionBar } from './SelectionBar'
-import { closeSwipe } from '@/ui/SwipeRow'
-import { useToday } from './useToday'
+import { ListTop } from './ListTop'
+import { canChangeSeveral } from './rowActions'
+import { ASIDE } from './RowLayout'
+import { SelectionActions } from './SelectionActions'
+import { useRowExtras } from './useRowExtras'
 
-/** The search in every conversation takes at least this many letters. */
-const MIN_SEARCH = 3
-/** A list this short needs no word saying that it ended. */
-const SHORT_LIST = 10
+const TITLE = t('globals.terms.conversation', 2)
 
 /** ConversationsScreen is the tab with the lists of conversations the person may read. */
 export function ConversationsScreen() {
@@ -49,17 +53,7 @@ export function ConversationsScreen() {
 
 function NoAccess() {
   return (
-    <Screen
-      background="background"
-      header={
-        <Header
-          plain
-          background="background"
-          title={t('globals.terms.conversation', 2)}
-          actions={<Bell />}
-        />
-      }
-    >
+    <Screen tab background="background" header={<Header title={TITLE} actions={<Bell />} />}>
       <Centered>
         <EmptyState
           icon="lock-outline-rounded"
@@ -71,56 +65,54 @@ function NoAccess() {
   )
 }
 
-const NONE: ReadonlySet<string> = new Set()
-
 function ConversationList({ open }: { open: OpenList }) {
   const styles = useStyles()
   const { list, inbox } = open
   const key = listKey(open).join()
   const me = useAgent()?.id
   const canWrite = useCan('conversations:write')
-  const canSeeThreads = useCan('conversations:read_all')
+  const canReadAll = useCan('conversations:read_all')
   const ready = useListChoice((state) => state.ready)
   const online = useNetwork((state) => state.online)
-  const today = useToday()
 
   const query = useScreenQuery({ ...listQuery(open), enabled: ready })
-  const threads = useScreenQuery({ ...threadsQuery, enabled: canSeeThreads })
-  const drafts = useScreenQuery(draftsQuery)
-  const lastKinds = useDrafts((state) => state.last)
-  const settings = useScreenQuery(settingsQuery)
-  const teams = useScreenQuery(teamsQuery)
+  const threads = useScreenQuery({ ...threadsQuery, enabled: canReadAll })
+  const extras = useRowExtras()
+  const views = useViews()
   const more = useMore(open)
 
-  const [term, setTerm] = useState('')
-  const [selected, setSelected] = useState(NONE)
-  const [active, setActive] = useState<{ uuid: string; as: 'open' | 'menu' } | null>(null)
+  /** The conversations marked, while there is something to be done to several. */
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
   // A selection belongs to one list.
   const [selectedIn, setSelectedIn] = useState(key)
   if (selectedIn !== key) {
     setSelectedIn(key)
-    setSelected(NONE)
+    setSelected(null)
   }
   // Coming back, the conversation that was open is a row like the others.
-  useFocusEffect(useCallback(() => setActive(null), []))
+  useFocusEffect(useCallback(() => setOpened(null), []))
 
   const rows = shownRows(query.data, list, me)
-  const search = term.trim()
-  const searching = search !== ''
-  const shown = searching ? rows.filter((row) => conversationMatchesSearch(row, search)) : rows
-  const chosen = rows.filter((row) => selected.has(row.uuid))
-  const selecting = chosen.length > 0
-  const texts = draftTexts(drafts.data, lastKinds)
-  const teamNames = new Map(teams.data?.map((team) => [team.id, team.name]))
+  const selecting = selected !== null
+  const chosen = rows.filter((row) => selected?.has(row.uuid))
+  const allChosen = chosen.length === rows.length
+  const count = t('conversation.bulkActions.selected', chosen.length)
+  useAnnounce(chosen.length ? count : '')
+  const aside = useSharedValue(0)
+  useEffect(() => {
+    aside.set(withTiming(selecting ? ASIDE : 0, { duration: 250 }))
+  }, [selecting, aside])
+
   const hasMore = !query.isPlaceholderData && rows.length < totalOf(query.data)
 
-  const scroller = useRef<FlatList<ConversationListItem>>(null)
+  const scroller = useRef<NativeFlatList>(null)
   useScrollToTop(scroller)
   const refreshControl = usePullToRefresh(async () => {
     const [{ isSuccess }] = await Promise.all([
       query.refetch(),
-      drafts.refetch(),
-      canSeeThreads && threads.refetch()
+      extras.refetch(),
+      canReadAll && threads.refetch()
     ])
     if (isSuccess) startOver(open)
   })
@@ -133,91 +125,116 @@ function ConversationList({ open }: { open: OpenList }) {
       return after
     })
   }
-  const press = (row: ConversationListItem) => {
+  const press = (row: RowItem) => {
     if (selecting) return toggle(row.uuid)
-    setActive({ uuid: row.uuid, as: 'open' })
+    setOpened(row.uuid)
     // Unlike `push`, a second touch before the screen arrives does not open it twice.
     router.navigate(routes.conversation(row.uuid, row.mentioned_message_uuid ?? undefined))
   }
-  const hold = (row: ConversationListItem) => {
-    setActive({ uuid: row.uuid, as: 'menu' })
-    void openRowMenu(row, searching ? undefined : () => toggle(row.uuid)).then(() =>
-      setActive(null)
-    )
-  }
   const loadMore = () => {
-    if (hasMore && !searching) more.load(rows.length)
+    if (hasMore) more.load(rows.length)
   }
+
+  const ownView = list.kind === 'view' && views.own.data?.find(({ id }) => id === list.id)
+  const options: (MenuItem | { heading: string } | false)[] = [
+    canChangeSeveral() && {
+      label: t('app.list.select'),
+      icon: 'check-circle-outline-rounded',
+      disabled: !rows.length,
+      onPress: () => setSelected(new Set())
+    },
+    views.canManage && {
+      label: t('command.newView'),
+      icon: 'add-rounded',
+      onPress: () => router.navigate(routes.view())
+    },
+    ...(ownView ? [{ heading: ownView.name }, ...viewMenu(ownView.id)] : [])
+  ]
+  const isFiltered = inbox !== null || (list.kind !== 'all' && canReadAll)
 
   return (
     <Screen
+      tab
       background="background"
       header={
-        <>
-          {selecting ? (
-            <SelectionBar
-              selected={chosen}
-              allSelected={chosen.length === rows.length}
-              onSelectAll={(all) => setSelected(all ? new Set(rows.map((row) => row.uuid)) : NONE)}
-              onClear={() => setSelected(NONE)}
-            />
-          ) : (
-            <Header
-              plain
-              background="background"
-              title={<ListTitle list={list} />}
-              actions={
-                <>
-                  {canWrite ? (
-                    <IconButton
-                      header
-                      icon="add-comment-outline-rounded"
-                      label={t('conversation.newConversation')}
-                      onPress={() => router.navigate(routes.newConversation())}
-                    />
-                  ) : null}
-                  <Bell />
-                </>
-              }
-            />
-          )}
-          <ListSearch
-            term={term}
-            onChange={(text) => {
-              setTerm(text)
-              // What is done to several conversations must not reach the ones the search hides.
-              setSelected(NONE)
-            }}
+        selecting ? (
+          <Header
+            title={chosen.length ? count : TITLE}
+            leading={
+              <IconButton
+                header
+                icon="close-rounded"
+                label={t('globals.messages.cancel')}
+                onPress={() => setSelected(null)}
+              />
+            }
+            actions={
+              <IconButton
+                header
+                icon="checklist-rounded"
+                color={allChosen ? 'primary' : 'foreground'}
+                label={
+                  allChosen
+                    ? t('conversation.bulkActions.clearSelection')
+                    : t('conversation.bulkActions.selectAll')
+                }
+                onPress={() => setSelected(new Set(allChosen ? [] : rows.map(({ uuid }) => uuid)))}
+              />
+            }
           />
-          {list.kind === 'view' ? null : <InboxChips selected={inbox} />}
-        </>
+        ) : (
+          <Header
+            title={TITLE}
+            leading={
+              options.some(Boolean) ? (
+                <IconButton
+                  header
+                  icon="more-horiz-rounded"
+                  label={t('globals.messages.moreActions')}
+                  onPress={() => void showMenu({ items: options })}
+                />
+              ) : null
+            }
+            actions={<Bell />}
+            main={
+              canWrite ? (
+                <HeaderAction
+                  icon="add-rounded"
+                  label={t('conversation.newConversation')}
+                  onPress={() => router.navigate(routes.newConversation())}
+                />
+              ) : null
+            }
+          />
+        )
+      }
+      footer={
+        selecting ? (
+          <SelectionActions selected={chosen} onDone={() => setSelected(null)} />
+        ) : undefined
       }
     >
       <FlatList
-        key={key}
         ref={scroller}
-        data={shown}
+        testID="conversas"
+        data={rows}
         keyExtractor={(row) => row.uuid}
         renderItem={({ item }) => (
           <ConversationRow
             row={item}
-            today={today}
-            team={teamNames.get(item.assigned_team_id ?? 0)}
-            draft={texts.get(item.uuid)}
-            showSubject={settings.data?.['app.show_conversation_subject'] !== false}
+            {...extras.of(item)}
+            ofTeam={list.kind === 'team'}
+            open={opened === item.uuid}
             selecting={selecting}
-            selected={selected.has(item.uuid)}
-            active={active?.uuid === item.uuid ? active.as : null}
+            selected={selected?.has(item.uuid)}
+            aside={aside}
             onPress={press}
-            onHold={hold}
+            onSelect={toggle}
           />
         )}
-        initialNumToRender={12}
+        initialNumToRender={10}
         windowSize={11}
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
         refreshControl={refreshControl}
         onScrollBeginDrag={closeSwipe}
         onEndReachedThreshold={1}
@@ -226,15 +243,20 @@ function ConversationList({ open }: { open: OpenList }) {
         }}
         ListHeaderComponent={
           <>
+            <ListTop open={open} views={views} disabled={selecting} />
             {query.data && query.isError && online ? (
               <View style={styles.note}>
                 <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
               </View>
             ) : null}
-            {!searching && threads.data?.length ? (
-              <AssistantRows threads={threads.data} today={today} />
+            {threads.data?.length ? (
+              <AssistantRows
+                threads={threads.data}
+                today={extras.today}
+                disabled={selecting}
+                aside={aside}
+              />
             ) : null}
-            {search.length >= MIN_SEARCH ? <SearchEverywhere term={search} /> : null}
           </>
         }
         ListEmptyComponent={
@@ -242,24 +264,34 @@ function ConversationList({ open }: { open: OpenList }) {
             <ListSkeleton />
           ) : !query.data ? (
             <ListError error={query.error} onRetry={() => void query.refetch()} />
-          ) : searching ? (
-            <ListMessage
-              icon="search-off-rounded"
-              title={t('globals.messages.noResultsFor', { query: search })}
-            />
           ) : (
             <ListMessage
-              icon="inbox-outline-rounded"
-              title={t('conversation.noConversationsFound')}
+              text={t('conversation.noConversationsFound')}
+              action={
+                isFiltered
+                  ? {
+                      label: t('admin.role.conversations.readAll'),
+                      onPress: () => {
+                        chooseList(null)
+                        chooseInbox(null)
+                      }
+                    }
+                  : canWrite
+                    ? {
+                        label: t('conversation.newConversation'),
+                        onPress: () => router.navigate(routes.newConversation())
+                      }
+                    : undefined
+              }
             />
           )
         }
         ListFooterComponent={
-          rows.length && !searching ? (
+          rows.length ? (
             <ListFooter
               loading={more.loading || query.isPlaceholderData}
               failed={more.failed}
-              complete={!hasMore && rows.length > SHORT_LIST}
+              complete={!hasMore}
               onMore={loadMore}
             />
           ) : undefined
@@ -290,5 +322,5 @@ function useMore(open: OpenList) {
 
 const useStyles = createStyles(() => ({
   list: { flexGrow: 1, paddingBottom: space(2) },
-  note: { paddingHorizontal: space(4), paddingBottom: space(2) }
+  note: { paddingHorizontal: space(4), paddingBottom: space(3) }
 }))

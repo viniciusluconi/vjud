@@ -13,6 +13,14 @@ export const when = (value: string | null | undefined) => write(describeWhen(val
 /** "às 14:30", "amanhã às 06:00" */
 export const upcoming = (value: string | null | undefined) => write(describeUpcoming(value), '')
 
+const monthNames = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
+const MONTHS = Array.from({ length: 12 }, (_, month) =>
+  monthNames.format(Date.UTC(2026, month)).replace('.', '')
+)
+
+/** The month of a day such as "2026-12-22": "dez". */
+export const shortMonth = (day: string) => MONTHS[Number(day.slice(5, 7)) - 1] ?? ''
+
 export const count = (value: number | null | undefined) => grouped.format(value ?? 0)
 
 export const number = (value: number | null | undefined, decimals = 2) =>

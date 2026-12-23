@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
@@ -10,11 +9,11 @@ import { createStyles, space } from '@/theme'
 import { Switch } from '@/ui/controls'
 import { Header } from '@/ui/Header'
 import { present, type OverlayProps } from '@/ui/overlay'
-import { Row, SectionLabel, usePullToRefresh } from '@/ui/rows'
+import { Group, Row, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { ScrollView } from '@/ui/scroll'
 import { Sheet } from '@/ui/Sheet'
 import { ErrorNote, QueryView } from '@/ui/states'
-import { Text } from '@/ui/Text'
 import { PhoneNotices } from './PhoneNotices'
 import { GROUPS, isOn, preferencesQuery, setPreference, type Channel } from './preferences'
 import { usePushStatus } from './push'
@@ -22,32 +21,29 @@ import { usePushStatus } from './push'
 /** NotificationSettingsScreen says where each kind of notification arrives. */
 export function NotificationSettingsScreen() {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const query = useScreenQuery(preferencesQuery)
   const refreshControl = usePullToRefresh(query.refetch)
   const channels = useChannels()
+  const groups = GROUPS.filter(({ permission }) => can(permission))
   return (
     <Screen header={<Header title={t('notification.settings')} leave="back" />}>
       <QueryView query={query}>
         {(preferences) => (
-          <ScrollView
-            refreshControl={refreshControl}
-            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, space(6)) + space(2) }}
-          >
-            <View style={styles.top}>
-              {query.isRefetchError ? (
-                <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
-              ) : null}
-              <PhoneNotices />
-              {preferences.email_enabled ? null : (
-                <Text size="xs" color="mutedForeground">
-                  {t('notification.emailChannelDisabled')}
-                </Text>
-              )}
-            </View>
-            {GROUPS.filter(({ permission }) => can(permission)).map(({ title, kinds }) => (
-              <View key={title}>
-                <SectionLabel>{title}</SectionLabel>
+          <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.page}>
+            {query.isRefetchError ? (
+              <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
+            ) : null}
+            <PhoneNotices />
+            {groups.map(({ title, kinds }, index) => (
+              <Group
+                key={title}
+                title={title}
+                footer={
+                  index === groups.length - 1 && !preferences.email_enabled
+                    ? t('notification.emailChannelDisabled')
+                    : undefined
+                }
+              >
                 {Object.entries(kinds).map(([kind, name]) => (
                   <Row
                     key={kind}
@@ -67,7 +63,7 @@ export function NotificationSettingsScreen() {
                     }
                   />
                 ))}
-              </View>
+              </Group>
             ))}
           </ScrollView>
         )}
@@ -101,6 +97,7 @@ function ChannelsSheet({
   close,
   onClosed
 }: OverlayProps<void> & { kind: string; name: string }) {
+  const styles = useStyles()
   const { data: preferences } = useQuery(preferencesQuery)
   const channels = useChannels()
   const [saving, setSaving] = useState<Channel[]>([])
@@ -114,28 +111,36 @@ function ChannelsSheet({
 
   return (
     <Sheet visible={visible} onRequestClose={() => close()} onClosed={onClosed} title={name}>
-      {channels.map(({ id, label, hint }) => {
-        const missing = id === 'email' && !preferences.email_enabled
-        return (
-          <Row
-            key={id}
-            title={label}
-            value={missing ? t('app.notifications.emailOffHint') : hint}
-            trailing={
-              <Switch
-                label={t('notification.channelToggleLabel', { channel: label, type: name })}
-                checked={!missing && isOn(preferences, kind, id)}
-                disabled={missing || saving.includes(id)}
-                onChange={(enabled) => void change(id, enabled)}
-              />
-            }
-          />
-        )
-      })}
+      <View style={styles.channels}>
+        {channels.map(({ id, label, hint }) => {
+          const missing = id === 'email' && !preferences.email_enabled
+          return (
+            <Row
+              key={id}
+              title={label}
+              value={missing ? t('app.notifications.emailOffHint') : hint}
+              trailing={
+                <Switch
+                  label={t('notification.channelToggleLabel', { channel: label, type: name })}
+                  checked={!missing && isOn(preferences, kind, id)}
+                  disabled={missing || saving.includes(id)}
+                  onChange={(enabled) => void change(id, enabled)}
+                />
+              }
+            />
+          )
+        })}
+      </View>
     </Sheet>
   )
 }
 
 const useStyles = createStyles(() => ({
-  top: { padding: space(4), gap: space(3) }
+  page: {
+    gap: space(6),
+    paddingHorizontal: space(4),
+    paddingTop: space(2),
+    paddingBottom: space(6)
+  },
+  channels: { paddingHorizontal: space(2) }
 }))

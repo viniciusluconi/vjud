@@ -48,6 +48,10 @@ export const canReply = (message: Message, conversation: Channel, me: Me) =>
   Boolean(message.wa_linked) &&
   isWhatsAppWindowOpen(conversation)
 
+/** canForward tells whether the message can go to other conversations, whatever its channel is. */
+export const canForward = (message: Message, me: Me) =>
+  me.permissions.includes('messages:write') && isChat(message) && hasContent(message)
+
 export interface Capabilities {
   /** Shown on every WhatsApp message; when they are off, `blocked` says why. */
   replyAndReact: 'on' | 'off' | 'hidden'
@@ -64,7 +68,7 @@ export function capabilities(message: Message, conversation: Channel, me: Me): C
   return {
     replyAndReact: on ? 'on' : onWhatsApp ? 'off' : 'hidden',
     blocked: on || !onWhatsApp ? null : blockedReason(message),
-    forward: writes && isChat(message) && hasContent(message),
+    forward: canForward(message, me),
     copy: canCopy(message),
     deleteNote: canDelete(message, me)
   }

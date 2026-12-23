@@ -5,7 +5,7 @@ const now = new Date(2026, 11, 2, 14, 5)
 test.each([
   [new Date(2026, 11, 2, 9, 7), '09:07'],
   [new Date(2026, 11, 1, 23, 59), 'Ontem'],
-  [new Date(2026, 10, 27, 12), 'Sexta-feira'],
+  [new Date(2026, 10, 27, 12), 'sexta-feira'],
   [new Date(2026, 10, 25, 12), '25/11/2026']
 ])('a row of %s says %s', (date, text) => {
   expect(listTime(date, now)).toBe(text)
@@ -13,6 +13,7 @@ test.each([
 
 test('a day of the thread has a name', () => {
   expect(dayName(now, now)).toBe('Hoje')
+  expect(dayName(new Date(2026, 10, 27, 12), now)).toBe('Sexta-feira')
 })
 
 test.each([

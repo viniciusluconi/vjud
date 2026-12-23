@@ -4,11 +4,14 @@ import Animated from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, radius, space, withAlpha } from '@/theme'
+import { createStyles, greyFill, radius, space, withAlpha } from '@/theme'
 import { useAnnounce } from './announce'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
 import { usePulse } from './usePulse'
+
+/** The corners of the iPhone's blocks. */
+export const BLOCK_RADIUS = 26
 
 interface CardProps {
   title?: string
@@ -20,7 +23,7 @@ interface CardProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** Card is a bordered box, with an optional title. */
+/** Card is a block over the page, with an optional title. */
 export function Card({ title, actions, children, flush, style }: CardProps) {
   const styles = useStyles()
   return (
@@ -126,7 +129,7 @@ export function SkeletonList({
       accessibilityLabel={label ?? t('globals.terms.loading')}
     >
       {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} style={{ height, borderRadius: radius.lg }} />
+        <Skeleton key={index} style={{ height, borderRadius: BLOCK_RADIUS }} />
       ))}
     </View>
   )
@@ -164,9 +167,9 @@ export function NoteBox({
     >
       <View style={styles.noteIcon}>
         {tone === 'progress' ? (
-          <Spinner size={16} />
+          <Spinner size={18} />
         ) : (
-          <Icon name={NOTE_LOOK[tone].icon} size={16} color={NOTE_LOOK[tone].color} />
+          <Icon name={NOTE_LOOK[tone].icon} size={18} color={NOTE_LOOK[tone].color} />
         )}
       </View>
       <View style={styles.noteBody}>
@@ -179,9 +182,7 @@ export function NoteBox({
 const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: BLOCK_RADIUS,
     borderCurve: 'continuous',
     overflow: 'hidden'
   },
@@ -193,9 +194,9 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'space-between',
     columnGap: space(3),
     rowGap: space(1),
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: space(4),
-    paddingTop: space(3)
+    paddingTop: space(2)
   },
   title: { flexShrink: 1 },
   body: { paddingHorizontal: space(4), paddingTop: space(2), paddingBottom: space(4) },
@@ -207,33 +208,24 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space(2),
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: space(4),
     paddingVertical: space(2)
   },
-  separator: { height: 1, backgroundColor: colors.border },
-  separatorSoft: { backgroundColor: withAlpha(colors.border, 0.6) },
+  separator: { height: 0.5, backgroundColor: colors.input },
+  separatorSoft: { backgroundColor: colors.border },
   skeleton: { backgroundColor: withAlpha(colors.primary, 0.1), borderRadius: radius.md },
   skeletons: { gap: space(3) },
   note: {
     flexDirection: 'row',
-    gap: space(2.5),
-    paddingHorizontal: space(3.5),
-    paddingVertical: space(3),
-    borderRadius: radius.lg,
+    gap: space(3),
+    padding: space(4),
+    borderRadius: 20,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    backgroundColor: colors.muted
+    backgroundColor: greyFill(colors)
   },
-  noteWarning: {
-    borderColor: withAlpha(colors.warning, 0.4),
-    backgroundColor: withAlpha(colors.warning, 0.1)
-  },
-  noteError: {
-    borderColor: withAlpha(colors.destructive, 0.4),
-    backgroundColor: withAlpha(colors.destructive, 0.1)
-  },
-  noteIcon: { marginTop: 3 },
+  noteWarning: { backgroundColor: withAlpha(colors.warning, 0.14) },
+  noteError: { backgroundColor: withAlpha(colors.destructive, 0.12) },
+  noteIcon: { marginTop: 1 },
   noteBody: { flex: 1, gap: space(2), alignItems: 'flex-start' }
 }))

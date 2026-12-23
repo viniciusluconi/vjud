@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { queryClient } from '@/api/queries'
@@ -10,9 +10,13 @@ import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, space } from '@/theme'
+import { useArea } from '@/ui/area'
+import { Card } from '@/ui/Card'
+import { Glass } from '@/ui/Glass'
 import { confirm, showMenu } from '@/ui/menus'
 import { Screen } from '@/ui/Screen'
+import { Spinner } from '@/ui/Spinner'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { toast } from '@/ui/toast'
 import { Composer } from '../compositor/Composer'
@@ -24,13 +28,12 @@ import {
 } from '../compositor/outbox'
 import { conversationKeys, conversationQuery, findRow, knownConversation } from '../queries'
 import { AssignNotice } from './AssignNotice'
-import { openConversation, ThreadContext, type Frame, type ThreadActions } from './context'
+import { openConversation, ThreadContext, type Lifted, type ThreadActions } from './context'
 import { ConversationHeader } from './ConversationHeader'
 import { pickEmoji } from './EmojiSheet'
 import { forwardMessage } from './ForwardSheet'
 import { openAttachment } from './gallery'
 import { useLive } from './live'
-import { LoadingBar } from './LoadingBar'
 import { canReply, capabilities, messageText, ownReaction, reactionsOf } from './messageActions'
 import { showMessageMenu } from './MessageMenu'
 import { hasOlder, loadOlder, threadQuery } from './messages'
@@ -133,6 +136,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
       if (list.current?.show(wanted.uuid, wanted.kind)) return true
       if (!hasOlder(thread.data)) {
         toast.info(t('conversation.reply.notFoundInChat'))
+        list.current?.settle()
         return true
       }
       // Each page that arrives brings this here again, until the message is in one of them.
@@ -165,10 +169,10 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- what can be done to a message
 
-  const openMenu = async (message: Message, measure: () => Promise<Frame>) => {
+  const openMenu = async (message: Message, lifted: Lifted) => {
     if (!me || !conversation) return
     const choice = await showMessageMenu({
-      measure,
+      lifted,
       sent: message.type === 'outgoing',
       capabilities: capabilities(message, conversation, me),
       current: ownReaction(message)?.emoji
@@ -177,7 +181,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
     if ('emoji' in choice) void react(message, choice.emoji, me)
     else if (choice.action === 'react') void reactWithAny(message)
     else if (choice.action === 'reply') setQuoted(uuid, message)
-    else if (choice.action === 'forward') void forwardMessage({ message, conversation })
+    else if (choice.action === 'forward') actions.forward(message)
     else if (choice.action === 'copy') {
       await Clipboard.setStringAsync(messageText(message))
       toast.success(t('globals.messages.copied'))
@@ -204,8 +208,11 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
     showQuoted: (quotedUuid) => setWanted({ uuid: quotedUuid, kind: 'quoted' }),
     openFile: (message, file) =>
       openAttachment(message, file, { messages: messages ?? [], me: me?.id }),
-    openMenu: (message, measure) => void openMenu(message, measure),
+    openMenu: (message, lifted) => void openMenu(message, lifted),
     openReactions: (message) => void openReactions(message),
+    forward: (message) => {
+      if (conversation) void forwardMessage({ message, conversation })
+    },
     openFailure: (message, waiting) => void openFailure(message, waiting, me?.id),
     reply: (message) => setQuoted(uuid, message)
   }
@@ -215,7 +222,6 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
   const failure = thread.error ?? (known ? null : detail.error)
   const canCompose = mayReply || mayNote
   const footer = canCompose ? <Footer detail={detail} quoted={quoted} uuid={uuid} /> : null
-  const loading = wanted !== null || (!messages && !failure) || (!known && detail.isPending)
 
   return (
     <Screen
@@ -231,7 +237,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
     >
       <Wallpaper />
       {conversation && messages && me ? (
-        <ThreadContext.Provider value={{ conversation, actions }}>
+        <ThreadContext value={{ conversation, actions }}>
           <Thread
             ref={list}
             conversation={uuid}
@@ -249,26 +255,51 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
             }
           />
           {thread.error && online ? (
-            <View style={styles.note}>
-              <ErrorNote error={thread.error} onRetry={() => void thread.refetch()} />
-            </View>
+            <UnderHeader>
+              <View style={styles.note}>
+                <ErrorNote error={thread.error} onRetry={() => void thread.refetch()} />
+              </View>
+            </UnderHeader>
+          ) : wanted ? (
+            <UnderHeader>
+              <Glass
+                style={styles.seeking}
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel={t('globals.terms.loading')}
+              >
+                <Spinner size={20} color="mutedForeground" />
+              </Glass>
+            </UnderHeader>
           ) : null}
-        </ThreadContext.Provider>
+        </ThreadContext>
       ) : failure ? (
         <Centered>
-          <ErrorState
-            error={failure}
-            onRetry={() => {
-              void detail.refetch()
-              void thread.refetch()
-            }}
-          />
+          <Card style={styles.failure}>
+            <ErrorState
+              error={failure}
+              onRetry={() => {
+                void detail.refetch()
+                void thread.refetch()
+              }}
+            />
+          </Card>
         </Centered>
       ) : (
         <ThreadSkeleton />
       )}
-      {loading ? <LoadingBar /> : null}
     </Screen>
+  )
+}
+
+/** UnderHeader puts something over the messages, right under the header. */
+function UnderHeader({ children }: { children: ReactNode }) {
+  const styles = useStyles()
+  const { top } = useArea()
+  return (
+    <View style={[styles.under, { top: top + space(2) }]} pointerEvents="box-none">
+      {children}
+    </View>
   )
 }
 
@@ -288,7 +319,11 @@ function Footer({
   }
   return (
     <View style={styles.composerPlace}>
-      {error ? <ErrorNote error={error} onRetry={() => void refetch()} /> : null}
+      {error ? (
+        <View style={styles.note}>
+          <ErrorNote error={error} onRetry={() => void refetch()} />
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -331,15 +366,16 @@ async function openFailure(
 }
 
 const useStyles = createStyles((colors) => ({
-  // Over the messages, which would be seen through the notice.
+  under: { position: 'absolute', left: space(4), right: space(4), alignItems: 'center' },
+  // The messages would be seen through the notice.
   note: {
-    position: 'absolute',
-    top: space(2),
-    left: space(3),
-    right: space(3),
-    borderRadius: radius.lg,
+    alignSelf: 'stretch',
+    borderRadius: 20,
     borderCurve: 'continuous',
-    backgroundColor: colors.background
+    backgroundColor: colors.card
   },
-  composerPlace: { minHeight: 64, padding: space(2) }
+  seeking: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  failure: { marginHorizontal: space(4) },
+  // As tall as the composer.
+  composerPlace: { minHeight: 48, paddingHorizontal: space(4), paddingBottom: space(2) }
 }))

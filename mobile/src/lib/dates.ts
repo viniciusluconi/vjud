@@ -48,10 +48,13 @@ export function dayName(value: DateLike, now = new Date()) {
   return shortDay(date)
 }
 
-/** listTime is the time of a row in a list: only the hour while it is of today. */
+/** listTime is the time of a row in a list: "14:05", "Ontem", "quarta-feira" or "02/12/2026". */
 export function listTime(value: DateLike, now = new Date()) {
   const date = toDate(value)
-  return isSameDay(date, now) ? clockTime(date) : dayName(date, now)
+  if (isSameDay(date, now)) return clockTime(date)
+  const day = dayName(date, now)
+  // WhatsApp writes the weekday in lower case there.
+  return day === t('globals.terms.yesterday') ? day : day.toLowerCase()
 }
 
 /** relativeTime is the web's short time: "agora", "5min", "3h", "2d", "4 meses". */

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { launchCameraAsync, launchImageLibraryAsync } from 'expo-image-picker'
 import { useState } from 'react'
 import { AccessibilityInfo, TextInput } from 'react-native'
 
@@ -24,8 +25,19 @@ jest.mock('expo-audio', () => ({
   // The iPhone goes on asking the person.
   requestRecordingPermissionsAsync: () => new Promise(() => undefined)
 }))
+jest.mock('expo-image-picker', () => ({
+  UIImagePickerPreferredAssetRepresentationMode: {},
+  VideoExportPreset: {},
+  requestCameraPermissionsAsync: async () => ({ granted: true }),
+  // The person gives up.
+  launchCameraAsync: jest.fn(async () => ({ assets: null })),
+  launchImageLibraryAsync: jest.fn(async () => ({ assets: null }))
+}))
 jest.mock('expo-video', () => ({ VideoView: () => null, useVideoPlayer: () => ({}) }))
-jest.mock('../../../../modules/visualizador', () => ({ PdfReader: () => null }))
+jest.mock('../../../../modules/visualizador', () => ({
+  ...jest.requireActual('../../../../modules/visualizador'),
+  PdfReader: () => null
+}))
 
 /** Where the cursor was put. React Native's field for the tests does not have it. */
 const setSelection = jest.fn()
@@ -81,7 +93,7 @@ const routes = {
 }
 
 const toasts = () => useToasts.getState().items.map(({ text }) => text)
-const field = () => screen.getByPlaceholderText('Digite uma mensagem')
+const field = () => screen.getByPlaceholderText(/^(Mensagem|Nota)$/)
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.press(button(name))
 /** Writes with the cursor at the end, as a keyboard does. */
@@ -137,7 +149,7 @@ afterEach(() => {
 describe('who may write', () => {
   test('without permission to send anything there is no bar', async () => {
     await open({ permissions: ['messages:read'] })
-    expect(screen.queryByPlaceholderText('Digite uma mensagem')).toBeNull()
+    expect(screen.queryByPlaceholderText('Mensagem')).toBeNull()
   })
 
   test('with only the notes there is only a note, and no way to answer the contact', async () => {
@@ -179,12 +191,26 @@ describe('answer and private note', () => {
     expect(sent()).toHaveLength(1)
   })
 
-  test('the microphone gives its place to the send button once there is something to send', async () => {
+  test('the camera and the microphone give their place to the send button once there is something to send', async () => {
     await open()
+    button('Câmera')
     button('Gravar mensagem de voz')
     await type('Oi')
     button('Enviar')
+    expect(screen.queryByRole('button', { name: 'Câmera' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Gravar mensagem de voz' })).toBeNull()
+  })
+
+  test('the camera is a touch away, and the photos are a long one', async () => {
+    await open()
+    await press('Câmera')
+    await waitFor(() => expect(launchCameraAsync).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(button('Mais').props.accessibilityState).toMatchObject({ busy: false })
+    )
+    await fireEvent(button('Mais'), 'longPress')
+    await waitFor(() => expect(launchImageLibraryAsync).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Adicionar')).toBeNull()
   })
 
   test('what was being heard stops before the microphone opens', async () => {
@@ -284,6 +310,32 @@ describe('the 24 hours of WhatsApp', () => {
     )
     expect(toasts()).toEqual(['Modelo na fila para entrega.'])
   })
+})
+
+test('a template on its way does not lose its sheet', async () => {
+  const template = {
+    id: 5,
+    name: 'retomar',
+    language: 'pt_BR',
+    status: 'APPROVED',
+    category: 'UTILITY',
+    body_content: 'Podemos continuar?',
+    buttons: [],
+    component_types: ['BODY']
+  }
+  await open({
+    more: {
+      'GET /api/v1/whatsapp/templates': [template],
+      [SEND]: () => new Promise(() => undefined)
+    }
+  })
+  await choose('Enviar modelo')
+  await fireEvent.press(await screen.findByText('retomar'))
+  expect(button('Fechar').props.accessibilityState).toMatchObject({ disabled: false })
+  await press('Enviar')
+  await waitFor(() =>
+    expect(button('Fechar').props.accessibilityState).toMatchObject({ disabled: true })
+  )
 })
 
 /** A draft made elsewhere, with a file. */
@@ -520,8 +572,24 @@ describe('e-mail', () => {
     await press(closed)
     await screen.findByLabelText('Para')
     await press('Gerar resposta')
-    await press('Recolher')
+    await press('Fechar')
     expect(button(closed).props.accessibilityState).toMatchObject({ busy: true })
+  })
+
+  test('closed, it also changes to a private note, and says so', async () => {
+    await open({ conversation: mail })
+    await press('Mais')
+    await screen.findByRole('button', { name: 'Aplicar macro' })
+    // It is always written in the full editor, and no template goes by e-mail.
+    for (const name of ['Enviar modelo', 'Expandir']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    await press('Nota privada')
+    await screen.findByText('Nota privada')
+    button('Nota privada')
+    await press('Resposta')
+    await waitFor(() => expect(screen.queryByText('Nota privada')).toBeNull())
+    button('Resposta')
   })
 
   test('a wrong address is pointed out and nothing goes', async () => {

@@ -38,7 +38,7 @@ export function SettleActions({
   return (
     <View style={styles.actions}>
       <Button
-        size="sm"
+        block
         variant="outline"
         label={t(
           !eproc
@@ -51,7 +51,7 @@ export function SettleActions({
         onPress={() => void settle(true)}
       />
       <Button
-        size="sm"
+        block
         variant="outline"
         label={t(
           waived
@@ -67,6 +67,4 @@ export function SettleActions({
   )
 }
 
-const useStyles = createStyles(() => ({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }
-}))
+const useStyles = createStyles(() => ({ actions: { gap: space(2), marginTop: space(1) } }))

@@ -16,6 +16,7 @@ import { Select } from '@/ui/menus'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { Records } from '../case/Records'
 import { ToneBadge } from '../components/badges'
 import { AddPdfs, Box, PdfLink, Subheading } from './parts'
 
@@ -98,106 +99,114 @@ export function ProjudiFilingItem({
 
   return (
     <Box>
-      <View style={styles.group}>
-        <Subheading tabular>{item.numero}</Subheading>
-        <Text size="xs" color="mutedForeground">
-          {t('viajud.case.version', { version: item.versao })} ·{' '}
-          {t('viajud.count.notices', item.intimacoes)}
-        </Text>
-        <View>
-          {item.arquivos.map((file) => (
-            <PdfLink
-              key={file.caminho}
-              name={file.nome}
-              path={filePath(file.caminho, { inline: true })}
-            />
-          ))}
+      <Records gap={space(4)}>
+        <View style={styles.group}>
+          <View>
+            <Subheading tabular>{item.numero}</Subheading>
+            <Text size="xs" color="mutedForeground">
+              {t('viajud.case.version', { version: item.versao })} ·{' '}
+              {t('viajud.count.notices', item.intimacoes)}
+            </Text>
+          </View>
+          <View>
+            {item.arquivos.map((file) => (
+              <PdfLink
+                key={file.caminho}
+                name={file.nome}
+                path={filePath(file.caminho, { inline: true })}
+              />
+            ))}
+          </View>
         </View>
-      </View>
 
-      <View style={styles.group}>
-        <Field
-          label={t('viajud.filing.projudi.type')}
-          hint={t(
-            item.sugerido ? 'viajud.filing.projudi.suggested' : 'viajud.filing.projudi.notSuggested'
-          )}
-        >
-          <Select
-            wrap
-            value={item.tipo}
-            options={item.tipos}
-            title={t('viajud.filing.projudi.type')}
-            placeholder={t('viajud.filing.projudi.chooseType')}
-            disabled={disabled}
-            onChange={(tipo) => onChange((draft) => ({ ...draft, tipo }))}
-          />
-        </Field>
-        {item.semCiencia ? (
-          <NoteBox tone="warning">{t('viajud.filing.projudi.unread')}</NoteBox>
-        ) : null}
-      </View>
-
-      <CheckLine
-        checked={item.urgente}
-        disabled={disabled}
-        label={t('viajud.filing.projudi.urgent')}
-        hint={t('viajud.filing.projudi.urgentHint')}
-        onChange={(urgente) => onChange((draft) => ({ ...draft, urgente }))}
-      />
-
-      <View style={styles.extras}>
-        {item.anexos.map((extra) => (
-          <Box muted key={extra.key} style={styles.extra}>
-            <View style={styles.extraTitle}>
-              <View style={styles.extraName}>
-                <PdfLink name={extra.nome} path={extra.uri} />
-              </View>
-              <ToneBadge label={t('viajud.filing.projudi.others')} />
-              <IconButton
-                size="icon-xs"
-                icon="close-rounded"
-                label={t('viajud.filing.removePdf', { name: extra.nome })}
-                disabled={disabled}
-                onPress={() => remove(extra.key)}
-              />
-            </View>
-            {extra.token ? null : (
-              <View style={styles.uploading}>
-                <Spinner size={12} />
-                <Text size="xs" color="mutedForeground">
-                  {t('viajud.filing.uploading')}
-                </Text>
-              </View>
+        <View style={styles.group}>
+          <Field
+            label={t('viajud.filing.projudi.type')}
+            hint={t(
+              item.sugerido
+                ? 'viajud.filing.projudi.suggested'
+                : 'viajud.filing.projudi.notSuggested'
             )}
-            <Field label={t('viajud.filing.description')}>
-              <Input
-                value={extra.descricao}
-                maxLength={120}
-                disabled={disabled}
-                placeholder={t('viajud.filing.descriptionPlaceholder')}
-                onChangeText={(descricao) => changeExtra(extra.key, { descricao })}
-                style={styles.field}
-              />
-            </Field>
-          </Box>
-        ))}
-        <AddPdfs
-          number={item.numero}
-          hint={t('viajud.filing.projudi.extrasHint')}
-          disabled={disabled || item.anexos.length >= MAX_PROJUDI_EXTRAS}
-          onAdd={(files) => void add(files)}
+          >
+            <Select
+              wrap
+              value={item.tipo}
+              options={item.tipos}
+              title={t('viajud.filing.projudi.type')}
+              placeholder={t('viajud.filing.projudi.chooseType')}
+              disabled={disabled}
+              onChange={(tipo) => onChange((draft) => ({ ...draft, tipo }))}
+            />
+          </Field>
+          {item.semCiencia ? (
+            <NoteBox tone="warning">{t('viajud.filing.projudi.unread')}</NoteBox>
+          ) : null}
+        </View>
+
+        <CheckLine
+          checked={item.urgente}
+          disabled={disabled}
+          label={t('viajud.filing.projudi.urgent')}
+          hint={t('viajud.filing.projudi.urgentHint')}
+          onChange={(urgente) => onChange((draft) => ({ ...draft, urgente }))}
         />
-      </View>
+
+        <View style={styles.extras}>
+          {item.anexos.map((extra) => (
+            <Box muted key={extra.key}>
+              <View style={styles.extraTitle}>
+                <View style={styles.extraName}>
+                  <PdfLink name={extra.nome} path={extra.uri} />
+                </View>
+                <IconButton
+                  size="icon-xs"
+                  icon="close-rounded"
+                  label={t('viajud.filing.removePdf', { name: extra.nome })}
+                  disabled={disabled}
+                  onPress={() => remove(extra.key)}
+                />
+              </View>
+              <View style={styles.kind}>
+                <ToneBadge label={t('viajud.filing.projudi.others')} />
+                {extra.token ? null : (
+                  <>
+                    <Spinner size={14} color="mutedForeground" />
+                    <Text size="xs" color="mutedForeground">
+                      {t('viajud.filing.uploading')}
+                    </Text>
+                  </>
+                )}
+              </View>
+              <Field label={t('viajud.filing.description')}>
+                <Input
+                  value={extra.descricao}
+                  maxLength={120}
+                  disabled={disabled}
+                  placeholder={t('viajud.filing.descriptionPlaceholder')}
+                  onChangeText={(descricao) => changeExtra(extra.key, { descricao })}
+                  style={styles.field}
+                />
+              </Field>
+            </Box>
+          ))}
+          <AddPdfs
+            number={item.numero}
+            hint={t('viajud.filing.projudi.extrasHint')}
+            disabled={disabled || item.anexos.length >= MAX_PROJUDI_EXTRAS}
+            onAdd={(files) => void add(files)}
+          />
+        </View>
+      </Records>
     </Box>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  group: { gap: space(2) },
-  extras: { gap: space(3) },
-  extra: { gap: space(2) },
-  extraTitle: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2) },
+  group: { gap: space(3) },
+  extras: { gap: space(4) },
+  extraTitle: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   extraName: { flex: 1 },
-  uploading: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  kind: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  // Over the grey of the box of a PDF.
   field: { backgroundColor: colors.card }
 }))

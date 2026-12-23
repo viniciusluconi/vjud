@@ -1,30 +1,23 @@
-import { differenceInCalendarDays } from 'date-fns'
 import { Stack, useRouter } from 'expo-router'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { FlatList, Linking, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useRef, useState, type ReactNode } from 'react'
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
-  FadeIn,
-  FadeOut,
   runOnJS,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
-  withTiming
+  withTiming,
+  type SharedValue
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { readWhatsAppText } from '@/features/atendimento/conversa/whatsappFormat'
-import { Runs } from '@/features/atendimento/conversa/WhatsAppText'
-import { t } from '@/i18n'
-import { clockTime, shortDay } from '@/lib/dates'
 import { createStyles, FixedTheme, space, withAlpha } from '@/theme'
-import { IconButton } from '@/ui/Button'
+import { useArea } from '@/ui/area'
 import { Screen } from '@/ui/Screen'
-import { Text } from '@/ui/Text'
-import { toast } from '@/ui/toast'
-import { saveToPhotos } from '../../../modules/visualizador'
-import { downloadFile, shareLocalFile } from './files'
 import { useMedia, type MediaItem } from './media'
+import { MediaBar } from './MediaBar'
+import { MediaCaption } from './MediaCaption'
 import { MediaPage, Unavailable } from './MediaPage'
 import { MediaStrip } from './MediaStrip'
 
@@ -39,7 +32,6 @@ const CLOSE_DISTANCE = 120
 const CLOSE_VELOCITY = 900
 
 function Viewer() {
-  const styles = useStyles()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
@@ -49,7 +41,6 @@ function Viewer() {
   // A touch leaves only the photo on the screen, and another brings the rest back.
   const [alone, setAlone] = useState(false)
   const [zoomed, setZoomed] = useState(false)
-  const [bars, setBars] = useState({ top: 0, bottom: 0 })
   // How far the picture was pulled down, to be closed.
   const pulled = useSharedValue(0)
 
@@ -71,13 +62,35 @@ function Viewer() {
       { scale: Math.max(0.7, 1 - pulled.get() / (height * 1.5)) }
     ]
   }))
-  const barsStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - pulled.get() / 100) }))
 
   const item = items[index]
   const hidden = zoomed || (alone && item?.kind === 'image')
 
   return (
-    <Screen background="background">
+    <Screen
+      background="background"
+      header={
+        <Bar edge="top" hidden={hidden} pulled={pulled}>
+          <MediaBar item={item} onClose={close} />
+        </Bar>
+      }
+      footer={
+        item?.caption || items.length > 1 ? (
+          <Bar edge="bottom" hidden={hidden} pulled={pulled}>
+            <View style={{ paddingBottom: insets.bottom }} pointerEvents="box-none">
+              {item?.caption ? <MediaCaption key={index} text={item.caption} /> : null}
+              {items.length > 1 ? (
+                <MediaStrip
+                  items={items}
+                  index={index}
+                  onSelect={(at) => pages.current?.scrollToIndex({ index: at, animated: false })}
+                />
+              ) : null}
+            </View>
+          </Bar>
+        ) : undefined
+      }
+    >
       <Stack.Screen options={{ statusBarStyle: 'light', statusBarHidden: hidden }} />
       <GestureDetector gesture={pull}>
         <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
@@ -109,7 +122,6 @@ function Viewer() {
                 item={shown}
                 active={at === index}
                 page={{ width, height }}
-                bars={bars}
                 onTap={() => setAlone(!alone)}
                 onZoom={setZoomed}
               />
@@ -118,170 +130,48 @@ function Viewer() {
         </Animated.View>
       </GestureDetector>
       {item ? null : <Unavailable />}
-      {hidden ? null : (
-        <Animated.View
-          entering={FadeIn.duration(150)}
-          exiting={FadeOut.duration(150)}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="box-none"
-        >
-          <Animated.View style={[styles.bars, barsStyle]} pointerEvents="box-none">
-            <TopBar
-              item={item}
-              onClose={close}
-              onHeight={(top) => setBars((before) => ({ ...before, top }))}
-            />
-            <View
-              style={[
-                (item?.caption || items.length > 1) && styles.bar,
-                { paddingBottom: insets.bottom }
-              ]}
-              onLayout={({ nativeEvent }) => {
-                const { height: bottom } = nativeEvent.layout
-                setBars((before) => ({ ...before, bottom }))
-              }}
-            >
-              {item?.caption ? <Caption text={item.caption} /> : null}
-              {items.length > 1 ? (
-                <MediaStrip
-                  items={items}
-                  index={index}
-                  onSelect={(at) => pages.current?.scrollToIndex({ index: at, animated: false })}
-                />
-              ) : null}
-            </View>
-          </Animated.View>
-        </Animated.View>
-      )}
     </Screen>
   )
 }
 
-/** Caption is what was written with the photo, with WhatsApp's formatting. */
-function Caption({ text }: { text: string }) {
-  const styles = useStyles()
-  return (
-    <Text align="center" numberOfLines={3} style={styles.caption}>
-      {readWhatsAppText(text).map(({ runs }, index) => (
-        <Fragment key={index}>
-          {index ? '\n' : null}
-          <Runs runs={runs} />
-        </Fragment>
-      ))}
-    </Text>
-  )
-}
+const LEAVE_MS = 220
 
-/** sentAt writes a date as WhatsApp does over a photo: "hoje às 14:50", "02/12/2026 às 14:50". */
-function sentAt(date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}T/.test(date)) return date
-  const days = differenceInCalendarDays(new Date(), date)
-  const day =
-    days <= 0
-      ? t('globals.terms.today').toLowerCase()
-      : days === 1
-        ? t('globals.terms.yesterday').toLowerCase()
-        : shortDay(date)
-  return t('conversation.document.sentAt', { date: day, time: clockTime(date) })
-}
-
-function TopBar({
-  item,
-  onClose,
-  onHeight
+/** Bar leaves by its end of the screen and comes back, because glass may not fade. It also goes as the photo is pulled. */
+function Bar({
+  edge,
+  hidden,
+  pulled,
+  children
 }: {
-  item: MediaItem | undefined
-  onClose: () => void
-  onHeight: (height: number) => void
+  edge: 'top' | 'bottom'
+  hidden: boolean
+  pulled: SharedValue<number>
+  children: ReactNode
 }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
-  const [busy, setBusy] = useState<'save' | 'share'>()
-  const download = useRef<AbortController>(null)
-
-  // The share sheet must not open over another screen, after the viewer is closed.
-  useEffect(() => () => download.current?.abort(), [])
-
-  const bring = async (what: 'save' | 'share', then: (file: string) => Promise<void>) => {
-    if (!item) return
-    const controller = new AbortController()
-    download.current = controller
-    setBusy(what)
-    try {
-      await then(await downloadFile(item, { signal: controller.signal }))
-    } catch (error) {
-      toast.error(error)
-    } finally {
-      setBusy(undefined)
-    }
-  }
-  const save = async (file: string) => {
-    const isVideo = item?.kind === 'video'
-    if (await saveToPhotos(file, isVideo)) {
-      toast.success(t(isVideo ? 'app.media.videoSaved' : 'app.media.photoSaved'))
-    } else {
-      toast.warning(t('app.media.notAllowed'), {
-        label: t('app.action.openSettings'),
-        onPress: () => void Linking.openSettings()
-      })
-    }
-  }
-
+  const { [edge]: size } = useArea()
+  const away = useDerivedValue(() => withTiming(hidden ? 1 : 0, { duration: LEAVE_MS }))
+  const outwards = edge === 'top' ? -1 : 1
+  const place = useAnimatedStyle(() => ({
+    transform: [{ translateY: outwards * (away.get() * size + pulled.get()) }]
+  }))
   return (
-    <View
-      style={[styles.bar, styles.top, { paddingTop: insets.top }]}
-      onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
+    <Animated.View
+      style={[styles[edge], place]}
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      accessibilityElementsHidden={hidden}
     >
-      <IconButton
-        header
-        icon="close-rounded"
-        label={t('globals.messages.close')}
-        onPress={onClose}
-      />
-      {item ? (
-        <>
-          <View style={styles.names}>
-            <Text size="base" numberOfLines={1} accessibilityRole="header">
-              {item.author || item.name}
-            </Text>
-            {item.date ? (
-              <Text size="13" color="mutedForeground" numberOfLines={1}>
-                {sentAt(item.date)}
-              </Text>
-            ) : null}
-          </View>
-          <IconButton
-            header
-            icon="download-rounded"
-            label={t('app.media.save')}
-            loading={busy === 'save'}
-            disabled={busy !== undefined}
-            onPress={() => void bring('save', save)}
-          />
-          <IconButton
-            header
-            icon="ios-share-rounded"
-            label={t('app.file.share')}
-            loading={busy === 'share'}
-            disabled={busy !== undefined}
-            onPress={() => void bring('share', shareLocalFile)}
-          />
-        </>
-      ) : null}
-    </View>
+      {children}
+    </Animated.View>
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  bars: { flex: 1, justifyContent: 'space-between' },
-  bar: { backgroundColor: withAlpha(colors.background, 0.85) },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(1),
-    paddingHorizontal: space(1),
-    minHeight: 61
-  },
-  names: { flex: 1, minWidth: 0, paddingVertical: space(2) },
-  caption: { padding: space(3) }
-}))
+const useStyles = createStyles((colors) => {
+  // The clock and the small photos are seen over a white page too.
+  const shade = (to: string) =>
+    `linear-gradient(${to}, ${withAlpha(colors.background, 0.75)}, ${withAlpha(colors.background, 0)})`
+  return {
+    top: { backgroundImage: shade('to bottom') },
+    bottom: { paddingTop: space(3), backgroundImage: shade('to top') }
+  }
+})

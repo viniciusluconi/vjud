@@ -15,6 +15,7 @@ import { createStyles, space } from '@/theme'
 import { useAnnounce } from '@/ui/announce'
 import { Button } from '@/ui/Button'
 import { NoteBox, Skeleton } from '@/ui/Card'
+import { SectionLabel } from '@/ui/rows'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { ACTION_ICONS } from '../actions'
@@ -30,7 +31,7 @@ import {
   type OrderCase,
   type OrderKind
 } from './order'
-import { Box, ExcludedCases, StartOver, Subheading } from './parts'
+import { Box, ExcludedCases, StartOver } from './parts'
 import type { ReviewProps } from './Review'
 
 /**
@@ -55,7 +56,14 @@ export function Outcome({
   excluded?: ExcludedCase[]
   startOver: ReviewProps['startOver']
 }) {
-  if (error) return <ErrorState error={error} onRetry={() => startOver()} />
+  const styles = useStyles()
+  if (error) {
+    return (
+      <View style={styles.centred}>
+        <ErrorState error={error} onRetry={() => startOver()} />
+      </View>
+    )
+  }
   if (failure) {
     return 'refused' in failure ? (
       <Refused text={failure.refused} startOver={() => startOver()} />
@@ -69,13 +77,14 @@ export function Outcome({
 }
 
 function Refused({ text, startOver }: { text: string; startOver: () => void }) {
-  const styles = useStyles()
   useAnnounce(text)
   return (
-    <NoteBox tone="error">
-      <Text style={styles.text}>{text}</Text>
+    <>
+      <NoteBox tone="error">
+        <Text relaxed>{text}</Text>
+      </NoteBox>
       <StartOver onPress={startOver} />
-    </NoteBox>
+    </>
   )
 }
 
@@ -101,7 +110,7 @@ function CaseResults({
   useAnnounce(summary)
   return (
     <>
-      {summary ? <Text>{summary}</Text> : null}
+      {summary ? <NoteBox>{summary}</NoteBox> : null}
       {doubt ? <Unanswered kind={kind} {...doubt} /> : null}
       <ExcludedCases cases={[...excluded, ...refused]} />
       {refused.length && !doubt ? (
@@ -142,13 +151,13 @@ export function Unanswered({
   return (
     <>
       <NoteBox tone="warning">
-        <Text weight="semibold" style={styles.text}>
+        <Text weight="semibold" relaxed>
           {t('app.court.unknown')}
         </Text>
-        <Text style={styles.text}>{text}</Text>
+        <Text relaxed>{text}</Text>
       </NoteBox>
       <View style={styles.cases}>
-        <Subheading>{t('app.court.situation')}</Subheading>
+        <SectionLabel style={styles.title}>{t('app.court.situation')}</SectionLabel>
         {cases.map((item) => (
           <Situation
             key={item.id}
@@ -207,13 +216,13 @@ function Situation({
   const known = query.dataUpdatedAt >= drawn ? query.data : undefined
   return (
     <Box style={styles.situation}>
-      <Text weight="semibold" tabular>
+      <Text size="base" weight="semibold" tabular>
         {numero ?? query.data?.numero ?? `#${id}`}
       </Text>
       {query.isError ? (
         // In words of its own: "try again" and "nothing was sent" would be read here as about the order.
         <NoteBox tone="error">
-          <Text style={styles.text}>
+          <Text relaxed>
             {isOffline(query.error)
               ? t('globals.messages.noInternetConnection')
               : errorMessage(query.error)}
@@ -232,12 +241,12 @@ function Situation({
         <Skeleton style={styles.skeleton} />
       )}
       <Button
-        size="sm"
+        block
         variant="outline"
         icon={ACTION_ICONS.conferir}
         label={t(isWaiver(kind) ? 'viajud.action.checkWaiver' : 'viajud.action.checkFiling')}
         onPress={onCheck}
-        style={styles.start}
+        style={styles.check}
       />
     </Box>
   )
@@ -286,9 +295,11 @@ function State({
 }
 
 const useStyles = createStyles(() => ({
-  text: { lineHeight: 22 },
+  centred: { flexGrow: 1, justifyContent: 'center' },
   cases: { gap: space(3) },
+  // Next to the first of them.
+  title: { marginBottom: -space(3) },
   situation: { gap: space(2) },
   skeleton: { height: 44 },
-  start: { alignSelf: 'flex-start' }
+  check: { marginTop: space(2) }
 }))

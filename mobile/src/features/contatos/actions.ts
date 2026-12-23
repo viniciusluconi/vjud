@@ -1,8 +1,5 @@
-import { router } from 'expo-router'
-
 import type { ContactFull } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { routes } from '@/navigation/routes'
 import { can, useSession } from '@/session/store'
 import { confirm, showMenu } from '@/ui/menus'
 import { toast } from '@/ui/toast'
@@ -12,12 +9,7 @@ import { contactKeys } from './queries'
 
 // What the contact's page offers beyond changing the record. Each entry is only for who may do it.
 
-const MENU_PERMISSIONS = [
-  'conversations:write',
-  'contacts:block',
-  'contacts:export',
-  'contacts:delete'
-]
+const MENU_PERMISSIONS = ['contacts:block', 'contacts:export', 'contacts:delete']
 
 export const useHasContactMenu = () =>
   useSession(({ agent }) =>
@@ -36,26 +28,20 @@ export function openContactMenu(contact: ContactFull, { run, leave }: Options) {
     run(() => action().catch((error) => tellFailure(error, contactKeys.one(contact.id))))
   void showMenu({
     items: [
-      can('conversations:write') && {
-        label: t('command.startConversationWithContact'),
-        icon: 'add-comment-outline-rounded',
-        onPress: () => router.navigate(routes.newConversation(contact.id))
-      },
-      can('contacts:block') && {
-        label: t(contact.enabled ? 'globals.messages.block' : 'globals.messages.unblock'),
-        icon: contact.enabled
-          ? 'remove-moderator-outline-rounded'
-          : 'verified-user-outline-rounded',
-        onPress: async () => {
-          if (await confirmBlock(contact)) await attempt(() => toggleBlock(contact))
-        }
-      },
       can('contacts:export') && {
         label: t('globals.messages.exportData'),
         icon: 'download-outline-rounded',
         onPress: () => attempt(() => exportContact(contact))
       },
-      can('contacts:delete') && 'separator',
+      can('contacts:export') && (can('contacts:block') || can('contacts:delete')) && 'separator',
+      can('contacts:block') && {
+        label: t(contact.enabled ? 'globals.messages.block' : 'globals.messages.unblock'),
+        icon: blockIcon(contact),
+        destructive: contact.enabled,
+        onPress: async () => {
+          if (await confirmBlock(contact)) await attempt(() => toggleBlock(contact))
+        }
+      },
       can('contacts:delete') && {
         label: t('contact.deleteContact'),
         icon: 'delete-outline-rounded',
@@ -73,7 +59,13 @@ export function openContactMenu(contact: ContactFull, { run, leave }: Options) {
   })
 }
 
-const confirmBlock = ({ enabled }: ContactFull) =>
+/** What blocking a contact, or taking the block off, needs to know of them. */
+export type Blockable = Pick<ContactFull, 'id' | 'enabled'>
+
+export const blockIcon = ({ enabled }: Blockable) =>
+  enabled ? 'remove-moderator-outline-rounded' : 'verified-user-outline-rounded'
+
+export const confirmBlock = ({ enabled }: Blockable) =>
   confirm(
     enabled
       ? {
@@ -89,7 +81,7 @@ const confirmBlock = ({ enabled }: ContactFull) =>
         }
   )
 
-async function toggleBlock({ id, enabled }: ContactFull) {
+export async function toggleBlock({ id, enabled }: Blockable) {
   await setBlocked(id, enabled)
   toast.success(t(enabled ? 'contact.blockedSuccessfully' : 'contact.unblockedSuccessfully'))
 }

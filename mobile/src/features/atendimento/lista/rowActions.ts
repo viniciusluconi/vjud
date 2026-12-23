@@ -2,19 +2,18 @@ import { api } from '@/api/client'
 import { agentsQuery, teamsQuery } from '@/api/people'
 import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
-import type {
-  ConversationListItem,
-  ConversationPinState,
-  ConversationReadState
-} from '@/api/types/atendimento'
+import type { ConversationPinState, ConversationReadState } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { fullMoment } from '@/lib/dates'
 import { fullName } from '@/lib/text'
 import { can } from '@/session/store'
-import { confirm, showMenu } from '@/ui/menus'
+import { confirm, showMenu, type MenuItem } from '@/ui/menus'
+import type { SwipeAction } from '@/ui/SwipeRow'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
+import { searchKey } from '../busca/queries'
 import { conversationKeys, patchConversation } from '../queries'
+import type { RowItem } from './listData'
 import { applyRead, removeConversation } from './live'
 
 // What the person may do to a conversation from the list: by holding the row, by swiping it, or with
@@ -23,8 +22,6 @@ import { applyRead, removeConversation } from './live'
 export interface RowAction {
   id: 'pin' | 'unread' | 'tags' | 'agent' | 'team' | 'select' | 'delete'
   label: string
-  /** One word for the same, where a swipe uncovers it. */
-  short?: string
   /** What it changes, as it is now. */
   hint?: string
   icon: IconName
@@ -37,12 +34,14 @@ const path = (uuid: string) => `/api/v1/conversations/${uuid}`
 async function attempt(action: () => Promise<unknown>) {
   try {
     await action()
+    // What a search found is not in the lists, where the change was already put.
+    void queryClient.invalidateQueries({ queryKey: searchKey })
   } catch (error) {
-    tellFailure(error, conversationKeys.lists)
+    tellFailure(error, conversationKeys.lists, searchKey)
   }
 }
 
-async function setPinned({ uuid, pinned: before }: ConversationListItem) {
+async function setPinned({ uuid, pinned: before }: RowItem) {
   patchConversation(uuid, { pinned: !before })
   try {
     const { pinned } = await api.put<ConversationPinState>(`${path(uuid)}/pin`, { pinned: !before })
@@ -53,30 +52,30 @@ async function setPinned({ uuid, pinned: before }: ConversationListItem) {
   }
 }
 
-const markUnread = async ({ uuid }: ConversationListItem) =>
+const markUnread = async ({ uuid }: RowItem) =>
   applyRead(await api.put<ConversationReadState>(`${path(uuid)}/mark-unread`))
 
-async function tag({ uuid, tags }: ConversationListItem) {
+async function tag({ uuid, tags }: RowItem) {
   const chosen = await chooseTags(tags)
   if (chosen && [...chosen].sort().join() !== [...tags].sort().join())
     await setTags(uuid, chosen, { before: tags })
 }
 
-async function giveToAgent({ uuid, assigned_user_id: current }: ConversationListItem) {
+async function giveToAgent({ uuid, assigned_user_id: current }: RowItem) {
   const chosen = await chooseAgent(current, {
     nobody: current ? t('globals.terms.unassigned') : null
   })
   if (chosen !== undefined && chosen !== current) await assignAgent(uuid, chosen)
 }
 
-async function giveToTeam({ uuid, assigned_team_id: current }: ConversationListItem) {
+async function giveToTeam({ uuid, assigned_team_id: current }: RowItem) {
   const chosen = await chooseTeam(current, {
     nobody: current ? t('globals.terms.unassigned') : null
   })
   if (chosen !== undefined && chosen !== current) await assignTeam(uuid, chosen)
 }
 
-async function remove({ uuid, contact }: ConversationListItem) {
+async function remove({ uuid, contact }: RowItem) {
   const sure = await confirm({
     title: t('conversation.deleteChatTitle'),
     description: t('conversation.deleteChatDescription', { name: fullName(contact) }),
@@ -89,43 +88,45 @@ async function remove({ uuid, contact }: ConversationListItem) {
   queryClient.removeQueries({ queryKey: conversationKeys.one(uuid) })
 }
 
-const agentName = (row: ConversationListItem) =>
+const agentName = (row: RowItem) =>
   fullName(
     queryClient.getQueryData(agentsQuery.queryKey)?.find(({ id }) => id === row.assigned_user_id) ??
       row.assignee
   )
 
-const teamName = (row: ConversationListItem) =>
+const teamName = (row: RowItem) =>
   queryClient.getQueryData(teamsQuery.queryKey)?.find(({ id }) => id === row.assigned_team_id)?.name
 
 /** canChangeSeveral tells whether there is anything the person may do to several conversations at once. */
-const canChangeSeveral = () =>
+export const canChangeSeveral = () =>
   can('conversations:update_user_assignee') ||
   can('conversations:update_team_assignee') ||
   can('conversations:update_tags')
 
-/** rowActions gives what the person may do to a conversation, in the order of the web's menu. */
-export function rowActions(row: ConversationListItem, select?: () => void): RowAction[] {
+/**
+ * rowActions gives what the person may do to a conversation, in the order of the web's menu. What is not known of it,
+ * such as whether it is pinned, is not offered.
+ */
+export function rowActions(row: RowItem, select?: () => void): RowAction[] {
+  const canRead = can('conversations:read')
   const actions: (RowAction | false | undefined)[] = [
-    can('conversations:read') && {
-      id: 'pin',
-      label: row.pinned ? t('conversation.unpin') : t('conversation.pin'),
-      short: row.pinned ? t('app.swipe.unpin') : t('app.swipe.pin'),
-      icon: row.pinned ? 'keep-off-outline-rounded' : 'keep-outline-rounded',
-      run: () => void attempt(() => setPinned(row))
-    },
-    can('conversations:read') &&
+    canRead &&
+      row.pinned !== undefined && {
+        id: 'pin',
+        label: row.pinned ? t('conversation.unpin') : t('conversation.pin'),
+        icon: row.pinned ? 'keep-off-outline-rounded' : 'keep-outline-rounded',
+        run: () => void attempt(() => setPinned(row))
+      },
+    canRead &&
       row.unread_message_count === 0 && {
         id: 'unread',
         label: t('globals.messages.markAsUnread'),
-        short: t('app.state.unread'),
-        icon: 'mark-chat-unread-outline-rounded',
+        icon: 'mark-email-unread-outline-rounded',
         run: () => void attempt(() => markUnread(row))
       },
     can('conversations:update_tags') && {
       id: 'tags',
       label: t('conversation.labelChat'),
-      short: t('app.swipe.tag'),
       hint: row.tags.join(', '),
       icon: 'sell-outline-rounded',
       run: () => void attempt(() => tag(row))
@@ -133,7 +134,6 @@ export function rowActions(row: ConversationListItem, select?: () => void): RowA
     can('conversations:update_user_assignee') && {
       id: 'agent',
       label: t('actions.assignAgent'),
-      short: t('app.swipe.assign'),
       hint: agentName(row),
       icon: 'person-add-outline-rounded',
       run: () => void attempt(() => giveToAgent(row))
@@ -149,13 +149,12 @@ export function rowActions(row: ConversationListItem, select?: () => void): RowA
       canChangeSeveral() && {
         id: 'select',
         label: t('conversation.bulkActions.selectConversation'),
-        icon: 'check-box-outline-rounded',
+        icon: 'check-circle-outline-rounded',
         run: select
       },
     can('conversations:delete') && {
       id: 'delete',
       label: t('conversation.deleteChat'),
-      short: t('app.swipe.delete'),
       icon: 'delete-outline-rounded',
       run: () => void attempt(() => remove(row))
     }
@@ -163,20 +162,58 @@ export function rowActions(row: ConversationListItem, select?: () => void): RowA
   return actions.filter((action) => Boolean(action)) as RowAction[]
 }
 
-/** openRowMenu shows them over the list, as the web's menu does with the right button of the mouse. */
-export function openRowMenu(row: ConversationListItem, select?: () => void) {
-  const items = rowActions(row, select).map(({ id, label, hint, icon, run }) => ({
-    id,
-    label,
-    hint,
-    icon,
-    destructive: id === 'delete',
-    onPress: run
-  }))
-  const at = row.last_message_at
+/** menuOf gives them as the entries of a menu, with the one that destroys apart, at the end. */
+export const menuOf = (actions: RowAction[]) =>
+  actions.flatMap(({ id, label, hint, icon, run }): (MenuItem | 'separator')[] => {
+    const item = { label, hint, icon, destructive: id === 'delete', onPress: run }
+    return id === 'delete' && actions.length > 1 ? ['separator', item] : [item]
+  })
+
+/**
+ * swipesOf gives what a swipe uncovers at each side of a row, from the edge of the screen inwards: at the right, who
+ * takes care of it and the menu with everything else.
+ */
+export function swipesOf(row: RowItem, actions: RowAction[]) {
+  const find = (id: RowAction['id']) => actions.find((action) => action.id === id)
+  const [unread, pin, agent] = [find('unread'), find('pin'), find('agent')]
+  const others = actions.filter((action) => action !== agent)
+  const leading: (SwipeAction | undefined)[] = [
+    unread && {
+      icon: 'mark-email-unread-rounded',
+      label: t('app.state.unread'),
+      tone: 'primary',
+      run: unread.run
+    },
+    pin && {
+      icon: row.pinned ? 'keep-off-rounded' : 'keep-rounded',
+      label: row.pinned ? t('app.swipe.unpin') : t('app.swipe.pin'),
+      tone: 'plain',
+      run: pin.run
+    }
+  ]
+  const trailing: (SwipeAction | undefined | false)[] = [
+    agent && {
+      icon: 'person-add-rounded',
+      label: t('app.swipe.assign'),
+      tone: 'primary',
+      run: agent.run
+    },
+    others.length > 0 && {
+      icon: 'more-horiz-rounded',
+      label: t('globals.terms.more'),
+      tone: 'plain',
+      run: () => void openRowMenu(row, others)
+    }
+  ]
+  const there = (list: typeof trailing) => list.filter((item) => Boolean(item)) as SwipeAction[]
+  return { leading: there(leading), trailing: there(trailing) }
+}
+
+/** openRowMenu opens a menu under the name of the contact and the moment of the last message. */
+function openRowMenu({ contact, last_message_at: at }: RowItem, actions: RowAction[]) {
   return showMenu({
-    title: fullName(row.contact),
+    title: fullName(contact),
     description: at ? `${t('globals.terms.lastMessageAt')} ${fullMoment(at)}` : undefined,
-    items: items.flatMap((item) => (item.destructive ? ['separator', item] : [item]))
+    items: menuOf(actions)
   })
 }

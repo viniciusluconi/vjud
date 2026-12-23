@@ -128,6 +128,10 @@ public final class VisualizadorModule: Module {
         view.surface = color
       }
 
+      Prop("covered") { (view: PdfReader, covered: Covered?) in
+        view.covered = covered
+      }
+
       AsyncFunction("goTo") { (view: PdfReader, page: Int) in
         view.go(to: page)
       }
@@ -142,6 +146,10 @@ public final class VisualizadorModule: Module {
 
       Prop("file") { (view: QuickLookView, file: URL?) in
         view.file = file
+      }
+
+      Prop("covered") { (view: QuickLookView, covered: Covered?) in
+        view.covered = covered
       }
 
       OnViewDidUpdateProps { (view: QuickLookView) in

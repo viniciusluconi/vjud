@@ -1,6 +1,6 @@
+import { usePreventRemove } from 'expo-router'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 
 import { api } from '@/api/client'
 import { tellFailure } from '@/api/failure'
@@ -8,20 +8,21 @@ import type { UploadFile } from '@/api/multipart'
 import { agentsQuery } from '@/api/people'
 import { queryClient } from '@/api/queries'
 import type { CurrentAgent } from '@/api/types/account'
+import { DataRow } from '@/features/contatos/DataRow'
 import { t } from '@/i18n'
 import { fullName } from '@/lib/text'
 import { refreshAgent, useAgent, useSession } from '@/session'
 import { createStyles, space } from '@/theme'
-import { Avatar } from '@/ui/Avatar'
-import { Button } from '@/ui/Button'
-import { Separator } from '@/ui/Card'
-import { Header } from '@/ui/Header'
-import { confirm } from '@/ui/menus'
+import { IconButton } from '@/ui/Button'
+import { Header, HeaderAction } from '@/ui/Header'
+import { confirm, showMenu } from '@/ui/menus'
 import { choosePhoto } from '@/ui/photo'
-import { usePullToRefresh } from '@/ui/rows'
+import { Group, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { ScrollView } from '@/ui/scroll'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { PhotoButton } from '@/features/contatos/PhotoButton'
 
 const UPLOAD_MS = 60_000
 
@@ -34,11 +35,22 @@ function showPhoto(url: string | null) {
 /** ProfileScreen is the person's photo, the one thing they change by themselves, and how the office knows them. */
 export function ProfileScreen() {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const agent = useAgent()
+  // Chosen and not sent yet: it is seen in its place first.
   const [picked, setPicked] = useState<UploadFile | null>(null)
   const [busy, setBusy] = useState<'save' | 'remove' | null>(null)
   const refreshControl = usePullToRefresh(refreshAgent)
+  // Who sees the new photo in its place may take it for saved.
+  usePreventRemove(picked !== null, async ({ repeat }) => {
+    const sure = await confirm({
+      title: t('app.profile.discardTitle'),
+      action: t('conversation.media.discard'),
+      variant: 'destructive'
+    })
+    if (!sure) return
+    setPicked(null)
+    repeat()
+  })
   if (!agent) return null
   const name = fullName(agent)
 
@@ -84,99 +96,100 @@ export function ProfileScreen() {
     )
   }
 
+  const choose = (from: 'camera' | 'library') => async () => {
+    try {
+      const photo = await choosePhoto(from)
+      if (photo) setPicked(photo)
+    } catch {
+      toast.error(t('app.profile.photoFailed'))
+    }
+  }
+
+  const openMenu = () =>
+    void showMenu({
+      items: [
+        {
+          label: t('app.contact.takePhoto'),
+          icon: 'photo-camera-outline-rounded',
+          onPress: choose('camera')
+        },
+        {
+          label: t('app.contact.choosePhoto'),
+          icon: 'photo-library-outline-rounded',
+          onPress: choose('library')
+        },
+        !picked &&
+          Boolean(agent.avatar_url) && {
+            label: t('app.photo.remove'),
+            icon: 'delete-outline-rounded',
+            destructive: true,
+            onPress: () => void remove()
+          }
+      ]
+    })
+
   return (
-    <Screen header={<Header title={t('account.editProfile')} leave="back" />}>
-      <ScrollView
-        refreshControl={refreshControl}
-        contentContainerStyle={[
-          styles.page,
-          { paddingBottom: Math.max(insets.bottom, space(6)) + space(2) }
-        ]}
-      >
-        <View style={styles.title}>
-          <Text size="base" accessibilityRole="header">
-            {t('app.profile.photo')}
-          </Text>
-          <Text size="xs" color="mutedForeground">
-            {t('app.profile.photoHint')}
-          </Text>
-        </View>
-        <View style={styles.photo}>
-          <Avatar name={name} uri={picked?.uri ?? agent.avatar_url} size={112} />
-          <View style={styles.choices}>
-            <Button
-              size="sm"
-              variant="outline"
-              label={t('app.profile.choosePhoto')}
-              disabled={busy !== null}
-              onPress={async () => {
-                try {
-                  const photo = await choosePhoto('library')
-                  if (photo) setPicked(photo)
-                } catch {
-                  toast.error(t('app.profile.photoFailed'))
-                }
-              }}
-            />
-            {picked ? (
-              <Button
-                size="sm"
-                variant="ghost"
+    <Screen
+      header={
+        <Header
+          title={t('account.editProfile')}
+          leave="back"
+          leading={
+            picked ? (
+              <IconButton
+                header
+                icon="close-rounded"
                 label={t('globals.messages.cancel')}
                 disabled={busy !== null}
                 onPress={() => setPicked(null)}
               />
-            ) : agent.avatar_url ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                label={t('app.photo.remove')}
-                loading={busy === 'remove'}
-                disabled={busy !== null}
-                onPress={() => void remove()}
-              />
-            ) : null}
-          </View>
-        </View>
-        <Button
-          label={t('globals.messages.saveChanges')}
-          loading={busy === 'save'}
-          disabled={!picked || busy !== null}
-          onPress={() => picked && void save(picked)}
-          style={styles.save}
+            ) : null
+          }
+          main={
+            <HeaderAction
+              icon="check-rounded"
+              label={t('globals.messages.saveChanges')}
+              loading={busy === 'save'}
+              disabled={!picked || busy !== null}
+              onPress={() => picked && void save(picked)}
+            />
+          }
         />
-        <Separator />
-        <Fact label={t('globals.terms.name')} value={name} />
-        {agent.email ? <Fact label={t('globals.terms.email')} value={agent.email} /> : null}
-        {agent.teams.length ? (
-          <Fact
-            label={t('globals.terms.team', agent.teams.length)}
-            value={agent.teams.map((team) => team.name).join(', ')}
+      }
+    >
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.page}>
+        <View style={styles.head}>
+          <PhotoButton
+            name={name}
+            uri={picked?.uri ?? agent.avatar_url}
+            label={t('app.contact.changePhoto')}
+            busy={busy === 'remove'}
+            disabled={busy !== null}
+            onPress={openMenu}
           />
-        ) : null}
-        <Text size="xs" color="mutedForeground">
-          {t('app.profile.managed')}
-        </Text>
+          <Text size="2xl" weight="bold" align="center" accessibilityRole="header">
+            {name}
+          </Text>
+        </View>
+        <Group footer={t('app.profile.managed')}>
+          {agent.email ? <DataRow label={t('globals.terms.email')}>{agent.email}</DataRow> : null}
+          {agent.teams.length ? (
+            <DataRow label={t('globals.terms.team', agent.teams.length)}>
+              {agent.teams.map((team) => team.name).join(', ')}
+            </DataRow>
+          ) : null}
+        </Group>
       </ScrollView>
     </Screen>
   )
 }
 
-const Fact = ({ label, value }: { label: string; value: string }) => (
-  <View>
-    <Text size="xs" color="mutedForeground">
-      {label}
-    </Text>
-    <Text size="base" selectable>
-      {value}
-    </Text>
-  </View>
-)
-
 const useStyles = createStyles(() => ({
-  page: { padding: space(6), gap: space(5) },
-  title: { gap: space(1) },
-  photo: { flexDirection: 'row', alignItems: 'center', gap: space(5) },
-  choices: { flexShrink: 1, alignItems: 'flex-start', gap: space(2) },
-  save: { alignSelf: 'flex-start' }
+  page: {
+    gap: space(6),
+    paddingHorizontal: space(4),
+    paddingTop: space(8),
+    paddingBottom: space(6)
+  },
+  head: { alignItems: 'center', gap: space(3) }
 }))

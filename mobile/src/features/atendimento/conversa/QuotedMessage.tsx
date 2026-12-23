@@ -7,10 +7,11 @@ import { Icon, type IconName } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
 import { isPicture } from '@/shared/atendimento'
-import { bubble, createStyles, space, type ColorName } from '@/theme'
+import { createStyles, space, withAlpha, type ColorName } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
 import { listedFiles, pictureSource, thumbnailPath } from './attachments'
+import { bubble } from './Bubble'
 import { officeName } from './messageActions'
 import { Touch } from './Touch'
 import { Runs } from './WhatsAppText'
@@ -20,7 +21,7 @@ type Media = NonNullable<ReplyRef['media']>
 
 const MEDIA: Record<Media, { icon: IconName; label: string }> = {
   image: { icon: 'photo-camera-outline-rounded', label: t('conversation.media.image') },
-  video: { icon: 'videocam-outline-rounded', label: t('conversation.media.video') },
+  video: { icon: 'smart-display-outline-rounded', label: t('conversation.media.video') },
   audio: { icon: 'mic-outline-rounded', label: t('conversation.media.audio') },
   sticker: { icon: 'sticker-outline-rounded', label: t('conversation.media.sticker') },
   document: { icon: 'description-outline-rounded', label: t('conversation.media.document') }
@@ -67,18 +68,17 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
       pressedStyle={styles.pressed}
     >
       <View style={[styles.bar, ofOffice ? styles.barOffice : styles.barContact]} />
-      <View style={[styles.body, compact && styles.compact]}>
+      <View style={styles.body}>
         {name ? (
-          <Text weight="medium" color={color} numberOfLines={1} style={styles.name}>
+          <Text weight="semibold" color={color} numberOfLines={1}>
             {name}
           </Text>
         ) : null}
         <View style={styles.line}>
           {media ? (
-            <Icon name={media.icon} size={16} color="mutedForeground" style={styles.icon} />
+            <Icon name={media.icon} size={15} color="mutedForeground" style={styles.icon} />
           ) : null}
           <Text
-            color="mutedForeground"
             numberOfLines={compact ? 2 : 3}
             style={[styles.text, quote.missing && styles.missing]}
           >
@@ -102,7 +102,8 @@ const useStyles = createStyles((colors) => ({
   quote: {
     flexDirection: 'row',
     overflow: 'hidden',
-    borderRadius: bubble.radius,
+    minHeight: 52,
+    borderRadius: bubble.cardRadius,
     backgroundColor: colors.chatQuote
   },
   pressed: { opacity: 0.7 },
@@ -113,16 +114,18 @@ const useStyles = createStyles((colors) => ({
     flexShrink: 1,
     flexGrow: 1,
     justifyContent: 'center',
-    paddingTop: space(1),
+    paddingVertical: 6,
     paddingRight: space(3),
-    paddingBottom: space(2),
-    paddingLeft: space(2)
+    paddingLeft: 10
   },
-  compact: { minHeight: 52 },
-  name: { fontSize: 12.8, lineHeight: 22 },
   line: { flexDirection: 'row', gap: space(1) },
-  icon: { marginTop: 2 },
-  text: { flexShrink: 1, fontSize: 13.2, lineHeight: 20 },
+  icon: { flexShrink: 0, marginTop: 1 },
+  text: {
+    flexShrink: 1,
+    fontSize: 14,
+    lineHeight: 18,
+    color: withAlpha(colors.foreground, 0.8)
+  },
   missing: fonts.italic,
-  picture: { width: 54, alignSelf: 'stretch', maxHeight: 94 }
+  picture: { width: 58, alignSelf: 'stretch' }
 }))

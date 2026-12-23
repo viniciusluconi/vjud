@@ -1,30 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useState } from 'react'
+import { View } from 'react-native'
 
 import { queryClient } from '@/api/queries'
+import type { Availability } from '@/api/types/account'
 import type { Conversation } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
+import { BlockRow } from '@/features/contatos/BlockRow'
 import { ContactNotes } from '@/features/contatos/ContactNotes'
+import { ContactPage } from '@/features/contatos/ContactPage'
 import { t } from '@/i18n'
+import { formatPhone } from '@/lib/phone'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
-import { Separator } from '@/ui/Card'
-import { Header } from '@/ui/Header'
-import { Row, SectionLabel, usePullToRefresh } from '@/ui/rows'
-import { Screen } from '@/ui/Screen'
+import { RoundAction } from '@/ui/RoundAction'
+import { Group, Row, SectionLabel } from '@/ui/rows'
 import { Loading, Spinner } from '@/ui/Spinner'
-import { Centered, ErrorNote, ErrorState } from '@/ui/states'
+import { ErrorNote } from '@/ui/states'
 import { shareTranscript } from '../actions'
-import { conversationQuery, knownConversation } from '../queries'
+import { conversationKeys, conversationQuery, knownConversation } from '../queries'
 import { Assignment } from './Assignment'
-import { Attributes } from './Attributes'
-import { ContactBlock, Identity } from './ContactBlock'
+import { AttributeRow } from './Attributes'
+import { ContactData } from './ContactData'
 import { Information } from './Information'
+import { JUNO } from './juno/chat'
 import { MediaSummary } from './MediaSummary'
 import { OtherConversations } from './OtherConversations'
 import { PageVisits } from './PageVisits'
@@ -32,71 +33,76 @@ import { attributesQuery } from './queries'
 
 /** DetailsScreen is the contact of a conversation and everything about the conversation but its messages. */
 export function DetailsScreen() {
-  const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const { uuid } = useLocalSearchParams<{ uuid: string }>()
-  // The whole record is written back, so who edits has to be able to read it.
   const canRead = useCan('contacts:read')
+  // The whole record is written back, so who edits has to be able to read it.
   const canEdit = useCan('contacts:write') && canRead
-  const { data: conversation, error, isError, refetch } = useScreenQuery(conversationQuery(uuid))
+  const canReadMessages = useCan('messages:read')
+  const query = useScreenQuery(conversationQuery(uuid))
+  const { data: conversation, isError } = query
   const contactId = conversation?.contact_id
-  // Each part of the screen reads its own.
-  const refreshControl = usePullToRefresh(() => queryClient.refetchQueries({ type: 'active' }))
-  const known = conversation ?? knownConversation(uuid)
-
+  const contact = conversation?.contact
   return (
-    <Screen
-      header={
-        <Header
-          title={t('conversation.sidebar.contactInfo')}
-          leave="back"
-          actions={
-            canEdit && contactId ? (
-              <IconButton
-                header
-                icon="edit-outline-rounded"
-                label={t('contact.editContact')}
-                onPress={() => router.navigate(routes.editContact(contactId))}
-              />
-            ) : null
-          }
-        />
+    <ContactPage
+      title={t('conversation.sidebar.contactInfo')}
+      actions={[
+        canEdit && contactId ? (
+          <IconButton
+            key="edit"
+            header
+            icon="edit-outline-rounded"
+            label={t('contact.editContact')}
+            onPress={() => router.navigate(routes.editContact(contactId))}
+          />
+        ) : null
+      ]}
+      contact={contact ?? knownConversation(uuid)?.contact}
+      address={
+        formatPhone(contact?.phone_number, contact?.phone_number_country_code) || contact?.email
       }
-    >
-      {known ? (
-        <ScrollView
-          refreshControl={refreshControl}
-          contentContainerStyle={{ paddingBottom: insets.bottom + space(6) }}
-        >
-          {isError ? (
-            <View style={styles.error}>
-              <ErrorNote error={error} onRetry={() => void refetch()} />
-            </View>
+      presence={
+        conversation?.inbox_channel === 'livechat'
+          ? (contact?.availability_status as Availability)
+          : undefined
+      }
+      buttons={
+        <>
+          <RoundAction
+            icon="auto-awesome-outline-rounded"
+            label={JUNO}
+            onPress={() => router.navigate(routes.juno(uuid))}
+          />
+          {canRead ? (
+            <RoundAction
+              icon="person-outline-rounded"
+              label={t('globals.terms.contact', 1)}
+              disabled={!contactId}
+              onPress={() => contactId && router.navigate(routes.contact(contactId))}
+            />
           ) : null}
-          {conversation ? (
-            <Details conversation={conversation} />
-          ) : (
-            <>
-              <Identity contact={known.contact} />
-              {isError ? null : <Loading />}
-            </>
-          )}
-        </ScrollView>
-      ) : isError ? (
-        <Centered>
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        </Centered>
-      ) : (
-        <Loading />
-      )}
-    </Screen>
+          {canReadMessages ? (
+            <RoundAction
+              icon="photo-library-outline-rounded"
+              label={t('conversation.sidebar.mediaTab')}
+              onPress={() => router.navigate(routes.sharedMedia(uuid))}
+            />
+          ) : null}
+        </>
+      }
+      query={query}
+      // Each part of the screen reads its own.
+      refresh={() => queryClient.refetchQueries({ type: 'active' })}
+    >
+      {conversation ? <Details conversation={conversation} /> : isError ? null : <Loading />}
+    </ContactPage>
   )
 }
 
 function Details({ conversation }: { conversation: Conversation }) {
-  const { uuid, contact } = conversation
+  const { uuid, contact, contact_id: contactId } = conversation
   const canReadMessages = useCan('messages:read')
   const canReadNotes = useCan('contact_notes:read')
+  const canBlock = useCan('contacts:block')
   const { data: attributes, isError, error, refetch } = useQuery(attributesQuery)
   const ofContact = attributes?.filter(({ applies_to: owner }) => owner === 'contact') ?? []
   const ofConversation =
@@ -104,72 +110,55 @@ function Details({ conversation }: { conversation: Conversation }) {
 
   return (
     <>
-      <ContactBlock conversation={conversation} />
-      {canReadMessages ? (
-        <Part>
-          <MediaSummary uuid={uuid} />
-        </Part>
-      ) : null}
-      <Part>
-        <Assignment conversation={conversation} />
-      </Part>
-      <Part title={t('conversation.sidebar.information')}>
-        <Information conversation={conversation} attributes={ofConversation} />
-      </Part>
+      {canReadMessages ? <MediaSummary uuid={uuid} /> : null}
+      <Assignment conversation={conversation} />
+      <ContactData conversation={conversation} />
+      <Information conversation={conversation} attributes={ofConversation} />
       {isError && !attributes ? (
-        <Part title={t('globals.terms.customAttribute', 2)}>
+        <View>
+          <SectionLabel>{t('globals.terms.customAttribute', 2)}</SectionLabel>
           <ErrorNote error={error} onRetry={() => void refetch()} />
-        </Part>
+        </View>
       ) : ofContact.length ? (
-        <Part title={t('conversation.sidebar.contactAttributes')}>
-          <Attributes uuid={uuid} attributes={ofContact} values={contact.custom_attributes} />
-        </Part>
+        <Group title={t('conversation.sidebar.contactAttributes')}>
+          {ofContact.map((attribute) => (
+            <AttributeRow
+              key={attribute.id}
+              uuid={uuid}
+              attribute={attribute}
+              value={contact.custom_attributes?.[attribute.key]}
+            />
+          ))}
+        </Group>
       ) : null}
       {conversation.inbox_channel === 'livechat' ? (
-        <Part title={t('conversation.sidebar.lastVisitedPages')}>
-          <PageVisits conversation={conversation} />
-        </Part>
+        <PageVisits conversation={conversation} />
       ) : null}
-      {canReadNotes ? (
-        <Part>
-          <ContactNotes compact contactId={conversation.contact_id} />
-        </Part>
-      ) : null}
-      <Part title={t('globals.terms.conversation', 2)}>
-        <OtherConversations
-          conversations={conversation.previous_conversations ?? []}
-          current={uuid}
-        />
-      </Part>
+      {canReadNotes ? <ContactNotes compact contactId={contactId} /> : null}
+      <OtherConversations
+        conversations={conversation.previous_conversations ?? []}
+        current={uuid}
+      />
       {canReadMessages ? (
-        <Part>
+        <Group icons>
           <Transcript uuid={uuid} reference={conversation.reference_number} />
-        </Part>
+        </Group>
       ) : null}
-    </>
-  )
-}
-
-/** Part is a section under a line. With a title its content is aligned with it. */
-function Part({ title, children }: { title?: string; children: ReactNode }) {
-  const styles = useStyles()
-  return (
-    <>
-      <Separator inset={space(4)} />
-      {title ? (
-        <>
-          <SectionLabel>{title}</SectionLabel>
-          <View style={styles.part}>{children}</View>
-        </>
-      ) : (
-        children
-      )}
+      {canBlock ? (
+        <Group icons>
+          <BlockRow
+            contact={contact}
+            onDoubt={() =>
+              queryClient.invalidateQueries({ queryKey: conversationKeys.detail(uuid) })
+            }
+          />
+        </Group>
+      ) : null}
     </>
   )
 }
 
 function Transcript({ uuid, reference }: { uuid: string; reference: string }) {
-  const styles = useStyles()
   const [busy, setBusy] = useState(false)
   const share = async () => {
     setBusy(true)
@@ -177,25 +166,12 @@ function Transcript({ uuid, reference }: { uuid: string; reference: string }) {
     setBusy(false)
   }
   return (
-    <View style={styles.transcript}>
-      <Row
-        icon="download-outline-rounded"
-        title={t('conversation.downloadTranscript')}
-        disabled={busy}
-        trailing={busy ? <Spinner size={16} /> : undefined}
-        onPress={() => void share()}
-      />
-    </View>
+    <Row
+      icon="download-outline-rounded"
+      title={t('conversation.downloadTranscript')}
+      disabled={busy}
+      trailing={busy ? <Spinner /> : undefined}
+      onPress={() => void share()}
+    />
   )
 }
-
-const useStyles = createStyles(() => ({
-  error: { padding: space(4) },
-  part: {
-    gap: space(3),
-    paddingHorizontal: space(6),
-    paddingTop: space(1),
-    paddingBottom: space(4)
-  },
-  transcript: { paddingVertical: space(2) }
-}))

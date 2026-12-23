@@ -8,7 +8,7 @@ import type { FieldProps } from './MessageField'
 export type { FieldHandle, FieldProps } from './MessageField'
 
 /** The browser version only serves the preview used while developing, where a field does not grow by itself. */
-export function MessageField({ ref, onSelect, label, fill, style, ...props }: FieldProps) {
+export function MessageField({ ref, onSelect, label, style, ...props }: FieldProps) {
   const { colors } = useTheme()
   const field = useRef<HTMLTextAreaElement>(null)
   useImperativeHandle(ref, () => ({
@@ -18,10 +18,10 @@ export function MessageField({ ref, onSelect, label, fill, style, ...props }: Fi
   }))
   useLayoutEffect(() => {
     const node = field.current
-    if (!node || fill) return
+    if (!node) return
     node.style.height = 'auto'
     node.style.height = `${node.scrollHeight}px`
-  }, [props.value, fill])
+  }, [props.value])
   return (
     <TextInput
       ref={field as never}
@@ -31,11 +31,7 @@ export function MessageField({ ref, onSelect, label, fill, style, ...props }: Fi
       onSelectionChange={({ nativeEvent }) => onSelect(nativeEvent.selection)}
       accessibilityLabel={label ?? props.placeholder}
       placeholderTextColor={colors.mutedForeground}
-      style={[
-        { ...fonts.normal, color: colors.foreground },
-        fill && { flexGrow: 1, height: 0 },
-        style
-      ]}
+      style={[{ ...fonts.normal, color: colors.foreground }, style]}
     />
   )
 }

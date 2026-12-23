@@ -96,6 +96,23 @@ test('without an answer the chat is read again, and the question is not sent twi
   expect(questions(asked)).toHaveLength(1)
 })
 
+test('whose way of speaking she borrows is chosen in the bar, and goes with the question', async () => {
+  const asked = await open({
+    'GET /api/v1/ai/assistants/compact': [{ id: 3, name: 'Clara' }],
+    [ASK]: answered('Aqui estou.')
+  })
+  await fireEvent.press(await screen.findByRole('button', { name: 'Juno, Jeito de falar' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Clara' }))
+  expect(await screen.findByRole('button', { name: 'Juno, Fala como Clara' })).toBeOnTheScreen()
+  await write('Oi')
+  await screen.findByText('Aqui estou.')
+  expect(questions(asked)[0]?.body).toEqual({
+    conversation_uuid: UUID,
+    message: 'Oi',
+    assistant_id: 3
+  })
+})
+
 test('an assistant that was turned off gives way to Juno herself', async () => {
   const asked = await open({
     'GET /api/v1/ai/assistants/compact': [{ id: 3, name: 'Clara' }],
@@ -222,14 +239,16 @@ test('who may not write has nowhere to put an answer but the clipboard', async (
 test('who does not see the sides of the chat hears who said each thing', async () => {
   await open({ [HISTORY]: history })
   expect(await screen.findByLabelText('Você: E agora?')).toBeOnTheScreen()
-  expect(screen.getByLabelText('Juno')).toBeOnTheScreen()
+  // In the bar, and over what she said.
+  expect(screen.getAllByText('Juno')).toHaveLength(2)
 })
 
 test('clearing the chat asks first', async () => {
   const asked = await open({ [HISTORY]: history, 'DELETE /api/v1/ai/copilot/messages': true })
+  const deletions = () => asked.filter(({ what }) => what.startsWith('DELETE'))
   await fireEvent.press(await screen.findByRole('button', { name: 'Limpar chat' }))
-  expect(asked.some(({ what }) => what.startsWith('DELETE'))).toBe(false)
+  expect(deletions()).toEqual([])
   await fireEvent.press(await screen.findByRole('button', { name: 'Excluir' }))
   await waitFor(() => expect(screen.queryByText('E agora?')).toBeNull())
-  expect(asked.at(-1)).toMatchObject({ query: { conversation_uuid: UUID } })
+  expect(deletions().map(({ query }) => query)).toEqual([{ conversation_uuid: UUID }])
 })

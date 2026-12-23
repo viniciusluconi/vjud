@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, space } from '@/theme'
+import { NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
 import { useViajudAgent } from '../agent'
 import { TextList } from '../components/case'
@@ -19,12 +20,16 @@ export function ListStatus({ system }: { system: string }) {
   if (!list || !systemById(system)) return null
   const { access, warnings, ...status } = listStatus(list, nameOf(system), agent)
   return (
-    <StatusLine {...status}>
-      {access && agent.canManage ? (
-        <Text color="mutedForeground">{t('app.viajud.courtAccess')}</Text>
-      ) : null}
+    <>
+      <StatusLine {...status}>
+        {access && agent.canManage ? (
+          <Text size="xs" color="mutedForeground">
+            {t('app.viajud.courtAccess')}
+          </Text>
+        ) : null}
+      </StatusLine>
       {warnings.length ? <Warnings texts={warnings} /> : null}
-    </StatusLine>
+    </>
   )
 }
 
@@ -32,30 +37,34 @@ function Warnings({ texts }: { texts: string[] }) {
   const styles = useStyles()
   const [open, setOpen] = useState(false)
   return (
-    <View style={styles.warnings}>
+    <NoteBox tone="warning">
       <Pressable
         onPress={() => setOpen(!open)}
-        hitSlop={12}
+        hitSlop={14}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={styles.fold}
       >
-        <Icon name="warning-outline-rounded" size={16} color="warning600" />
-        <Text color="warning600">
+        <Text weight="medium" color="warning600">
           {t('viajud.count.warnings', { count: texts.length }, texts.length)}
         </Text>
         <Icon
-          name={open ? 'expand-more-rounded' : 'chevron-right-rounded'}
-          size={16}
+          name={open ? 'expand-less-rounded' : 'expand-more-rounded'}
+          size={18}
           color="warning600"
         />
       </Pressable>
       {open ? <TextList items={texts} /> : null}
-    </View>
+    </NoteBox>
   )
 }
 
 const useStyles = createStyles(() => ({
-  warnings: { width: '100%', gap: space(1) },
-  fold: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: space(1) }
+  fold: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+    gap: space(2)
+  }
 }))

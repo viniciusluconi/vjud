@@ -1,25 +1,17 @@
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
 
 import type { CustomAttribute } from '@/api/types/atendimento'
 import { tellFailure } from '@/api/failure'
+import { DataRow } from '@/features/contatos/DataRow'
 import { t } from '@/i18n'
 import { openLink } from '@/navigation/links'
-import { createStyles, space, withAlpha } from '@/theme'
 import { IconButton } from '@/ui/Button'
-import { Checkbox } from '@/ui/controls'
 import { pickOne } from '@/ui/menus'
 import { present } from '@/ui/overlay'
-import { Text } from '@/ui/Text'
+import { SwitchRow } from '@/ui/rows'
 import { toast } from '@/ui/toast'
 import { conversationKeys } from '../queries'
-import {
-  linkOf,
-  saveAttribute,
-  showValue,
-  type AttributeValue,
-  type AttributeValues
-} from './attributeValues'
+import { linkOf, saveAttribute, showValue, type AttributeValue } from './attributeValues'
 import { AttributeSheet } from './AttributeSheet'
 
 /** askValue asks for another value. Undefined when the person gives up; null takes the value off. */
@@ -44,34 +36,14 @@ async function askValue(
 }
 
 interface Props {
-  /** The conversation where they are being seen. */
-  uuid: string
-  attributes: CustomAttribute[]
-  values: AttributeValues | null
-}
-
-/** Attributes are the fields the office added, each with its value or the way to give it one. */
-export function Attributes({ uuid, attributes, values }: Props) {
-  return attributes.map((attribute) => (
-    <AttributeRow
-      key={attribute.id}
-      uuid={uuid}
-      attribute={attribute}
-      value={values?.[attribute.key]}
-    />
-  ))
-}
-
-function AttributeRow({
-  uuid,
-  attribute,
-  value
-}: {
+  /** The conversation where it is being seen. */
   uuid: string
   attribute: CustomAttribute
   value: unknown
-}) {
-  const styles = useStyles()
+}
+
+/** AttributeRow is a field the office added, with its value or the way to give it one. */
+export function AttributeRow({ uuid, attribute, value }: Props) {
   const [busy, setBusy] = useState(false)
   const { name, data_type: type } = attribute
   const shown = showValue(attribute, value)
@@ -90,74 +62,52 @@ function AttributeRow({
     }
   }
   const edit = async () => save(await askValue(attribute, value))
+  const editing = `${t('globals.messages.edit')}: ${name}`
 
-  return (
-    <View style={styles.row}>
-      <Text color="mutedForeground" style={styles.label}>
-        {name}
-      </Text>
-      <View style={styles.value}>
-        {type === 'checkbox' ? (
-          <Checkbox
-            label={name}
-            checked={value === true}
-            disabled={busy}
-            onChange={(checked) => void save(checked)}
-          />
-        ) : (
-          <Pressable
-            onPress={() => void (link ? openLink(link) : edit())}
-            disabled={busy}
-            hitSlop={{ top: 12, bottom: 12, left: 24 }}
-            accessibilityRole={link ? 'link' : 'button'}
-            accessibilityLabel={
-              link ? `${name}: ${shown}` : `${t('globals.messages.edit')}: ${name}`
-            }
-            accessibilityValue={link ? undefined : { text: shown || t('globals.messages.set') }}
-            style={({ pressed }) => [styles.shrink, (pressed || busy) && styles.pressed]}
-          >
-            <Text
-              align="right"
-              numberOfLines={2}
-              color={link ? 'link' : 'foreground'}
-              style={!link && styles.editable}
-            >
-              {shown || t('globals.messages.set')}
-            </Text>
-          </Pressable>
-        )}
-        {link ? (
+  if (type === 'checkbox') {
+    return (
+      <SwitchRow
+        title={name}
+        checked={value === true}
+        disabled={busy}
+        onChange={(checked) => void save(checked)}
+      />
+    )
+  }
+  if (link) {
+    return (
+      <DataRow
+        label={name}
+        color="link"
+        isLink
+        busy={busy}
+        onPress={() => void openLink(link)}
+        button={
           <IconButton
-            size="icon-xs"
+            size="icon-sm"
             icon="edit-outline-rounded"
             color="mutedForeground"
-            label={`${t('globals.messages.edit')}: ${name}`}
+            label={editing}
             disabled={busy}
             onPress={() => void edit()}
           />
-        ) : null}
-      </View>
-    </View>
+        }
+      >
+        {shown}
+      </DataRow>
+    )
+  }
+  return (
+    <DataRow
+      label={name}
+      color={shown ? undefined : 'primary'}
+      mark={type === 'list' ? 'unfold-more-rounded' : 'chevron-right-rounded'}
+      busy={busy}
+      onPress={() => void edit()}
+      accessibilityLabel={editing}
+      accessibilityValue={shown || t('globals.messages.set')}
+    >
+      {shown || t('globals.messages.set')}
+    </DataRow>
   )
 }
-
-const useStyles = createStyles((colors) => ({
-  row: { flexDirection: 'row', gap: space(4), minHeight: 28, alignItems: 'center' },
-  label: { flex: 2 },
-  value: {
-    flex: 3,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: space(1)
-  },
-  shrink: { flexShrink: 1 },
-  pressed: { opacity: 0.5 },
-  // The web's dotted line under what can be changed.
-  editable: {
-    textDecorationLine: 'underline',
-    textDecorationStyle: 'dotted',
-    textDecorationColor: withAlpha(colors.mutedForeground, 0.4)
-  }
-}))

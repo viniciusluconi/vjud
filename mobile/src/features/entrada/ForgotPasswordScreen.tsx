@@ -1,6 +1,5 @@
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { StyleSheet } from 'react-native'
 
 import { readEnvelope, send } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -9,9 +8,10 @@ import { isEmail } from '@/lib/text'
 import { routes } from '@/navigation/routes'
 import { lastServer } from '@/session/server'
 import { Button } from '@/ui/Button'
-import { Field, Input } from '@/ui/Input'
+import { Group } from '@/ui/rows'
 import { toast } from '@/ui/toast'
-import { Frame, FrameLink } from './Frame'
+import { EntryField } from './EntryField'
+import { Frame } from './Frame'
 
 /** ForgotPasswordScreen asks for the link that sets a new password. The link opens in the browser. */
 export function ForgotPasswordScreen() {
@@ -25,8 +25,6 @@ export function ForgotPasswordScreen() {
   useEffect(() => {
     void lastServer().then(setServer)
   }, [])
-
-  const back = () => (router.canGoBack() ? router.back() : router.replace(routes.signIn()))
 
   const submit = async () => {
     const address = email.trim()
@@ -45,7 +43,8 @@ export function ForgotPasswordScreen() {
         })
       )
       toast.success(t('auth.checkEmailForReset'))
-      back()
+      if (router.canGoBack()) router.back()
+      else router.replace(routes.signIn())
     } catch (problem) {
       setError(errorMessage(problem))
       setAttempts((count) => count + 1)
@@ -56,14 +55,26 @@ export function ForgotPasswordScreen() {
 
   return (
     <Frame
+      leaves
       title={t('auth.resetPassword')}
       subtitle={t('auth.enterEmailForReset')}
       error={error}
       attempts={attempts}
-      after={<FrameLink label={t('auth.backToLogin')} onPress={back} style={styles.back} />}
+      action={
+        <Button
+          block
+          size="lg"
+          label={t('auth.sendResetLink')}
+          busyLabel={t('globals.messages.sending')}
+          loading={busy}
+          disabled={!server}
+          onPress={() => void submit()}
+        />
+      }
     >
-      <Field muted label={t('globals.terms.email')}>
-        <Input
+      <Group>
+        <EntryField
+          label={t('globals.terms.email')}
           value={email}
           onChangeText={(text) => {
             setEmail(text)
@@ -80,19 +91,9 @@ export function ForgotPasswordScreen() {
           autoFocus
           returnKeyType="send"
           onSubmitEditing={() => void submit()}
-          invalid={invalid}
+          wrong={invalid}
         />
-      </Field>
-      <Button
-        block
-        label={t('auth.sendResetLink')}
-        busyLabel={t('globals.messages.sending')}
-        loading={busy}
-        disabled={!server}
-        onPress={() => void submit()}
-      />
+      </Group>
     </Frame>
   )
 }
-
-const styles = StyleSheet.create({ back: { alignSelf: 'center' } })

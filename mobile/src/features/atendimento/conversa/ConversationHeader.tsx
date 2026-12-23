@@ -1,5 +1,4 @@
 import { router } from 'expo-router'
-import { Pressable, View } from 'react-native'
 
 import { api, currentConnection } from '@/api/client'
 import type { Conversation, ConversationReadState } from '@/api/types/atendimento'
@@ -13,14 +12,15 @@ import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
 import { Skeleton } from '@/ui/Card'
+import { Glass } from '@/ui/Glass'
 import { Header } from '@/ui/Header'
 import { showMenu } from '@/ui/menus'
 import { copyText } from '@/ui/rows'
-import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { shareTranscript } from '../actions'
 import { AI_TIMEOUT } from '../compositor/ai'
 import type { OpenConversation } from './context'
+import { CAPSULE_PHOTO, NameCapsule } from './NameCapsule'
 
 interface Props {
   known: OpenConversation | undefined
@@ -76,33 +76,23 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
 
   return (
     <Header
+      overThread
       leave="back"
       title={
         known ? (
-          <Pressable
-            onPress={() => router.navigate(routes.conversationDetails(known.uuid))}
-            accessibilityRole="button"
-            accessibilityLabel={[name, subtitle].filter(Boolean).join(', ')}
+          <NameCapsule
+            photo={<Avatar name={name} uri={known.contact.avatar_url} size={CAPSULE_PHOTO} />}
+            name={name}
+            detail={subtitle}
+            typing={typing}
             accessibilityHint={t('conversation.sidebar.contactInfo')}
-            style={({ pressed }) => [styles.contact, pressed && styles.pressed]}
-          >
-            <Avatar name={name} uri={known.contact.avatar_url} size={40} />
-            <View style={styles.names}>
-              <Text size="base" weight="semibold" numberOfLines={1} style={styles.name}>
-                {name}
-              </Text>
-              {subtitle ? (
-                <Text size="xs" color={typing ? 'primary' : 'mutedForeground'} numberOfLines={1}>
-                  {subtitle}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
+            onPress={() => router.navigate(routes.conversationDetails(known.uuid))}
+          />
         ) : loading ? (
-          <View style={styles.contact}>
+          <Glass style={styles.capsule}>
             <Skeleton style={styles.photo} />
             <Skeleton style={styles.line} />
-          </View>
+          </Glass>
         ) : (
           t('globals.terms.conversation', 1)
         )
@@ -150,10 +140,16 @@ async function markUnread(uuid: string, onDone: () => void) {
 }
 
 const useStyles = createStyles(() => ({
-  contact: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(1) },
-  pressed: { opacity: 0.6 },
-  names: { flex: 1, minWidth: 0 },
-  name: { lineHeight: 20 },
-  photo: { width: 40, height: 40, borderRadius: 20 },
-  line: { width: 160, height: 14 }
+  // The capsule while there is no name to write in it.
+  capsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 9,
+    height: 44,
+    paddingLeft: 2,
+    paddingRight: space(4)
+  },
+  photo: { width: CAPSULE_PHOTO, height: CAPSULE_PHOTO, borderRadius: CAPSULE_PHOTO / 2 },
+  line: { width: 120, height: 14 }
 }))

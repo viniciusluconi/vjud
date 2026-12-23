@@ -10,17 +10,24 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated'
 
-import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { createStyles } from '@/theme'
-import { shadows } from '@/theme/effects'
 import type { Frame } from './context'
+import { SideCircle } from './SideCircle'
 
 const START = 16
 const TRIGGER = 56
 const LIMIT = 80
 const LONG_PRESS_MS = 350
 const BACK_MS = 200
+
+/** follow is how far the bubble goes with the finger: as much as it at first, and less and less after it is enough. */
+function follow(finger: number) {
+  'worklet'
+  if (finger <= TRIGGER) return Math.max(finger, 0)
+  const room = LIMIT - TRIGGER
+  return TRIGGER + room * (1 - Math.exp((TRIGGER - finger) / (2 * room)))
+}
 
 export interface BubbleGesturesRef {
   /** Where the bubble is on the screen. */
@@ -67,7 +74,7 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
     .failOffsetY([-START, START])
     // Counted from where the gesture began to be one.
     .onUpdate(({ translationX }) => {
-      pulled.set(Math.min(Math.max(translationX, 0), LIMIT))
+      pulled.set(follow(translationX))
       const enough = pulled.get() >= TRIGGER
       if (enough === ready.get()) return
       ready.set(enough)
@@ -88,15 +95,13 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
   const moved = useAnimatedStyle(() => ({ transform: [{ translateX: pulled.get() }] }))
   const arrow = useAnimatedStyle(() => {
     const progress = Math.min(1, pulled.get() / TRIGGER)
-    return { opacity: progress, transform: [{ scale: interpolate(progress, [0, 1], [0.5, 1]) }] }
+    return { opacity: progress, transform: [{ scale: interpolate(progress, [0, 1], [0.4, 1]) }] }
   })
 
   return (
     <View style={style}>
       <Animated.View style={[styles.reply, arrow]} pointerEvents="none">
-        <View style={styles.circle}>
-          <Icon name="reply-rounded" size={20} color="mutedForeground" />
-        </View>
+        <SideCircle icon="reply-rounded" />
       </Animated.View>
       <GestureDetector gesture={Gesture.Race(pull, press)}>
         <Animated.View ref={bubble} style={moved}>
@@ -107,15 +112,6 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  reply: { ...StyleSheet.absoluteFill, left: 0, right: undefined, justifyContent: 'center' },
-  circle: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: colors.card,
-    boxShadow: shadows.small
-  }
+const useStyles = createStyles(() => ({
+  reply: { ...StyleSheet.absoluteFill, left: 0, right: undefined, justifyContent: 'center' }
 }))

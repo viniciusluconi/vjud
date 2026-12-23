@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
+  interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
   type SharedValue
@@ -12,7 +14,9 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { createStyles, easing, space, useTheme, type ColorName } from '@/theme'
+import { createStyles, easing, greyFill, space, useTheme, type ColorName } from '@/theme'
+import { touched } from './anchor'
+import { BLOCK_RADIUS } from './Card'
 import { Text } from './Text'
 
 export interface SwipeAction {
@@ -24,15 +28,23 @@ export interface SwipeAction {
 }
 
 interface Props {
-  /** Shown when the row goes to the right. Pulled across the screen, the row runs the first by itself. */
+  /**
+   * Shown when the row goes to the right, from the edge of the screen inwards. Pulled across the screen, the row runs
+   * the first by itself.
+   */
   leading: SwipeAction[]
-  /** Shown when the row goes to the left. None runs without a touch. */
+  /** Shown when the row goes to the left, also from the edge inwards. None runs without a touch. */
   trailing: SwipeAction[]
   enabled: boolean
   children: ReactNode
 }
 
-const ACTION_WIDTH = 76
+// What iOS draws: each action is a capsule of its own, apart from the row and from the edge of the screen.
+const WIDTH = 60
+const GAP = 10
+const PITCH = WIDTH + GAP
+/** A lower row has no room for the word. */
+const WITH_WORD = 74
 /** How much of the screen the row crosses to run the first action by itself. */
 const FULL_SWIPE = 0.55
 /** How much the row still follows the finger where there is nothing to show. */
@@ -47,6 +59,12 @@ const TONES: Record<SwipeAction['tone'], { fill: ColorName; content: ColorName }
   destructive: { fill: 'destructive', content: 'destructiveForeground' }
 }
 
+/** How far the row goes to show so many actions. */
+const roomFor = (count: number) => (count ? GAP + count * PITCH : 0)
+
+/** Whether the row is pulled aside. It is a card then, without the line that splits it from the next one. */
+export const Uncovered = createContext(false)
+
 // As in iOS, opening a row closes the one that was open.
 let openRow: { x: SharedValue<number>; close: () => void } | null = null
 
@@ -58,14 +76,15 @@ export function closeSwipe() {
 
 /** SwipeRow uncovers actions when the row is pulled aside. A row at rest draws nothing else. */
 export function SwipeRow({ leading, trailing, enabled, children }: Props) {
+  const styles = useStyles()
   const { width: screen } = useWindowDimensions()
   const [uncovered, setUncovered] = useState(false)
   const x = useSharedValue(0)
   const start = useSharedValue(0)
   /** Far enough for the first action to run when the finger leaves. */
   const armed = useSharedValue(false)
-  const left = trailing.length * -ACTION_WIDTH
-  const right = leading.length * ACTION_WIDTH
+  const left = -roomFor(trailing.length)
+  const right = roomFor(leading.length)
 
   const settle = (to: number) => {
     'worklet'
@@ -124,6 +143,9 @@ export function SwipeRow({ leading, trailing, enabled, children }: Props) {
   })
 
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }))
+  const card = useAnimatedStyle(() => ({
+    opacity: interpolate(Math.abs(x.get()), [0, GAP * 2], [0, 1], 'clamp')
+  }))
 
   return (
     <GestureDetector gesture={pan} touchAction="pan-y">
@@ -135,7 +157,8 @@ export function SwipeRow({ leading, trailing, enabled, children }: Props) {
           </>
         ) : null}
         <Animated.View style={slide}>
-          {children}
+          {uncovered ? <Animated.View style={[styles.card, card]} /> : null}
+          <Uncovered value={uncovered}>{children}</Uncovered>
           {uncovered ? <Pressable style={StyleSheet.absoluteFill} onPress={close} /> : null}
         </Animated.View>
       </View>
@@ -143,71 +166,116 @@ export function SwipeRow({ leading, trailing, enabled, children }: Props) {
   )
 }
 
-/** The actions of one side, which share what the row uncovers. */
-function Actions({
-  side,
-  actions,
-  x,
-  armed,
-  close
-}: {
+interface SideProps {
   side: 'leading' | 'trailing'
-  actions: SwipeAction[]
   x: SharedValue<number>
   armed: SharedValue<boolean>
   close: () => void
-}) {
+}
+
+/** The actions of one side, in the middle of the height of the row. */
+function Actions({ actions, ...props }: SideProps & { actions: SwipeAction[] }) {
+  const [height, setHeight] = useState(WITH_WORD)
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="box-none"
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+    >
+      {actions.map((action, place) => (
+        <Action
+          key={action.icon}
+          {...props}
+          action={action}
+          place={place}
+          count={actions.length}
+          withWord={height >= WITH_WORD}
+        />
+      ))}
+    </View>
+  )
+}
+
+/** Action grows as the row leaves its place. Past the last one, the first takes the room that is left. */
+function Action({
+  side,
+  x,
+  armed,
+  close,
+  action: { icon, label, tone, run },
+  place,
+  count,
+  withWord
+}: SideProps & { action: SwipeAction; place: number; count: number; withWord: boolean }) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const area = useAnimatedStyle(() => ({
-    width: Math.max(0, side === 'leading' ? x.get() : -x.get())
-  }))
-  // About to run, the first one takes the place of the others.
-  const others = useAnimatedStyle(() => ({
-    flexGrow: withTiming(armed.get() ? 0 : 1, { duration: 150 })
-  }))
+  const { fill, content } = TONES[tone]
+  const room = roomFor(count)
+  const full = useDerivedValue(() => withTiming(armed.get() ? 1 : 0, { duration: 180 }))
+  const shape = useAnimatedStyle(() => {
+    const pulled = side === 'leading' ? x.get() : -x.get()
+    const beyond = Math.max(0, pulled - room)
+    const begins = place * PITCH
+    // As large as the room between the edge and the row, which it does not touch.
+    const grown = interpolate(pulled - begins, [2 * GAP, 2 * GAP + WIDTH], [0, 1], 'clamp')
+    // About to run, the first one takes the place of the others.
+    const isFirst = place === 0
+    const from = (isFirst ? 0 : begins + beyond) - ((1 - grown) * WIDTH) / 2
+    return {
+      width: WIDTH + (isFirst ? beyond + full.get() * (count - 1) * PITCH : 0),
+      opacity: isFirst ? grown : grown * (1 - full.get()),
+      transform: [{ translateX: side === 'leading' ? from : -from }, { scale: grown }]
+    }
+  })
   return (
-    <Animated.View style={[styles.area, styles[side], area]}>
-      {actions.map(({ icon, label, tone, run }, index) => {
-        const { fill, content } = TONES[tone]
-        return (
-          <Animated.View
-            key={icon}
-            style={[
-              styles.action,
-              { backgroundColor: colors[fill] },
-              side === 'leading' && index > 0 && others
-            ]}
-          >
-            <Pressable
-              style={styles.button}
-              onPress={() => {
-                close()
-                run()
-              }}
+    <Animated.View style={[styles.action, styles[side], shape]}>
+      <Pressable
+        style={styles.button}
+        hitSlop={GAP / 2}
+        onPress={(event) => {
+          touched(event)
+          close()
+          run()
+        }}
+      >
+        <View style={[styles.capsule, { backgroundColor: colors[fill] }]}>
+          <Icon name={icon} size={24} color={content} />
+        </View>
+        {withWord ? (
+          <View style={styles.word}>
+            <Text
+              size="xs"
+              color="mutedForeground"
+              align="center"
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
             >
-              <Icon name={icon} size={22} color={content} />
-              <Text size="11" weight="medium" color={content} numberOfLines={1}>
-                {label}
-              </Text>
-            </Pressable>
-          </Animated.View>
-        )
-      })}
+              {label}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
     </Animated.View>
   )
 }
 
-const useStyles = createStyles(() => ({
-  area: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', overflow: 'hidden' },
-  leading: { left: 0 },
-  trailing: { right: 0 },
-  action: { flexGrow: 1, flexBasis: 0, alignItems: 'center', overflow: 'hidden' },
-  button: {
-    flex: 1,
-    width: ACTION_WIDTH,
+const useStyles = createStyles((colors) => ({
+  card: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: BLOCK_RADIUS,
+    borderCurve: 'continuous',
+    backgroundColor: greyFill(colors)
+  },
+  action: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
+  leading: { left: GAP },
+  trailing: { right: GAP },
+  button: { gap: space(1) },
+  capsule: {
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space(1)
-  }
+    borderRadius: 999
+  },
+  // The word may be a little wider than the capsule.
+  word: { alignSelf: 'center', width: WIDTH + 2 * GAP }
 }))

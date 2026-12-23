@@ -1,225 +1,233 @@
 import { memo } from 'react'
 import { Pressable, View } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
 
-import type { ConversationListItem } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { listTime } from '@/lib/dates'
 import { fullName } from '@/lib/text'
+import { useSession } from '@/session/store'
 import { createStyles } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
-import { Checkbox } from '@/ui/controls'
-import { SwipeRow, type SwipeAction } from '@/ui/SwipeRow'
+import { BLOCK_RADIUS } from '@/ui/Card'
+import { WithMenu } from '@/ui/menus'
+import { SwipeRow } from '@/ui/SwipeRow'
 import { Text } from '@/ui/Text'
+import { Highlighted, isIn } from '../busca/Highlighted'
+import { useLastMessage } from './lastMessages'
+import type { RowItem } from './listData'
 import { useTyping } from './live'
-import { rowText } from './preview'
-import { rowActions, type RowAction } from './rowActions'
-import { RowLayout } from './RowLayout'
+import { lastLine } from './preview'
+import { menuOf, rowActions, swipesOf } from './rowActions'
+import { PHOTO, RowLayout } from './RowLayout'
 
 interface Props {
-  row: ConversationListItem
+  row: RowItem
   /** Any moment of the current day: the times are written from it. */
   today: Date
   /** The name of the team it is with, once known. */
   team: string | undefined
+  /** The list is of one team: its mark would be in every row. */
+  ofTeam?: boolean
   /** What the person began to write there. */
   draft: string | undefined
   showSubject: boolean
+  /** Its own screen is over the list. */
+  open?: boolean
   /** Several conversations are being selected: a touch marks it instead of opening it. */
-  selecting: boolean
-  selected: boolean
-  /** Its own screen, or its menu, is over the list. */
-  active: 'open' | 'menu' | null
-  onPress: (row: ConversationListItem) => void
-  onHold: (row: ConversationListItem) => void
+  selecting?: boolean
+  selected?: boolean
+  aside?: SharedValue<number>
+  /** What was searched, stronger where it is. */
+  term?: string
+  onPress: (row: RowItem) => void
+  /** Begins to select several, with this one. */
+  onSelect?: (uuid: string) => void
 }
+
+/** A finger that goes on to scroll the list does not light the row. */
+const PRESS_DELAY = 70
 
 /** ConversationRow is a conversation in the list. Only the rows that changed are drawn again. */
 export const ConversationRow = memo(function ConversationRow({
   row,
   today,
   team,
+  ofTeam = false,
   draft,
   showSubject,
-  selecting,
-  selected,
-  active,
+  open = false,
+  selecting = false,
+  selected = false,
+  aside,
+  term,
   onPress,
-  onHold
+  onSelect
 }: Props) {
-  const styles = useStyles()
   const typing = useTyping((state) => state.typing[row.uuid] === true)
+  const { last, supported } = useLastMessage(row)
+  const line = lastLine(row, last, supported)
+
   const name = fullName(row.contact)
   const time = row.last_message_at ? listTime(row.last_message_at, today) : undefined
-  const unread = row.unread_message_count > 0
+  const unread = row.unread_message_count ?? 0
   const subject = showSubject ? row.subject : null
   const drafting = !typing && draft !== undefined
-  const answered = !typing && !drafting && row.last_message_sender === 'agent'
-  const text = typing ? t('globals.terms.typing') : (draft ?? rowText(row.last_message))
-  const actions = selecting ? [] : rowActions(row)
+  const text = typing ? t('globals.terms.typing') : (draft ?? line.text)
+  const why = term && whyFound(row, term, [name, subject, text])
+  const signs = typing || drafting ? [] : line.signs
+  const actions = selecting ? [] : rowActions(row, onSelect && (() => onSelect(row.uuid)))
 
   return (
-    <SwipeRow
-      enabled={!selecting}
-      leading={swipeActions(actions, 'unread', 'pin')}
-      trailing={swipeActions(actions, 'tags', 'agent', 'delete')}
-    >
-      <Pressable
-        onPress={() => onPress(row)}
-        onLongPress={selecting ? undefined : () => onHold(row)}
-        style={styles.row}
-        accessibilityRole={selecting ? 'checkbox' : 'button'}
-        accessibilityState={selecting ? { checked: selected } : undefined}
-        accessibilityLabel={[
-          name,
-          time,
-          unread && t('aiThread.unreadCount', row.unread_message_count),
-          subject,
-          // The colour of a draft and the arrow of who answered, in words.
-          named(drafting ? t('globals.terms.draft') : answered && t('globals.terms.agent'), text),
-          row.tags.length && named(t('globals.terms.tag', row.tags.length), row.tags.join(', ')),
-          ownerLabel(row, team),
-          row.pinned && t('conversation.pinned')
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        accessibilityActions={actions.map(({ id, label }) => ({ name: id, label }))}
-        onAccessibilityAction={({ nativeEvent }) =>
-          actions.find(({ id }) => id === nativeEvent.actionName)?.run()
-        }
-      >
-        {({ pressed }) => (
-          <RowLayout
-            state={
-              active === 'open'
-                ? 'open'
-                : selected
-                  ? 'selected'
-                  : pressed || active === 'menu'
-                    ? 'pressed'
-                    : 'plain'
+    <SwipeRow enabled={!selecting} {...swipesOf(row, actions)}>
+      <WithMenu items={menuOf(actions)} surface="background" radius={BLOCK_RADIUS}>
+        {(onLongPress) => (
+          <Pressable
+            onPress={() => onPress(row)}
+            onLongPress={selecting ? undefined : onLongPress}
+            unstable_pressDelay={PRESS_DELAY}
+            accessibilityRole={selecting ? 'checkbox' : 'button'}
+            accessibilityState={selecting ? { checked: selected } : undefined}
+            accessibilityLabel={[
+              name,
+              time,
+              unread > 0 && t('aiThread.unreadCount', unread),
+              why,
+              subject,
+              // What is only drawn, in words: a draft, who answered and how far it got.
+              named(drafting ? t('globals.terms.draft') : typing ? undefined : line.from, text),
+              ...signs.map(({ label }) => label),
+              row.tags.length &&
+                named(t('globals.terms.tag', row.tags.length), row.tags.join(', ')),
+              ownerLabel(row, team),
+              row.pinned && t('conversation.pinned')
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            accessibilityActions={actions.map(({ id, label }) => ({ name: id, label }))}
+            onAccessibilityAction={({ nativeEvent }) =>
+              actions.find(({ id }) => id === nativeEvent.actionName)?.run()
             }
-            photo={
-              selecting ? (
-                <View style={styles.check} pointerEvents="none">
-                  <Checkbox size={20} checked={selected} onChange={() => onPress(row)} />
-                </View>
-              ) : (
-                <Avatar name={name} uri={row.contact.avatar_url} size={48} />
-              )
-            }
-            name={name}
-            time={time}
-            unread={unread}
-            subject={subject}
-            answered={answered}
-            preview={
-              typing ? (
-                <Text color="success">{text}</Text>
-              ) : drafting ? (
-                <>
-                  <Text color="success">{t('globals.terms.draft')}:</Text> {text}
-                </>
-              ) : (
-                text
-              )
-            }
-            marks={
-              <>
-                <TagsMark count={row.tags.length} />
-                <OwnerMark row={row} team={team} />
-                {row.pinned ? (
-                  <Icon name="keep-rounded" size={16} color="mutedForeground" style={styles.pin} />
-                ) : null}
-                <UnreadBadge count={row.unread_message_count} />
-                <View style={styles.menuPlace} />
-              </>
-            }
-          />
+          >
+            {({ pressed }) => (
+              <RowLayout
+                filled={open || selected || pressed}
+                aside={aside}
+                selecting={selecting}
+                selected={selected}
+                photo={<Avatar name={name} uri={row.contact.avatar_url} size={PHOTO} />}
+                name={name}
+                time={time}
+                unread={unread > 0}
+                subject={
+                  why || (term && subject) ? (
+                    <Highlighted
+                      text={[why, subject].filter(Boolean).join(' · ')}
+                      term={term ?? ''}
+                    />
+                  ) : (
+                    subject
+                  )
+                }
+                signs={signs}
+                preview={
+                  typing ? (
+                    <Text weight="italic" color="mutedForeground">
+                      {text}
+                    </Text>
+                  ) : drafting ? (
+                    <>
+                      <Text color="success">{t('globals.terms.draft')}:</Text> {text}
+                    </>
+                  ) : term ? (
+                    <Highlighted text={text} term={term} />
+                  ) : (
+                    text
+                  )
+                }
+                marks={
+                  <>
+                    {row.tags.length ? (
+                      <Icon name="sell-rounded" size={16} color="mutedForeground" />
+                    ) : null}
+                    {ofTeam ? null : <OwnerMark row={row} team={team} />}
+                    {row.pinned ? <PinMark /> : null}
+                    <UnreadBadge count={unread} />
+                  </>
+                }
+              />
+            )}
+          </Pressable>
         )}
-      </Pressable>
+      </WithMenu>
     </SwipeRow>
   )
 })
 
-const TONES: Partial<Record<RowAction['id'], SwipeAction['tone']>> = {
-  pin: 'plain',
-  tags: 'plain',
-  delete: 'destructive'
-}
-
-/** swipeActions picks some of the row's actions, those the person may do, for one side of the row. */
-const swipeActions = (actions: RowAction[], ...ids: RowAction['id'][]): SwipeAction[] =>
-  ids
-    .flatMap((id) => actions.find((action) => action.id === id) ?? [])
-    .map(({ id, icon, label, short = label, run }) => ({
-      icon,
-      label: short,
-      tone: TONES[id] ?? 'primary',
-      run
-    }))
-
-function TagsMark({ count }: { count: number }) {
-  const styles = useStyles()
-  if (!count) return null
-  return (
-    <View style={styles.tags}>
-      {count > 1 ? (
-        <Icon name="sell-rounded" size={16} color="primary" style={styles.tagBehind} />
-      ) : null}
-      <Icon
-        name="sell-rounded"
-        size={16}
-        color="primary"
-        style={count > 1 ? styles.tagInFront : undefined}
-      />
-    </View>
-  )
-}
+/** whyFound gives what has the term and the row does not show: the number of the conversation or the e-mail. */
+const whyFound = (
+  { reference_number: number, contact }: RowItem,
+  term: string,
+  shown: (string | null)[]
+) =>
+  shown.some((text) => isIn(text, term))
+    ? undefined
+    : isIn(number, term)
+      ? `#${number}`
+      : isIn(contact.email, term)
+        ? contact.email
+        : undefined
 
 /** named says what a text is before it. What is not known is left out. */
-const named = (what: string | false, text: string | undefined) =>
+const named = (what: string | undefined, text: string | undefined) =>
   [what, text].filter(Boolean).join(': ')
 
-const ownerLabel = (row: ConversationListItem, team: string | undefined) =>
+const ownerLabel = (row: RowItem, team: string | undefined) =>
   row.assigned_user_id
     ? named(t('globals.terms.assignee'), fullName(row.assignee))
     : row.assigned_team_id
       ? named(t('globals.terms.team'), team)
       : ''
 
-/** OwnerMark is the photo of who takes care of the conversation, or of the team it waits for. */
-function OwnerMark({ row, team }: { row: ConversationListItem; team: string | undefined }) {
-  const { assignee } = row
-  if (row.assigned_user_id) {
+const MARK = 18
+
+/**
+ * OwnerMark is the photo of who takes care of the conversation, when it is somebody else, or of the team it waits for.
+ */
+function OwnerMark({ row, team }: { row: RowItem; team: string | undefined }) {
+  const me = useSession((state) => state.agent?.id)
+  const { assigned_user_id: owner, assignee } = row
+  if (owner === me) return null
+  if (owner)
     return assignee ? (
       <Avatar
         name={fullName(assignee)}
         uri={assignee.avatar_url}
-        size={20}
+        size={MARK}
         assistant={assignee.type === 'ai_assistant'}
       />
     ) : (
-      <Icon name="how-to-reg-outline-rounded" size={12} color="mutedForeground" />
+      <Icon name="person-rounded" size={16} color="mutedForeground" />
     )
-  }
   if (!row.assigned_team_id) return null
   return team ? (
-    <Avatar group name={team} size={20} />
+    <Avatar group name={team} size={MARK} />
   ) : (
-    <Icon name="group-outline-rounded" size={12} color="mutedForeground" />
+    <Icon name="group-rounded" size={16} color="mutedForeground" />
+  )
+}
+
+/** PinMark is the pin of what stays on top, leaning as WhatsApp's. */
+export function PinMark() {
+  const styles = useStyles()
+  return (
+    <View style={styles.pin}>
+      <Icon name="keep-rounded" size={16} color="mutedForeground" />
+    </View>
   )
 }
 
 const useStyles = createStyles(() => ({
-  // Two rows in colour, one after the other, do not touch.
-  row: { paddingBottom: 1 },
-  check: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  // Where the web has the button of the mouse's menu. It is what spaces the line, and ends it before the edge.
-  menuPlace: { height: 24 },
-  tags: { flexDirection: 'row' },
-  tagBehind: { opacity: 0.5 },
-  tagInFront: { marginLeft: -10 },
   pin: { transform: [{ rotate: '45deg' }] }
 }))

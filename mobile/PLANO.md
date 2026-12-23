@@ -1,7 +1,7 @@
 # App do Vjud para iPhone: plano
 
 App nativo em React Native, com Expo e TypeScript, feito do zero nesta pasta. A referência de telas, regras e
-visual é o app web deste repositório. Nesta etapa é só iOS; o Android vem depois.
+cores é o app web deste repositório; o desenho é o do iPhone. Nesta etapa é só iOS; o Android vem depois.
 
 - Como rodar e as convenções do código: [LEIA-ME.md](LEIA-ME.md)
 - O que o servidor ganhou para o app: [docs/app-movel.md](../docs/app-movel.md)
@@ -38,8 +38,14 @@ continua atendendo essas listas, e o app as oferece, como pedido.
 
 1. **Nada de site dentro do app.** As telas são nativas. O único navegador embutido mostra o corpo de e-mails em
    HTML, sem scripts e sem acesso à sessão.
-2. **Cores, medidas e ícones vêm do web.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa diferença.
-   O lint recusa cor solta nas telas.
+2. **As cores vêm do web, e o desenho é o do iPhone.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa
+   diferença, e o lint recusa cor solta nas telas. Do sistema são a letra (San Francisco), os ícones (SF Symbols), as abas, as
+   folhas, os menus, as perguntas, os interruptores e o vidro (Liquid Glass, a partir do iOS 26; antes dele, os mesmos
+   componentes pintados). O vidro fica só no que flutua sobre o conteúdo, como a Apple pede.
+   - As conversas têm o layout do WhatsApp para iPhone (medidas, ordem e gestos), com as cores do Vjud. Nada do WhatsApp foi
+     copiado: o fundo, os ícones e os textos são nossos ou do sistema.
+   - Os botões principais são de vidro. Os pequenos, que se repetem em listas, e os de dentro de uma folha, que já é de vidro,
+     são pintados.
 3. **Textos** vêm de `i18n/pt-BR.json`. O que só o app diz fica em `src/i18n/textos/`, e um teste impede repetição.
 4. **Regras** são as do web, importadas direto por `src/shared/viajud.ts` e `src/shared/atendimento.ts`, que dão os
    tipos. Os testes delas rodam também aqui. Muda-se no web, nunca no app.
@@ -96,9 +102,14 @@ Tudo o que está em "O que entra" foi feito. Isto não é igual:
 | Senha nova | o link do e-mail abre a página do web no navegador | é a mesma página para todos |
 | Ausência | o app não marca “ausente” depois de cinco minutos parado | fora da tela ele já encerra a conexão |
 | Conversas | equipes, Minha caixa, Menções, Não atribuídas e visualizações | o web as esconde; o servidor atende, e o pedido as inclui |
+| Lista de conversas | confirmações de entregue e lida, tipo do arquivo e nota privada na linha | é o layout do WhatsApp; precisam da rota nova do servidor |
+| Busca | os resultados não escrevem a prioridade, a caixa nem os nomes do responsável e das etiquetas | seguem a linha da lista, como no WhatsApp |
+| Início | em “Situação das pendentes”, o número de cada tribunal aparece ao tocar na linha | cabe na largura do iPhone |
+| Cálculo | os juros ficam logo abaixo do critério que os pede | no celular, um campo por linha |
 
 O app faz a mais: Face ID, capa de privacidade, avisos no iPhone, aparelhos conectados, seleção de todos os processos
-de um tribunal, busca de contatos junto com a das conversas e pergunta antes de apagar ou trocar o que foi escrito.
+de um tribunal, busca de contatos junto com a das conversas, conversas recentes na busca, bloqueio do contato pela conversa
+e pergunta antes de apagar ou trocar o que foi escrito.
 
 ## Material reaproveitado e licença
 
@@ -109,9 +120,10 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 | Textos em português | `i18n/pt-BR.json` (LibreDesk e tradutores, mais os do Viajud) | AGPL-3.0 |
 | Regras do Viajud | `frontend/apps/main/src/features/viajud/lib` (escritas neste repositório) | AGPL-3.0, com autoria do dono do repositório |
 | Regras do atendimento | os arquivos da decisão 4. São do LibreDesk `email-recipients.js`, `email-sender.js`, `whatsappTemplate.js` e `messageDeliveryStatus.js`; os outros foram escritos neste repositório | AGPL-3.0 |
-| Cores, medidas e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
-| Fonte Inter | rsms/inter | SIL OFL 1.1 (`assets/fonts/Inter-OFL.txt`) |
-| Ícones Material Symbols | Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
+| Cores, raios e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
+| Ícones SF Symbols | o próprio iPhone os desenha; nenhum arquivo deles vai no app | licença da Apple: só em apps para sistemas dela, e não no ícone nem na marca do app |
+| Martelo do ícone do app e contornos do fundo das conversas | Material Symbols, do Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
+| Fonte Inter e ícones Material Symbols | só na prévia do navegador, usada no desenvolvimento: não vão no app | SIL OFL 1.1 e Apache-2.0 |
 | Marca do WhatsApp | `frontend/apps/main/src/components/icons/WhatsAppIcon.vue` | marca da Meta: usada só para dizer de que canal é a conversa |
 | Códigos dos países | `internal/countries/countries.json` (LibreDesk), com os nomes em português do CLDR | AGPL-3.0 e Unicode-3.0 |
 | Emojis e seus nomes em português | emojibase-data 18, com os nomes do CLDR | MIT e Unicode-3.0 |
@@ -126,5 +138,8 @@ para o escritório testar; para publicar, é preciso uma destas saídas:
 2. trocar por textos, valores e regras próprios o que veio do LibreDesk, deixando no app só material do dono do
    repositório.
 
-Nos dois casos: manter o código-fonte da versão publicada acessível, com link no app, e incluir os avisos da Inter e
-dos Material Symbols. Vale confirmar com quem cuida de propriedade intelectual no escritório.
+Nos dois casos: manter o código-fonte da versão publicada acessível, com link no app, e incluir o aviso dos Material
+Symbols. Vale confirmar com quem cuida de propriedade intelectual no escritório.
+
+A versão para Android vai precisar de outros ícones, porque os SF Symbols são só para sistemas da Apple. O nome de cada
+um já é o do Material Symbols correspondente (`src/icons/symbols.ts`).

@@ -12,7 +12,15 @@ import { events, type ConnectionEvents, type ServerEvents } from '@/realtime/eve
 import { followList } from '@/realtime/socket'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
+import { forgetOpened, rememberOpened, restoreRecents } from '../busca/recents'
 import { conversationKeys, findRow, patchConversation } from '../queries'
+import {
+  askLastMessages,
+  contactSaw,
+  updateLastMessage,
+  watchLastMessages,
+  type MessageChange
+} from './lastMessages'
 import { enters, listKey, openListOf, rowsOf, withRows, type ListData } from './listData'
 import { forgetChoice, openList, restoreInbox, useListChoice, type OpenList } from './lists'
 
@@ -54,9 +62,12 @@ function place(conversation: PushedConversation) {
     const known = rows.some((item) => item.uuid === uuid)
     return known || !enters(row, open) ? data : withRows(data, [row, ...rows])
   })
+  // The event does not say how far its last message got, nor what file it has.
+  if (findRow(uuid)) askLastMessages([uuid])
 }
 
 export function removeConversation(uuid: string) {
+  forgetOpened(uuid)
   forEachList((data) => {
     const rows = rowsOf(data)
     const rest = rows.filter((row) => row.uuid !== uuid)
@@ -138,6 +149,7 @@ function listen<Name extends keyof AllEvents>(name: Name, handle: (data: AllEven
  */
 export function watchConversations() {
   void restoreInbox()
+  void restoreRecents()
 
   let waiting: (() => void)[] = []
   let flushing: ReturnType<typeof setTimeout> | undefined
@@ -167,6 +179,7 @@ export function watchConversations() {
   }
 
   const stops = [
+    watchLastMessages(),
     listen('new_message', (data) =>
       soon(() => {
         const message = data as unknown as NewMessage
@@ -174,9 +187,16 @@ export function watchConversations() {
         countUnread(message)
       })
     ),
+    listen('message_update', (data) =>
+      soon(() => updateLastMessage(data as unknown as MessageChange))
+    ),
     listen('new_conversation', (data) => soon(() => place(data as unknown as PushedConversation))),
     listen('conversation_update', ({ uuid, ...change }) =>
-      soon(() => patchConversation(uuid as string, change))
+      soon(() => {
+        patchConversation(uuid as string, change)
+        if (change.contact_last_seen_at)
+          contactSaw(uuid as string, change.contact_last_seen_at as string)
+      })
     ),
     listen('conversation_read', (data) =>
       soon(() => applyRead(data as unknown as ConversationReadState))
@@ -199,7 +219,11 @@ export function watchConversations() {
       void queryClient.invalidateQueries({ queryKey: conversationKeys.lists })
     }),
     queryClient.getQueryCache().subscribe(({ type, query }) => {
-      if (type === 'updated' && query.queryKey[0] === conversationKeys.lists[0]) follow()
+      const [kind, uuid, part] = query.queryKey
+      if (type === 'updated' && kind === conversationKeys.lists[0]) follow()
+      // From a list, a notification or a link: whoever reads the messages has the conversation open.
+      if (type === 'observerAdded' && kind === conversationKeys.opened[0] && part === 'mensagens')
+        rememberOpened(uuid as string)
     }),
     useListChoice.subscribe(follow)
   ]

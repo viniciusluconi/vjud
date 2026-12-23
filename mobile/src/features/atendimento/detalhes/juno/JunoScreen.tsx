@@ -1,52 +1,34 @@
-import { useQuery } from '@tanstack/react-query'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { FlatList, Pressable, ScrollView, View } from 'react-native'
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
+import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import type { CopilotMessage, ToolApproval, UUID } from '@/api/types/atendimento'
-import { useScreenQuery } from '@/api/useScreenQuery'
 import { tellFailure } from '@/api/failure'
+import type { CopilotMessage, UUID } from '@/api/types/atendimento'
+import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { routes } from '@/navigation/routes'
-import { useCan } from '@/session/store'
-import { createStyles, radius, space, withAlpha } from '@/theme'
-import { useAnnounce } from '@/ui/announce'
-import { Button, IconButton } from '@/ui/Button'
-import { Skeleton } from '@/ui/Card'
-import { Header } from '@/ui/Header'
-import { Input } from '@/ui/Input'
-import { confirm, pickOne } from '@/ui/menus'
-import { htmlToText, RichText } from '@/ui/RichText'
-import { copyText } from '@/ui/rows'
+import { createStyles, space } from '@/theme'
+import { useArea } from '@/ui/area'
+import { Button } from '@/ui/Button'
+import { Card } from '@/ui/Card'
+import { confirm } from '@/ui/menus'
 import { Screen } from '@/ui/Screen'
+import { ScrollView } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { toast } from '@/ui/toast'
-import { ToolRequest } from '../../compositor/ToolApprovalBox'
-import { insertIntoReply } from '../../compositor/drafts'
-import { conversationKeys, knownConversation } from '../../queries'
-import {
-  addAsNote,
-  ask,
-  chatQuery,
-  clearChat,
-  decide,
-  JUNO,
-  loadPersona,
-  personasQuery,
-  setPersona,
-  useJuno
-} from './chat'
-import { JunoIcon } from './JunoIcon'
+import { AskBar } from '../../compositor/AskBar'
+import { Chip } from '../../conversa/Bubble'
+import { ChatScrollView } from '../../conversa/ChatScrollView'
+import { Wallpaper } from '../../conversa/Wallpaper'
+import { ask, chatQuery, clearChat, JUNO, loadPersona, useJuno } from './chat'
+import { JunoBubble, Thinking } from './JunoBubbles'
+import { JunoFace } from './JunoFace'
+import { JunoHeader } from './JunoHeader'
 
 /** JunoScreen is the private chat with the AI about a conversation. */
 export function JunoScreen() {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const { uuid } = useLocalSearchParams<{ uuid: UUID }>()
   const thinking = useJuno((state) => state.thinking.includes(uuid))
   const {
@@ -56,6 +38,7 @@ export function JunoScreen() {
     refetch
   } = useScreenQuery({ ...chatQuery(uuid), enabled: !thinking })
   const [text, setText] = useState('')
+  const retry = () => void refetch()
 
   useEffect(() => void loadPersona(), [])
 
@@ -73,134 +56,100 @@ export function JunoScreen() {
     if (sure) await clearChat(uuid).catch((error) => tellFailure(error, chatQuery(uuid).queryKey))
   }
 
-  const lines: (CopilotMessage | 'thinking')[] = [
-    ...(messages ?? []),
-    ...(thinking ? THINKING : [])
-  ]
   return (
-    // Around the header too: it measures itself by its place in what is around it.
-    <KeyboardAvoidingView
-      behavior="padding"
-      // The space for the home indicator is already at the end of the screen.
-      keyboardVerticalOffset={-insets.bottom}
-      style={styles.fill}
+    <Screen
+      header={
+        <JunoHeader
+          canErase={messages?.length ? !thinking : undefined}
+          onErase={() => void erase()}
+        />
+      }
+      footer={
+        messages && (
+          <AskBar
+            text={text}
+            onChange={setText}
+            placeholder={t('copilot.placeholder')}
+            busy={thinking}
+            onSend={() => void send(text.trim())}
+          />
+        )
+      }
     >
-      <Screen
-        header={
-          <Header
-            title={JUNO}
-            leave="back"
-            actions={
-              messages?.length ? (
-                <IconButton
-                  header
-                  icon="ink-eraser-outline-rounded"
-                  label={t('copilot.clearChat')}
-                  disabled={thinking}
-                  onPress={() => void erase()}
-                />
-              ) : null
-            }
-          >
-            <PersonaBar />
-          </Header>
-        }
-      >
-        {messages ? (
-          <>
-            {isError ? (
-              <View style={styles.error}>
-                <ErrorNote error={error} onRetry={() => void refetch()} />
-              </View>
-            ) : null}
-            {lines.length ? (
-              <FlatList
-                inverted
-                // Its top is the end: a touch on the clock would go down to it.
-                scrollsToTop={false}
-                data={lines.reverse()}
-                keyExtractor={(_, index) => String(lines.length - index)}
-                renderItem={({ item }) =>
-                  item === 'thinking' ? (
-                    <Thinking />
-                  ) : (
-                    <Line message={item} uuid={uuid} busy={thinking} />
-                  )
-                }
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="interactive"
-                contentContainerStyle={styles.list}
-              />
-            ) : (
-              <Welcome onAsk={(question) => void send(question)} />
-            )}
-            <View style={[styles.bar, { paddingBottom: insets.bottom + space(3) }]}>
-              <Input
-                multiline
-                value={text}
-                onChangeText={setText}
-                placeholder={t('copilot.placeholder')}
-                accessibilityLabel={t('copilot.placeholder')}
-                style={styles.field}
-                trailing={
-                  <IconButton
-                    icon="send-rounded"
-                    label={t('globals.messages.send')}
-                    color={text.trim() ? 'primary' : 'mutedForeground'}
-                    disabled={!text.trim() || thinking}
-                    onPress={() => void send(text.trim())}
-                  />
-                }
-              />
-            </View>
-          </>
-        ) : isError ? (
-          <Centered>
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          </Centered>
-        ) : (
-          <Loading />
-        )}
-      </Screen>
-    </KeyboardAvoidingView>
+      <Wallpaper />
+      {messages ? (
+        <>
+          {messages.length || thinking ? (
+            <Chat uuid={uuid} messages={messages} thinking={thinking} />
+          ) : (
+            <Welcome onAsk={(question) => void send(question)} />
+          )}
+          {isError ? <OldNote error={error} onRetry={retry} /> : null}
+        </>
+      ) : isError ? (
+        <Centered>
+          <Card style={styles.failure}>
+            <ErrorState error={error} onRetry={retry} />
+          </Card>
+        </Centered>
+      ) : (
+        <Loading />
+      )}
+    </Screen>
   )
 }
 
-const THINKING = ['thinking'] as const
+/** The room after the last line, before the field. */
+const END_SPACE = 18
 
-/** PersonaBar chooses whose way of speaking she borrows, when the office has assistants. */
-function PersonaBar() {
+/** Chat is the list of lines, from the bottom of the screen up. It goes behind the header and the field. */
+function Chat({
+  uuid,
+  messages,
+  thinking
+}: {
+  uuid: UUID
+  messages: CopilotMessage[]
+  thinking: boolean
+}) {
   const styles = useStyles()
-  const persona = useJuno((state) => state.persona)
-  const { data: personas } = useQuery(personasQuery)
-  const gone = !!persona && !!personas && !personas.some(({ id }) => id === persona)
-  useEffect(() => {
-    if (gone) setPersona(0)
-  }, [gone])
-  if (!personas?.length) return null
-  const options = [{ id: 0, name: JUNO }, ...personas].map(({ id, name }) => ({
-    value: id,
-    label: name
-  }))
-  const name = options.find(({ value }) => value === persona)?.label ?? JUNO
-  const choose = async () => {
-    const chosen = await pickOne({ title: t('app.juno.persona'), options, selected: persona })
-    if (chosen !== undefined) setPersona(chosen)
-  }
+  const insets = useSafeAreaInsets()
+  const { top, bottom } = useArea()
+  // What is left of the screen when the chat is short: the keyboard takes it before it pushes anything.
+  const [blank, setBlank] = useState(0)
+  const lines: (CopilotMessage | 'thinking')[] = thinking ? [...messages, 'thinking'] : messages
   return (
-    <Pressable
-      onPress={() => void choose()}
-      hitSlop={{ top: 12, bottom: 4 }}
-      accessibilityRole="button"
-      accessibilityLabel={t('app.juno.persona')}
-      accessibilityValue={{ text: name }}
-      style={styles.persona}
-    >
-      <Text size="xs" color="mutedForeground" numberOfLines={1}>
-        {name}
-      </Text>
-      <Icon name="unfold-more-rounded" size={14} color="mutedForeground" />
-    </Pressable>
+    <FlatList
+      inverted
+      data={lines.toReversed()}
+      keyExtractor={(_, index) => String(lines.length - index)}
+      renderItem={({ item }) =>
+        item === 'thinking' ? (
+          <Thinking />
+        ) : (
+          <JunoBubble message={item} uuid={uuid} busy={thinking} />
+        )
+      }
+      renderScrollComponent={(props) => (
+        <ChatScrollView {...props} offset={insets.bottom + blank} />
+      )}
+      // Turned over: its top is the end of the screen.
+      scrollIndicatorInsets={{ top: bottom, bottom: top }}
+      contentContainerStyle={[styles.chat, { paddingBottom: top }]}
+      ListHeaderComponentStyle={styles.grow}
+      ListHeaderComponent={
+        <View style={styles.grow}>
+          <View style={{ height: END_SPACE + bottom }} />
+          <View
+            style={styles.grow}
+            onLayout={({ nativeEvent }) => setBlank(nativeEvent.layout.height)}
+          />
+        </View>
+      }
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      accessibilityRole="list"
+    />
   )
 }
 
@@ -209,266 +158,64 @@ function Welcome({ onAsk }: { onAsk: (question: string) => void }) {
   return (
     <ScrollView
       alwaysBounceVertical={false}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
       contentContainerStyle={styles.welcome}
     >
-      <Face size={48} />
-      <View style={styles.greeting}>
-        <Text size="base" weight="semibold" align="center">
-          {JUNO}
-        </Text>
+      <JunoFace size={80} />
+      <Text size="xl" weight="bold" align="center">
+        {JUNO}
+      </Text>
+      <Chip>
         <Text color="mutedForeground" align="center">
           {t('copilot.emptyState', { name: JUNO })}
         </Text>
-      </View>
+      </Chip>
       <View style={styles.presets}>
         {[t('copilot.preset.summarize'), t('copilot.preset.nextStep')].map((question) => (
-          <Pressable
+          <Button
             key={question}
+            variant="outline"
+            label={question}
             onPress={() => onAsk(question)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.preset, pressed && styles.pressed]}
-          >
-            <Text>{question}</Text>
-          </Pressable>
+          />
         ))}
       </View>
     </ScrollView>
   )
 }
 
-/** Face is Juno's. Beside what she says it is read by her name. */
-function Face({ size, name }: { size: number; name?: string }) {
+/** OldNote says, over what was already read, that it could not be read again. */
+function OldNote({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const styles = useStyles()
+  const { top } = useArea()
   return (
-    <View
-      accessible={name !== undefined}
-      accessibilityLabel={name}
-      style={[styles.face, { width: size, height: size, borderRadius: size / 2 }]}
-    >
-      <JunoIcon size={(size * 2) / 3} />
-    </View>
-  )
-}
-
-function Line({ message, uuid, busy }: { message: CopilotMessage; uuid: UUID; busy: boolean }) {
-  const styles = useStyles()
-  if (message.role === 'user') {
-    return (
-      <View style={[styles.line, styles.mine]}>
-        <View style={[styles.bubble, styles.question]}>
-          <Text
-            color="primaryForeground"
-            selectable
-            accessibilityLabel={`${t('globals.terms.you')}: ${message.content}`}
-          >
-            {message.content}
-          </Text>
-        </View>
-      </View>
-    )
-  }
-  return (
-    <View style={styles.line}>
-      <Face size={24} name={JUNO} />
-      <View style={styles.said}>
-        {message.approval ? (
-          <Permission approval={message.approval} uuid={uuid} busy={busy} />
-        ) : (
-          <>
-            <View style={[styles.bubble, styles.answer]}>
-              <RichText html={message.content} selectable />
-            </View>
-            <AnswerActions html={message.content} uuid={uuid} />
-          </>
-        )}
-      </View>
-    </View>
-  )
-}
-
-/** AnswerActions takes an answer out of the private chat: to anywhere, to the reply or to a note. */
-function AnswerActions({ html, uuid }: { html: string; uuid: UUID }) {
-  const styles = useStyles()
-  const canReply = useCan('messages:write')
-  const canNote = useCan('messages:write_private')
-  const [busy, setBusy] = useState(false)
-
-  const insert = () => {
-    const conversation = knownConversation(uuid)
-    if (!conversation) return
-    insertIntoReply(conversation, html)
-    router.dismissTo(routes.conversation(uuid))
-  }
-  const note = async () => {
-    setBusy(true)
-    try {
-      await addAsNote(uuid, html)
-      toast.success(t('copilot.noteAdded'))
-    } catch (error) {
-      tellFailure(error, conversationKeys.messages(uuid))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <View style={styles.actions}>
-      <IconButton
-        size="icon-sm"
-        icon="content-copy-outline-rounded"
-        color="mutedForeground"
-        label={t('globals.terms.copy')}
-        onPress={() => void copyText(htmlToText(html), t('globals.messages.copied'))}
-      />
-      {canReply ? (
-        <IconButton
-          size="icon-sm"
-          icon="reply-outline-rounded"
-          color="mutedForeground"
-          label={t('copilot.insertIntoReply')}
-          onPress={insert}
-        />
-      ) : null}
-      {canNote ? (
-        <IconButton
-          size="icon-sm"
-          icon="sticky-note-2-outline-rounded"
-          color="mutedForeground"
-          label={t('copilot.addAsPrivateNote')}
-          loading={busy}
-          onPress={() => void note()}
-        />
-      ) : null}
-    </View>
-  )
-}
-
-/** Permission is where she stops to ask whether she may use something outside the conversation. */
-function Permission({
-  approval,
-  uuid,
-  busy
-}: {
-  approval: ToolApproval
-  uuid: UUID
-  busy: boolean
-}) {
-  const styles = useStyles()
-  return (
-    <View style={styles.permission}>
-      <Text weight="semibold">{t('ai.toolApprovalTitle')}</Text>
-      <ToolRequest approval={approval} />
-      <View style={styles.decision}>
-        <Button
-          size="sm"
-          variant="outline"
-          label={t('globals.messages.reject')}
-          disabled={busy}
-          onPress={() => void decide(uuid, approval, false)}
-        />
-        <Button
-          size="sm"
-          label={t('globals.messages.approveAndRun')}
-          disabled={busy}
-          onPress={() => void decide(uuid, approval, true)}
-        />
-      </View>
-    </View>
-  )
-}
-
-const THINKING_LINES = ['100%', '80%', '60%'] as const
-
-function Thinking() {
-  const styles = useStyles()
-  useAnnounce(t('copilot.thinking'))
-  return (
-    <View
-      style={styles.line}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t('copilot.thinking')}
-    >
-      <Face size={24} />
-      <View style={styles.thoughts}>
-        {THINKING_LINES.map((width) => (
-          <Skeleton key={width} style={{ width, height: 10, borderRadius: 5 }} />
-        ))}
-      </View>
+    <View style={[styles.old, { top: top + space(2) }]}>
+      <ErrorNote error={error} onRetry={onRetry} />
     </View>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  fill: { flex: 1 },
-  error: { paddingHorizontal: space(4), paddingTop: space(4) },
-  persona: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: space(1.5),
-    maxWidth: '100%',
-    // Under the title, and not under the button to go back.
-    marginLeft: space(10),
-    paddingLeft: space(3),
-    paddingRight: space(4),
-    paddingBottom: space(3)
-  },
-  list: { gap: space(4), padding: space(4) },
+  grow: { flexGrow: 1 },
+  chat: { flexGrow: 1, paddingHorizontal: space(4) },
   welcome: {
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space(4),
+    gap: space(3),
     padding: space(8)
   },
-  greeting: { gap: space(1) },
-  presets: { alignSelf: 'stretch', gap: space(2) },
-  preset: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: space(5),
-    paddingVertical: space(2),
-    borderRadius: 18,
+  presets: { alignSelf: 'stretch', gap: space(2.5), marginTop: space(3) },
+  failure: { marginHorizontal: space(4) },
+  // The chat would be seen through the notice.
+  old: {
+    position: 'absolute',
+    left: space(4),
+    right: space(4),
+    borderRadius: 20,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.input
-  },
-  pressed: { backgroundColor: colors.chatHover },
-  face: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundImage: `linear-gradient(135deg, ${withAlpha(colors.primary, 0.22)}, ${withAlpha(colors.success, 0.12)})`
-  },
-  line: { flexDirection: 'row', gap: space(2) },
-  mine: { justifyContent: 'flex-end' },
-  said: { flexShrink: 1, maxWidth: '85%', alignItems: 'flex-start', gap: space(1) },
-  bubble: {
-    paddingHorizontal: space(3),
-    paddingVertical: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous'
-  },
-  question: { maxWidth: '85%', backgroundColor: colors.primary },
-  answer: { backgroundColor: colors.muted },
-  actions: { flexDirection: 'row', gap: space(1) },
-  permission: {
-    gap: space(3),
-    padding: space(3),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.card
-  },
-  decision: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space(2) },
-  thoughts: { flex: 1, maxWidth: '85%', gap: space(3), paddingVertical: space(2.5) },
-  bar: {
-    paddingHorizontal: space(3),
-    paddingTop: space(3),
-    borderTopWidth: 1,
-    borderTopColor: colors.border
-  },
-  field: { alignItems: 'flex-end', backgroundColor: colors.background }
+  }
 }))

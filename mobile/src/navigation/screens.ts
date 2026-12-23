@@ -82,7 +82,7 @@ export function useScreenOptions() {
   const { scheme, colors } = useTheme()
   return {
     headerShown: false,
-    contentStyle: { backgroundColor: colors.card },
+    contentStyle: { backgroundColor: colors.background },
     // Inside a navigator each screen answers for the iPhone's status bar.
     statusBarStyle: scheme === 'dark' ? 'light' : 'dark'
   } as const

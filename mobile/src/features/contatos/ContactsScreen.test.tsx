@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native'
 
 import { contactRecord } from '../../../testes/contatos'
 import { renderUi, signInAs } from '../../../testes/render'
@@ -102,6 +102,26 @@ test('the order is chosen by field and by direction', async () => {
   await waitFor(() =>
     expect(asked.at(-1)?.query).toMatchObject({ order_by: 'users.email', order: 'asc' })
   )
+})
+
+test('the contacts come under the letter or the month they are in order of', async () => {
+  const dated = (person: (typeof people)[number], created_at: string) => ({ ...person, created_at })
+  const written = [
+    dated(people[0]!, '2026-08-02T12:00:00Z'),
+    { ...dated(people[1]!, '2026-08-01T12:00:00Z'), email: null },
+    dated(people[2]!, '2026-05-10T12:00:00Z')
+  ]
+  await open({ ...everyone, results: written })
+  await screen.findByText('Ana')
+  const titles = () =>
+    within(screen.getByTestId('contatos'))
+      .getAllByRole('header')
+      .map(({ props }) => props.children)
+  expect(titles()).toEqual(['Agosto de 2026', 'Maio de 2026'])
+  await fireEvent.press(screen.getByRole('button', { name: 'Ordenar por' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'E-mail' }))
+  // Who has no e-mail goes where the iPhone puts what does not begin with a letter.
+  await waitFor(() => expect(titles()).toEqual(['A', '#', 'C']))
 })
 
 test('nobody found is said, and a refusal too, with a way to try again', async () => {

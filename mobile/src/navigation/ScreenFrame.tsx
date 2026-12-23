@@ -20,7 +20,11 @@ export function ScreenFrame({ name, children }: { name: string; children: ReactN
         ) : (
           <Screen header={<Header title="" leave={options?.presentation ? 'close' : 'back'} />}>
             <Centered>
-              <EmptyState icon="lock-outline-rounded" title={t('status.deniedPermission')} />
+              <EmptyState
+                icon="lock-outline-rounded"
+                title={t('status.deniedPermission')}
+                description={t('app.state.deniedDescription')}
+              />
             </Centered>
           </Screen>
         )}
@@ -51,9 +55,7 @@ export const BrokenScreen = ({ onRetry }: { onRetry: () => void }) => (
       icon="error-outline-rounded"
       title={t('globals.messages.somethingWentWrong')}
       description={t('app.error.crash')}
-      action={
-        <Button size="sm" variant="outline" label={t('viajud.action.tryAgain')} onPress={onRetry} />
-      }
+      action={<Button variant="outline" label={t('viajud.action.tryAgain')} onPress={onRetry} />}
     />
   </Centered>
 )

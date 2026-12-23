@@ -69,25 +69,27 @@ export const forTouch = (text: string) =>
 // ---------------------------------------------------------------- the thread
 
 export interface ThreadRow {
+  key: string
   message: AIThreadMessage
   /** It is the first of its day. */
   day: boolean
   /** It is the first the person had not read when the thread was opened. */
   unread: boolean
-  /** It is the first of a run by the same author, which gets the bubble's tail. */
+  /** The first of a run by the same author, and the last, which gets the bubble's tail. */
   first: boolean
+  last: boolean
 }
 
 /** rowsOf lays the messages out, oldest first. */
 export function rowsOf(messages: AIThreadMessage[], unreadFrom: number | null): ThreadRow[] {
-  let shown = false
-  return messages.map((message, index) => {
+  const from = unreadFrom === null ? -1 : messages.findIndex(({ id }) => id >= unreadFrom)
+  const rows = messages.map((message, index) => {
     const before = messages[index - 1]
     const day = !before || !isSameDay(new Date(before.created_at), new Date(message.created_at))
-    const unread = !shown && unreadFrom !== null && message.id >= unreadFrom
-    if (unread) shown = true
+    const unread = index === from
     const sameAuthor =
       before?.author === message.author && (before?.author_id ?? 0) === (message.author_id ?? 0)
-    return { message, day, unread, first: day || unread || !sameAuthor }
+    return { key: message.uuid, message, day, unread, first: day || unread || !sameAuthor }
   })
+  return rows.map((row, index) => ({ ...row, last: rows[index + 1]?.first ?? true }))
 }

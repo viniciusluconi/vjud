@@ -9,6 +9,7 @@ import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { AssistantScreen } from './AssistantScreen'
 
 jest.mock('expo-router', () => jest.requireActual('../../../../testes/router'))
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(), setAudioModeAsync: jest.fn() }))
 
 const THREADS = 'GET /api/v1/ai/threads'
 const MESSAGES = '/api/v1/ai/threads/1/messages'
@@ -78,9 +79,14 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const asksOf = (asked: Asked[], what: string) => asked.filter((item) => item.what === what)
 const toasts = () => useToasts.getState().items.map(({ text }) => text)
 
+/** Opens the menu of the last message as a screen reader does. The newest one comes first. */
+const openMenu = () =>
+  fireEvent(screen.getAllByLabelText(/, \d\d:\d\d$/)[0]!, 'accessibilityAction', {
+    nativeEvent: { actionName: 'menu' }
+  })
+
 async function chooseFromMenu(item: string) {
-  // The newest message comes first.
-  await userEvent.press(screen.getAllByRole('button', { name: 'Abrir opções de mensagem' })[0]!)
+  await openMenu()
   await userEvent.press(await screen.findByRole('button', { name: item }))
 }
 
@@ -144,7 +150,7 @@ test('without permission to write, the thread is only read', async () => {
   await screen.findByText('Aceitar o parcelamento')
   expect(screen.queryByRole('button', { name: 'Aceitar sugestão' })).toBeNull()
   expect(screen.queryByLabelText('Escreva uma orientação para a IA')).toBeNull()
-  await userEvent.press(screen.getAllByRole('button', { name: 'Abrir opções de mensagem' })[0]!)
+  await openMenu()
   await screen.findByRole('button', { name: 'Copiar' })
   expect(screen.queryByRole('button', { name: 'Responder' })).toBeNull()
 })
@@ -180,6 +186,45 @@ test('without a connection it says so, and tries again when asked', async () => 
   await userEvent.press(button('Tentar novamente'))
   expect(await screen.findByText('Bom dia, equipe')).toBeOnTheScreen()
   expect(await screen.findByText('Íris')).toBeOnTheScreen()
+})
+
+test('what is written while the thread is still on its way waits for it', async () => {
+  let arrive: (messages: AIThreadMessage[]) => void = () => undefined
+  serve({
+    ...common,
+    [`GET ${MESSAGES}`]: () => new Promise((resolve) => (arrive = resolve as typeof arrive))
+  })
+  await openScreen()
+  await fireEvent.changeText(
+    await screen.findByLabelText('Escreva uma orientação para a IA'),
+    'Atendemos até as 18 horas'
+  )
+  expect(button('Enviar')).toBeDisabled()
+  await act(async () => arrive([message(19)]))
+  await screen.findByText(/Mensagem 19/)
+  expect(button('Enviar')).toBeEnabled()
+})
+
+test('older messages that did not come say why, and come when asked again', async () => {
+  const newest = Array.from({ length: 40 }, (_, index) => message(100 + index))
+  let works = false
+  serve({
+    ...common,
+    [`GET ${MESSAGES}`]: ({ query }: Asked) => {
+      if (query.before_id !== '100') return newest
+      if (!works) throw new Refusal(500, 'O banco de dados não respondeu')
+      return [message(99)]
+    }
+  })
+  await openScreen()
+  await userEvent.press(
+    await screen.findByRole('button', { name: 'Carregar mensagens anteriores' })
+  )
+  expect(await screen.findByText('O banco de dados não respondeu')).toBeOnTheScreen()
+  works = true
+  await userEvent.press(button('Tentar novamente'))
+  expect(await screen.findByText(/Aqui a IA faz pedidos/)).toBeOnTheScreen()
+  expect(screen.queryByText('O banco de dados não respondeu')).toBeNull()
 })
 
 test('what was not read is marked where it begins, and told to the server as read', async () => {

@@ -1,7 +1,7 @@
 import * as Application from 'expo-application'
 import { router, useFocusEffect, useScrollToTop, type Href } from 'expo-router'
-import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { Pressable, View } from 'react-native'
 
 import { tellFailure } from '@/api/failure'
 import type { Availability } from '@/api/types/account'
@@ -16,15 +16,15 @@ import { refreshAgent, setLockEnabled, signOut, useAgent, useCan, useSession } f
 import { askIdentity, lockKind } from '@/session/lock'
 import { setAvailability } from '@/session/presence'
 import { serverName } from '@/session/server'
-import { createStyles, space, useAppearance, type AppearanceChoice } from '@/theme'
+import { createStyles, greyFill, space, useAppearance, type AppearanceChoice } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { countText } from '@/ui/Badge'
-import { Separator } from '@/ui/Card'
 import { Tabs, type TabItem } from '@/ui/controls'
 import { Header } from '@/ui/Header'
 import { confirm } from '@/ui/menus'
-import { Row, SectionLabel, SwitchRow, usePullToRefresh } from '@/ui/rows'
+import { Group, Row, SwitchRow, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { ScrollView, type ScrollHandle } from '@/ui/scroll'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
@@ -37,35 +37,33 @@ export function MoreScreen() {
   // Only the app's own session is on the list of phones; the web's cookies are not.
   const hasDevices = useSession(({ credential }) => credential?.kind === 'app')
   const refreshControl = usePullToRefresh(refreshAgent)
-  const page = useRef<ComponentRef<typeof ScrollView>>(null)
+  const page = useRef<ScrollHandle>(null)
   useScrollToTop(page)
   // The only tab without the bell, which does this in the others.
   useFocusEffect(onFirstScreen)
+  const lock = useLockKind()
   return (
-    <Screen header={<Header title={t('globals.terms.more')} />}>
-      <ScrollView
-        ref={page}
-        contentInsetAdjustmentBehavior="automatic"
-        refreshControl={refreshControl}
-        contentContainerStyle={styles.page}
-      >
-        <Person />
+    <Screen tab header={<Header title={t('globals.terms.more')} />}>
+      <ScrollView ref={page} refreshControl={refreshControl} contentContainerStyle={styles.page}>
+        <Group>
+          <Person />
+        </Group>
         <Presence />
         {viajud || contacts ? (
-          <Group>
+          <Group icons>
             {viajud ? (
-              <>
-                <Link
-                  icon="calculate-outline-rounded"
-                  title={t('viajud.nav.calculation')}
-                  to={routes.calculation()}
-                />
-                <Link
-                  icon="school-outline-rounded"
-                  title={t('viajud.nav.rules')}
-                  to={routes.rules()}
-                />
-              </>
+              <Link
+                icon="calculate-outline-rounded"
+                title={t('viajud.nav.calculation')}
+                to={routes.calculation()}
+              />
+            ) : null}
+            {viajud ? (
+              <Link
+                icon="school-outline-rounded"
+                title={t('viajud.nav.rules')}
+                to={routes.rules()}
+              />
             ) : null}
             {contacts ? (
               <Link
@@ -76,7 +74,7 @@ export function MoreScreen() {
             ) : null}
           </Group>
         ) : null}
-        <Group>
+        <Group icons>
           <Notifications />
           <Link
             icon="settings-outline-rounded"
@@ -85,8 +83,8 @@ export function MoreScreen() {
           />
         </Group>
         <Theme />
-        <Group>
-          <Lock />
+        <Group icons>
+          {lock ? <Lock kind={lock} /> : null}
           {hasDevices ? (
             <Link
               icon="devices-outline-rounded"
@@ -99,16 +97,6 @@ export function MoreScreen() {
         <Installation />
       </ScrollView>
     </Screen>
-  )
-}
-
-const Group = ({ children }: { children: ReactNode }) => {
-  const styles = useStyles()
-  return (
-    <View style={styles.group}>
-      <Separator inset={space(4)} style={styles.separator} />
-      {children}
-    </View>
   )
 }
 
@@ -140,7 +128,7 @@ function Person() {
           </Text>
         ) : null}
       </View>
-      <Icon name="chevron-right-rounded" size={16} color="mutedForeground" />
+      <Icon name="chevron-right-rounded" size={14} color="mutedForeground" />
     </Pressable>
   )
 }
@@ -163,7 +151,7 @@ function Presence() {
   const reassigning = shown === 'away_and_reassigning'
   const away = shown === 'away_manual' || reassigning
   return (
-    <>
+    <Group>
       <SwitchRow
         title={t('navigation.away')}
         checked={away}
@@ -177,22 +165,21 @@ function Presence() {
         disabled={target !== null}
         onChange={(on) => void change(on ? 'away_and_reassigning' : 'away_manual')}
       />
-    </>
+    </Group>
   )
 }
 
 const THEMES: TabItem<AppearanceChoice>[] = [
-  { value: 'auto', label: t('globals.terms.system'), icon: 'mobile-outline-rounded' },
-  { value: 'light', label: t('globals.terms.light'), icon: 'light-mode-outline-rounded' },
-  { value: 'dark', label: t('globals.terms.dark'), icon: 'dark-mode-outline-rounded' }
+  { value: 'auto', label: t('globals.terms.system') },
+  { value: 'light', label: t('globals.terms.light') },
+  { value: 'dark', label: t('globals.terms.dark') }
 ]
 
 function Theme() {
   const styles = useStyles()
   const { appearance, setAppearance } = useAppearance()
   return (
-    <Group>
-      <SectionLabel>{t('globals.terms.theme')}</SectionLabel>
+    <Group title={t('globals.terms.theme')}>
       <Tabs fill items={THEMES} value={appearance} onChange={setAppearance} style={styles.themes} />
     </Group>
   )
@@ -222,20 +209,22 @@ function Notifications() {
   )
 }
 
-/** Lock asks for Face ID to open the app. It is only offered where there is one set up. */
-function Lock() {
-  const enabled = useSession((state) => state.lockEnabled)
+/** useLockKind is what this phone knows its owner by. Nothing while none is set up. */
+function useLockKind() {
   const [kind, setKind] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
   useFocusEffect(
     useCallback(() => {
       // It may have been set up in the iPhone's own settings meanwhile.
       void lockKind().then(setKind, () => setKind(null))
     }, [])
   )
+  return kind
+}
 
-  if (!kind) return null
+/** Lock asks for Face ID to open the app. It is only offered where there is one set up. */
+function Lock({ kind }: { kind: string }) {
+  const enabled = useSession((state) => state.lockEnabled)
+  const [busy, setBusy] = useState(false)
   return (
     <SwitchRow
       icon="lock-outline-rounded"
@@ -306,22 +295,16 @@ function Installation() {
 }
 
 const useStyles = createStyles((colors) => ({
-  page: { paddingTop: space(2), paddingBottom: space(6) },
-  person: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(4),
-    marginHorizontal: space(2),
+  page: {
+    gap: space(6),
     paddingHorizontal: space(4),
-    paddingVertical: space(3),
-    borderRadius: 16,
-    borderCurve: 'continuous'
+    paddingTop: space(2),
+    paddingBottom: space(6)
   },
-  pressed: { backgroundColor: colors.chatHover },
+  person: { flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4) },
+  pressed: { backgroundColor: greyFill(colors) },
   names: { flex: 1, minWidth: 0 },
-  group: { paddingTop: space(2) },
-  separator: { marginBottom: space(2) },
-  themes: { marginHorizontal: space(4), marginBottom: space(1) },
+  themes: { margin: space(3) },
   unread: {
     minWidth: 20,
     minHeight: 20,
@@ -331,5 +314,5 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 999,
     backgroundColor: colors.destructive
   },
-  installation: { paddingTop: space(6), paddingHorizontal: space(6), gap: space(1) }
+  installation: { paddingHorizontal: space(6), gap: space(1) }
 }))

@@ -16,7 +16,13 @@ export type { MenuEntry, PdfFailure, PdfReaderRef, Sound } from './types'
 
 const fill: CSSProperties = { border: 0, width: '100%', height: '100%' }
 
-export function PdfReader({ file, surface, style, onLoad, onPage }: PdfReaderProps) {
+/** Nothing goes behind the bars here. */
+const between = (covered?: PdfReaderProps['covered']) => ({
+  paddingTop: covered?.top,
+  paddingBottom: covered?.bottom
+})
+
+export function PdfReader({ file, surface, covered, style, onLoad, onPage }: PdfReaderProps) {
   const started = useRef(false)
   useEffect(() => {
     if (started.current) return
@@ -25,20 +31,20 @@ export function PdfReader({ file, surface, style, onLoad, onPage }: PdfReaderPro
     onPage(1)
   }, [onLoad, onPage])
   return (
-    <View style={[{ backgroundColor: surface }, style]}>
+    <View style={[{ backgroundColor: surface }, between(covered), style]}>
       <object data={file} type="application/pdf" style={fill} />
     </View>
   )
 }
 
-export function QuickLook({ file, style, onFail }: QuickLookProps) {
+export function QuickLook({ file, covered, style, onFail }: QuickLookProps) {
   // A browser only shows pictures by itself.
   const known = /\.(?:png|jpe?g|gif|webp)$/i.test(file)
   useEffect(() => {
     if (!known) onFail()
   }, [known, onFail])
   return (
-    <View style={style}>
+    <View style={[between(covered), style]}>
       <iframe src={file} style={{ ...fill, objectFit: 'contain' }} />
     </View>
   )

@@ -5,13 +5,13 @@ import { answer, CONVERSATION, ME, message } from './testMessages'
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 11, day, hour, minute).toISOString()
 
-/** The rows from top to bottom, as they are read on the screen. */
+/** The rows from top to bottom, as they are read on the screen: a run goes from ">" to "<". */
 const read = (rows: Row[]) =>
   [...rows].reverse().map((row) => {
     if (row.kind === 'day') return 'dia'
     if (row.kind === 'unread') return `${row.unread.count} novas`
     if (row.kind === 'activity') return 'aviso'
-    return `${row.first ? '>' : ' '}${row.message.uuid}`
+    return `${row.first ? '>' : ' '}${row.message.uuid}${row.last ? '<' : ' '}`
   })
 
 const build = (
@@ -37,10 +37,10 @@ test('each day is named over its first message', () => {
     message({ uuid: 'a', created_at: at(21, 23, 59) }),
     message({ uuid: 'b', created_at: at(22, 0, 1) })
   ])
-  expect(read(rows)).toEqual(['dia', '>a', 'dia', '>b'])
+  expect(read(rows)).toEqual(['dia', '>a<', 'dia', '>b<'])
 })
 
-test('messages of one person make a run, and only its first has a tail', () => {
+test('messages of one person make a run: its first says whose it is, and its last has the tail', () => {
   const rows = build([
     message({ uuid: 'a', created_at: at(22, 9, 0) }),
     message({ uuid: 'b', created_at: at(22, 9, 1) }),
@@ -48,7 +48,7 @@ test('messages of one person make a run, and only its first has a tail', () => {
     answer({ uuid: 'd', created_at: at(22, 9, 3), sender_id: 9 }),
     answer({ uuid: 'e', created_at: at(22, 9, 4), sender_id: 9, private: true })
   ])
-  expect(read(rows)).toEqual(['dia', '>a', ' b', '>c', '>d', '>e'])
+  expect(read(rows)).toEqual(['dia', '>a ', ' b<', '>c<', '>d<', '>e<'])
 })
 
 test('a notice and a message that failed break the run', () => {
@@ -59,7 +59,7 @@ test('a notice and a message that failed break the run', () => {
     answer({ uuid: 'c', created_at: at(22, 9, 3), status: 'failed' }),
     answer({ uuid: 'd', created_at: at(22, 9, 4) })
   ])
-  expect(read(rows)).toEqual(['dia', '>a', 'aviso', '>b', '>c', '>d'])
+  expect(read(rows)).toEqual(['dia', '>a<', 'aviso', '>b<', '>c<', '>d<'])
 })
 
 test('what is being sent goes at the end, with its state', () => {
@@ -67,7 +67,7 @@ test('what is being sent goes at the end, with its state', () => {
     [answer({ uuid: 'a', created_at: at(22, 9, 0) })],
     [outgoing({ state: 'uncertain' }), outgoing({ echoId: 'pending-2' })]
   )
-  expect(read(rows)).toEqual(['dia', '>a', '>pending-1', '>pending-2'])
+  expect(read(rows)).toEqual(['dia', '>a<', '>pending-1<', '>pending-2<'])
   expect(rows[1]).toMatchObject({ kind: 'message', message: { status: 'failed' } })
   expect(rows[0]).toMatchObject({ kind: 'message', message: { status: 'pending' } })
 })
@@ -78,9 +78,9 @@ test('what was not sent stays where it was said, and goes to the end when it is 
     message({ uuid: 'b', created_at: at(22, 10, 40) })
   ]
   const failed = outgoing({ state: 'failed', createdAt: at(22, 10, 30) })
-  expect(read(build(messages, [failed]))).toEqual(['dia', '>a', '>pending-1', '>b'])
+  expect(read(build(messages, [failed]))).toEqual(['dia', '>a<', '>pending-1<', '>b<'])
   const again = outgoing({ state: 'sending', createdAt: at(22, 10, 30) })
-  expect(read(build(messages, [again]))).toEqual(['dia', '>a', ' b', '>pending-1'])
+  expect(read(build(messages, [again]))).toEqual(['dia', '>a ', ' b<', '>pending-1<'])
 })
 
 test('the server message takes the place of the one being sent, in the same row', () => {
@@ -89,7 +89,7 @@ test('the server message takes the place of the one being sent, in the same row'
     [answer({ uuid: 'z', created_at: at(22, 10, 30), meta: { echo_id: 'pending-1' } })],
     [outgoing()]
   )
-  expect(read(arrived)).toEqual(['dia', '>z'])
+  expect(read(arrived)).toEqual(['dia', '>z<'])
   expect(arrived[0]!.key).toBe(waiting[0]!.key)
 })
 
@@ -100,7 +100,17 @@ test('what was not read is marked before its first message, under the day', () =
     message({ uuid: 'c', created_at: at(22, 10) })
   ]
   const unread = unreadOf([...messages].reverse(), 2, ME.id)
-  expect(read(build(messages, [], unread))).toEqual(['dia', '>a', 'dia', '2 novas', '>b', ' c'])
+  expect(read(build(messages, [], unread))).toEqual(['dia', '>a<', 'dia', '2 novas', '>b ', ' c<'])
+})
+
+test('the mark of what was not read parts a run', () => {
+  const messages = [
+    message({ uuid: 'a', created_at: at(22, 9, 0) }),
+    message({ uuid: 'b', created_at: at(22, 9, 1) }),
+    message({ uuid: 'c', created_at: at(22, 9, 2) })
+  ]
+  const unread = unreadOf([...messages].reverse(), 1, ME.id)
+  expect(read(build(messages, [], unread))).toEqual(['dia', '>a ', ' b<', '1 novas', '>c<'])
 })
 
 test('notices and what the person sent do not count as not read', () => {

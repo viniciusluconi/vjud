@@ -127,6 +127,12 @@ export const newEmail: Place = {
 export const editWhatsApp = (change: Partial<WhatsAppDraft>) =>
   useNewConversation.setState(({ whatsapp }) => ({ whatsapp: { ...whatsapp, ...change } }))
 
+/** addressOf is what the message of a channel goes to: an e-mail or a number. Empty while nobody was chosen. */
+export const addressOf: Record<NewChannel, (state: NewConversation) => string> = {
+  email: ({ email }) => email.to.trim(),
+  whatsapp: ({ whatsapp }) => whatsapp.number.trim()
+}
+
 const written = (...texts: (string | null)[]) => texts.some((text) => text?.trim())
 
 /** isStarted tells whether there is something to lose in a channel. A contact or an inbox alone is not. */

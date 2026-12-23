@@ -1,15 +1,17 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { View, type HostInstance } from 'react-native'
 
 import type { CalculationResult as Result } from '@/api/types/calculo'
 import type { CaseFile } from '@/api/types/viajud'
 import { t } from '@/i18n'
 import { isoDayToBR, splitCriterion } from '@/shared/viajud'
-import { createStyles, radius, space, withAlpha } from '@/theme'
-import { Card, NoteBox } from '@/ui/Card'
+import { createStyles, space } from '@/theme'
+import { Card, NoteBox, Separator } from '@/ui/Card'
 import { Text } from '@/ui/Text'
-import { Fact, FileList } from '../components/case'
+import { FileRows } from '../case/FileRows'
+import { Fact } from '../components/case'
 import { money, number } from '../format'
+import { Part } from './parts'
 
 interface Props {
   result: Result
@@ -23,33 +25,31 @@ export function CalculationResult({ result, files, titleRef }: Props) {
   const styles = useStyles()
   const until = isoDayToBR(result.parametros.data_calculo)
   return (
-    <Card>
-      <View style={styles.blocks}>
-        <View ref={titleRef} accessible accessibilityRole="header">
-          <Text size="base" weight="semibold">
-            {t('viajud.calc.result')}
-          </Text>
-        </View>
-        {files.length ? (
-          <View>
-            <FileList files={files} />
-          </View>
-        ) : null}
-        {result.avisos.length ? (
-          <NoteBox tone="warning">
-            {result.avisos.map((warning, index) => (
-              <Text key={index} style={styles.relaxed}>
-                {warning}
-              </Text>
-            ))}
-          </NoteBox>
-        ) : null}
-        <Facts result={result} />
-        <Instalments result={result} until={until} />
-        {result.abatimentos.length ? <Payments payments={result.abatimentos} /> : null}
-        <Totals result={result} until={until} />
+    <View style={styles.parts}>
+      <View ref={titleRef} accessible accessibilityRole="header" style={styles.title}>
+        <Text size="xl" weight="bold">
+          {t('viajud.calc.result')}
+        </Text>
       </View>
-    </Card>
+      {files.length ? (
+        <Card flush>
+          <FileRows files={files} />
+        </Card>
+      ) : null}
+      {result.avisos.length ? (
+        <NoteBox tone="warning">
+          {result.avisos.map((warning, index) => (
+            <Text key={index} relaxed>
+              {warning}
+            </Text>
+          ))}
+        </NoteBox>
+      ) : null}
+      <Facts result={result} />
+      <Instalments result={result} until={until} />
+      {result.abatimentos.length ? <Payments payments={result.abatimentos} /> : null}
+      <Totals result={result} until={until} />
+    </View>
   )
 }
 
@@ -62,13 +62,32 @@ function Facts({ result: { parametros, criterios_texto: criteria } }: { result: 
     ...criteria.map(splitCriterion)
   ].filter(({ value }) => value)
   return (
-    <View style={styles.facts}>
-      {facts.map(({ label, value }) => (
-        <Fact key={label + value} label={label}>
-          {value}
-        </Fact>
-      ))}
-    </View>
+    <Card>
+      <View style={styles.facts}>
+        {facts.map(({ label, value }) => (
+          <Fact key={label + value} label={label}>
+            {value}
+          </Fact>
+        ))}
+      </View>
+    </Card>
+  )
+}
+
+/** Lines is a block with a row of the web's table: its name and its cells. */
+function Lines({ title, children }: { title?: string; children: ReactNode }) {
+  const styles = useStyles()
+  return (
+    <Card>
+      <View style={styles.lines}>
+        {title ? (
+          <Text size="base" weight="semibold" style={styles.name}>
+            {title}
+          </Text>
+        ) : null}
+        {children}
+      </View>
+    </Card>
   )
 }
 
@@ -89,20 +108,11 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 function Instalments({ result, until }: { result: Result; until: string }) {
-  const styles = useStyles()
   const { parcelas, totais_parcelas: totals, rotulo_juros: interestLabel } = result
   return (
-    <View style={styles.frame}>
+    <Part title={t('viajud.calc.instalments')}>
       {parcelas.map((row, index) => (
-        <View key={index} style={[styles.row, index > 0 && styles.rowLine]}>
-          <View style={styles.rowTitle}>
-            <Text color="mutedForeground" tabular>
-              {index + 1}
-            </Text>
-            <Text weight="medium" style={styles.fill}>
-              {row.descricao}
-            </Text>
-          </View>
+        <Lines key={index} title={`${index + 1}. ${row.descricao}`}>
           <Line label={t('globals.terms.date')} value={isoDayToBR(row.data)} />
           <Line label={t('viajud.calc.original')} value={number(row.valor)} />
           <Line label={t('viajud.calc.corrected')} value={number(row.valor_corrigido)} />
@@ -116,56 +126,48 @@ function Instalments({ result, until }: { result: Result; until: string }) {
             }
           />
           <Line strong label={t('viajud.total')} value={number(row.total)} />
-        </View>
+        </Lines>
       ))}
-      <View style={[styles.row, styles.totals]}>
-        <Text weight="bold">{t('viajud.calc.totals')}</Text>
+      <Lines title={t('viajud.calc.totals')}>
         <Line strong label={t('viajud.calc.original')} value={number(totals.valor)} />
         <Line strong label={t('viajud.calc.corrected')} value={number(totals.valor_corrigido)} />
         <Line strong label={interestLabel} value={number(totals.juros_valor)} />
         <Line strong label={t('viajud.total')} value={number(totals.total)} />
-      </View>
-    </View>
+      </Lines>
+    </Part>
   )
 }
 
 function Payments({ payments }: { payments: Result['abatimentos'] }) {
-  const styles = useStyles()
   return (
-    <View style={styles.group}>
-      <Text weight="semibold" accessibilityRole="header">
-        {t('viajud.calc.payments')}
-      </Text>
-      <View style={styles.frame}>
-        {payments.map((row, index) => (
-          <View key={index} style={[styles.row, index > 0 && styles.rowLine]}>
-            {row.descricao ? <Text weight="medium">{row.descricao}</Text> : null}
-            <Line label={t('globals.terms.date')} value={isoDayToBR(row.data)} />
-            <Line label={t('viajud.calc.paid')} value={number(row.valor)} />
-            <Line label={t('viajud.calc.toInterest')} value={number(row.juros)} />
-            <Line label={t('viajud.calc.toCapital')} value={number(row.capital)} />
-          </View>
-        ))}
-      </View>
-    </View>
+    <Part title={t('viajud.calc.payments')}>
+      {payments.map((row, index) => (
+        <Lines key={index} title={row.descricao}>
+          <Line label={t('globals.terms.date')} value={isoDayToBR(row.data)} />
+          <Line label={t('viajud.calc.paid')} value={number(row.valor)} />
+          <Line label={t('viajud.calc.toInterest')} value={number(row.juros)} />
+          <Line label={t('viajud.calc.toCapital')} value={number(row.capital)} />
+        </Lines>
+      ))}
+    </Part>
   )
 }
 
+/** Totals is how the debt adds up, with the total in large text at the end. */
 function Totals({ result, until }: { result: Result; until: string }) {
   const styles = useStyles()
   return (
-    <View style={styles.group}>
-      <View style={styles.sums}>
+    <Card>
+      <View style={styles.lines}>
         {result.abatimentos.length ? (
           <>
             <Sum label={t('viajud.calc.updatedInstalments')} value={result.bruto} />
             {/* Never minus zero, when no payment was deducted. */}
             <Sum label={t('viajud.calc.updatedPayments')} value={0 - result.abatido} />
+            <Separator style={styles.rule} />
           </>
         ) : null}
-        <View style={styles.subtotal}>
-          <Sum strong label={t('viajud.calc.subtotal')} value={result.subtotal} />
-        </View>
+        <Sum strong label={t('viajud.calc.subtotal')} value={result.subtotal} />
         {result.acrescimos.map((row, index) => (
           <Sum
             key={index}
@@ -173,19 +175,20 @@ function Totals({ result, until }: { result: Result; until: string }) {
             value={row.valor}
           />
         ))}
-      </View>
-      <View style={styles.total} accessible>
-        <Text weight="semibold" style={styles.label}>
-          {t('viajud.calc.grandTotal')}
+        <Separator style={styles.rule} />
+        <View style={[styles.line, styles.total]} accessible>
+          <Text size="base" weight="semibold" style={styles.label}>
+            {t('viajud.calc.grandTotal')}
+          </Text>
+          <Text size="2xl" weight="bold" tabular selectable align="right" style={styles.value}>
+            {money(result.total)}
+          </Text>
+        </View>
+        <Text size="xs" color="mutedForeground" selectable>
+          {t('viajud.calc.inWords', { text: result.placeholders.TOTAL_CALCULO, date: until })}
         </Text>
-        <Text size="xl" weight="bold" tabular selectable align="right" style={styles.value}>
-          {money(result.total)}
-        </Text>
       </View>
-      <Text size="xs" color="mutedForeground" selectable>
-        {t('viajud.calc.inWords', { text: result.placeholders.TOTAL_CALCULO, date: until })}
-      </Text>
-    </View>
+    </Card>
   )
 }
 
@@ -204,42 +207,17 @@ function Sum({ label, value, strong }: { label: string; value: number; strong?: 
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  blocks: { gap: space(5) },
-  relaxed: { lineHeight: 22 },
+const useStyles = createStyles(() => ({
+  parts: { gap: space(6) },
+  // Next to what comes first under it.
+  title: { marginBottom: -space(3), paddingHorizontal: space(4) },
   facts: { gap: space(2.5) },
-  frame: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    overflow: 'hidden'
-  },
-  row: { gap: space(1.5), paddingHorizontal: space(3), paddingVertical: space(3) },
-  rowLine: { borderTopWidth: 1, borderTopColor: withAlpha(colors.border, 0.6) },
-  rowTitle: { flexDirection: 'row', gap: space(2) },
-  fill: { flex: 1 },
-  totals: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: withAlpha(colors.muted, 0.4)
-  },
+  lines: { gap: space(2) },
+  name: { marginBottom: space(0.5) },
   // The value goes to the line below when the name would be left with too little room.
   line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space(4) },
   label: { flexGrow: 1, flexShrink: 1, flexBasis: space(30) },
   value: { marginLeft: 'auto' },
-  group: { gap: space(2) },
-  sums: { gap: space(1.5) },
-  subtotal: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space(1.5) },
-  total: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: space(4),
-    paddingHorizontal: space(3.5),
-    paddingVertical: space(3),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.accent
-  }
+  rule: { marginVertical: space(1) },
+  total: { alignItems: 'baseline' }
 }))

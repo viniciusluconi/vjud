@@ -7,7 +7,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 
@@ -84,8 +84,17 @@ function Screens() {
 /** ErrorBoundary takes the place of the whole app when it breaks outside a screen, instead of closing it. */
 export const ErrorBoundary = ({ retry }: ErrorBoundaryProps) => (
   <ThemeProvider>
-    <BrokenScreen onRetry={() => void retry()} />
+    <BrokenApp onRetry={() => void retry()} />
   </ThemeProvider>
 )
+
+function BrokenApp({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useTheme()
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <BrokenScreen onRetry={onRetry} />
+    </View>
+  )
+}
 
 const styles = StyleSheet.create({ fill: { flex: 1 } })

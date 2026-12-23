@@ -19,6 +19,7 @@ import { Field } from '@/ui/Input'
 import { Select } from '@/ui/menus'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { Records } from '../case/Records'
 import { TextList } from '../components/case'
 import { EprocDocument } from './EprocDocument'
 import { AddPdfs, Box, Subheading } from './parts'
@@ -106,60 +107,64 @@ export function EprocFilingItem({
 
   return (
     <Box style={!item.incluido && styles.leftOut}>
-      <View>
-        <Subheading tabular>{item.numero}</Subheading>
-        <Text size="xs" color="mutedForeground">
-          {t('viajud.filing.eproc.petitionVersion', { version: item.versao })}
-        </Text>
-      </View>
-      {batch ? (
-        <CheckLine
-          checked={item.incluido}
-          disabled={disabled}
-          label={t('viajud.filing.eproc.include')}
-          onChange={(incluido) => onChange((draft) => ({ ...draft, incluido }))}
-        />
-      ) : null}
-      {item.abrir ? <NoteBox tone="warning">{t('viajud.filing.eproc.willOpen')}</NoteBox> : null}
-      {item.providencia ? <Text>{item.providencia}</Text> : null}
-
-      <View style={styles.group}>
-        <Field label={t('viajud.filing.eproc.event')}>
-          <Select
-            wrap
-            value={item.evento}
-            options={item.eventos.map((event) => ({ value: event, label: event }))}
-            title={t('viajud.filing.eproc.event')}
-            placeholder={t('viajud.filing.eproc.chooseEvent')}
-            disabled={off}
-            onChange={(event) => {
-              if (event === item.evento) return
-              onChange((draft) => ({ ...draft, evento: event }))
-              onQuery(event)
-            }}
-          />
-        </Field>
-        {query.running ? (
-          <NoteBox tone="progress">{t('viajud.filing.eproc.querying')}</NoteBox>
-        ) : query.error ? (
-          <NoteBox tone="error">
-            <Text style={styles.noteText}>{query.error}</Text>
-            <Button
-              size="sm"
-              variant="outline"
-              label={t('viajud.filing.eproc.queryAgain')}
-              disabled={off}
-              onPress={() => onQuery(item.evento)}
+      <Records gap={space(4)}>
+        <View style={styles.part}>
+          <View>
+            <Subheading tabular>{item.numero}</Subheading>
+            <Text size="xs" color="mutedForeground">
+              {t('viajud.filing.eproc.petitionVersion', { version: item.versao })}
+            </Text>
+          </View>
+          {batch ? (
+            <CheckLine
+              checked={item.incluido}
+              disabled={disabled}
+              label={t('viajud.filing.eproc.include')}
+              onChange={(incluido) => onChange((draft) => ({ ...draft, incluido }))}
             />
-          </NoteBox>
-        ) : hint ? (
-          <Text color="warning600">{hint}</Text>
-        ) : null}
-      </View>
+          ) : null}
+          {item.abrir ? (
+            <NoteBox tone="warning">{t('viajud.filing.eproc.willOpen')}</NoteBox>
+          ) : null}
+          {item.providencia ? <Text>{item.providencia}</Text> : null}
+        </View>
 
-      {answered ? (
-        <>
-          <Group title={t('viajud.filing.eproc.deadlines')}>
+        <View style={styles.part}>
+          <Field label={t('viajud.filing.eproc.event')}>
+            <Select
+              wrap
+              value={item.evento}
+              options={item.eventos.map((event) => ({ value: event, label: event }))}
+              title={t('viajud.filing.eproc.event')}
+              placeholder={t('viajud.filing.eproc.chooseEvent')}
+              disabled={off}
+              onChange={(event) => {
+                if (event === item.evento) return
+                onChange((draft) => ({ ...draft, evento: event }))
+                onQuery(event)
+              }}
+            />
+          </Field>
+          {query.running ? (
+            <NoteBox tone="progress">{t('viajud.filing.eproc.querying')}</NoteBox>
+          ) : query.error ? (
+            <NoteBox tone="error">
+              <Text relaxed>{query.error}</Text>
+              <Button
+                size="sm"
+                variant="outline"
+                label={t('viajud.filing.eproc.queryAgain')}
+                disabled={off}
+                onPress={() => onQuery(item.evento)}
+              />
+            </NoteBox>
+          ) : hint ? (
+            <Text color="warning600">{hint}</Text>
+          ) : null}
+        </View>
+
+        {answered ? (
+          <Part title={t('viajud.filing.eproc.deadlines')}>
             {item.elegiveis.map((deadline) => (
               <DeadlineLine
                 key={deadline.seq}
@@ -185,109 +190,114 @@ export function EprocFilingItem({
                 )}
               </Text>
             )}
-          </Group>
-          {item.pendentes.length ? (
-            <Group title={t('viajud.filing.eproc.pending')}>
-              {item.pendentes.map((pdf) =>
-                pdf.situacao === 'anterior' ? (
-                  <CheckLine
-                    key={pdf.documento.id}
-                    checked={pdf.substituir}
-                    disabled={off}
-                    label={t('viajud.filing.eproc.replace', {
-                      old: pdf.documento.versao,
-                      name: pdf.documento.nome,
-                      version: item.versao
-                    })}
-                    onChange={(substituir) =>
-                      onChange((draft) => ({
-                        ...draft,
-                        pendentes: draft.pendentes.map((other) =>
-                          other.documento.id === pdf.documento.id ? { ...other, substituir } : other
-                        )
-                      }))
-                    }
-                  />
-                ) : (
-                  <Text key={pdf.documento.id} color="mutedForeground">
-                    <Text weight="medium">{pdf.documento.nome}</Text> ·{' '}
-                    {t(
-                      pdf.situacao === 'atual'
-                        ? 'viajud.filing.eproc.pendingCurrent'
-                        : 'viajud.filing.eproc.pendingOther'
-                    )}
-                  </Text>
-                )
-              )}
-            </Group>
-          ) : null}
-        </>
-      ) : null}
+          </Part>
+        ) : null}
+        {answered && item.pendentes.length ? (
+          <Part title={t('viajud.filing.eproc.pending')}>
+            {item.pendentes.map((pdf) =>
+              pdf.situacao === 'anterior' ? (
+                <CheckLine
+                  key={pdf.documento.id}
+                  checked={pdf.substituir}
+                  disabled={off}
+                  label={t('viajud.filing.eproc.replace', {
+                    old: pdf.documento.versao,
+                    name: pdf.documento.nome,
+                    version: item.versao
+                  })}
+                  onChange={(substituir) =>
+                    onChange((draft) => ({
+                      ...draft,
+                      pendentes: draft.pendentes.map((other) =>
+                        other.documento.id === pdf.documento.id ? { ...other, substituir } : other
+                      )
+                    }))
+                  }
+                />
+              ) : (
+                <Text key={pdf.documento.id} color="mutedForeground">
+                  <Text weight="medium">{pdf.documento.nome}</Text> ·{' '}
+                  {t(
+                    pdf.situacao === 'atual'
+                      ? 'viajud.filing.eproc.pendingCurrent'
+                      : 'viajud.filing.eproc.pendingOther'
+                  )}
+                </Text>
+              )
+            )}
+          </Part>
+        ) : null}
 
-      <Group title={t('viajud.filing.eproc.documents')}>
-        {item.documentos.map((document) => (
-          <EprocDocument
-            key={document.nome}
-            document={document}
-            types={item.tipos}
-            secrecy={item.sigilos}
-            disabled={off}
-            onChange={(change) => changeDocument(document.nome, change)}
-            onRemove={() =>
-              onChange((draft) => ({
-                ...draft,
-                documentos: draft.documentos.filter((other) => other.nome !== document.nome)
-              }))
-            }
-          />
-        ))}
-        <AddPdfs
-          number={item.numero}
-          hint={t('viajud.filing.eproc.extrasHint')}
-          disabled={off}
-          onAdd={add}
-        />
-      </Group>
-
-      {item.previstos.length ? (
-        <Group title={t('viajud.filing.eproc.named')}>
-          <TextList items={item.previstos} />
-          <Field label={t('viajud.filing.eproc.conference')}>
-            <Select
-              value={item.conferencia}
-              options={CONFERENCES.map((value) => ({
-                value: value as string,
-                label: t(`viajud.filing.eproc.conferenceOption.${value}`)
-              }))}
-              title={t('viajud.filing.eproc.conference')}
-              placeholder={t('viajud.filing.eproc.choose')}
+        <Part title={t('viajud.filing.eproc.documents')}>
+          {item.documentos.map((document) => (
+            <EprocDocument
+              key={document.nome}
+              document={document}
+              types={item.tipos}
+              secrecy={item.sigilos}
               disabled={off}
-              onChange={(conferencia) => onChange((draft) => ({ ...draft, conferencia }))}
+              onChange={(change) => changeDocument(document.nome, change)}
+              onRemove={() =>
+                onChange((draft) => ({
+                  ...draft,
+                  documentos: draft.documentos.filter((other) => other.nome !== document.nome)
+                }))
+              }
             />
-          </Field>
-        </Group>
-      ) : null}
+          ))}
+          <AddPdfs
+            number={item.numero}
+            hint={t('viajud.filing.eproc.extrasHint')}
+            disabled={off}
+            onAdd={add}
+          />
+        </Part>
 
-      {item.pronto && item.incluido ? (
-        <Text color="mutedForeground">
-          {t('viajud.count.pdfs', item.documentos.length)} ·{' '}
-          {t('viajud.filing.eproc.marked', marked)}
-        </Text>
-      ) : null}
-      {problem ? (
-        <View ref={problemRef}>
-          <NoteBox tone="error">{tAny(problem.key, problem.params)}</NoteBox>
-        </View>
-      ) : null}
+        {item.previstos.length ? (
+          <Part title={t('viajud.filing.eproc.named')}>
+            <TextList items={item.previstos} />
+            <Field label={t('viajud.filing.eproc.conference')}>
+              <Select
+                value={item.conferencia}
+                options={CONFERENCES.map((value) => ({
+                  value: value as string,
+                  label: t(`viajud.filing.eproc.conferenceOption.${value}`)
+                }))}
+                title={t('viajud.filing.eproc.conference')}
+                placeholder={t('viajud.filing.eproc.choose')}
+                disabled={off}
+                onChange={(conferencia) => onChange((draft) => ({ ...draft, conferencia }))}
+              />
+            </Field>
+          </Part>
+        ) : null}
+
+        {(item.pronto && item.incluido) || problem ? (
+          <View style={styles.part}>
+            {item.pronto && item.incluido ? (
+              <Text color="mutedForeground">
+                {t('viajud.count.pdfs', item.documentos.length)} ·{' '}
+                {t('viajud.filing.eproc.marked', marked)}
+              </Text>
+            ) : null}
+            {problem ? (
+              <View ref={problemRef}>
+                <NoteBox tone="error">{tAny(problem.key, problem.params)}</NoteBox>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </Records>
     </Box>
   )
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** Part is something of the case with its name over it. */
+function Part({ title, children }: { title: string; children: ReactNode }) {
   const styles = useStyles()
   return (
-    <View style={styles.wideGroup}>
-      <Text weight="medium">{title}</Text>
+    <View style={styles.part}>
+      <Text weight="semibold">{title}</Text>
       {children}
     </View>
   )
@@ -323,7 +333,5 @@ function DeadlineLine({
 
 const useStyles = createStyles(() => ({
   leftOut: { opacity: 0.7 },
-  group: { gap: space(2) },
-  wideGroup: { gap: space(3) },
-  noteText: { lineHeight: 22 }
+  part: { gap: space(3) }
 }))

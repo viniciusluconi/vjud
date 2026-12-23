@@ -11,14 +11,15 @@
   "app.filter.remove": "Remover condição",
   "app.filter.set": "está preenchido",
   "app.filter.until": "Até",
-  "app.list.choose": "Escolher a lista",
+  "app.list.mine": "Minhas",
   "app.list.noAccess": "Você não tem acesso às conversas",
   "app.list.noAccessHint": "Quem administra o Vjud no escritório pode liberar o seu acesso.",
+  "app.list.select": "Selecionar conversas",
   "app.list.unassigned": "Não atribuídas",
   "app.sla.left": "Tempo restante: {time}",
   "app.swipe.assign": "Atribuir",
-  "app.swipe.delete": "Apagar",
   "app.swipe.pin": "Fixar",
-  "app.swipe.tag": "Etiquetar",
-  "app.swipe.unpin": "Desafixar"
+  "app.swipe.unpin": "Desafixar",
+  "app.view.delete": "Apagar visualização",
+  "app.view.edit": "Editar visualização"
 }

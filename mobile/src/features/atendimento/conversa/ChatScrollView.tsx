@@ -14,6 +14,7 @@ export const ChatScrollView = (props: Props) => (
     // The top of an inverted list is its end: a touch on the clock would go down to it.
     scrollsToTop={false}
     automaticallyAdjustContentInsets={false}
+    automaticallyAdjustsScrollIndicatorInsets={false}
     contentInsetAdjustmentBehavior="never"
   />
 )

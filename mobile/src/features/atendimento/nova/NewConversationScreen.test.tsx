@@ -84,9 +84,15 @@ async function openScreen(params: Record<string, string> = {}, permissions = EVE
   await renderUi(<NewConversationScreen />)
 }
 
-async function writeEmail() {
+/** Somebody who is not a contact yet, by the address typed in the search. */
+async function chooseNew() {
   await screen.findByLabelText('Para')
   await type('Para', 'novo@exemplo.invalid')
+  await userEvent.press(await screen.findByRole('button', { name: /Novo contato/ }))
+}
+
+async function writeEmail() {
+  await chooseNew()
   await type('Primeiro nome', 'Tereza')
   await type('Assunto', 'Prazo')
   await type('Digite uma mensagem', 'Bom dia')
@@ -123,17 +129,49 @@ test('sends an e-mail once, forgets the draft and opens the conversation', async
 test('what is missing is said in the fields, the first one is shown, and nothing is sent', async () => {
   const asked = serve(common)
   await openScreen()
-  await screen.findByLabelText('Para')
+  await chooseNew()
   await press('Enviar')
+  expect(screen.getByText('Escreva o primeiro nome.')).toBeOnTheScreen()
   expect(screen.getByText('O assunto não pode estar vazio')).toBeOnTheScreen()
   expect(screen.getByText('A mensagem não pode estar vazia')).toBeOnTheScreen()
-  expect(visited).toEqual(['Para'])
+  expect(visited).toEqual(['Primeiro nome'])
 
-  await type('Para', 'novo@exemplo.invalid')
   await type('Primeiro nome', 'Tereza')
   await press('Enviar')
-  expect(visited).toEqual(['Para', 'Assunto'])
+  expect(visited).toEqual(['Primeiro nome', 'Assunto'])
   expect(creations(asked)).toEqual([])
+})
+
+test('who may not read contacts writes the address in the form', async () => {
+  const asked = serve({ ...common, [CREATE]: { uuid: 'nova' } })
+  await openScreen({}, ['conversations:write'])
+  await screen.findByLabelText('Para')
+  await press('Enviar')
+  expect(visited).toEqual(['Para'])
+  await type('Para', 'novo@exemplo.invalid')
+  await type('Primeiro nome', 'Tereza')
+  await type('Assunto', 'Prazo')
+  await type('Digite uma mensagem', 'Bom dia')
+  await press('Enviar')
+  await waitFor(() => expect(creations(asked)).toHaveLength(1))
+  expect(creations(asked)[0]!.body).toMatchObject({ contact_email: 'novo@exemplo.invalid' })
+})
+
+test('somebody else can be chosen without losing what was written', async () => {
+  serve(common)
+  await openScreen()
+  await writeEmail()
+  await press('Para')
+  expect(screen.getByLabelText('Para')).toHaveProp('value', 'novo@exemplo.invalid')
+  await press('Cancelar')
+  expect(screen.getByLabelText('Primeiro nome')).toHaveProp('value', 'Tereza')
+
+  await press('Para')
+  await type('Para', 'marcos')
+  await userEvent.press(await screen.findByRole('button', { name: /Marcos Antunes/ }))
+  expect(screen.getByText('marcos@exemplo.invalid')).toBeOnTheScreen()
+  expect(screen.queryByLabelText('Primeiro nome')).toBeNull()
+  expect(screen.getByLabelText('Assunto')).toHaveProp('value', 'Prazo')
 })
 
 describe('a file of the e-mail', () => {
@@ -243,7 +281,9 @@ test('a search for contacts that failed says so, and can be made again', async (
   works = true
   await press('Tentar novamente')
   await userEvent.press(await screen.findByRole('button', { name: /Marcos Antunes/ }))
-  expect(screen.getByLabelText('Para')).toHaveProp('value', 'marcos@exemplo.invalid')
+  expect(screen.getByRole('button', { name: 'Para' })).toHaveAccessibilityValue({
+    text: 'Marcos Antunes, marcos@exemplo.invalid'
+  })
 })
 
 /** A conversation as the search finds it, about the same thing and begun just now. */
@@ -427,7 +467,7 @@ test('a conversation the server refuses to repeat is opened', async () => {
 test('closing asks what to do with what was written, and a contact alone is not asked about', async () => {
   serve(common)
   await openScreen({ contato: '6' })
-  await screen.findByDisplayValue('marcos@exemplo.invalid')
+  await screen.findByText('marcos@exemplo.invalid')
   expect(guard).toBeNull()
 
   await type('Assunto', 'Prazo')
@@ -446,7 +486,7 @@ test('a draft for somebody else never goes to the contact that was opened', asyn
   await openScreen({ contato: '6' })
   expect(await screen.findByText(/Há um rascunho para outra@exemplo.invalid/)).toBeOnTheScreen()
   await press('Descartar e continuar')
-  expect(await screen.findByDisplayValue('marcos@exemplo.invalid')).toBeOnTheScreen()
+  expect(await screen.findByText('marcos@exemplo.invalid')).toBeOnTheScreen()
   expect(screen.queryByDisplayValue('Só para você')).toBeNull()
 })
 
@@ -455,7 +495,9 @@ test('who may not register contacts only writes to the ones there are', async ()
   await openScreen({}, ['conversations:write', 'contacts:read'])
   await userEvent.press(await screen.findByRole('button', { name: 'WhatsApp' }))
   expect(screen.getByText(/Escolha um contato da lista/)).toBeOnTheScreen()
-  expect(screen.queryByLabelText('Primeiro nome')).toBeNull()
+  await type('Número de telefone', '11 90000-7777')
+  await screen.findByRole('button', { name: /Marcos Antunes/ })
+  expect(screen.queryByRole('button', { name: /Novo contato/ })).toBeNull()
 })
 
 describe('formatting the text of an e-mail', () => {

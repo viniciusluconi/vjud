@@ -2,20 +2,13 @@ import { useState } from 'react'
 import { Linking, View } from 'react-native'
 
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
-import { Card } from '@/ui/Card'
-import { Switch } from '@/ui/controls'
+import { BLOCK_RADIUS, NoteBox } from '@/ui/Card'
+import { Group, SwitchRow } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
-import {
-  allowPush,
-  answerInvitation,
-  silencePush,
-  usePushInvitation,
-  usePushStatus,
-  type PushStatus
-} from './push'
+import { allowPush, answerInvitation, silencePush, usePushInvitation, usePushStatus } from './push'
 
 function useChange() {
   const [busy, setBusy] = useState(false)
@@ -31,50 +24,39 @@ function useChange() {
   return { busy, change }
 }
 
-const EXPLANATION = {
-  unavailable: 'app.push.unavailable',
-  blocked: 'app.push.blocked',
-  off: 'app.push.description',
-  on: 'app.push.description'
-} as const satisfies Record<PushStatus, string>
-
 /** PhoneNotices turns on the notices of this iPhone, or says why they are not available. */
 export function PhoneNotices() {
-  const styles = useStyles()
   const status = usePushStatus()
   const { busy, change } = useChange()
   const title = t('app.push.title')
-  return (
-    <Card>
-      <View style={styles.line}>
-        <View style={styles.text}>
-          <Text size="base">{title}</Text>
-          <Text color="mutedForeground">{t(EXPLANATION[status])}</Text>
-          {status === 'on' ? (
-            <Text size="xs" color="mutedForeground">
-              {t('app.push.twice')}
-            </Text>
-          ) : null}
-        </View>
-        {status === 'on' || status === 'off' ? (
-          <Switch
-            label={title}
-            checked={(status === 'on') !== busy}
-            disabled={busy}
-            onChange={(on) => void change(on ? allowPush : silencePush)}
+  const isBlocked = status === 'blocked'
+  if (isBlocked || status === 'unavailable') {
+    return (
+      <NoteBox tone={isBlocked ? 'warning' : 'info'}>
+        <Text weight="semibold">{title}</Text>
+        <Text>{t(isBlocked ? 'app.push.blocked' : 'app.push.unavailable')}</Text>
+        {isBlocked ? (
+          <Button
+            variant="outline"
+            label={t('app.action.openSettings')}
+            onPress={() => void Linking.openSettings()}
           />
         ) : null}
-      </View>
-      {status === 'blocked' ? (
-        <Button
-          size="sm"
-          variant="outline"
-          label={t('app.action.openSettings')}
-          onPress={() => void Linking.openSettings()}
-          style={styles.button}
-        />
-      ) : null}
-    </Card>
+      </NoteBox>
+    )
+  }
+  const isOn = status === 'on'
+  return (
+    <Group
+      footer={[t('app.push.description'), isOn && t('app.push.twice')].filter(Boolean).join('\n\n')}
+    >
+      <SwitchRow
+        title={title}
+        checked={isOn !== busy}
+        disabled={busy}
+        onChange={(on) => void change(on ? allowPush : silencePush)}
+      />
+    </Group>
   )
 }
 
@@ -86,35 +68,40 @@ export function PushInvitation() {
   if (!invited) return null
   return (
     <View style={styles.invitation}>
-      <Card>
-        <View style={styles.text}>
-          <Text weight="semibold">{t('app.push.inviteTitle')}</Text>
-          <Text color="mutedForeground">{t('app.push.description')}</Text>
-        </View>
-        <View style={styles.buttons}>
-          <Button
-            size="sm"
-            label={t('globals.messages.enable')}
-            loading={busy}
-            onPress={() => void change(allowPush)}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            label={t('app.push.later')}
-            disabled={busy}
-            onPress={answerInvitation}
-          />
-        </View>
-      </Card>
+      <View style={styles.text}>
+        <Text size="base" weight="semibold" accessibilityRole="header">
+          {t('app.push.inviteTitle')}
+        </Text>
+        <Text color="mutedForeground">{t('app.push.description')}</Text>
+      </View>
+      <View style={styles.buttons}>
+        <Button
+          label={t('globals.messages.enable')}
+          loading={busy}
+          onPress={() => void change(allowPush)}
+        />
+        <Button
+          variant="ghost"
+          label={t('app.push.later')}
+          disabled={busy}
+          onPress={answerInvitation}
+        />
+      </View>
     </View>
   )
 }
 
-const useStyles = createStyles(() => ({
-  line: { flexDirection: 'row', alignItems: 'center', gap: space(4) },
-  text: { flex: 1, gap: space(1) },
-  button: { alignSelf: 'flex-start', marginTop: space(3) },
-  invitation: { padding: space(4) },
-  buttons: { flexDirection: 'row', gap: space(2), marginTop: space(3) }
+const useStyles = createStyles((colors) => ({
+  invitation: {
+    gap: space(4),
+    marginHorizontal: space(4),
+    marginTop: space(1),
+    marginBottom: space(3),
+    padding: space(4),
+    borderRadius: BLOCK_RADIUS,
+    borderCurve: 'continuous',
+    backgroundColor: greyFill(colors)
+  },
+  text: { gap: space(1) },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }
 }))

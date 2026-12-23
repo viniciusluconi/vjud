@@ -1,114 +1,59 @@
-import { useRef, type ComponentRef } from 'react'
-import { ScrollView, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native'
+import { View } from 'react-native'
 
-import type { NoticeFilter, ViajudCase } from '@/api/types/viajud'
+import type { ViajudCase } from '@/api/types/viajud'
 import { t } from '@/i18n'
-import { haptics } from '@/lib/haptics'
-import {
-  countNotices,
-  FILTERS,
-  inSituation,
-  isEproc,
-  SITUATIONS,
-  type NoticeRow,
-  type Situation
-} from '@/shared/viajud'
+import { countNotices, FILTERS, inSituation, type NoticeRow } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
 import { SearchField } from '@/ui/Input'
 import { Text } from '@/ui/Text'
+import { ChipRow } from '../components/ChipRow'
 import { isArranged, isFiltered, showEverything, useDesk } from './desk'
-import { openOptions } from './OptionsSheet'
+import { openOptions } from './options'
 
 /** Search is the field to look for a case in the list, beside the button of its order and situations. */
 export function Search({ system, items }: { system: string; items: ViajudCase[] }) {
   const styles = useStyles()
-  const desk = useDesk()
-  const countIn = (situation: Situation) =>
-    countNotices(
-      items.filter((item) => inSituation(item, [situation])),
-      [situation]
-    )
+  const search = useDesk((desk) => desk.search)
+  const arranged = useDesk(isArranged)
   return (
     <View style={styles.search}>
       <SearchField
-        value={desk.search}
-        onChangeText={(search) => useDesk.setState({ search })}
+        value={search}
+        onChangeText={(text) => useDesk.setState({ search: text })}
         placeholder={t('viajud.notices.search')}
         style={styles.field}
       />
       <IconButton
         icon="tune-rounded"
-        label={t(
-          isArranged(desk) ? 'app.viajud.notices.optionsChanged' : 'app.viajud.notices.options'
-        )}
-        variant="outline"
-        onPress={() =>
-          openOptions({
-            software: isEproc(system) ? 'eproc' : 'projudi',
-            counts: Object.fromEntries(
-              SITUATIONS.map((situation) => [situation, countIn(situation)])
-            ) as Record<Situation, number>
-          })
-        }
-      >
-        {isArranged(desk) ? <View style={styles.mark} /> : null}
-      </IconButton>
+        label={t(arranged ? 'app.viajud.notices.optionsChanged' : 'app.viajud.notices.options')}
+        // Painted while the list is not as it starts, as the filter of the iPhone's own Mail.
+        variant={arranged ? 'default' : 'secondary'}
+        onPress={() => openOptions(system, items)}
+        style={styles.options}
+      />
     </View>
   )
 }
 
-// How much of the filter before the chosen one stays in sight.
-const PEEK = space(10)
-
-/** Filters is a button for each state the list has cases in, with how many notices. */
+/** Filters is a chip for each state the list has cases in, with how many notices. */
 export function Filters({ items, userId }: { items: ViajudCase[]; userId: number }) {
-  const styles = useStyles()
   const { filter: chosen, situations } = useDesk()
-  const { width } = useWindowDimensions()
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
   const listed = items.filter((item) => inSituation(item, situations))
-  const shown = FILTERS.map(({ id, test }) => ({
-    id,
-    count: countNotices(
-      listed.filter((item) => test(item, userId)),
-      situations
-    )
-  })).filter(({ id, count }) => id === 'todas' || id === chosen || count)
-  // The filter of a link may be past the edge of the screen.
-  const show = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    if (layout.x + layout.width < width - PEEK) return
-    scroller.current?.scrollTo({ x: layout.x - PEEK, animated: false })
-  }
   return (
-    <ScrollView
-      ref={scroller}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      scrollsToTop={false}
-      keyboardShouldPersistTaps="handled"
-      style={styles.filters}
-      contentContainerStyle={styles.filtersContent}
-    >
-      {shown.map(({ id, count }) => (
-        <View key={id} onLayout={id === chosen ? show : undefined}>
-          <Button
-            size="sm"
-            variant={id === chosen ? 'default' : 'secondary'}
-            label={t(`viajud.filter.${id}`)}
-            count={count}
-            selected={id === chosen}
-            onPress={() => choose(id)}
-          />
-        </View>
-      ))}
-    </ScrollView>
+    <ChipRow
+      items={FILTERS.map(({ id, test }) => ({
+        value: id,
+        label: t(`viajud.filter.${id}`),
+        count: countNotices(
+          listed.filter((item) => test(item, userId)),
+          situations
+        )
+      })).filter(({ value, count }) => value === 'todas' || value === chosen || count)}
+      value={chosen}
+      onChange={(filter) => useDesk.setState({ filter })}
+    />
   )
-}
-
-function choose(filter: NoticeFilter) {
-  haptics.selection()
-  useDesk.setState({ filter })
 }
 
 /** CountLine is how much the filters let through, with the way back to the whole list. */
@@ -136,26 +81,16 @@ export function CountLine({ cases }: { cases: { rows: NoticeRow[] }[] }) {
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   search: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   field: { flex: 1 },
-  mark: {
-    position: 'absolute',
-    top: 1,
-    right: 1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.card,
-    backgroundColor: colors.primary
-  },
-  filters: { flexGrow: 0, marginHorizontal: -space(4) },
-  filtersContent: { gap: space(1.5), paddingHorizontal: space(4) },
+  // As tall as the field.
+  options: { width: 44, height: 44 },
   count: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
     minHeight: 28,
     columnGap: space(4)
   }

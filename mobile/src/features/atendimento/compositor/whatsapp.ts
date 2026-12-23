@@ -117,6 +117,9 @@ export function templateFields({
 export const isTemplateReady = (template: WhatsAppTemplate, values: Record<string, string>) =>
   templateFields(template).every(({ key }) => values[key]?.trim())
 
-/** templatePreview is the message with what was already filled in. */
-export const templatePreview = (body: string, values: Record<string, string>) =>
-  body.replace(PLACEHOLDER_PATTERN, (blank, name) => values[`body:${name}`] || blank)
+/** templatePreview is the text of a template, or its header, with what was already filled in. */
+export const templatePreview = (
+  text: string,
+  values: Record<string, string>,
+  part: 'body' | 'header' = 'body'
+) => text.replace(PLACEHOLDER_PATTERN, (blank, name) => values[`${part}:${name}`] || blank)

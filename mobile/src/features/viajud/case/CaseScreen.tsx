@@ -6,30 +6,20 @@ import type { CaseDetail } from '@/api/types/viajud'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
-import { caseActions, caseState, type CaseAction, type CaseTab } from '@/shared/viajud'
+import { caseActions, type CaseTab } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
-import { IconButton } from '@/ui/Button'
-import { Tabs } from '@/ui/controls'
 import { Header } from '@/ui/Header'
-import { copyText } from '@/ui/rows'
-import { Screen } from '@/ui/Screen'
+import { Screen, useSize } from '@/ui/Screen'
 import { ErrorNote, QueryView } from '@/ui/states'
-import { Text } from '@/ui/Text'
-import { ACTION_ICONS, actionName } from '../actions'
 import { useCaseAgent } from '../agent'
-import { CaseStateBadge } from '../components/badges'
-import {
-  CaseMenuButton,
-  CaseOwner,
-  isRunning,
-  useCaseAction,
-  type CaseActionState
-} from '../components/case'
+import { useCaseAction, type CaseActionState } from '../components/case'
 import { useCourts, viajudKeys } from '../courts'
 import { AnalysisTab } from './AnalysisTab'
 import { CaseAlerts } from './CaseAlerts'
+import { CaseHeader, CaseNumber } from './CaseHeader'
 import type { PageFrame } from './CasePage'
 import { CaseSummary } from './CaseSummary'
+import { CaseTabs } from './CaseTabs'
 import { caseDraft } from './drafts'
 import { FilesTab } from './FilesTab'
 import { knownNumber } from './known'
@@ -54,7 +44,7 @@ export function CaseScreen() {
         header={
           <Header
             leave="back"
-            title={number ? <CaseNumber>{number}</CaseNumber> : t('viajud.case.title')}
+            title={number ? <CaseNumber centred number={number} /> : t('viajud.case.title')}
           />
         }
       >
@@ -94,7 +84,12 @@ function CaseView({
     tabs.some(({ value }) => value === name)
   const [chosen, setChosen] = useState(() => (isTab(asked) ? asked : firstTab(item)))
   const active = tabToShow(item, chosen)
-  const pages = usePages(active, setChosen)
+
+  const screen = useSize()
+  const top = useSize()
+  const bar = useSize()
+  const [summary, setSummary] = useState(0)
+  const pages = usePages(active, setChosen, { screen: screen.height, top: top.height, summary })
 
   // This same page may be asked for again, at another tab.
   const openAsked = useEffectEvent((name: string | undefined) => {
@@ -120,32 +115,18 @@ function CaseView({
       action.tab ? pages.openAt(action.tab, rowToAct(item, action)) : orders.run(action)
   }
 
-  const top = (
-    <View
-      style={styles.top}
-      onLayout={({ nativeEvent }) => pages.setTopHeight(nativeEvent.layout.height)}
-    >
-      {error ? <ErrorNote error={error} onRetry={() => void onRefresh()} /> : null}
-      <View
-        onLayout={({ nativeEvent: { layout } }) => pages.setSummaryEnd(layout.y + layout.height)}
-      >
-        <CaseSummary item={item} actions={actions} state={state} />
-      </View>
-      <CaseAlerts alerts={alertsOf(item, agent.userId, nameOf(item.sistema))} />
-    </View>
-  )
   const frameOf = (tab: CaseTab): PageFrame => ({
     ...pages.handleOf(tab),
-    top,
-    bar: (
-      <View
-        key="tabs"
-        style={[styles.bar, pages.position === 'stuck' && styles.barStuck]}
-        onLayout={({ nativeEvent }) => pages.setBarHeight(nativeEvent.layout.height)}
-      >
-        <Tabs items={tabs} value={active} onChange={pages.open} />
+    top: (
+      <View {...top.view} style={styles.top}>
+        {error ? <ErrorNote error={error} onRetry={() => void onRefresh()} /> : null}
+        <View onLayout={({ nativeEvent: { layout } }) => setSummary(layout.y + layout.height)}>
+          <CaseSummary item={item} actions={actions} state={state} />
+        </View>
+        <CaseAlerts alerts={alertsOf(item, agent.userId, nameOf(item.sistema))} />
       </View>
     ),
+    barHeight: bar.height,
     onRefresh
   })
   const pageOf: Record<CaseTab, (frame: PageFrame) => ReactElement> = {
@@ -156,131 +137,36 @@ function CaseView({
     autos: (frame) => <FilesTab key="autos" item={item} frame={frame} />
   }
 
-  const compact = pages.position !== 'top'
   return (
     <Screen
       header={
-        <Header
-          leave="back"
-          title={<CaseTitle item={item} compact={compact} />}
-          actions={
-            compact ? (
-              <CompactActions
-                item={item}
-                primary={actions.primary}
-                others={actions.others}
-                state={state}
-              />
-            ) : null
-          }
+        <CaseHeader
+          item={item}
+          actions={actions}
+          state={state}
+          compact={pages.position !== 'top'}
         />
       }
     >
-      <View
-        style={styles.pages}
-        onLayout={({ nativeEvent }) => pages.setHeight(nativeEvent.layout.height)}
-      >
+      <View {...screen.view} style={styles.pages}>
         {tabs
           .filter(({ value }) => ready || value === active)
           .map(({ value }) => pageOf[value](frameOf(value)))}
+        <CaseTabs
+          items={tabs}
+          active={active}
+          onChange={pages.open}
+          size={bar}
+          topHeight={top.height}
+          scrolled={pages.scrolled}
+          stuck={pages.position === 'stuck'}
+        />
       </View>
     </Screen>
   )
 }
 
-const CaseNumber = ({ children }: { children: string }) => (
-  <Text
-    size="15"
-    weight="bold"
-    tabular
-    numberOfLines={1}
-    adjustsFontSizeToFit
-    accessibilityRole="header"
-  >
-    {children}
-  </Text>
-)
-
-/** CaseTitle is the case's number and, once the top of the page is out of view, how the case is and whose. */
-function CaseTitle({ item, compact }: { item: CaseDetail; compact: boolean }) {
-  const styles = useStyles()
-  if (!compact) {
-    return (
-      <View style={styles.title}>
-        <View style={styles.number}>
-          <CaseNumber>{item.numero}</CaseNumber>
-        </View>
-        <IconButton
-          size="icon-sm"
-          icon="content-copy-outline-rounded"
-          color="mutedForeground"
-          label={t('viajud.case.copyNumber')}
-          onPress={() => void copyText(item.numero, t('viajud.toast.numberCopied'))}
-        />
-      </View>
-    )
-  }
-  return (
-    <>
-      <CaseNumber>{item.numero}</CaseNumber>
-      <View style={styles.situation}>
-        <View>
-          <CaseStateBadge state={caseState(item)} />
-        </View>
-        {item.bloqueado_por ? <CaseOwner item={item} /> : null}
-      </View>
-    </>
-  )
-}
-
-/** CompactActions keeps what can be done with the case at hand after its buttons scrolled away. */
-function CompactActions({
-  item,
-  primary,
-  others,
-  state
-}: {
-  item: CaseDetail
-  primary: CaseAction | null
-  others: CaseAction[]
-  state: CaseActionState
-}) {
-  return (
-    <>
-      {primary ? (
-        <IconButton
-          size="icon-sm"
-          variant={primary.action === 'cancelar' ? 'outline' : 'default'}
-          icon={ACTION_ICONS[primary.action]}
-          label={actionName(primary, item.numero)}
-          loading={isRunning(state, primary)}
-          disabled={state.running !== null}
-          onPress={() => void state.run(primary)}
-        />
-      ) : null}
-      <CaseMenuButton header item={item} primary={primary} actions={others} state={state} />
-    </>
-  )
-}
-
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   pages: { flex: 1 },
-  top: {
-    gap: space(4),
-    paddingHorizontal: space(4),
-    paddingTop: space(4),
-    paddingBottom: space(2)
-  },
-  bar: {
-    paddingHorizontal: space(4),
-    paddingTop: space(2),
-    paddingBottom: space(2) - 1,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-    backgroundColor: colors.card
-  },
-  barStuck: { borderBottomColor: colors.border },
-  title: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-  number: { flexShrink: 1 },
-  situation: { flexDirection: 'row', alignItems: 'center', gap: space(2) }
+  top: { gap: space(3), paddingHorizontal: space(4), paddingTop: space(1), paddingBottom: space(4) }
 }))

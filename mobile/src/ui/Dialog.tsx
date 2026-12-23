@@ -13,6 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { createStyles, easing, space } from '@/theme'
 import { shadows, veil } from '@/theme/effects'
+import { Button, type ButtonVariant } from './Button'
+import { OnGlass } from './Glass'
 import { ModalFrame } from './ModalFrame'
 import { Text } from './Text'
 
@@ -22,15 +24,16 @@ interface ContentProps {
   title: string
   description?: string
   children?: ReactNode
-  /** The buttons, the main one first: they stack with it on top. */
-  footer: ReactNode
+  /** The button that goes ahead. */
+  action: { label: string; variant?: ButtonVariant; disabled?: boolean; onPress: () => void }
+  cancel: { label: string; onPress: () => void }
 }
 
 const OPEN_MS = 200
 const CLOSE_MS = 100
 const ease = Easing.bezier(...easing.out)
 
-/** Dialog is the web's dialog at a phone's width: a centred box over the screen. */
+/** Dialog is a question that the iPhone's own alert cannot ask, such as one with a field, drawn as it draws them. */
 export const Dialog = ({ onClosed, ...props }: ContentProps & { onClosed: () => void }) => (
   <ModalFrame active={props.visible} onRequestClose={props.onRequestClose} onClosed={onClosed}>
     {(onGone) => <Content {...props} onGone={onGone} />}
@@ -44,7 +47,8 @@ function Content({
   title,
   description,
   children,
-  footer
+  action,
+  cancel
 }: ContentProps & { onGone: () => void }) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
@@ -65,11 +69,11 @@ function Content({
   const fade = useAnimatedStyle(() => ({ opacity: shown.get() }))
   const box = useAnimatedStyle(() => ({
     opacity: shown.get(),
-    transform: reduceMotion ? [] : [{ scale: 0.95 + 0.05 * shown.get() }]
+    transform: reduceMotion ? [] : [{ scale: 1.08 - 0.08 * shown.get() }]
   }))
 
   return (
-    <>
+    <OnGlass value>
       <Animated.View style={[styles.veil, fade]} />
       <KeyboardAvoidingView
         behavior="padding"
@@ -91,42 +95,51 @@ function Content({
             alwaysBounceVertical={false}
           >
             <View style={styles.header}>
-              <Text size="lg" weight="semibold" align="center" accessibilityRole="header">
+              <Text size="base" weight="semibold" accessibilityRole="header">
                 {title}
               </Text>
-              {description ? (
-                <Text color="mutedForeground" align="center">
-                  {description}
-                </Text>
-              ) : null}
+              {description ? <Text color="mutedForeground">{description}</Text> : null}
             </View>
             {children}
           </ScrollView>
-          <View style={styles.footer}>{footer}</View>
+          {/* The one that goes ahead at the right, or on top when both do not fit in a line. */}
+          <View style={styles.footer}>
+            <Button {...action} style={styles.button} />
+            <Button {...cancel} variant="secondary" style={styles.button} />
+          </View>
         </Animated.View>
       </KeyboardAvoidingView>
-    </>
+    </OnGlass>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  fill: { flex: 1 },
   veil: { ...StyleSheet.absoluteFill, backgroundColor: veil },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: space(4) },
   box: {
     flexShrink: 1,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 24,
-    borderCurve: 'continuous',
     alignSelf: 'center',
     width: '100%',
-    maxWidth: 512,
+    maxWidth: 320,
+    backgroundColor: colors.popover,
+    borderRadius: 34,
+    borderCurve: 'continuous',
     boxShadow: shadows.large
   },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  body: { padding: space(6), paddingBottom: space(4), gap: space(4) },
-  header: { gap: space(2) },
-  footer: { paddingHorizontal: space(6), paddingBottom: space(6), gap: space(2) }
+  body: {
+    paddingTop: space(5.5),
+    paddingHorizontal: space(6),
+    paddingBottom: space(4),
+    gap: space(4)
+  },
+  header: { gap: space(1.5) },
+  footer: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: space(2),
+    paddingHorizontal: space(3.5),
+    paddingBottom: space(3.5)
+  },
+  button: { flexGrow: 1, minWidth: 124 }
 }))

@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { useKeyboardState } from 'react-native-keyboard-controller'
 
 import type { Conversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, radius, space, withAlpha } from '@/theme'
-import { Button } from '@/ui/Button'
+import { createStyles, space } from '@/theme'
+import { shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { linkedBlock, linkedQuery, windowLeft, windowNotice } from './whatsapp'
 
@@ -32,7 +33,6 @@ export function WindowNotice({
   conversation: Conversation
   onTemplate: () => void
 }) {
-  const styles = useStyles()
   const left = windowLeft(conversation, useNow())
   const { data: linked, isPending } = useQuery({
     ...linkedQuery(conversation.inbox_id),
@@ -41,100 +41,109 @@ export function WindowNotice({
 
   if (left) {
     const time = windowNotice(left)
-    if (!time) return null
-    return (
-      <View style={[styles.box, styles.closing]}>
-        <Icon name="lightbulb-outline-rounded" size={16} color="mutedForeground" />
-        <Text style={styles.text}>{t('conversation.whatsapp.windowClosing', { time })}</Text>
-      </View>
-    )
+    return time ? <Notice title={t('conversation.whatsapp.windowClosing', { time })} /> : null
   }
   if (isPending) return null
 
   const blocked = linkedBlock(linked)
   if (blocked.length) {
     return (
-      <Closed icon="gpp-maybe-outline-rounded" long onTemplate={onTemplate}>
-        <Text weight="medium">{t('conversation.whatsapp.linkedBlocked.title')}</Text>
-        {blocked.map((line) => (
-          <Text key={line} color="mutedForeground">
-            {line}
-          </Text>
-        ))}
-      </Closed>
+      <Notice
+        wrong="gpp-maybe-outline-rounded"
+        title={t('conversation.whatsapp.linkedBlocked.title')}
+        lines={blocked}
+        onTemplate={onTemplate}
+      />
     )
   }
   if (linked?.ready) {
     return (
-      <Closed icon="phone-android-outline-rounded" quiet onTemplate={onTemplate}>
-        <Text>{t('conversation.whatsapp.windowClosed.linkedDevice')}</Text>
-      </Closed>
+      <Notice
+        title={t('conversation.whatsapp.windowClosed.linkedDevice')}
+        onTemplate={onTemplate}
+      />
     )
   }
   return (
-    <Closed icon="warning-outline-rounded" onTemplate={onTemplate}>
-      <Text weight="medium">{t('conversation.whatsapp.windowClosed.title')}</Text>
-    </Closed>
+    <Notice
+      wrong="warning-outline-rounded"
+      title={t('conversation.whatsapp.windowClosed.title')}
+      onTemplate={onTemplate}
+    />
   )
 }
 
-function Closed({
-  icon,
-  quiet,
-  long,
-  onTemplate,
-  children
+/** Notice is WhatsApp's own: a small box in the middle, with what can be done at its end. */
+function Notice({
+  wrong,
+  title,
+  lines,
+  onTemplate
 }: {
-  icon: IconName
-  /** Nothing is wrong: the message still goes. */
-  quiet?: boolean
-  /** The text takes the whole width, with the button under it. */
-  long?: boolean
-  onTemplate: () => void
-  children: ReactNode
+  /** What is written may not go: the sign that says so. */
+  wrong?: IconName
+  title: string
+  lines?: string[]
+  onTemplate?: () => void
 }) {
   const styles = useStyles()
-  const button = (
-    <Button
-      size="sm"
-      variant="outline"
-      label={t('globals.messages.sendTemplate')}
-      onPress={onTemplate}
-      style={long ? styles.under : styles.beside}
-    />
-  )
+  const { height } = useWindowDimensions()
+  // Read once, they give their place to what is being written.
+  const isWriting = useKeyboardState(({ isVisible }) => isVisible)
   return (
-    <View
-      style={[styles.box, !quiet && styles.wrong]}
-      accessibilityRole={quiet ? undefined : 'alert'}
-    >
-      <View style={styles.icon}>
-        <Icon name={icon} size={16} color={quiet ? 'mutedForeground' : 'destructive'} />
+    <View style={styles.notice} accessibilityRole={wrong ? 'alert' : undefined}>
+      <View style={styles.title}>
+        {wrong ? <Icon name={wrong} size={16} color="destructive" /> : null}
+        <Text size="xs" weight={wrong ? 'semibold' : 'normal'} align="center" style={styles.shrink}>
+          {title}
+        </Text>
       </View>
-      <View style={styles.text}>
-        {children}
-        {long ? button : null}
-      </View>
-      {long ? null : button}
+      {lines && !isWriting ? (
+        <ScrollView
+          alwaysBounceVertical={false}
+          style={[styles.lines, { maxHeight: height / 4 }]}
+          contentContainerStyle={styles.between}
+        >
+          {lines.map((line) => (
+            <Text key={line} size="xs" align="center" color="mutedForeground">
+              {line}
+            </Text>
+          ))}
+        </ScrollView>
+      ) : null}
+      {onTemplate ? (
+        <Pressable
+          onPress={onTemplate}
+          hitSlop={{ top: 6, bottom: 12, left: 40, right: 40 }}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Text size="xs" weight="semibold" color="primary">
+            {t('globals.messages.sendTemplate')}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  box: {
-    flexDirection: 'row',
-    gap: space(2),
-    margin: space(2),
-    padding: space(3),
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous'
+  notice: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 2,
+    maxWidth: 320,
+    paddingHorizontal: space(3.5),
+    paddingVertical: space(2.5),
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    backgroundColor: colors.chatBubbleIn,
+    boxShadow: shadows.small
   },
-  closing: { alignItems: 'center', paddingVertical: space(2) },
-  wrong: { borderColor: withAlpha(colors.destructive, 0.4) },
-  icon: { marginTop: 2 },
-  text: { flex: 1, gap: 2 },
-  beside: { alignSelf: 'center', marginLeft: space(1) },
-  under: { alignSelf: 'flex-start', marginTop: space(2) }
+  title: { flexDirection: 'row', gap: space(1.5) },
+  lines: { flexGrow: 0 },
+  between: { gap: 2 },
+  shrink: { flexShrink: 1 },
+  action: { minHeight: 26, justifyContent: 'center' },
+  pressed: { opacity: 0.5 }
 }))

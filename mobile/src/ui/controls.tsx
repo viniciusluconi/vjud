@@ -1,15 +1,24 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react'
-import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import {
+  Pressable,
+  Switch as NativeSwitch,
+  ScrollView,
+  View,
+  type StyleProp,
+  type ViewStyle
+} from 'react-native'
 
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { createStyles, space, useTheme, withAlpha } from '@/theme'
+import { createStyles, greyFill, space, useTheme, withAlpha } from '@/theme'
 import { shadows } from '@/theme/effects'
+import { hasNativeViews, Segments } from '../../modules/visualizador'
+import { touched } from './anchor'
 import { Text } from './Text'
 
-// Around the 18 points of the drawing, for a target of 44.
-const HIT = 13
+// Around the 22 points of the drawing, for a target of 44.
+const HIT = 11
+const MARK = 22
 
 interface ToggleProps {
   checked: boolean
@@ -18,15 +27,20 @@ interface ToggleProps {
   label?: string
 }
 
-/** Checkbox is the web's 18-point square. */
-export function Checkbox({
-  checked,
-  onChange,
-  disabled,
-  label,
-  size = 18
-}: ToggleProps & { size?: number }) {
+/** Mark is the circle the iPhone fills with a check beside what is chosen. */
+export function Mark({ checked, disabled }: { checked: boolean; disabled?: boolean }) {
   const styles = useStyles()
+  return (
+    <View style={[styles.mark, checked && styles.markOn, disabled && styles.disabled]}>
+      {checked ? (
+        <Icon name="check-rounded" size={16} color="primaryForeground" weight="700" />
+      ) : null}
+    </View>
+  )
+}
+
+/** Checkbox is a mark that is touched. */
+export function Checkbox({ checked, onChange, disabled, label }: ToggleProps) {
   return (
     <Pressable
       onPress={() => {
@@ -38,19 +52,13 @@ export function Checkbox({
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
-      style={[
-        styles.box,
-        { width: size, height: size },
-        checked && styles.boxOn,
-        disabled && styles.disabled
-      ]}
     >
-      {checked ? <Icon name="check-rounded" size={size - 4} color="primaryForeground" /> : null}
+      <Mark checked={checked} disabled={disabled} />
     </Pressable>
   )
 }
 
-/** CheckLine is a confirmation: a checkbox with its text, which can be touched too. */
+/** CheckLine is a confirmation: a mark with its text, which can be touched too. */
 export function CheckLine({
   checked,
   onChange,
@@ -79,11 +87,7 @@ export function CheckLine({
       accessibilityState={{ checked, disabled }}
       style={styles.line}
     >
-      <View
-        style={[styles.box, styles.lineBox, checked && styles.boxOn, disabled && styles.disabled]}
-      >
-        {checked ? <Icon name="check-rounded" size={14} color="primaryForeground" /> : null}
-      </View>
+      <Mark checked={checked} disabled={disabled} />
       <View style={styles.lineText}>
         <Text style={disabled && styles.disabled}>{children ?? label}</Text>
         {hint ? (
@@ -96,34 +100,17 @@ export function CheckLine({
   )
 }
 
-/** Switch turns something on or off at once. */
+/** Switch is the iPhone's own: it turns something on or off at once. */
 export function Switch({ checked, onChange, disabled, label }: ToggleProps) {
-  const styles = useStyles()
   const { colors } = useTheme()
-  const position = useSharedValue(checked ? 1 : 0)
-  useEffect(() => {
-    position.set(withTiming(checked ? 1 : 0, { duration: 150 }))
-  }, [checked, position])
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * 16 }] }))
   return (
-    <Pressable
-      onPress={() => {
-        haptics.selection()
-        onChange(!checked)
-      }}
+    <NativeSwitch
+      value={checked}
+      onValueChange={onChange}
       disabled={disabled}
-      hitSlop={HIT}
-      accessibilityRole="switch"
+      trackColor={{ true: colors.primary }}
       accessibilityLabel={label}
-      accessibilityState={{ checked, disabled }}
-      style={[
-        styles.track,
-        { backgroundColor: checked ? colors.primary : colors.input },
-        disabled && styles.disabled
-      ]}
-    >
-      <Animated.View style={[styles.thumb, thumb]} />
-    </Pressable>
+    />
   )
 }
 
@@ -141,7 +128,7 @@ interface TabsProps<T extends string> {
   items: readonly TabItem<T>[]
   value: T
   onChange: (value: T) => void
-  /** Shares the width between the tabs instead of scrolling. */
+  /** Shares the width between the tabs instead of scrolling: up to five, with short names. */
   fill?: boolean
   style?: StyleProp<ViewStyle>
 }
@@ -168,8 +155,29 @@ function showTab(bar: TabBar, value: string, animated: boolean) {
 // The iPhone has no word for a tab, an entry of a menu or a field that opens a list: each one is a button there, and
 // what is chosen or open comes from its state and its label.
 
-/** Tabs are pills inside a track. When they do not fit they scroll to the edges of the screen. */
-export function Tabs<T extends string>({ items, value, onChange, fill, style }: TabsProps<T>) {
+/**
+ * Tabs choose between a few views of the same thing. The ones that fit are the iPhone's segmented control; the others
+ * are drawn as it is, and scroll to the edges of the screen.
+ */
+export const Tabs = <T extends string>(props: TabsProps<T>) =>
+  props.fill && hasNativeViews ? <OwnTabs {...props} /> : <DrawnTabs {...props} />
+
+const OwnTabs = <T extends string>({ items, value, onChange, style }: TabsProps<T>) => {
+  const styles = useStyles()
+  return (
+    <Segments
+      labels={items.map(({ label, count }) => (count === undefined ? label : `${label} ${count}`))}
+      selected={items.findIndex((item) => item.value === value)}
+      onChoose={(index) => {
+        haptics.selection()
+        onChange(items[index]!.value)
+      }}
+      style={[styles.segments, style]}
+    />
+  )
+}
+
+function DrawnTabs<T extends string>({ items, value, onChange, fill, style }: TabsProps<T>) {
   const styles = useStyles()
   const bar = useRef<TabBar>({ scroller: null, width: 0, contentWidth: 0, tabs: {}, placed: false })
   useEffect(() => showTab(bar.current, value, true), [value])
@@ -241,80 +249,89 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
   )
 }
 
-/** Chip is a filter above a list, such as an inbox's. */
+/** Chip is a choice above a list, such as one of the lists of conversations. */
 export function Chip({
   label,
+  accessibilityLabel = label,
+  icon,
+  count,
   active,
   onPress,
-  leading
+  onLongPress
 }: {
-  label: string
+  /** Nothing is written when it is not there, only the icon drawn. */
+  label?: string
+  /** What it says to who does not see the screen, when the label is short for it. */
+  accessibilityLabel?: string
+  icon?: IconName
+  count?: number | string
   active?: boolean
   onPress: () => void
-  leading?: ReactNode
+  onLongPress?: () => void
 }) {
   const styles = useStyles()
+  const color = active ? 'primary' : 'mutedForeground'
   return (
     <Pressable
-      onPress={() => {
+      onPress={(event) => {
+        touched(event)
         haptics.selection()
         onPress()
       }}
-      hitSlop={{ top: 4, bottom: 4 }}
+      onLongPress={onLongPress}
+      hitSlop={{ top: 6, bottom: 6 }}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={[accessibilityLabel, count].filter(Boolean).join(', ')}
       accessibilityState={{ selected: Boolean(active) }}
-      style={[styles.chip, active && styles.chipActive]}
+      style={({ pressed }) => [
+        styles.chip,
+        active && styles.chipActive,
+        pressed && styles.chipPressed
+      ]}
     >
-      {leading}
-      <Text
-        size="13"
-        weight={active ? 'medium' : 'normal'}
-        color={active ? 'primaryForeground' : 'mutedForeground'}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      {icon ? <Icon name={icon} size={16} color={label ? color : 'foreground'} /> : null}
+      {label ? (
+        <Text weight="semibold" color={color} numberOfLines={1} style={styles.chipText}>
+          {label}
+        </Text>
+      ) : null}
+      {count === undefined ? null : (
+        <Text size="xs" weight="semibold" color={color} tabular>
+          {count}
+        </Text>
+      )}
     </Pressable>
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  box: {
-    width: 18,
-    height: 18,
+const useStyles = createStyles((colors, { scheme }) => ({
+  mark: {
+    width: MARK,
+    height: MARK,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: withAlpha(colors.mutedForeground, 0.7)
+    borderRadius: MARK / 2,
+    borderWidth: 1.5,
+    borderColor: withAlpha(colors.mutedForeground, 0.5)
   },
-  boxOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  markOn: { borderColor: colors.primary, backgroundColor: colors.primary },
   line: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: space(2.5),
-    paddingVertical: space(1)
+    gap: space(3),
+    paddingVertical: space(1.5)
   },
-  lineBox: { marginTop: 1 },
   lineText: { flex: 1, gap: space(1) },
-  disabled: { opacity: 0.5 },
-  track: { width: 36, height: 20, borderRadius: 999, padding: 2 },
-  thumb: {
-    width: 16,
-    height: 16,
-    borderRadius: 999,
-    backgroundColor: colors.background,
-    boxShadow: shadows.small
-  },
+  disabled: { opacity: 0.4 },
+  segments: { height: 36 },
   tabsScroll: { flexGrow: 0, marginHorizontal: -space(4) },
   tabsContent: { paddingHorizontal: space(4) },
   tabs: {
     flexDirection: 'row',
-    minHeight: 40,
-    padding: space(1),
+    minHeight: 36,
+    padding: 3,
     borderRadius: 999,
-    backgroundColor: colors.muted
+    backgroundColor: greyFill(colors)
   },
   tabsFill: { alignSelf: 'stretch' },
   tab: {
@@ -322,20 +339,27 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space(1.5),
-    minHeight: 32,
+    minHeight: 30,
     paddingHorizontal: space(3.5),
     borderRadius: 999
   },
   tabFill: { flex: 1, paddingHorizontal: space(1) },
-  tabActive: { backgroundColor: colors.background, boxShadow: shadows.small },
+  tabActive: {
+    backgroundColor: scheme === 'dark' ? withAlpha(colors.mutedForeground, 0.35) : colors.card,
+    boxShadow: shadows.small
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
-    minHeight: 36,
+    minHeight: 32,
+    maxWidth: 240,
     paddingHorizontal: space(3),
     borderRadius: 999,
-    backgroundColor: colors.chatHover
+    borderWidth: 1,
+    borderColor: colors.border
   },
-  chipActive: { backgroundColor: colors.primary }
+  chipText: { flexShrink: 1 },
+  chipActive: { backgroundColor: colors.accent, borderColor: withAlpha(colors.primary, 0.25) },
+  chipPressed: { opacity: 0.6 }
 }))

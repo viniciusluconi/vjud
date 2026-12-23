@@ -1,13 +1,12 @@
 import { useLocalSearchParams } from 'expo-router'
-import { View } from 'react-native'
-
 import type { ProjudiWaiverItem } from '@/api/types/viajud'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
 import { projudiWaiverPayload } from '@/shared/viajud'
-import { createStyles, space } from '@/theme'
+import { space } from '@/theme'
 import { NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
+import { Records } from '../case/Records'
 import { NoticeDetails } from '../components/case'
 import { Box, Subheading } from './parts'
 import { Review, type ReviewProps } from './Review'
@@ -23,7 +22,6 @@ export const ProjudiWaiverScreen = () => (
 )
 
 function ProjudiWaiver({ ids: [id = 0], startOver }: ReviewProps) {
-  const styles = useStyles()
   // The only notice whose deadline is waived.
   const { chave = '' } = useLocalSearchParams<{ chave?: string }>()
   const waiver = useWaiver<ProjudiWaiverItem>('projudiWaiver', {
@@ -43,18 +41,18 @@ function ProjudiWaiver({ ids: [id = 0], startOver }: ReviewProps) {
     >
       {preview ? (
         <>
-          <View style={styles.group}>
-            <Subheading tabular>{preview.numero}</Subheading>
-            <Box>
+          <Box>
+            <Records gap={space(3.5)}>
+              <Subheading tabular>{preview.numero}</Subheading>
               <NoticeDetails notice={preview.ato} item={{ sistema: 'projudi' }} />
-            </Box>
-            {preview.justificativa ? <Text>{preview.justificativa}</Text> : null}
-            {preview.restantes ? (
-              <Text color="mutedForeground">
-                {t('viajud.waiver.projudi.others', preview.restantes)}
-              </Text>
-            ) : null}
-          </View>
+              {preview.justificativa ? <Text>{preview.justificativa}</Text> : null}
+              {preview.restantes ? (
+                <Text color="mutedForeground">
+                  {t('viajud.waiver.projudi.others', preview.restantes)}
+                </Text>
+              ) : null}
+            </Records>
+          </Box>
           {preview.outras_sem_ciencia ? (
             <NoteBox tone="warning">
               {t('viajud.waiver.projudi.opensOthers', preview.outras_sem_ciencia)}
@@ -75,5 +73,3 @@ function ProjudiWaiver({ ids: [id = 0], startOver }: ReviewProps) {
     </WaiverScreen>
   )
 }
-
-const useStyles = createStyles(() => ({ group: { gap: space(3) } }))

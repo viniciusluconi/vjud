@@ -10,13 +10,13 @@ import {
   STATE_TONES,
   type Tone
 } from '@/shared/viajud'
-import { createStyles, radius, space, withAlpha, type ColorName } from '@/theme'
+import { createStyles, greyFill, radius, space, withAlpha, type ColorName } from '@/theme'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 
 const TONE_TEXT: Record<Tone, ColorName> = {
   new: 'primary',
-  progress: 'secondaryForeground',
+  progress: 'foreground',
   done: 'success',
   attention: 'warning600',
   error: 'destructive',
@@ -28,7 +28,7 @@ export function ToneBadge({ tone = 'plain', label }: { tone?: Tone; label: strin
   const styles = useStyles()
   return (
     <View style={[styles.badge, styles[tone]]}>
-      {tone === 'progress' ? <Spinner size={12} color="secondaryForeground" /> : null}
+      {tone === 'progress' ? <Spinner size={12} color="mutedForeground" /> : null}
       <Text size="xs" weight="medium" color={TONE_TEXT[tone]} numberOfLines={1}>
         {label}
       </Text>
@@ -38,6 +38,9 @@ export function ToneBadge({ tone = 'plain', label }: { tone?: Tone; label: strin
 
 export const stateName = (state: string) =>
   tAny(`viajud.state.${state}`, undefined, undefined, state)
+
+/** stateColor is the colour of a state's name, where it is written without its badge. */
+export const stateColor = (state: CaseState): ColorName => TONE_TEXT[STATE_TONES[state] ?? 'plain']
 
 /** CaseStateBadge says how a case, or one of its notices, is now. */
 export const CaseStateBadge = ({ state }: { state: CaseState }) => (
@@ -60,28 +63,49 @@ export function deadlineLook(value: string | null | undefined, live: boolean, no
 }
 
 /**
- * DeadlineDate writes a date of a court. While the deadline is owed, `live`, it is highlighted from two days
- * before, with what is left under it.
+ * DeadlineBlock is a deadline in a block, with what it is called. While it is owed, `live`, it is painted from two
+ * days before, with what is left beside it.
  */
-export function DeadlineDate({
+export function DeadlineBlock({
+  label,
   value,
+  start,
   live = false
 }: {
+  label: string
+  /** A date of a court, or what the court wrote in its place. */
   value: string | null | undefined
+  /** The day it began to count. */
+  start?: string
   live?: boolean
 }) {
+  const styles = useStyles()
   const { day, note, color } = deadlineLook(value, live)
-  if (!day) return <Text color="mutedForeground">—</Text>
   return (
-    <View>
-      <Text tabular weight={note ? 'medium' : 'normal'} color={color}>
-        {day}
-      </Text>
-      {note ? (
-        <Text size="xs" weight="medium" color={color}>
-          {note}
+    <View
+      style={[
+        styles.deadline,
+        color === 'destructive' && styles.overdue,
+        color === 'warning600' && styles.near
+      ]}
+      accessible
+    >
+      <View style={styles.deadlineHead}>
+        <Text size="xs" color="mutedForeground" style={styles.grow}>
+          {label}
         </Text>
-      ) : null}
+        {note ? (
+          <Text size="xs" weight="semibold" color={color}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      <Text color="mutedForeground" tabular>
+        {start && day ? `${t('viajud.deadline.from', { date: start })} ` : null}
+        <Text weight="semibold" tabular color={color}>
+          {day || value || '—'}
+        </Text>
+      </Text>
     </View>
   )
 }
@@ -114,41 +138,40 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space(1),
-    minHeight: 22,
+    gap: space(1.5),
+    minHeight: 24,
     paddingHorizontal: space(2.5),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'transparent'
+    borderRadius: 999
   },
-  new: {
-    borderColor: withAlpha(colors.primary, 0.3),
-    backgroundColor: withAlpha(colors.primary, 0.1)
+  new: { backgroundColor: withAlpha(colors.primary, 0.1) },
+  progress: { backgroundColor: greyFill(colors) },
+  done: { backgroundColor: withAlpha(colors.success, 0.1) },
+  attention: { backgroundColor: withAlpha(colors.warning, 0.14) },
+  error: { backgroundColor: withAlpha(colors.destructive, 0.1) },
+  plain: { backgroundColor: greyFill(colors) },
+  deadline: {
+    flexGrow: 1,
+    flexShrink: 1,
+    paddingHorizontal: space(3),
+    paddingVertical: space(2),
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    backgroundColor: greyFill(colors)
   },
-  progress: { backgroundColor: colors.secondary },
-  done: {
-    borderColor: withAlpha(colors.success, 0.3),
-    backgroundColor: withAlpha(colors.success, 0.1)
-  },
-  attention: {
-    borderColor: withAlpha(colors.warning, 0.4),
-    backgroundColor: withAlpha(colors.warning, 0.1)
-  },
-  error: {
-    borderColor: withAlpha(colors.destructive, 0.4),
-    backgroundColor: withAlpha(colors.destructive, 0.1)
-  },
-  plain: { borderColor: colors.border },
+  near: { backgroundColor: withAlpha(colors.warning, 0.14) },
+  overdue: { backgroundColor: withAlpha(colors.destructive, 0.1) },
+  deadlineHead: { flexDirection: 'row', gap: space(2) },
+  grow: { flexGrow: 1 },
   file: {
     width: 36,
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderCurve: 'continuous'
   },
   pdf: { backgroundColor: withAlpha(colors.destructive, 0.1) },
   docx: { backgroundColor: withAlpha(colors.primary, 0.1) },
-  otherFile: { backgroundColor: colors.muted },
+  otherFile: { backgroundColor: greyFill(colors) },
   extension: { fontSize: 10, letterSpacing: 0 }
 }))

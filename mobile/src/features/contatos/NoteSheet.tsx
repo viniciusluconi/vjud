@@ -8,7 +8,7 @@ import type { ContactNote } from '@/api/types/atendimento'
 import { toHtml } from '@/features/atendimento/compositor/text'
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
+import { IconButton } from '@/ui/Button'
 import { Input } from '@/ui/Input'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
@@ -60,12 +60,24 @@ function NoteSheet({
     }
   }
 
+  const isBlank = !text.trim()
   return (
     <Sheet
       visible={visible}
       onRequestClose={() => close()}
       onClosed={onClosed}
       title={t('contact.newNote')}
+      action={
+        <IconButton
+          header
+          variant={isBlank ? 'secondary' : 'default'}
+          icon="check-rounded"
+          label={t('contact.saveNote')}
+          loading={busy}
+          disabled={isBlank}
+          onPress={() => void save()}
+        />
+      }
     >
       <View style={styles.content}>
         <Input
@@ -76,14 +88,7 @@ function NoteSheet({
           disabled={busy}
           placeholder={t('app.contact.notePlaceholder')}
           accessibilityLabel={t('contact.newNote')}
-          style={styles.field}
-        />
-        <Button
-          block
-          label={t('contact.saveNote')}
-          loading={busy}
-          disabled={!text.trim()}
-          onPress={() => void save()}
+          lines={6}
         />
       </View>
     </Sheet>
@@ -91,6 +96,5 @@ function NoteSheet({
 }
 
 const useStyles = createStyles(() => ({
-  content: { gap: space(4), paddingHorizontal: space(4), paddingTop: space(3) },
-  field: { minHeight: 144 }
+  content: { paddingHorizontal: space(4), paddingTop: space(1) }
 }))

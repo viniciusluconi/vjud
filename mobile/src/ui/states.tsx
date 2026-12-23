@@ -1,6 +1,6 @@
 import type { UseInfiniteQueryResult, UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 
 import { errorMessage, isOffline } from '@/api/errors'
 import { t } from '@/i18n'
@@ -10,6 +10,7 @@ import { createStyles, space } from '@/theme'
 import { useAnnounce } from './announce'
 import { Button } from './Button'
 import { NoteBox } from './Card'
+import { ScrollView } from './scroll'
 import { Loading, Spinner } from './Spinner'
 import { Text } from './Text'
 
@@ -25,8 +26,8 @@ export function EmptyState({ icon, title, description, action }: EmptyProps) {
   const styles = useStyles()
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={32} color="mutedForeground" style={styles.icon} />
-      <Text weight="semibold" align="center">
+      <Icon name={icon} size={44} color="mutedForeground" style={styles.icon} />
+      <Text size="lg" weight="semibold" align="center">
         {title}
       </Text>
       {description ? (
@@ -50,12 +51,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       description={offline ? t('app.state.offlineDescription') : errorMessage(error)}
       action={
         onRetry ? (
-          <Button
-            size="sm"
-            variant="outline"
-            label={t('viajud.action.tryAgain')}
-            onPress={onRetry}
-          />
+          <Button variant="outline" label={t('viajud.action.tryAgain')} onPress={onRetry} />
         ) : undefined
       }
     />
@@ -133,8 +129,8 @@ const useStyles = createStyles(() => ({
     paddingHorizontal: space(6),
     paddingVertical: space(10)
   },
-  icon: { opacity: 0.5, marginBottom: space(1) },
-  action: { marginTop: space(2) },
+  icon: { opacity: 0.6, marginBottom: space(2) },
+  action: { marginTop: space(3) },
   centered: { flexGrow: 1, justifyContent: 'center' },
   more: { alignItems: 'center', paddingVertical: space(3) }
 }))

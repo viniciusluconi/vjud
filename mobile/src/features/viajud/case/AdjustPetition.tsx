@@ -75,19 +75,15 @@ export function AdjustPetition({ id, disabled }: { id: number; disabled: boolean
           disabled={locked}
         />
         <Button
-          size="sm"
+          block
           label={t('viajud.adjust.action')}
           loading={sending}
           disabled={disabled || adjustment.trim().length < MIN_LENGTH}
           onPress={() => void submit()}
-          style={styles.action}
         />
       </View>
     </Card>
   )
 }
 
-const useStyles = createStyles(() => ({
-  form: { gap: space(3) },
-  action: { alignSelf: 'flex-end' }
-}))
+const useStyles = createStyles(() => ({ form: { gap: space(3) } }))

@@ -15,11 +15,12 @@ import {
 } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { NoteBox } from '@/ui/Card'
+import { SectionLabel } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { CourtScreen } from './CourtScreen'
 import { useOrder } from './order'
 import { Outcome, type Results } from './Outcome'
-import { ExcludedCases, isExcluded, StartOver, Subheading } from './parts'
+import { Box, ExcludedCases, isExcluded, StartOver } from './parts'
 import { ProjudiFilingItem, type Draft } from './ProjudiFilingItem'
 import { Review, type ReviewProps } from './Review'
 
@@ -127,9 +128,9 @@ function ProjudiFiling({ ids, startOver }: ReviewProps) {
           <CertificateLine certificate={certificate} />
           {items.length ? (
             <View style={styles.items}>
-              <Subheading>
+              <SectionLabel style={styles.title}>
                 {t('viajud.filing.projudi.petitions', { count: items.length })}
-              </Subheading>
+              </SectionLabel>
               {items.map((item) => (
                 <ProjudiFilingItem
                   key={item.id}
@@ -176,16 +177,23 @@ function CertificateLine({ certificate }: { certificate: Certificate | null }) {
     )
   }
   return (
-    <Text>
-      {t('viajud.filing.projudi.certificate')} <Text weight="semibold">{certificate.titular}</Text>
-      {certificate.validade ? (
-        <Text color="mutedForeground">
-          {' '}
-          · {t('viajud.filing.projudi.validUntil', { date: isoDayToBR(certificate.validade) })}
-        </Text>
-      ) : null}
-    </Text>
+    <Box>
+      <Text>
+        {t('viajud.filing.projudi.certificate')}{' '}
+        <Text weight="semibold">{certificate.titular}</Text>
+        {certificate.validade ? (
+          <Text color="mutedForeground">
+            {' '}
+            · {t('viajud.filing.projudi.validUntil', { date: isoDayToBR(certificate.validade) })}
+          </Text>
+        ) : null}
+      </Text>
+    </Box>
   )
 }
 
-const useStyles = createStyles(() => ({ items: { gap: space(3) } }))
+const useStyles = createStyles(() => ({
+  items: { gap: space(3) },
+  // Next to the first of them.
+  title: { marginBottom: -space(3) }
+}))

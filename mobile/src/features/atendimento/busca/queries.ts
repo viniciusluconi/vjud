@@ -8,12 +8,16 @@ import type {
   MessageResult,
   SearchSort
 } from '@/api/types/atendimento'
+import { askLastMessages } from '../lista/lastMessages'
 
 /** The server refuses shorter terms. */
 export const MIN_LENGTH = 3
 /** The server gives no more contacts than these, in no order, and has no way to ask for the others. */
 export const MAX_CONTACTS = 15
 const PAGE_SIZE = 30
+
+/** Every search in memory. */
+export const searchKey = ['busca'] as const
 
 export interface Search {
   term: string
@@ -28,7 +32,7 @@ const search = <T>(
   read: (cursor: string, signal: AbortSignal) => Promise<CursorPage<T>>
 ) =>
   infiniteQueryOptions({
-    queryKey: ['busca', ...key],
+    queryKey: [...searchKey, ...key],
     queryFn: ({ pageParam, signal }) => read(pageParam, signal),
     initialPageParam: '',
     getNextPageParam: (page) => page.next_cursor || undefined,
@@ -37,16 +41,26 @@ const search = <T>(
   })
 
 const inConversations =
-  <T>(kind: 'conversations' | 'messages') =>
+  <T>(kind: 'conversations' | 'messages', onRead?: (page: CursorPage<T>) => void) =>
   ({ term, sort, filters }: Search, allowed: boolean) =>
-    search<T>([kind, term, sort, filters], allowed && term.length >= MIN_LENGTH, (cursor, signal) =>
-      api.get(`/api/v1/search/${kind}`, {
-        query: { query: term, page_size: PAGE_SIZE, sort, cursor: cursor || undefined, filters },
-        signal
-      })
+    search<T>(
+      [kind, term, sort, filters],
+      allowed && term.length >= MIN_LENGTH,
+      async (cursor, signal) => {
+        const page = await api.get<CursorPage<T>>(`/api/v1/search/${kind}`, {
+          query: { query: term, page_size: PAGE_SIZE, sort, cursor: cursor || undefined, filters },
+          signal
+        })
+        onRead?.(page)
+        return page
+      }
     )
 
-export const conversationSearch = inConversations<ConversationResult>('conversations')
+export const conversationSearch = inConversations<ConversationResult>(
+  'conversations',
+  // As the rows of a list, they show how far their last message got.
+  ({ results }) => askLastMessages(results.map(({ uuid }) => uuid))
+)
 export const messageSearch = inConversations<MessageResult>('messages')
 
 /** contactSearch finds contacts by name, e-mail or phone. */

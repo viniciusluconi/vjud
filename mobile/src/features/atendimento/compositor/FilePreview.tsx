@@ -7,8 +7,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { barsFor, fileExtension } from '@/shared/atendimento'
-import { createStyles, space, useTheme } from '@/theme'
+import { fileExtension } from '@/shared/atendimento'
+import { createStyles, greyFill, space, useTheme } from '@/theme'
+import { BLOCK_RADIUS } from '@/ui/Card'
+import { OnGlass } from '@/ui/Glass'
 import { Text } from '@/ui/Text'
 import { PdfReader } from '../../../../modules/visualizador'
 import { documentDetails, filePath, pictureSource, type FileLike } from '../conversa/attachments'
@@ -16,8 +18,6 @@ import { useRecording } from '../conversa/player'
 import type { StagedFile } from './content'
 import { asFileLike, kindOfFile } from './files'
 import { Player } from './voice/Player'
-
-const BARS = 35
 
 /** FilePreview shows a chosen file as large as the screen lets it be. */
 export function FilePreview({
@@ -106,14 +106,15 @@ function Sound({ file }: { file: FileLike }) {
         color="mutedForeground"
         style={styles.faded}
       />
-      <View style={styles.player}>
+      {/* Its button is painted: the card is not over anything. */}
+      <OnGlass value>
         <Player
           file={file}
           prepare={async () => file}
           seconds={recording?.seconds ?? 0}
-          levels={barsFor(recording?.levels ?? [], BARS)}
+          levels={recording?.levels ?? []}
         />
-      </View>
+      </OnGlass>
     </View>
   )
 }
@@ -140,7 +141,7 @@ function NoPreview({ file }: { file: FileLike }) {
         <Circle cx={58} cy={56} r={4} fill={color} fillOpacity={0.6} />
         <Path d="M16 92h56M16 99h40" stroke={color} strokeWidth={3} strokeLinecap="round" />
       </Svg>
-      <Text size="2xl" color="mutedForeground" align="center">
+      <Text size="xl" weight="semibold" color="mutedForeground" align="center">
         {t('conversation.document.previewUnavailable')}
       </Text>
       <Text color="mutedForeground" align="center">
@@ -152,16 +153,14 @@ function NoPreview({ file }: { file: FileLike }) {
 
 const useStyles = createStyles((colors) => ({
   card: {
-    alignSelf: 'center',
     alignItems: 'center',
     gap: space(3),
-    maxWidth: '100%',
-    paddingHorizontal: space(8),
-    paddingVertical: 50,
-    borderRadius: 10,
+    marginHorizontal: space(8),
+    paddingHorizontal: space(5),
+    paddingVertical: space(12),
+    borderRadius: BLOCK_RADIUS,
     borderCurve: 'continuous',
-    backgroundColor: colors.muted
+    backgroundColor: greyFill(colors)
   },
-  faded: { opacity: 0.7, marginBottom: space(3) },
-  player: { flexDirection: 'row', alignItems: 'center', gap: space(1) }
+  faded: { opacity: 0.7, marginBottom: space(3) }
 }))

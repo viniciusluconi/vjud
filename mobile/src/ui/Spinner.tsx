@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { createStyles, space, useTheme, type ColorName } from '@/theme'
+import { useArea } from './area'
 import { Text } from './Text'
 
 // The size of the iPhone's own.
@@ -21,9 +22,10 @@ export function Spinner({ size = 16, color = 'primary' }: { size?: number; color
 /** Loading fills the screen's place while there is nothing to show yet. */
 export function Loading({ text }: { text?: string }) {
   const styles = useStyles()
+  const { top, bottom } = useArea()
   return (
     <View
-      style={styles.loading}
+      style={[styles.loading, { paddingTop: top + space(6), paddingBottom: bottom + space(6) }]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={text ?? t('globals.terms.loading')}
@@ -42,6 +44,6 @@ const useStyles = createStyles(() => ({
     justifyContent: 'center',
     gap: space(2),
     minHeight: space(40),
-    padding: space(6)
+    paddingHorizontal: space(6)
   }
 }))

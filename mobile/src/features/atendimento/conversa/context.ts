@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 import type { Conversation, ConversationListItem, Message } from '@/api/types/atendimento'
 import type { OutgoingMessage } from '../compositor/outbox'
@@ -35,8 +35,14 @@ export interface Frame {
   y: number
   width: number
   height: number
-  /** With its tail, which goes out of the box. */
-  tail?: boolean
+}
+
+/** What comes forward with the menu of a message. */
+export interface Lifted {
+  uuid: string
+  measure: () => Promise<Frame>
+  /** The bubble drawn again, which goes where there is room. Without it the one of the thread stays in its place. */
+  copy: ReactNode | null
 }
 
 /** What a bubble asks of the thread around it. */
@@ -45,8 +51,10 @@ export interface ThreadActions {
   showQuoted: (uuid: string) => void
   openFile: (message: Message, file: FileLike) => void
   /** The menu of a message, beside its bubble. */
-  openMenu: (message: Message, measure: () => Promise<Frame>) => void
+  openMenu: (message: Message, lifted: Lifted) => void
   openReactions: (message: Message) => void
+  /** Chooses who else gets it. */
+  forward: (message: Message) => void
   /** What to do about a message that was not sent. */
   openFailure: (message: Message, outgoing?: OutgoingMessage) => void
   reply: (message: Message) => void

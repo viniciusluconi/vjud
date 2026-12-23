@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { FlatList, Pressable, useWindowDimensions, View, type FlatListProps } from 'react-native'
+import { Pressable, useWindowDimensions, View, type FlatListProps } from 'react-native'
 
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { foldText } from '@/shared/viajud'
-import { createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { SearchField } from '@/ui/Input'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
+import { SheetList } from '@/ui/SheetFrame'
 import { Text } from '@/ui/Text'
 import { emojiGroups } from './emojiGroups'
 
@@ -59,7 +60,10 @@ function linesOf(search: string, columns: number): Line[] {
   })
 }
 
-interface GridProps extends Pick<FlatListProps<Line>, 'keyboardDismissMode'> {
+interface GridProps extends Pick<
+  FlatListProps<Line>,
+  'keyboardDismissMode' | 'automaticallyAdjustKeyboardInsets'
+> {
   search?: string
   /** The room there is for it. */
   width: number
@@ -72,7 +76,7 @@ export function EmojiGrid({ search = '', width, onPick, ...list }: GridProps) {
   const room = width - 2 * EDGE
   const columns = Math.floor(room / SIZE)
   return (
-    <FlatList
+    <SheetList
       {...list}
       data={linesOf(search, columns)}
       keyExtractor={({ key }) => key}
@@ -88,7 +92,7 @@ export function EmojiGrid({ search = '', width, onPick, ...list }: GridProps) {
         'title' in item ? (
           <Text
             size="xs"
-            weight="medium"
+            weight="semibold"
             color="mutedForeground"
             accessibilityRole="header"
             style={styles.title}
@@ -143,16 +147,23 @@ function EmojiSheet({ visible, close, onClosed }: OverlayProps<string>) {
         placeholder={t('globals.terms.search')}
         style={styles.search}
       />
-      <EmojiGrid search={search} width={width} onPick={close} keyboardDismissMode="on-drag" />
+      <EmojiGrid
+        search={search}
+        width={width}
+        onPick={close}
+        // The iPhone does not move the sheet: its last emoji would stay behind the keyboard.
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
+      />
     </Sheet>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  search: { marginHorizontal: space(4), marginTop: space(2) },
+  search: { marginHorizontal: space(4), marginBottom: space(1) },
   list: { padding: EDGE },
   empty: { paddingVertical: space(6) },
-  title: { paddingHorizontal: space(2), paddingVertical: space(1) },
+  title: { paddingHorizontal: space(2), paddingTop: space(3), paddingBottom: space(1) },
   row: { flexDirection: 'row' },
   cell: {
     height: SIZE,
@@ -160,6 +171,6 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     borderRadius: SIZE / 2
   },
-  pressed: { backgroundColor: colors.chatHover },
+  pressed: { backgroundColor: greyFill(colors) },
   emoji: { fontSize: 29, lineHeight: 36 }
 }))

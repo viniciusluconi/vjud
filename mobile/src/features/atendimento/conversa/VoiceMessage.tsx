@@ -33,14 +33,14 @@ import {
   useRecording
 } from './player'
 import { transcribe } from './requests'
-import { STATUS_DROP, WithStatus } from './StatusLine'
+import { WithStatus } from './StatusLine'
 import { useTranscription } from './transcription'
 
-const WIDTH = 300
-const MIN_BAR = 4
-const MAX_BAR = 26
+const MIN_BAR = 2.5
+const MAX_BAR = 24
+const BALL = 12
 // What could not be read has flat bars, as WhatsApp's while they load.
-const FLAT = Array<number>(BARS).fill(0.08)
+const FLAT = Array<number>(BARS).fill(0)
 const STEP_SECONDS = 5
 const TRANSCRIPT_LINES = 4
 
@@ -50,6 +50,7 @@ interface Props {
   outgoing: boolean
   /** Whose photo a voice message has. */
   sender: { name: string; avatar: string | null }
+  /** How wide it is. */
   room: number
   /** The time of the message, when nothing comes under the recording, and its room in a line. */
   status?: ReactNode
@@ -81,7 +82,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   })
 
   const photo = (
-    <View style={styles.photo}>
+    <View style={[styles.photo, outgoing ? styles.photoFirst : styles.photoLast]}>
       {started ? (
         <Pressable
           onPress={nextRate}
@@ -89,7 +90,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           accessibilityRole="button"
           accessibilityLabel={t('conversation.audio.playbackSpeed')}
           accessibilityValue={{ text: rateLabel(rate) }}
-          style={styles.rate}
+          style={({ pressed }) => [styles.rate, pressed && styles.pressed]}
         >
           <Text size="xs" weight="semibold" color="card" tabular>
             {rateLabel(rate)}
@@ -97,39 +98,39 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
         </Pressable>
       ) : isVoiceMessage(file) ? (
         <>
-          <Avatar name={sender.name} uri={sender.avatar} size={44} />
+          <Avatar name={sender.name} uri={sender.avatar} size={46} />
           <Icon
-            name="mic-outline-rounded"
-            size={16}
+            name="mic-rounded"
+            size={18}
             color="primary"
-            style={[styles.mic, outgoing ? styles.micLeft : styles.micRight]}
+            style={[styles.mic, outgoing ? styles.micLast : styles.micFirst]}
           />
         </>
       ) : (
         <View style={styles.audio}>
-          <Icon name="headphones-outline-rounded" size={20} color="primaryForeground" />
+          <Icon name="headphones-outline-rounded" size={22} color="primaryForeground" />
         </View>
       )}
     </View>
   )
 
   return (
-    <View style={{ width: Math.min(WIDTH, room) }}>
+    <View style={{ width: room }}>
       <View style={styles.player}>
-        {outgoing ? null : photo}
+        {outgoing ? photo : null}
         <Pressable
           onPress={() => (playing ? pausePlayback() : void playRecording(file))}
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={t(playing ? 'conversation.audio.pause' : 'conversation.audio.play')}
-          style={styles.play}
+          style={({ pressed }) => [styles.play, pressed && styles.pressed]}
         >
           {playback?.state === 'loading' ? (
             <Spinner size={20} color="mutedForeground" />
           ) : (
             <Icon
               name={playing ? 'pause-rounded' : 'play-arrow-rounded'}
-              size={24}
+              size={26}
               color="mutedForeground"
             />
           )}
@@ -143,12 +144,14 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
             onStep={(step) => seekRecording(file, Math.min(Math.max(position + step, 0), seconds))}
             disabled={!seconds}
           />
-          <Text size="11" color="mutedForeground" tabular>
-            {formatDuration(started ? position : seconds)}
-          </Text>
+          <View style={styles.under}>
+            <Text size="12" color="mutedForeground" tabular>
+              {formatDuration(started ? position : seconds)}
+            </Text>
+            {transcript ? null : status}
+          </View>
         </View>
-        {outgoing ? photo : null}
-        {transcript || !status ? null : <View style={styles.status}>{status}</View>}
+        {outgoing ? null : photo}
       </View>
       {transcript ? (
         <Transcript
@@ -217,12 +220,12 @@ function Waveform({ levels, progress, time, disabled, onSeek, onStep }: Waveform
             key={index}
             style={[
               styles.bar,
-              { height: Math.round(MIN_BAR + level * (MAX_BAR - MIN_BAR)) },
+              { height: MIN_BAR + level * (MAX_BAR - MIN_BAR) },
               index < played && styles.barPlayed
             ]}
           />
         ))}
-        <View style={[styles.knob, { left: `${progress * 100}%` }]} />
+        <View style={[styles.ball, { left: progress * (width - BALL) }]} />
       </View>
     </GestureDetector>
   )
@@ -313,19 +316,18 @@ function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
 }
 
 const useStyles = createStyles((colors) => ({
-  player: {
-    flexDirection: 'row',
-    gap: space(2.5),
-    paddingTop: space(1),
-    paddingBottom: STATUS_DROP
-  },
-  photo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  mic: { position: 'absolute', bottom: 0 },
-  micLeft: { left: -4 },
-  micRight: { right: -4 },
+  // The bars are in the middle of the photo's height, and the length and the time under them.
+  player: { flexDirection: 'row', minHeight: 51 },
+  pressed: { opacity: 0.6 },
+  photo: { width: 46, height: 46, marginTop: 2, alignItems: 'center', justifyContent: 'center' },
+  photoFirst: { marginLeft: -4, marginRight: space(1) },
+  photoLast: { marginLeft: space(3), marginRight: -6 },
+  mic: { position: 'absolute', bottom: -2 },
+  micFirst: { left: -6 },
+  micLast: { right: -6 },
   rate: {
-    minWidth: 40,
-    minHeight: 24,
+    minWidth: 42,
+    minHeight: 26,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space(2),
@@ -333,35 +335,40 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.mutedForeground
   },
   audio: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 23,
     backgroundColor: colors.primary
   },
-  play: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
-  // The waveform is in the middle of the photo's height, and the time under it.
-  wave: { flex: 1, paddingTop: 6, gap: space(2.5) },
+  play: { width: 36, height: 46, alignItems: 'center', justifyContent: 'center' },
+  // The line under the bars ends below the others, as the time of a text does.
+  wave: { flex: 1, marginLeft: 5, marginBottom: -4, paddingTop: 9 },
   bars: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 32
+    height: 28,
+    paddingLeft: BALL + 3
   },
-  bar: { width: 3, borderRadius: 2, backgroundColor: withAlpha(colors.foreground, 0.25) },
+  bar: { width: 2.5, borderRadius: 2, backgroundColor: withAlpha(colors.foreground, 0.25) },
   barPlayed: { backgroundColor: withAlpha(colors.foreground, 0.6) },
-  knob: {
+  ball: {
     position: 'absolute',
-    top: 10,
-    width: 12,
-    height: 12,
-    marginLeft: -6,
-    borderRadius: 6,
+    top: 8,
+    width: BALL,
+    height: BALL,
+    borderRadius: BALL / 2,
     backgroundColor: colors.primary
   },
-  status: { position: 'absolute', right: 0, bottom: 0 },
-  transcript: { paddingTop: space(2) },
+  under: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2
+  },
+  transcript: { paddingTop: space(1.5) },
   link: { alignSelf: 'flex-start' },
   pending: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   italic: fonts.italic

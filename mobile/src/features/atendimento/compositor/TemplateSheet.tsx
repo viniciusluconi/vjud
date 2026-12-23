@@ -1,18 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
 
 import { api } from '@/api/client'
 import { isUncertain } from '@/api/errors'
 import type { Conversation, Message, WhatsAppTemplate } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toast'
 import { mergeMessage, refreshThread } from '../conversa/messages'
 import { TemplateSection } from '../nova/TemplateSection'
+import { SendAction } from './Pieces'
+import { SheetPage, useGrouped } from './SheetPage'
 import { isTemplateReady, templatesQuery } from './whatsapp'
 
 /** sendTemplate lets the person choose a template Meta approved, fill it in and send it. */
@@ -25,7 +24,6 @@ function TemplateSheet({
   onClosed,
   conversation: { uuid, inbox_id: inbox }
 }: OverlayProps<void> & { conversation: Conversation }) {
-  const styles = useStyles()
   const query = useQuery(templatesQuery(inbox))
   const [template, setTemplate] = useState<WhatsAppTemplate>()
   const [values, setValues] = useState<Record<string, string>>({})
@@ -60,19 +58,19 @@ function TemplateSheet({
   return (
     <Sheet
       visible={visible}
-      onRequestClose={() => {
-        if (!sending) close()
-      }}
+      onRequestClose={() => close()}
       onClosed={onClosed}
       title={t('globals.messages.sendTemplate')}
+      action={
+        template ? (
+          <SendAction disabled={!complete} loading={sending} onPress={() => void send()} />
+        ) : null
+      }
       tall
+      locked={sending}
+      style={useGrouped()}
     >
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
+      <SheetPage>
         <TemplateSection
           query={query}
           template={template}
@@ -83,25 +81,7 @@ function TemplateSheet({
           }}
           onValue={(key, value) => setValues((before) => ({ ...before, [key]: value }))}
         />
-      </ScrollView>
-      {template ? (
-        <View style={styles.footer}>
-          <Button
-            block
-            size="lg"
-            label={t('globals.messages.send')}
-            loading={sending}
-            disabled={!complete}
-            onPress={() => void send()}
-          />
-        </View>
-      ) : null}
+      </SheetPage>
     </Sheet>
   )
 }
-
-const useStyles = createStyles(() => ({
-  list: { flex: 1 },
-  content: { paddingBottom: space(4) },
-  footer: { paddingHorizontal: space(4), paddingTop: space(3) }
-}))

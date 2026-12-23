@@ -1,15 +1,15 @@
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, radius, space, useTheme } from '@/theme'
+import { createStyles, greyFill, radius, space, useTheme } from '@/theme'
 import { isoDayToBR } from '@web/viajud/dates'
 import { Button, IconButton } from './Button'
 import { present, type OverlayProps } from './overlay'
 import { Sheet } from './Sheet'
-import { Text } from './Text'
+import { MAX_FONT_SCALE, Text } from './Text'
 
 interface PickOptions {
   title: string
@@ -117,9 +117,44 @@ export function DateField({
           onPress={() => onChange('')}
         />
       ) : (
-        <Icon name="calendar-today-outline-rounded" size={16} color="mutedForeground" />
+        <Icon name="calendar-today-outline-rounded" size={18} color="mutedForeground" />
       )}
     </Pressable>
+  )
+}
+
+/** What a day takes: its digits, in letters of the usual size, and what is around them. */
+const DAY = { digits: 102, around: 66 }
+
+/** DayRow is a day as a line of a `Group`. The day goes under the name when both do not fit in the line. */
+export function DayRow({
+  label,
+  note,
+  ...field
+}: Omit<FieldProps, 'title' | 'placeholder'> & {
+  label: string
+  /** What comes of it as it is. */
+  note?: string
+}) {
+  const styles = useStyles()
+  const { fontScale } = useWindowDimensions()
+  const width = DAY.around + DAY.digits * Math.min(fontScale, MAX_FONT_SCALE)
+  return (
+    <View>
+      <View style={styles.row}>
+        <Text size="base" style={styles.name}>
+          {label}
+        </Text>
+        <View style={{ width }}>
+          <DateField {...field} title={label} />
+        </View>
+      </View>
+      {note ? (
+        <Text size="xs" color="warning600" style={styles.note}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
   )
 }
 
@@ -131,16 +166,28 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2),
-    minHeight: 40,
+    minHeight: 44,
     paddingLeft: space(3.5),
     paddingRight: space(3),
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: colors.input
+    borderColor: 'transparent',
+    backgroundColor: greyFill(colors)
   },
   text: { flex: 1 },
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space(3),
+    minHeight: 52,
+    paddingHorizontal: space(4),
+    paddingVertical: space(1)
+  },
+  name: { flexGrow: 1, flexShrink: 1, paddingVertical: space(1) },
+  note: { paddingHorizontal: space(4), paddingBottom: space(3) },
   invalid: { borderColor: colors.destructive },
-  pressed: { backgroundColor: colors.chatHover },
-  disabled: { opacity: 0.5 }
+  pressed: { opacity: 0.6 },
+  disabled: { opacity: 0.4 }
 }))

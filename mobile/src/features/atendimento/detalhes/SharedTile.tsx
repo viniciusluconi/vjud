@@ -17,10 +17,13 @@ import { useVideoPoster } from '../conversa/videoPoster'
 export function SharedTile({
   file: { attachment },
   size,
+  round,
   onPress
 }: {
   file: SharedFile
   size: number
+  /** With round corners, for one that does not touch the others. */
+  round?: boolean
   onPress: () => void
 }) {
   const styles = useStyles()
@@ -33,6 +36,7 @@ export function SharedTile({
       accessibilityLabel={video ? t('conversation.media.playVideo') : attachment.name}
       style={({ pressed }) => [
         styles.tile,
+        round && styles.round,
         { width: size, height: size },
         pressed && styles.pressed
       ]}
@@ -49,6 +53,8 @@ export function SharedTile({
             color="mutedForeground"
             align="center"
             numberOfLines={2}
+            // The square does not grow with the letters.
+            maxFontSizeMultiplier={1.2}
             style={styles.name}
           >
             {attachment.name}
@@ -94,7 +100,7 @@ function Film({ attachment }: Attached) {
       <Image source={poster?.image} contentFit="cover" style={StyleSheet.absoluteFill} />
       <View style={styles.shade} />
       <View style={styles.length}>
-        <Icon name="videocam-outline-rounded" size={14} tint={fixedColors.white} />
+        <Icon name="play-arrow-rounded" size={14} tint={fixedColors.white} />
         {poster ? (
           <Text size="11" style={styles.onPhoto}>
             {formatDuration(poster.seconds)}
@@ -106,12 +112,8 @@ function Film({ attachment }: Attached) {
 }
 
 const useStyles = createStyles((colors) => ({
-  tile: {
-    overflow: 'hidden',
-    borderRadius: 8,
-    borderCurve: 'continuous',
-    backgroundColor: withAlpha(colors.foreground, 0.06)
-  },
+  tile: { overflow: 'hidden', backgroundColor: withAlpha(colors.foreground, 0.06) },
+  round: { borderRadius: 14, borderCurve: 'continuous' },
   pressed: { opacity: 0.7 },
   document: {
     flex: 1,

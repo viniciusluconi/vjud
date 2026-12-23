@@ -1,16 +1,27 @@
 import { useState, type ReactNode } from 'react'
-import { FlatList, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { symbols } from '@/icons/symbols'
 import { haptics } from '@/lib/haptics'
 import { foldText } from '@web/viajud/text'
-import { createStyles, radius, space, type ColorName } from '@/theme'
-import { Button, type ButtonVariant } from './Button'
+import { createStyles, greyFill, radius, space, useTheme, type ColorName } from '@/theme'
+import {
+  ContextMenu,
+  hasMenus,
+  hasNativeViews,
+  openMenu,
+  type MenuEntry
+} from '../../modules/visualizador'
+import { lastTouched, touched } from './anchor'
+import { IconButton, type ButtonVariant } from './Button'
 import { Dialog } from './Dialog'
 import { Field, Input, SearchField } from './Input'
-import { present, type OverlayProps } from './overlay'
+import { present, whileOpen, type OverlayProps } from './overlay'
+import { Question } from './Question'
 import { Sheet } from './Sheet'
+import { SheetList, SheetScroll } from './SheetFrame'
 import { Text } from './Text'
 
 // ---------------------------------------------------------------- menu
@@ -18,7 +29,7 @@ import { Text } from './Text'
 export interface MenuItem {
   label: string
   icon?: IconName
-  /** In the place of the icon, for a drawing that is not a Material Symbol. */
+  /** In the place of the icon, for a drawing that is not one of the iPhone's symbols. */
   leading?: ReactNode
   /** Under the label, in small text. */
   hint?: string
@@ -28,18 +39,95 @@ export interface MenuItem {
   onPress: () => void
 }
 
+/** Begins a group, with its name over it. */
+interface MenuHeading {
+  heading: string
+}
+
+type MenuItems = (MenuItem | MenuHeading | false | null | undefined | 'separator')[]
+
 interface MenuOptions {
   title?: string
   description?: string
-  /** Groups are split by a line. Falsy entries are left out. */
-  items: (MenuItem | false | null | undefined | 'separator')[]
+  /** Groups are split by a line or by a heading. Falsy entries are left out. */
+  items: MenuItems
 }
 
-/** showMenu opens the web's dropdown as a sheet, and runs the chosen entry once it has closed. */
+/** forIPhone gives a menu as the iPhone's own takes it. Nothing when it has a drawing that is not a symbol. */
+function forIPhone(items: MenuItems) {
+  const chosen: MenuItem[] = []
+  const entries: MenuEntry[] = []
+  let group = 0
+  let heading: string | undefined
+  for (const item of items) {
+    if (item === 'separator' || (item && 'heading' in item)) {
+      group++
+      heading = item === 'separator' ? undefined : item.heading
+    } else if (item) {
+      if (item.leading) return undefined
+      chosen.push(item)
+      entries.push({
+        label: item.label,
+        symbol: item.icon && symbols[item.icon],
+        hint: item.hint,
+        isDestructive: item.destructive,
+        isDisabled: item.disabled,
+        isChecked: item.checked,
+        group,
+        heading
+      })
+    }
+  }
+  return { chosen, entries }
+}
+
+/**
+ * showMenu opens the iPhone's menu out of the button just pressed, and runs the entry that is chosen. When no button
+ * was pressed, or before iOS 17.4, the menu is a sheet.
+ */
 export async function showMenu(options: MenuOptions) {
+  const button = hasMenus ? lastTouched() : undefined
+  const menu = button === undefined ? undefined : forIPhone(options.items)
+  if (button !== undefined && menu) {
+    const title = [options.title, options.description].filter(Boolean).join('\n')
+    const place = await whileOpen(openMenu(button, title, menu.entries))
+    // When the iPhone could not open it, the sheet does.
+    if (place !== undefined) return menu.chosen[place]?.onPress()
+  }
   haptics.light()
   const chosen = await present<MenuItem>((overlay) => <MenuSheet {...overlay} {...options} />)
   chosen?.onPress()
+}
+
+/**
+ * WithMenu opens a menu when what is in it is held: the iPhone lifts it and puts the menu beside it. Where the
+ * iPhone's own does not exist, `children` gets what to do on a long press.
+ */
+export function WithMenu({
+  items,
+  surface,
+  radius: corners,
+  children
+}: {
+  items: MenuItems
+  /** Behind it while it is lifted. */
+  surface?: ColorName
+  radius?: number
+  children: (onLongPress?: () => void) => ReactNode
+}) {
+  const { colors } = useTheme()
+  const menu = hasNativeViews ? forIPhone(items) : undefined
+  if (!menu) return children(() => void showMenu({ items }))
+  return (
+    <ContextMenu
+      entries={menu.entries}
+      surface={surface && colors[surface]}
+      radius={corners}
+      onChoose={(label) => menu.chosen.find((item) => item.label === label)?.onPress()}
+    >
+      {children()}
+    </ContextMenu>
+  )
 }
 
 function MenuSheet({
@@ -59,15 +147,25 @@ function MenuSheet({
       title={title}
       description={description}
     >
-      <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.menu}>
+      <SheetScroll contentContainerStyle={styles.menu}>
         {items.map((item, index) =>
           !item ? null : item === 'separator' ? (
             <View key={index} style={styles.separator} />
+          ) : 'heading' in item ? (
+            <Text
+              key={index}
+              weight="semibold"
+              color="mutedForeground"
+              accessibilityRole="header"
+              style={styles.heading}
+            >
+              {item.heading}
+            </Text>
           ) : (
             <MenuRow key={index} {...item} onPress={() => close(item)} />
           )
         )}
-      </ScrollView>
+      </SheetScroll>
     </Sheet>
   )
 }
@@ -101,9 +199,7 @@ export function MenuRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
       {leading}
-      {icon ? (
-        <Icon name={icon} size={20} color={destructive ? 'destructive' : 'mutedForeground'} />
-      ) : null}
+      {icon ? <Icon name={icon} size={22} color={color} /> : null}
       <View style={styles.rowText}>
         <Text size="base" color={color}>
           {label}
@@ -140,11 +236,21 @@ interface ConfirmOptions {
   }
 }
 
-/** confirm asks before doing something. False when the person gives up. */
-export async function confirm(options: ConfirmOptions): Promise<boolean> {
-  return (
-    (await present<string>((overlay) => <ConfirmBox {...overlay} {...options} />)) !== undefined
+/** confirm asks before doing something, with the iPhone's own alert. False when the person gives up. */
+export async function confirm({ variant, cancel, ...options }: Omit<ConfirmOptions, 'field'>) {
+  const question = {
+    ...options,
+    cancel: cancel ?? t('globals.messages.cancel'),
+    isDestructive: variant === 'destructive'
+  }
+  const sure = await present<true | string>((overlay) =>
+    hasNativeViews ? (
+      <Question {...overlay} {...question} />
+    ) : (
+      <ConfirmBox {...overlay} {...options} variant={variant} cancel={cancel} />
+    )
   )
+  return sure !== undefined
 }
 
 /** confirmWithText is confirm with a field. Undefined when the person gives up. */
@@ -172,18 +278,8 @@ function ConfirmBox({
       onClosed={onClosed}
       title={title}
       description={description}
-      footer={
-        <>
-          <Button
-            block
-            label={action}
-            variant={variant}
-            disabled={!ready}
-            onPress={() => close(text.trim())}
-          />
-          <Button block label={cancel} variant="outline" onPress={() => close()} />
-        </>
-      }
+      action={{ label: action, variant, disabled: !ready, onPress: () => close(text.trim()) }}
+      cancel={{ label: cancel, onPress: () => close() }}
     >
       {field ? (
         <Field label={field.label} error={text === field.initial ? field.error : undefined}>
@@ -274,7 +370,6 @@ function ManySheet<T>({
   onClosed,
   ...props
 }: OverlayProps<T[]> & PickOptions<T> & { selected: T[] }) {
-  const styles = useStyles()
   const filter = useFilter(props)
   const [marked, setMarked] = useState(props.selected)
   return (
@@ -285,6 +380,15 @@ function ManySheet<T>({
       title={props.title}
       description={props.description}
       tall={filter.search}
+      action={
+        <IconButton
+          header
+          variant="default"
+          icon="check-rounded"
+          label={t('globals.messages.save')}
+          onPress={() => close(marked)}
+        />
+      }
     >
       <OptionList
         {...filter}
@@ -298,9 +402,6 @@ function ManySheet<T>({
           )
         }}
       />
-      <View style={styles.footer}>
-        <Button block label={t('globals.messages.save')} onPress={() => close(marked)} />
-      </View>
     </Sheet>
   )
 }
@@ -331,14 +432,14 @@ function OptionList<T>({
           style={styles.search}
         />
       ) : null}
-      <FlatList
+      <SheetList
         data={shown}
         keyExtractor={(_, index) => String(index)}
         style={styles.list}
         contentContainerStyle={styles.menu}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        alwaysBounceVertical={false}
+        automaticallyAdjustKeyboardInsets
         ListEmptyComponent={
           <Text color="mutedForeground" align="center" style={styles.empty}>
             {empty}
@@ -377,6 +478,21 @@ interface SelectProps<T> {
   style?: StyleProp<ViewStyle>
 }
 
+/** choose takes the iPhone's menu for a few options, and a sheet for many or for the ones with a drawing. */
+export async function choose<T>(options: PickOptions<T> & { selected?: T }) {
+  const few = options.options.length > 0 && options.options.length < SEARCH_FROM
+  if (!hasMenus || !few || options.options.some(({ leading }) => leading)) return pickOne(options)
+  let chosen: T | undefined
+  await showMenu({
+    items: options.options.map(({ value, ...option }) => ({
+      ...option,
+      checked: value === options.selected,
+      onPress: () => (chosen = value)
+    }))
+  })
+  return chosen
+}
+
 /** Select looks like a field and opens a list to choose from. */
 export function Select<T>({
   value,
@@ -399,8 +515,9 @@ export function Select<T>({
       accessibilityLabel={title}
       accessibilityValue={{ text: current?.label ?? placeholder }}
       accessibilityState={{ disabled }}
-      onPress={async () => {
-        const chosen = await pickOne({ title, options, selected: current?.value })
+      onPress={async (event) => {
+        touched(event)
+        const chosen = await choose({ title, options, selected: current?.value })
         if (chosen !== undefined) onChange(chosen)
       }}
       style={({ pressed }) => [
@@ -475,44 +592,45 @@ export function SelectMany<T>({
 }
 
 const useStyles = createStyles((colors) => ({
-  menu: { paddingHorizontal: space(2), paddingTop: space(2) },
+  menu: { paddingHorizontal: space(2), paddingTop: space(1) },
   separator: {
-    height: 1,
+    height: 0.5,
     backgroundColor: colors.border,
-    marginVertical: space(1),
-    marginHorizontal: space(2)
+    marginVertical: space(1.5),
+    marginHorizontal: space(3)
   },
+  heading: { paddingHorizontal: space(3), paddingTop: space(4), paddingBottom: space(1) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(3),
-    minHeight: 48,
+    gap: space(3.5),
+    minHeight: 52,
     paddingHorizontal: space(3),
     paddingVertical: space(2),
-    borderRadius: radius.xl,
+    borderRadius: 26,
     borderCurve: 'continuous'
   },
   rowText: { flex: 1 },
-  pressed: { backgroundColor: colors.chatHover },
-  disabled: { opacity: 0.5 },
-  footer: { paddingHorizontal: space(4), paddingTop: space(3) },
-  search: { marginHorizontal: space(4), marginTop: space(2) },
+  pressed: { backgroundColor: greyFill(colors) },
+  disabled: { opacity: 0.4 },
+  search: { marginHorizontal: space(4), marginBottom: space(1) },
   list: { flexShrink: 1 },
   empty: { paddingVertical: space(6) },
   select: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2),
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: space(3.5),
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: colors.input
+    borderColor: 'transparent',
+    backgroundColor: greyFill(colors)
   },
   wrap: { paddingVertical: space(2) },
   // As tall as the other fields while the names fit in one line.
-  many: { paddingVertical: 7 },
+  many: { paddingVertical: space(2.5) },
   invalid: { borderColor: colors.destructive },
-  pressedField: { backgroundColor: colors.chatHover }
+  pressedField: { opacity: 0.6 }
 }))

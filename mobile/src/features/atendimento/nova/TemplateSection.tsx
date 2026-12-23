@@ -1,16 +1,19 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Pressable, View } from 'react-native'
 
 import type { WhatsAppTemplate } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { createStyles, radius, space } from '@/theme'
-import { Badge } from '@/ui/Badge'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
-import { Field, Input, SearchField } from '@/ui/Input'
+import { Card, Separator } from '@/ui/Card'
+import { SearchField } from '@/ui/Input'
+import { SectionLabel } from '@/ui/rows'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { templateFields, templatePreview } from '../compositor/whatsapp'
+import { templateFields } from '../compositor/whatsapp'
+import { FormRow, RowInput } from './rows'
+import { TemplatePreview } from './TemplatePreview'
 
 interface Props {
   query: UseQueryResult<WhatsAppTemplate[]>
@@ -26,18 +29,20 @@ export function TemplateSection({ query, template, values, onChoose, onValue }: 
   const { data: templates, isError, error, refetch } = query
   return (
     <View style={styles.section}>
-      <Text color="mutedForeground">{t('globals.terms.template')}</Text>
-      {template ? (
-        <Chosen template={template} values={values} onChoose={onChoose} onValue={onValue} />
-      ) : templates?.length ? (
-        <TemplateList templates={templates} onChoose={onChoose} />
-      ) : isError ? (
-        <ErrorNote error={error} onRetry={() => void refetch()} />
-      ) : (
-        <Text color="mutedForeground">
-          {t(templates ? 'app.newConversation.noTemplates' : 'globals.terms.loading')}
-        </Text>
-      )}
+      <SectionLabel>{t('globals.terms.template')}</SectionLabel>
+      <View style={styles.content}>
+        {template ? (
+          <Chosen template={template} values={values} onChoose={onChoose} onValue={onValue} />
+        ) : templates?.length ? (
+          <TemplateList templates={templates} onChoose={onChoose} />
+        ) : isError ? (
+          <ErrorNote error={error} onRetry={() => void refetch()} />
+        ) : (
+          <Text color="mutedForeground" style={styles.quiet}>
+            {t(templates ? 'app.newConversation.noTemplates' : 'globals.terms.loading')}
+          </Text>
+        )}
+      </View>
     </View>
   )
 }
@@ -55,23 +60,32 @@ function TemplateList({
   return (
     <>
       <SearchField value={text} onChangeText={setText} placeholder={t('globals.terms.search')} />
-      {shown.map((template) => (
-        <Pressable
-          key={template.id}
-          onPress={() => onChoose(template)}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-        >
-          <View style={styles.title}>
-            <Text style={styles.name}>{template.name}</Text>
-            <Badge variant="outline" label={template.language} />
-          </View>
-          <Text size="xs" color="mutedForeground" numberOfLines={2}>
-            {template.body_content}
-          </Text>
-        </Pressable>
-      ))}
-      {shown.length ? null : (
+      {shown.length ? (
+        <Card flush>
+          {shown.map((template, index) => (
+            <Fragment key={template.id}>
+              {index ? <Separator inset={space(4)} /> : null}
+              <Pressable
+                onPress={() => onChoose(template)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.template, pressed && styles.pressed]}
+              >
+                <View style={styles.line}>
+                  <Text size="base" numberOfLines={1} style={styles.shrink}>
+                    {template.name}
+                  </Text>
+                  <Text size="xs" color="mutedForeground">
+                    {template.language}
+                  </Text>
+                </View>
+                <Text color="mutedForeground" numberOfLines={2}>
+                  {template.body_content}
+                </Text>
+              </Pressable>
+            </Fragment>
+          ))}
+        </Card>
+      ) : (
         <Text color="mutedForeground" align="center" style={styles.none}>
           {t('globals.messages.noResultsFound')}
         </Text>
@@ -87,11 +101,14 @@ function Chosen({
   onValue
 }: Omit<Props, 'query' | 'template'> & { template: WhatsAppTemplate }) {
   const styles = useStyles()
+  const fields = templateFields(template)
   return (
     <>
-      <View style={styles.card}>
-        <View style={styles.title}>
-          <Text style={styles.name}>{template.name}</Text>
+      <Card flush>
+        <View style={[styles.line, styles.chosen]}>
+          <Text size="base" numberOfLines={1} style={styles.shrink}>
+            {template.name}
+          </Text>
           <Button
             size="sm"
             variant="ghost"
@@ -99,39 +116,47 @@ function Chosen({
             onPress={() => onChoose(null)}
           />
         </View>
-        <Text color="mutedForeground">{templatePreview(template.body_content, values)}</Text>
-      </View>
-      {templateFields(template).map(({ key, label, part, placeholder }) => (
-        <Field key={key} label={part ? `${label} ${part}` : label}>
-          <Input
-            value={values[key] ?? ''}
-            placeholder={placeholder}
-            onChangeText={(value) => onValue(key, value)}
-          />
-        </Field>
-      ))}
+        <TemplatePreview template={template} values={values} />
+      </Card>
+      {fields.length ? (
+        <Card flush>
+          {fields.map(({ key, label, part, placeholder }, index) => {
+            const name = part ? `${label} ${part}` : label
+            return (
+              <FormRow key={key} label={name} last={index === fields.length - 1}>
+                <RowInput
+                  label={name}
+                  value={values[key] ?? ''}
+                  placeholder={placeholder}
+                  onChangeText={(value) => onValue(key, value)}
+                />
+              </FormRow>
+            )
+          })}
+        </Card>
+      ) : null}
     </>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  section: { gap: space(3), paddingHorizontal: space(4), paddingTop: space(3) },
-  card: {
-    gap: space(1),
-    padding: space(3),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card
-  },
-  pressed: { backgroundColor: colors.accent },
-  title: {
+  section: { paddingHorizontal: space(4) },
+  content: { gap: space(3) },
+  quiet: { paddingHorizontal: space(4) },
+  none: { paddingVertical: space(6) },
+  template: { gap: space(0.5), paddingHorizontal: space(4), paddingVertical: space(3) },
+  pressed: { backgroundColor: greyFill(colors) },
+  line: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: space(2)
+    gap: space(3)
   },
-  name: { fontFamily: 'Menlo', flexShrink: 1 },
-  none: { paddingVertical: space(6) }
+  shrink: { flexShrink: 1 },
+  chosen: {
+    alignItems: 'center',
+    minHeight: 48,
+    paddingLeft: space(4),
+    paddingRight: space(0.5)
+  }
 }))

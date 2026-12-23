@@ -1,16 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 
 import type { Conversation, CustomAttribute } from '@/api/types/atendimento'
+import { DataRow } from '@/features/contatos/DataRow'
 import { t } from '@/i18n'
 import { formatDay } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Button } from '@/ui/Button'
+import { Group } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { ChannelIcon } from '../ChannelIcon'
 import { Rating } from '../conversa/Survey'
-import { Attributes } from './Attributes'
+import { AttributeRow } from './Attributes'
 import { SlaBadge } from './SlaBadge'
 
 const moment = (date: string | null) => (date ? formatDay(date, 'd MMM yyyy, HH:mm:ss') : '-')
@@ -24,89 +26,61 @@ export function Information({
   attributes: CustomAttribute[]
 }) {
   const styles = useStyles()
+  const {
+    first_response_deadline_at: firstDue,
+    next_response_deadline_at: nextDue,
+    csat_responded_at: rated
+  } = conversation
   return (
-    <View style={styles.facts}>
+    <Group title={t('conversation.sidebar.information')}>
       {conversation.inbox_name ? (
-        <Fact label={t('globals.terms.inbox')}>
+        <DataRow label={t('globals.terms.inbox')}>
           <View style={styles.inbox}>
             <ChannelIcon channel={conversation.inbox_channel} />
-            <Text align="right" style={styles.shrink}>
+            <Text size="base" color="mutedForeground" style={styles.shrink}>
               {conversation.inbox_name}
             </Text>
           </View>
-        </Fact>
+        </DataRow>
       ) : null}
       {conversation.subject ? (
-        <Fact label={t('globals.terms.subject')}>{conversation.subject}</Fact>
+        <DataRow label={t('globals.terms.subject')}>{conversation.subject}</DataRow>
       ) : null}
-      <Fact label={t('globals.terms.referenceNumber')}>{conversation.reference_number}</Fact>
-      <Fact label={t('globals.terms.initiatedAt')}>{moment(conversation.created_at)}</Fact>
-      <Fact
+      <DataRow label={t('globals.terms.referenceNumber')}>{conversation.reference_number}</DataRow>
+      <DataRow label={t('globals.terms.initiatedAt')}>{moment(conversation.created_at)}</DataRow>
+      <DataRow
         label={t('globals.terms.firstReplyAt')}
-        due={conversation.first_response_deadline_at}
-        done={conversation.first_reply_at}
+        note={firstDue && <SlaBadge due={firstDue} done={conversation.first_reply_at} />}
       >
         {moment(conversation.first_reply_at)}
-      </Fact>
-      <Fact
+      </DataRow>
+      <DataRow
         label={t('globals.terms.lastReplyAt')}
-        due={conversation.next_response_deadline_at}
-        done={conversation.next_response_met_at}
+        note={nextDue && <SlaBadge due={nextDue} done={conversation.next_response_met_at} />}
       >
         {moment(conversation.last_reply_at)}
-      </Fact>
+      </DataRow>
       {conversation.closed_at ? (
-        <Fact label={t('globals.terms.closedAt')}>{moment(conversation.closed_at)}</Fact>
+        <DataRow label={t('globals.terms.closedAt')}>{moment(conversation.closed_at)}</DataRow>
       ) : null}
       {conversation.sla_policy_name ? (
-        <Fact label={t('globals.terms.slaPolicy')}>{conversation.sla_policy_name}</Fact>
+        <DataRow label={t('globals.terms.slaPolicy')}>{conversation.sla_policy_name}</DataRow>
       ) : null}
-      <Attributes
-        uuid={conversation.uuid}
-        attributes={attributes}
-        values={conversation.custom_attributes}
-      />
-      {conversation.csat_responded_at && conversation.csat_rating ? (
-        <Fact label={t('globals.terms.csatRating')}>
+      {attributes.map((attribute) => (
+        <AttributeRow
+          key={attribute.id}
+          uuid={conversation.uuid}
+          attribute={attribute}
+          value={conversation.custom_attributes?.[attribute.key]}
+        />
+      ))}
+      {rated && conversation.csat_rating ? (
+        <DataRow label={t('globals.terms.csatRating')}>
           <Rating value={conversation.csat_rating} />
-        </Fact>
+        </DataRow>
       ) : null}
-      {conversation.csat_responded_at && conversation.csat_feedback ? (
-        <Feedback text={conversation.csat_feedback} />
-      ) : null}
-    </View>
-  )
-}
-
-function Fact({
-  label,
-  due,
-  done = null,
-  children
-}: {
-  label: string
-  /** When it should have happened, for what has a deadline. */
-  due?: string | null
-  done?: string | null
-  children: ReactNode
-}) {
-  const styles = useStyles()
-  return (
-    <View style={styles.fact}>
-      <View style={styles.label}>
-        <Text color="mutedForeground">{label}</Text>
-        {due ? <SlaBadge due={due} done={done} /> : null}
-      </View>
-      <View style={styles.value}>
-        {typeof children === 'string' ? (
-          <Text align="right" selectable>
-            {children}
-          </Text>
-        ) : (
-          children
-        )}
-      </View>
-    </View>
+      {rated && conversation.csat_feedback ? <Feedback text={conversation.csat_feedback} /> : null}
+    </Group>
   )
 }
 
@@ -118,8 +92,14 @@ function Feedback({ text }: { text: string }) {
   const long = text.length > LONG_FEEDBACK
   return (
     <View style={styles.feedback}>
-      <Text color="mutedForeground">{t('globals.terms.csatFeedback')}</Text>
-      <Text selectable numberOfLines={long && !all ? 3 : undefined} style={styles.italic}>
+      <Text size="base">{t('globals.terms.csatFeedback')}</Text>
+      <Text
+        size="base"
+        color="mutedForeground"
+        selectable
+        numberOfLines={long && !all ? 3 : undefined}
+        style={styles.italic}
+      >
         {text}
       </Text>
       {long ? (
@@ -136,13 +116,9 @@ function Feedback({ text }: { text: string }) {
 }
 
 const useStyles = createStyles(() => ({
-  facts: { gap: space(3) },
-  fact: { flexDirection: 'row', gap: space(4) },
-  label: { flex: 2, gap: space(1) },
-  value: { flex: 3, minWidth: 0, alignItems: 'flex-end' },
-  inbox: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), maxWidth: '100%' },
+  inbox: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   shrink: { flexShrink: 1 },
-  feedback: { gap: space(2) },
+  feedback: { gap: space(1), paddingHorizontal: space(4), paddingVertical: space(3) },
   italic: fonts.italic,
   more: { alignSelf: 'flex-start' }
 }))

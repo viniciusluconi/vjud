@@ -74,10 +74,11 @@ NOMES=(
   -e "LENTO=$(id "processos['cenario-projudi-protocolo-lento'].id")"
   -e "WHATSAPP=$(id "conversas['whatsapp-longa'].uuid")"
   -e "EMAIL=$(id "conversas['email-contrato'].uuid")"
+  -e "FOTO=$(id "conversas['comprovante'].uuid")"
   -e "CONTATO=$(id "contatos['marcos.antunes']")"
 )
 percorrer() {
-  local registros="build/maestro-$1" resultado=0
+  local registros="build/maestro-$1-$2" resultado=0
   # One that hangs is given up, so the others still show their pictures.
   perl -e 'alarm shift; exec @ARGV' 900 \
     maestro --device "$UDID" test --debug-output "$registros" --flatten-debug-output \
@@ -91,6 +92,7 @@ percorrer() {
 FALHOU=0
 xcrun simctl ui "$UDID" appearance light
 percorrer claro claro || FALHOU=1
+percorrer toques claro || FALHOU=1
 percorrer protocolo claro || FALHOU=1
 PEDIDOS="$(curl -fsS http://127.0.0.1:9101/_ficticio/pedidos)"
 [ "$(jq -c '[.por_processo[].protocolar | values]' <<<"$PEDIDOS")" = '[1,1]' ] || {
@@ -99,4 +101,5 @@ PEDIDOS="$(curl -fsS http://127.0.0.1:9101/_ficticio/pedidos)"
 }
 xcrun simctl ui "$UDID" appearance dark
 percorrer escuro escuro || FALHOU=1
+percorrer toques escuro || FALHOU=1
 exit "$FALHOU"

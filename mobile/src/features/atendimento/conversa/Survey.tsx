@@ -2,9 +2,10 @@ import { View } from 'react-native'
 
 import type { MessageMeta } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
-import { createStyles, space } from '@/theme'
+import { createStyles, space, withAlpha } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
+import { bubble } from './Bubble'
 
 const RATINGS: Record<number, { emoji: string; label: TextKey }> = {
   1: { emoji: '😢', label: 'globals.terms.poor' },
@@ -60,13 +61,19 @@ export function Survey({ meta }: { meta: MessageMeta }) {
 
 const useStyles = createStyles((colors) => ({
   survey: {
-    gap: space(2),
-    marginTop: space(3),
-    paddingTop: space(3),
-    borderTopWidth: 1,
-    borderTopColor: colors.border
+    gap: space(1.5),
+    marginTop: space(2),
+    marginHorizontal: -bubble.paddingHorizontal,
+    paddingHorizontal: bubble.paddingHorizontal,
+    paddingTop: space(2),
+    borderTopWidth: 0.5,
+    borderTopColor: withAlpha(colors.foreground, 0.15)
   },
   rating: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  comment: { paddingLeft: space(3), borderLeftWidth: 2, borderLeftColor: colors.muted },
+  comment: {
+    paddingLeft: space(2.5),
+    borderLeftWidth: 3,
+    borderLeftColor: withAlpha(colors.mutedForeground, 0.45)
+  },
   italic: fonts.italic
 }))

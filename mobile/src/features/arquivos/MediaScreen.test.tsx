@@ -17,7 +17,10 @@ const SERVER = 'https://vjud.exemplo.invalid'
 const SESSION = { Authorization: 'Bearer vja_teste' }
 
 jest.mock('expo-router', () => jest.requireActual('../../../testes/router'))
-jest.mock('../../../modules/visualizador', () => ({ saveToPhotos: jest.fn() }))
+jest.mock('../../../modules/visualizador', () => ({
+  ...jest.requireActual('../../../modules/visualizador'),
+  saveToPhotos: jest.fn()
+}))
 jest.mock('./files', () => ({
   downloadFile: jest.fn(async () => 'file:///cache/arquivos/1/recibo.jpg'),
   shareLocalFile: jest.fn(async () => undefined)
@@ -81,6 +84,16 @@ test('a photo says who sent it, when, and what was written with it', async () =>
   expect(screen.getByText('Paguei a entrada')).toBeOnTheScreen()
   await fireEvent.press(screen.getByLabelText('Fechar'))
   expect(router.back).toHaveBeenCalled()
+})
+
+test('a long text written with the photo opens whole with a touch', async () => {
+  await show([{ ...receipt, caption: 'Segue o comprovante da *entrada*. '.repeat(20).trim() }])
+  const text = () => screen.getByText(/^Segue o comprovante da entrada/)
+  const caption = () => screen.getByRole('button', { name: /^Segue o comprovante/ })
+  expect(text().props.numberOfLines).toBe(3)
+  await fireEvent.press(caption())
+  expect(text().props.numberOfLines).toBeUndefined()
+  expect(caption()).toBeExpanded()
 })
 
 test('a photo of today says so', async () => {

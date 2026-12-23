@@ -4,6 +4,7 @@ import type { Message, MessageMeta } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { createStyles, space, withAlpha } from '@/theme'
 import { Text } from '@/ui/Text'
+import { bubble } from './Bubble'
 
 export const hasEnvelope = ({ meta }: Message) => Boolean(meta.subject || linesOf(meta).length)
 
@@ -23,7 +24,7 @@ export function Envelope({ message: { meta } }: { message: Message }) {
   const lines = linesOf(meta)
   return (
     <View style={styles.envelope}>
-      {meta.subject ? <Text size="xs">{meta.subject}</Text> : null}
+      {meta.subject ? <Text weight="semibold">{meta.subject}</Text> : null}
       <View style={styles.lines}>
         {lines.map(([label, addresses]) => (
           <Text key={label} size="xs">
@@ -42,9 +43,11 @@ const useStyles = createStyles((colors) => ({
   envelope: {
     gap: space(1),
     marginBottom: space(2),
-    paddingBottom: space(1),
-    borderBottomWidth: 1,
-    borderBottomColor: withAlpha(colors.mutedForeground, 0.2)
+    marginHorizontal: -bubble.paddingHorizontal,
+    paddingHorizontal: bubble.paddingHorizontal,
+    paddingBottom: space(2),
+    borderBottomWidth: 0.5,
+    borderBottomColor: withAlpha(colors.foreground, 0.15)
   },
-  lines: { gap: space(0.5) }
+  lines: { gap: 1 }
 }))

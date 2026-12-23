@@ -91,6 +91,7 @@ async function open(
 
 const askedFor = (asked: Asked[], what: string) => asked.filter((request) => request.what === what)
 const lastToast = () => useToasts.getState().items.at(-1)?.text
+const toEnd = () => screen.queryByRole('button', { name: 'Ir para a mensagem mais recente' })
 /** Opens the menu of a message as a screen reader does. */
 const openMenuOf = (time: string | RegExp) =>
   fireEvent(screen.getByLabelText(time), 'accessibilityAction', {
@@ -150,6 +151,16 @@ test('is not read when it opens at an old message, with the end out of sight', a
   const asked = await open([message({ id: 2 }), message({ id: 1 })], { params: { mensagem: 'm1' } })
   await screen.findByText(/Mensagem 1/)
   expect(askedFor(asked, SEEN)).toHaveLength(0)
+  expect(toEnd()).toBeOnTheScreen()
+})
+
+test('opened at a message that is not here any more, it is at its end and is read', async () => {
+  const asked = await open([message({ id: 2 }), message({ id: 1 })], {
+    params: { mensagem: 'apagada' }
+  })
+  await waitFor(() => expect(lastToast()).toMatch(/não está mais/))
+  await waitFor(() => expect(askedFor(asked, SEEN)).toHaveLength(1))
+  expect(toEnd()).toBeNull()
 })
 
 test('a message that arrives is brought, shown and read', async () => {

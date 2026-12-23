@@ -6,6 +6,10 @@ final class QuickLookView: ExpoView, QLPreviewControllerDataSource {
   let onFail = EventDispatcher()
 
   var file: URL?
+  /// The file begins after what covers it, and goes behind it as it scrolls.
+  var covered: Covered? {
+    didSet { leaveRoom() }
+  }
 
   private var shown: URL?
   private var preview: QLPreviewController?
@@ -42,6 +46,19 @@ final class QuickLookView: ExpoView, QLPreviewControllerDataSource {
     addSubview(preview.view)
     preview.didMove(toParent: holder)
     self.preview = preview
+    leaveRoom()
+  }
+
+  private func leaveRoom() {
+    guard let covered else { return }
+    // The phone's own bars are in what was given, and iOS already counts them.
+    let phone = window?.safeAreaInsets ?? .zero
+    preview?.additionalSafeAreaInsets = UIEdgeInsets(
+      top: max(0, CGFloat(covered.top) - phone.top),
+      left: 0,
+      bottom: max(0, CGFloat(covered.bottom) - phone.bottom),
+      right: 0
+    )
   }
 
   private func remove() {

@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import type { CaseAnalysis, CaseDetail } from '@/api/types/viajud'
 import { t } from '@/i18n'
 import { isoDayToBR, templateName } from '@/shared/viajud'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Card, NoteBox } from '@/ui/Card'
 import { copyText } from '@/ui/rows'
@@ -11,6 +11,7 @@ import { Text } from '@/ui/Text'
 import { Fact, TextList } from '../components/case'
 import { money } from '../format'
 import { CasePage, type PageFrame } from './CasePage'
+import { Records } from './Records'
 import { Paragraph, Strong } from './text'
 
 const hasItems = (items: string[] | null | undefined) =>
@@ -56,7 +57,7 @@ function Advice({ analysis }: { analysis: CaseAnalysis }) {
   return (
     <Card title={t('viajud.analysis.advice')}>
       <View style={styles.paragraphs}>
-        <Text size="base" weight="medium" selectable>
+        <Text size="base" selectable>
           {analysis.providencia || '—'}
         </Text>
         {analysis.justificativa ? <Paragraph>{analysis.justificativa}</Paragraph> : null}
@@ -117,7 +118,6 @@ const Labelled = ({ label, children }: { label: string; children: string }) => (
 
 /** Sheet is who the case is about and where it stands. */
 function Sheet({ analysis }: { analysis: CaseAnalysis }) {
-  const styles = useStyles()
   const { cliente: client, polo_cliente: side } = analysis
   const facts = [
     [t('viajud.analysis.client'), client && side ? `${client} (${side})` : client],
@@ -128,13 +128,13 @@ function Sheet({ analysis }: { analysis: CaseAnalysis }) {
   if (!facts.length) return null
   return (
     <Card title={t('viajud.analysis.record')}>
-      <View style={styles.facts}>
+      <Records gap={space(2.5)}>
         {facts.map(([label, value]) => (
           <Fact key={label} label={label}>
             {value}
           </Fact>
         ))}
-      </View>
+      </Records>
     </Card>
   )
 }
@@ -177,40 +177,28 @@ function Calculation({
   )
 }
 
-function ClientMessage({ text }: { text: string }) {
-  const styles = useStyles()
-  return (
-    <Card
-      title={t('viajud.analysis.clientMessage')}
-      actions={
-        <Button
-          size="xs"
-          variant="outline"
-          icon="content-copy-outline-rounded"
-          label={t('globals.terms.copy')}
-          onPress={() => void copyText(text, t('viajud.toast.messageCopied'))}
-        />
-      }
-    >
-      <View style={styles.message}>
-        <Paragraph>{text}</Paragraph>
-      </View>
-    </Card>
-  )
-}
+const ClientMessage = ({ text }: { text: string }) => (
+  <Card
+    title={t('viajud.analysis.clientMessage')}
+    actions={
+      <Button
+        size="sm"
+        variant="outline"
+        icon="content-copy-outline-rounded"
+        label={t('globals.terms.copy')}
+        onPress={() => void copyText(text, t('viajud.toast.messageCopied'))}
+      />
+    }
+  >
+    <Paragraph>{text}</Paragraph>
+  </Card>
+)
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   paragraphs: { gap: space(3) },
   lines: { gap: space(1.5), marginTop: space(2) },
   check: { marginTop: space(0.5) },
-  facts: { gap: space(2) },
   total: { marginBottom: space(2) },
   sources: { gap: space(1), marginTop: space(3) },
-  warnings: { marginTop: space(3) },
-  message: {
-    padding: space(3),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.muted
-  }
+  warnings: { marginTop: space(3) }
 }))

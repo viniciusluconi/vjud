@@ -24,8 +24,13 @@ const PLOT_TOP = space(2)
 const DATES_HEIGHT = 30
 const DATE_WIDTH = 60
 const DATE_EVERY = 10
+/** What two dates need from one to the other. */
+const DATE_ROOM = 58
 const DIGIT = 8
-const BAR = 0.95
+/** How much of its place a bar takes. */
+const BAR = 0.76
+/** Between the two parts of a bar. */
+const GAP = 2
 const CORNER = 3
 const FADED = 0.3
 
@@ -54,9 +59,13 @@ export function Bars({ series }: { series: Day[] }) {
   const { top, labels, lines } = axisOf(
     Math.max(...series.map((day) => day.peticoes + day.renuncias))
   )
-  const left = String(top).length * DIGIT * Math.min(fontScale, MAX_FONT_SCALE) + space(3.5)
-  const slot = Math.max(0, width - left) / series.length
+  // The numbers are at the end of their lines, as in the iPhone's own charts.
+  const letters = Math.min(fontScale, MAX_FONT_SCALE)
+  const end = Math.max(0, width - String(top).length * DIGIT * letters - space(2))
+  const slot = end / series.length
   const last = series.length - 1
+  // With large letters in a narrow phone only the first and the last day are dated.
+  const hasRoom = slot * DATE_EVERY > DATE_ROOM * letters
   const heightOf = (value: number) => PLOT_TOP + PLOT_HEIGHT * (1 - value / top)
   const chosenAt = series.findIndex((day) => day.dia === chosen)
   const chosenDay = series[chosenAt]
@@ -67,7 +76,7 @@ export function Bars({ series }: { series: Day[] }) {
     haptics.selection()
     setChosen(day)
   }
-  const dayAt = (x: number) => Math.floor((x - left) / slot)
+  const dayAt = (x: number) => Math.floor(x / slot)
   const slide = usePanGesture({
     runOnJS: true,
     activeOffsetX: [-6, 6],
@@ -87,8 +96,10 @@ export function Bars({ series }: { series: Day[] }) {
         if (!day[field] || (only && day.dia !== only)) return ''
         const base = field === 'renuncias' ? day.peticoes : 0
         const alone = field === 'renuncias' || !day.renuncias
-        const x = left + index * slot + (slot * (1 - BAR)) / 2
-        return barPath(x, slot * BAR, heightOf(base), heightOf(base + day[field]), alone)
+        const x = index * slot + (slot * (1 - BAR)) / 2
+        const head = heightOf(base + day[field])
+        const foot = heightOf(base) - (base ? Math.min(GAP, (heightOf(base) - head) / 3) : 0)
+        return barPath(x, slot * BAR, foot, head, alone)
       })
       .join('')
 
@@ -112,13 +123,13 @@ export function Bars({ series }: { series: Day[] }) {
             <Path
               d={lines
                 .slice(1)
-                .map((value) => `M${left} ${heightOf(value)}H${width}`)
+                .map((value) => `M0 ${heightOf(value)}H${end}`)
                 .join('')}
               stroke={colors.muted}
             />
             {chosenDay ? (
               <Path
-                d={`M${left + (chosenAt + 0.5) * slot} ${PLOT_TOP}V${heightOf(0)}`}
+                d={`M${(chosenAt + 0.5) * slot} ${PLOT_TOP}V${heightOf(0)}`}
                 stroke={colors.mutedForeground}
               />
             ) : null}
@@ -135,30 +146,34 @@ export function Bars({ series }: { series: Day[] }) {
                   <Path key={field} d={draw(field, chosenDay.dia)} fill={colors[color]} />
                 ))
               : null}
-            <Path d={`M${left} ${heightOf(0)}H${width}`} stroke={colors.border} />
+            <Path d={`M0 ${heightOf(0)}H${end}`} stroke={colors.border} />
           </Svg>
         ) : null}
         {labels.map((value) => (
           <View key={value} style={[styles.number, { top: heightOf(value) }]}>
-            <Text size="xs" weight="medium" color="mutedForeground" tabular>
+            <Text size="12" color="mutedForeground" tabular>
               {value}
             </Text>
           </View>
         ))}
         {series.map(({ dia }, index) =>
-          width && (index % DATE_EVERY === 0 || index === last) ? (
+          width && (index === 0 || index === last || (hasRoom && index % DATE_EVERY === 0)) ? (
             <Text
               key={dia}
-              size="xs"
-              weight="medium"
+              size="12"
               color="mutedForeground"
-              align={index === last ? 'right' : 'center'}
+              align={index === 0 ? 'left' : index === last ? 'right' : 'center'}
               tabular
               style={[
                 styles.date,
-                index === last
-                  ? styles.right
-                  : { left: left + (index + 0.5) * slot - DATE_WIDTH / 2 }
+                {
+                  left:
+                    index === 0
+                      ? 0
+                      : index === last
+                        ? end - DATE_WIDTH
+                        : (index + 0.5) * slot - DATE_WIDTH / 2
+                }
               ]}
             >
               {isoDayToBR(dia).slice(0, 5)}
@@ -168,7 +183,11 @@ export function Bars({ series }: { series: Day[] }) {
         {chosenDay ? (
           // On the other half of the chart, so neither the finger nor the bar is covered.
           <View
-            style={[styles.balloon, chosenAt < series.length / 2 ? styles.right : { left }]}
+            style={[
+              styles.balloon,
+              { maxWidth: end },
+              chosenAt < series.length / 2 ? { right: width - end } : styles.start
+            ]}
             pointerEvents="none"
           >
             <Text weight="semibold" tabular>
@@ -195,7 +214,7 @@ export function Bars({ series }: { series: Day[] }) {
 const useStyles = createStyles((colors) => ({
   plot: { height: PLOT_TOP + PLOT_HEIGHT + DATES_HEIGHT },
   // Without a height, the number is centred on its line at any text size.
-  number: { position: 'absolute', left: 0, height: 0, justifyContent: 'center' },
+  number: { position: 'absolute', right: 0, height: 0, justifyContent: 'center' },
   date: { position: 'absolute', bottom: 0, width: DATE_WIDTH },
   balloon: {
     position: 'absolute',
@@ -206,12 +225,10 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: space(2.5),
     borderRadius: radius.lg,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.popover,
     boxShadow: shadows.menu
   },
   name: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
-  right: { right: 0 },
-  grow: { flexGrow: 1 }
+  start: { left: 0 },
+  grow: { flexGrow: 1, flexShrink: 1 }
 }))

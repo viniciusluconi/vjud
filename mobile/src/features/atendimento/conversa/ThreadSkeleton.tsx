@@ -2,46 +2,49 @@ import { View, type DimensionValue } from 'react-native'
 import Animated from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { bubble, createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
+import { useArea } from '@/ui/area'
 import { usePulse } from '@/ui/usePulse'
+import { bubble, Bubble, GAPS } from './Bubble'
 
-// Runs of bubbles from each side, as in the web.
-const BUBBLES: { sent: boolean; first: boolean; width: DimensionValue; lines: DimensionValue[] }[] =
-  [
-    { sent: false, first: true, width: '58%', lines: ['100%', '78%'] },
-    { sent: false, first: false, width: '42%', lines: ['100%'] },
-    { sent: true, first: true, width: '66%', lines: ['100%', '92%', '60%'] },
-    { sent: false, first: true, width: '72%', lines: ['100%', '85%'] },
-    { sent: true, first: true, width: '50%', lines: ['100%'] },
-    { sent: true, first: false, width: '38%', lines: ['100%'] },
-    { sent: false, first: true, width: '60%', lines: ['100%', '70%'] },
-    { sent: true, first: true, width: '54%', lines: ['100%', '88%'] },
-    { sent: false, first: true, width: '58%', lines: ['100%', '78%'] },
-    { sent: false, first: false, width: '42%', lines: ['100%'] }
-  ]
+// Runs of bubbles from each side, from the top to the end of the screen.
+const BUBBLES: { sent: boolean; first: boolean; width: number; lines: DimensionValue[] }[] = [
+  { sent: false, first: true, width: 190, lines: ['100%', '78%'] },
+  { sent: false, first: false, width: 140, lines: ['100%'] },
+  { sent: true, first: true, width: 220, lines: ['100%', '92%', '60%'] },
+  { sent: false, first: true, width: 240, lines: ['100%', '85%'] },
+  { sent: true, first: true, width: 170, lines: ['100%'] },
+  { sent: true, first: false, width: 130, lines: ['100%'] },
+  { sent: false, first: true, width: 200, lines: ['100%', '70%'] },
+  { sent: true, first: true, width: 180, lines: ['100%', '88%'] },
+  { sent: false, first: true, width: 190, lines: ['100%', '78%'] },
+  { sent: false, first: false, width: 140, lines: ['100%'] }
+]
+
+/** What the composer takes, over what the phone does. */
+const COMPOSER = 48
 
 /** ThreadSkeleton holds the place of the messages while they come for the first time. */
 export function ThreadSkeleton() {
   const styles = useStyles()
+  const { bottom } = useArea()
   const pulsing = usePulse(1, 0.55, 1200)
   return (
     <View
-      style={styles.skeleton}
+      style={[styles.skeleton, { paddingBottom: bottom + COMPOSER + 18 }]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('globals.terms.loading')}
     >
       {BUBBLES.map(({ sent, first, width, lines }, index) => (
-        <View
-          key={index}
-          style={[styles.column, sent && styles.sent, first ? styles.run : styles.same]}
-        >
-          <View style={[styles.bubble, sent ? styles.out : styles.in, { width }]}>
-            {lines.map((line, at) => (
-              <Animated.View key={at} style={[styles.line, { width: line }, pulsing]} />
-            ))}
-            <Animated.View style={[styles.time, pulsing]} />
-          </View>
+        <View key={index} style={[sent && styles.sent, first ? styles.run : styles.same]}>
+          <Bubble tone={sent ? 'out' : 'in'} tail={BUBBLES[index + 1]?.first ?? true}>
+            <Animated.View style={[styles.lines, { width }, pulsing]}>
+              {lines.map((line, at) => (
+                <View key={at} style={[styles.line, { width: line }]} />
+              ))}
+            </Animated.View>
+          </Bubble>
         </View>
       ))}
     </View>
@@ -52,29 +55,15 @@ const useStyles = createStyles((colors) => ({
   // From the bottom up, as the messages that will take its place.
   skeleton: {
     flex: 1,
+    alignItems: 'flex-start',
     justifyContent: 'flex-end',
     overflow: 'hidden',
-    paddingHorizontal: space(4),
-    paddingBottom: space(10)
+    paddingHorizontal: space(4)
   },
-  column: { width: '85%' },
-  sent: { alignSelf: 'flex-end', alignItems: 'flex-end' },
-  run: { marginTop: space(3) },
-  same: { marginTop: space(0.5) },
-  bubble: {
-    gap: space(2),
-    paddingHorizontal: space(2.5),
-    paddingVertical: space(2),
-    borderRadius: bubble.radius
-  },
-  in: { backgroundColor: colors.chatBubbleIn },
-  out: { backgroundColor: colors.chatBubbleOut },
-  line: { height: 12, borderRadius: 4, backgroundColor: colors.muted },
-  time: {
-    alignSelf: 'flex-end',
-    width: 32,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.muted
-  }
+  sent: { alignSelf: 'flex-end' },
+  run: { marginTop: GAPS.other },
+  same: { marginTop: GAPS.same },
+  // The first line and the last are as far from the edges as those of a text.
+  lines: { gap: 10, paddingVertical: 13 - bubble.paddingVertical },
+  line: { height: 13, borderRadius: 4, backgroundColor: greyFill(colors) }
 }))

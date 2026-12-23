@@ -1,26 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useImperativeHandle, useState, type Ref } from 'react'
 import { View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { barsFor, formatDuration } from '@/shared/atendimento'
+import { formatDuration } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
-import { IconButton } from '@/ui/Button'
 import { offerSettings } from '@/ui/photo'
-import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { usePulse } from '@/ui/usePulse'
 import type { FileLike } from '../../conversa/attachments'
 import { stopPlayback } from '../../conversa/player'
+import { Round } from '../Round'
 import type { Composer } from '../useComposer'
-import { Player, SoundBar } from './Player'
+import { CANCEL_AT } from './Microphone'
+import { BAR_STEP, Player, SoundBar } from './Player'
 import { MicrophoneDenied, useRecorder } from './useRecorder'
 
-const LIVE_BARS = 49
-const PAUSED_BARS = 35
+/** More than fit in the largest iPhone. */
+const LIVE_BARS = 90
+/** What is let go before this, in seconds, was a touch: it goes on recording. */
+const SHORTEST = 1
 
 /** What the thread's player needs of a file that is still on the phone. */
 const asFile = ({ uri, name, type, size = 0 }: UploadFile): FileLike => ({
@@ -31,22 +34,38 @@ const asFile = ({ uri, name, type, size = 0 }: UploadFile): FileLike => ({
   size
 })
 
+/** What the finger does to a recording that it holds. */
+export interface RecorderHandle {
+  /** Sends what was said. */
+  release: () => void
+  /** Throws it away. */
+  cancel: () => void
+}
+
 interface Props {
+  ref: Ref<RecorderHandle>
   composer: Composer
+  /** The finger is still on the microphone. */
+  held: boolean
+  /** How far to the left it went. */
+  pulled: SharedValue<number>
+  /** The height of the field it is over while it is held. */
+  height: number
+  /** Leaves it recording by itself. */
+  onLock: () => void
   onClose: () => void
 }
 
 /**
- * VoiceRecorder takes the place of the bar while a voice message is recorded: it can be thrown away, paused,
- * heard, gone on with and sent.
+ * VoiceRecorder is what is in the field while a voice message is recorded: it can be thrown away, paused, heard, gone
+ * on with and sent.
  */
-export function VoiceRecorder({ composer, onClose }: Props) {
+export function VoiceRecorder({ ref, composer, held, pulled, height, onLock, onClose }: Props) {
   const styles = useStyles()
   const recorder = useRecorder()
   const { state, seconds, levels } = recorder
   const [file, setFile] = useState<FileLike>()
   const [sending, setSending] = useState(false)
-  const paused = state === 'paused'
 
   const record = async () => {
     // The microphone would hear it.
@@ -95,101 +114,174 @@ export function VoiceRecorder({ composer, onClose }: Props) {
     }
   }
 
+  useImperativeHandle(ref, () => ({
+    release: () => {
+      onLock()
+      if (seconds >= SHORTEST) void send()
+    },
+    cancel: () => void discard()
+  }))
+
+  if (held) return <Held seconds={seconds} pulled={pulled} height={height} />
+
   return (
-    <View style={styles.bar}>
-      <IconButton
-        icon="delete-outline-rounded"
-        label={t('conversation.voice.discard')}
-        disabled={sending}
-        onPress={() => void discard()}
-      />
-      {paused ? (
-        <>
-          <Player
-            file={file}
-            prepare={prepare}
-            seconds={seconds}
-            levels={barsFor(levels, PAUSED_BARS)}
-            disabled={sending}
-          />
-          <IconButton
-            icon="mic-outline-rounded"
-            label={t('conversation.voice.resume')}
+    <View style={styles.recorder}>
+      <View style={styles.sound}>
+        {state === 'paused' ? (
+          <View style={styles.player}>
+            <Player
+              file={file}
+              prepare={prepare}
+              seconds={seconds}
+              levels={levels}
+              disabled={sending}
+            />
+          </View>
+        ) : (
+          <>
+            <Elapsed seconds={seconds} style={styles.elapsed} />
+            <View style={styles.live}>
+              {levels.slice(-LIVE_BARS).map((level, index) => (
+                <SoundBar key={Math.max(0, levels.length - LIVE_BARS) + index} level={level} />
+              ))}
+            </View>
+          </>
+        )}
+      </View>
+      <View style={styles.buttons}>
+        <Round
+          icon="delete-outline-rounded"
+          label={t('conversation.voice.discard')}
+          disabled={sending}
+          onPress={() => void discard()}
+        />
+        {state === 'paused' ? (
+          <Round
+            icon="mic-rounded"
+            size={26}
             color="destructive"
+            label={t('conversation.voice.resume')}
             disabled={sending}
             onPress={() => {
               setFile(undefined)
               void record()
             }}
           />
-        </>
-      ) : (
-        <>
-          <View
-            style={styles.elapsed}
-            accessible
-            accessibilityLabel={`${t('conversation.voice.recording')}, ${formatDuration(seconds)}`}
-          >
-            {state === 'starting' ? <Spinner size={12} color="mutedForeground" /> : <RedDot />}
-            <Text size="base" tabular style={styles.time}>
-              {formatDuration(seconds)}
-            </Text>
-          </View>
-          <View style={styles.live}>
-            {levels.slice(-LIVE_BARS).map((level, index) => (
-              <SoundBar key={Math.max(0, levels.length - LIVE_BARS) + index} level={level} />
-            ))}
-          </View>
-          <IconButton
+        ) : (
+          <Round
             icon="pause-circle-outline-rounded"
-            label={t('conversation.voice.pause')}
+            size={33}
             color="destructive"
-            disabled={state === 'starting'}
+            label={t('conversation.voice.pause')}
+            loading={state === 'starting'}
             onPress={() => void recorder.pause()}
           />
-        </>
-      )}
-      <IconButton
-        icon="send-rounded"
-        variant="default"
-        label={t('conversation.voice.send')}
-        disabled={state === 'starting'}
-        loading={sending}
-        onPress={() => void send()}
-      />
+        )}
+        <Round
+          main
+          icon="send-rounded"
+          label={t('conversation.voice.send')}
+          disabled={state === 'starting'}
+          loading={sending}
+          onPress={() => void send()}
+        />
+      </View>
     </View>
   )
 }
 
-function RedDot() {
+/** Held takes the place of the text while the finger is on the microphone. */
+function Held({ seconds, pulled, height }: Pick<Props, 'pulled' | 'height'> & { seconds: number }) {
   const styles = useStyles()
-  return <Animated.View style={[styles.dot, usePulse()]} />
+  // It goes with the finger, and is gone when the recording is.
+  const hint = useAnimatedStyle(() => ({
+    opacity: interpolate(pulled.get(), [CANCEL_AT, 0], [0, 1], 'clamp'),
+    transform: [{ translateX: pulled.get() / 2 }]
+  }))
+  return (
+    <View style={[styles.held, { height }]}>
+      <Animated.View style={usePulse(1, 0.2, 600)}>
+        <Icon name="mic-rounded" size={24} color="destructive" />
+      </Animated.View>
+      <Elapsed seconds={seconds} />
+      <View style={styles.slide}>
+        <Animated.View style={[styles.hint, hint]}>
+          <Text
+            adjustsFontSizeToFit
+            color="mutedForeground"
+            numberOfLines={1}
+            style={styles.shrink}
+          >
+            {t('app.composer.slideToCancel')}
+          </Text>
+          <Icon name="chevron-left-rounded" size={14} color="mutedForeground" />
+        </Animated.View>
+      </View>
+    </View>
+  )
 }
 
-const useStyles = createStyles((colors) => ({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: space(1),
-    minHeight: 40
-  },
-  elapsed: {
+function Elapsed({ seconds, style }: { seconds: number; style?: object }) {
+  const time = formatDuration(seconds)
+  return (
+    <Text
+      size="lg"
+      tabular
+      accessibilityLabel={`${t('conversation.voice.recording')}, ${time}`}
+      style={style}
+    >
+      {time}
+    </Text>
+  )
+}
+
+const useStyles = createStyles(() => ({
+  held: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2),
-    paddingHorizontal: space(1)
+    paddingHorizontal: space(3)
   },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.destructive },
-  time: { minWidth: 40 },
+  // It does not go over the time.
+  slide: { flex: 1, overflow: 'hidden' },
+  hint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space(1)
+  },
+  shrink: { flexShrink: 1 },
+  recorder: { paddingBottom: 7 },
+  sound: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingTop: space(1),
+    paddingHorizontal: 19,
+    gap: space(3)
+  },
+  // Its button is over the one that throws it away.
+  player: { flex: 1, marginLeft: -12 },
+  elapsed: { minWidth: 48 },
   live: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    flexShrink: 1,
-    gap: 2,
-    width: 196,
+    gap: BAR_STEP - 2.5,
     height: 28,
     overflow: 'hidden'
+  },
+  // The one that sends is as far from the bottom as from the side.
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: space(1),
+    paddingHorizontal: 7
   }
 }))

@@ -6,16 +6,15 @@ import { downloadFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { documentLabel, fileExtension } from '@/shared/atendimento'
-import { createStyles, space, useTheme, withAlpha } from '@/theme'
+import { createStyles, space, useTheme } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
 import { countPages } from '../../../../modules/visualizador'
 import { documentDetails, filePath, PREVIEW_MAX_BYTES, type FileLike } from './attachments'
+import { bubble } from './Bubble'
 import { RowContext } from './context'
 import { fileReader } from './fileReader'
-
-const WIDTH = 330
 
 const KINDS: [extensions: string[], color: string][] = [
   [['pdf'], fixedColors.file.pdf],
@@ -34,7 +33,7 @@ export function DocumentIcon({ name }: { name: string }) {
     KINDS.find(([extensions]) => extensions.includes(extension))?.[1] ?? colors.mutedForeground
   return (
     <View style={styles.icon}>
-      <Icon name="draft-rounded" size={34} tint={color} />
+      <Icon name="draft-rounded" size={36} tint={color} />
       <Text align="center" allowFontScaling={false} style={styles.type}>
         {documentLabel({ name })}
       </Text>
@@ -44,7 +43,7 @@ export function DocumentIcon({ name }: { name: string }) {
 
 interface Props {
   file: FileLike
-  /** The room there is for it. */
+  /** How wide it is. */
   room: number
   onOpen: (file: FileLike) => void
 }
@@ -54,9 +53,6 @@ const { useRead: usePdf } = fileReader(async (file) => {
   const uri = await downloadFile({ name: file.name, path: filePath(file) })
   return { uri, pages: await countPages(uri) }
 })
-
-/** documentWidth is as wide as WhatsApp's document, when there is room. */
-export const documentWidth = (room: number) => Math.min(WIDTH, room)
 
 /**
  * DocumentCard is a file with its icon, name, type and size. A PDF also shows the top of its first page and how many
@@ -74,11 +70,7 @@ export function DocumentCard({ file, room, onOpen }: Props) {
       onPress={() => onOpen(file)}
       accessibilityRole="button"
       accessibilityLabel={t('conversation.media.openDocument', { name: file.name })}
-      style={({ pressed }) => [
-        styles.card,
-        { width: documentWidth(room) },
-        pressed && styles.pressed
-      ]}
+      style={({ pressed }) => [styles.card, { width: room }, pressed && styles.pressed]}
     >
       {opens && pdf !== null && !unreadable ? (
         <Image
@@ -94,10 +86,8 @@ export function DocumentCard({ file, room, onOpen }: Props) {
       <View style={styles.row}>
         <DocumentIcon name={file.name} />
         <View style={styles.text}>
-          <Text numberOfLines={2} style={styles.name}>
-            {file.name}
-          </Text>
-          <Text size="11" color="mutedForeground" style={styles.details}>
+          <Text numberOfLines={2}>{file.name}</Text>
+          <Text size="12" color="mutedForeground">
             {documentDetails(file, pdf?.pages)}
           </Text>
         </View>
@@ -106,35 +96,31 @@ export function DocumentCard({ file, room, onOpen }: Props) {
   )
 }
 
-const useStyles = createStyles((colors, { scheme }) => ({
+const useStyles = createStyles((colors) => ({
   card: {
-    maxWidth: '100%',
     overflow: 'hidden',
-    borderRadius: 6,
-    backgroundColor:
-      scheme === 'dark' ? withAlpha(fixedColors.white, 0.06) : withAlpha(fixedColors.black, 0.04)
+    borderRadius: bubble.cardRadius,
+    backgroundColor: colors.chatQuote
   },
   pressed: { opacity: 0.7 },
-  strip: { height: 100, backgroundColor: fixedColors.paper },
+  strip: { height: 130, backgroundColor: fixedColors.paper },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2.5),
-    paddingHorizontal: 19,
-    paddingVertical: 13
+    paddingHorizontal: space(2.5),
+    paddingVertical: space(2.5)
   },
-  icon: { width: 30, height: 34, alignItems: 'center' },
+  icon: { width: 32, height: 36, alignItems: 'center' },
   type: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 4,
+    bottom: 5,
     color: fixedColors.white,
     ...fonts.bold,
     fontSize: 7,
     lineHeight: 9
   },
-  text: { flex: 1, minWidth: 0 },
-  name: { fontSize: 14.2, lineHeight: 19 },
-  details: { lineHeight: 15, paddingVertical: 3 }
+  text: { flex: 1, minWidth: 0, gap: 1 }
 }))

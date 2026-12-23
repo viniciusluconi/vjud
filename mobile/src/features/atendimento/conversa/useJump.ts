@@ -27,12 +27,16 @@ export function useJump<T>(list: RefObject<FlatList<T> | null>, keys: string[]) 
     jump.current.timer = undefined
   }
 
-  /** Puts a row at a height of the screen: 0 is its bottom, where the list begins, and 1 its top. */
-  const go = (key: string, viewPosition: number, onArrived?: () => void) => {
+  /**
+   * Puts a row at a height of the screen: 0 is its bottom, where the list begins, and 1 its top. A height that depends
+   * on how tall the row is comes from a function, asked at each step, because only then the row is drawn.
+   */
+  const go = (key: string, position: number | (() => number), onArrived?: () => void) => {
     cancel()
     const step = (left: number) => {
       const { drawn } = jump.current
       const index = known.current.indexOf(key)
+      const viewPosition = typeof position === 'number' ? position : position()
       if (index >= 0) list.current?.scrollToIndex({ index, viewPosition, animated: false })
       // Nothing is spent on the way there, while the list still has rows to draw.
       const next = jump.current.drawn > drawn ? TRIES : left - 1

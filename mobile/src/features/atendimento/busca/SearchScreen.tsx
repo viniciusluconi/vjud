@@ -1,284 +1,373 @@
-import {
-  useInfiniteQuery,
-  type InfiniteData,
-  type UseInfiniteQueryResult
-} from '@tanstack/react-query'
-import { useIsFocused, useLocalSearchParams } from 'expo-router'
-import { useState, type ReactElement } from 'react'
-import { FlatList, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { router, useLocalSearchParams, type Href } from 'expo-router'
+import { useState, type ReactNode } from 'react'
+import { Keyboard, Pressable, ScrollView, View } from 'react-native'
 
-import type { CursorPage, SearchSort } from '@/api/types/atendimento'
+import type { SearchSort } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { useDebounced } from '@/lib/useDebounced'
+import { routes } from '@/navigation/routes'
+import { useNetwork } from '@/realtime/network'
 import { useCan } from '@/session/store'
-import { createStyles, radius, space } from '@/theme'
-import { Tabs } from '@/ui/controls'
+import { createStyles, space } from '@/theme'
+import { Chip } from '@/ui/controls'
+import { Glass, useGlass } from '@/ui/Glass'
 import { Header } from '@/ui/Header'
 import { SearchField } from '@/ui/Input'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { SectionList } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { Centered, EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
+import { closeSwipe } from '@/ui/SwipeRow'
 import { Text } from '@/ui/Text'
-import { filtersParam, NO_FILTERS } from './filters'
-import {
-  contactSearch,
-  conversationSearch,
-  MAX_CONTACTS,
-  messageSearch,
-  MIN_LENGTH
-} from './queries'
-import { ContactRow, ConversationRow, MessageRow } from './results'
-import { SearchTools } from './SearchTools'
+import { ConversationRow } from '../lista/ConversationRow'
+import { FILTER_ROOM, FilterButton } from '../lista/FilterButton'
+import type { RowItem } from '../lista/listData'
+import { ListMessage } from '../lista/ListStates'
+import { useRowExtras } from '../lista/useRowExtras'
+import { ActiveFilters } from './ActiveFilters'
+import { countFilters, filtersParam, NO_FILTERS, type SearchFilters } from './filters'
+import { chooseFilters } from './FilterSheet'
+import { MAX_CONTACTS, MIN_LENGTH } from './queries'
+import { RecentConversations } from './RecentConversations'
+import { ContactRow, MessageRow } from './results'
+import { useKinds, useSearch, type Kind, type Results } from './useSearch'
 
-type Kind = 'conversations' | 'messages' | 'contacts'
-type Results<T> = UseInfiniteQueryResult<InfiniteData<CursorPage<T>>>
-
-const LABELS: Record<Kind, string> = {
+const NAMES: Record<Kind, string> = {
   conversations: t('globals.terms.conversation', 2),
-  messages: t('globals.terms.message', 2),
-  contacts: t('globals.terms.contact', 2)
+  contacts: t('globals.terms.contact', 2),
+  messages: t('globals.terms.message', 2)
 }
+/** How many of a kind there are while others come after it. */
+const FEW = 5
 
-const itemsOf = <T,>({ data }: Results<T>) => data?.pages.flatMap((page) => page.results) ?? []
-
-/** The search in every conversation, message and contact. Each kind stands on its own: one may fail alone. */
+/** SearchScreen looks for a conversation, a contact or a message, from the lists or a link. */
 export function SearchScreen() {
-  const styles = useStyles()
-  const subscribed = useIsFocused()
-  const { termo = '' } = useLocalSearchParams<{ termo?: string }>()
-  const [text, setText] = useState(termo)
-  const [picked, setPicked] = useState<Kind | null>(null)
-  const [filters, setFilters] = useState(NO_FILTERS)
-  const [sorts, setSorts] = useState<Record<'conversations' | 'messages', SearchSort>>({
-    conversations: 'newest',
-    messages: 'newest'
-  })
-  const allowed: Record<Kind, boolean> = {
-    conversations: useCan('conversations:read'),
-    messages: useCan('messages:read'),
-    contacts: useCan('contacts:read')
-  }
-
-  const term = useDebounced(text.trim())
-  const search = { term, filters: filtersParam(filters) }
-  const results = {
-    conversations: useInfiniteQuery({
-      ...conversationSearch({ ...search, sort: sorts.conversations }, allowed.conversations),
-      subscribed
-    }),
-    messages: useInfiniteQuery({
-      ...messageSearch({ ...search, sort: sorts.messages }, allowed.messages),
-      subscribed
-    }),
-    contacts: useInfiniteQuery({ ...contactSearch(term, allowed.contacts), subscribed })
-  }
-
-  const kinds = (Object.keys(LABELS) as Kind[]).filter((kind) => allowed[kind])
-  const isEmpty = (kind: Kind) => {
-    const { isSuccess, isPlaceholderData, data } = results[kind]
-    return isSuccess && !isPlaceholderData && !data.pages.some((page) => page.results.length)
-  }
-  // Until the person picks a tab, the first with something to show is the open one. Contacts have no filters: with
-  // one on, they are not what was asked for.
-  const kind =
-    picked ??
-    kinds.find((item) => !isEmpty(item) && !(item === 'contacts' && search.filters)) ??
-    kinds[0]
-  const hasMore = (item: Kind) => results[item].data?.pages.at(-1)?.has_more
-  const countOf = (item: Kind) => {
-    const known = results[item].data?.pages.reduce((total, page) => total + page.results.length, 0)
-    return hasMore(item) ? `${known}+` : known
-  }
-
-  const ready = text.trim().length >= MIN_LENGTH
-
-  if (!kind)
-    return (
-      <Screen header={<Header title={t('globals.terms.search')} leave="back" />}>
-        <Centered>
-          <EmptyState icon="lock-outline-rounded" title={t('status.deniedPermission')} />
-        </Centered>
-      </Screen>
-    )
-
+  const kinds = useKinds()
+  if (kinds.length) return <Search kinds={kinds} />
   return (
-    <Screen header={<Header title={t('globals.terms.search')} leave="back" />}>
-      <View style={styles.top}>
-        <SearchField
-          value={text}
-          onChangeText={setText}
-          placeholder={t('globals.terms.search')}
-          loading={ready && results[kind].isFetching && !results[kind].isFetchingNextPage}
-          autoFocus={!termo}
-          style={styles.field}
-        />
-        {ready ? (
-          <Tabs
-            items={kinds.map((value) => ({ value, label: LABELS[value], count: countOf(value) }))}
-            value={kind}
-            onChange={setPicked}
-          />
-        ) : null}
-      </View>
-      {ready ? (
-        <View key={`${kind} ${term}`} style={styles.list}>
-          {kind === 'conversations' ? (
-            <ResultList
-              query={results.conversations}
-              idOf={(item) => item.uuid}
-              renderItem={(item) => <ConversationRow item={item} term={term} />}
-              header={
-                <SearchTools
-                  filters={filters}
-                  onFilters={setFilters}
-                  sorts={['newest', 'oldest', 'started_first', 'started_last']}
-                  sort={sorts.conversations}
-                  onSort={(conversations) => setSorts({ ...sorts, conversations })}
-                />
-              }
-            />
-          ) : kind === 'messages' ? (
-            <ResultList
-              query={results.messages}
-              idOf={(item) => item.uuid}
-              renderItem={(item) => <MessageRow item={item} term={term} />}
-              header={
-                <SearchTools
-                  filters={filters}
-                  onFilters={setFilters}
-                  sorts={['newest', 'oldest']}
-                  sort={sorts.messages}
-                  onSort={(messages) => setSorts({ ...sorts, messages })}
-                />
-              }
-            />
-          ) : (
-            <ResultList
-              query={results.contacts}
-              idOf={(item) => String(item.id)}
-              renderItem={(item) => <ContactRow item={item} term={term} />}
-              footer={
-                hasMore('contacts') ? (
-                  <Text color="mutedForeground" align="center" style={styles.footer}>
-                    {t('app.search.moreContacts', { count: MAX_CONTACTS })}
-                  </Text>
-                ) : undefined
-              }
-            />
-          )}
-        </View>
-      ) : (
-        <Centered>
-          <EmptyState
-            icon="search-rounded"
-            title={t('search.minQueryLength', { length: MIN_LENGTH })}
-            description={t(allowed.contacts ? 'app.search.hint' : 'search.searchBy')}
-          />
-        </Centered>
-      )}
+    <Screen
+      background="background"
+      header={<Header title={t('globals.terms.search')} leave="back" />}
+    >
+      <Centered>
+        <EmptyState icon="lock-outline-rounded" title={t('status.deniedPermission')} />
+      </Centered>
     </Screen>
   )
 }
 
-function ResultList<T>({
-  query,
-  idOf,
-  renderItem,
-  header,
-  footer
-}: {
-  query: Results<T>
-  idOf: (item: T) => string
-  renderItem: (item: T) => ReactElement
-  header?: ReactElement
-  footer?: ReactElement
-}) {
+function open(href: Href) {
+  // It would open under the keyboard.
+  Keyboard.dismiss()
+  router.navigate(href)
+}
+const openConversation = (row: RowItem) => open(routes.conversation(row.uuid))
+
+/** Something in the list, drawn by its kind. */
+interface Item {
+  key: string
+  node: ReactNode
+}
+
+function Search({ kinds }: { kinds: Kind[] }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
-  const refreshControl = usePullToRefresh(() => query.refetch())
-  const items = itemsOf(query)
-  const old = query.isPlaceholderData
+  const { termo = '' } = useLocalSearchParams<{ termo?: string }>()
+  const [text, setText] = useState(termo)
+  const [chosen, setChosen] = useState<Kind | null>(null)
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const typed = text.trim()
+  const { isLong, isReading, refresh, results } = useSearch(typed, filters, kinds)
+  const extras = useRowExtras()
+  const refreshControl = usePullToRefresh(refresh)
+
+  // Contacts have no filters: with one on, they are not what was asked for.
+  const only = chosen ?? (kinds.length === 1 ? kinds[0]! : null)
+  const shown = only
+    ? [only]
+    : kinds.filter((kind) => kind !== 'contacts' || !filtersParam(filters))
+  const items: Record<Kind, Item[]> = {
+    conversations: results.conversations.items.map((row) => ({
+      key: row.uuid,
+      node: (
+        <ConversationRow row={row} {...extras.of(row)} term={typed} onPress={openConversation} />
+      )
+    })),
+    contacts: results.contacts.items.map((item) => ({
+      key: `contact ${item.id}`,
+      node: <ContactRow item={item} term={typed} onPress={() => open(routes.contact(item.id))} />
+    })),
+    messages: results.messages.items.map((item) => ({
+      key: `message ${item.uuid}`,
+      node: (
+        <MessageRow
+          item={item}
+          term={typed}
+          today={extras.today}
+          onPress={() => open(routes.conversation(item.conversation_uuid, item.uuid))}
+        />
+      )
+    }))
+  }
+  // When nothing could be read, or there is no connection, it is said once and not in each kind.
+  const online = useNetwork((state) => state.online)
+  const failed = shown.filter((kind) => results[kind].error)
+  const isSaidOnce = failed.length === shown.length || !online
+  const failure = isSaidOnce && failed.length ? results[failed[0]!].error : null
+  // The last one with something goes on as the list is scrolled, and the others only begin.
+  const lastKind = shown.findLast((kind) => !results[kind].isEmpty) ?? shown[0]!
+  const last = results[lastKind]
+  const sections = shown.flatMap((kind) => {
+    const { hasMore, error, query } = results[kind]
+    const isWhole = kind === lastKind || !isLong
+    const found = isWhole ? items[kind] : items[kind].slice(0, FEW)
+    const note = error && !failure && (
+      <View style={styles.note}>
+        <ErrorNote error={error} onRetry={() => void query.refetch()} />
+      </View>
+    )
+    const data = note ? [...found, { key: `error ${kind}`, node: note }] : found
+    const hasOthers = !isWhole && (hasMore || found.length < items[kind].length)
+    return data.length ? [{ kind, data, hasOthers }] : []
+  })
+
   return (
-    <FlatList
-      data={items}
-      keyExtractor={idOf}
-      renderItem={({ item, index }) => (
-        <View
-          style={[
-            styles.box,
-            index === 0 && styles.boxStart,
-            index === items.length - 1 && styles.boxEnd
-          ]}
-        >
-          {renderItem(item)}
-        </View>
-      )}
-      style={old && styles.old}
-      pointerEvents={old ? 'none' : 'auto'}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      refreshControl={refreshControl}
-      onEndReached={() => {
-        if (query.hasNextPage && !query.isFetching) void query.fetchNextPage()
-      }}
-      ListHeaderComponent={
-        <>
-          {header}
-          {items.length && query.isError && !query.isFetchNextPageError ? (
-            <View style={styles.note}>
-              <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
+    <Screen
+      background="background"
+      header={
+        <Header
+          leave="back"
+          title={
+            <Field
+              value={text}
+              onChangeText={setText}
+              loading={isReading}
+              // Already with something to look for, the results come first.
+              autoFocus={!termo}
+            />
+          }
+        />
+      }
+    >
+      <SectionList
+        testID="busca"
+        sections={sections}
+        keyExtractor={({ key }) => key}
+        renderItem={({ item }) => <>{item.node}</>}
+        renderSectionHeader={({ section: { kind, hasOthers } }) =>
+          only ? null : (
+            <View style={styles.head}>
+              <Text size="lg" weight="semibold" accessibilityRole="header" style={styles.name}>
+                {NAMES[kind]}
+              </Text>
+              {hasOthers ? (
+                <Pressable
+                  onPress={() => setChosen(kind)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('globals.messages.showMore')}: ${NAMES[kind]}`}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Text weight="semibold" color="primary">
+                    {t('globals.messages.showMore')}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
-          ) : null}
-        </>
-      }
-      ListEmptyComponent={
-        query.isError ? (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : query.isSuccess && !old ? (
-          <EmptyState
-            icon="search-off-outline-rounded"
-            title={t('globals.messages.noResultsFound')}
-            description={t('search.adjustSearchTerms')}
+          )
+        }
+        stickySectionHeadersEnabled={false}
+        // The beginning of each kind, titles included.
+        initialNumToRender={16}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshControl={isLong ? refreshControl : undefined}
+        onScrollBeginDrag={closeSwipe}
+        onEndReachedThreshold={1}
+        onEndReached={() => {
+          if (last.hasMore && last.query.hasNextPage && !last.query.isFetching)
+            void last.query.fetchNextPage()
+        }}
+        ListHeaderComponent={
+          <Kinds
+            kinds={kinds}
+            only={only}
+            isLong={isLong}
+            results={results}
+            onChoose={setChosen}
+            filters={filters}
+            onFilters={setFilters}
           />
-        ) : (
-          <Loading text={t('globals.terms.loading')} />
-        )
-      }
-      ListFooterComponent={footer ?? <ListEnd query={query} />}
-    />
+        }
+        ListEmptyComponent={
+          !typed ? (
+            <View>
+              <RecentConversations onPress={(uuid) => open(routes.conversation(uuid))} />
+              <Hint />
+            </View>
+          ) : !isLong ? (
+            <View style={styles.message}>
+              <ListMessage text={t('search.minQueryLength', { length: MIN_LENGTH })} />
+            </View>
+          ) : failure ? (
+            <ErrorState error={failure} onRetry={() => void refresh()} />
+          ) : isReading ? (
+            <Loading />
+          ) : (
+            <View style={styles.message}>
+              <ListMessage
+                text={t('globals.messages.noResultsFor', { query: typed })}
+                action={
+                  countFilters(filters)
+                    ? {
+                        label: t('globals.messages.clearFilters'),
+                        onPress: () => setFilters(NO_FILTERS)
+                      }
+                    : undefined
+                }
+              />
+            </View>
+          )
+        }
+        ListFooterComponent={
+          !sections.length ? undefined : !isLong ? (
+            <Text size="xs" color="mutedForeground" align="center" style={styles.footer}>
+              {t('app.search.fromThree', { length: MIN_LENGTH })}
+            </Text>
+          ) : failure && !online ? (
+            <Text size="xs" color="mutedForeground" align="center" style={styles.footer}>
+              {t('app.search.offline')}
+            </Text>
+          ) : failure ? (
+            <View style={styles.note}>
+              <ErrorNote error={failure} onRetry={() => void refresh()} />
+            </View>
+          ) : lastKind === 'contacts' && last.hasMore ? (
+            <Text size="xs" color="mutedForeground" align="center" style={styles.footer}>
+              {t('app.search.moreContacts', { count: MAX_CONTACTS })}
+            </Text>
+          ) : (
+            <ListEnd query={last.query} />
+          )
+        }
+      />
+    </Screen>
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  top: {
+/** Field is in the bar, in the place of the title: from iOS 26 on a piece of glass, as what is beside it. */
+function Field(props: Omit<Parameters<typeof SearchField>[0], 'style'>) {
+  const styles = useStyles()
+  const isGlass = useGlass()
+  const field = (
+    <SearchField
+      placeholder={t('globals.terms.search')}
+      {...props}
+      style={isGlass ? styles.onGlass : undefined}
+    />
+  )
+  return <View style={styles.field}>{isGlass ? <Glass>{field}</Glass> : field}</View>
+}
+
+/** Hint says what can be looked for, while nothing was typed. */
+function Hint() {
+  const styles = useStyles()
+  const canFindContacts = useCan('contacts:read')
+  return (
+    <Text size="xs" color="mutedForeground" style={styles.hint}>
+      {t(canFindContacts ? 'app.search.hint' : 'search.searchBy')}
+    </Text>
+  )
+}
+
+const SORTS: SearchSort[] = ['newest', 'oldest', 'started_first', 'started_last']
+/** The server puts messages in no other order. */
+const MESSAGE_SORTS = SORTS.slice(0, 2)
+
+/** Kinds chooses one kind of result, among the ones there are, and has the filters at its end. */
+function Kinds({
+  kinds,
+  only,
+  isLong,
+  results,
+  onChoose,
+  filters,
+  onFilters
+}: {
+  kinds: Kind[]
+  only: Kind | null
+  isLong: boolean
+  results: Record<Kind, Results<unknown>>
+  onChoose: (kind: Kind | null) => void
+  filters: SearchFilters
+  onFilters: (filters: SearchFilters) => void
+}) {
+  const styles = useStyles()
+  const count = countFilters(filters)
+  const label = t('globals.terms.filter', 2)
+  const hasFilters = only !== 'contacts'
+  return (
+    <View style={styles.top}>
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollsToTop={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.chips, hasFilters && styles.beforeFilter]}
+        >
+          {kinds.map((kind) => {
+            const { items, hasMore, isEmpty } = results[kind]
+            if (isLong && isEmpty && kind !== only) return null
+            return (
+              <Chip
+                key={kind}
+                label={NAMES[kind]}
+                count={isLong && items.length ? `${items.length}${hasMore ? '+' : ''}` : undefined}
+                active={kind === only}
+                onPress={() => onChoose(kind === only ? null : kind)}
+              />
+            )
+          })}
+        </ScrollView>
+        {hasFilters ? (
+          <FilterButton
+            label={count ? `${label}, ${count}` : label}
+            isOn={count > 0}
+            onPress={async () => {
+              Keyboard.dismiss()
+              const sorts = only === 'messages' ? MESSAGE_SORTS : SORTS
+              const chosen = await chooseFilters(filters, sorts)
+              if (chosen) onFilters(chosen)
+            }}
+          />
+        ) : null}
+      </View>
+      {hasFilters ? <ActiveFilters filters={filters} onChange={onFilters} /> : null}
+    </View>
+  )
+}
+
+const useStyles = createStyles(() => ({
+  // The bar leaves room for the buttons at its end, and here there is none.
+  field: { flex: 1, marginRight: -space(2) },
+  onGlass: { backgroundColor: 'transparent' },
+  list: { flexGrow: 1, paddingBottom: space(2) },
+  top: { paddingTop: 6, paddingBottom: space(1) },
+  chips: { minHeight: 32, gap: space(2), paddingHorizontal: space(4) },
+  beforeFilter: { paddingRight: FILTER_ROOM },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     gap: space(3),
-    padding: space(4),
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border
+    paddingHorizontal: space(4),
+    paddingTop: space(4)
   },
-  field: { minHeight: 48 },
-  list: { flex: 1 },
-  content: { flexGrow: 1, paddingTop: space(4) },
-  old: { opacity: 0.6 },
-  box: {
-    marginHorizontal: space(4),
-    borderColor: colors.border,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    backgroundColor: colors.background,
-    borderCurve: 'continuous',
-    overflow: 'hidden'
-  },
-  boxStart: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md
-  },
-  boxEnd: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md },
-  note: { marginHorizontal: space(4), marginVertical: space(3) },
-  footer: { paddingHorizontal: space(8), paddingVertical: space(4) }
+  name: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  note: { paddingHorizontal: space(4), paddingVertical: space(3) },
+  // Over the keyboard, also on a small phone.
+  message: { minHeight: 200 },
+  hint: { paddingHorizontal: space(4), paddingTop: space(4) },
+  footer: { paddingHorizontal: space(8), paddingVertical: space(5) }
 }))

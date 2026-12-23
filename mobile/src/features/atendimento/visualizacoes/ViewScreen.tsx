@@ -1,23 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useRef, useState } from 'react'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View as NativeView } from 'react-native'
 
 import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
 import type { View } from '@/api/types/atendimento'
-import { useUnsaved } from '@/ui/useUnsaved'
+import { FieldRow, RowInput } from '@/features/contatos/FieldRow'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
-import { Header } from '@/ui/Header'
-import { Field, Input, type InputHandle } from '@/ui/Input'
+import { useAnnounce } from '@/ui/announce'
+import { Header, HeaderAction } from '@/ui/Header'
+import type { InputHandle } from '@/ui/Input'
+import { Group } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { KeyboardAwareScrollView } from '@/ui/scroll'
 import { Centered, EmptyState, QueryView } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { useUnsaved } from '@/ui/useUnsaved'
 import { chooseList } from '../lista/lists'
 import { conversationKeys } from '../queries'
 import { FilterBuilder } from './FilterBuilder'
@@ -28,34 +30,22 @@ import { ownViewsQuery, saveView } from './views'
 export function ViewScreen() {
   const id = Number(useLocalSearchParams<{ id?: string }>().id) || undefined
   const query = useQuery({ ...ownViewsQuery, enabled: id !== undefined })
+  if (id === undefined) return <ViewForm title={t('command.newView')} />
+  const title = t('app.view.edit')
+  const view = query.data?.find((item) => item.id === id)
+  if (view) return <ViewForm title={title} view={view} />
   return (
-    <Screen
-      header={
-        <Header
-          leave="close"
-          title={`${t(id ? 'globals.messages.edit' : 'globals.messages.create')} ${t('globals.terms.view')}`}
-        />
-      }
-    >
-      {id === undefined ? (
-        <ViewForm />
-      ) : (
-        <QueryView query={query}>
-          {(views) => {
-            const view = views.find((item) => item.id === id)
-            return view ? (
-              <ViewForm view={view} />
-            ) : (
-              <Centered>
-                <EmptyState
-                  icon="visibility-off-outline-rounded"
-                  title={t('validation.notFoundView')}
-                />
-              </Centered>
-            )
-          }}
-        </QueryView>
-      )}
+    <Screen header={<Header leave="close" title={title} />}>
+      <QueryView query={query}>
+        {() => (
+          <Centered>
+            <EmptyState
+              icon="visibility-off-outline-rounded"
+              title={t('validation.notFoundView')}
+            />
+          </Centered>
+        )}
+      </QueryView>
     </Screen>
   )
 }
@@ -63,9 +53,8 @@ export function ViewScreen() {
 const MIN_NAME = 2
 const MAX_NAME = 140
 
-function ViewForm({ view }: { view?: View }) {
+function ViewForm({ title, view }: { title: string; view?: View }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const [start] = useState(() => ({
     name: view?.name ?? '',
     tree: view ? readFilters(view.filters) : newTree()
@@ -90,6 +79,8 @@ function ViewForm({ view }: { view?: View }) {
     : conditions.every((condition) => !condition.field)
       ? t('view.form.filter.selectAtLeastOne')
       : t('app.filter.incomplete')
+  const filtersNote = checked ? filtersError : undefined
+  useAnnounce(filtersNote)
 
   const save = async () => {
     setChecked(true)
@@ -116,43 +107,69 @@ function ViewForm({ view }: { view?: View }) {
   }
 
   return (
-    <KeyboardAwareScrollView
-      bottomOffset={space(6)}
-      contentContainerStyle={[styles.form, { paddingBottom: Math.max(insets.bottom, space(6)) }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-    >
-      <Text color="mutedForeground">{t('view.form.description')}</Text>
-      <Field
-        label={t('globals.terms.name')}
-        hint={t('view.form.name.description')}
-        error={checked ? nameError : undefined}
-      >
-        <Input
-          ref={nameField}
-          value={name}
-          onChangeText={setName}
-          invalid={checked && Boolean(nameError)}
-          autoFocus={!view}
-          autoCapitalize="sentences"
-          returnKeyType="done"
+    <Screen
+      header={
+        <Header
+          leave="close"
+          title={title}
+          main={
+            <HeaderAction
+              icon="check-rounded"
+              label={t('globals.messages.save')}
+              loading={saving}
+              onPress={() => void save()}
+            />
+          }
         />
-      </Field>
-      <Field
-        label={t('globals.terms.filter', 2)}
-        hint={t('view.form.filters.description')}
-        error={checked ? filtersError : undefined}
+      }
+    >
+      <KeyboardAwareScrollView
+        bottomOffset={space(6)}
+        contentContainerStyle={styles.page}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
-        <FilterBuilder tree={tree} onChange={setTree} checked={checked} />
-      </Field>
-      <Button
-        block
-        label={t('globals.messages.save')}
-        loading={saving}
-        onPress={() => void save()}
-      />
-    </KeyboardAwareScrollView>
+        <Group footer={t('view.form.description')}>
+          <FieldRow
+            label={t('globals.terms.name')}
+            error={checked ? nameError : undefined}
+            field={nameField}
+          >
+            <RowInput
+              ref={nameField}
+              value={name}
+              onChangeText={setName}
+              accessibilityLabel={t('globals.terms.name')}
+              accessibilityHint={t('view.form.name.description')}
+              autoFocus={!view}
+              autoCapitalize="sentences"
+              returnKeyType="done"
+            />
+          </FieldRow>
+        </Group>
+        <NativeView style={styles.filters}>
+          <FilterBuilder tree={tree} onChange={setTree} checked={checked} />
+          <Text
+            size="xs"
+            weight={filtersNote ? 'medium' : 'normal'}
+            color={filtersNote ? 'destructive' : 'mutedForeground'}
+            style={styles.note}
+          >
+            {filtersNote ?? t('view.form.filters.description')}
+          </Text>
+        </NativeView>
+      </KeyboardAwareScrollView>
+    </Screen>
   )
 }
 
-const useStyles = createStyles(() => ({ form: { padding: space(4), gap: space(5) } }))
+const useStyles = createStyles(() => ({
+  page: {
+    gap: space(6),
+    paddingHorizontal: space(4),
+    paddingTop: space(2),
+    paddingBottom: space(6)
+  },
+  filters: { gap: space(2) },
+  note: { paddingHorizontal: space(4) }
+}))

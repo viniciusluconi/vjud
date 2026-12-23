@@ -1,21 +1,17 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
 
 import { tellFailure } from '@/api/failure'
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { useCan } from '@/session/store'
-import { createStyles, withAlpha } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { confirm, showMenu } from '@/ui/menus'
 import { choosePhoto } from '@/ui/photo'
-import { Spinner } from '@/ui/Spinner'
 import { toast } from '@/ui/toast'
 import { changePhoto } from './contact'
+import { PHOTO } from './ContactPage'
+import { PhotoButton } from './PhotoButton'
 import { contactKeys } from './queries'
-
-const SIZE = 112
 
 interface Props {
   id: number
@@ -25,7 +21,6 @@ interface Props {
 
 /** ContactPhoto is a contact's photo. Who may change contacts touches it to change it or take it off. */
 export function ContactPhoto({ id, name, uri }: Props) {
-  const styles = useStyles()
   const editable = useCan('contacts:write')
   const [busy, setBusy] = useState(false)
 
@@ -60,9 +55,13 @@ export function ContactPhoto({ id, name, uri }: Props) {
     if (sure) await save(null)
   }
 
-  if (!editable) return <Avatar name={name} uri={uri} size={SIZE} />
+  if (!editable) return <Avatar name={name} uri={uri} size={PHOTO} />
   return (
-    <Pressable
+    <PhotoButton
+      name={name}
+      uri={uri}
+      label={t('app.contact.changePhoto')}
+      busy={busy}
       onPress={() =>
         void showMenu({
           items: [
@@ -85,45 +84,6 @@ export function ContactPhoto({ id, name, uri }: Props) {
           ]
         })
       }
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityLabel={t('app.contact.changePhoto')}
-      accessibilityState={{ busy }}
-      style={styles.photo}
-    >
-      <Avatar name={name} uri={uri} size={SIZE} />
-      {busy ? (
-        <View style={styles.veil}>
-          <Spinner size={24} />
-        </View>
-      ) : null}
-      <View style={styles.badge}>
-        <Icon name="photo-camera-outline-rounded" size={18} color="secondaryForeground" />
-      </View>
-    </Pressable>
+    />
   )
 }
-
-const useStyles = createStyles((colors) => ({
-  photo: { width: SIZE, height: SIZE },
-  veil: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: SIZE / 2,
-    backgroundColor: withAlpha(colors.background, 0.7)
-  },
-  badge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-    borderWidth: 2,
-    borderColor: colors.card,
-    backgroundColor: colors.secondary
-  }
-}))

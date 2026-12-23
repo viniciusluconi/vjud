@@ -2,7 +2,6 @@ import { NativeTabs } from 'expo-router/native-tabs'
 
 import { useTabs } from '@/navigation/tabs'
 import { useTheme } from '@/theme'
-import { fonts } from '@/theme/typography'
 
 // The tab under a screen opened from outside. Without it the router takes the one with the shortest name.
 export const unstable_settings = { anchor: 'inicio' }
@@ -13,10 +12,11 @@ export default function TabsLayout() {
   const tabs = useTabs()
   return (
     <NativeTabs
-      // The idle colour is the iPhone's own: since iOS 26 it does not take another for the icons.
-      tintColor={colors.primary}
-      labelStyle={fonts.medium}
+      // As in WhatsApp, the open tab is told by its filled icon and its capsule. The iPhone colours the others.
+      tintColor={colors.foreground}
       badgeBackgroundColor={colors.destructive}
+      minimizeBehavior="never"
+      // Before iOS 26 only.
       disableTransparentOnScrollEdge
     >
       {tabs.map((tab) => (
@@ -25,6 +25,8 @@ export default function TabsLayout() {
           name={tab.name}
           hidden={tab.hidden}
           testID={`aba-${tab.name}`}
+          // The lists leave the room of the bars by themselves (ui/scroll).
+          disableAutomaticContentInsets
         >
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={tab.icon} />

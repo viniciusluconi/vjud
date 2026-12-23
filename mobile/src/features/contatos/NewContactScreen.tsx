@@ -4,8 +4,6 @@ import { isUncertain } from '@/api/errors'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { can } from '@/session/store'
-import { Header } from '@/ui/Header'
-import { Screen } from '@/ui/Screen'
 import { toast } from '@/ui/toast'
 import { createContact, type ContactRecord } from './contact'
 import { ContactForm } from './ContactForm'
@@ -28,8 +26,10 @@ export function NewContactScreen() {
     }
   }
   return (
-    <Screen header={<Header title={t('contact.new')} leave="close" />}>
-      <ContactForm submitLabel={t('globals.messages.create')} onSubmit={create} />
-    </Screen>
+    <ContactForm
+      title={t('contact.new')}
+      submitLabel={t('globals.messages.create')}
+      onSubmit={create}
+    />
   )
 }

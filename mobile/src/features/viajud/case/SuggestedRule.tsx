@@ -53,21 +53,17 @@ export function SuggestedRule({ id, suggestion }: { id: number; suggestion: stri
         {writingRule ? <NoteBox tone="progress">{t('viajud.rules.writing')}</NoteBox> : null}
         {createdRule ? <NoteBox>{createdRule.summary}</NoteBox> : null}
         <Button
-          size="sm"
+          block
           variant="outline"
           icon="bookmark-add-outline-rounded"
           label={t('viajud.rules.generate')}
           loading={writingRule}
           disabled={!text.trim() || text === createdRule?.from}
           onPress={() => void createRule(id, text)}
-          style={styles.action}
         />
       </View>
     </FoldingCard>
   )
 }
 
-const useStyles = createStyles(() => ({
-  form: { gap: space(3) },
-  action: { alignSelf: 'flex-end' }
-}))
+const useStyles = createStyles(() => ({ form: { gap: space(3) } }))

@@ -189,7 +189,7 @@ test('a list that could not be read is not taken for nothing', async () => {
   expect(await screen.findByRole('button', { name: 'Equipe, ⚖️ Cível' })).toBeOnTheScreen()
 })
 
-test('what is only drawn beside a text is said with it', async () => {
+test('how much is left to answer is written, and what is known is read with its name', async () => {
   await open(
     [],
     { [`GET ${PATH}/page-visits`]: [] },
@@ -199,8 +199,37 @@ test('what is only drawn beside a text is said with it', async () => {
       first_response_deadline_at: new Date(Date.now() + 5.5 * 60 * 60_000).toISOString()
     }
   )
-  expect(screen.getByLabelText('Tempo restante: 5h')).toBeOnTheScreen()
+  expect(screen.getByText('Tempo restante: 5h')).toBeOnTheScreen()
   expect(screen.getByLabelText('E-mail: Não disponível')).toBeOnTheScreen()
+})
+
+test('a contact is blocked from the conversation only after the person agrees', async () => {
+  const BLOCK = `PUT /api/v1/contacts/${CONTACT_ID}/block`
+  const asked = await open(['contacts:block'], { [BLOCK]: contactRecord({ enabled: false }) })
+  const block = 'Bloquear contato'
+  await press(block)
+  expect(await screen.findByText(/^Tem certeza de que deseja bloquear/)).toBeOnTheScreen()
+  expect(asked.map(({ what }) => what)).not.toContain(BLOCK)
+  await press('Bloquear')
+  expect(await screen.findByRole('button', { name: 'Desbloquear contato' })).toBeOnTheScreen()
+  expect(screen.getByText('Bloqueado')).toBeOnTheScreen()
+  expect(asked.at(-1)).toMatchObject({ what: BLOCK, body: { enabled: false } })
+  expect(notices()).toEqual(['success: Contato bloqueado com sucesso'])
+})
+
+test('the round buttons go to what the person may see', async () => {
+  await open(['contacts:read'])
+  expect(screen.queryByRole('button', { name: 'Mídia' })).toBeNull()
+  await press('Juno')
+  expect(router.navigate).toHaveBeenLastCalledWith({
+    pathname: '/conversa/juno',
+    params: { uuid: UUID }
+  })
+  await press('Contato')
+  expect(router.navigate).toHaveBeenLastCalledWith({
+    pathname: '/contatos/[id]',
+    params: { id: String(CONTACT_ID) }
+  })
 })
 
 test("the contact's other conversations open over this one, and this one does not", async () => {

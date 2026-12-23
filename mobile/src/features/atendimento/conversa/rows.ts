@@ -8,7 +8,15 @@ import type { OutgoingMessage } from '../compositor/outbox'
 // screen.
 
 export type Row =
-  | { key: string; kind: 'message'; message: Message; first: boolean; outgoing?: OutgoingMessage }
+  | {
+      key: string
+      kind: 'message'
+      message: Message
+      /** The first of a run, which names its author, and the last, which has the tail. */
+      first: boolean
+      last: boolean
+      outgoing?: OutgoingMessage
+    }
   | { key: string; kind: 'activity'; message: Message }
   | { key: string; kind: 'day'; date: string }
   | { key: string; kind: 'unread'; unread: Unread }
@@ -70,7 +78,7 @@ function outgoingAsMessage(outgoing: OutgoingMessage, me: Author): Message {
 const sameDay = (a: Message, b: Message) =>
   isSameDay(new Date(a.created_at), new Date(b.created_at))
 
-/** follows: whether a bubble goes on with the run of the one before it, without a tail nor a name. */
+/** follows: whether a bubble goes on with the run of the one before it. */
 function follows(before: Message | undefined, message: Message) {
   return (
     before !== undefined &&
@@ -104,6 +112,10 @@ export function buildRows(
     outgoingOf.get(uuid)?.state === 'sending' ? Number.MAX_VALUE : Date.parse(at)
   const all = [...waiting.map(({ message }) => message), ...drawn].sort((a, b) => time(b) - time(a))
   const days = new Set<string>()
+  // The line over what was not read parts a run too.
+  const starts = all.map(
+    (message, index) => message.uuid === unread?.uuid || !follows(all[index + 1], message)
+  )
 
   return all.flatMap((message, index) => {
     const before = all[index + 1]
@@ -116,7 +128,8 @@ export function buildRows(
               key: message.meta.echo_id || message.uuid,
               kind: 'message',
               message,
-              first: !follows(before, message),
+              first: starts[index]!,
+              last: starts[index - 1] ?? true,
               outgoing: outgoingOf.get(message.uuid)
             }
           ]

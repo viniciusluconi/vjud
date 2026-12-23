@@ -5,25 +5,17 @@ import type { Inbox, UUID } from '@/api/types/atendimento'
 import { chooseCountry } from '@/features/contatos/PhoneField'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { countryOf, flagOf } from '@/lib/phone'
-import { useCan } from '@/session/store'
+import { countryOf, flagOf, formatPhone } from '@/lib/phone'
 import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
-import { NoteBox } from '@/ui/Card'
+import { Card, NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
 import { isTemplateReady, templatesQuery } from '../compositor/whatsapp'
 import { AssignmentRows, useAssignee } from './AssignmentRows'
-import { ContactSuggestions } from './ContactSuggestions'
 import { findWhatsApp, openConversationQuery, whatsAppBody } from './create'
-import {
-  chooseWhatsAppContact,
-  discardDraft,
-  editWhatsApp,
-  typeNumber,
-  useNewConversation
-} from './draft'
-import { NameRow } from './EmailRecipients'
-import { FormPage } from './FormPage'
+import { discardDraft, editWhatsApp, typeNumber, useNewConversation } from './draft'
+import { DoubtNote, FormFooter } from './FormPage'
+import { NameRow, Recipient } from './Recipient'
 import { FormRow, inboxOf, InboxRow, RowInput } from './rows'
 import { TemplateSection } from './TemplateSection'
 import { useSending } from './useSending'
@@ -31,16 +23,18 @@ import { useSending } from './useSending'
 interface Props {
   /** The WhatsApp inboxes in use. */
   inboxes: Inbox[]
+  /** Goes back to the search of who gets it. Who may not read contacts writes the number here. */
+  onSearch: (() => void) | undefined
+  /** The person has just come from the search: the next field takes the keyboard. */
+  goesOn: boolean
   onOpen: (conversation: UUID) => void
 }
 
 /** WhatsAppForm begins a conversation by WhatsApp, which only takes an approved template as a first message. */
-export function WhatsAppForm({ inboxes, onOpen }: Props) {
+export function WhatsAppForm({ inboxes, onSearch, goesOn, onOpen }: Props) {
   const styles = useStyles()
   const draft = useNewConversation((state) => state.whatsapp)
   const { contact, values } = draft
-  const mayFind = useCan('contacts:read')
-  const mayRegister = useCan('contacts:write')
   const agent = useAssignee(draft.agent)
   const inbox = inboxOf(inboxes, draft.inbox)
 
@@ -67,72 +61,54 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
     onCreated: close
   })
 
-  const isNew =
-    mayRegister && [draft.firstName, draft.number, draft.country].every((text) => text.trim())
-  const ready = template && isTemplateReady(template, values) && (contact || isNew)
+  const isNamed = [draft.firstName, draft.number, draft.country].every((text) => text.trim())
+  const ready = template && isTemplateReady(template, values) && (contact || isNamed)
 
   return (
-    <FormPage
-      sending={sending}
-      onCheck={check}
-      final={
-        open?.exists
-          ? undefined
-          : {
-              label: t('globals.messages.sendTemplate'),
-              disabled: !ready,
-              onPress: () => {
-                if (!inbox || !template) return
-                const body = whatsAppBody({ ...draft, agent }, inbox, template)
-                const doubt = {
-                  inbox: inbox.id,
-                  contact: contact?.id ?? null,
-                  number: draft.number
-                }
-                void send(async () => ({ body, doubt }))
-              }
-            }
-      }
-    >
-      <InboxRow
-        inboxes={inboxes}
-        inbox={inbox}
-        onChange={(id) => editWhatsApp({ inbox: id, template: null, values: {} })}
-      />
-      <FormRow label={t('globals.terms.to')}>
-        <CountryButton country={draft.country} onChange={(country) => typeNumber({ country })} />
-        <RowInput
-          label={t('globals.terms.phoneNumber')}
-          placeholder={t(
-            mayFind ? 'globals.messages.searchOrEnterNumber' : 'globals.terms.phoneNumber'
+    <>
+      {check ? <DoubtNote busy={sending} onCheck={check} /> : null}
+      <Card flush style={styles.block}>
+        <FormRow label={t('globals.terms.to')}>
+          {contact ? null : (
+            <CountryButton
+              country={draft.country}
+              onChange={(country) => typeNumber({ country })}
+            />
           )}
-          value={draft.number}
-          onChangeText={(number) => typeNumber({ number })}
-          // Digits first, and letters to look for a contact by name.
-          keyboardType="numbers-and-punctuation"
-          autoCorrect={false}
+          {onSearch ? (
+            <Recipient
+              label={t('globals.terms.phoneNumber')}
+              contact={contact}
+              address={contact ? formatPhone(draft.number, draft.country) : draft.number}
+              onPress={onSearch}
+            />
+          ) : (
+            <RowInput
+              label={t('globals.terms.phoneNumber')}
+              placeholder={t('globals.terms.phoneNumber')}
+              value={draft.number}
+              onChangeText={(number) => typeNumber({ number })}
+              keyboardType="phone-pad"
+            />
+          )}
+        </FormRow>
+        {contact ? null : (
+          <NameRow
+            firstName={draft.firstName}
+            lastName={draft.lastName}
+            autoFocus={goesOn}
+            onChange={editWhatsApp}
+          />
+        )}
+        <InboxRow
+          last
+          inboxes={inboxes}
+          inbox={inbox}
+          onChange={(id) => editWhatsApp({ inbox: id, template: null, values: {} })}
         />
-      </FormRow>
-      <ContactSuggestions
-        typed={contact ? '' : draft.number}
-        needs="phone_number"
-        onChoose={chooseWhatsAppContact}
-      />
-      {contact || mayRegister ? (
-        <NameRow
-          firstName={draft.firstName}
-          lastName={draft.lastName}
-          locked={contact !== null}
-          onChange={editWhatsApp}
-        />
-      ) : (
-        <Text size="xs" color="mutedForeground" style={styles.hint}>
-          {t('app.newConversation.onlyContacts')}
-        </Text>
-      )}
-      <AssignmentRows team={draft.team} agent={agent} onChange={editWhatsApp} />
+      </Card>
       {open?.exists ? (
-        <NoteBox style={styles.note}>
+        <NoteBox style={styles.block}>
           <Text>
             {t(
               open.uuid
@@ -149,16 +125,40 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
             />
           ) : null}
         </NoteBox>
-      ) : inbox ? (
-        <TemplateSection
-          query={templates}
-          template={template}
-          values={values}
-          onChoose={(chosen) => editWhatsApp({ template: chosen?.id ?? null, values: {} })}
-          onValue={(key, value) => editWhatsApp({ values: { ...values, [key]: value } })}
-        />
-      ) : null}
-    </FormPage>
+      ) : (
+        <>
+          {inbox ? (
+            <TemplateSection
+              query={templates}
+              template={template}
+              values={values}
+              onChoose={(chosen) => editWhatsApp({ template: chosen?.id ?? null, values: {} })}
+              onValue={(key, value) => editWhatsApp({ values: { ...values, [key]: value } })}
+            />
+          ) : null}
+          <AssignmentRows team={draft.team} agent={agent} onChange={editWhatsApp} />
+          <FormFooter>
+            <Button
+              block
+              size="lg"
+              label={t('globals.messages.sendTemplate')}
+              disabled={!ready}
+              loading={sending}
+              onPress={() => {
+                if (!inbox || !template) return
+                const body = whatsAppBody({ ...draft, agent }, inbox, template)
+                const doubt = {
+                  inbox: inbox.id,
+                  contact: contact?.id ?? null,
+                  number: draft.number
+                }
+                void send(async () => ({ body, doubt }))
+              }}
+            />
+          </FormFooter>
+        </>
+      )}
+    </>
   )
 }
 
@@ -190,14 +190,8 @@ function CountryButton({
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
+  block: { marginHorizontal: space(4) },
   country: { flexDirection: 'row', alignItems: 'center', gap: space(1), minHeight: 44 },
-  pressed: { opacity: 0.6 },
-  hint: {
-    paddingHorizontal: space(4),
-    paddingVertical: space(3),
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border
-  },
-  note: { margin: space(4) }
+  pressed: { opacity: 0.6 }
 }))

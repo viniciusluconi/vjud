@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { FlatList, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, space } from '@/theme'
+import { BLOCK_RADIUS } from '@/ui/Card'
+import { FlatList } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { readText } from './files'
@@ -28,10 +29,9 @@ export function splitText(text: string): string[] {
   return parts
 }
 
-/** TextPane shows a plain text on a card, as it was written. */
+/** TextPane shows a plain text on a block, as it was written. */
 export function TextPane({ file, onFail }: { file: string; onFail: () => void }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const { data, isError } = useQuery({
     queryKey: ['texto', file],
     queryFn: async () => splitText(await readText(file)),
@@ -49,7 +49,7 @@ export function TextPane({ file, onFail }: { file: string; onFail: () => void })
       data={data}
       keyExtractor={(_, index) => String(index)}
       initialNumToRender={2}
-      contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space(4) }]}
+      contentContainerStyle={styles.list}
       renderItem={({ item, index }) => (
         <View
           style={[
@@ -58,7 +58,7 @@ export function TextPane({ file, onFail }: { file: string; onFail: () => void })
             index === data.length - 1 && styles.last
           ]}
         >
-          <Text selectable style={styles.text}>
+          <Text selectable relaxed>
             {item}
           </Text>
         </View>
@@ -68,26 +68,20 @@ export function TextPane({ file, onFail }: { file: string; onFail: () => void })
 }
 
 const useStyles = createStyles((colors) => ({
-  list: { padding: space(4) },
+  list: { paddingHorizontal: space(4), paddingTop: space(2), paddingBottom: space(4) },
   part: {
     paddingHorizontal: space(4),
-    borderColor: colors.border,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    backgroundColor: colors.card,
-    borderCurve: 'continuous'
+    borderCurve: 'continuous',
+    backgroundColor: colors.card
   },
   first: {
     paddingTop: space(4),
-    borderTopWidth: 1,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg
+    borderTopLeftRadius: BLOCK_RADIUS,
+    borderTopRightRadius: BLOCK_RADIUS
   },
   last: {
     paddingBottom: space(4),
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg
-  },
-  text: { lineHeight: 22.75 }
+    borderBottomLeftRadius: BLOCK_RADIUS,
+    borderBottomRightRadius: BLOCK_RADIUS
+  }
 }))

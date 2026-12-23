@@ -47,6 +47,7 @@ const start = (element: Parameters<typeof fireEvent.press>[0]) =>
   act(async () => void fireEvent.press(element))
 const toggle = (channel: string) =>
   screen.getByRole('switch', { name: new RegExp(`^Notificações por ${channel} para`) })
+const turn = (channel: string, on: boolean) => fireEvent(toggle(channel), 'valueChange', on)
 
 test('each kind says where it arrives', async () => {
   await open()
@@ -76,7 +77,7 @@ test('nobody sees the kinds that never reach them', async () => {
 test('a channel is saved as soon as it is touched', async () => {
   const asked = await open()
   await start(row(/^Menção/))
-  await fireEvent.press(toggle('iPhone e navegador'))
+  await turn('iPhone e navegador', false)
   expect(asked.find(({ what }) => what === `PUT ${PATH}`)?.body).toEqual([
     { notification_type: 'mention', channel: 'push', enabled: false }
   ])
@@ -91,7 +92,7 @@ test('a channel the server refuses goes back', async () => {
     }
   })
   await start(row(/^Menção/))
-  await fireEvent.press(toggle('No aplicativo'))
+  await turn('No aplicativo', false)
   await waitFor(() => expect(toggle('No aplicativo')).toBeChecked())
   expect(useToasts.getState().items[0]?.text).toBe('Algo deu errado')
 })

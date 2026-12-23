@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { queryClient } from '@/api/queries'
 import { events } from '@/realtime/events'
 import { useToasts } from '@/ui/toast'
-import { renderUi, signInAs } from '../../../testes/render'
+import { openOptions, renderUi, signInAs } from '../../../testes/render'
 import { openWith, router } from '../../../testes/router'
 import { Refusal, serve, type Asked } from '../../../testes/server'
 import {
@@ -132,15 +132,20 @@ test('what the server refuses comes back, with the reason', async () => {
   expect(unread()).toBe(1)
 })
 
-test('deleting everything asks first', async () => {
+test('deleting everything asks first, and leaves only the way to the settings', async () => {
   const asked = await open([notice(1), notice(2)])
   await screen.findByText('Aviso 1')
+  await act(async () => void fireEvent.press(button('Mais ações')))
+  expect(openOptions()).toEqual(['Configurações de notificação', 'Excluir tudo'])
   await act(async () => void fireEvent.press(button('Excluir tudo')))
-  expect(screen.getByText('Excluir todas as notificações?')).toBeOnTheScreen()
+  expect(await screen.findByText('Excluir todas as notificações?')).toBeOnTheScreen()
   expect(asked.map(({ what }) => what)).not.toContain(`DELETE ${BASE}`)
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Excluir tudo' }).at(-1)!)
+  await fireEvent.press(button('Excluir tudo'))
   expect(await screen.findByText('Nenhuma notificação encontrada')).toBeOnTheScreen()
   expect(unread()).toBe(0)
+  expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()
+  await fireEvent.press(button('Configurações de notificação'))
+  expect(router.navigate).toHaveBeenCalledWith('/conta/avisos')
 })
 
 test('a new one arrives by itself, on top, and reading the conversation elsewhere takes it as read', async () => {

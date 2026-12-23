@@ -1,5 +1,4 @@
 import { requireNativeModule, requireNativeView, requireOptionalNativeModule } from 'expo'
-import type { Ref } from 'react'
 import type { ColorValue, NativeSyntheticEvent, StyleProp, ViewStyle } from 'react-native'
 
 import type {
@@ -8,7 +7,6 @@ import type {
   EmailPageProps,
   MenuEntry,
   PdfReaderProps,
-  PdfReaderRef,
   QuestionText,
   QuickLookProps,
   SegmentsProps,
@@ -20,11 +18,7 @@ export type { MenuEntry, PdfFailure, PdfReaderRef, Sound } from './types'
 // The app's own native code, in ios/. `index.web.tsx` stands for it in the browser preview.
 const MODULE = 'Visualizador'
 
-interface NativePdfProps {
-  ref?: Ref<PdfReaderRef>
-  file: string
-  surface: ColorValue
-  style?: StyleProp<ViewStyle>
+interface NativePdfProps extends Omit<PdfReaderProps, 'onLoad' | 'onFail' | 'onPage'> {
   onLoad: (event: NativeSyntheticEvent<{ pages: number }>) => void
   onFail: (event: NativeSyntheticEvent<{ reason: 'locked' | 'damaged' }>) => void
   onPage: (event: NativeSyntheticEvent<{ page: number }>) => void

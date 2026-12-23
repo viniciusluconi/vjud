@@ -1,22 +1,28 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { FlatList, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { KeyboardStickyView } from 'react-native-keyboard-controller'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { api } from '@/api/client'
 import { isUncertain } from '@/api/errors'
 import type { ForwardResult, ForwardTarget, Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { isWhatsAppWindowOpen } from '@/shared/atendimento'
-import { createStyles, space, withAlpha } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
+import { BLOCK_RADIUS } from '@/ui/Card'
+import { Mark } from '@/ui/controls'
 import { SearchField } from '@/ui/Input'
 import { present, type OverlayProps } from '@/ui/overlay'
+import { SectionLabel } from '@/ui/rows'
+import { useSize } from '@/ui/Screen'
 import { Sheet } from '@/ui/Sheet'
+import { SheetList } from '@/ui/SheetFrame'
 import { Loading } from '@/ui/Spinner'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
@@ -60,6 +66,8 @@ function ForwardSheet({
   conversation
 }: OverlayProps<void> & Options) {
   const styles = useStyles()
+  const insets = useSafeAreaInsets()
+  const bar = useSize()
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<ForwardTarget[]>([])
   const [sending, setSending] = useState(false)
@@ -113,6 +121,8 @@ function ForwardSheet({
       onClosed={onClosed}
       title={t('conversation.forward.title')}
       tall
+      locked={sending}
+      style={styles.sheet}
     >
       <SearchField
         value={search}
@@ -121,71 +131,91 @@ function ForwardSheet({
         placeholder={t('conversation.forward.search')}
         style={styles.search}
       />
-      <Text size="15" color="primary" style={styles.heading}>
-        {full
-          ? t('conversation.forward.limit', { max: MAX_TARGETS })
-          : t('conversation.forward.recent')}
-      </Text>
-      {targets.data ? (
-        <FlatList
-          data={targets.data}
-          keyExtractor={({ uuid }) => uuid}
-          style={styles.list}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          ListEmptyComponent={
-            <Text color="mutedForeground" align="center" style={styles.empty}>
-              {t('conversation.forward.noResults')}
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <Target
-              target={item}
-              checked={isChosen(item)}
-              locked={sending || (full && !isChosen(item))}
-              onPress={() => toggle(item)}
-            />
-          )}
-        />
-      ) : targets.isError ? (
-        <ErrorState error={targets.error} onRetry={() => void targets.refetch()} />
-      ) : (
-        <Loading />
-      )}
-      <View style={styles.preview}>
-        <QuotedMessage
-          compact
-          quote={quoteOf(message)}
-          original={message}
-          conversation={conversation}
-        />
-      </View>
-      {chosen.length ? (
-        <View style={styles.bar}>
-          <Text size="15" numberOfLines={1} style={styles.names}>
-            {chosen.map(nameOf).join(', ')}
-          </Text>
-          <IconButton
-            size="icon-lg"
-            variant="default"
-            icon="send-rounded"
-            label={t('globals.messages.send')}
-            loading={sending}
-            onPress={() => void send()}
+      <View style={styles.body}>
+        {targets.data ? (
+          <SheetList
+            data={targets.data}
+            keyExtractor={({ uuid }) => uuid}
+            contentContainerStyle={[styles.page, { paddingBottom: bar.height + space(4) }]}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            ListHeaderComponent={
+              <SectionLabel>
+                {full
+                  ? t('conversation.forward.limit', { max: MAX_TARGETS })
+                  : t('conversation.forward.recent')}
+              </SectionLabel>
+            }
+            ListEmptyComponent={
+              <Text color="mutedForeground" align="center" style={styles.empty}>
+                {t('conversation.forward.noResults')}
+              </Text>
+            }
+            renderItem={({ item, index }) => (
+              <Target
+                target={item}
+                first={index === 0}
+                last={index === targets.data.length - 1}
+                checked={isChosen(item)}
+                locked={sending || (full && !isChosen(item))}
+                onPress={() => toggle(item)}
+              />
+            )}
           />
-        </View>
-      ) : null}
+        ) : targets.isError ? (
+          <ErrorState error={targets.error} onRetry={() => void targets.refetch()} />
+        ) : (
+          <Loading />
+        )}
+        {/* The sheet stays where it is when the keyboard comes, and already leaves this room at its end. */}
+        <KeyboardStickyView
+          offset={{ opened: Math.max(insets.bottom, space(4)) }}
+          style={styles.foot}
+        >
+          <View {...bar.view} style={styles.bar}>
+            <View style={styles.sent}>
+              <QuotedMessage
+                compact
+                quote={quoteOf(message)}
+                original={message}
+                conversation={conversation}
+              />
+              {chosen.length ? (
+                <Text size="xs" numberOfLines={1} style={styles.names}>
+                  {chosen.map(nameOf).join(', ')}
+                </Text>
+              ) : null}
+            </View>
+            {chosen.length ? (
+              <IconButton
+                header
+                variant="default"
+                icon="send-rounded"
+                label={t('globals.messages.send')}
+                loading={sending}
+                onPress={() => void send()}
+              />
+            ) : null}
+          </View>
+        </KeyboardStickyView>
+      </View>
     </Sheet>
   )
 }
 
 function Target({
   target,
+  first,
+  last,
   checked,
   locked,
   onPress
 }: {
   target: ForwardTarget
+  /** The corners of the block are of its first row and of its last. */
+  first: boolean
+  last: boolean
   checked: boolean
   locked: boolean
   onPress: () => void
@@ -205,76 +235,70 @@ function Target({
       accessibilityRole="checkbox"
       accessibilityLabel={`${nameOf(target)}, ${detail}`}
       accessibilityState={{ checked, disabled }}
-      style={({ pressed }) => [styles.target, pressed && styles.pressed]}
+      style={[styles.target, first && styles.first, last && styles.last]}
     >
-      <View style={[styles.box, checked && styles.boxOn, !open && styles.faded]}>
-        {checked ? <Icon name="check-rounded" size={14} color="primaryForeground" /> : null}
-      </View>
-      <Avatar
-        name={fullName(contact)}
-        uri={contact.avatar_url}
-        size={48}
-        style={!open && styles.fadedPhoto}
-      />
-      <View style={styles.text}>
-        <Text
-          size="base"
-          color={open ? 'foreground' : 'mutedForeground'}
-          numberOfLines={1}
-          style={styles.name}
-        >
-          {nameOf(target)}
-        </Text>
-        <Text color="mutedForeground" numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
+      {({ pressed }) => (
+        <View style={[styles.row, pressed && styles.pressed]}>
+          <Avatar
+            name={fullName(contact)}
+            uri={contact.avatar_url}
+            size={40}
+            style={!open && styles.faded}
+          />
+          <View style={[styles.text, !last && styles.line]}>
+            <View style={styles.person}>
+              <Text size="base" color={open ? 'foreground' : 'mutedForeground'} numberOfLines={1}>
+                {nameOf(target)}
+              </Text>
+              <Text size="xs" color="mutedForeground" numberOfLines={1}>
+                {detail}
+              </Text>
+            </View>
+            <Mark checked={checked} disabled={disabled} />
+          </View>
+        </View>
+      )}
     </Pressable>
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  search: { marginHorizontal: space(4), marginTop: space(2) },
-  heading: { paddingHorizontal: space(6), paddingTop: space(3), paddingBottom: space(2) },
-  list: { flex: 1 },
-  empty: { paddingHorizontal: space(6), paddingVertical: space(8) },
-  target: {
+const useStyles = createStyles((colors, { scheme }) => ({
+  // Behind the block of rows, as in a page.
+  sheet: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
+  search: { marginHorizontal: space(4), marginBottom: space(2) },
+  body: { flex: 1 },
+  page: { paddingHorizontal: space(4), paddingTop: space(3) },
+  empty: { paddingHorizontal: space(2), paddingVertical: space(8) },
+  target: { overflow: 'hidden', backgroundColor: colors.card },
+  first: { borderTopLeftRadius: BLOCK_RADIUS, borderTopRightRadius: BLOCK_RADIUS },
+  last: { borderBottomLeftRadius: BLOCK_RADIUS, borderBottomRightRadius: BLOCK_RADIUS },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingLeft: space(4) },
+  pressed: { backgroundColor: greyFill(colors) },
+  faded: { opacity: 0.5 },
+  text: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(4),
-    minHeight: 72,
-    paddingHorizontal: space(6),
+    gap: space(3),
+    minHeight: 60,
+    minWidth: 0,
+    paddingRight: space(4),
     paddingVertical: space(2)
   },
-  pressed: { backgroundColor: colors.chatHover },
-  box: {
-    width: 18,
-    height: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: withAlpha(colors.mutedForeground, 0.6)
-  },
-  boxOn: { borderColor: colors.primary, backgroundColor: colors.primary },
-  faded: { opacity: 0.4 },
-  fadedPhoto: { opacity: 0.5 },
-  text: { flex: 1, minWidth: 0 },
-  name: { lineHeight: 21 },
-  preview: {
-    paddingHorizontal: space(4),
-    paddingVertical: space(3),
-    borderTopWidth: 1,
-    borderTopColor: colors.border
-  },
+  line: { borderBottomWidth: 0.5, borderBottomColor: colors.input },
+  person: { flex: 1, minWidth: 0 },
+  // Over the end of the list.
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    paddingLeft: space(6),
-    paddingRight: space(4),
+    paddingHorizontal: space(4),
     paddingVertical: space(3),
-    backgroundColor: colors.chatHover
+    borderTopWidth: 0.5,
+    borderTopColor: colors.input,
+    backgroundColor: scheme === 'dark' ? colors.background : colors.muted
   },
-  names: { flex: 1 }
+  sent: { flex: 1, minWidth: 0, gap: space(1.5) },
+  names: { paddingHorizontal: space(1) }
 }))

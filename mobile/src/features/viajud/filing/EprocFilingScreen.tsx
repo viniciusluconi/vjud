@@ -260,5 +260,5 @@ function EprocFiling({ ids, startOver }: ReviewProps) {
   )
 }
 
-// Where the first problem stops, from the top of the review.
-const PROBLEM_TOP = 240
+// Where the first problem stops, from the top of the screen: under the bar, with what comes before it.
+const PROBLEM_TOP = 320

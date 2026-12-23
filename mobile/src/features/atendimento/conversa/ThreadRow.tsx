@@ -9,6 +9,7 @@ import {
 import { StyleSheet, View, type ViewProps } from 'react-native'
 import Animated, {
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withTiming
@@ -18,10 +19,10 @@ import { create } from 'zustand'
 import { t } from '@/i18n'
 import { clockTime, dayName } from '@/lib/dates'
 import { onSignOut } from '@/session'
-import { createStyles, easing, radius, space, useTheme, withAlpha } from '@/theme'
+import { createStyles, easing, space, useTheme, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
-import { Chip, DayChip } from './Bubble'
+import { bubble, Chip, DayChip, GAPS } from './Bubble'
 import { RowContext } from './context'
 import { MessageBubble } from './MessageBubble'
 import type { Row, Unread } from './rows'
@@ -43,20 +44,34 @@ const useFlash = create<Flash>(() => ({ uuid: null, kind: 'found', id: 0 }))
 export const flash = (uuid: string, kind: FlashKind) =>
   useFlash.setState(({ id }) => ({ uuid, kind, id: id + 1 }))
 
+/** putOut ends a light, unless there is already another one. */
+const putOut = (light: number) =>
+  useFlash.setState((now) => (now.id === light ? { uuid: null } : now))
+
 const FLASH_MS = 2500
 
-function FlashLight({ uuid }: { uuid: string }) {
+/** FlashLight is the light over a message, for whoever draws its row. */
+export function FlashLight({ uuid }: { uuid: string }) {
   const light = useFlash((state) => (state.uuid === uuid ? state : null))
-  return light ? <Light key={light.id} kind={light.kind} /> : null
+  return light ? <Light key={light.id} id={light.id} kind={light.kind} /> : null
 }
 
-function Light({ kind }: { kind: FlashKind }) {
+function Light({ id, kind }: Pick<Flash, 'id' | 'kind'>) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const opacity = useSharedValue(1)
   useEffect(() => {
-    opacity.set(withTiming(0, { duration: FLASH_MS, easing: Easing.out(Easing.quad) }))
-  }, [opacity])
+    opacity.set(
+      withTiming(0, {
+        duration: FLASH_MS,
+        easing: Easing.out(Easing.quad),
+        // Nothing moves, and without it nobody would know which message it is.
+        reduceMotion: ReduceMotion.Never
+      })
+    )
+    // A row that leaves the screen is drawn anew when it comes back: its light is over by then, seen or not.
+    setTimeout(() => putOut(id), FLASH_MS)
+  }, [id, opacity])
   const fading = useAnimatedStyle(() => ({ opacity: opacity.get() }))
   return (
     <Animated.View
@@ -146,33 +161,38 @@ export function ThreadRow({ row, fresh, onGrow }: Props) {
   const [arrives] = useState(fresh)
   if (row.kind === 'day') {
     return (
-      <View style={styles.chip}>
+      <View style={styles.day}>
         <DayChip label={dayName(row.date)} />
       </View>
     )
   }
   if (row.kind === 'unread') {
     return (
-      <View style={styles.chip}>
+      <View style={styles.run}>
         <DayChip round label={unreadLabel(row.unread)} />
       </View>
     )
   }
   const Frame = arrives ? SlideIn : View
   return (
-    <Frame style={row.kind === 'activity' ? styles.activity : row.first ? styles.run : styles.same}>
+    <Frame style={row.kind === 'message' && !row.first ? styles.same : styles.run}>
       {row.kind === 'activity' ? (
         <Chip>
-          <Text size="xs" color="mutedForeground" align="center" style={styles.notice}>
+          <Text size="xs" align="center">
             {row.message.content}
-            <Text size="xs" color="mutedForeground" tabular style={styles.time}>
+            <Text size="xs" color="mutedForeground" tabular>
               {` \u00a0${clockTime(row.message.updated_at)}`}
             </Text>
           </Text>
         </Chip>
       ) : (
         <MessageRow id={row.key} onGrow={onGrow}>
-          <MessageBubble message={row.message} first={row.first} outgoing={row.outgoing} />
+          <MessageBubble
+            message={row.message}
+            first={row.first}
+            last={row.last}
+            outgoing={row.outgoing}
+          />
         </MessageRow>
       )}
       <FlashLight uuid={row.message.uuid} />
@@ -182,12 +202,9 @@ export function ThreadRow({ row, fresh, onGrow }: Props) {
 
 const useStyles = createStyles(() => ({
   // The space over a bubble tells whether it goes on with the run above it.
-  run: { marginTop: space(3) },
-  same: { marginTop: space(0.5) },
-  chip: { marginTop: space(3) },
-  activity: { marginTop: space(3), paddingHorizontal: space(6) },
-  notice: { lineHeight: 20 },
-  time: { lineHeight: 20, opacity: 0.8 },
+  run: { marginTop: GAPS.other },
+  same: { marginTop: GAPS.same },
+  day: { marginTop: 36, marginBottom: 1 },
   quoted: {
     ...StyleSheet.absoluteFill,
     top: -2,
@@ -195,5 +212,5 @@ const useStyles = createStyles(() => ({
     bottom: -2,
     left: -space(4)
   },
-  found: { ...StyleSheet.absoluteFill, borderRadius: radius.sm }
+  found: { ...StyleSheet.absoluteFill, borderRadius: bubble.radius }
 }))

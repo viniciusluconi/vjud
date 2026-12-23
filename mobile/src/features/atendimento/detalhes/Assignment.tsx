@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { View } from 'react-native'
 
 import { agentsQuery, teamsQuery } from '@/api/people'
 import type { Conversation } from '@/api/types/atendimento'
 import { tellFailure } from '@/api/failure'
+import { DataRow } from '@/features/contatos/DataRow'
 import { t } from '@/i18n'
-import { Icon, type IconName } from '@/icons/Icon'
+import type { IconName } from '@/icons/Icon'
 import { useAgent, useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
-import { Row } from '@/ui/rows'
-import { Spinner } from '@/ui/Spinner'
+import { Group } from '@/ui/rows'
 import {
   assignAgent,
   assignTeam,
@@ -25,20 +23,20 @@ import { Tags } from './Tags'
 
 /** Assignment is who takes care of the conversation, how urgent it is and its tags. */
 export function Assignment({ conversation }: { conversation: Conversation }) {
-  const styles = useStyles()
   const me = useAgent()?.id
   const canAssignAgent = useCan('conversations:update_user_assignee')
   const canAssignTeam = useCan('conversations:update_team_assignee')
   const canPrioritize = useCan('conversations:update_priority')
+  const canTag = useCan('conversations:update_tags')
   const agents = useQuery(agentsQuery)
   const teams = useQuery(teamsQuery)
-  const { uuid, assigned_user_id: agentId, assigned_team_id: teamId, priority } = conversation
+  const { uuid, assigned_user_id: agentId, assigned_team_id: teamId, priority, tags } = conversation
 
   const agent = conversation.assignee ?? agents.data?.find(({ id }) => id === agentId)
   const team = teams.data?.find(({ id }) => id === teamId)
   const none = t('globals.terms.none')
   return (
-    <View style={styles.rows}>
+    <Group icons>
       <Setting
         uuid={uuid}
         icon="person-outline-rounded"
@@ -66,8 +64,8 @@ export function Assignment({ conversation }: { conversation: Conversation }) {
         choose={canPrioritize ? () => choosePriority(priority) : undefined}
         save={(name) => setPriority(uuid, name)}
       />
-      <Tags conversation={conversation} />
-    </View>
+      {canTag || tags?.length ? <Tags uuid={uuid} tags={tags ?? []} canChange={canTag} /> : null}
+    </Group>
   )
 }
 
@@ -82,7 +80,7 @@ interface SettingProps<T> {
   save: (value: T) => Promise<void>
 }
 
-/** Setting is a row with what is chosen under its name. It turns while the server saves another choice. */
+/** Setting is a row with what is chosen. It turns while the server saves another choice. */
 function Setting<T>({ uuid, icon, title, value, current, choose, save }: SettingProps<T>) {
   const [busy, setBusy] = useState(false)
   const change = async () => {
@@ -98,22 +96,15 @@ function Setting<T>({ uuid, icon, title, value, current, choose, save }: Setting
     }
   }
   return (
-    <Row
+    <DataRow
       icon={icon}
-      title={title}
-      value={value}
-      onPress={choose && !busy ? () => void change() : undefined}
-      trailing={
-        busy ? (
-          <Spinner size={16} />
-        ) : choose ? (
-          <Icon name="expand-more-rounded" size={16} color="mutedForeground" />
-        ) : undefined
-      }
-    />
+      label={title}
+      busy={busy}
+      mark={choose && 'unfold-more-rounded'}
+      onPress={choose && (() => void change())}
+      accessibilityLabel={`${title}, ${value}`}
+    >
+      {value}
+    </DataRow>
   )
 }
-
-const useStyles = createStyles(() => ({
-  rows: { gap: space(0.5), paddingVertical: space(2) }
-}))

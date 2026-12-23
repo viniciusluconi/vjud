@@ -24,15 +24,13 @@ export interface FieldProps {
   label?: string
   editable?: boolean
   autoFocus?: boolean
-  /** Takes the room there is, whatever it has written, instead of growing with the text. */
-  fill?: boolean
   /** False when it is the page that scrolls, and not the field. */
   scrollEnabled?: boolean
   style?: StyleProp<TextStyle>
 }
 
 /** MessageField is where a message is written. It grows with the text up to the height in `style`. */
-export function MessageField({ ref, onSelect, label, fill, style, ...props }: FieldProps) {
+export function MessageField({ ref, onSelect, label, style, ...props }: FieldProps) {
   const { colors, scheme } = useTheme()
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   useImperativeHandle(ref, () => ({
@@ -59,8 +57,6 @@ export function MessageField({ ref, onSelect, label, fill, style, ...props }: Fi
           textAlignVertical: 'top',
           padding: 0
         },
-        // Without the height, in a page that scrolls it would be as tall as its text.
-        fill && { flexGrow: 1, height: 0 },
         style
       ]}
     />

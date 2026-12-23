@@ -11,7 +11,7 @@ export const CASE_FILTERS: readonly CasesFilter[] = ['todos', 'na_lista', 'fora'
  * joinPages puts the pages in one list. The most recently changed case comes first, so a case that changed between
  * two pages may be in both.
  */
-export function joinPages(pages: CasesPage[]) {
+function joinPages(pages: CasesPage[]) {
   const rows = new Map<number, CaseRow>()
   for (const row of pages.flatMap(({ processos }) => processos)) {
     if (!rows.has(row.id)) rows.set(row.id, row)

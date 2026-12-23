@@ -6,40 +6,31 @@ import type { ExcludedCase } from '@/api/types/viajud'
 import { openFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
+import { BLOCK_RADIUS } from '@/ui/Card'
+import { Group } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { usePdfPicker } from './pdfs'
 
 /** Subheading names a part of a review. */
 export const Subheading = ({ children, tabular }: { children: string; tabular?: boolean }) => (
-  <Text weight="semibold" tabular={tabular} accessibilityRole="header">
+  <Text size="base" weight="semibold" tabular={tabular} accessibilityRole="header">
     {children}
   </Text>
 )
 
-/** Box holds a part of a review, such as a case. The muted one is for what is inside a case. */
+/** Box is a block of a review, such as a case. The muted one is for what is inside a case. */
 export function Box({ muted, style, ...props }: ViewProps & { muted?: boolean }) {
   const styles = useStyles()
-  return (
-    <View {...props} style={[styles.box, muted ? styles.mutedBox : styles.borderedBox, style]} />
-  )
+  return <View {...props} style={[styles.box, muted ? styles.inner : styles.block, style]} />
 }
 
 /** StartOver opens a new review. It sends nothing: the order still leaves by the last button of that review. */
-export function StartOver({ onPress }: { onPress: () => void }) {
-  const styles = useStyles()
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      label={t('app.court.startOver')}
-      onPress={onPress}
-      style={styles.start}
-    />
-  )
-}
+export const StartOver = ({ onPress }: { onPress: () => void }) => (
+  <Button block variant="outline" label={t('app.court.startOver')} onPress={onPress} />
+)
 
 /** isExcluded: the server says why a case cannot go now. */
 export const isExcluded = (item: { motivo?: string }): item is ExcludedCase => Boolean(item.motivo)
@@ -49,17 +40,16 @@ export function ExcludedCases({ cases }: { cases: ExcludedCase[] }) {
   const styles = useStyles()
   if (!cases.length) return null
   return (
-    <View style={styles.excluded}>
-      <Subheading>{t('viajud.filing.excluded', { count: cases.length })}</Subheading>
+    <Group title={t('viajud.filing.excluded', { count: cases.length })}>
       {cases.map((item) => (
-        <Box muted key={item.id} style={styles.excludedCase}>
+        <View key={item.id} style={styles.excluded}>
           <Text weight="medium" tabular>
             {item.numero || `#${item.id}`}
           </Text>
           <Text color="mutedForeground">{item.motivo}</Text>
-        </Box>
+        </View>
       ))}
-    </View>
+    </Group>
   )
 }
 
@@ -69,21 +59,16 @@ export function PdfLink({ name, path }: { name: string; path: string }) {
   return (
     <Pressable
       onPress={() => openFile({ name, path })}
-      hitSlop={{ top: 8, bottom: 8 }}
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityHint={t('viajud.filing.review')}
       style={({ pressed }) => [styles.pdf, pressed && styles.pressed]}
     >
-      <Icon
-        name="picture-as-pdf-outline-rounded"
-        size={16}
-        color="destructive"
-        style={styles.pdfIcon}
-      />
+      <Icon name="picture-as-pdf-outline-rounded" size={22} color="destructive" />
       <Text weight="medium" style={styles.pdfName}>
         {name}
       </Text>
+      <Icon name="chevron-right-rounded" size={14} color="mutedForeground" />
     </Pressable>
   )
 }
@@ -133,26 +118,20 @@ export function AddPdfs({
 }
 
 const useStyles = createStyles((colors) => ({
-  box: { borderRadius: radius.lg, borderCurve: 'continuous' },
-  borderedBox: {
-    gap: space(4),
-    padding: space(4),
-    borderWidth: 1,
-    borderColor: colors.border
-  },
-  mutedBox: { gap: space(3), padding: space(3), backgroundColor: colors.muted },
+  box: { padding: space(4), borderCurve: 'continuous' },
+  block: { gap: space(4), borderRadius: BLOCK_RADIUS, backgroundColor: colors.card },
+  // As round as the notes, which are also inside a block.
+  inner: { gap: space(3), borderRadius: 20, backgroundColor: greyFill(colors) },
   start: { alignSelf: 'flex-start' },
-  excluded: { gap: space(2) },
-  excludedCase: { gap: 0, paddingHorizontal: space(3.5), paddingVertical: space(2.5) },
+  excluded: { gap: 2, paddingHorizontal: space(4), paddingVertical: space(3) },
   pdf: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: space(1.5),
+    gap: space(3),
+    minHeight: 44,
     paddingVertical: space(1)
   },
-  pdfIcon: { flexShrink: 0 },
-  pdfName: { flexShrink: 1 },
+  pdfName: { flex: 1 },
   pressed: { opacity: 0.6 },
-  add: { gap: space(1.5) }
+  add: { gap: space(2) }
 }))

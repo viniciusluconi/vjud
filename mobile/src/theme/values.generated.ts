@@ -149,29 +149,7 @@ export const radius = {
   xl: 16
 } as const
 
-export const bubble = {
-  radius: 7.5,
-  paddingHorizontal: 10,
-  paddingVertical: 6,
-  mediaPadding: 3,
-  tailWidth: 8,
-  tailHeight: 13,
-  shadowOffset: 1,
-  shadowBlur: 0.5,
-  shadowColor: 'rgba(11, 20, 26, 0.13)'
-} as const
-
 export const easing = {
   out: [0.23, 1, 0.32, 1],
   drawer: [0.32, 0.72, 0, 1]
-} as const
-
-export const textSizes = {
-  xs: [12, 16],
-  sm: [14, 20],
-  base: [16, 24],
-  lg: [18, 28],
-  xl: [20, 28],
-  '2xl': [24, 32],
-  '3xl': [30, 36]
 } as const

@@ -41,6 +41,8 @@ export interface AppInfo {
   session: boolean
   oidc: boolean
   push: boolean
+  /** How far the last message of each conversation got, for the list. Servers from before it do not say. */
+  last_messages?: boolean
 }
 
 export interface AppSession {

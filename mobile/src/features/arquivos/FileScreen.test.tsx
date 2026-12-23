@@ -27,6 +27,7 @@ jest.mock('../../../modules/visualizador', () => {
   const { createElement, useImperativeHandle } = jest.requireActual('react')
   const { View } = jest.requireActual('react-native')
   return {
+    ...jest.requireActual('../../../modules/visualizador'),
     PdfReader: ({ ref, ...props }: { ref: Ref<unknown> }) => {
       useImperativeHandle(ref, () => ({ goTo: mockGoTo, find: mockFind }))
       return createElement(View, { testID: 'pdf', ...props })

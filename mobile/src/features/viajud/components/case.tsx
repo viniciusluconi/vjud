@@ -7,7 +7,6 @@ import { filePath } from '@/api/viajudPaths'
 import { openFile, shareFile } from '@/features/arquivos/files'
 import { t, tAny } from '@/i18n'
 import {
-  canPreview,
   courtDay,
   courtUnitName,
   fileLabelKey,
@@ -25,14 +24,12 @@ import {
   type ButtonVariant,
   type IconButtonSize
 } from '@/ui/Button'
-import { Separator } from '@/ui/Card'
 import { showMenu } from '@/ui/menus'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { ACTION_ICONS, actionName, runCaseAction } from '../actions'
 import { useViajudAgent } from '../agent'
 import { useCourts } from '../courts'
-import { FileTypeIcon } from './badges'
 
 type RunOptions = Parameters<typeof runCaseAction>[2]
 
@@ -148,13 +145,16 @@ export function CaseOwner({
   item,
   lock,
   state,
-  free
+  free,
+  spread
 }: {
   item: ViajudCase
   lock?: CaseAction | null
   state?: CaseActionState
   /** What to say of a case nobody holds. */
   free?: string
+  /** Takes the whole line, with the lock at its end. */
+  spread?: boolean
 }) {
   const styles = useStyles()
   const { userId } = useViajudAgent()
@@ -162,29 +162,29 @@ export function CaseOwner({
   const { bloqueado_por: owner, bloqueado_nome: name } = item
   return (
     <View style={styles.owner}>
+      {owner ? <Avatar name={name} uri={agentById(owner)?.avatar_url} size={24} /> : null}
+      <Text
+        color={owner ? 'foreground' : 'mutedForeground'}
+        numberOfLines={1}
+        style={spread ? styles.grow : styles.shrink}
+      >
+        {!owner
+          ? (free ?? '—')
+          : owner === userId
+            ? t('globals.terms.you')
+            : name || t('viajud.owner.other')}
+      </Text>
       {lock && state ? (
         <IconButton
           icon={ACTION_ICONS[lock.action]}
           label={actionName(lock, item.numero)}
           size="icon-xs"
-          color="mutedForeground"
+          variant="secondary"
           loading={isRunning(state, lock)}
           disabled={state.running !== null}
           onPress={() => void state.run(lock)}
         />
       ) : null}
-      {owner ? (
-        <>
-          <Avatar name={name} uri={agentById(owner)?.avatar_url} size={24} />
-          <Text numberOfLines={1} style={styles.shrink}>
-            {owner === userId ? t('globals.terms.you') : name || t('viajud.owner.other')}
-          </Text>
-        </>
-      ) : (
-        <Text color="mutedForeground" numberOfLines={1} style={styles.shrink}>
-          {free ?? '—'}
-        </Text>
-      )}
     </View>
   )
 }
@@ -219,60 +219,9 @@ export const fileLabel = (file: CaseFile) => {
 export const openCaseFile = (file: CaseFile) =>
   openFile({ name: file.nome, path: filePath(file.caminho, { inline: true }) })
 
-/** FileList is the files of a case: each one opens, and can be saved or sent. */
-export function FileList({ files }: { files: CaseFile[] }) {
-  const styles = useStyles()
-  return (
-    <View style={styles.files}>
-      {files.map((file, index) => (
-        <View key={file.caminho}>
-          {index ? <Separator soft /> : null}
-          <View style={styles.file}>
-            <FileTypeIcon name={file.nome} />
-            <View style={styles.fileText}>
-              <Text weight="medium" numberOfLines={1}>
-                {fileLabel(file)}
-              </Text>
-              <Text size="xs" color="mutedForeground" numberOfLines={1}>
-                {file.nome}
-              </Text>
-            </View>
-            {canPreview(file.nome) ? (
-              <IconButton
-                size="icon-sm"
-                icon="visibility-outline-rounded"
-                label={`${t('viajud.action.open')} · ${fileLabel(file)}`}
-                onPress={() => openCaseFile(file)}
-              />
-            ) : null}
-            <ShareButton file={file} />
-          </View>
-        </View>
-      ))}
-    </View>
-  )
-}
-
 /** shareCaseFile brings a file of the case and opens the share sheet, where it is saved or sent. */
 export const shareCaseFile = (file: CaseFile) =>
   shareFile({ name: file.nome, path: filePath(file.caminho) }).catch(toast.error)
-
-function ShareButton({ file }: { file: CaseFile }) {
-  const [busy, setBusy] = useState(false)
-  return (
-    <IconButton
-      size="icon-sm"
-      icon="download-outline-rounded"
-      label={`${t('viajud.action.download')} · ${fileLabel(file)}`}
-      loading={busy}
-      onPress={async () => {
-        setBusy(true)
-        await shareCaseFile(file)
-        setBusy(false)
-      }}
-    />
-  )
-}
 
 /** Fact is a value with its name over it. */
 export function Fact({ label, children }: { label: string; children: string }) {
@@ -354,14 +303,17 @@ export function NoticeDetails({
 
 const useStyles = createStyles(() => ({
   shrink: { flexShrink: 1 },
-  owner: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), flexShrink: 1 },
+  grow: { flex: 1 },
+  owner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(2),
+    minHeight: 28,
+    flexShrink: 1
+  },
   list: { gap: space(1.5) },
   bulletLine: { flexDirection: 'row' },
   bullet: { flexShrink: 0, width: space(5), paddingLeft: 1.5, lineHeight: 21 },
-  // Only between the files is there space around the line.
-  files: { marginVertical: -space(2) },
-  file: { flexDirection: 'row', alignItems: 'center', gap: space(2.5), paddingVertical: space(2) },
-  fileText: { flex: 1, minWidth: 0 },
   notice: { gap: space(2) },
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space(6), rowGap: space(2) }
 }))

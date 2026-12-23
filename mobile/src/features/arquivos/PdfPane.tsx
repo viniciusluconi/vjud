@@ -1,10 +1,10 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
 import { createStyles, space, useTheme } from '@/theme'
-import { shadows } from '@/theme/effects'
+import { useArea } from '@/ui/area'
+import { Glass } from '@/ui/Glass'
 import { confirmWithText } from '@/ui/menus'
 import { Loading } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
@@ -17,11 +17,15 @@ interface Props {
   onFail: (reason: PdfFailure) => void
 }
 
+/** How tall the page number is, and how far from the end of the screen and from the pages over it. */
+const NUMBER = 44
+const AROUND = space(2)
+
 /** PdfPane is a PDF with the page being read, which also takes to another one. */
 export function PdfPane({ ref, file, onLoad, onFail }: Props) {
   const styles = useStyles()
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
+  const { scheme, colors } = useTheme()
+  const { top, bottom, onList } = useArea()
   const reader = useRef<PdfReaderRef>(null)
   const [pages, setPages] = useState(0)
   const [page, setPage] = useState(1)
@@ -30,6 +34,8 @@ export function PdfPane({ ref, file, onLoad, onFail }: Props) {
     goTo: async (target) => reader.current?.goTo(target),
     find: async () => reader.current?.find()
   }))
+  // The pages are a list of the iPhone's: they fade as they go behind the bar.
+  useEffect(() => onList?.(), [onList])
 
   const choosePage = async () => {
     const text = await confirmWithText({
@@ -52,7 +58,8 @@ export function PdfPane({ ref, file, onLoad, onFail }: Props) {
       <PdfReader
         ref={reader}
         file={file}
-        surface={colors.muted}
+        surface={scheme === 'dark' ? colors.background : colors.muted}
+        covered={{ top, bottom: bottom + (pages > 1 ? NUMBER + 2 * AROUND : 0) }}
         style={StyleSheet.absoluteFill}
         onLoad={(count) => {
           setPages(count)
@@ -72,40 +79,33 @@ export function PdfPane({ ref, file, onLoad, onFail }: Props) {
           accessibilityRole="button"
           accessibilityLabel={t('globals.messages.pageNofTotal', { page, total: pages })}
           accessibilityHint={t('app.file.goToPage')}
-          style={({ pressed }) => [
-            styles.pages,
-            { bottom: insets.bottom + space(4) },
-            pressed && styles.pressed
-          ]}
+          style={[styles.place, { bottom: bottom + AROUND }]}
         >
-          <Text weight="medium" tabular>
-            {page}
-          </Text>
-          <Text color="mutedForeground" tabular>
-            / {pages}
-          </Text>
+          <Glass interactive style={styles.number}>
+            <Text weight="semibold" tabular>
+              {page}
+            </Text>
+            <Text color="mutedForeground" tabular>
+              / {pages}
+            </Text>
+          </Glass>
         </Pressable>
       ) : null}
     </View>
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   fill: { flex: 1 },
   loading: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
-  pages: {
-    position: 'absolute',
-    right: space(4),
+  place: { position: 'absolute', alignSelf: 'center' },
+  number: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space(1),
-    minWidth: 64,
-    minHeight: 44,
-    paddingHorizontal: space(4),
-    borderRadius: 999,
-    backgroundColor: colors.card,
-    boxShadow: shadows.large
-  },
-  pressed: { backgroundColor: colors.chatHoverStrong }
+    minWidth: 72,
+    minHeight: NUMBER,
+    paddingHorizontal: space(4)
+  }
 }))

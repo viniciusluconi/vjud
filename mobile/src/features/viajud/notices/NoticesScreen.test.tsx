@@ -40,6 +40,9 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.press(button(name))
 const lists = (asked: Asked[]) =>
   asked.filter(({ what }) => what === QUEUE).map(({ query }) => query.sistema)
+/** The court whose list is open. */
+const court = () =>
+  screen.getByRole('button', { name: /^TJ/, selected: true }).props.accessibilityLabel
 const cases = () =>
   screen.queryAllByRole('checkbox').map((box) => /000\d+/.exec(box.props.accessibilityLabel)?.[0])
 
@@ -102,13 +105,13 @@ beforeEach(() => AsyncStorage.clear())
 describe('the court', () => {
   test('without one in the address, the last one used opens', async () => {
     const asked = await open('/intimacoes', { lastCourt: 'eproc_tjsc' })
-    expect(await screen.findByText('Intimações · TJSC · eproc')).toBeOnTheScreen()
+    await waitFor(() => expect(court()).toBe('TJSC · eproc, 3'))
     await waitFor(() => expect(lists(asked)).toEqual(['eproc_tjsc']))
   })
 
   test('the first one with an access opens when the last one lost it', async () => {
     await open('/intimacoes', { lastCourt: 'eproc_tjrs' })
-    expect(await screen.findByText('Intimações · TJPR · Projudi')).toBeOnTheScreen()
+    await waitFor(() => expect(court()).toBe('TJPR · Projudi, 36'))
   })
 
   test('every court with an access is one touch away, with its appeal court counted in it', async () => {
@@ -120,8 +123,8 @@ describe('the court', () => {
       'TJPR · eproc, 26',
       'TJSC · eproc, 3'
     ])
-    await fireEvent.press(screen.getByRole('button', { name: 'TJSC · eproc, 3' }))
-    expect(await screen.findByText('Intimações · TJSC · eproc')).toBeOnTheScreen()
+    await press('TJSC · eproc, 3')
+    await waitFor(() => expect(court()).toBe('TJSC · eproc, 3'))
     await waitFor(() => expect(lists(asked)).toEqual(['projudi', 'eproc_tjsc']))
     expect(await AsyncStorage.getItem('vjud.ultimoTribunal')).toBe('eproc_tjsc')
   })
@@ -183,7 +186,7 @@ describe('the filters', () => {
     expect(cases()).toHaveLength(3)
   })
 
-  test('the order and the situations of the court are behind one button', async () => {
+  test('the order and the situations of the court are in one menu', async () => {
     const unread = courtCase(5, {
       intimacoes: [
         notice({ situacao: 'ciencia', final_prazo: '', ultimo_dia_ciencia: '22/12/2026' })
@@ -192,10 +195,13 @@ describe('the filters', () => {
     await open('/intimacoes?tribunal=projudi', { items: [courtCase(1), unread] })
     await waitFor(() => expect(cases()).toEqual(['0001205', '0001201']))
     await press('Ordem e situação')
-    await fireEvent.press(screen.getByRole('button', { name: 'Prazo' }))
-    expect(cases()).toEqual(['0001201', '0001205'])
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Aguardando ciência' }))
-    await fireEvent.press(button('Fechar'))
+    expect(button('Prazo')).toBeSelected()
+    // The one in use turns around.
+    await press('Prazo')
+    await waitFor(() => expect(cases()).toEqual(['0001201', '0001205']))
+    await press('Ordem e situação, com alterações')
+    expect(screen.getByText('Prazo mais distante primeiro')).toBeOnTheScreen()
+    await press('Aguardando ciência')
     await waitFor(() => expect(cases()).toEqual(['0001201']))
   })
 })

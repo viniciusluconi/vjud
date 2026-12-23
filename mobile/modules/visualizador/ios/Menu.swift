@@ -11,6 +11,8 @@ struct MenuEntry: Record {
   @Field var isChecked: Bool = false
   /// Neighbours of another group come after a line.
   @Field var group: Int = 0
+  /// The name of its group, over the first of it.
+  @Field var heading: String?
 }
 
 /// The system's menu with these entries. `choose` gets the place of the one that was touched.
@@ -20,6 +22,7 @@ struct MenuEntry: Record {
   choose: @escaping (Int) -> Void
 ) -> UIMenu {
   var groups: [Int: [UIAction]] = [:]
+  var headings: [Int: String] = [:]
   for (index, entry) in entries.enumerated() {
     let action = UIAction(
       title: entry.label,
@@ -30,11 +33,12 @@ struct MenuEntry: Record {
     if entry.isDestructive { action.attributes.insert(.destructive) }
     if entry.isDisabled { action.attributes.insert(.disabled) }
     groups[entry.group, default: []].append(action)
+    headings[entry.group] = entry.heading
   }
   return UIMenu(
     title: title,
     children: groups.sorted { $0.key < $1.key }.map {
-      UIMenu(options: .displayInline, children: $0.value)
+      UIMenu(title: headings[$0.key] ?? "", options: .displayInline, children: $0.value)
     }
   )
 }

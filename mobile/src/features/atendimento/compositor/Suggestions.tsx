@@ -9,7 +9,7 @@ import { t } from '@/i18n'
 import { fullName, oneLine } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { shortcutName } from '@/shared/atendimento'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { Text } from '@/ui/Text'
 import { foldText } from '@web/viajud/text'
@@ -136,7 +136,7 @@ function Reply({ reply, onPress }: { reply: MacroCompact; onPress: () => void })
   const shortcut = `/${shortcutName(reply)}`
   return (
     <Option onPress={onPress} label={[shortcut, preview].filter(Boolean).join(': ')}>
-      <Text size="15" weight="semibold" numberOfLines={1}>
+      <Text weight="semibold" numberOfLines={1}>
         {shortcut}
       </Text>
       <Text color="mutedForeground" numberOfLines={1}>
@@ -208,7 +208,7 @@ function People({ composer, trigger }: Props) {
                   {emoji || '👥'}
                 </Text>
               ) : (
-                <Avatar name={name} uri={photo} size={24} />
+                <Avatar name={name} uri={photo} size={30} />
               )}
               <Text size="base" numberOfLines={1} style={styles.name}>
                 {name}
@@ -283,18 +283,19 @@ function Conversations({ composer, trigger }: Props) {
 
 const useStyles = createStyles((colors) => ({
   list: { padding: space(1.5) },
+  // The corners follow the panel's, which is 6 around it.
   option: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: space(2.5),
     paddingVertical: space(2),
-    borderRadius: radius.lg,
+    borderRadius: 20,
     borderCurve: 'continuous'
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: space(2) },
-  pressed: { backgroundColor: colors.chatHover },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: space(3) },
+  pressed: { backgroundColor: greyFill(colors) },
   name: { flex: 1 },
-  emoji: { width: 24, textAlign: 'center' },
-  nothing: { paddingHorizontal: space(4), paddingVertical: space(3) },
+  emoji: { width: 30, textAlign: 'center' },
+  nothing: { paddingHorizontal: space(4), paddingVertical: space(3.5) },
   empty: { gap: 2, paddingHorizontal: space(4), paddingBottom: space(4) }
 }))

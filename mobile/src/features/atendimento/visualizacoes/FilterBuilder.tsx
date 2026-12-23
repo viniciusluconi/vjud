@@ -1,12 +1,13 @@
-import { View } from 'react-native'
+import type { ReactElement } from 'react'
+import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
-import { createStyles, radius, space, withAlpha } from '@/theme'
-import { Button, IconButton } from '@/ui/Button'
-import { Separator } from '@/ui/Card'
+import { Icon, type IconName } from '@/icons/Icon'
+import { createStyles, greyFill, space, type ColorName } from '@/theme'
 import { Tabs } from '@/ui/controls'
-import { Select } from '@/ui/menus'
+import { Group as Block } from '@/ui/rows'
 import { Text } from '@/ui/Text'
+import { ChoiceRow } from '../ChoiceRow'
 import {
   fieldOptions,
   isComplete,
@@ -22,7 +23,7 @@ import {
   type Group,
   type Logic
 } from './filters'
-import { ValueField } from './ValueField'
+import { valueRows } from './valueRows'
 
 interface Props {
   tree: FilterTree
@@ -47,190 +48,186 @@ export function FilterBuilder({ tree, onChange, checked }: Props) {
       {groups.map((group, index) => (
         <View key={group.key} style={styles.groups}>
           {index > 0 ? (
-            <View style={styles.connector}>
-              <View style={styles.line} />
-              <Tabs<Logic>
-                fill
-                value={tree.logic}
-                onChange={(logic) => onChange({ ...tree, logic })}
-                items={[
-                  { value: 'AND', label: t('admin.automation.and') },
-                  { value: 'OR', label: t('admin.automation.or') }
-                ]}
-                style={styles.logic}
-              />
-              <View style={styles.line} />
-            </View>
+            <Tabs<Logic>
+              fill
+              value={tree.logic}
+              onChange={(logic) => onChange({ ...tree, logic })}
+              items={[
+                { value: 'AND', label: t('admin.automation.and') },
+                { value: 'OR', label: t('admin.automation.or') }
+              ]}
+              style={styles.between}
+            />
           ) : null}
-          <GroupCard
-            group={group}
-            checked={checked}
-            onChange={(changed) => replace(group, changed)}
-            onRemove={
-              groups.length > 1 ? () => replace(group, { ...group, conditions: [] }) : undefined
-            }
-          />
+          <Block title={t('admin.automation.matchTheseRules')} icons>
+            <Tabs<Logic>
+              fill
+              value={group.logic}
+              onChange={(logic) => replace(group, { ...group, logic })}
+              items={[
+                { value: 'AND', label: t('admin.automation.all') },
+                { value: 'OR', label: t('admin.automation.any') }
+              ]}
+              style={styles.logic}
+            />
+            {group.conditions.flatMap((condition) =>
+              conditionRows(condition, checked, (changed) =>
+                replace(group, {
+                  ...group,
+                  conditions: group.conditions.flatMap((item) =>
+                    item === condition ? (changed ?? []) : item
+                  )
+                })
+              )
+            )}
+            <ActionRow
+              icon="add-circle-rounded"
+              color="primary"
+              label={t('actions.addCondition')}
+              onPress={() =>
+                replace(group, { ...group, conditions: [...group.conditions, newCondition()] })
+              }
+            />
+            {groups.length > 1 ? (
+              <ActionRow
+                icon="delete-outline-rounded"
+                color="destructive"
+                label={t('filter.removeGroup')}
+                onPress={() => replace(group, { ...group, conditions: [] })}
+              />
+            ) : null}
+          </Block>
         </View>
       ))}
-      <Button
-        size="sm"
-        variant="outline"
-        icon="add-rounded"
-        label={t('filter.addGroup')}
-        disabled={groups.length >= MAX_GROUPS}
-        onPress={() => onChange({ ...tree, groups: [...groups, newGroup()] })}
-        style={styles.start}
-      />
+      {groups.length < MAX_GROUPS ? (
+        <Block>
+          <ActionRow
+            icon="add-circle-rounded"
+            color="primary"
+            label={t('filter.addGroup')}
+            onPress={() => onChange({ ...tree, groups: [...groups, newGroup()] })}
+          />
+        </Block>
+      ) : null}
     </View>
   )
 }
 
-function GroupCard({
-  group,
-  checked,
-  onChange,
-  onRemove
-}: {
-  group: Group
-  checked: boolean
-  onChange: (group: Group) => void
-  onRemove?: () => void
-}) {
-  const styles = useStyles()
-  const { conditions } = group
-  return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Text weight="medium" style={styles.fill}>
-          {t('admin.automation.matchTheseRules')}
-        </Text>
-        {onRemove ? (
-          <IconButton
-            size="icon-xs"
-            icon="delete-outline-rounded"
-            label={t('filter.removeGroup')}
-            color="mutedForeground"
-            onPress={onRemove}
-          />
-        ) : null}
-      </View>
-      <Tabs<Logic>
-        fill
-        value={group.logic}
-        onChange={(logic) => onChange({ ...group, logic })}
-        items={[
-          { value: 'AND', label: t('admin.automation.all') },
-          { value: 'OR', label: t('admin.automation.any') }
-        ]}
+/**
+ * conditionRows are the lines of a condition, a step at a time: about what, how it compares and with what. The first
+ * has the button that takes it out, which gives `onChange` nothing.
+ */
+function conditionRows(
+  condition: Condition,
+  checked: boolean,
+  onChange: (condition: Condition | null) => void
+): ReactElement[] {
+  const { key, field, operator } = condition
+  const kind = kindOf(field)
+  return [
+    <Line key={key} onRemove={() => onChange(null)}>
+      <ChoiceRow
+        title={t('placeholders.selectField')}
+        placeholder={t('placeholders.selectField')}
+        options={fieldOptions(field)}
+        value={field}
+        invalid={checked && !field}
+        onChange={(chosen) => onChange(withField(condition, chosen))}
       />
-      {conditions.map((condition) => (
-        <View key={condition.key} style={styles.conditions}>
-          <Separator />
-          <ConditionFields
-            condition={condition}
-            checked={checked}
-            onChange={(changed) =>
-              onChange({
-                ...group,
-                conditions: conditions.map((item) => (item === condition ? changed : item))
-              })
-            }
-            onRemove={() =>
-              onChange({ ...group, conditions: conditions.filter((item) => item !== condition) })
-            }
-          />
-        </View>
-      ))}
-      <Separator />
-      <Button
-        size="sm"
-        variant="ghost"
-        icon="add-rounded"
-        label={t('actions.addCondition')}
-        onPress={() => onChange({ ...group, conditions: [...conditions, newCondition()] })}
-        style={styles.start}
-      />
-    </View>
-  )
-}
-
-/** ConditionFields asks for a condition a step at a time: about what, how it compares and with what. */
-function ConditionFields({
-  condition,
-  checked,
-  onChange,
-  onRemove
-}: {
-  condition: Condition
-  checked: boolean
-  onChange: (condition: Condition) => void
-  onRemove: () => void
-}) {
-  const styles = useStyles()
-  const kind = kindOf(condition.field)
-  return (
-    <View style={styles.condition}>
-      <View style={styles.steps}>
-        <Select
-          title={t('placeholders.selectField')}
-          placeholder={t('placeholders.selectField')}
-          options={fieldOptions(condition.field)}
-          value={condition.field}
-          invalid={checked && !condition.field}
-          onChange={(field) => onChange(withField(condition, field))}
-        />
-        {kind ? (
-          <Select
+    </Line>,
+    ...(kind
+      ? [
+          <ChoiceRow
+            key="operator"
             title={t('placeholders.selectOperator')}
             placeholder={t('placeholders.selectOperator')}
             options={operatorOptions(kind)}
-            value={condition.operator || undefined}
-            invalid={checked && !condition.operator}
-            onChange={(operator) => onChange(withOperator(condition, operator))}
-          />
+            value={operator || undefined}
+            invalid={checked && !operator}
+            onChange={(chosen) => onChange(withOperator(condition, chosen))}
+          />,
+          ...valueRows(condition, checked && !isComplete(condition), (value) =>
+            onChange({ ...condition, value })
+          )
+        ].map((row) => <Line key={`${key} ${row.key}`}>{row}</Line>)
+      : [])
+  ]
+}
+
+/** Line leaves room before a row of a condition, where the first has the iPhone's red button that takes it out. */
+function Line({ onRemove, children }: { onRemove?: () => void; children: ReactElement }) {
+  const styles = useStyles()
+  return (
+    <View style={styles.line}>
+      <View style={styles.start}>
+        {onRemove ? (
+          <Pressable
+            onPress={onRemove}
+            hitSlop={{ top: 11, bottom: 11, left: 16, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('app.filter.remove')}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Icon name="do-not-disturb-on-rounded" size={ICON} color="destructive" />
+          </Pressable>
         ) : null}
-        <ValueField
-          condition={condition}
-          invalid={checked && !isComplete(condition)}
-          onChange={(value) => onChange({ ...condition, value })}
-        />
       </View>
-      <IconButton
-        size="icon-xs"
-        icon="close-rounded"
-        label={t('app.filter.remove')}
-        color="mutedForeground"
-        onPress={onRemove}
-        style={styles.remove}
-      />
+      <View style={styles.fill}>{children}</View>
     </View>
   )
 }
 
+/** ActionRow is a line that changes the block itself. */
+function ActionRow({
+  icon,
+  color,
+  label,
+  onPress
+}: {
+  icon: IconName
+  color: ColorName
+  label: string
+  onPress: () => void
+}) {
+  const styles = useStyles()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.action, pressed && styles.filled]}
+    >
+      <Icon name={icon} size={ICON} color={color} />
+      <Text size="base" color={color}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
+const ICON = 22
+const GAP = space(3.5)
+
 const useStyles = createStyles((colors) => ({
-  groups: { gap: space(3) },
-  connector: {
+  groups: { gap: space(5) },
+  between: { alignSelf: 'center', width: 160 },
+  logic: { margin: space(3) },
+  line: { flexDirection: 'row' },
+  // The row after it has the same margin before its text.
+  start: {
+    width: space(4) + ICON,
+    marginRight: GAP - space(4),
+    alignItems: 'flex-end',
+    justifyContent: 'center'
+  },
+  fill: { flex: 1 },
+  pressed: { opacity: 0.6 },
+  action: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: space(2)
+    gap: GAP,
+    minHeight: 52,
+    paddingHorizontal: space(4)
   },
-  line: { width: 32, height: 1, backgroundColor: colors.border },
-  logic: { width: 112 },
-  card: {
-    gap: space(3),
-    padding: space(3),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: withAlpha(colors.muted, 0.3)
-  },
-  header: { flexDirection: 'row', alignItems: 'center', minHeight: 28, gap: space(3) },
-  fill: { flex: 1 },
-  conditions: { gap: space(3) },
-  condition: { flexDirection: 'row', gap: space(2) },
-  steps: { flex: 1, gap: space(2) },
-  remove: { marginTop: 6 },
-  start: { alignSelf: 'flex-start' }
+  filled: { backgroundColor: greyFill(colors) }
 }))

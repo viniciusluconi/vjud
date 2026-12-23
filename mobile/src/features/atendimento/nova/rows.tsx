@@ -3,49 +3,54 @@ import { Pressable, TextInput, View, type TextInputProps } from 'react-native'
 
 import type { Inbox } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { createStyles, space, useTheme, withAlpha } from '@/theme'
 import { type } from '@/theme/typography'
 import { useAnnounce } from '@/ui/announce'
 import { Button, IconButton } from '@/ui/Button'
+import { Separator } from '@/ui/Card'
 import type { InputHandle } from '@/ui/Input'
-import { pickOne } from '@/ui/menus'
+import { Select } from '@/ui/menus'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
 import type { Copies } from '../compositor/recipients'
 
-// The web's lines of a new message: a short label, a field without a box and a line under them.
+// The lines over a message, as the iPhone's Mail has them: a name, a field without a box beside it and a thin line
+// under both.
 
 /** FormRow is one line of the form, with what is wrong with it under the field. */
 export function FormRow({
   label,
   error,
   trailing,
-  open,
+  last,
   children
 }: {
+  /** Empty when the line above already says it. */
   label: string
   error?: string
   trailing?: ReactNode
-  /** Goes on with the next line: there is no line between them. */
-  open?: boolean
+  /** Nothing comes after it: there is no line under it. */
+  last?: boolean
   children: ReactNode
 }) {
   const styles = useStyles()
   useAnnounce(error)
   return (
-    <View style={[styles.row, open && styles.open]}>
+    <View>
       <View style={styles.line}>
-        <Text color="mutedForeground" style={styles.label}>
-          {label}
-        </Text>
+        {label ? (
+          <Text size="base" color="mutedForeground">
+            {label}
+          </Text>
+        ) : null}
         {children}
         {trailing}
       </View>
       {error ? (
-        <Text size="13" weight="medium" color="destructive" style={styles.error}>
+        <Text size="xs" weight="medium" color="destructive" style={styles.error}>
           {error}
         </Text>
       ) : null}
+      {last ? null : <Separator inset={space(4)} />}
     </View>
   )
 }
@@ -54,10 +59,9 @@ interface RowInputProps extends Omit<TextInputProps, 'style'> {
   ref?: Ref<InputHandle>
   /** What it is, for who does not see the label. */
   label: string
-  disabled?: boolean
 }
 
-export function RowInput({ ref, label, disabled, ...props }: RowInputProps) {
+export function RowInput({ ref, label, ...props }: RowInputProps) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const field = useRef<ComponentRef<typeof TextInput>>(null)
@@ -70,46 +74,13 @@ export function RowInput({ ref, label, disabled, ...props }: RowInputProps) {
       ref={field}
       accessibilityLabel={label}
       {...props}
-      editable={!disabled}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       placeholderTextColor={withAlpha(colors.mutedForeground, 0.6)}
       selectionColor={colors.primary}
       cursorColor={colors.primary}
       keyboardAppearance={scheme}
-      style={[styles.input, disabled && styles.locked]}
+      style={styles.input}
     />
-  )
-}
-
-/** RowSelect opens a list to choose from. */
-export function RowSelect({
-  label,
-  value,
-  placeholder,
-  leading,
-  onPress
-}: {
-  label: string
-  value?: string
-  placeholder: string
-  leading?: ReactNode
-  onPress: () => void
-}) {
-  const styles = useStyles()
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: value ?? placeholder }}
-      style={({ pressed }) => [styles.select, pressed && styles.pressed]}
-    >
-      {leading}
-      <Text size="base" numberOfLines={1} style={[styles.value, !value && styles.placeholder]}>
-        {value ?? placeholder}
-      </Text>
-      <Icon name="unfold-more-rounded" size={16} color="mutedForeground" />
-    </Pressable>
   )
 }
 
@@ -123,6 +94,25 @@ const COPIES = [
 interface CopiesProps {
   copies: Copies
   onChange: (change: Partial<Copies>) => void
+}
+
+/** CopyLine opens the lines of the copies, as the iPhone's Mail does. */
+export function CopyLine({ copies, onChange }: CopiesProps) {
+  const styles = useStyles()
+  if (copies.cc !== null || copies.bcc !== null) return null
+  return (
+    <FormRow label="">
+      <Pressable
+        onPress={() => onChange({ cc: '', bcc: '' })}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.copies, pressed && styles.pressed]}
+      >
+        <Text size="base" color="mutedForeground">
+          {t('app.newConversation.copies')}
+        </Text>
+      </Pressable>
+    </FormRow>
+  )
 }
 
 /** CopyButtons open the lines of the copies that are not there yet. */
@@ -170,8 +160,8 @@ export function CopyRows({ copies, errors, fields, onChange, ...input }: CopyRow
         <RowInput
           {...input}
           ref={fields?.[name]}
-          // Only one that was just opened.
-          autoFocus={value === ''}
+          // Only one that was just opened: the first, when it was both.
+          autoFocus={value === '' && (name === 'cc' || copies.cc !== '')}
           label={label}
           placeholder={t('replyBox.emailAddresess')}
           value={value}
@@ -191,33 +181,37 @@ export function CopyRows({ copies, errors, fields, onChange, ...input }: CopyRow
 export const inboxOf = (inboxes: Inbox[], chosen: number | null) =>
   inboxes.find(({ id }) => id === chosen) ?? (inboxes.length === 1 ? inboxes[0] : undefined)
 
-/** InboxRow chooses where the message leaves from. */
+/** InboxRow says where the message leaves from, and chooses it when there is more than one inbox. */
 export function InboxRow({
   inboxes,
   inbox,
   error,
+  last,
   onChange
 }: {
   inboxes: Inbox[]
   inbox: Inbox | undefined
   error?: string
+  last?: boolean
   onChange: (id: number) => void
 }) {
+  const styles = useStyles()
   return (
-    <FormRow label={t('globals.terms.from')} error={error}>
-      <RowSelect
-        label={t('globals.terms.inbox')}
-        placeholder={t('placeholders.selectInbox')}
-        value={inbox?.name}
-        onPress={async () => {
-          const chosen = await pickOne({
-            title: t('placeholders.selectInbox'),
-            options: inboxes.map(({ id, name }) => ({ value: id, label: name })),
-            selected: inbox?.id
-          })
-          if (chosen) onChange(chosen)
-        }}
-      />
+    <FormRow label={t('globals.terms.from')} error={error} last={last}>
+      {inboxes.length > 1 ? (
+        <Select
+          title={t('globals.terms.inbox')}
+          placeholder={t('placeholders.selectInbox')}
+          value={inbox?.id}
+          options={inboxes.map(({ id, name }) => ({ value: id, label: name }))}
+          onChange={onChange}
+          style={styles.select}
+        />
+      ) : (
+        <Text size="base" numberOfLines={1} style={styles.value}>
+          {inbox?.name}
+        </Text>
+      )}
     </FormRow>
   )
 }
@@ -235,55 +229,51 @@ export function SenderRow({
   from: string | undefined
   onChange: (change: { from: string }) => void
 }) {
+  const styles = useStyles()
   if (addresses.length < 2) return null
-  const title = t('globals.terms.fromEmailAddress')
   return (
     <FormRow label={label}>
-      <RowSelect
-        label={title}
-        placeholder=""
+      <Select
+        title={t('globals.terms.fromEmailAddress')}
         value={from}
-        onPress={async () => {
-          const chosen = await pickOne({
-            title,
-            options: addresses.map((address) => ({ value: address, label: address })),
-            selected: from
-          })
-          if (chosen) onChange({ from: chosen })
-        }}
+        options={addresses.map((address) => ({ value: address, label: address }))}
+        onChange={(address) => onChange({ from: address })}
+        style={styles.select}
       />
     </FormRow>
   )
 }
 
-const LABEL_WIDTH = 56
+const LINE = 48
 
 const useStyles = createStyles((colors) => ({
-  row: { paddingHorizontal: space(4), borderBottomWidth: 1, borderBottomColor: colors.border },
-  open: { borderBottomWidth: 0 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 44 },
-  label: { minWidth: LABEL_WIDTH },
-  error: { paddingLeft: LABEL_WIDTH + space(2), paddingBottom: space(2) },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(2),
+    minHeight: LINE,
+    paddingHorizontal: space(4)
+  },
+  error: { paddingHorizontal: space(4), paddingBottom: space(2) },
   // Without a line height iOS centres the text of a one-line field by itself.
   input: {
     ...type('base'),
     lineHeight: undefined,
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: LINE,
     color: colors.foreground
   },
-  locked: { color: colors.mutedForeground },
+  // It is the line that has the box.
   select: {
     flex: 1,
     minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(2),
-    minHeight: 44
+    paddingHorizontal: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent'
   },
-  pressed: { opacity: 0.6 },
   value: { flex: 1 },
-  copy: { paddingHorizontal: space(2) },
-  placeholder: { color: withAlpha(colors.mutedForeground, 0.6) }
+  copy: { paddingHorizontal: space(1.5) },
+  copies: { flex: 1, minHeight: LINE, justifyContent: 'center' },
+  pressed: { opacity: 0.6 }
 }))

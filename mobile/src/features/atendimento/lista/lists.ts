@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { create } from 'zustand'
 
 import type { CurrentAgent } from '@/api/types/account'
+import type { View } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
-import type { IconName } from '@/icons/Icon'
+import { teamLabel } from '../labels'
 
 // Which lists of conversations the person may open, and which one is on the screen.
 
@@ -17,54 +18,51 @@ export interface ListRef {
 
 export interface ListOption {
   list: ListRef
+  /** What its chip says. */
+  short: string
+  /** The whole name, read aloud. */
   name: string
-  icon: IconName
-  emoji?: string | null
 }
 
-const INBOXES: { kind: ListKind; permission: string; name: TextKey; icon: IconName }[] = [
-  {
-    kind: 'all',
-    permission: 'conversations:read_all',
-    name: 'globals.messages.all',
-    icon: 'layers-outline-rounded'
-  },
+const INBOXES: { kind: ListKind; permission: string; name: TextKey; short?: TextKey }[] = [
+  { kind: 'all', permission: 'conversations:read_all', name: 'globals.messages.all' },
   {
     kind: 'assigned',
     permission: 'conversations:read_assigned',
     name: 'conversation.myInbox',
-    icon: 'inbox-outline-rounded'
+    short: 'app.list.mine'
   },
   {
     kind: 'unassigned',
     permission: 'conversations:read_unassigned',
-    name: 'app.list.unassigned',
-    icon: 'person-remove-outline-rounded'
+    name: 'app.list.unassigned'
   },
-  {
-    kind: 'mentioned',
-    permission: 'conversations:read',
-    name: 'conversation.mentions',
-    icon: 'alternate-email-outline-rounded'
-  }
+  { kind: 'mentioned', permission: 'conversations:read', name: 'conversation.mentions' }
 ]
 
 /** inboxLists gives the lists every office has, those the person may read. */
 export const inboxLists = (agent: CurrentAgent | null): ListOption[] =>
   INBOXES.filter(({ permission }) => agent?.permissions.includes(permission)).map(
-    ({ kind, name, icon }) => ({ list: { kind }, name: t(name), icon })
+    ({ kind, name, short = name }) => ({ list: { kind }, name: t(name), short: t(short) })
   )
 
 /** teamLists gives what waits for each of the person's teams, still without an agent. */
 export const teamLists = (agent: CurrentAgent | null): ListOption[] =>
   agent?.permissions.includes('conversations:read_team_inbox')
-    ? agent.teams.map(({ id, name, emoji }) => ({
-        list: { kind: 'team', id },
-        name,
-        icon: 'group-outline-rounded',
-        emoji
+    ? agent.teams.map((team) => ({
+        list: { kind: 'team', id: team.id },
+        name: `${t('globals.terms.team')}: ${team.name}`,
+        short: teamLabel(team)
       }))
     : []
+
+/** viewLists gives the saved views. */
+export const viewLists = (views: View[] = []): ListOption[] =>
+  views.map(({ id, name }) => ({
+    list: { kind: 'view', id },
+    name: `${t('globals.terms.view')}: ${name}`,
+    short: name
+  }))
 
 export const isSameList = (a: ListRef, b: ListRef) => a.kind === b.kind && a.id === b.id
 

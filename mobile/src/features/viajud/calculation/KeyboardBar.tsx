@@ -1,21 +1,20 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { Pressable, type GestureResponderEvent } from 'react-native'
+import type { ComponentProps } from 'react'
+import { Pressable, StyleSheet, type GestureResponderEvent } from 'react-native'
 import { KeyboardToolbar } from 'react-native-keyboard-controller'
 
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { createStyles, space, useTheme } from '@/theme'
-import { Text } from '@/ui/Text'
+import { Icon, type IconName } from '@/icons/Icon'
+import { createStyles, useTheme, withAlpha } from '@/theme'
+import { Glass, hasGlass } from '@/ui/Glass'
 
 interface BarButtonProps {
-  children?: ReactNode
   disabled?: boolean
   onPress: (event: GestureResponderEvent) => void
 }
 
 /** The library's own buttons speak English to who does not see them. */
-const barButton = (label: string) =>
-  function BarButton({ children, disabled, onPress }: BarButtonProps) {
+const barButton = (icon: IconName, label: string) =>
+  function BarButton({ disabled, onPress }: BarButtonProps) {
     const styles = useStyles()
     return (
       <Pressable
@@ -24,22 +23,27 @@ const barButton = (label: string) =>
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
-        style={[styles.button, disabled && styles.disabled]}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && styles.pressed,
+          disabled && styles.disabled
+        ]}
       >
-        {children}
+        <Icon name={icon} size={22} color="primary" />
       </Pressable>
     )
   }
 
-const Previous = barButton(t('app.keyboard.previous'))
-const Next = barButton(t('app.keyboard.next'))
-const Done = barButton(t('app.keyboard.done'))
+const Previous = barButton('expand-less-rounded', t('app.keyboard.previous'))
+const Next = barButton('expand-more-rounded', t('app.keyboard.next'))
+const Done = barButton('check-rounded', t('app.keyboard.done'))
 
 /**
- * KeyboardBar goes over the keyboard of a long form: the number keyboard has no key to leave it, nor to reach
- * the next field.
+ * KeyboardBar goes over the keyboard of a long form: the number keyboard has no key to leave it, nor to reach the
+ * next field. It is a piece of glass over the round corners of the iPhone's new keyboard.
  */
 export function KeyboardBar() {
+  const styles = useStyles()
   const { colors } = useTheme()
   const look = {
     primary: colors.primary,
@@ -48,31 +52,25 @@ export function KeyboardBar() {
     ripple: colors.muted
   }
   return (
-    <KeyboardToolbar theme={{ light: look, dark: look } as Theme}>
-      <KeyboardToolbar.Prev button={Previous}>
-        <Icon name="expand-less-rounded" color="primary" />
-      </KeyboardToolbar.Prev>
-      <KeyboardToolbar.Next button={Next}>
-        <Icon name="expand-more-rounded" color="primary" />
-      </KeyboardToolbar.Next>
-      <KeyboardToolbar.Done button={Done}>
-        <Text size="base" weight="semibold" color="primary">
-          {t('app.keyboard.done')}
-        </Text>
-      </KeyboardToolbar.Done>
+    <KeyboardToolbar theme={{ light: look, dark: look } as Theme} opacity={hasGlass ? '00' : 'FF'}>
+      {hasGlass ? (
+        <KeyboardToolbar.Background>
+          <Glass style={styles.glass} />
+        </KeyboardToolbar.Background>
+      ) : null}
+      <KeyboardToolbar.Prev button={Previous} />
+      <KeyboardToolbar.Next button={Next} />
+      <KeyboardToolbar.Done button={Done} />
     </KeyboardToolbar>
   )
 }
 
 type Theme = ComponentProps<typeof KeyboardToolbar>['theme']
 
-const useStyles = createStyles(() => ({
-  button: {
-    minWidth: 44,
-    minHeight: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space(2)
-  },
+const useStyles = createStyles((colors) => ({
+  // As the library cuts the bar.
+  glass: { ...StyleSheet.absoluteFill, borderRadius: 20 },
+  button: { width: 52, height: 42, alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: withAlpha(colors.foreground, 0.06) },
   disabled: { opacity: 0.4 }
 }))

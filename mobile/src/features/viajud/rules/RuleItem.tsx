@@ -5,8 +5,9 @@ import { tellFailure } from '@/api/failure'
 import type { Rule, RuleChange } from '@/api/types/calculo'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
-import { createStyles, radius, space, withAlpha } from '@/theme'
+import { createStyles, space, withAlpha } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
+import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/controls'
 import { Input } from '@/ui/Input'
 import { confirm, showMenu } from '@/ui/menus'
@@ -46,37 +47,36 @@ interface Props {
   canWrite: boolean
   /** Just written by the AI. */
   isNew: boolean
-  first: boolean
 }
 
-/** RuleItem is one rule of the office: whether it is in use, where it applies, its text and who made it. */
-export function RuleItem({ rule, canWrite, isNew, first }: Props) {
+/** RuleItem is one rule of the office: where it applies, whether it is in use, its text and who made it. */
+export function RuleItem({ rule, canWrite, isNew }: Props) {
   const styles = useStyles()
   // What the switch goes to while the server answers.
   const [turning, setTurning] = useState<boolean | null>(null)
   const [editing, setEditing] = useState(false)
   const save = (change: RuleChange) => send(() => viajudApi.updateRule(rule.id, change))
   return (
-    <View style={[styles.item, first ? styles.first : styles.line, isNew && styles.new]}>
-      <View style={styles.switch}>
-        <Switch
-          checked={turning ?? rule.ativo}
-          disabled={!canWrite || turning !== null}
-          // The whole rule is read right after it.
-          label={t('viajud.rules.activate', { text: beginningOf(rule.texto) })}
-          onChange={async (ativo) => {
-            setTurning(ativo)
-            await save({ ativo })
-            setTurning(null)
-          }}
-        />
-      </View>
-      <View style={styles.body}>
-        {/* The label of the other screens, but a long name of where the rule applies wraps, not cut. */}
-        <View style={[styles.scope, rule.ativo && styles.scopeInUse]}>
-          <Text size="xs" weight="medium" color={rule.ativo ? 'primary' : 'mutedForeground'}>
-            {rule.escopo || t('viajud.rules.general')}
-          </Text>
+    <Card style={isNew && styles.new}>
+      <View style={styles.item}>
+        <View style={styles.line}>
+          {/* The label of the other screens, but a long name of where the rule applies wraps, not cut. */}
+          <View style={[styles.scope, rule.ativo && styles.scopeInUse]}>
+            <Text size="xs" weight="medium" color={rule.ativo ? 'primary' : 'mutedForeground'}>
+              {rule.escopo || t('viajud.rules.general')}
+            </Text>
+          </View>
+          <Switch
+            checked={turning ?? rule.ativo}
+            disabled={!canWrite || turning !== null}
+            // The whole rule is read right after it.
+            label={t('viajud.rules.activate', { text: beginningOf(rule.texto) })}
+            onChange={async (ativo) => {
+              setTurning(ativo)
+              await save({ ativo })
+              setTurning(null)
+            }}
+          />
         </View>
         {editing ? (
           <RuleForm
@@ -89,44 +89,42 @@ export function RuleItem({ rule, canWrite, isNew, first }: Props) {
             onCancel={() => setEditing(false)}
           />
         ) : (
-          <Text
-            selectable
-            color={rule.ativo ? 'foreground' : 'mutedForeground'}
-            style={styles.relaxed}
-          >
+          <Text selectable relaxed color={rule.ativo ? 'foreground' : 'mutedForeground'}>
             {rule.texto}
           </Text>
         )}
-        <Text size="xs" color="mutedForeground">
-          {[rule.origem, rule.autor, when(rule.criado_em)].filter(Boolean).join(' · ')}
-        </Text>
+        <View style={styles.line}>
+          <Text size="xs" color="mutedForeground" style={styles.made}>
+            {[rule.origem, rule.autor, when(rule.criado_em)].filter(Boolean).join(' · ')}
+          </Text>
+          {canWrite && !editing ? (
+            <IconButton
+              size="icon-sm"
+              variant="secondary"
+              icon="more-vert-rounded"
+              label={t('globals.messages.moreActions')}
+              onPress={() =>
+                void showMenu({
+                  items: [
+                    {
+                      label: t('globals.messages.edit'),
+                      icon: 'edit-outline-rounded',
+                      onPress: () => setEditing(true)
+                    },
+                    {
+                      label: t('globals.messages.delete'),
+                      icon: 'delete-outline-rounded',
+                      destructive: true,
+                      onPress: () => void remove(rule)
+                    }
+                  ]
+                })
+              }
+            />
+          ) : null}
+        </View>
       </View>
-      {canWrite && !editing ? (
-        <IconButton
-          size="icon-sm"
-          icon="more-vert-rounded"
-          label={t('globals.messages.moreActions')}
-          style={styles.menu}
-          onPress={() =>
-            void showMenu({
-              items: [
-                {
-                  label: t('globals.messages.edit'),
-                  icon: 'edit-outline-rounded',
-                  onPress: () => setEditing(true)
-                },
-                {
-                  label: t('globals.messages.delete'),
-                  icon: 'delete-outline-rounded',
-                  destructive: true,
-                  onPress: () => void remove(rule)
-                }
-              ]
-            })
-          }
-        />
-      ) : null}
-    </View>
+    </Card>
   )
 }
 
@@ -177,27 +175,16 @@ function RuleForm({
 }
 
 const useStyles = createStyles((colors) => ({
-  item: {
+  item: { gap: space(3) },
+  new: { backgroundColor: colors.accent },
+  line: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space(3),
-    paddingVertical: space(4)
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space(3)
   },
-  first: { paddingTop: space(2) },
-  line: { borderTopWidth: 1, borderTopColor: withAlpha(colors.border, 0.6) },
-  new: {
-    borderTopWidth: 0,
-    paddingTop: space(4),
-    marginHorizontal: -space(2),
-    paddingHorizontal: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.accent
-  },
-  switch: { marginTop: 2 },
-  body: { flex: 1, gap: space(1.5) },
   scope: {
-    alignSelf: 'flex-start',
+    flexShrink: 1,
     justifyContent: 'center',
     minHeight: 22,
     paddingHorizontal: space(2.5),
@@ -211,9 +198,7 @@ const useStyles = createStyles((colors) => ({
     borderColor: withAlpha(colors.primary, 0.3),
     backgroundColor: withAlpha(colors.primary, 0.1)
   },
-  relaxed: { lineHeight: 22 },
-  // The drawing has its own air around it, which the text can use.
-  menu: { marginTop: -space(1), marginHorizontal: -space(2) },
+  made: { flex: 1 },
   form: { gap: space(2) },
   buttons: { flexDirection: 'row', gap: space(2) }
 }))

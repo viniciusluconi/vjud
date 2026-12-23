@@ -1,22 +1,19 @@
 import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { View, type LayoutChangeEvent, type NativeScrollEvent } from 'react-native'
-import {
-  KeyboardAwareScrollView,
-  useKeyboardState,
-  type KeyboardAwareScrollViewRef
-} from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useKeyboardState, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 
 import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { createStyles, space } from '@/theme'
 import { useAnnounce } from '@/ui/announce'
 import { Button, IconButton, type ButtonVariant } from '@/ui/Button'
-import { NoteBox } from '@/ui/Card'
+import { Glass } from '@/ui/Glass'
 import { Header } from '@/ui/Header'
 import { useHasOverlay } from '@/ui/overlay'
-import { Screen } from '@/ui/Screen'
+import { Footer, Screen } from '@/ui/Screen'
+import { KeyboardAwareScrollView } from '@/ui/scroll'
+import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 
 /** The button that sends an order: the last thing of its review. */
@@ -71,12 +68,10 @@ export function CourtScreen({
   children
 }: Props) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const [atEnd, measures] = useAtEnd()
   const typing = useKeyboardState((state) => state.isVisible)
   const covered = useHasOverlay()
   const free = useFree(final && final.ready && atEnd && !typing && !covered, changes)
-  const bottom = Math.max(insets.bottom, space(3))
   const waiting =
     final &&
     (sending
@@ -84,17 +79,14 @@ export function CourtScreen({
       : !final.ready
         ? final.missing
         : !atEnd && t('app.court.readAll'))
-  useAnnounce(sending && waiting)
+  useAnnounce(loading || (sending && waiting))
   return (
     <Screen
       header={
         <Header
-          title={
-            <Text size="lg" weight="semibold" accessibilityRole="header" style={styles.title}>
-              {title}
-            </Text>
-          }
-          actions={
+          title={title}
+          leave="close"
+          leading={
             <IconButton
               header
               icon="close-rounded"
@@ -105,41 +97,77 @@ export function CourtScreen({
           }
         />
       }
+      footer={
+        final ? (
+          <Footer>
+            <Waiting text={waiting || ''} />
+            <Button
+              block
+              size="lg"
+              label={final.label}
+              icon={final.icon}
+              variant={final.variant}
+              loading={sending}
+              disabled={!free}
+              onPress={final.onPress}
+            />
+          </Footer>
+        ) : null
+      }
     >
       <KeyboardAwareScrollView
         ref={scroll}
         testID="conferencia"
-        style={styles.scroll}
-        contentContainerStyle={[styles.body, !final && { paddingBottom: bottom + space(1) }]}
-        bottomOffset={space(6)}
+        contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         scrollEventThrottle={16}
         {...measures}
       >
-        {loading ? <NoteBox tone="progress">{loading}</NoteBox> : null}
+        {loading ? <Reading text={loading} /> : null}
         {loading || asking || sending ? <Awake /> : null}
         {children}
       </KeyboardAwareScrollView>
-      {final ? (
-        <View style={[styles.footer, { paddingBottom: bottom }]}>
-          {waiting ? (
-            <Text size="xs" color="mutedForeground" style={styles.waiting}>
-              {waiting}
-            </Text>
-          ) : null}
-          <Button
-            label={final.label}
-            icon={final.icon}
-            variant={final.variant}
-            loading={sending}
-            disabled={!free}
-            onPress={final.onPress}
-            style={styles.final}
-          />
-        </View>
-      ) : null}
     </Screen>
+  )
+}
+
+/** Waiting says over the last button what it waits for. Its place is kept, or the end of the review would move. */
+function Waiting({ text }: { text: string }) {
+  const styles = useStyles()
+  if (!text) {
+    return (
+      <View style={styles.waiting}>
+        <Text size="xs" accessible={false}>
+          {' '}
+        </Text>
+      </View>
+    )
+  }
+  return (
+    <Glass style={styles.waiting}>
+      <Text size="xs" weight="medium" align="center">
+        {text}
+      </Text>
+    </Glass>
+  )
+}
+
+/** Reading takes the place of the review while what goes in it is read. */
+function Reading({ text }: { text: string }) {
+  const styles = useStyles()
+  return (
+    <View
+      style={styles.reading}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={text}
+    >
+      <Spinner size={20} color="mutedForeground" />
+      <Text color="mutedForeground" align="center">
+        {text}
+      </Text>
+    </View>
   )
 }
 
@@ -190,21 +218,19 @@ function useFree(able = false, changes: number) {
   return able && free
 }
 
-const useStyles = createStyles((colors) => ({
-  title: { flexShrink: 1, paddingLeft: space(1), paddingVertical: space(3) },
-  scroll: { flex: 1 },
-  body: { gap: space(4), paddingHorizontal: space(5), paddingVertical: space(4) },
-  footer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: space(2),
-    paddingTop: space(3),
-    paddingHorizontal: space(5),
-    borderTopWidth: 1,
-    borderTopColor: colors.border
+const useStyles = createStyles(() => ({
+  body: {
+    flexGrow: 1,
+    gap: space(6),
+    paddingHorizontal: space(4),
+    paddingTop: space(2),
+    paddingBottom: space(4)
   },
-  waiting: { marginRight: 'auto' },
-  final: { maxWidth: '100%' }
+  reading: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space(3) },
+  waiting: {
+    alignSelf: 'center',
+    paddingHorizontal: space(3),
+    paddingVertical: space(1.5),
+    borderRadius: 15
+  }
 }))

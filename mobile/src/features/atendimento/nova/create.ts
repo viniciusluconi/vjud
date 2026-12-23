@@ -32,10 +32,10 @@ export type EmailProblems = Partial<
 export function emailProblems(draft: EmailDraft, inbox: Inbox | undefined): EmailProblems {
   const { to, cc, bcc } = draft
   const problems: EmailProblems = {}
-  if (!inbox) problems.inbox = t('app.newConversation.inboxRequired')
   if (!isEmail(to.trim())) problems.to = t('validation.invalidEmail')
   Object.assign(problems, invalidRecipients({ cc, bcc }))
   if (!draft.firstName.trim()) problems.firstName = t('app.newConversation.nameRequired')
+  if (!inbox) problems.inbox = t('app.newConversation.inboxRequired')
   if (!draft.subject.trim()) problems.subject = t('validation.subjectCannotBeEmpty')
   if (!draft.text.trim()) problems.text = t('validation.messageCannotBeEmpty')
   return problems

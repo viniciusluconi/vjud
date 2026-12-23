@@ -1,9 +1,9 @@
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 
 import { Icon, type IconName } from '@/icons/Icon'
 import { createStyles, space, withAlpha, type ColorName } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
-import { Text } from './Text'
+import { MAX_FONT_SCALE, Text } from './Text'
 
 export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'success' | 'outline'
 
@@ -43,10 +43,13 @@ export const countText = (count: number) => (count > 99 ? '99+' : String(count))
 /** UnreadBadge is WhatsApp's green count of messages not read yet. */
 export function UnreadBadge({ count }: { count: number }) {
   const styles = useStyles()
+  const { fontScale } = useWindowDimensions()
   if (!count) return null
+  // Round with one digit, whatever the size of the text.
+  const size = 18 * Math.min(fontScale, MAX_FONT_SCALE)
   return (
-    <View style={styles.unread}>
-      <Text size="xs" weight="semibold" tabular style={styles.unreadText}>
+    <View style={[styles.unread, { minWidth: size, minHeight: size }]}>
+      <Text size="xs" tabular style={styles.unreadText}>
         {countText(count)}
       </Text>
     </View>
@@ -75,11 +78,9 @@ const useStyles = createStyles((colors, theme) => ({
   },
   outline: { borderColor: colors.border },
   unread: {
-    minWidth: 20,
-    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space(1.5),
+    paddingHorizontal: space(1),
     borderRadius: 999,
     backgroundColor: colors.success
   },

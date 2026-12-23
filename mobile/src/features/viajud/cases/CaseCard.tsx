@@ -26,7 +26,7 @@ export function CaseCard({ item, courts }: { item: CaseRow; courts: Courts }) {
   const event = item.ultimo_evento && join([item.ultimo_evento_data, item.ultimo_evento])
   return (
     <PressableCard onPress={() => openCase(item.id)} style={styles.card}>
-      <Text weight="semibold" tabular numberOfLines={1}>
+      <Text size="base" weight="semibold" tabular numberOfLines={1} adjustsFontSizeToFit>
         {item.numero}
       </Text>
       <Text size="xs" color="mutedForeground">
@@ -47,4 +47,4 @@ export function CaseCard({ item, courts }: { item: CaseRow; courts: Courts }) {
   )
 }
 
-const useStyles = createStyles(() => ({ card: { gap: space(1), marginBottom: space(2.5) } }))
+const useStyles = createStyles(() => ({ card: { gap: space(1), marginBottom: space(3) } }))

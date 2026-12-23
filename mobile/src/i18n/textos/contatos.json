@@ -1,4 +1,5 @@
 {
+  "app.contact.call": "Ligar",
   "app.contact.changePhoto": "Mudar a foto",
   "app.contact.choosePhoto": "Escolher uma foto",
   "app.contact.createUncertain": "Veja na lista se o contato foi criado antes de tentar de novo.",
@@ -7,5 +8,7 @@
   "app.contact.notePlaceholder": "Escreva o que a equipe precisa saber deste contato",
   "app.contact.noteUncertain": "Veja se a nota apareceu na lista antes de tentar de novo.",
   "app.contact.removePhotoHint": "A foto deste contato será apagada.",
-  "app.contact.takePhoto": "Tirar uma foto"
+  "app.contact.search": "Nome, e-mail ou telefone",
+  "app.contact.takePhoto": "Tirar uma foto",
+  "app.contact.write": "Conversar"
 }

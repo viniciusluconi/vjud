@@ -1,25 +1,33 @@
 import { useState, type Ref } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 
 import type { Conversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
+import type { IconName } from '@/icons/Icon'
 import { sendableAddresses } from '@/shared/atendimento'
-import { createStyles, radius, space, withAlpha } from '@/theme'
-import { Button, IconButton } from '@/ui/Button'
+import { createStyles, space } from '@/theme'
+import { type } from '@/theme/typography'
+import { IconButton } from '@/ui/Button'
 import { Tabs } from '@/ui/controls'
 import { Sheet } from '@/ui/Sheet'
 import { CopyButtons, CopyRows, FormRow, RowInput, SenderRow } from '../nova/rows'
 import { isBlank } from './content'
 import { EmojiPanel } from './EmojiPanel'
+import { Floating } from './Floating'
 import { FormatBar } from './FormatBar'
 import { chooseSource } from './menu'
 import { MessageField, type FieldHandle } from './MessageField'
-import { ActionChips, FileChips, QuoteLine, ToolButton } from './Pieces'
+import { ActionChips, FileChips, QuoteLine, SendAction } from './Pieces'
 import { invalidRecipients } from './recipients'
+import { SheetPage } from './SheetPage'
 import { Suggestions } from './Suggestions'
 import type { Composer } from './useComposer'
 import { Working } from './Working'
+
+const KINDS = [
+  { value: 'reply', label: t('globals.terms.reply', 1) },
+  { value: 'private_note', label: t('globals.terms.privateNote', 1) }
+] as const
 
 interface Props {
   composer: Composer
@@ -35,7 +43,6 @@ export function FullEditor({ composer, field, visible, onClose, onClosed, onTemp
   const styles = useStyles()
   const { conversation, kind, content, canReply, canNote, generating, sending } = composer
   const isNote = kind === 'private_note'
-  const [emoji, setEmoji] = useState(false)
 
   return (
     <Sheet
@@ -43,115 +50,114 @@ export function FullEditor({ composer, field, visible, onClose, onClosed, onTemp
       onRequestClose={onClose}
       onClosed={onClosed}
       tall
+      title={
+        canReply && canNote ? (
+          <Tabs fill items={KINDS} value={kind} onChange={composer.switchTo} style={styles.kinds} />
+        ) : (
+          KINDS.find(({ value }) => value === kind)?.label
+        )
+      }
+      action={
+        <SendAction
+          disabled={isBlank(content) || generating}
+          loading={sending}
+          onPress={() => void composer.send()}
+        />
+      }
       style={isNote && styles.private}
     >
-      <View style={styles.head}>
-        <Tabs
-          fill
-          items={[
-            ...(canReply ? [{ value: 'reply' as const, label: t('globals.terms.reply', 1) }] : []),
-            ...(canNote
-              ? [{ value: 'private_note' as const, label: t('globals.terms.privateNote', 1) }]
-              : [])
-          ]}
-          value={kind}
-          onChange={composer.switchTo}
-          style={styles.tabs}
-        />
-        <IconButton
-          header
-          icon="close-fullscreen-outline-rounded"
-          label={t('globals.terms.collapse')}
-          color="mutedForeground"
-          onPress={onClose}
-        />
-      </View>
-
-      {/* What the keyboard leaves may be too little for everything: the way to send stays, and the rest scrolls. */}
-      <ScrollView
-        contentContainerStyle={styles.page}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
+      <SheetPage bar={<Tools composer={composer} onTemplate={onTemplate} />}>
         {composer.recipients ? (
           <RecipientRows conversation={conversation} recipients={composer.recipients} />
         ) : null}
-        {composer.quote ? (
-          <View style={styles.quote}>
-            <QuoteLine composer={composer} />
-          </View>
-        ) : null}
+        <View style={styles.quote}>
+          <QuoteLine composer={composer} />
+        </View>
         <View style={styles.writing}>
           <MessageField
-            fill
             autoFocus
             ref={field}
             value={content.text}
             onChangeText={composer.onChangeText}
             onSelect={composer.onSelect}
             onBlur={composer.onBlur}
-            placeholder={t('globals.terms.typeMessage')}
+            placeholder={isNote ? t('globals.terms.note', 1) : t('globals.terms.message', 1)}
             label={isNote ? t('globals.terms.privateNote', 1) : undefined}
+            scrollEnabled={false}
             style={styles.text}
           />
-          {generating ? <Working radius={radius.lg} /> : null}
+          {generating ? <Working radius={WORKING_RADIUS} /> : null}
         </View>
         <ActionChips writing={composer} style={styles.chips} />
         <FileChips writing={composer} style={styles.chips} />
-      </ScrollView>
+      </SheetPage>
+    </Sheet>
+  )
+}
 
-      <View style={styles.bottom}>
-        {emoji ? <EmojiPanel onPick={composer.insert} /> : <Suggestions composer={composer} />}
-        <FormatBar writing={composer} />
-        <View style={styles.bar}>
-          <View style={styles.tools}>
-            <ToolButton
+/** Tools is the bar over the keyboard: what goes with the text or, while part of it is chosen, how it is written. */
+function Tools({ composer, onTemplate }: { composer: Composer; onTemplate: () => void }) {
+  const styles = useStyles()
+  const [emoji, setEmoji] = useState(false)
+  const [formatting, setFormatting] = useState(false)
+  const { kind, selection, generating } = composer
+  const selecting = selection.start !== selection.end
+  return (
+    <>
+      {emoji ? <EmojiPanel onPick={composer.insert} /> : <Suggestions composer={composer} />}
+      <Floating style={[styles.tools, kind === 'private_note' && styles.private]}>
+        {formatting || selecting ? (
+          <FormatBar writing={composer} />
+        ) : (
+          <>
+            <Tool
               icon="attach-file-outline-rounded"
               label={t('globals.messages.attachFile')}
               disabled={composer.choosing}
               onPress={() => void chooseSource((source) => void composer.choose(source))}
             />
-            <ToolButton
-              icon={emoji ? 'close-rounded' : 'mood-outline-rounded'}
+            <Tool
+              icon={emoji ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
               label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
               onPress={() => setEmoji(!emoji)}
             />
-            <ToolButton
+            <Tool
               icon="bolt-outline-rounded"
               label={t('actions.applyMacro')}
               onPress={() => void composer.askMacro()}
             />
             {composer.isWhatsAppReply ? (
-              <Pressable
+              <Tool
+                icon="chat-outline-rounded"
+                label={t('globals.messages.sendTemplate')}
                 onPress={onTemplate}
-                accessibilityRole="button"
-                accessibilityLabel={t('globals.messages.sendTemplate')}
-                style={({ pressed }) => [styles.whatsApp, pressed && styles.pressed]}
-              >
-                <WhatsAppIcon size={18} color="mutedForeground" />
-              </Pressable>
+              />
             ) : null}
-            {isNote ? null : (
-              <ToolButton
+            {kind === 'reply' ? (
+              <Tool
                 icon="auto-awesome-outline-rounded"
                 label={t('replyBox.generateReply')}
                 disabled={generating}
                 onPress={() => void composer.generate()}
               />
-            )}
-          </View>
-          <Button
-            size="lg"
-            label={t('globals.messages.send')}
-            disabled={isBlank(content) || generating}
-            loading={sending}
-            onPress={() => void composer.send()}
-            style={styles.send}
+            ) : null}
+          </>
+        )}
+        {selecting ? null : (
+          <Tool
+            icon={formatting ? 'close-rounded' : 'text-format-rounded'}
+            label={formatting ? t('app.composer.closeFormat') : t('app.composer.format')}
+            onPress={() => setFormatting(!formatting)}
           />
-        </View>
-      </View>
-    </Sheet>
+        )}
+      </Floating>
+    </>
   )
+}
+
+function Tool(props: { icon: IconName; label: string; disabled?: boolean; onPress: () => void }) {
+  const styles = useStyles()
+  return <IconButton {...props} style={styles.tool} />
 }
 
 /** RecipientRows is who the e-mail comes from and who gets it. */
@@ -196,46 +202,28 @@ function RecipientRows({
   )
 }
 
+const WORKING_RADIUS = 20
+
 const useStyles = createStyles((colors) => ({
   private: { backgroundColor: colors.private },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(2),
-    paddingLeft: space(4),
-    paddingRight: space(2),
-    paddingBottom: space(2)
-  },
-  tabs: { flex: 1 },
-  page: { flexGrow: 1 },
-  quote: { paddingHorizontal: space(4), paddingTop: space(2) },
-  writing: {
+  // The iPhone's own control has no width by itself.
+  kinds: { width: 232, maxWidth: '100%' },
+  quote: { paddingHorizontal: space(2) },
+  writing: { flexGrow: 1, marginHorizontal: space(2) },
+  text: {
+    ...type('base'),
     flexGrow: 1,
     minHeight: 112,
-    marginHorizontal: space(2),
     paddingHorizontal: space(2),
     paddingVertical: space(3)
   },
-  text: { fontSize: 16, lineHeight: 24 },
-  chips: { paddingHorizontal: space(4), paddingBottom: space(2) },
-  bottom: { gap: space(2), paddingHorizontal: space(4) },
-  bar: {
+  chips: { paddingHorizontal: space(4), paddingBottom: space(3) },
+  tool: { width: 44, height: 44 },
+  tools: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space(2)
-  },
-  tools: { flexDirection: 'row', gap: space(1) },
-  whatsApp: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: withAlpha(colors.border, 0.7),
-    borderRadius: 22
-  },
-  pressed: { backgroundColor: colors.chatHover },
-  send: { paddingHorizontal: space(5) }
+    alignSelf: 'center',
+    maxWidth: '100%',
+    paddingHorizontal: space(1.5)
+  }
 }))

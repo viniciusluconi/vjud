@@ -1,28 +1,33 @@
-import { Children, type ReactElement, type ReactNode } from 'react'
+import { Children, useImperativeHandle, useRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewProps
+} from 'react-native-keyboard-controller'
+import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated'
 
 import { createStyles, space } from '@/theme'
+import { Area, useArea } from '@/ui/area'
 import { usePullToRefresh } from '@/ui/rows'
+import { Followed, useRoom } from '@/ui/scroll'
 import type { PageHandle } from './usePages'
 
 /** What a tab's page needs from the screen around it. */
 export interface PageFrame extends PageHandle {
   /** The top of the case, which scrolls away. */
   top: ReactElement
-  /** The bar of tabs, which stays. */
-  bar: ReactElement
+  /** Of the bar of tabs, which is over the pages. */
+  barHeight: number
   onRefresh: () => Promise<unknown>
 }
 
 /**
  * CasePage is one tab of a case, from the top of the case to its end. Each tab scrolls by itself, with its own copy
- * of the top and of the bar. Each child is a row, so a long list of documents is only drawn where it is seen.
+ * of the top. Each child is a row, so a long list of documents is only drawn where it is seen.
  */
 export function CasePage({
-  frame: { active, minHeight, register, onScroll, top, bar, onRefresh },
-  gap = space(4),
+  frame: { active, minHeight, register, scrolled, onScroll, top, barHeight, onRefresh },
+  gap = space(6),
   children
 }: {
   frame: PageFrame
@@ -31,43 +36,66 @@ export function CasePage({
   children: ReactNode
 }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  const area = useArea()
+  const list = useRef<FlatList<ReactNode>>(null)
+  const scrollY = useSharedValue(0)
   const refreshControl = usePullToRefresh(onRefresh)
+  const room = useRoom({ contentContainerStyle: [styles.content, { minHeight }], refreshControl })
+
+  useAnimatedReaction(
+    () => scrollY.get(),
+    (offset) => {
+      if (active) scrolled.set(offset)
+    },
+    [active]
+  )
+
+  useImperativeHandle(register, () => ({
+    scrollTo: (offset) => list.current?.scrollToOffset({ offset, animated: false }),
+    showRow: (row) =>
+      list.current?.scrollToIndex({
+        index: row,
+        viewOffset: area.top + barHeight,
+        animated: true
+      })
+  }))
+
   return (
     <View
       style={[styles.page, !active && styles.waiting]}
       aria-hidden={!active}
       pointerEvents={active ? 'auto' : 'none'}
     >
-      <FlatList
-        ref={register}
-        data={[bar, ...Children.toArray(children)]}
-        keyExtractor={(row) => String((row as ReactElement).key)}
-        renderItem={({ item, index }) =>
-          index ? (
-            <View style={[styles.row, index === 1 && styles.firstRow, { paddingBottom: gap }]}>
-              {item}
-            </View>
-          ) : (
-            bar
-          )
-        }
-        ListHeaderComponent={top}
-        stickyHeaderIndices={[1]}
-        contentContainerStyle={{ minHeight, paddingBottom: Math.max(insets.bottom, space(6)) }}
-        renderScrollComponent={(props) => (
-          <KeyboardAwareScrollView {...props} bottomOffset={space(4)} />
-        )}
-        refreshControl={refreshControl}
-        onScroll={({ nativeEvent }) => onScroll(nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        scrollsToTop={active}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        initialNumToRender={12}
-        maxToRenderPerBatch={30}
-        onScrollToIndexFailed={() => undefined}
-      />
+      <Area value={{ ...area, scrollY }}>
+        <FlatList
+          {...room}
+          ref={list}
+          data={[<View key="tabs" style={{ height: barHeight }} />, ...Children.toArray(children)]}
+          keyExtractor={(row) => String((row as ReactElement).key)}
+          renderItem={({ item, index }) => (
+            <View style={index > 0 && [styles.row, { paddingBottom: gap }]}>{item}</View>
+          )}
+          ListHeaderComponent={top}
+          renderScrollComponent={(props) => (
+            <KeyboardAwareScrollView
+              {...props}
+              ScrollViewComponent={Followed as KeyboardAwareScrollViewProps['ScrollViewComponent']}
+              bottomOffset={space(4)}
+            />
+          )}
+          // The iPhone gives the effect behind the bars to the first list that bounces up and down.
+          alwaysBounceVertical={active}
+          alwaysBounceHorizontal={!active}
+          onScroll={({ nativeEvent }) => onScroll(nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          scrollsToTop={active}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          initialNumToRender={12}
+          maxToRenderPerBatch={30}
+          onScrollToIndexFailed={() => undefined}
+        />
+      </Area>
     </View>
   )
 }
@@ -75,6 +103,6 @@ export function CasePage({
 const useStyles = createStyles(() => ({
   page: { ...StyleSheet.absoluteFill },
   waiting: { opacity: 0 },
-  row: { paddingHorizontal: space(4) },
-  firstRow: { paddingTop: space(2) }
+  content: { paddingBottom: space(4) },
+  row: { paddingHorizontal: space(4) }
 }))

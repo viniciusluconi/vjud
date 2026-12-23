@@ -2,38 +2,40 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { api } from '@/api/client'
-import type { Conversation } from '@/api/types/atendimento'
 import { tellFailure } from '@/api/failure'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { useCan } from '@/session/store'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
+import { Row } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { chooseTags, setTags } from '../actions'
 import { AI_TIMEOUT } from '../compositor/ai'
 import { conversationKeys } from '../queries'
 
-/** Tags are the conversation's tags in a box, with what the AI suggests under it. */
-export function Tags({ conversation: { uuid, tags } }: { conversation: Conversation }) {
+interface Props {
+  uuid: string
+  tags: string[]
+  canChange: boolean
+}
+
+/** Tags are the conversation's tags under their row, with what the AI suggests after them. */
+export function Tags({ uuid, tags, canChange }: Props) {
   const styles = useStyles()
-  const canChange = useCan('conversations:update_tags')
   const [suggested, setSuggested] = useState<string[]>([])
   const [thinking, setThinking] = useState(false)
-  const current = tags ?? []
-  if (!canChange && !current.length) return null
 
   const save = async (after: string[]) => {
     try {
-      await setTags(uuid, after, { before: current })
+      await setTags(uuid, after, { before: tags })
     } catch (error) {
       tellFailure(error, conversationKeys.detail(uuid))
     }
   }
   const choose = async () => {
     try {
-      const chosen = await chooseTags(current)
+      const chosen = await chooseTags(tags)
       if (chosen) await save(chosen)
     } catch (error) {
       toast.error(error)
@@ -47,7 +49,7 @@ export function Tags({ conversation: { uuid, tags } }: { conversation: Conversat
         { conversation_uuid: uuid },
         { timeout: AI_TIMEOUT }
       )
-      const fresh = (found ?? []).filter((tag) => !current.includes(tag))
+      const fresh = (found ?? []).filter((tag) => !tags.includes(tag))
       setSuggested(fresh)
       if (!fresh.length) toast.info(t('conversation.sidebar.noTagSuggestions'))
     } catch (error) {
@@ -58,113 +60,92 @@ export function Tags({ conversation: { uuid, tags } }: { conversation: Conversat
   }
 
   return (
-    <View style={styles.line}>
-      <Icon name="sell-outline-rounded" size={20} color="mutedForeground" style={styles.icon} />
-      <View style={styles.content}>
-        <View style={styles.box}>
-          <View style={styles.tags}>
-            {current.map((tag) => (
-              <View key={tag} style={styles.tag}>
-                <Text style={styles.shrink}>{tag}</Text>
-                {canChange ? (
-                  <Pressable
-                    onPress={() => void save(current.filter((other) => other !== tag))}
-                    hitSlop={14}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t('globals.terms.remove')}: ${tag}`}
-                  >
-                    <Icon name="close-rounded" size={16} color="mutedForeground" />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-            {canChange ? (
-              current.length ? (
-                <IconButton
-                  size="icon-xs"
-                  icon="add-rounded"
-                  color="mutedForeground"
-                  label={t('placeholders.selectTags')}
-                  onPress={() => void choose()}
-                />
-              ) : (
-                <Pressable
-                  onPress={() => void choose()}
-                  hitSlop={12}
-                  accessibilityRole="button"
-                  style={styles.placeholder}
-                >
-                  <Text color="mutedForeground">{t('placeholders.selectTags')}</Text>
-                </Pressable>
-              )
-            ) : null}
-          </View>
-          {canChange ? (
-            <IconButton
-              size="icon-xs"
-              icon="auto-awesome-outline-rounded"
-              color="mutedForeground"
-              label={t('conversation.sidebar.suggestTags')}
-              loading={thinking}
-              onPress={() => void suggest()}
-            />
-          ) : null}
-        </View>
-        {suggested.length ? (
-          <View style={styles.tags}>
-            {suggested.map((tag) => (
-              <Button
-                key={tag}
-                size="sm"
-                variant="secondary"
-                icon="add-rounded"
-                label={tag}
-                onPress={() => {
-                  setSuggested(suggested.filter((other) => other !== tag))
-                  if (!current.includes(tag)) void save([...current, tag])
-                }}
+    <View>
+      <Row
+        icon="sell-outline-rounded"
+        title={t('globals.terms.tag', 2)}
+        trailing={
+          canChange ? (
+            <View style={styles.buttons}>
+              <IconButton
+                icon="auto-awesome-outline-rounded"
+                color="primary"
+                label={t('conversation.sidebar.suggestTags')}
+                loading={thinking}
+                onPress={() => void suggest()}
               />
-            ))}
-          </View>
-        ) : null}
-      </View>
+              <IconButton
+                icon="add-rounded"
+                color="primary"
+                label={t('placeholders.selectTags')}
+                onPress={() => void choose()}
+              />
+            </View>
+          ) : undefined
+        }
+      />
+      {tags.length || suggested.length ? (
+        <View style={styles.tags}>
+          {tags.map((tag) => (
+            <View key={tag} style={[styles.tag, canChange && styles.withButton]}>
+              <Text style={styles.name}>{tag}</Text>
+              {canChange ? (
+                <Pressable
+                  onPress={() => void save(tags.filter((other) => other !== tag))}
+                  hitSlop={5}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('globals.terms.remove')}: ${tag}`}
+                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                >
+                  <Icon name="close-rounded" size={14} color="mutedForeground" />
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          {suggested.map((tag) => (
+            <Button
+              key={tag}
+              size="sm"
+              variant="secondary"
+              icon="add-rounded"
+              label={tag}
+              onPress={() => {
+                setSuggested(suggested.filter((other) => other !== tag))
+                if (!tags.includes(tag)) void save([...tags, tag])
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   )
 }
 
+const HEIGHT = 34
+
 const useStyles = createStyles((colors) => ({
-  line: {
+  // The last one ends where the marks of the rows over it do.
+  buttons: { flexDirection: 'row', gap: space(1), marginRight: -space(3) },
+  // In line with the names of the rows, after their icons.
+  tags: {
     flexDirection: 'row',
-    gap: space(4),
-    marginHorizontal: space(2),
-    paddingHorizontal: space(4),
-    paddingVertical: space(2)
+    flexWrap: 'wrap',
+    gap: space(2),
+    paddingLeft: 52,
+    paddingRight: space(4),
+    paddingBottom: space(4)
   },
-  icon: { marginTop: space(2.5) },
-  content: { flex: 1, minWidth: 0, gap: space(2) },
-  box: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(1),
-    minHeight: 40,
-    paddingVertical: space(1),
-    paddingHorizontal: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.input
-  },
-  tags: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(1.5) },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(1.5),
-    minHeight: 28,
     maxWidth: '100%',
-    paddingHorizontal: space(2.5),
-    borderRadius: 999,
-    backgroundColor: colors.secondary
+    minHeight: HEIGHT,
+    paddingHorizontal: space(3.5),
+    borderRadius: HEIGHT / 2,
+    backgroundColor: greyFill(colors)
   },
-  shrink: { flexShrink: 1 },
-  placeholder: { flex: 1, paddingHorizontal: space(1.5) }
+  withButton: { paddingRight: 0 },
+  name: { flexShrink: 1, paddingVertical: space(1) },
+  remove: { width: HEIGHT, height: HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.5 }
 }))

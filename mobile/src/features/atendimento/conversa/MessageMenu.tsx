@@ -7,29 +7,34 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 
 import { t } from '@/i18n'
+import { decorative } from '@/icons/decorative'
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { bubble, createStyles, easing, space, withAlpha } from '@/theme'
-import { fixedColors, veil } from '@/theme/effects'
+import { createStyles, easing, greyFill, space, withAlpha } from '@/theme'
+import { fixedColors } from '@/theme/effects'
+import { Glass } from '@/ui/Glass'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Text } from '@/ui/Text'
-import type { Frame } from './context'
+import { bubble } from './Bubble'
+import type { Frame, Lifted } from './context'
+import { setLifted } from './lifted'
 import { QUICK_REACTIONS, type Capabilities } from './messageActions'
 
-type MessageAction = 'reply' | 'copy' | 'react' | 'forward' | 'delete'
+type MessageAction = 'reply' | 'forward' | 'copy' | 'react' | 'delete'
 
 /** What was chosen: something to do, or one of the quick reactions. */
 type Choice = { action: MessageAction } | { emoji: string }
 
 interface Options {
-  /** Where the bubble is: it stays in view, and the menu goes beside it. */
-  measure: () => Promise<Frame>
+  /** The bubble, which comes forward. */
+  lifted: Lifted
   /** The bubble is at the right. */
   sent: boolean
   capabilities: Capabilities
@@ -38,11 +43,11 @@ interface Options {
 }
 
 /** showMessageMenu opens the menu of a message over the thread, with the quick reactions. */
-export async function showMessageMenu({ measure, ...options }: Options) {
+export async function showMessageMenu(options: Options) {
   const typing = KeyboardController.isVisible()
   // The keyboard goes when the menu opens, and the thread comes down with it: only then the bubble is in its place.
   if (typing) await KeyboardController.dismiss()
-  const frame = await measure()
+  const frame = await options.lifted.measure()
   const choice = await present<Choice>((overlay) => (
     <MessageMenu {...overlay} {...options} frame={frame} />
   ))
@@ -51,78 +56,126 @@ export async function showMessageMenu({ measure, ...options }: Options) {
   return choice
 }
 
-const WIDTH = 217
-const EDGE = 12
-const GAP = 8
-const BAR_HEIGHT = 50
-// Between the reactions there is room for each to take 44 points of the finger.
-const BAR_WIDTH = 314
-const REACTION_SLOP = { top: 5, bottom: 5, left: 2, right: 2 }
-const OPEN_MS = 200
-const CLOSE_MS = 100
+const WIDTH = 248
+const RADIUS = 29
+const BAR_HEIGHT = 55
+const BAR_WIDTH = 300
+/** Between the bubble and what is over and under it. */
+const GAP = 7
+const EDGE = 8
+
+const OPEN = { duration: 320, dampingRatio: 0.8 }
+const CLOSE_MS = 180
+const FADE_MS = 90
 const ease = Easing.bezier(...easing.out)
 
-/** placeMenu puts the menu under the bubble when it fits there, else over it, and always inside the screen. */
+const veil = withAlpha(fixedColors.black, 0.2)
+
+/**
+ * placeMenu finds where everything goes: the bubble stays where it is when there is room for the reactions over it and
+ * the menu under it, and moves only as much as it takes. One that is taller than the room is cut.
+ */
 export function placeMenu(
-  frame: Pick<Frame, 'y' | 'height'>,
+  { y, height }: Pick<Frame, 'y' | 'height'>,
   { top, bottom }: { top: number; bottom: number },
   menuHeight: number,
   barHeight: number
 ) {
-  const bar = barHeight ? barHeight + GAP : 0
-  const under = frame.y + frame.height + GAP
-  if (under + menuHeight <= bottom) {
-    return { menu: Math.max(under, top + bar), bar: Math.max(frame.y - bar, top) }
-  }
-  const over = frame.y - GAP - menuHeight
-  // Neither fits when the bubble takes almost the whole screen: the menu goes over its end.
-  const menu = over - bar >= top ? over : Math.max(bottom - menuHeight, top + bar)
-  return { menu, bar: menu - bar }
+  const over = barHeight && barHeight + GAP
+  const under = GAP + menuHeight
+  const shown = Math.min(height, bottom - top - over - under)
+  const at = Math.min(Math.max(y, top + over), bottom - under - shown)
+  return { bar: at - over, bubble: at, height: shown, menu: at + shown + GAP }
 }
+
+/** grownBy is how much larger a bubble gets as it comes forward: a wide one less, to stay on the screen. */
+const grownBy = ({ width, height }: Frame) => Math.min(0.04, 10 / Math.max(width, height))
 
 function MessageMenu({
   visible,
   close,
   onClosed,
   frame,
+  lifted,
   sent,
   capabilities,
   current
-}: OverlayProps<Choice> & Omit<Options, 'measure'> & { frame: Frame }) {
+}: OverlayProps<Choice> & Options & { frame: Frame }) {
   const styles = useStyles()
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
+  const { uuid, copy } = lifted
   const [menuHeight, setMenuHeight] = useState(0)
+  // A long message that was opened whole is folded again in the copy.
+  const [copyHeight, setCopyHeight] = useState(0)
   const [gone, setGone] = useState(false)
   const shown = useSharedValue(0)
+  const drawn = useSharedValue(0)
   const reacts = capabilities.replyAndReact === 'on'
+  // For what runs on the iPhone's own thread, where what is drawn cannot go.
+  const copied = copy !== null
+  const ready = menuHeight > 0 && (!copied || copyHeight > 0)
 
+  const leave = () => {
+    setLifted(null)
+    setGone(true)
+  }
   useEffect(() => {
-    if (!menuHeight && visible) return
-    const duration = visible ? OPEN_MS : CLOSE_MS
-    shown.set(
-      withTiming(visible ? 1 : 0, { duration, easing: ease }, (finished) => {
-        if (finished && !visible) runOnJS(setGone)(true)
-      })
-    )
-  }, [visible, menuHeight, shown])
+    if (!visible) {
+      shown.set(
+        withTiming(0, { duration: CLOSE_MS, easing: ease }, (finished) => {
+          if (finished) runOnJS(leave)()
+        })
+      )
+    } else if (ready) {
+      shown.set(still ? 1 : withSpring(1, OPEN))
+      // The bubble of the thread is under the copy until all of it is drawn.
+      drawn.set(
+        withTiming(1, { duration: FADE_MS }, (finished) => {
+          if (finished && copied) runOnJS(setLifted)(uuid)
+        })
+      )
+    }
+    // `leave` only sets states, and the copy is the same all the time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, ready, still, shown, drawn])
+  useEffect(() => () => setLifted(null), [])
 
-  const fade = useAnimatedStyle(() => ({ opacity: shown.get() }))
-  const grow = useAnimatedStyle(() => ({
-    opacity: shown.get(),
-    transform: still ? [] : [{ scale: 0.95 + 0.05 * shown.get() }]
-  }))
-
+  const bubbleHeight = copyHeight || frame.height
   const place = placeMenu(
-    frame,
-    { top: insets.top + GAP, bottom: height - insets.bottom - GAP },
+    { y: frame.y, height: bubbleHeight },
+    { top: insets.top + EDGE, bottom: height - Math.max(insets.bottom, EDGE) },
     menuHeight,
     reacts ? BAR_HEIGHT : 0
   )
-  const side = sent
-    ? { right: Math.max(EDGE, width - frame.x - frame.width), transformOrigin: 'right' as const }
-    : { left: Math.max(EDGE, frame.x), transformOrigin: 'left' as const }
+  const cut = place.height < bubbleHeight
+  // Where it starts from. What is cut, or is not as it was, stays in its place, at the part that was being read.
+  const travel = cut || bubbleHeight !== frame.height ? 0 : place.bubble - frame.y
+  const inside = cut
+    ? Math.min(0, Math.max(frame.y - place.bubble, place.height - bubbleHeight))
+    : 0
+  const grown = grownBy(frame)
+
+  const fade = useAnimatedStyle(() => ({ opacity: Math.min(1, shown.get()) }))
+  const lift = useAnimatedStyle(() => ({
+    opacity: drawn.get(),
+    transform: [
+      { translateY: travel * (shown.get() - 1) },
+      { scale: 1 + (cut ? 0 : grown * shown.get()) }
+    ]
+  }))
+  // Glass does not fade: it grows from the bubble.
+  const grow = useAnimatedStyle(() => ({ transform: [{ scale: 0.1 + 0.9 * shown.get() }] }))
+
+  const x = sent
+    ? { right: Math.max(EDGE, width - frame.x - frame.width) }
+    : { left: Math.max(EDGE, frame.x) }
+  const from = (vertical: 'top' | 'bottom') => ({
+    transformOrigin: `${vertical} ${sent ? 'right' : 'left'}`
+  })
+  // Out of sight until everything has its measure.
+  const y = (place: number) => ({ top: ready ? place : height })
 
   const pick = (choice: Choice) => {
     haptics.selection()
@@ -140,16 +193,21 @@ function MessageMenu({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Icon name={icon} size={18} color={destructive ? 'destructive' : 'popoverForeground'} />
-      <Text color={destructive ? 'destructive' : 'popoverForeground'} style={styles.label}>
-        {label}
-      </Text>
+      <View style={[styles.entry, disabled && styles.disabled]}>
+        <Icon name={icon} size={22} color={destructive ? 'destructive' : 'popoverForeground'} />
+        <Text
+          size="base"
+          color={destructive ? 'destructive' : 'popoverForeground'}
+          style={styles.label}
+        >
+          {label}
+        </Text>
+      </View>
     </Pressable>
   )
-  const { replyAndReact, blocked, copy, forward, deleteNote } = capabilities
-  const off = { disabled: replyAndReact === 'off' }
+  const { replyAndReact, blocked, forward, deleteNote } = capabilities
 
   return (
     <Modal
@@ -160,10 +218,12 @@ function MessageMenu({
       onRequestClose={() => close()}
       onDismiss={onClosed}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, fade]}>
-        <Svg width={width} height={height}>
-          <Path d={around(frame, sent, width, height)} fillRule="evenodd" fill={veil} />
-        </Svg>
+      <Animated.View style={[StyleSheet.absoluteFill, copied && styles.veil, fade]}>
+        {copied ? null : (
+          <Svg width={width} height={height}>
+            <Path d={around(frame, width, height)} fillRule="evenodd" fill={veil} />
+          </Svg>
+        )}
       </Animated.View>
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -171,154 +231,153 @@ function MessageMenu({
         accessibilityRole="button"
         accessibilityLabel={t('globals.messages.close')}
       />
-      {reacts ? (
+      {copied ? (
         <Animated.View
+          {...decorative}
+          pointerEvents="none"
           style={[
-            styles.bar,
-            side,
-            { top: place.bar, width: Math.min(BAR_WIDTH, width - 2 * EDGE) },
-            grow
+            styles.copy,
+            {
+              top: place.bubble,
+              left: frame.x,
+              width: frame.width,
+              transformOrigin: sent ? 'right' : 'left'
+            },
+            cut && [styles.cut, { height: place.height }],
+            lift
           ]}
         >
-          {QUICK_REACTIONS.map((emoji) => (
-            <Pressable
-              key={emoji}
-              onPress={() => pick({ emoji: emoji === current ? '' : emoji })}
-              hitSlop={REACTION_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={`${t('conversation.message.react')} ${emoji}`}
-              accessibilityState={{ selected: emoji === current }}
-              style={({ pressed }) => [
-                styles.reaction,
-                emoji === current && styles.reactionOn,
-                pressed && styles.pressed
-              ]}
-            >
-              <Text allowFontScaling={false} style={styles.emoji}>
-                {emoji}
-              </Text>
-            </Pressable>
-          ))}
-          <Pressable
-            onPress={() => pick({ action: 'react' })}
-            hitSlop={REACTION_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={t('conversation.reactions.more')}
-            style={[styles.reaction, styles.more]}
+          <View
+            onLayout={({ nativeEvent }) => setCopyHeight(Math.round(nativeEvent.layout.height))}
+            style={[sent && styles.atRight, { transform: [{ translateY: inside }] }]}
           >
-            <Icon name="add-rounded" size={20} color="mutedForeground" />
-          </Pressable>
+            {copy}
+          </View>
+        </Animated.View>
+      ) : null}
+      {reacts ? (
+        <Animated.View style={[styles.place, x, y(place.bar), from('bottom'), grow]}>
+          <Glass style={[styles.bar, { width: Math.min(BAR_WIDTH, width - 2 * EDGE) }]}>
+            {QUICK_REACTIONS.map((emoji) => (
+              <Pressable
+                key={emoji}
+                onPress={() => pick({ emoji: emoji === current ? '' : emoji })}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('conversation.message.react')} ${emoji}`}
+                accessibilityState={{ selected: emoji === current }}
+                style={styles.reaction}
+              >
+                {({ pressed }) => (
+                  <View style={[styles.mark, (pressed || emoji === current) && styles.pressed]}>
+                    <Text allowFontScaling={false} style={styles.emoji}>
+                      {emoji}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            ))}
+            <Pressable
+              onPress={() => pick({ action: 'react' })}
+              hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('conversation.reactions.more')}
+              style={styles.more}
+            >
+              <Icon name="add-rounded" size={20} color="mutedForeground" />
+            </Pressable>
+          </Glass>
         </Animated.View>
       ) : null}
       <Animated.View
-        testID="menu-da-mensagem"
-        style={[styles.menu, side, { top: place.menu }, grow]}
+        style={[styles.place, x, y(place.menu), from('top'), grow]}
         onLayout={({ nativeEvent }) => setMenuHeight(nativeEvent.layout.height)}
       >
-        {replyAndReact === 'hidden'
-          ? null
-          : row('reply', t('conversation.message.reply'), 'reply-rounded', off)}
-        {copy ? row('copy', t('globals.terms.copy'), 'content-copy-outline-rounded') : null}
-        {replyAndReact === 'hidden'
-          ? null
-          : row('react', t('conversation.message.react'), 'add-reaction-outline-rounded', off)}
-        {forward ? row('forward', t('conversation.message.forward'), 'forward-rounded') : null}
-        {deleteNote ? (
-          <>
-            <View style={styles.separator} />
-            {row('delete', t('conversation.deletePrivateNote'), 'delete-outline-rounded', {
-              destructive: true
-            })}
-          </>
-        ) : null}
-        {blocked ? (
-          <View style={styles.blocked}>
-            <Text size="xs" color="mutedForeground">
-              {t(blocked)}
-            </Text>
-          </View>
-        ) : null}
+        <Glass testID="menu-da-mensagem" style={styles.menu}>
+          {replyAndReact === 'hidden'
+            ? null
+            : row('reply', t('conversation.message.reply'), 'reply-rounded', {
+                disabled: replyAndReact === 'off'
+              })}
+          {forward ? row('forward', t('conversation.message.forward'), 'forward-rounded') : null}
+          {capabilities.copy
+            ? row('copy', t('globals.terms.copy'), 'content-copy-outline-rounded')
+            : null}
+          {deleteNote ? (
+            <>
+              <View style={styles.separator} />
+              {row('delete', t('conversation.deletePrivateNote'), 'delete-outline-rounded', {
+                destructive: true
+              })}
+            </>
+          ) : null}
+          {blocked ? (
+            <>
+              <View style={styles.separator} />
+              <Text size="xs" color="mutedForeground" style={styles.blocked}>
+                {t(blocked)}
+              </Text>
+            </>
+          ) : null}
+        </Glass>
       </Animated.View>
     </Modal>
   )
 }
 
-/** around is the whole screen but the bubble and its tail, which are not dimmed. */
-function around(frame: Frame, sent: boolean, screenWidth: number, screenHeight: number) {
-  const { x, y, width, height, tail } = frame
+/** around is the whole screen but the bubble, which is not dimmed. */
+function around({ x, y, width, height }: Frame, screenWidth: number, screenHeight: number) {
   const r = Math.min(bubble.radius, height / 2)
-  const right = x + width
-  const point = bubble.tailWidth - 1
   const arc = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`
   return [
     `M0 0H${screenWidth}V${screenHeight}H0Z`,
-    `M${tail && !sent ? x - point : x + r} ${y}`,
-    tail && sent
-      ? `H${right + point}L${right} ${y + bubble.tailHeight}`
-      : `H${right - r}${arc(r, r)}`,
-    `V${y + height - r}${arc(-r, r)}H${x + r}${arc(-r, -r)}`,
-    tail && !sent ? `V${y + bubble.tailHeight}Z` : `V${y + r}${arc(r, -r)}Z`
+    `M${x + r} ${y}H${x + width - r}${arc(r, r)}V${y + height - r}${arc(-r, r)}`,
+    `H${x + r}${arc(-r, -r)}V${y + r}${arc(r, -r)}Z`
   ].join('')
 }
 
-const useStyles = createStyles((colors, { scheme }) => {
-  const border = withAlpha(scheme === 'dark' ? fixedColors.white : fixedColors.black, 0.1)
-  const shadow = '0 12px 16px -4px rgba(10, 10, 10, 0.1), 0 4px 6px -2px rgba(10, 10, 10, 0.05)'
-  return {
-    bar: {
-      position: 'absolute',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      height: BAR_HEIGHT,
-      padding: space(1),
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: border,
-      backgroundColor: colors.popover,
-      boxShadow: shadow
-    },
-    reaction: {
-      width: 40,
-      height: 40,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 20
-    },
-    reactionOn: { backgroundColor: colors.chatSelected },
-    more: { backgroundColor: colors.chatHover },
-    emoji: { fontSize: 25, lineHeight: 32 },
-    menu: {
-      position: 'absolute',
-      width: WIDTH,
-      gap: space(0.5),
-      padding: space(1.5),
-      borderRadius: 16,
-      borderCurve: 'continuous',
-      borderWidth: 1,
-      borderColor: border,
-      backgroundColor: colors.popover,
-      boxShadow: shadow
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space(3),
-      minHeight: 44,
-      paddingHorizontal: space(2.5),
-      borderRadius: 12,
-      borderCurve: 'continuous'
-    },
-    pressed: { backgroundColor: colors.chatHover },
-    disabled: { opacity: 0.5 },
-    label: { flex: 1 },
-    separator: { height: 1, marginHorizontal: space(2), backgroundColor: colors.border },
-    blocked: {
-      paddingHorizontal: space(2.5),
-      paddingTop: space(2),
-      paddingBottom: space(1.5),
-      borderTopWidth: 1,
-      borderTopColor: colors.border
-    }
-  }
-})
+const useStyles = createStyles((colors) => ({
+  veil: { backgroundColor: veil },
+  place: { position: 'absolute' },
+  copy: { position: 'absolute' },
+  cut: { overflow: 'hidden', borderRadius: bubble.radius },
+  atRight: { alignItems: 'flex-end' },
+  bar: { flexDirection: 'row', alignItems: 'center', height: BAR_HEIGHT, paddingLeft: 7 },
+  reaction: { width: 41, height: BAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  mark: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20
+  },
+  emoji: { fontSize: 27, lineHeight: 34 },
+  more: {
+    width: 31,
+    height: 31,
+    marginLeft: 'auto',
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: greyFill(colors)
+  },
+  menu: { width: WIDTH, paddingVertical: space(2), borderRadius: RADIUS },
+  row: {
+    minHeight: 44,
+    justifyContent: 'center',
+    marginHorizontal: space(2),
+    paddingHorizontal: 14,
+    borderRadius: 22
+  },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  pressed: { backgroundColor: greyFill(colors) },
+  disabled: { opacity: 0.4 },
+  label: { flex: 1 },
+  separator: {
+    height: 0.5,
+    marginVertical: space(1.5),
+    marginHorizontal: 25,
+    backgroundColor: withAlpha(colors.foreground, 0.2)
+  },
+  blocked: { paddingHorizontal: 25, paddingVertical: space(1) }
+}))

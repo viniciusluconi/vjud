@@ -1,17 +1,17 @@
 import { useScrollToTop } from 'expo-router'
-import { useRef, type ComponentRef } from 'react'
-import { ScrollView } from 'react-native'
+import { useRef } from 'react'
 
 import type { ViajudHome } from '@/api/types/viajud'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
+import { IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Header } from '@/ui/Header'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
+import { ScrollView, type ScrollHandle } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { ErrorNote, QueryView } from '@/ui/states'
 import { useViajudAgent } from '../agent'
@@ -35,25 +35,27 @@ export function HomeScreen() {
   const courts = useCourts()
   const query = useScreenQuery(homeQuery)
   const { asking, refreshAll } = useListRefresh()
+  const reading = everyListIsBusy(courts)
   const read = () => Promise.all([query.refetch(), courts.query.refetch()])
   const refreshControl = usePullToRefresh(read)
   const error = query.error ?? courts.query.error
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
+  const scroller = useRef<ScrollHandle>(null)
   useScrollToTop(scroller)
   return (
     <Screen
+      tab
       header={
         <Header
           title={t('viajud.nav.home')}
           actions={
             <>
               {canWrite && courts.activeDesks.length ? (
-                <Button
-                  size="sm"
+                <IconButton
+                  header
                   icon="refresh-rounded"
                   label={t('viajud.list.refreshAll')}
-                  loading={asking}
-                  disabled={everyListIsBusy(courts)}
+                  busy={asking || reading}
+                  disabled={asking || reading}
                   onPress={() => void refreshAll()}
                 />
               ) : null}
@@ -73,7 +75,6 @@ export function HomeScreen() {
             <ScrollView
               ref={scroller}
               refreshControl={refreshControl}
-              contentInsetAdjustmentBehavior="automatic"
               contentContainerStyle={styles.page}
             >
               {error ? <ErrorNote error={error} onRetry={() => void read()} /> : null}
@@ -111,5 +112,10 @@ function Summary({ home }: { home: ViajudHome }) {
 }
 
 const useStyles = createStyles(() => ({
-  page: { gap: space(4), padding: space(4), paddingBottom: space(6) }
+  page: {
+    gap: space(6),
+    paddingHorizontal: space(4),
+    paddingTop: space(1),
+    paddingBottom: space(6)
+  }
 }))

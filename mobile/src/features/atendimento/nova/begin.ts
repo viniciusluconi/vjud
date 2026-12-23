@@ -2,6 +2,7 @@ import { t } from '@/i18n'
 import { fullName } from '@/lib/text'
 import { confirm } from '@/ui/menus'
 import {
+  addressOf,
   chooseEmailContact,
   chooseWhatsAppContact,
   discardDraft,
@@ -57,19 +58,16 @@ export async function begin(contact: Contact | null, channels: NewChannel[]): Pr
   return started !== undefined && !other
 }
 
-const addressOf = (channel: NewChannel) => {
-  const { email, whatsapp } = useNewConversation.getState()
-  return channel === 'email' ? email.to.trim() : whatsapp.number.trim()
-}
-
 function isForOther(channel: NewChannel, contact: Contact) {
-  const { contact: chosen } = useNewConversation.getState()[channel]
+  const state = useNewConversation.getState()
+  const { contact: chosen } = state[channel]
+  const address = addressOf[channel](state)
   // A draft without a recipient takes any.
-  if (!chosen && !addressOf(channel)) return false
-  return channel === 'email' && !chosen
-    ? addressOf(channel) !== contact.email
-    : chosen?.id !== contact.id
+  if (!chosen && !address) return false
+  return channel === 'email' && !chosen ? address !== contact.email : chosen?.id !== contact.id
 }
 
-const recipientOf = (channel: NewChannel) =>
-  fullName(useNewConversation.getState()[channel].contact) || addressOf(channel)
+function recipientOf(channel: NewChannel) {
+  const state = useNewConversation.getState()
+  return fullName(state[channel].contact) || addressOf[channel](state)
+}

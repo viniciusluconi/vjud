@@ -78,13 +78,12 @@ export function CaseOrientation({
               disabled={disabled}
             />
             <Button
-              size="sm"
+              block
               variant="outline"
               label={t('viajud.orientation.save')}
               loading={saving}
               disabled={disabled || text.trim() === saved}
               onPress={() => void save()}
-              style={styles.action}
             />
           </>
         ) : (
@@ -95,7 +94,4 @@ export function CaseOrientation({
   )
 }
 
-const useStyles = createStyles(() => ({
-  form: { gap: space(3) },
-  action: { alignSelf: 'flex-end' }
-}))
+const useStyles = createStyles(() => ({ form: { gap: space(3) } }))

@@ -1,16 +1,16 @@
 import { useEffect } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
-import Animated, { FadeInUp, FadeOutUp, runOnJS } from 'react-native-reanimated'
+import Animated, { runOnJS, SlideInUp, SlideOutUp } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FullWindowOverlay } from 'react-native-screens'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { useLock } from '@/session/lock'
-import { createStyles, radius, space, type ColorName } from '@/theme'
-import { shadows } from '@/theme/effects'
+import { createStyles, space, type ColorName } from '@/theme'
 import { useAnnounce } from './announce'
+import { Glass } from './Glass'
 import { Text } from './Text'
 import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toast'
 
@@ -68,67 +68,57 @@ function Toast({ id, tone, text, action, lifetime }: ToastItem) {
   return (
     <GestureDetector gesture={swipe}>
       <Animated.View
-        entering={FadeInUp.duration(300)}
-        exiting={FadeOutUp.duration(200)}
-        style={styles.toast}
+        entering={SlideInUp.duration(300)}
+        exiting={SlideOutUp.duration(200)}
         accessibilityRole="alert"
       >
-        <Icon name={look.icon} size={20} color={look.color} />
-        <Text size="13" weight="medium" color="popoverForeground" style={styles.text}>
-          {text}
-        </Text>
-        {action ? (
-          <Pressable
-            onPress={() => {
-              dismissToast(id)
-              action.onPress()
-            }}
-            hitSlop={10}
-            accessibilityRole="button"
-            style={styles.action}
-          >
-            <Text size="xs" weight="medium" color="background">
-              {action.label}
-            </Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => dismissToast(id)}
-            hitSlop={14}
-            accessibilityRole="button"
-            accessibilityLabel={t('globals.messages.close')}
-          >
-            <Icon name="close-rounded" size={16} color="mutedForeground" />
-          </Pressable>
-        )}
+        <Glass style={styles.toast}>
+          <Icon name={look.icon} size={22} color={look.color} />
+          <Text weight="medium" color="popoverForeground" style={styles.text}>
+            {text}
+          </Text>
+          {action ? (
+            <Pressable
+              onPress={() => {
+                dismissToast(id)
+                action.onPress()
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              style={styles.action}
+            >
+              <Text weight="semibold" color="link">
+                {action.label}
+              </Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => dismissToast(id)}
+              hitSlop={14}
+              accessibilityRole="button"
+              accessibilityLabel={t('globals.messages.close')}
+            >
+              <Icon name="close-rounded" size={16} color="mutedForeground" />
+            </Pressable>
+          )}
+        </Glass>
       </Animated.View>
     </GestureDetector>
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   window: { flex: 1 },
-  area: { position: 'absolute', left: space(4), right: space(4), gap: space(2) },
+  area: { position: 'absolute', left: space(3), right: space(3), gap: space(2) },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    minHeight: 52,
-    paddingHorizontal: space(3.5),
+    minHeight: 56,
+    paddingHorizontal: space(4.5),
     paddingVertical: space(3),
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.popover,
-    boxShadow: shadows.large
+    borderRadius: 28
   },
   text: { flex: 1 },
-  action: {
-    minHeight: 28,
-    justifyContent: 'center',
-    paddingHorizontal: space(2.5),
-    borderRadius: 6,
-    backgroundColor: colors.foreground
-  }
+  action: { minHeight: 28, justifyContent: 'center' }
 }))

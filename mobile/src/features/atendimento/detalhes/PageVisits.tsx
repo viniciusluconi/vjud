@@ -5,7 +5,8 @@ import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
 import { relativeTime } from '@/lib/dates'
 import { openLink } from '@/navigation/links'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
+import { Group, SectionLabel } from '@/ui/rows'
 import { Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
@@ -17,65 +18,66 @@ export function PageVisits({ conversation: { uuid, contact } }: { conversation: 
   const { data, error, isError, refetch } = useScreenQuery(pageVisitsQuery(uuid))
   // While the visitor is on the site the live connection brings the whole list with the contact.
   const visits = (contact as { page_visits?: PageVisit[] }).page_visits ?? data
-  if (!visits) {
-    return isError ? (
-      <ErrorNote error={error} onRetry={() => void refetch()} />
-    ) : (
-      <View style={styles.loading}>
-        <Spinner size={20} />
+  const title = t('conversation.sidebar.lastVisitedPages')
+  if (!visits && isError) {
+    return (
+      <View>
+        <SectionLabel>{title}</SectionLabel>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
       </View>
     )
   }
-  if (!visits.length) {
-    return (
-      <Text color="mutedForeground" align="center" style={styles.none}>
-        {t('globals.messages.noResultsFound')}
-      </Text>
-    )
-  }
   return (
-    <View style={styles.list}>
-      {visits.map(({ url, title, time }, index) => (
-        <Pressable
-          key={index}
-          onPress={() => void openLink(url)}
-          accessibilityRole="link"
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <View style={styles.text}>
-            <Text weight="medium" numberOfLines={1}>
-              {title || url}
-            </Text>
-            {title && title !== url ? (
-              <Text color="mutedForeground" numberOfLines={1}>
-                {url}
+    <Group title={title}>
+      {!visits ? (
+        <View style={styles.alone}>
+          <Spinner size={20} color="mutedForeground" />
+        </View>
+      ) : visits.length ? (
+        visits.map(({ url, title, time }, index) => (
+          <Pressable
+            key={index}
+            onPress={() => void openLink(url)}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.text}>
+              <Text size="base" numberOfLines={1}>
+                {title || url}
+              </Text>
+              {title && title !== url ? (
+                <Text size="xs" color="mutedForeground" numberOfLines={1}>
+                  {url}
+                </Text>
+              ) : null}
+            </View>
+            {time ? (
+              <Text color="mutedForeground" tabular>
+                {relativeTime(time)}
               </Text>
             ) : null}
-          </View>
-          {time ? (
-            <Text color="mutedForeground" tabular>
-              {relativeTime(time)}
-            </Text>
-          ) : null}
-        </Pressable>
-      ))}
-    </View>
+          </Pressable>
+        ))
+      ) : (
+        <Text size="base" color="mutedForeground" style={styles.none}>
+          {t('globals.messages.noResultsFound')}
+        </Text>
+      )}
+    </Group>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  loading: { alignItems: 'center', paddingVertical: space(4) },
-  none: { paddingVertical: space(4) },
-  list: { gap: space(1) },
+  alone: { alignItems: 'center', paddingVertical: space(4) },
+  none: { paddingHorizontal: space(4), paddingVertical: space(4) },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space(2),
-    minHeight: 44,
-    padding: space(2),
-    borderRadius: radius.md,
-    borderCurve: 'continuous'
+    alignItems: 'center',
+    gap: space(3),
+    minHeight: 52,
+    paddingHorizontal: space(4),
+    paddingVertical: space(2)
   },
-  pressed: { backgroundColor: colors.chatHover },
+  pressed: { backgroundColor: greyFill(colors) },
   text: { flex: 1, minWidth: 0 }
 }))

@@ -12,7 +12,7 @@ import { TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } 
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, radius, space, useTheme } from '@/theme'
+import { createStyles, greyFill, radius, space, useTheme } from '@/theme'
 import { type } from '@/theme/typography'
 import { useAnnounce } from './announce'
 import { IconButton } from './Button'
@@ -22,7 +22,7 @@ import { MAX_FONT_SCALE, Text } from './Text'
 /** The label over the control, which is also its name for who does not see the screen. */
 const FieldLabel = createContext<string | undefined>(undefined)
 
-const AREA_LINE = 24
+const AREA_LINE = 22
 
 export interface InputHandle {
   focus: () => void
@@ -54,7 +54,6 @@ export function Input({
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const label = useContext(FieldLabel)
-  const [focused, setFocused] = useState(false)
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   useImperativeHandle(ref, () => ({
     focus: () => field.current?.focus(),
@@ -65,9 +64,7 @@ export function Input({
       style={[
         styles.field,
         multiline && styles.area,
-        focused && styles.focused,
         invalid && styles.invalid,
-        invalid && focused && styles.invalidFocused,
         disabled && styles.disabled,
         style
       ]}
@@ -88,14 +85,6 @@ export function Input({
           multiline && styles.areaText,
           lines !== undefined && { minHeight: lines * AREA_LINE + space(5) }
         ]}
-        onFocus={(event) => {
-          setFocused(true)
-          props.onFocus?.(event)
-        }}
-        onBlur={(event) => {
-          setFocused(false)
-          props.onBlur?.(event)
-        }}
       />
       {trailing}
     </View>
@@ -130,21 +119,16 @@ interface SearchProps extends Omit<TextInputProps, 'style' | 'onChangeText' | 'v
   value: string
   onChangeText: (text: string) => void
   loading?: boolean
-  /** The conversation list's: a taller pill. */
-  pill?: boolean
   style?: StyleProp<ViewStyle>
 }
 
-/** SearchField is a filled field with a magnifying glass and a button to clear it. */
-export function SearchField({ value, onChangeText, loading, pill, style, ...props }: SearchProps) {
+/** SearchField is the iPhone's: a grey capsule with a magnifying glass and a button to clear it. */
+export function SearchField({ value, onChangeText, loading, style, ...props }: SearchProps) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
-  const [focused, setFocused] = useState(false)
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   return (
-    <View
-      style={[styles.search, pill && styles.searchPill, focused && styles.searchFocused, style]}
-    >
+    <View style={[styles.search, style]}>
       {loading ? (
         <Spinner size={20} color="mutedForeground" />
       ) : (
@@ -158,14 +142,6 @@ export function SearchField({ value, onChangeText, loading, pill, style, ...prop
         {...props}
         value={value}
         onChangeText={onChangeText}
-        onFocus={(event) => {
-          setFocused(true)
-          props.onFocus?.(event)
-        }}
-        onBlur={(event) => {
-          setFocused(false)
-          props.onBlur?.(event)
-        }}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         placeholderTextColor={colors.mutedForeground}
         selectionColor={colors.primary}
@@ -232,19 +208,18 @@ const useStyles = createStyles((colors) => ({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: colors.input,
+    borderColor: 'transparent',
+    backgroundColor: greyFill(colors),
     paddingLeft: space(3.5),
     paddingRight: space(1)
   },
   area: { alignItems: 'flex-start', minHeight: 60 },
-  focused: { borderColor: colors.ring, boxShadow: `0 0 0 1px ${colors.ring}` },
   invalid: { borderColor: colors.destructive },
-  invalidFocused: { boxShadow: `0 0 0 1px ${colors.destructive}` },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: 0.4 },
   // Without a line height iOS centres the text of a one-line field by itself.
   text: {
     ...type('base'),
@@ -264,14 +239,11 @@ const useStyles = createStyles((colors) => ({
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 40,
+    minHeight: 44,
     gap: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    paddingLeft: space(3),
-    paddingRight: space(1),
-    backgroundColor: colors.chatHover
-  },
-  searchPill: { minHeight: 44, borderRadius: 999 },
-  searchFocused: { backgroundColor: colors.chatHoverStrong }
+    borderRadius: 999,
+    paddingLeft: space(3.5),
+    paddingRight: space(1.5),
+    backgroundColor: greyFill(colors)
+  }
 }))

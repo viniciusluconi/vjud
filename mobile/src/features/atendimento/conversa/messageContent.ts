@@ -11,6 +11,20 @@ export function hasText({ content, content_type: type, meta }: Message) {
   return /<img\b/i.test(content) || content.replace(/<[^>]*>|&nbsp;/g, '').trim() !== ''
 }
 
+// One picture, whatever it is made of: a flag has two letters, and a family has several people joined.
+const PERSON = String.raw`\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?`
+const EMOJI = String.raw`(?:\p{Regional_Indicator}{2}|[0-9#*]\ufe0f?\u20e3|${PERSON}(?:\u200d${PERSON})*[\u{e0020}-\u{e007f}]*)`
+const FEW_EMOJI = new RegExp(`^(?:${EMOJI}\\s*){1,3}$`, 'u')
+const ONE_EMOJI = new RegExp(EMOJI, 'gu')
+const EMOJI_SIZES = [50, 42, 34]
+
+/** emojiSize is how large a message with nothing but up to three emoji is written, or 0 for any other. */
+export function emojiSize(text: string) {
+  const all = text.trim()
+  if (all.length > 60 || !FEW_EMOJI.test(all)) return 0
+  return EMOJI_SIZES[all.match(ONE_EMOJI)!.length - 1]!
+}
+
 const EMPTY_END = /(?:<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>|<br\s*\/?>|\s)+$/i
 const CLOSING_TAGS = /(?:\s*<\/[a-z][a-z0-9]*>)*$/i
 

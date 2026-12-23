@@ -1,5 +1,5 @@
-/** What dims the screen behind a sheet or a dialog. */
-export const veil = 'rgba(0, 0, 0, 0.4)'
+/** What dims the screen behind a question. */
+export const veil = 'rgba(0, 0, 0, 0.3)'
 
 /** The web's shadows. They are the same in both themes; cards, fields and buttons have none. */
 export const shadows = {

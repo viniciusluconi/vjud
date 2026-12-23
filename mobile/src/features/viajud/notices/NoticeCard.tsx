@@ -10,14 +10,16 @@ import {
   isProjudi,
   isSelectable,
   rowActions,
+  type CaseAction,
   type NoticeRow
 } from '@/shared/viajud'
-import { createStyles, radius, space, withAlpha } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
+import { BLOCK_RADIUS, Separator } from '@/ui/Card'
 import { Checkbox } from '@/ui/controls'
 import { Text } from '@/ui/Text'
 import { openCase } from '../actions'
 import { useCaseAgent } from '../agent'
-import { CaseStateBadge, DeadlineDate, ToneBadge } from '../components/badges'
+import { CaseStateBadge, DeadlineBlock, ToneBadge } from '../components/badges'
 import {
   CaseActionButton,
   CaseMenuButton,
@@ -48,8 +50,8 @@ export function NoticeCard({ item, rows, selected, court, appeal }: Props) {
   const styles = useStyles()
   const agent = useCaseAgent()
   const state = useCaseAction(item)
-  const about = describeCase(item, court)
   const { lock } = caseActions(item, agent)
+  const actionsOf = (row: NoticeRow, isFirst: boolean) => rowActions(item, row, agent, isFirst)
   return (
     <Pressable
       onPress={() => openCase(item.id)}
@@ -57,7 +59,7 @@ export function NoticeCard({ item, rows, selected, court, appeal }: Props) {
       style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}
     >
       <View style={styles.head}>
-        <Hold style={styles.check}>
+        <Hold>
           <Checkbox
             checked={selected}
             onChange={(checked) => select([item.id], checked)}
@@ -66,32 +68,45 @@ export function NoticeCard({ item, rows, selected, court, appeal }: Props) {
           />
         </Hold>
         <View style={styles.title} accessible accessibilityRole="button">
-          <Text weight="semibold" tabular>
+          {/* Large letters would break it anywhere: it grows only while it fits in its line. */}
+          <Text
+            size="base"
+            weight="semibold"
+            tabular
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.number}
+          >
             {item.numero}
           </Text>
-          {about.map((line) => (
-            <Text key={line} size="xs" color="mutedForeground" numberOfLines={1}>
+          {describeCase(item, court).map((line) => (
+            <Text key={line} size="xs" color="mutedForeground" numberOfLines={2}>
               {line}
             </Text>
           ))}
         </View>
+        <Hold style={styles.menu}>
+          <CaseMenuButton item={item} actions={actionsOf(rows[0]!, true).others} state={state} />
+        </Hold>
       </View>
       <Tags item={item} appeal={appeal} />
       {rows.map((row, index) => (
         <View key={row.key} style={styles.notice}>
+          {index ? <Separator /> : null}
           <Event item={item} notice={row.notice} />
           <Period item={item} notice={row.notice} live={deadlineIsLive(item, row.act)} />
           {/* On Projudi each notice has its own waiver, and so its own state; on eproc the case has one. */}
           {index === 0 || isProjudi(item.sistema) ? (
             <>
               <State item={item} act={row.act} />
-              <Actions item={item} row={row} first={index === 0} state={state} />
+              <NextStep item={item} action={actionsOf(row, index === 0).primary} state={state} />
             </>
           ) : null}
         </View>
       ))}
-      <Hold style={styles.owner}>
-        <CaseOwner item={item} lock={lock} state={state} free={t('viajud.owner.free')} />
+      <Separator />
+      <Hold>
+        <CaseOwner spread item={item} lock={lock} state={state} free={t('viajud.owner.free')} />
       </Hold>
     </Pressable>
   )
@@ -102,7 +117,7 @@ function Tags({ item, appeal }: { item: ViajudCase; appeal: boolean }) {
   const second = appeal || item.intimacoes.some((notice) => notice.grau === 2)
   if (!second && !item.prazo_correndo && !item.nova_intimacao) return null
   return (
-    <View style={styles.tags}>
+    <View style={styles.badges}>
       {second ? <ToneBadge label={t('viajud.tag.secondInstance')} /> : null}
       {item.prazo_correndo ? <ToneBadge tone="error" label={t('viajud.tag.running')} /> : null}
       {item.nova_intimacao ? <ToneBadge tone="new" label={t('viajud.tag.newNotice')} /> : null}
@@ -134,31 +149,23 @@ function Event({ item, notice }: { item: ViajudCase; notice: Notice }) {
 function Period({ item, notice, live }: { item: ViajudCase; notice: Notice; live: boolean }) {
   const styles = useStyles()
   const reading = courtDay(notice.ultimo_dia_ciencia)
-  const start = courtDay(notice.inicio_prazo)
   const { final_prazo: end, prazo: term } = notice
-  if (!end && !term && !reading) return <DeadlineDate value={null} />
   return (
     <View style={styles.periods}>
       {reading && !end ? (
-        <View>
-          <Text size="xs" color="mutedForeground">
-            {t('viajud.notice.readUntil')}
-          </Text>
-          <DeadlineDate value={reading} live={live && !item.ciencia_protocolo} />
-        </View>
+        <DeadlineBlock
+          label={t('viajud.notice.readUntil')}
+          value={reading}
+          live={live && !item.ciencia_protocolo}
+        />
       ) : null}
-      {end || term ? (
-        <View>
-          <Text size="xs" color="mutedForeground">
-            {t('viajud.notice.deadline')}
-          </Text>
-          {end && start ? (
-            <Text size="xs" color="mutedForeground" tabular>
-              {t('viajud.deadline.from', { date: start })}
-            </Text>
-          ) : null}
-          {end ? <DeadlineDate value={end} live={live} /> : <Text>{term}</Text>}
-        </View>
+      {end || term || !reading ? (
+        <DeadlineBlock
+          label={t('viajud.notice.deadline')}
+          value={end || term}
+          start={courtDay(notice.inicio_prazo)}
+          live={live && Boolean(end)}
+        />
       ) : null}
     </View>
   )
@@ -190,66 +197,46 @@ function State({ item, act }: { item: ViajudCase; act: NoticeRow['act'] }) {
   )
 }
 
-function Actions({
+function NextStep({
   item,
-  row,
-  first,
+  action,
   state
 }: {
   item: ViajudCase
-  row: NoticeRow
-  first: boolean
+  action: CaseAction | null
   state: CaseActionState
 }) {
-  const styles = useStyles()
-  const { primary, others } = rowActions(item, row, useCaseAgent(), first)
-  if (!primary && !others.length) return null
+  if (!action) return null
   return (
-    <Hold style={styles.actions}>
-      {primary ? (
-        <CaseActionButton
-          item={item}
-          action={primary}
-          state={state}
-          variant={FILLED.includes(primary.action) ? 'default' : 'outline'}
-          style={styles.action}
-        />
-      ) : null}
-      <CaseMenuButton item={item} actions={others} state={state} />
+    <Hold>
+      <CaseActionButton
+        item={item}
+        action={action}
+        state={state}
+        variant={FILLED.includes(action.action) ? 'default' : 'outline'}
+      />
     </Hold>
   )
 }
 
-const useStyles = createStyles((colors) => {
-  const line = { borderTopWidth: 1, borderTopColor: withAlpha(colors.border, 0.6) }
-  return {
-    card: {
-      marginTop: space(3),
-      padding: space(3.5),
-      borderRadius: radius.lg,
-      borderCurve: 'continuous',
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.card
-    },
-    selected: { borderColor: withAlpha(colors.primary, 0.5), backgroundColor: colors.accent },
-    pressed: { backgroundColor: colors.chatHover },
-    head: { flexDirection: 'row', gap: space(3) },
-    check: { paddingTop: 2 },
-    title: { flex: 1 },
-    tags: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: space(1),
-      marginTop: space(2)
-    },
-    notice: { gap: space(2.5), marginTop: space(3), paddingTop: space(3), ...line },
-    periods: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space(6), rowGap: space(1) },
-    state: { gap: space(1) },
-    badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) },
-    actions: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-    action: { minHeight: 40 },
-    owner: { marginTop: space(3), paddingTop: space(2.5), alignItems: 'flex-start', ...line }
-  }
-})
+const useStyles = createStyles((colors) => ({
+  card: {
+    gap: space(3),
+    marginTop: space(3),
+    padding: space(4),
+    borderRadius: BLOCK_RADIUS,
+    borderCurve: 'continuous',
+    backgroundColor: colors.card
+  },
+  selected: { backgroundColor: colors.accent },
+  pressed: { backgroundColor: greyFill(colors) },
+  head: { flexDirection: 'row', gap: space(3) },
+  title: { flex: 1, minWidth: 0 },
+  // Beside the menu, which is over the end of the first line.
+  number: { paddingRight: space(6) },
+  menu: { position: 'absolute', top: -6, right: -space(2) },
+  notice: { gap: space(3) },
+  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  state: { gap: space(1.5) },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(1.5) }
+}))

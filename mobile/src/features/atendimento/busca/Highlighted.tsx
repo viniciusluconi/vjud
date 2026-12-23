@@ -1,64 +1,53 @@
-import type { ReactNode } from 'react'
+import { Text } from '@/ui/Text'
 
-import { createStyles, withAlpha } from '@/theme'
-import { Text, type TextProps } from '@/ui/Text'
+/** plain gives the letters of a text without accents nor capitals, each still in its place. */
+const plain = (text: string) =>
+  text
+    .split('')
+    .map((letter) => letter.normalize('NFD').charAt(0).toLowerCase().charAt(0))
+    .join('')
 
-/** splitMatches cuts a text around every place where the term is, ignoring case. */
+/** splitMatches cuts a text around every place where the term is, whatever its accents and capitals. */
 export function splitMatches(text: string, term: string): { text: string; match: boolean }[] {
-  const needle = term.trim().toLowerCase()
-  if (!text) return []
-  if (!needle) return [{ text, match: false }]
-  const haystack = text.toLowerCase()
+  const whole = text.normalize('NFC')
+  const needle = plain(term.trim().normalize('NFC'))
+  if (!whole) return []
+  if (!needle) return [{ text: whole, match: false }]
+  const haystack = plain(whole)
   const parts: { text: string; match: boolean }[] = []
   let from = 0
   for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, from)) {
-    if (at > from) parts.push({ text: text.slice(from, at), match: false })
+    if (at > from) parts.push({ text: whole.slice(from, at), match: false })
     from = at + needle.length
-    parts.push({ text: text.slice(at, from), match: true })
+    parts.push({ text: whole.slice(at, from), match: true })
   }
-  if (from < text.length) parts.push({ text: text.slice(from), match: false })
+  if (from < whole.length) parts.push({ text: whole.slice(from), match: false })
   return parts
 }
+
+/** isIn tells whether a text has the term. */
+export const isIn = (text: string | null | undefined, term: string) =>
+  splitMatches(text ?? '', term).some(({ match }) => match)
 
 const BEFORE = 24
 
 /** aroundMatch starts a long text a few words before the term, so that two lines are enough to show it. */
 export function aroundMatch(text: string, term: string): string {
-  const at = text.toLowerCase().indexOf(term.trim().toLowerCase())
-  if (at <= BEFORE) return text
-  const word = text.indexOf(' ', at - BEFORE) + 1
-  return `…${text.slice(word > 0 && word < at ? word : at)}`
+  const [before, found, ...after] = splitMatches(text, term)
+  if (!before || before.match || !found || before.text.length <= BEFORE) return text
+  const word = before.text.indexOf(' ', before.text.length - BEFORE) + 1
+  const lead = word > 0 ? before.text.slice(word) : ''
+  return `…${lead}${[found, ...after].map((part) => part.text).join('')}`
 }
 
-/** Highlighted writes a text with the searched term marked. */
-export function Highlighted({
-  text,
-  term,
-  lead,
-  ...props
-}: TextProps & {
-  text: string
-  term: string
-  /** Something before the text, never marked. */
-  lead?: ReactNode
-}) {
-  const styles = useStyles()
-  return (
-    <Text {...props}>
-      {lead}
-      {splitMatches(text, term).map((part, index) =>
-        part.match ? (
-          <Text key={index} size={props.size} weight={props.weight} style={styles.mark}>
-            {part.text}
-          </Text>
-        ) : (
-          part.text
-        )
-      )}
-    </Text>
+/** Highlighted writes a text inside another one, quiet, with the searched term stronger. */
+export const Highlighted = ({ text, term }: { text: string; term: string }) =>
+  splitMatches(text, term).map((part, index) =>
+    part.match ? (
+      <Text key={index} weight="semibold">
+        {part.text}
+      </Text>
+    ) : (
+      part.text
+    )
   )
-}
-
-const useStyles = createStyles((colors) => ({
-  mark: { backgroundColor: withAlpha(colors.warning, 0.3) }
-}))

@@ -55,8 +55,8 @@ test('a text exists once: in the web, or in one file of the app', () => {
   expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
   expect(keys.filter((key) => t(key as Parameters<typeof t>[0]) === key)).toEqual([])
   expect(texts.filter((text, index) => texts.indexOf(text) !== index)).toEqual([])
-  // The web has these words for something else: letting a contact write again, and a key of the keyboard.
-  const others = ['app.lock.unlock', 'app.swipe.delete', 'app.filter.until']
+  // The web has these words for something else, such as letting a contact write again.
+  const others = ['app.lock.unlock', 'app.filter.until']
   const webTexts = new Set<string>(Object.values(web))
   expect(own.filter(([key, text]) => webTexts.has(text) && !others.includes(key))).toEqual([])
 })

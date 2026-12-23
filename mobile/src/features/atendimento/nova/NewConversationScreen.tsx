@@ -2,38 +2,45 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 
 import type { Inbox, UUID } from '@/api/types/atendimento'
 import { contactQuery } from '@/features/contatos/queries'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
-import { can } from '@/session/store'
+import { can, useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
-import { Badge } from '@/ui/Badge'
 import { Tabs } from '@/ui/controls'
 import { Header } from '@/ui/Header'
 import { showMenu } from '@/ui/menus'
-import { Screen } from '@/ui/Screen'
+import { KeyboardAwareScrollView } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { Centered, EmptyState, ErrorState } from '@/ui/states'
+import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { discardFiles } from '../compositor/files'
 import { inboxesQuery } from '../queries'
 import { begin } from './begin'
 import {
+  addressOf,
+  chooseEmailContact,
+  chooseWhatsAppContact,
   discardDraft,
   isStarted,
   newEmail,
+  typeAddress,
+  typeNumber,
   useNewConversation,
   type Contact,
   type NewChannel
 } from './draft'
 import { EmailForm } from './EmailForm'
+import { FormPage } from './FormPage'
+import { RecipientSearch } from './RecipientSearch'
 import { WhatsAppForm } from './WhatsAppForm'
 
 /** NewConversationScreen writes to someone first, by e-mail or by WhatsApp. */
 export function NewConversationScreen() {
-  const styles = useStyles()
   const router = useRouter()
   const { contato } = useLocalSearchParams<{ contato?: string }>()
   const inboxes = useQuery(inboxesQuery)
@@ -92,20 +99,11 @@ export function NewConversationScreen() {
 
   const failed = [inboxes, contact].find((query) => query.isError && !query.data)
   return (
-    <Screen
-      background="background"
+    <FormPage
       header={
         <Header
-          background="background"
-          title={t('conversation.newConversation')}
+          title={restored && written ? <DraftTitle /> : t('conversation.newConversation')}
           leave="close"
-          actions={
-            restored && written ? (
-              <View style={styles.badge}>
-                <Badge variant="secondary" label={t('globals.terms.draft')} />
-              </View>
-            ) : undefined
-          }
         />
       }
     >
@@ -123,7 +121,28 @@ export function NewConversationScreen() {
       ) : (
         <Loading />
       )}
-    </Screen>
+    </FormPage>
+  )
+}
+
+/** The title over what says that this was kept from before. */
+function DraftTitle() {
+  const styles = useStyles()
+  return (
+    <View style={styles.title}>
+      <Text
+        size="base"
+        weight="semibold"
+        align="center"
+        numberOfLines={1}
+        accessibilityRole="header"
+      >
+        {t('conversation.newConversation')}
+      </Text>
+      <Text size="12" color="success" align="center">
+        {t('globals.terms.draft')}
+      </Text>
+    </View>
   )
 }
 
@@ -157,6 +176,7 @@ function Forms({
   const styles = useStyles()
   const byChannel = inboxesFor(inboxes)
   const channel = useNewConversation((state) => state.channel)
+  const page = useRef<KeyboardAwareScrollViewRef>(null)
   const [ready, setReady] = useState(false)
   const [start] = useState(() => ({
     contact,
@@ -183,25 +203,89 @@ function Forms({
     )
   if (!ready) return <Loading />
   return (
-    <>
+    <KeyboardAwareScrollView
+      ref={page}
+      contentContainerStyle={styles.page}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+    >
       {start.channels.length > 1 ? (
         <Tabs
+          fill
           items={start.channels.map((value) => ({ value, label: LABELS[value] }))}
           value={channel}
           onChange={(value) => useNewConversation.setState({ channel: value })}
           style={styles.tabs}
         />
       ) : null}
-      {channel === 'email' ? (
-        <EmailForm inboxes={byChannel.email} onOpen={onOpen} />
-      ) : (
-        <WhatsAppForm inboxes={byChannel.whatsapp} onOpen={onOpen} />
-      )}
-    </>
+      <Conversation
+        key={channel}
+        channel={channel}
+        inboxes={byChannel[channel]}
+        onShowTop={() => page.current?.scrollTo({ y: 0 })}
+        onOpen={onOpen}
+      />
+    </KeyboardAwareScrollView>
+  )
+}
+
+/** Conversation finds who the message goes to, and then writes it. */
+function Conversation({
+  channel,
+  inboxes,
+  onShowTop,
+  onOpen
+}: {
+  channel: NewChannel
+  inboxes: Inbox[]
+  onShowTop: () => void
+  onOpen: (conversation: UUID) => void
+}) {
+  const mayFind = useCan('contacts:read')
+  const contact = useNewConversation((state) => state[channel].contact)
+  const address = useNewConversation(addressOf[channel])
+  const [searching, setSearching] = useState(false)
+  const [goesOn, setGoesOn] = useState(false)
+  const found = () => {
+    setSearching(false)
+    setGoesOn(true)
+  }
+
+  if (mayFind && (searching || !address)) {
+    return (
+      <RecipientSearch
+        channel={channel}
+        initial={contact ? '' : address}
+        onContact={(chosen) => {
+          if (channel === 'email') chooseEmailContact(chosen)
+          else chooseWhatsAppContact(chosen)
+          found()
+        }}
+        onNew={(written) => {
+          if (channel === 'email') typeAddress(written)
+          else typeNumber({ number: written })
+          found()
+        }}
+        onCancel={address ? () => setSearching(false) : undefined}
+      />
+    )
+  }
+  const form = {
+    inboxes,
+    goesOn,
+    onSearch: mayFind ? () => setSearching(true) : undefined,
+    onOpen
+  }
+  return channel === 'email' ? (
+    <EmailForm {...form} onShowTop={onShowTop} />
+  ) : (
+    <WhatsAppForm {...form} />
   )
 }
 
 const useStyles = createStyles(() => ({
-  badge: { paddingRight: space(2) },
-  tabs: { marginHorizontal: 0, marginTop: space(3), marginBottom: space(2) }
+  // As far from the end of the bar as from the button at its start.
+  title: { flex: 1, justifyContent: 'center', paddingRight: 44 },
+  page: { flexGrow: 1, gap: space(6), paddingTop: space(2), paddingBottom: space(4) },
+  tabs: { marginHorizontal: space(4) }
 }))

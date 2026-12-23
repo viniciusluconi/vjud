@@ -92,7 +92,8 @@ export function EprocDocument({
 }
 
 const useStyles = createStyles((colors) => ({
-  title: { flexDirection: 'row', alignItems: 'flex-start', gap: space(2) },
+  title: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   name: { flex: 1 },
+  // Over the grey of the box of a PDF.
   field: { backgroundColor: colors.card }
 }))

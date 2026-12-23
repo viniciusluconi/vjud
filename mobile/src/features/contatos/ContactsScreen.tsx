@@ -1,34 +1,32 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { router, useIsFocused } from 'expo-router'
 import { useState } from 'react'
-import { FlatList, Keyboard, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Keyboard, Pressable, View } from 'react-native'
 
 import { queryClient } from '@/api/queries'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
-import { Badge } from '@/ui/Badge'
-import { Button, IconButton } from '@/ui/Button'
-import { Card, Skeleton } from '@/ui/Card'
-import { Header } from '@/ui/Header'
+import { IconButton } from '@/ui/Button'
+import { Skeleton } from '@/ui/Card'
+import { Header, HeaderAction } from '@/ui/Header'
 import { SearchField } from '@/ui/Input'
 import { showMenu } from '@/ui/menus'
-import { PressableCard, usePullToRefresh } from '@/ui/rows'
+import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
-import { Centered, EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
+import { SectionList } from '@/ui/scroll'
+import { EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { contactsQuery, MIN_TERM, type ContactListItem, type ContactOrder } from './queries'
+import { sectionsOf } from './sections'
 
 /** ContactsScreen lists everyone the office talks to. */
 export function ContactsScreen() {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
   const canCreate = useCan('contacts:write')
   const canOpen = useCan('contacts:read')
   const [text, setText] = useState('')
@@ -45,86 +43,93 @@ export function ContactsScreen() {
   })
   const contacts = query.data && unique(query.data.pages.flatMap((page) => page.results))
   const typed = text.trim().length
+  const retry = () => void query.refetch()
 
   return (
     <Screen
+      background="background"
       header={
         <Header
-          title={t('contact.allContacts')}
+          title={t('globals.terms.contact', 2)}
           leave="back"
           actions={
+            <IconButton
+              header
+              icon="sort-outline-rounded"
+              label={t('globals.messages.sortBy')}
+              onPress={() => chooseOrder(order, setOrder)}
+            />
+          }
+          main={
             canCreate ? (
-              <Button
-                size="sm"
+              <HeaderAction
+                icon="add-rounded"
                 label={t('contact.new')}
                 onPress={() => router.navigate(routes.newContact())}
-                style={styles.create}
               />
             ) : null
           }
         />
       }
     >
-      <View style={styles.toolbar}>
-        <View style={styles.tools}>
-          <SearchField
-            value={text}
-            onChangeText={setText}
-            loading={query.isPlaceholderData}
-            placeholder={t('globals.messages.searchByNameEmailOrPhone')}
-            style={styles.grow}
-          />
-          <IconButton
-            variant="outline"
-            size="icon-sm"
-            icon="sort-outline-rounded"
+      <SectionList
+        testID="contatos"
+        sections={contacts ? sectionsOf(contacts, order.field) : []}
+        keyExtractor={({ id }) => String(id)}
+        renderItem={({ item }) => (
+          // Results of the last search, while the new ones do not arrive.
+          <View style={query.isPlaceholderData && styles.old}>
+            <ContactRow contact={item} canOpen={canOpen} />
+          </View>
+        )}
+        renderSectionHeader={({ section }) => (
+          <Text
+            weight="semibold"
             color="mutedForeground"
-            label={t('globals.messages.sortBy')}
-            onPress={() => chooseOrder(order, setOrder)}
-          />
-        </View>
-        {typed > 0 && typed < MIN_TERM ? (
-          <Text size="xs" color="mutedForeground">
-            {t('search.minQueryLength', { length: MIN_TERM })}
+            accessibilityRole="header"
+            style={styles.section}
+          >
+            {section.title}
           </Text>
-        ) : null}
-      </View>
-      {!contacts ? (
-        query.isError ? (
-          <Centered>
-            <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-          </Centered>
-        ) : (
-          <LoadingList />
-        )
-      ) : (
-        <FlatList
-          testID="contatos"
-          data={contacts}
-          keyExtractor={({ id }) => String(id)}
-          renderItem={({ item }) => <ContactCard contact={item} canOpen={canOpen} />}
-          refreshControl={refreshControl}
-          onEndReached={() => {
-            if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage()
-          }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={[
-            styles.list,
-            { paddingBottom: insets.bottom + space(6) },
-            query.isPlaceholderData && styles.old
-          ]}
-          ListHeaderComponent={
-            query.isError && !query.isFetchNextPageError ? (
-              <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
-            ) : undefined
-          }
-          ListEmptyComponent={
+        )}
+        ItemSeparatorComponent={Line}
+        refreshControl={refreshControl}
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage()
+        }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.top}>
+            <SearchField
+              value={text}
+              onChangeText={setText}
+              loading={query.isPlaceholderData}
+              placeholder={t('app.contact.search')}
+              accessibilityLabel={t('globals.messages.searchByNameEmailOrPhone')}
+            />
+            {typed > 0 && typed < MIN_TERM ? (
+              <Text size="xs" color="mutedForeground" style={styles.hint}>
+                {t('search.minQueryLength', { length: MIN_TERM })}
+              </Text>
+            ) : null}
+            {contacts && query.isError && !query.isFetchNextPageError ? (
+              <ErrorNote error={query.error} onRetry={retry} />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          contacts ? (
             <EmptyState icon="person-search-outline-rounded" title={t('contact.noContactsFound')} />
-          }
-          ListFooterComponent={<ListEnd query={query} />}
-        />
-      )}
+          ) : query.isError ? (
+            <ErrorState error={query.error} onRetry={retry} />
+          ) : (
+            <LoadingList />
+          )
+        }
+        ListFooterComponent={<ListEnd query={query} />}
+      />
     </Screen>
   )
 }
@@ -158,116 +163,106 @@ function chooseOrder(order: ContactOrder, onChange: (order: ContactOrder) => voi
   })
 }
 
-function ContactCard({ contact, canOpen }: { contact: ContactListItem; canOpen: boolean }) {
+function ContactRow({ contact, canOpen }: { contact: ContactListItem; canOpen: boolean }) {
   const styles = useStyles()
   const name = fullName(contact)
   return (
-    <PressableCard
-      onPress={
-        canOpen
-          ? () => {
-              // Found by a search, the page would open under the keyboard.
-              Keyboard.dismiss()
-              router.navigate(routes.contact(contact.id))
-            }
-          : undefined
-      }
-      style={styles.card}
+    <Pressable
+      disabled={!canOpen}
+      onPress={() => {
+        // Found by a search, the page would open under the keyboard.
+        Keyboard.dismiss()
+        router.navigate(routes.contact(contact.id))
+      }}
+      accessibilityRole={canOpen ? 'button' : undefined}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={styles.photo}>
-        <Avatar name={name} uri={contact.avatar_url} size={38} />
-      </View>
-      <View style={styles.details}>
-        <View style={styles.name}>
-          <Text weight="semibold" numberOfLines={1} style={styles.shrink}>
-            {name}
-          </Text>
-          <Badge
-            small
-            variant="secondary"
-            label={t(contact.type === 'visitor' ? 'contact.type.visitor' : 'contact.type.contact')}
-          />
-          {contact.enabled ? null : (
-            <Badge small variant="destructive" label={t('globals.terms.blocked')} />
-          )}
-        </View>
+      <Avatar name={name} uri={contact.avatar_url} size={PHOTO} />
+      <View style={styles.texts}>
+        <Text size="base" weight="semibold" numberOfLines={1}>
+          {name}
+        </Text>
         {contact.email ? (
-          <Text size="xs" color="mutedForeground" numberOfLines={1}>
+          <Text color="mutedForeground" numberOfLines={1}>
             {contact.email}
           </Text>
         ) : null}
         {contact.external_user_id ? (
-          <View style={styles.external}>
-            <Icon name="id-card-outline-rounded" size={12} color="mutedForeground" />
-            <Text
-              size="xs"
-              color="mutedForeground"
-              numberOfLines={1}
-              accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
-              style={styles.shrink}
-            >
-              {contact.external_user_id}
-            </Text>
-          </View>
+          <Text
+            color="mutedForeground"
+            numberOfLines={1}
+            accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
+          >
+            {contact.external_user_id}
+          </Text>
         ) : null}
       </View>
-    </PressableCard>
+      {contact.enabled ? (
+        contact.type === 'visitor' ? (
+          <Text color="mutedForeground">{t('contact.type.visitor')}</Text>
+        ) : null
+      ) : (
+        <Text color="destructive">{t('globals.terms.blocked')}</Text>
+      )}
+    </Pressable>
   )
 }
 
-const PLACEHOLDERS = 8
+function Line() {
+  const styles = useStyles()
+  return <View style={styles.line} />
+}
+
+const PLACEHOLDERS = 10
 
 function LoadingList() {
   const styles = useStyles()
   return (
     <View
-      style={styles.list}
+      style={styles.loading}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('globals.terms.loading')}
     >
       {Array.from({ length: PLACEHOLDERS }, (_, index) => (
-        <Card key={index} flush>
-          <View style={styles.card}>
-            <Skeleton style={styles.photoSkeleton} />
-            <View style={styles.lines}>
-              <Skeleton style={{ height: 12, width: 160 }} />
-              <Skeleton style={{ height: 12, width: 140 }} />
-            </View>
+        <View key={index} style={styles.row}>
+          <Skeleton style={styles.photoSkeleton} />
+          <View style={styles.lines}>
+            <Skeleton style={{ height: 14, width: 150 }} />
+            <Skeleton style={{ height: 12, width: 200 }} />
           </View>
-        </Card>
+        </View>
       ))}
     </View>
   )
 }
 
+const PHOTO = 44
+const AFTER_PHOTO = space(3)
+
 const useStyles = createStyles((colors) => ({
-  // In line with the list below it.
-  create: { marginRight: space(2) },
-  toolbar: {
-    gap: space(2),
+  list: { paddingBottom: space(6) },
+  top: { gap: space(2), paddingHorizontal: space(4), paddingTop: space(1) },
+  hint: { paddingHorizontal: space(3.5) },
+  section: { paddingHorizontal: space(4), paddingTop: space(5), paddingBottom: space(1) },
+  old: { opacity: 0.5 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: AFTER_PHOTO,
+    minHeight: 64,
     paddingHorizontal: space(4),
-    paddingTop: space(4),
-    paddingBottom: space(3)
+    paddingVertical: space(2.5)
   },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  grow: { flex: 1 },
-  list: { gap: space(4), paddingHorizontal: space(4), paddingTop: space(1) },
-  /** Results of the last search, while the new ones do not arrive. */
-  old: { opacity: 0.6 },
-  next: { alignItems: 'center', paddingVertical: space(2) },
-  card: { flexDirection: 'row', alignItems: 'center', gap: space(4), padding: space(4) },
-  photo: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border
+  pressed: { backgroundColor: greyFill(colors) },
+  texts: { flex: 1, minWidth: 0 },
+  line: {
+    height: 0.5,
+    marginLeft: space(4) + PHOTO + AFTER_PHOTO,
+    marginRight: space(4),
+    backgroundColor: colors.input
   },
-  photoSkeleton: { width: 40, height: 40, borderRadius: 20 },
-  details: { flex: 1, minWidth: 0, gap: space(1) },
-  name: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  shrink: { flexShrink: 1 },
-  external: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
+  loading: { paddingTop: space(3) },
+  photoSkeleton: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2 },
   lines: { gap: space(2) }
 }))

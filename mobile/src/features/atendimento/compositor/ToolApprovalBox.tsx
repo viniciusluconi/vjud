@@ -2,8 +2,7 @@ import { ScrollView } from 'react-native'
 
 import type { ToolApproval } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { createStyles, radius, space } from '@/theme'
-import { Button } from '@/ui/Button'
+import { createStyles, greyFill, space } from '@/theme'
 import { Dialog } from '@/ui/Dialog'
 import type { OverlayProps } from '@/ui/overlay'
 import { Text } from '@/ui/Text'
@@ -57,17 +56,8 @@ export function ToolApprovalBox({
       onRequestClose={() => close(false)}
       onClosed={onClosed}
       title={t('ai.toolApprovalTitle')}
-      footer={
-        <>
-          <Button block label={t('globals.messages.approveAndRun')} onPress={() => close(true)} />
-          <Button
-            block
-            variant="outline"
-            label={t('globals.messages.reject')}
-            onPress={() => close(false)}
-          />
-        </>
-      }
+      action={{ label: t('globals.messages.approveAndRun'), onPress: () => close(true) }}
+      cancel={{ label: t('globals.messages.reject'), onPress: () => close(false) }}
     >
       <ToolRequest approval={approval} />
     </Dialog>
@@ -78,8 +68,9 @@ const useStyles = createStyles((colors) => ({
   arguments: {
     maxHeight: 240,
     padding: space(3),
-    borderRadius: radius.md,
-    backgroundColor: colors.muted
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    backgroundColor: greyFill(colors)
   },
   code: { fontFamily: 'Menlo' }
 }))

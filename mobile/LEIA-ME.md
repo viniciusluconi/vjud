@@ -8,7 +8,7 @@ mobile/
   ios/          projeto nativo do iPhone, gerado por `npm run nativo`
   android/      vem depois
   modules/      código nativo próprio (Swift)
-  assets/       fonte, ícones das abas e imagens de abertura
+  assets/       ícone do app, imagens de abertura e a letra da prévia no navegador
   scripts/      geram o tema, os ícones e as imagens a partir do web
   testes/       apoio aos testes; `testes/ficticio` sobe um servidor com dados inventados
 ```
@@ -42,8 +42,9 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 |---|---|
 | `app/` | as rotas. Cada arquivo só aponta para a tela em `features/`. O que está em `app/(app)/` só abre para quem entrou |
 | `features/` | as telas, por área |
-| `ui/` | componentes: botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
-| `theme/` | cores, medidas e letra, gerados do web |
+| `ui/` | componentes: barras, listas, botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
+| `theme/` | cores, geradas do web, e os tamanhos de letra do iPhone |
+| `icons/` | o símbolo do iPhone de cada ícone |
 | `api/` | cliente HTTP, tipos e pedidos de cada área |
 | `shared/` | as regras do web, com tipos: `viajud.ts` e `atendimento.ts` |
 | `session/` | entrada, credencial no Keychain, permissões, bloqueio |
@@ -55,8 +56,15 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 
 - **Textos**: `t('chave')`. Procure primeiro em `i18n/pt-BR.json`; o que só o app diz vai em `src/i18n/textos/`.
 - **Cores e medidas**: `createStyles((colors) => ({…}))` e `space(4)`. Cor escrita à mão não passa no lint.
-- **Letra**: `<Text size="sm" weight="medium" color="mutedForeground">`, nos tamanhos do Tailwind.
-- **Ícones**: `<Icon name="gavel-rounded" />`, com o nome do Material Symbols do web. Depois de usar um novo, `npm run icones`.
+- **Letra**: `<Text size="base" weight="medium" color="mutedForeground">`. Os nomes são os do Tailwind, e os tamanhos, os do iPhone
+  (`base` é o de uma linha de lista).
+- **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web, e `icons/symbols.ts` diz qual símbolo do iPhone ele é. Depois de usar um
+  novo, acrescente-o ali e rode `npm run icones`, que faz os desenhos da prévia no navegador.
+- **Listas**: a lista principal de uma tela vem de `ui/scroll`, que deixa o lugar das barras. O conteúdo passa por trás delas.
+- **Vidro**: só no que flutua (`Glass`, `Header`, `Footer`, `Button`). Nunca em linhas, cartões e balões, nem um sobre o outro. A opacidade dele
+  e do que está em volta não se anima.
+- **Animações**: o que roda em `useAnimatedStyle`, `withTiming` e nos gestos não chama função nossa, nem leva um elemento de tela: no iPhone, o
+  app fecharia. `scripts/worklets.test.js` acusa.
 - **Leituras**: `useScreenQuery` com uma chave por área. A tela coberta por outra não pede nada; ao voltar, atualiza.
 - **Mudanças**: chame a API uma vez e mostre o resultado com `toast`; o que falhou, com `tellFailure`. Nunca repita sozinho o que muda alguma
   coisa.
@@ -65,7 +73,8 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 - **Perguntas**: `await confirm({…})`, `showMenu`, `pickOne`, `pickMany`, `pickDate`. Cada uma devolve a resposta.
 - **Estados**: toda tela mostra carregando, vazio, erro e sem conexão. `QueryView` e `ui/states` cobrem os quatro.
 - **Permissões**: `useCan('viajud:write')`. O que a pessoa não pode fazer não aparece.
-- Uma tela é `<Screen header={<Header … />}>`. O `Screen` traz o aviso de conexão e as folhas.
+- Uma tela é `<Screen header={<Header … />}>`, com `footer={<Footer>…</Footer>}` quando tem um botão principal no fim. O `Screen` traz o aviso de
+  conexão e as folhas.
 - **Tela nova**: um arquivo em `app/(app)/`, o endereço em `navigation/routes` e uma linha em `navigation/screens`, com a permissão que ela pede.
   `navigation/app.test.tsx` abre todas.
 

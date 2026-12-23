@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Children, Fragment, useEffect, useState, type ReactNode } from 'react'
 import {
   AccessibilityInfo,
   Pressable,
@@ -12,8 +12,10 @@ import {
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { createStyles, radius, space, useTheme, type ColorName } from '@/theme'
+import { createStyles, greyFill, space, useTheme, type ColorName } from '@/theme'
+import { touched } from './anchor'
 import { IconButton } from './Button'
+import { BLOCK_RADIUS } from './Card'
 import { Switch } from './controls'
 import { Text } from './Text'
 import { toast } from './toast'
@@ -43,6 +45,8 @@ interface RowProps {
   icon?: IconName
   /** Under the title, in muted text. */
   value?: string
+  /** At the end of the line, or under the title when it does not fit there, in muted text: what is chosen. */
+  detail?: string
   /** At the end of the row: a switch, a count. */
   trailing?: ReactNode
   /** Opens another screen or a sheet: shows a chevron. */
@@ -55,43 +59,102 @@ interface RowProps {
   checked?: boolean
 }
 
-/** Row is a line of a settings page or of the contact panel. */
+/** Row is a line of a group: a setting, something of a contact, or what opens another screen. */
 export function Row({
   title,
   icon,
   value,
+  detail,
   trailing,
   chevron,
   destructive,
   disabled,
   onPress,
-  accessibilityLabel,
+  accessibilityLabel = [title, detail, value].filter(Boolean).join(', '),
   checked
 }: RowProps) {
   const styles = useStyles()
+  const color = destructive ? 'destructive' : 'foreground'
   return (
     <Pressable
-      onPress={onPress}
+      onPress={(event) => {
+        touched(event)
+        onPress?.()
+      }}
       disabled={disabled || !onPress}
       // What is at the end is only reached by itself when the row does nothing.
       accessible={!trailing || Boolean(onPress)}
       accessibilityRole={checked !== undefined ? 'switch' : onPress ? 'button' : undefined}
       accessibilityState={{ checked, disabled }}
-      accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      {icon ? (
-        <Icon name={icon} size={20} color={destructive ? 'destructive' : 'mutedForeground'} />
-      ) : null}
+      {icon ? <Icon name={icon} size={22} color={color} /> : null}
       <View style={styles.rowText}>
-        <Text size="base" color={destructive ? 'destructive' : 'foreground'}>
-          {title}
-        </Text>
-        {value ? <Text color="mutedForeground">{value}</Text> : null}
+        <View style={styles.sides}>
+          <Text size="base" color={color} style={styles.title}>
+            {title}
+          </Text>
+          {detail ? (
+            <Text size="base" color="mutedForeground" style={styles.detail}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
+        {value ? (
+          <Text size="xs" color="mutedForeground">
+            {value}
+          </Text>
+        ) : null}
       </View>
       {trailing}
-      {chevron ? <Icon name="chevron-right-rounded" size={16} color="mutedForeground" /> : null}
+      {chevron ? <Icon name="chevron-right-rounded" size={14} color="mutedForeground" /> : null}
     </Pressable>
+  )
+}
+
+/** Where the line between two rows begins, when they have an icon. */
+const AFTER_ICON = space(4) + 22 + space(3.5)
+
+/** Group is the iPhone's block of rows, with a line between them. */
+export function Group({
+  title,
+  footer,
+  icons,
+  filled,
+  children,
+  style
+}: {
+  title?: string
+  /** Under the block, in small text. */
+  footer?: string
+  /** Of the grey that shows over a sheet, which is of the colour of the block. */
+  filled?: boolean
+  /** The rows begin with an icon, and the line between them after it. */
+  icons?: boolean
+  children: ReactNode
+  style?: StyleProp<ViewStyle>
+}) {
+  const styles = useStyles()
+  return (
+    <View style={style}>
+      {title ? <SectionLabel>{title}</SectionLabel> : null}
+      <View style={[styles.group, filled && styles.filled]}>
+        {Children.toArray(children).map((child, index) => (
+          <Fragment key={index}>
+            {index ? (
+              <View style={[styles.line, { marginLeft: icons ? AFTER_ICON : space(4) }]} />
+            ) : null}
+            {child}
+          </Fragment>
+        ))}
+      </View>
+      {footer ? (
+        <Text size="xs" color="mutedForeground" style={styles.footer}>
+          {footer}
+        </Text>
+      ) : null}
+    </View>
   )
 }
 
@@ -106,7 +169,7 @@ export function SectionLabel({
   const styles = useStyles()
   return (
     <View style={[styles.section, style]}>
-      <Text color="mutedForeground" accessibilityRole="header">
+      <Text weight="semibold" color="mutedForeground" accessibilityRole="header">
         {children}
       </Text>
     </View>
@@ -126,9 +189,12 @@ export function PressableCard({
   const styles = useStyles()
   return (
     <Pressable
-      onPress={onPress}
+      onPress={(event) => {
+        touched(event)
+        onPress?.()
+      }}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [styles.card, style, pressed && onPress && styles.pressed]}
+      style={({ pressed }) => [styles.card, style, pressed && onPress && styles.cardPressed]}
     >
       {children}
     </Pressable>
@@ -216,24 +282,33 @@ const useStyles = createStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(4),
-    minHeight: 48,
-    marginHorizontal: space(2),
+    gap: space(3.5),
+    minHeight: 52,
     paddingHorizontal: space(4),
-    paddingVertical: space(2),
-    borderRadius: radius.xl,
-    borderCurve: 'continuous'
+    paddingVertical: space(2)
   },
   rowText: { flex: 1, minWidth: 0 },
-  pressed: { backgroundColor: colors.chatHover },
-  disabled: { opacity: 0.5 },
-  section: { paddingHorizontal: space(6), paddingTop: space(3), paddingBottom: space(1.5) },
-  card: {
-    padding: space(3.5),
-    borderRadius: radius.lg,
+  // As the iPhone does, a detail that does not fit beside the title goes under it, whole.
+  sides: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space(3) },
+  title: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  detail: { flexShrink: 1, minWidth: 0 },
+  pressed: { backgroundColor: greyFill(colors) },
+  disabled: { opacity: 0.4 },
+  cardPressed: { opacity: 0.7 },
+  group: {
+    backgroundColor: colors.card,
+    borderRadius: BLOCK_RADIUS,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
+    overflow: 'hidden'
+  },
+  filled: { backgroundColor: greyFill(colors) },
+  line: { height: 0.5, marginRight: space(4), backgroundColor: colors.input },
+  footer: { paddingHorizontal: space(4), paddingTop: space(2) },
+  section: { paddingHorizontal: space(4), paddingBottom: space(2) },
+  card: {
+    padding: space(4),
+    borderRadius: BLOCK_RADIUS,
+    borderCurve: 'continuous',
     backgroundColor: colors.card
   }
 }))

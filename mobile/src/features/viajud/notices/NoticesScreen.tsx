@@ -4,62 +4,50 @@ import { useLayoutEffect } from 'react'
 
 import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Header } from '@/ui/Header'
 import { Screen } from '@/ui/Screen'
 import { Loading } from '@/ui/Spinner'
 import { Centered, ErrorState } from '@/ui/states'
-import { Text } from '@/ui/Text'
 import { useViajudAgent } from '../agent'
 import { NoCourt } from '../components/NoCourt'
 import { useCourts } from '../courts'
 import { useListRefresh } from '../useListRefresh'
 import { CourtNotices } from './CourtNotices'
+import { Courts } from './Courts'
 import { lastCourtQuery, openDesk, useDesk } from './desk'
 
 /** NoticesScreen is the list of notices of a court, with the other courts at its top. */
 export function NoticesScreen() {
-  const styles = useStyles()
   const system = useOpenCourt()
   const { canWrite } = useViajudAgent()
-  const { loaded, query, activeDesks, systemById, labelOf, isBusy } = useCourts()
+  const { loaded, query, activeDesks, isBusy } = useCourts()
   const { asking, refreshSystem } = useListRefresh()
-  const title = t('viajud.nav.notices')
+  const reading = asking || isBusy(system)
   return (
     <Screen
+      tab
       header={
         <Header
-          title={
-            <Text
-              size="xl"
-              weight="bold"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              accessibilityRole="header"
-            >
-              {systemById(system) ? `${title} · ${labelOf(system)}` : title}
-            </Text>
-          }
+          title={t('viajud.nav.notices')}
           actions={
             <>
               {system && canWrite ? (
                 <IconButton
+                  header
                   icon="refresh-rounded"
                   label={t('viajud.list.refresh')}
-                  variant="default"
-                  size="icon-sm"
-                  style={styles.refresh}
-                  loading={asking}
-                  disabled={isBusy(system)}
+                  busy={reading}
+                  disabled={reading}
                   onPress={() => void refreshSystem(system)}
                 />
               ) : null}
               <Bell />
             </>
           }
-        />
+        >
+          {system && activeDesks.length > 1 ? <Courts system={system} /> : null}
+        </Header>
       }
     >
       {system ? (
@@ -101,7 +89,3 @@ function useOpenCourt() {
 
   return open === system ? system : ''
 }
-
-const useStyles = createStyles(() => ({
-  refresh: { width: 44, marginLeft: space(2), marginRight: space(1) }
-}))

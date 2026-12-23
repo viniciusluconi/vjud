@@ -1,14 +1,118 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 
-import type { Draft } from '@/api/types/atendimento'
+import type { Channel, Draft, LastMessage, Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
+import type { IconName } from '@/icons/Icon'
 import { oneLine } from '@/lib/text'
+import {
+  getMessageDeliveryStatus,
+  isAudio,
+  isPicture,
+  isStickerMessage,
+  isVideo,
+  isVoiceMessage,
+  type DeliveryStatus
+} from '@/shared/atendimento'
+import type { ColorName } from '@/theme'
+import type { RowItem } from './listData'
 
-// What fits in the line of a row is far less than this.
+// What fits in the two lines of a row is far less than this.
 const LONGEST = 200
 
-/** rowText is a text for the single line of a row, where a line break would end it. */
+/** rowText is a text for the lines of a row, where a line break would end them. */
 export const rowText = (text: string | null | undefined) => oneLine(text?.slice(0, LONGEST))
+
+// ---------------------------------------------------------------- the last message
+
+/** A small drawing before the text of a row. */
+export interface Sign {
+  icon: IconName
+  /** Without one it is quiet, as the text. */
+  color?: ColorName
+  /** What it says to who does not see the screen, when nothing else says it. */
+  label?: string
+}
+
+interface LastLine {
+  text: string
+  signs: Sign[]
+  /** Said aloud before the text: who wrote it, or that it is a note. */
+  from?: string
+}
+
+const TICKS: Record<DeliveryStatus, Sign> = {
+  sent: { icon: 'check-rounded', label: t('globals.terms.sent') },
+  delivered: { icon: 'done-all-rounded', label: t('globals.terms.delivered') },
+  read: { icon: 'done-all-rounded', color: 'primary', label: t('globals.terms.read') }
+}
+
+/**
+ * lastLine says what a row shows of its last message. `last` is what else is known of it, while it is; a server that
+ * tells nothing more (`supported`) leaves an arrow in what the office answered.
+ */
+export function lastLine(
+  row: RowItem,
+  last: LastMessage | undefined,
+  supported: boolean
+): LastLine {
+  const text = rowText(row.last_message)
+  const agent = t('globals.terms.agent')
+  if (!last) {
+    // A note, or something that happened to the conversation, is newer than what was said to the contact.
+    const isPublic = row.last_message_at === row.last_interaction_at
+    if (row.last_message_sender !== 'agent' || !isPublic) return { text, signs: [] }
+    return { text, from: agent, signs: supported ? [] : [{ icon: 'reply-rounded' }] }
+  }
+  if (last.type === 'activity') return { text, signs: [] }
+  const file = fileOf(last, text, row.inbox_channel)
+  const line: LastLine = { text: file?.text ?? text, signs: file ? [file.sign] : [] }
+  if (last.private)
+    return {
+      ...line,
+      from: t('globals.terms.privateNote'),
+      signs: [{ icon: 'lock-rounded' }, ...line.signs]
+    }
+  if (last.type === 'incoming') return line
+  return { ...line, from: agent, signs: [...progressOf(last, row.inbox_channel), ...line.signs] }
+}
+
+function progressOf(last: LastMessage, channel: Channel | null): Sign[] {
+  if (last.status === 'failed')
+    return [{ icon: 'error-rounded', color: 'destructive', label: t('app.thread.notSent') }]
+  if (last.status === 'pending')
+    return [{ icon: 'schedule-rounded', label: t('globals.messages.sending') }]
+  const { type, status, created_at, contact_last_seen_at } = last
+  const meta = { provider_status: last.provider_status || undefined }
+  const message = { status, created_at, private: false, meta } as Message
+  const far = getMessageDeliveryStatus(message, type, {
+    // Of an inbox that was deleted, only that it was sent.
+    inbox_channel: channel ?? 'email',
+    contact_last_seen_at
+  })
+  return far ? [TICKS[far]] : []
+}
+
+/** fileOf draws the kind of its first file, and names what the server only calls a file or a picture. */
+function fileOf(
+  { content_type, file_name }: LastMessage,
+  text: string,
+  channel: Channel | null
+): { sign: Sign; text?: string } | undefined {
+  if (!content_type) return undefined
+  const file = { content_type }
+  const hasText = text !== '' && text !== fileText(content_type)
+  // An e-mail has its text and, with it, any files.
+  if (channel === 'email' && hasText) return { sign: { icon: 'attach-file-rounded' } }
+  if (isStickerMessage([file], hasText))
+    return { sign: { icon: 'sticker-outline-rounded' }, text: t('conversation.media.sticker') }
+  if (isPicture(file)) return { sign: { icon: 'photo-camera-rounded' } }
+  if (isVideo(file)) return { sign: { icon: 'smart-display-rounded' } }
+  if (isAudio(file))
+    return { sign: { icon: isVoiceMessage(file) ? 'mic-rounded' : 'headphones-outline-rounded' } }
+  return { sign: { icon: 'draft-rounded' }, text: hasText ? undefined : file_name || undefined }
+}
+
+// ---------------------------------------------------------------- drafts
 
 /**
  * draftTexts gives, by conversation, what the person began to write there. Of an answer and a note, it is the

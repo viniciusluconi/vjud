@@ -12,7 +12,7 @@ import {
 import { create } from 'zustand'
 
 import { fonts } from './typography'
-import { bubble, colors, easing, radius, textSizes } from './values.generated'
+import { colors, easing, radius } from './values.generated'
 
 export type Scheme = 'light' | 'dark'
 export type ColorName = keyof (typeof colors)['light']
@@ -26,7 +26,7 @@ export interface Theme {
 /** space is Tailwind's 4-point step: space(4) is the web's `p-4`. */
 export const space = (steps: number) => steps * 4
 
-export { bubble, easing, radius, textSizes }
+export { easing, radius }
 
 // ---------------------------------------------------------------- appearance
 
@@ -107,6 +107,9 @@ export function withAlpha(color: string, alpha: number) {
   const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex[1]!.slice(at, at + 2), 16))
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
+
+/** greyFill is the iPhone's grey behind a field or a plain button: it is seen over any page. */
+export const greyFill = (colors: Colors) => withAlpha(colors.mutedForeground, 0.12)
 
 type NavigationTheme = NonNullable<ComponentProps<typeof NavigationThemeProvider>['value']>
 

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
 import { errorMessage } from '@/api/errors'
@@ -16,12 +16,14 @@ import { signInWithProvider } from '@/session/sso'
 import { useSession } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
-import { NoteBox } from '@/ui/Card'
-import { Field, Input, PasswordInput, type InputHandle } from '@/ui/Input'
+import { NoteBox, Separator } from '@/ui/Card'
+import type { InputHandle } from '@/ui/Input'
+import { Group } from '@/ui/rows'
 import { Loading } from '@/ui/Spinner'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { Frame, FrameLink } from './Frame'
+import { EntryField } from './EntryField'
+import { Frame } from './Frame'
 
 /** The built-in administrator signs in by this name instead of an e-mail. */
 const BUILT_IN = 'System'
@@ -76,12 +78,29 @@ function ServerForm({ onChosen }: { onChosen: (server: string) => void }) {
   }
 
   return (
-    <Frame title="Vjud" subtitle={t('auth.signIn')} error={error} attempts={attempts}>
-      <Field muted label={t('app.signIn.server')} hint={t('app.signIn.serverHint')}>
-        <Input
+    <Frame
+      title="Vjud"
+      subtitle={t('auth.signIn')}
+      error={error}
+      attempts={attempts}
+      action={
+        <Button
+          block
+          size="lg"
+          label={t('globals.terms.continue')}
+          loading={busy}
+          disabled={!text.trim()}
+          onPress={() => void submit()}
+          testID="continuar"
+        />
+      }
+    >
+      <Group title={t('app.signIn.server')} footer={t('app.signIn.serverHint')}>
+        <EntryField
+          label={t('app.signIn.server')}
+          placeholder={t('app.signIn.serverPlaceholder')}
           value={text}
           onChangeText={setText}
-          placeholder={t('app.signIn.serverPlaceholder')}
           keyboardType="url"
           textContentType="URL"
           autoCapitalize="none"
@@ -89,18 +108,10 @@ function ServerForm({ onChosen }: { onChosen: (server: string) => void }) {
           autoFocus
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
-          invalid={error !== ''}
+          wrong={error !== ''}
           testID="servidor"
         />
-      </Field>
-      <Button
-        block
-        label={t('globals.terms.continue')}
-        loading={busy}
-        disabled={!text.trim()}
-        onPress={() => void submit()}
-        testID="continuar"
-      />
+      </Group>
     </Frame>
   )
 }
@@ -111,6 +122,7 @@ interface ServerInfo {
 }
 
 function Credentials({ server, onChangeServer }: { server: string; onChangeServer: () => void }) {
+  const styles = useStyles()
   const query = useQuery({
     queryKey: ['servidor', server],
     queryFn: async ({ signal }): Promise<ServerInfo> => {
@@ -122,12 +134,17 @@ function Credentials({ server, onChangeServer }: { server: string; onChangeServe
     }
   })
   const footer = (
-    <>
-      <Text size="xs" color="mutedForeground">
+    <View style={styles.server}>
+      <Text size="xs" color="mutedForeground" align="center">
         {serverName(server)}
       </Text>
-      <FrameLink label={t('app.signIn.changeServer')} onPress={onChangeServer} />
-    </>
+      <Button
+        size="sm"
+        variant="ghost"
+        label={t('app.signIn.changeServer')}
+        onPress={onChangeServer}
+      />
+    </View>
   )
   if (query.data) return <SignInForm server={server} info={query.data} footer={footer} />
   return (
@@ -148,7 +165,7 @@ function SignInForm({
 }: {
   server: string
   info: ServerInfo
-  footer: React.ReactNode
+  footer: ReactNode
 }) {
   const styles = useStyles()
   const notice = useSession((state) => state.notice)
@@ -194,6 +211,22 @@ function SignInForm({
     void attempt('password', () => signIn(server, email.trim(), secret))
   }
 
+  const providerButtons = offered.map((provider) => (
+    <Button
+      key={provider.id}
+      block
+      size="lg"
+      variant="outline"
+      label={provider.name}
+      leading={<ProviderLogo provider={provider} server={server} />}
+      loading={busy === provider.id}
+      disabled={busy !== null && busy !== provider.id}
+      onPress={() =>
+        void attempt(provider.id, () => signInWithProvider(server, appInfo!, provider.id))
+      }
+    />
+  ))
+
   return (
     <Frame
       title={config['app.site_name'] || 'Vjud'}
@@ -201,82 +234,78 @@ function SignInForm({
       error={error}
       attempts={attempts}
       footer={footer}
-    >
-      {notice && !error ? <NoteBox>{notice}</NoteBox> : null}
-      {offered.length ? (
-        <View style={styles.providers}>
-          {offered.map((provider) => (
-            <Button
-              key={provider.id}
-              block
-              variant="outline"
-              label={provider.name}
-              leading={<ProviderLogo provider={provider} server={server} />}
-              loading={busy === provider.id}
-              disabled={busy !== null}
-              onPress={() =>
-                void attempt(provider.id, () => signInWithProvider(server, appInfo!, provider.id))
-              }
-            />
-          ))}
-        </View>
-      ) : null}
-      {offered.length && local ? (
-        <View style={styles.divider}>
-          <View style={styles.rule} />
-          <Text size="xs" color="mutedForeground" uppercase>
-            {t('auth.orContinueWith')}
-          </Text>
-          <View style={styles.rule} />
-        </View>
-      ) : null}
-      {local ? (
-        <>
-          <View style={styles.fields}>
-            <Field muted label={t('globals.terms.email')}>
-              <Input
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                textContentType="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                returnKeyType="next"
-                submitBehavior="submit"
-                onSubmitEditing={() => password.current?.focus()}
-                invalid={submitted && !validEmail}
-                testID="email"
-              />
-            </Field>
-            <Field muted label={t('globals.terms.password')}>
-              <PasswordInput
-                ref={password}
-                value={secret}
-                onChangeText={setSecret}
-                returnKeyType="go"
-                onSubmitEditing={submit}
-                invalid={submitted && !secret}
-                testID="senha"
-              />
-            </Field>
-            <FrameLink
-              label={t('auth.forgotPassword')}
-              style={styles.forgot}
-              onPress={() => router.navigate(routes.forgotPassword())}
-            />
-          </View>
+      action={
+        local ? (
           <Button
             block
+            size="lg"
             label={t('auth.signInButton')}
             busyLabel={t('auth.loggingIn')}
             loading={busy === 'password'}
-            disabled={busy !== null}
+            disabled={busy !== null && busy !== 'password'}
             onPress={submit}
             testID="entrar"
           />
-        </>
+        ) : offered.length ? (
+          // Without a password they are the only way in.
+          <View style={styles.providers}>{providerButtons}</View>
+        ) : null
+      }
+      after={
+        local && offered.length ? (
+          <View style={styles.providers}>
+            <View style={styles.divider}>
+              <Separator style={styles.rule} />
+              <Text size="xs" color="mutedForeground">
+                {t('auth.orContinueWith')}
+              </Text>
+              <Separator style={styles.rule} />
+            </View>
+            {providerButtons}
+          </View>
+        ) : null
+      }
+    >
+      {notice && !error ? <NoteBox>{notice}</NoteBox> : null}
+      {local ? (
+        <View style={styles.fields}>
+          <Group>
+            <EntryField
+              label={t('globals.terms.email')}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              textContentType="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => password.current?.focus()}
+              wrong={submitted && !validEmail}
+              testID="email"
+            />
+            <EntryField
+              password
+              ref={password}
+              label={t('globals.terms.password')}
+              value={secret}
+              onChangeText={setSecret}
+              returnKeyType="go"
+              onSubmitEditing={submit}
+              wrong={submitted && !secret}
+              testID="senha"
+            />
+          </Group>
+          <Button
+            size="sm"
+            variant="ghost"
+            label={t('auth.forgotPassword')}
+            onPress={() => router.navigate(routes.forgotPassword())}
+            style={styles.forgot}
+          />
+        </View>
       ) : offered.length ? null : (
         <NoteBox tone="warning">{t('app.signIn.ssoOutdated')}</NoteBox>
       )}
@@ -293,11 +322,12 @@ function ProviderLogo({ provider, server }: { provider: SsoProvider; server: str
   return <Image source={{ uri }} style={styles.logo} contentFit="contain" />
 }
 
-const useStyles = createStyles((colors) => ({
-  providers: { gap: space(3) },
-  logo: { width: 20, height: 20 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
-  rule: { flex: 1, height: 1, backgroundColor: colors.border },
-  fields: { gap: space(3) },
-  forgot: { alignSelf: 'flex-start' }
+const useStyles = createStyles(() => ({
+  server: { alignItems: 'center' },
+  fields: { gap: space(1) },
+  forgot: { alignSelf: 'flex-start' },
+  providers: { gap: space(2.5) },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: space(3), marginBottom: space(1) },
+  rule: { flex: 1 },
+  logo: { width: 20, height: 20 }
 }))

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { useAgentById } from '@/api/people'
 import type { Reaction } from '@/api/types/atendimento'
@@ -8,10 +8,11 @@ import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
+import { SheetScroll } from '@/ui/SheetFrame'
 import { Text } from '@/ui/Text'
 import type { OpenConversation } from './context'
 import { groupReactions, officeName } from './messageActions'
@@ -58,7 +59,7 @@ function ReactionsSheet({
         accessibilityState={{ selected }}
         style={[styles.tab, selected && styles.tabOn]}
       >
-        <Text color={selected ? 'foreground' : 'mutedForeground'} tabular>
+        <Text weight="semibold" color={selected ? 'primary' : 'mutedForeground'} tabular>
           {`${label} ${count}`}
         </Text>
       </Pressable>
@@ -87,7 +88,7 @@ function ReactionsSheet({
         {groups.length > 1 ? tab('', t('conversation.reactions.all'), reactions.length) : null}
         {groups.map((group) => tab(group.emoji, group.emoji, group.count))}
       </View>
-      <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.list}>
+      <SheetScroll contentContainerStyle={styles.list}>
         {shown.map((reaction) => (
           <Person
             key={reaction.from + reaction.emoji}
@@ -96,7 +97,7 @@ function ReactionsSheet({
             onRemove={canReact && reaction.from === 'agent' ? () => close('remove') : undefined}
           />
         ))}
-      </ScrollView>
+      </SheetScroll>
     </Sheet>
   )
 }
@@ -128,11 +129,11 @@ function Person({
     >
       <Avatar name={ofOffice ? reaction.name : name} uri={photo} size={40} />
       <View style={styles.name}>
-        <Text size="15" numberOfLines={1}>
+        <Text size="base" numberOfLines={1}>
           {name}
         </Text>
         {onRemove ? (
-          <Text size="13" color="mutedForeground">
+          <Text size="xs" color="mutedForeground">
             {t('app.thread.touchToRemove')}
           </Text>
         ) : null}
@@ -151,32 +152,31 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     gap: space(2),
     paddingHorizontal: space(4),
-    paddingTop: space(3),
-    paddingBottom: space(3),
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border
+    paddingTop: space(1),
+    paddingBottom: space(2)
   },
   tab: {
-    minHeight: 32,
+    minHeight: 34,
+    minWidth: 44,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space(3),
+    paddingHorizontal: space(3.5),
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.input
+    backgroundColor: greyFill(colors)
   },
-  tabOn: { borderColor: 'transparent', backgroundColor: colors.chatSelected },
-  list: { paddingHorizontal: space(2.5), paddingVertical: space(2) },
+  tabOn: { backgroundColor: colors.accent },
+  list: { paddingHorizontal: space(2) },
   person: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    minHeight: 52,
+    minHeight: 60,
     paddingHorizontal: space(2),
-    paddingVertical: space(1.5),
-    borderRadius: 12,
+    paddingVertical: space(2),
+    borderRadius: 26,
     borderCurve: 'continuous'
   },
-  pressed: { backgroundColor: colors.chatHover },
+  pressed: { backgroundColor: greyFill(colors) },
   name: { flex: 1, minWidth: 0 },
-  emoji: { fontSize: 22, lineHeight: 28 }
+  emoji: { fontSize: 26, lineHeight: 32 }
 }))

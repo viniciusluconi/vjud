@@ -11,12 +11,19 @@ export interface PdfReaderRef {
   find: () => Promise<void>
 }
 
+/** What floats over the ends of a file: it begins after that, and goes behind it as it scrolls. */
+interface Covered {
+  top: number
+  bottom: number
+}
+
 export interface PdfReaderProps {
   ref?: Ref<PdfReaderRef>
   /** A file of the phone. */
   file: string
   /** Behind the pages. */
   surface: ColorValue
+  covered?: Covered
   style?: StyleProp<ViewStyle>
   onLoad: (pages: number) => void
   onFail: (reason: PdfFailure) => void
@@ -25,6 +32,7 @@ export interface PdfReaderProps {
 
 export interface QuickLookProps {
   file: string
+  covered?: Covered
   style?: StyleProp<ViewStyle>
   /** The iPhone does not know this kind of file. */
   onFail: () => void
@@ -55,6 +63,8 @@ export interface MenuEntry {
   isChecked?: boolean
   /** Neighbours of another group come after a line. */
   group: number
+  /** The name of its group, over the first of it. */
+  heading?: string
 }
 
 export interface QuestionText {

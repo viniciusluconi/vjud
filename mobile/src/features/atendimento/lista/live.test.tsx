@@ -1,13 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
-import { act } from '@testing-library/react-native'
+import { QueryObserver, useQuery } from '@tanstack/react-query'
+import { act, screen } from '@testing-library/react-native'
 
 import { queryClient } from '@/api/queries'
 import type { ConversationListItem, Inbox, PushedConversation } from '@/api/types/atendimento'
 import { events, type ServerEvents } from '@/realtime/events'
 import { followList } from '@/realtime/socket'
-import { conversationPage, conversationRow } from '../../../../testes/conversas'
+import { useSession } from '@/session/store'
+import { conversationPage, conversationRow, lastMessage } from '../../../../testes/conversas'
 import { renderUi, signInAs } from '../../../../testes/render'
+import { serve } from '../../../../testes/server'
+import { useRecents } from '../busca/recents'
 import { conversationKeys, inboxesQuery } from '../queries'
+import { ConversationRow } from './ConversationRow'
 import { listKey, listQuery, shownRows, type ListData } from './listData'
 import { chooseInbox, chooseList, type ListRef } from './lists'
 import { useTyping, watchConversations } from './live'
@@ -200,6 +204,79 @@ describe('what was read, here or on another device', () => {
     hear('new_message', message('a', 'contact', { last_message_at: '2026-12-22T14:00:00Z' }))
     expect(row(ALL, 'a')?.unread_message_count).toBe(0)
   })
+})
+
+describe('how far the last message got', () => {
+  const at = '2026-12-22T14:00:00Z'
+  const answer = { last_message: 'Segue', last_message_sender: 'agent' as const }
+  const Row = () => (
+    <ConversationRow
+      row={
+        useQuery({ ...listQuery({ list: ALL, inbox: null }), enabled: false }).data!.pages[0]!
+          .results[0]!
+      }
+      today={new Date()}
+      team={undefined}
+      draft={undefined}
+      showSubject
+      onPress={() => undefined}
+    />
+  )
+  const name = () => screen.getByRole('button').props.accessibilityLabel
+  /** The server says something, and what it makes the app ask is answered. */
+  const tell = <Name extends keyof ServerEvents>(event: Name, data: object) =>
+    act(async () => {
+      hear(event, data as ServerEvents[Name])
+      await jest.advanceTimersByTimeAsync(10)
+    })
+
+  beforeEach(() => {
+    signInAs(['conversations:read', 'conversations:read_all', 'messages:read'])
+    useSession.setState({
+      appInfo: { session: true, oidc: true, push: false, last_messages: true }
+    })
+  })
+  afterEach(() => useSession.setState({ appInfo: null }))
+
+  test('is asked at each new message, and follows what the server says of it', async () => {
+    const asked = serve({
+      'GET /api/v1/app/last-messages': [lastMessage('a', { uuid: 'm1', created_at: at })]
+    })
+    load(ALL, [conversationRow('a')])
+    await renderUi(<Row />)
+    await tell('new_message', message('a', ME, answer))
+    expect(asked.map(({ query }) => query.uuids)).toEqual(['a'])
+    expect(name()).toMatch(/Agente: Segue, Enviada$/)
+    const update = { conversation_uuid: 'a', uuid: 'm1' }
+    await tell('message_update', { ...update, meta: { provider_status: 'delivered' } })
+    expect(name()).toMatch(/Agente: Segue, Entregue$/)
+    await tell('message_update', { ...update, meta: { provider_status: 'read' } })
+    expect(name()).toMatch(/Agente: Segue, Lida$/)
+    expect(asked).toHaveLength(1)
+  })
+
+  test('on the site of the office, is known by when the contact was last there', async () => {
+    serve({ 'GET /api/v1/app/last-messages': [lastMessage('a', { created_at: at })] })
+    load(ALL, [conversationRow('a', { inbox_channel: 'livechat' })])
+    await renderUi(<Row />)
+    await tell('new_message', message('a', ME, { ...answer, inbox_channel: 'livechat' }))
+    expect(name()).toMatch(/, Enviada$/)
+    await tell('conversation_update', { uuid: 'a', contact_last_seen_at: '2026-12-22T14:01:00Z' })
+    expect(name()).toMatch(/, Lida$/)
+  })
+})
+
+test('a conversation that is opened is offered by the search, until it is deleted', () => {
+  load(ALL, [conversationRow('a')])
+  const open = new QueryObserver(queryClient, {
+    queryKey: [...conversationKeys.opened, 'a', 'mensagens'],
+    enabled: false
+  })
+  const close = open.subscribe(() => undefined)
+  expect(useRecents.getState().uuids).toEqual(['a'])
+  close()
+  hear('conversation_deleted', { uuid: 'a' })
+  expect(useRecents.getState().uuids).toEqual([])
 })
 
 test('a pin made on another device takes the conversation to the top', () => {

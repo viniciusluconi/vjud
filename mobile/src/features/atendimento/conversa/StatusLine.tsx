@@ -9,8 +9,7 @@ import { getMessageDeliveryStatus, type DeliveryStatus } from '@/shared/atendime
 import { createStyles, space, useTheme, type ColorName } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
-import { BUBBLE_COLORS, type BubbleTone } from './Bubble'
-import { Touch } from './Touch'
+import { bubble, BUBBLE_COLORS, type BubbleTone } from './Bubble'
 
 type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: string | null }
 
@@ -23,60 +22,56 @@ const TICKS: Record<DeliveryStatus, { icon: IconName; label: string }> = {
 interface Mark {
   icon: IconName
   size: number
-  label?: string
+  label: string
   color?: ColorName
 }
 
 const GAP = 4
-const TIME_WIDTH = 31
+const TIME_WIDTH = 34
+
+/** On its way out of the phone, or of the server. */
+export const isSending = ({ type, status }: Message) => type === 'outgoing' && status === 'pending'
 
 /** marksOf lists the icons beside the time: before it, and after it. */
-function marksOf(message: Message, conversation: Channel, canRetry: boolean) {
+function marksOf(message: Message, conversation: Channel) {
   const { meta } = message
   const tick = getMessageDeliveryStatus(message, message.type, conversation)
-  const failed = message.status === 'failed'
   const after: (Mark | false | undefined)[] = [
+    isSending(message) && {
+      icon: 'schedule-outline-rounded',
+      size: 14,
+      label: t('globals.messages.sending')
+    },
     tick !== null && { ...TICKS[tick], size: 15, color: tick === 'read' ? 'primary' : undefined },
     meta.wa_business_app && {
       icon: 'phone-android-outline-rounded',
-      size: 12,
+      size: 13,
       label: t('admin.inbox.whatsapp.embeddedSignup.businessAppLabel')
     },
     meta.continuity_emailed && {
       icon: 'mail-outline-rounded',
-      size: 12,
+      size: 13,
       label: t('conversation.sentViaEmail')
-    },
-    failed && {
-      icon: 'error-outline-rounded',
-      size: 12,
-      color: 'destructive',
-      label: t('app.thread.notSent')
-    },
-    failed && canRetry && { icon: 'replay-rounded', size: 12 }
+    }
   ]
   const before: Mark[] = message.private
-    ? [{ icon: 'lock-outline-rounded', size: 11, label: t('globals.terms.privateNote') }]
+    ? [{ icon: 'lock-outline-rounded', size: 12, label: t('globals.terms.privateNote') }]
     : []
   return { before, after: after.filter((mark) => Boolean(mark)) as Mark[] }
 }
 
 // A space of the text's font, and the least room between the last word and the time.
 const SPACE_WIDTH = 0.28125
-const ROOM = 8
+const ROOM = 14
 
 /**
- * statusTail is what goes after a text's last word so the time fits over the last line: spaces that never
- * leave the word, so when they do not fit both go to the next line, as in WhatsApp.
+ * statusTail is what goes after a text's last word so the time fits over the last line: spaces that never leave each
+ * other, so when they do not fit the time gets a line of its own, as in WhatsApp.
  */
-export function statusTail(
-  message: Message,
-  conversation: Channel,
-  { canRetry, fontSize }: { canRetry: boolean; fontSize: number }
-) {
-  const { before, after } = marksOf(message, conversation, canRetry)
-  const width = [...before, ...after].reduce((sum, { size }) => sum + size + GAP, TIME_WIDTH)
-  return '\u00a0'.repeat(Math.ceil((width + ROOM) / (fontSize * SPACE_WIDTH)))
+export function statusTail(message: Message, conversation: Channel, fontSize: number) {
+  const { before, after } = marksOf(message, conversation)
+  const width = [...before, ...after].reduce((sum, { size }) => sum + size + GAP, TIME_WIDTH + ROOM)
+  return ` ${'\u00a0'.repeat(Math.ceil(width / (fontSize * SPACE_WIDTH)) - 1)}`
 }
 
 const MENU_ACTION = [{ name: 'menu', label: t('conversation.message.options') }]
@@ -85,34 +80,22 @@ interface Props {
   message: Message
   conversation: Channel
   tone: BubbleTone
-  canRetry?: boolean
-  /** Over a photo it is white; over a sticker it has a small bubble of its own. */
+  /** Whose it is, for who does not see the side and the colour of the bubble. */
+  author?: string
+  /** Over a photo it is white; under a sticker it has a small bubble of its own. */
   over?: 'photo' | 'sticker'
-  /** What to do about a message that was not sent. */
-  onPress?: () => void
   /** Opens the message's menu for a screen reader, which has no bubble to hold. */
   onMenu?: () => void
   style?: StyleProp<ViewStyle>
 }
 
 /** StatusLine is the time of a message and how far it got. */
-export function StatusLine({
-  message,
-  conversation,
-  tone,
-  canRetry = false,
-  over,
-  onPress,
-  onMenu,
-  style
-}: Props) {
+export function StatusLine({ message, conversation, tone, author, over, onMenu, style }: Props) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
-  const { before, after } = marksOf(message, conversation, canRetry)
+  const { before, after } = marksOf(message, conversation)
   const white = over === 'photo' ? fixedColors.white : undefined
   const time = clockTime(message.created_at)
-  // On the screen it is a faded bubble with a spinner.
-  const sending = message.type === 'outgoing' && message.status === 'pending'
 
   const draw = (mark: Mark) => {
     // Over a dark picture the read ticks are lighter.
@@ -129,14 +112,14 @@ export function StatusLine({
   }
 
   return (
-    <Touch
-      onPress={onPress}
-      hitSlop={16}
+    <View
+      accessible
+      accessibilityRole="text"
       accessibilityLabel={[
+        author,
         ...before.map(({ label }) => label),
         time,
-        ...after.map(({ label }) => label),
-        sending && t('globals.messages.sending')
+        ...after.map(({ label }) => label)
       ]
         .filter(Boolean)
         .join(', ')}
@@ -144,22 +127,25 @@ export function StatusLine({
       onAccessibilityAction={onMenu}
       style={[
         styles.line,
+        after.length > 0 && styles.ticked,
         over === 'photo' && styles.photo,
         over === 'sticker' && [styles.sticker, { backgroundColor: colors[BUBBLE_COLORS[tone]] }],
         style
       ]}
     >
       {before.map(draw)}
-      <Text size="11" color="mutedForeground" tabular style={white && styles.white}>
+      <Text size="12" color="mutedForeground" tabular style={white && styles.white}>
         {time}
       </Text>
       {after.map(draw)}
-    </Touch>
+    </View>
   )
 }
 
-/** How far the time goes below the last line of a text. */
-export const STATUS_DROP = 2
+/** The letters of the time are 7 over the end of the bubble, and the line they are in goes on under them. */
+const DROP = -4
+// One line of text with these around it is 39 high, so that the corners close.
+const LEAST = 25
 
 /** WithStatus draws a text with the time over the end of its last line, for which the text left room. */
 export function WithStatus({ status, children }: { status: ReactNode; children: ReactNode }) {
@@ -172,17 +158,29 @@ export function WithStatus({ status, children }: { status: ReactNode; children: 
   )
 }
 
+/** StatusBelow gives the time a line of its own, at the end of the bubble. */
+export function StatusBelow({
+  children,
+  style
+}: {
+  children: ReactNode
+  style?: StyleProp<ViewStyle>
+}) {
+  const styles = useStyles()
+  return <View style={[styles.below, style]}>{children}</View>
+}
+
 const useStyles = createStyles(() => ({
   line: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: GAP },
-  photo: { position: 'absolute', right: 9, bottom: 7 },
+  ticked: { marginRight: 2 },
+  photo: { position: 'absolute', right: bubble.paddingHorizontal, bottom: 7, marginRight: 0 },
   sticker: {
-    position: 'absolute',
-    right: space(1),
-    bottom: space(1),
-    paddingHorizontal: space(1.5),
-    paddingVertical: space(0.5),
-    borderRadius: 999,
-    boxShadow: shadows.small
+    marginTop: space(1),
+    marginRight: 0,
+    minHeight: 21,
+    paddingHorizontal: space(2),
+    borderRadius: 10,
+    boxShadow: shadows.bubble
   },
   white: {
     color: fixedColors.white,
@@ -190,6 +188,7 @@ const useStyles = createStyles(() => ({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 1
   },
-  withStatus: { paddingBottom: STATUS_DROP },
-  overLastLine: { position: 'absolute', right: 0, bottom: 0 }
+  withStatus: { minHeight: LEAST },
+  overLastLine: { position: 'absolute', right: 0, bottom: DROP },
+  below: { marginTop: 1, marginBottom: DROP }
 }))

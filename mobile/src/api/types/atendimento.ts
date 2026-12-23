@@ -596,6 +596,24 @@ export interface ConversationListItem {
   pinned: boolean // my pin
 }
 
+/** What the list shows of a conversation's last message besides its text. Only from /app/last-messages. */
+export interface LastMessage {
+  conversation_uuid: UUID
+  uuid: UUID
+  type: Message['type']
+  private: boolean
+  status: Message['status']
+  provider_status:
+    NonNullable<MessageMeta['provider_status']> | '' /* how far WhatsApp says it got */
+  sender_id: number
+  sender_type: Message['sender_type']
+  content_type: string /* of its first file; '' without any */
+  file_name: string
+  files: number
+  created_at: ISODate
+  contact_last_seen_at: ISODate | null // live chat
+}
+
 export type PushedConversation = Omit<
   ConversationListItem,
   'unread_message_count' | 'mentioned_message_uuid' | 'pinned'

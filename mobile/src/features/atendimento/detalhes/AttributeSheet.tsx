@@ -4,7 +4,7 @@ import { View } from 'react-native'
 import type { CustomAttribute } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
-import { Button } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { DateField } from '@/ui/DateField'
 import { Field, Input, type InputProps } from '@/ui/Input'
 import type { OverlayProps } from '@/ui/overlay'
@@ -48,6 +48,15 @@ export function AttributeSheet({
       onClosed={onClosed}
       title={name}
       description={description}
+      action={
+        <IconButton
+          header
+          variant="default"
+          icon="check-rounded"
+          label={t('globals.messages.save')}
+          onPress={save}
+        />
+      }
     >
       <View style={styles.content}>
         <Field error={error}>
@@ -66,23 +75,19 @@ export function AttributeSheet({
             />
           )}
         </Field>
-        <View style={styles.buttons}>
-          <Button block label={t('globals.messages.save')} onPress={save} />
-          {known ? (
-            <Button
-              block
-              variant="outline"
-              label={t('globals.terms.remove')}
-              onPress={() => close(null)}
-            />
-          ) : null}
-        </View>
+        {known ? (
+          <Button
+            block
+            variant="outline"
+            label={t('globals.terms.remove')}
+            onPress={() => close(null)}
+          />
+        ) : null}
       </View>
     </Sheet>
   )
 }
 
 const useStyles = createStyles(() => ({
-  content: { gap: space(4), paddingHorizontal: space(4), paddingTop: space(3) },
-  buttons: { gap: space(2) }
+  content: { gap: space(4), paddingHorizontal: space(4), paddingTop: space(1) }
 }))

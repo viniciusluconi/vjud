@@ -10,6 +10,7 @@ import { countText } from '@/ui/Badge'
 import { IconButton } from '@/ui/Button'
 import { Header } from '@/ui/Header'
 import { Text } from '@/ui/Text'
+import { CAPSULE_PHOTO, NameCapsule } from '../conversa/NameCapsule'
 import { openItemsQuery } from './threads'
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
   onOpenItems: () => void
 }
 
-/** AssistantHeader names the AI and says how much waits for the team. */
+/** AssistantHeader names the AI and says how much waits for the team, which a touch lists. */
 export function AssistantHeader({ assistant, thread, onOpenItems }: Props) {
   const styles = useStyles()
   const { data: open } = useQuery({ ...openItemsQuery(assistant), enabled: thread !== undefined })
@@ -28,25 +29,18 @@ export function AssistantHeader({ assistant, thread, onOpenItems }: Props) {
   const label = t('aiThread.open.title')
   return (
     <Header
+      overThread
       leave="back"
       title={
-        <View style={styles.assistant}>
-          <Avatar assistant name={thread?.name} uri={thread?.avatar_url} size={40} />
-          <View style={styles.names}>
-            <Text
-              size="base"
-              weight="semibold"
-              numberOfLines={1}
-              accessibilityRole="header"
-              style={styles.name}
-            >
-              {thread?.name ?? t('aiThread.pageTitle')}
-            </Text>
-            <Text size="xs" color="mutedForeground" numberOfLines={1}>
-              {pending ? t('aiThread.subtitlePending', pending) : t('aiThread.subtitle')}
-            </Text>
-          </View>
-        </View>
+        <NameCapsule
+          photo={
+            <Avatar assistant name={thread?.name} uri={thread?.avatar_url} size={CAPSULE_PHOTO} />
+          }
+          name={thread?.name ?? t('aiThread.pageTitle')}
+          detail={pending ? t('aiThread.subtitlePending', pending) : t('aiThread.subtitle')}
+          accessibilityHint={label}
+          onPress={thread && onOpenItems}
+        />
       }
       actions={
         thread ? (
@@ -58,37 +52,37 @@ export function AssistantHeader({ assistant, thread, onOpenItems }: Props) {
           >
             {awaiting ? (
               <View style={styles.badge}>
-                <Text size="11" weight="semibold" color="primaryForeground" tabular>
+                <Text
+                  weight="semibold"
+                  color="primaryForeground"
+                  tabular
+                  allowFontScaling={false}
+                  style={styles.count}
+                >
                   {countText(awaiting)}
                 </Text>
               </View>
             ) : null}
           </IconButton>
-        ) : undefined
+        ) : null
       }
     />
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  assistant: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(3),
-    paddingVertical: space(1)
-  },
-  names: { flex: 1, minWidth: 0 },
-  name: { lineHeight: 20 },
+  // Inside the circle, which is all that the glass shows.
   badge: {
     position: 'absolute',
-    top: 2,
-    right: 2,
-    minWidth: 18,
-    minHeight: 18,
+    top: 6,
+    left: 23,
+    minWidth: 16,
+    height: 16,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space(1),
     borderRadius: 999,
     backgroundColor: colors.primary
-  }
+  },
+  count: { fontSize: 10, lineHeight: 13 }
 }))

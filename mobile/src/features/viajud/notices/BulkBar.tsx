@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { View } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated'
 
 import type { ViajudCase } from '@/api/types/viajud'
 import { t } from '@/i18n'
 import { canFilePetition, isEproc, isSelectable } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
-import { shadows } from '@/theme/effects'
+import { useArea } from '@/ui/area'
 import { Button, IconButton } from '@/ui/Button'
+import { Glass, OnGlass } from '@/ui/Glass'
 import { showMenu } from '@/ui/menus'
 import { Text } from '@/ui/Text'
 import { ACTION_ICONS } from '../actions'
@@ -16,20 +15,26 @@ import { useViajudAgent } from '../agent'
 import { runBulk, type BulkAction } from './bulk'
 import { clearSelection, select } from './desk'
 
-export const BULK_BAR_HEIGHT = 46
+/** Its height while everything fits in one line. */
+const HEIGHT = 52
+/** Between it and what the screen already has at its end. */
+const GAP = space(2)
 
 /** BulkBar floats over the end of the list with what can be done with the selected cases. */
 export function BulkBar({
   items,
-  shown
+  shown,
+  onRoom
 }: {
   /** The selected cases, also the ones a filter hides. */
   items: ViajudCase[]
   /** The cases on the list now. */
   shown: ViajudCase[]
+  /** Tells how much of the end of the list is under it. */
+  onRoom: (room: number) => void
 }) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  const { bottom } = useArea()
   const { canWrite, canFile, userId } = useViajudAgent()
   const [busy, setBusy] = useState<BulkAction | null>(null)
 
@@ -77,65 +82,63 @@ export function BulkBar({
   ].filter((item) => item !== false)
 
   return (
+    // Glass may not fade: it comes from the end of the screen.
     <Animated.View
-      entering={FadeInDown.duration(200)}
-      exiting={FadeOutDown.duration(150)}
-      style={[styles.place, { bottom: insets.bottom + space(3) }]}
+      entering={SlideInDown.duration(300)}
+      exiting={SlideOutDown.duration(200)}
+      onLayout={({ nativeEvent }) => onRoom(nativeEvent.layout.height + GAP)}
+      style={[styles.place, { bottom: bottom + GAP }]}
       pointerEvents="box-none"
     >
-      <View style={styles.bar}>
-        <Text weight="medium" tabular style={styles.count}>
-          {t('viajud.bulk.selected', { count: items.length }, items.length)}
-        </Text>
-        {canWrite ? (
-          <Button
-            size="sm"
-            icon={ACTION_ICONS.gerar}
-            label={t('viajud.bulk.generate')}
-            loading={busy === 'gerar'}
-            disabled={busy !== null}
-            onPress={() => void run('gerar')}
-          />
-        ) : null}
-        {options.length ? (
+      <Glass style={styles.bar}>
+        <OnGlass value>
           <IconButton
-            icon="more-vert-outline-rounded"
+            icon="close-rounded"
             size="icon-sm"
-            label={t('globals.messages.moreActions')}
-            loading={busy !== null && busy !== 'gerar'}
-            disabled={busy !== null}
-            onPress={() => void showMenu({ title: t('viajud.bulk.title'), items: options })}
+            label={t('viajud.bulk.clear')}
+            onPress={clearSelection}
           />
-        ) : null}
-        <IconButton
-          icon="close-rounded"
-          size="icon-sm"
-          label={t('viajud.bulk.clear')}
-          onPress={clearSelection}
-        />
-      </View>
+          <Text weight="medium" tabular style={styles.count}>
+            {t('viajud.bulk.selected', { count: items.length }, items.length)}
+          </Text>
+          {options.length ? (
+            <IconButton
+              icon="more-vert-outline-rounded"
+              size="icon-sm"
+              label={t('globals.messages.moreActions')}
+              loading={busy !== null && busy !== 'gerar'}
+              disabled={busy !== null}
+              onPress={() => void showMenu({ title: t('viajud.bulk.title'), items: options })}
+            />
+          ) : null}
+          {canWrite ? (
+            <Button
+              size="sm"
+              label={t('viajud.bulk.generate')}
+              loading={busy === 'gerar'}
+              disabled={busy !== null}
+              onPress={() => void run('gerar')}
+              style={styles.main}
+            />
+          ) : null}
+        </OnGlass>
+      </Glass>
     </Animated.View>
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  place: { position: 'absolute', left: space(4), right: space(4), alignItems: 'center' },
-  // With large text the buttons go under the number.
+const useStyles = createStyles(() => ({
+  place: { position: 'absolute', left: space(4), right: space(4) },
+  // With large text the main button goes under the number, as wide as the bar.
   bar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: space(2),
-    minHeight: BULK_BAR_HEIGHT,
-    padding: space(1.5),
-    paddingLeft: space(4),
-    borderRadius: 26,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.popover,
-    boxShadow: shadows.large
+    minHeight: HEIGHT,
+    padding: (HEIGHT - 34) / 2,
+    borderRadius: HEIGHT / 2
   },
-  count: { flexShrink: 1, marginRight: space(1) }
+  count: { flexGrow: 100, flexShrink: 1 },
+  main: { flexGrow: 1 }
 }))
