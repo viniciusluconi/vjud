@@ -92,6 +92,11 @@ export function MoreScreen() {
               to={routes.devices()}
             />
           ) : null}
+          <Link
+            icon="description-outline-rounded"
+            title={t('app.licences.title')}
+            to={routes.licences()}
+          />
           <SignOut />
         </Group>
         <Installation />

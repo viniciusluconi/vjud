@@ -129,6 +129,10 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 | Emojis e seus nomes em português | emojibase-data 18, com os nomes do CLDR | MIT e Unicode-3.0 |
 | Bibliotecas de `package.json` | npm | MIT, Apache-2.0 e BSD |
 
+**No app.** Mais › Licenças mostra a AGPL-3.0, a autoria do LibreDesk, a ausência de garantia, o link para o código do
+mesmo commit do build e o texto da licença de cada biblioteca e material. `npm run licencas` refaz a lista, e um teste
+acusa a biblioteca que faltar. O link só cumpre a AGPL enquanto o repositório estiver aberto a quem recebe o app.
+
 **Antes de publicar na App Store.** Os termos da loja limitam cópia e uso de um jeito que a AGPL não permite impor
 a terceiros, e por isso apps com código GPL de outras pessoas já foram retirados de lá. O TestFlight interno serve
 para o escritório testar; para publicar, é preciso uma destas saídas:
@@ -138,8 +142,7 @@ para o escritório testar; para publicar, é preciso uma destas saídas:
 2. trocar por textos, valores e regras próprios o que veio do LibreDesk, deixando no app só material do dono do
    repositório.
 
-Nos dois casos: manter o código-fonte da versão publicada acessível, com link no app, e incluir o aviso dos Material
-Symbols. Vale confirmar com quem cuida de propriedade intelectual no escritório.
+Nos dois casos, manter acessível o código-fonte da versão publicada, a que o app já leva. Vale confirmar com quem cuida de propriedade intelectual no escritório.
 
 A versão para Android vai precisar de outros ícones, porque os SF Symbols são só para sistemas da Apple. O nome de cada
 um já é o do Material Symbols correspondente (`src/icons/symbols.ts`).

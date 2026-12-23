@@ -14,6 +14,7 @@
     "tema": "node scripts/gerar-tema.js",
     "icones": "node scripts/gerar-icones.js",
     "imagens": "node scripts/gerar-imagens.js",
+    "licencas": "node scripts/gerar-licencas.js",
     "tipos": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "formatar": "prettier --write src scripts testes",

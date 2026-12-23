@@ -232,8 +232,13 @@ export function joinFirstPage(
   const read = page.results.filter(({ uuid }) => known.has(uuid) || !old.has(uuid))
   const uuids = new Set(read.map((row) => row.uuid))
   const end = page.results.at(-1)
-  // Without a row in common, more than a page arrived meanwhile and nobody knows what is in between.
-  const continues = page.total > page.results.length && read.some((row) => old.has(row.uuid))
+  // Without a row where it was, more than a page arrived meanwhile and nobody knows what is in between. One that is
+  // pinned, or that got a message, comes up from anywhere.
+  const stayed = (row: ConversationListItem) => {
+    const last = old.get(row.uuid)
+    return last !== undefined && !row.pinned && !last.pinned && time(row) === time(last)
+  }
+  const continues = page.total > page.results.length && read.some(stayed)
   const older = [...known.values()].flatMap((row) => {
     if (uuids.has(row.uuid)) return []
     if (isNews(row)) return [row]

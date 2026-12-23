@@ -85,6 +85,8 @@ export const routes = {
   notificationSettings: (): Href => '/conta/avisos',
   profile: (): Href => '/conta/perfil',
   devices: (): Href => '/conta/aparelhos',
+  licences: (): Href => '/conta/licencas',
+  licence: (name: string): Href => ({ pathname: '/conta/licenca', params: { nome: name } }),
 
   signIn: (): Href => '/entrar',
   forgotPassword: (): Href => '/redefinir-senha'

@@ -57,7 +57,9 @@ export const screens: Record<string, ScreenSpec> = {
   notificacoes: { options: pulled },
   'conta/avisos': {},
   'conta/perfil': {},
-  'conta/aparelhos': {}
+  'conta/aparelhos': {},
+  'conta/licencas': {},
+  'conta/licenca': {}
 }
 
 /** The tabs, in the same way. */

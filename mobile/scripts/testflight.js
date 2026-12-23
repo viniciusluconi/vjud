@@ -112,11 +112,7 @@ function missingAt({ identifiers, app, groups, admin }) {
 }
 
 async function check() {
-  const [identifiers, app, admin] = await Promise.all([
-    findIdentifier(),
-    findApp(),
-    isAdmin()
-  ])
+  const [identifiers, app, admin] = await Promise.all([findIdentifier(), findApp(), isAdmin()])
   const groups = app ? (await get(`/apps/${app.id}/betaGroups`, {})).data : []
   const missing = missingAt({ identifiers, app, groups, admin })
   if (missing.length) throw new Error(`Falta cadastrar na Apple:\n- ${missing.join('\n- ')}`)

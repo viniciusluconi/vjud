@@ -56,6 +56,19 @@ describe('reading the first page again', () => {
     expect(uuids(joined)).toEqual(news.map((row) => row.uuid))
   })
 
+  test.each([
+    ['pinned', { pinned: true }, { pinned: true }],
+    ['that got a message', {}, { last_message_at: at(-31) }]
+  ])('starts over too when all it knows is a conversation %s', (_, then, now) => {
+    const oldest = conversationRow('antiga', { last_message_at: at(200), ...then })
+    const before = list([oldest, ...numbered(1, 49)], 90)
+    const news = Array.from({ length: 24 }, (_, index) =>
+      conversationRow(`nova-${index}`, { last_message_at: at(-30 + index) })
+    )
+    const page = conversationPage([{ ...oldest, ...now }, ...news], 120)
+    expect(uuids(joinFirstPage(page, before, before))).toEqual(uuids(list(page.results, 120)))
+  })
+
   test('leaves alone what changed while the answer was on its way', () => {
     const [first, second, ...others] = rowsOf(loaded)
     const read = { ...first!, last_message: 'Mais nova', unread_message_count: 1 }
