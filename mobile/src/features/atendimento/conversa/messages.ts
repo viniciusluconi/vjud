@@ -12,6 +12,8 @@ export interface Thread {
   messages: Message[]
   /** How many the conversation has. */
   total: number
+  /** The newest one that was read in a page. What came by itself after it may have others missing before it. */
+  readTo?: Message
 }
 
 const PAGE = 30
@@ -85,11 +87,14 @@ export function joinNewest(thread: Thread | undefined, page: Page<Message>): Thr
   const uuids = new Set(results.map((message) => message.uuid))
   // So much arrived while nobody was listening that there is a gap: what is before it is read again when the
   // person goes back to it.
-  const gap = results.length >= page.per_page && !before.some(({ uuid }) => uuids.has(uuid))
+  const readTo = thread?.readTo
+  const continues = (message: Message) =>
+    uuids.has(message.uuid) && (!readTo || newestFirst(message, readTo) >= 0)
+  const gap = results.length >= page.per_page && !before.some(continues)
   const oldest = results.at(-1)
   const kept = gap && oldest ? before.filter((message) => newestFirst(message, oldest) < 0) : before
   const messages = join(kept, results)
-  return { messages, total: Math.max(total, messages.length) }
+  return { messages, total: Math.max(total, messages.length), readTo: results[0] ?? readTo }
 }
 
 // ---------------------------------------------------------------- reading
@@ -152,11 +157,16 @@ async function readOlder(conversation: string) {
   while (page.results.length >= PAGE && isKnown(conversation, page.results)) {
     page = await readPage(conversation, ++number, PAGE)
   }
-  change(conversation, ({ messages: before, total }) => {
+  change(conversation, (now) => {
+    const { messages: before, total } = now
     const messages = join(before, page.results)
     // A page without anything new is the end, whatever the count says.
     const more = messages.length > before.length
-    return { messages, total: more ? Math.max(total, messages.length) : messages.length }
+    return {
+      ...now,
+      messages,
+      total: more ? Math.max(total, messages.length) : messages.length
+    }
   })
 }
 
@@ -167,9 +177,9 @@ async function readOlder(conversation: string) {
  * is updated.
  */
 export function mergeMessage(conversation: string, message: Message, since = 0) {
-  change(conversation, ({ messages: before, total }) => {
-    const messages = join(before, [withNews(message, since)])
-    return { messages, total: total + messages.length - before.length }
+  change(conversation, (thread) => {
+    const messages = join(thread.messages, [withNews(message, since)])
+    return { ...thread, messages, total: thread.total + messages.length - thread.messages.length }
   })
 }
 

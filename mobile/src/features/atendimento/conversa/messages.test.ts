@@ -67,6 +67,24 @@ test('a page that only repeats what is known is not the end: the next one is rea
   expect(ids()!.slice(-100)).toEqual(Array.from({ length: 100 }, (_, index) => 100 - index))
 })
 
+test('one that came by itself after an absence does not hide the ones missing before it', async () => {
+  get.mockResolvedValueOnce(page(range(30, 1), { total: 30 }))
+  await open()
+  // From 31 to 100 nobody was listening.
+  mergeMessage(CONVERSATION, message({ id: 101 }))
+  get.mockImplementation(async (_, options) => {
+    const size = Number(options?.query?.page_size)
+    const from = 101 - (Number(options?.query?.page) - 1) * size
+    const results = from > 0 ? range(from, Math.max(from - size + 1, 1)) : []
+    return page(results, { total: 101, per_page: size })
+  })
+  await open()
+  while (hasOlder(queryClient.getQueryData(threadQuery(CONVERSATION).queryKey))) {
+    await loadOlder(CONVERSATION)
+  }
+  expect(ids()).toEqual(Array.from({ length: 101 }, (_, index) => 101 - index))
+})
+
 test('two requests for older messages at once are one', async () => {
   get.mockResolvedValueOnce(page(range(40, 11), { total: 40 }))
   await open()

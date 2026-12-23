@@ -18,7 +18,10 @@ import type { ListKind, ListRef, OpenList } from './lists'
 // What is read of a list and how it is put together. Everything loaded stays in one page: with each message
 // the server's pages move, so they only serve to ask for more.
 
-export type ListData = InfiniteData<Page<ConversationListItem>>
+export interface ListData extends InfiniteData<Page<ConversationListItem>> {
+  /** When the latest conversation read in a page had its message. What came by itself later proves nothing. */
+  readTo?: number
+}
 
 export const PAGE_SIZE = 25
 const REFRESH = 120_000
@@ -151,9 +154,10 @@ export const rowsOf = (data: ListData | undefined) =>
 
 export const totalOf = (data: ListData | undefined) => data?.pages[0]?.total ?? 0
 
-const inOnePage = (page: Page<ConversationListItem>): ListData => ({
+const inOnePage = (page: Page<ConversationListItem>, readTo?: number): ListData => ({
   pages: [page],
-  pageParams: [1]
+  pageParams: [1],
+  readTo
 })
 
 /** withRows changes the rows of a list. Without a new total, it follows how many entered or left. */
@@ -162,7 +166,7 @@ export function withRows(
   results: ConversationListItem[],
   total = Math.max(0, totalOf(data) + results.length - rowsOf(data).length)
 ): ListData {
-  return inOnePage({ ...data.pages[0]!, results, total })
+  return inOnePage({ ...data.pages[0]!, results, total }, data.readTo)
 }
 
 const time = ({ last_message_at: at }: ConversationListItem) => (at ? Date.parse(at) : 0)
@@ -243,10 +247,17 @@ export function joinFirstPage(
   const uuids = new Set(read.map((row) => row.uuid))
   const end = page.results.at(-1)
   // Without a row where it was, more than a page arrived meanwhile and nobody knows what is in between. One that is
-  // pinned, or that got a message, comes up from anywhere.
+  // pinned, or that got a message, comes up from anywhere, also when the live connection told of it first.
+  const readTo = before?.readTo ?? Infinity
   const stayed = (row: ConversationListItem) => {
     const last = old.get(row.uuid)
-    return last !== undefined && !row.pinned && !last.pinned && time(row) === time(last)
+    return (
+      last !== undefined &&
+      !row.pinned &&
+      !last.pinned &&
+      time(row) === time(last) &&
+      time(row) <= readTo
+    )
   }
   const continues = page.total > page.results.length && read.some(stayed)
   const older = [...known.values()].flatMap((row) => {
@@ -260,7 +271,8 @@ export function joinFirstPage(
     const mine = known.get(row.uuid)
     return mine && isNews(mine) ? mine : replaceEqualDeep(mine, row)
   })
-  return inOnePage({ ...page, results: [...rows, ...older] })
+  const latest = page.results.find(({ pinned }) => !pinned)
+  return inOnePage({ ...page, results: [...rows, ...older] }, latest && time(latest))
 }
 
 const byUuid = (data: ListData | undefined) => new Map(rowsOf(data).map((row) => [row.uuid, row]))

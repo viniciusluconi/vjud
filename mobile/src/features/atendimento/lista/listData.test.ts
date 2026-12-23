@@ -11,6 +11,7 @@ import {
   rowsOf,
   shownRows,
   totalOf,
+  withRows,
   type ListData
 } from './listData'
 
@@ -58,6 +59,17 @@ describe('reading the first page again', () => {
     )
     const joined = joinFirstPage(conversationPage(news, 115), loaded, loaded)
     expect(uuids(joined)).toEqual(news.map((row) => row.uuid))
+  })
+
+  test('starts over too when all it knows came by itself, after an absence', () => {
+    const first = joinFirstPage(conversationPage(numbered(1, 25), 25), undefined, undefined)
+    const news = Array.from({ length: 40 }, (_, index) =>
+      conversationRow(`nova${index}`, { last_message_at: at(index - 40) })
+    )
+    // Of the 40, the live connection only told of the last.
+    const before = withRows(first, [news[0]!, ...rowsOf(first)])
+    const joined = joinFirstPage(conversationPage(news.slice(0, 25), 65), before, before)
+    expect(uuids(joined)).toEqual(news.slice(0, 25).map((row) => row.uuid))
   })
 
   test.each([
