@@ -373,16 +373,7 @@ func (m *Manager) prepareReturn(ctx context.Context, conv cmodels.Conversation, 
 			tools = append(tools, t)
 		}
 	}
-	tctx := ai.ToolContext{
-		ContactID:        conv.Contact.ID,
-		ContactType:      conv.Contact.Type,
-		ConversationUUID: conv.UUID,
-		InboxID:          conv.InboxID,
-		ContactEmail:     func() string { return conv.Contact.Email.String },
-		Verified:         func() bool { return false },
-		OnToolRequest:    outcome.toolCalled,
-		CheckAnswer:      pacedAnswerCheck(outcome),
-	}
+	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
 	m.lo.Info("ai paced: preparing return", "conversation_uuid", conv.UUID, "thread_uuid", src.UUID, "kind", src.Kind)

@@ -365,16 +365,7 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
-	tctx := ai.ToolContext{
-		ContactID:        conv.Contact.ID,
-		ContactType:      conv.Contact.Type,
-		ConversationUUID: conv.UUID,
-		InboxID:          conv.InboxID,
-		ContactEmail:     func() string { return conv.Contact.Email.String },
-		Verified:         func() bool { return false },
-		OnToolRequest:    outcome.toolCalled,
-		CheckAnswer:      pacedAnswerCheck(outcome),
-	}
+	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
 	m.lo.Info("ai paced: acting on accepted suggestion", "conversation_uuid", conv.UUID, "message_uuid", s.NoteUUID, "answered", s.answer != "")

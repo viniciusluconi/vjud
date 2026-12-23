@@ -8,6 +8,8 @@ import (
 
 	aimodels "github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/aiagent/models"
+	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
+	"github.com/volatiletech/null/v9"
 )
 
 func testCalendar(t *testing.T) calendar {
@@ -343,5 +345,23 @@ func TestPacedAnswerCheck(t *testing.T) {
 	}
 	if fix := check("<mensagem>Bom dia.</mensagem>"); fix != "" || out.silent || out.silenceReason != "" {
 		t.Fatalf("a valid message written after nao_responder must replace the silence; fix=%q silent=%v", fix, out.silent)
+	}
+}
+
+// Without the login and the message, the tools of another system take a signed-in customer for a stranger and never accept a
+// confirmation.
+func TestPacedToolContextIdentifiesTheCustomerAndTheMessage(t *testing.T) {
+	conv := cmodels.Conversation{UUID: "conv", InboxID: 5}
+	conv.Contact.ID, conv.Contact.Type, conv.Contact.ExternalUserID = 7, "contact", null.StringFrom("ods-10.abc")
+	inbound := func(uuid string) cmodels.Message {
+		return cmodels.Message{UUID: uuid, Type: cmodels.MessageIncoming, SenderType: cmodels.SenderTypeContact}
+	}
+	msgs := []cmodels.Message{inbound("first"), {UUID: "reply", Type: cmodels.MessageOutgoing}, inbound("yes"), {UUID: "note", Type: cmodels.MessageOutgoing, Private: true}}
+	tctx := pacedToolContext(conv, msgs, &runOutcome{})
+	if tctx.ContactExternalID != "ods-10.abc" || tctx.MessageUUID != "yes" || tctx.ContactID != 7 || tctx.ConversationUUID != "conv" || tctx.InboxID != 5 {
+		t.Errorf("unexpected tool context: %+v", tctx)
+	}
+	if tctx := pacedToolContext(conv, nil, &runOutcome{}); tctx.MessageUUID != "" {
+		t.Error("no customer message, no confirmation")
 	}
 }

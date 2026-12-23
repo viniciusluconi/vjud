@@ -598,6 +598,27 @@ func htmlLines(s string) string {
 	return strings.ReplaceAll(s, "\n", "<br>")
 }
 
+// pacedToolContext tells the custom tools who the customer is and which of their messages is being answered: the app login
+// (external id) identifies them, and an action that needs their confirmation compares the message with the one it was
+// proposed in.
+func pacedToolContext(conv cmodels.Conversation, msgs []cmodels.Message, outcome *runOutcome) ai.ToolContext {
+	tctx := ai.ToolContext{
+		ContactID:         conv.Contact.ID,
+		ContactExternalID: conv.Contact.ExternalUserID.String,
+		ContactType:       conv.Contact.Type,
+		ConversationUUID:  conv.UUID,
+		InboxID:           conv.InboxID,
+		ContactEmail:      func() string { return conv.Contact.Email.String },
+		Verified:          func() bool { return false },
+		OnToolRequest:     outcome.toolCalled,
+		CheckAnswer:       pacedAnswerCheck(outcome),
+	}
+	if inbound := latestInboundContact(msgs); inbound != nil {
+		tctx.MessageUUID = inbound.UUID
+	}
+	return tctx
+}
+
 // handlePaced runs one human-paced reply for a conversation the sweeper found due.
 func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a models.Assistant) {
 	all, _, err := m.convo.GetConversationMessages(conv.UUID, 1, m.maxHistoryMessages*2, nil, []string{cmodels.MessageIncoming, cmodels.MessageOutgoing})
@@ -665,16 +686,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
-	tctx := ai.ToolContext{
-		ContactID:        conv.Contact.ID,
-		ContactType:      conv.Contact.Type,
-		ConversationUUID: conv.UUID,
-		InboxID:          conv.InboxID,
-		ContactEmail:     func() string { return conv.Contact.Email.String },
-		Verified:         func() bool { return false },
-		OnToolRequest:    outcome.toolCalled,
-		CheckAnswer:      pacedAnswerCheck(outcome),
-	}
+	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
 	m.lo.Debug("ai paced run", "conversation_uuid", conv.UUID, "history_messages", len(history), "last_inbound_id", last.ID)
