@@ -33,13 +33,13 @@ import { packageFiles, refreshPackage, simplePackage, writeDocument } from './do
 export const SCENARIOS = {
   91: 'recusa', // refused at once: nothing is recorded
   92: 'incerto', // the court's answer is lost: someone has to check it
-  93: 'lento', // the answer to the order takes 30 s; it goes through afterwards
+  93: 'lento', // the answer to the order takes longer than iOS waits by itself; it goes through afterwards
   94: 'queda', // the connection drops with the order already recorded; it goes through anyway
   95: 'falha' // fails before anything is sent; in an eproc waiver, because of PDFs left in the selection
 }
 export const scenarioOf = (number) => SCENARIOS[Number(number.slice(5, 7))] || 'sucesso'
 
-const SLOW_MS = 30_000
+const SLOW_MS = 75_000
 const STEP_MS = 1500
 
 const NAMES = [

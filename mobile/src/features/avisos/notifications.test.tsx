@@ -115,7 +115,7 @@ test('marking one as read lowers the count at once', async () => {
   await open([notice(2), notice(1, { is_read: true })])
   const row = await screen.findByRole('button', { name: /^Não lida\. Aviso 2/ })
   await action(row, 'read')
-  expect(button(/^Aviso 2/)).toBeOnTheScreen()
+  expect(await screen.findByRole('button', { name: /^Aviso 2/ })).toBeOnTheScreen()
   expect(unread()).toBe(0)
   expect(screen.queryByRole('button', { name: 'Marcar todas como lidas' })).toBeNull()
 })
@@ -167,7 +167,7 @@ test('all are marked as read together', async () => {
   await open([notice(2), notice(1)])
   await screen.findByText('Aviso 1')
   await fireEvent.press(button('Marcar todas como lidas'))
-  expect(screen.queryByRole('button', { name: /Não lida/ })).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Não lida/ })).toBeNull())
   expect(unread()).toBe(0)
 })
 

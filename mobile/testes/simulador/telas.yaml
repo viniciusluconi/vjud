@@ -1,15 +1,6 @@
 # The main screens, for who already signed in.
 appId: com.viniciusluconi.vjud
 ---
-# The iPhone may offer to keep the password.
-- runFlow:
-    when:
-      visible: Agora Não|Agora não
-    commands:
-      - tapOn: Agora Não|Agora não
-- extendedWaitUntil:
-    visible: Cumpridas hoje
-    timeout: 60000
 - takeScreenshot: ${PASTA}/10-inicio
 - swipe:
     direction: UP

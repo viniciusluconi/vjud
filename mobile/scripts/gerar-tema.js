@@ -1,9 +1,6 @@
 // Writes src/theme/values.generated.ts from the web's own theme: the CSS variables of main.scss and the
 // scales of tailwind.config.cjs. The app never carries a colour or radius typed by hand, and
 // src/theme/values.test.ts fails when the web changes and this file was not run again.
-//
-//   node scripts/gerar-tema.js           writes the file
-//   node scripts/gerar-tema.js --conferir   only checks it
 const fs = require('fs')
 const path = require('path')
 
@@ -14,7 +11,7 @@ const OUTPUT = path.resolve(__dirname, '../src/theme/values.generated.ts')
 
 const REM = 16
 
-// Tailwind's own scales, which the web uses without changing: [size, line height] and weights.
+// Tailwind's own scales, which the web uses without changing: [size, line height].
 const TEXT_SIZES = {
   xs: [12, 16],
   sm: [14, 20],
@@ -24,7 +21,6 @@ const TEXT_SIZES = {
   '2xl': [24, 32],
   '3xl': [30, 36]
 }
-const WEIGHTS = { normal: 400, medium: 500, semibold: 600, bold: 700 }
 
 const camel = (name) => name.replace(/-+([a-z0-9])/g, (_, letter) => letter.toUpperCase())
 
@@ -195,26 +191,6 @@ function readRadius(scale, variables) {
   )
 }
 
-/** readText gives the typography roles of the stylesheet's `ui-…` classes. */
-function readText(rules) {
-  const roles = {}
-  for (const { selector, body } of rules) {
-    const name = /^\.ui-([\w-]+)$/.exec(selector)
-    if (!name) continue
-    const classes = body.replace(/@apply|;/g, ' ').split(/\s+/)
-    const size = classes.map((item) => TEXT_SIZES[item.replace(/^text-/, '')]).find(Boolean)
-    const weight = classes.map((item) => WEIGHTS[item.replace(/^font-/, '')]).find(Boolean)
-    const leading = classes.map((item) => /^leading-(\d+)$/.exec(item)).find(Boolean)
-    roles[camel(name[1])] = {
-      size: size[0],
-      lineHeight: leading ? +leading[1] * 4 : size[1],
-      weight: weight ?? WEIGHTS.normal,
-      color: classes.includes('text-muted-foreground') ? 'mutedForeground' : 'foreground'
-    }
-  }
-  return roles
-}
-
 /** readBubble gives the shape of a message bubble and of its tail. */
 function readBubble(rules) {
   const bubble = rules.find(
@@ -252,8 +228,6 @@ function readTheme(scss, tailwind) {
       dark: readColors(variables.dark, extend.colors)
     },
     radius: readRadius(extend.borderRadius, variables.light),
-    fontFamily: extend.fontFamily.sans[0],
-    text: readText(rules),
     bubble: readBubble(rules),
     easing: Object.fromEntries(
       Object.entries(extend.transitionTimingFunction).map(([name, value]) => [name, curve(value)])
@@ -296,15 +270,6 @@ const generate = () => render(loadTheme())
 module.exports = { OUTPUT, generate, loadTheme }
 
 if (require.main === module) {
-  const source = generate()
-  if (process.argv.includes('--conferir')) {
-    if (!fs.existsSync(OUTPUT) || fs.readFileSync(OUTPUT, 'utf8') !== source) {
-      console.error('O tema do app difere do web. Rode: npm run tema')
-      process.exit(1)
-    }
-    console.log('Tema em dia com o web.')
-  } else {
-    fs.writeFileSync(OUTPUT, source)
-    console.log(`Gravado: ${path.relative(process.cwd(), OUTPUT)}`)
-  }
+  fs.writeFileSync(OUTPUT, generate())
+  console.log(`Gravado: ${path.relative(process.cwd(), OUTPUT)}`)
 }

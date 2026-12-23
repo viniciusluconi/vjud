@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { View } from 'react-native'
 
-import type { EmailPageProps, PdfReaderProps, QuickLookProps } from './types'
+import type { EmailPageProps, PdfReaderProps, QuickLookProps, Sound } from './types'
 
-export type { PdfFailure, PdfReaderRef } from './types'
+export type { PdfFailure, PdfReaderRef, Sound } from './types'
 
 // The browser version only serves the preview used while developing.
 
@@ -65,3 +65,10 @@ export function EmailPage({ html, style, onHeight, onLink }: EmailPageProps) {
 }
 
 export const saveToPhotos = async () => true
+
+export const countPages = async () => 0
+
+export const readSound = async (_file: string, bars: number): Promise<Sound> => ({
+  seconds: 0,
+  levels: Array.from({ length: bars }, (_, bar) => 0.3 + 0.7 * Math.abs(Math.sin(bar)))
+})

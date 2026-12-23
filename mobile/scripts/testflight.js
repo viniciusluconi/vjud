@@ -2,6 +2,7 @@
 // (codemagic.yaml).
 //
 //   node scripts/testflight.js conferir            what is registered at Apple, and what is still missing
+//   node scripts/testflight.js equipe              the id of the team that signs the app
 //   node scripts/testflight.js aguardar <build>    waits until Apple finishes processing a build
 //
 // It only reads: it never sends a build for review nor changes who receives it. The key comes from the
@@ -46,8 +47,23 @@ async function get(path, query) {
   const body = await answer.json().catch(() => ({}))
   if (answer.ok) return body
   const reason = body.errors?.map((error) => `${error.title}: ${error.detail}`).join(' ')
-  throw new Error(`App Store Connect respondeu ${answer.status}. ${reason ?? ''}`)
+  const error = new Error(`App Store Connect respondeu ${answer.status}. ${reason ?? ''}`)
+  throw Object.assign(error, { status: answer.status })
 }
+
+const findIdentifier = (query = {}) =>
+  get('/bundleIds', { 'filter[identifier]': BUNDLE_ID, ...query })
+const exact = ({ data }) => data.find((item) => item.attributes.identifier === BUNDLE_ID)
+
+/** isAdmin tells whose the key is. Only an administrator's reads the users, and has Apple sign in its cloud. */
+const isAdmin = () =>
+  get('/users', { limit: 1 }).then(
+    () => true,
+    (error) => {
+      if (error.status === 403) return false
+      throw error
+    }
+  )
 
 async function findApp() {
   const { data } = await get('/apps', { 'filter[bundleId]': BUNDLE_ID })
@@ -56,21 +72,24 @@ async function findApp() {
 }
 
 /** missingAt tells what still has to be registered at Apple, in the order it is done. */
-function missingAt({ identifiers, app, groups }) {
-  const identifier = identifiers.data.find((item) => item.attributes.identifier === BUNDLE_ID)
+function missingAt({ identifiers, app, groups, admin }) {
+  const identifier = exact(identifiers)
   const own = new Set(identifier?.relationships.bundleIdCapabilities.data.map(({ id }) => id))
   const push = (identifiers.included ?? []).some(
     ({ id, attributes }) => own.has(id) && attributes.capabilityType === 'PUSH_NOTIFICATIONS'
   )
+  const missing = admin
+    ? []
+    : [
+        'Uma chave com o papel Admin, para a Apple assinar o app: App Store Connect › Users and Access › Integrations'
+      ]
   if (!identifier) {
-    return [
-      `O identificador ${BUNDLE_ID}, com Push Notifications: developer.apple.com › Identifiers › +`,
-      'O app Vjud: App Store Connect › Apps › + › New App'
-    ]
-  }
-  const missing = []
-  if (!push)
+    missing.push(
+      `O identificador ${BUNDLE_ID}, com Push Notifications: developer.apple.com › Identifiers › +`
+    )
+  } else if (!push) {
     missing.push('Push Notifications ligado no identificador: developer.apple.com › Identifiers')
+  }
   if (!app) missing.push('O app Vjud: App Store Connect › Apps › + › New App')
   else if (!groups.some((group) => group.attributes.isInternalGroup)) {
     missing.push(
@@ -81,14 +100,21 @@ function missingAt({ identifiers, app, groups }) {
 }
 
 async function check() {
-  const [identifiers, app] = await Promise.all([
-    get('/bundleIds', { 'filter[identifier]': BUNDLE_ID, include: 'bundleIdCapabilities' }),
-    findApp()
+  const [identifiers, app, admin] = await Promise.all([
+    findIdentifier({ include: 'bundleIdCapabilities' }),
+    findApp(),
+    isAdmin()
   ])
   const groups = app ? (await get(`/apps/${app.id}/betaGroups`, {})).data : []
-  const missing = missingAt({ identifiers, app, groups })
+  const missing = missingAt({ identifiers, app, groups, admin })
   if (missing.length) throw new Error(`Falta cadastrar na Apple:\n- ${missing.join('\n- ')}`)
   console.log(`Tudo cadastrado: ${app.attributes.name} (${BUNDLE_ID}).`)
+}
+
+async function printTeam() {
+  const identifier = exact(await findIdentifier())
+  if (!identifier) throw new Error(`O identificador ${BUNDLE_ID} não existe na Apple.`)
+  console.log(identifier.attributes.seedId)
 }
 
 /** outcome reads how the processing of a build is going: `done`, `failed`, or neither yet. */
@@ -140,9 +166,9 @@ module.exports = { createToken, missingAt, outcome }
 
 if (require.main === module) {
   const [, , command, number] = process.argv
-  const commands = { conferir: check, aguardar: () => wait(number) }
+  const commands = { conferir: check, equipe: printTeam, aguardar: () => wait(number) }
   if (!commands[command] || (command === 'aguardar' && !number)) {
-    console.error('Uso: node scripts/testflight.js conferir | aguardar <build>')
+    console.error('Uso: node scripts/testflight.js conferir | equipe | aguardar <build>')
     process.exit(2)
   }
   commands[command]().catch((error) => {

@@ -1,5 +1,7 @@
-# Opens the app again, already signed in, and walks through the same screens in the dark theme.
+# The same screens in the dark theme, with a server that still does not have the app's routes (testes/ficticio/antigo.mjs).
 appId: com.viniciusluconi.vjud
 ---
-- launchApp
+- runFlow:
+    file: entrar.yaml
+    env: { SERVIDOR: 'http://localhost:9140' }
 - runFlow: telas.yaml

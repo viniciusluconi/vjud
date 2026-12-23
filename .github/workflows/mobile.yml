@@ -5,10 +5,30 @@ on:
     paths: &arquivos
       - 'mobile/**'
       - 'i18n/**'
-      # The theme and the pure rules the app takes from the web.
+      # The theme and the pure rules the app takes from the web, with their tests.
       - 'frontend/shared-ui/assets/styles/main.scss'
       - 'frontend/tailwind.config.cjs'
       - 'frontend/apps/main/src/features/viajud/lib/**'
+      - 'frontend/apps/main/src/features/aiThread/aiThread*.js'
+      - 'frontend/apps/main/src/features/conversation/quickReplies*.js'
+      - 'frontend/apps/main/src/features/conversation/whatsappLinkedBlock*.js'
+      - 'frontend/apps/main/src/features/conversation/whatsappTemplate*.js'
+      - 'frontend/apps/main/src/features/conversation/list/conversationSearch*.js'
+      - 'frontend/apps/main/src/features/conversation/message/aiSuggestion*.js'
+      - 'frontend/apps/main/src/features/conversation/message/messageDeliveryStatus*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/attachmentKinds*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/documentKinds*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/transcript*.js'
+      - 'frontend/apps/main/src/features/conversation/sidebar/sharedMedia*.js'
+      - 'frontend/apps/main/src/features/conversation/voice/levels*.js'
+      - 'frontend/apps/main/src/utils/email-recipients*.js'
+      - 'frontend/apps/main/src/utils/email-sender*.js'
+      - 'frontend/shared-ui/utils/avatar*.js'
+      # What the app has of its own and its tests compare with the web and the server.
+      - 'frontend/apps/main/src/features/conversation/message/whatsappFormat.js'
+      - 'internal/countries/countries.json'
+      - 'internal/stringutil/htmlwhatsapp_test.go'
+      - 'internal/stringutil/whatsapphtml_test.go'
       - '.github/workflows/mobile.yml'
   push:
     branches: [main]
@@ -29,6 +49,7 @@ env:
   XCODE: '26.6'
   # Drives the simulator (testes/simulador).
   MAESTRO: '2.14.0'
+  MICROMAMBA: '2.10.0-1'
   APP: mobile/build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
 
 jobs:
@@ -49,11 +70,6 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
 
       - run: npm ci
-
-      - name: Tema e ícones em dia com o web
-        run: |
-          npm run tema -- --conferir
-          npm run icones -- --conferir
 
       - name: Tipos
         run: npm run tipos
@@ -172,6 +188,7 @@ jobs:
           key: ${{ steps.nativo.outputs.cache-primary-key }}
 
       - name: Percorrer as telas no simulador
+        timeout-minutes: 50
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

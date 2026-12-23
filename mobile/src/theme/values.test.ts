@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 
 import * as generator from '../../scripts/gerar-tema'
-import { colors, radius, text } from './values.generated'
+import { colors, radius } from './values.generated'
 
 test('the theme is the one the web has now', () => {
   // When this fails the web changed its colours or measures: run `npm run tema` and look at the screens.
@@ -30,5 +30,4 @@ test('both themes have the same names', () => {
 
 test('the measures follow the 12-point radius', () => {
   expect(radius).toEqual({ sm: 8, md: 10, lg: 12, xl: 16 })
-  expect(text.heading).toMatchObject({ size: 16, weight: 600, lineHeight: 24 })
 })

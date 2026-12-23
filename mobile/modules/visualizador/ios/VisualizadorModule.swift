@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import PDFKit
 import Photos
 
 public final class VisualizadorModule: Module {
@@ -18,6 +19,14 @@ public final class VisualizadorModule: Module {
         }
       }
       return true
+    }
+
+    AsyncFunction("countPages") { (file: URL) -> Int in
+      PDFDocument(url: file)?.pageCount ?? 0
+    }
+
+    AsyncFunction("readSound") { (file: URL, bars: Int) throws -> [String: Any] in
+      try Sound.read(file, bars: bars)
     }
 
     View(PdfReader.self) {

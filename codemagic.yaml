@@ -1,5 +1,5 @@
 # Sends the iPhone app of mobile/ to TestFlight, only for the office's own testers. It never runs by itself: someone
-# starts it, in Codemagic or through its API. Apple's key and certificate are kept there, not here.
+# starts it, in Codemagic or through its API. Apple's key is kept there, not here.
 definitions:
   vjud: &vjud
     instance_type: mac_mini_m2
@@ -21,15 +21,11 @@ workflows:
   vjud-testflight:
     <<: *vjud
     name: Vjud › TestFlight
-    max_build_duration: 60
+    max_build_duration: 90
     environment:
       node: 24
       # The same as the simulator's build, in .github/workflows/mobile.yml.
       xcode: 26.6
-      ios_signing:
-        certificates:
-          - certificate: odsign_distribution_cm
-            environment_variable: CERTIFICADO
     scripts:
       - name: Identificador, app e grupo de teste
         script: node scripts/testflight.js conferir
@@ -39,33 +35,5 @@ workflows:
           npm ci
           cd ios && pod install
 
-      - name: Número do build
-        script: |
-          # The date and the time in UTC, so every build has a larger number than the one before: 261222.2214
-          BUILD="$(date -u +%y%m%d).$((10#$(date -u +%H%M)))"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" ios/Vjud/Info.plist
-          # Only the builds made for tests talk to a server on the same machine.
-          /usr/libexec/PlistBuddy -c 'Delete :NSAppTransportSecurity:NSAllowsLocalNetworking' ios/Vjud/Info.plist
-          echo "BUILD=$BUILD" >> "$CM_ENV"
-
-      - name: Assinatura
-        script: |
-          # Apple only gives a profile for a certificate whose key is here.
-          CHAVE="$(mktemp)"
-          /usr/bin/openssl pkcs12 -in "$CERTIFICADO" -nocerts -nodes -passin pass: | /usr/bin/openssl rsa -out "$CHAVE"
-          app-store-connect fetch-signing-files com.viniciusluconi.vjud --strict-match-identifier \
-            --type IOS_APP_STORE --certificate-key "@file:$CHAVE" --create
-          rm "$CHAVE"
-          xcode-project use-profiles --project ios/Vjud.xcodeproj \
-            --custom-export-options '{"testFlightInternalTestingOnly": true}'
-
-      - name: Arquivar
-        script: xcode-project build-ipa --workspace ios/Vjud.xcworkspace --scheme Vjud
-
-      - name: Enviar e esperar a Apple
-        script: |
-          app-store-connect publish --path build/ios/ipa/Vjud.ipa
-          node scripts/testflight.js aguardar "$BUILD"
-    artifacts:
-      - build/ios/ipa/*.ipa
-      - /tmp/xcodebuild_logs/*.log
+      - name: Arquivar, assinar na Apple e enviar
+        script: scripts/enviar-testflight.sh

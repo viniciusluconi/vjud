@@ -73,9 +73,14 @@ describe('what is still missing at Apple', () => {
     ['no push', { identifiers: identifier('compras'), app, groups: internal }, ['Push']],
     ['no app', { identifiers: identifier('meu'), groups: [] }, ['app Vjud']],
     ['no testers', { identifiers: identifier('meu'), app, groups: [] }, ['teste interno']],
+    [
+      "a key that is not an administrator's",
+      { identifiers: identifier('meu'), app, groups: internal, admin: false },
+      ['Admin']
+    ],
     ['all registered', { identifiers: identifier('meu'), app, groups: internal }, []]
   ])('%s', (_name, registered, words) => {
-    const missing = missingAt(registered)
+    const missing = missingAt({ admin: true, ...registered })
     expect(missing).toHaveLength(words.length)
     words.forEach((word, index) => expect(missing[index]).toContain(word))
   })

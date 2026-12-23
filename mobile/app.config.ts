@@ -25,13 +25,15 @@ const config: ExpoConfig = {
       tinted: './assets/images/icone-tonalizado.png'
     },
     config: { usesNonExemptEncryption: false },
+    // Why the iPhone asks for each permission is only written here: the plugins below find it.
     infoPlist: {
       CFBundleDevelopmentRegion: 'pt-BR',
       CFBundleLocalizations: ['pt-BR'],
       NSFaceIDUsageDescription: 'O Face ID protege a sua entrada no Vjud.',
-      NSCameraUsageDescription: 'A câmera é usada para fotografar o que você envia nas conversas.',
+      NSCameraUsageDescription:
+        'A câmera é usada para tirar as fotos que você envia nas conversas e as dos contatos.',
       NSPhotoLibraryUsageDescription:
-        'As fotos são usadas para enviar imagens nas conversas e no seu perfil.',
+        'As fotos são usadas nas conversas, no seu perfil e nos contatos.',
       NSPhotoLibraryAddUsageDescription:
         'O Vjud salva em Fotos as imagens e os vídeos que você escolher.',
       NSMicrophoneUsageDescription: 'O microfone é usado para gravar mensagens de voz.'
@@ -84,24 +86,11 @@ const config: ExpoConfig = {
         }
       }
     ],
-    ['expo-secure-store', { faceIDPermission: 'O Face ID protege a sua entrada no Vjud.' }],
-    ['expo-local-authentication', { faceIDPermission: 'O Face ID protege a sua entrada no Vjud.' }],
-    [
-      'expo-image-picker',
-      {
-        photosPermission: 'As fotos são usadas para enviar imagens nas conversas e no seu perfil.',
-        cameraPermission: 'A câmera é usada para fotografar o que você envia nas conversas.',
-        microphonePermission: 'O microfone é usado para gravar mensagens de voz.'
-      }
-    ],
+    'expo-secure-store',
+    'expo-local-authentication',
+    'expo-image-picker',
     // Voice messages only play with the app open, so it does not ask for the background audio mode.
-    [
-      'expo-audio',
-      {
-        microphonePermission: 'O microfone é usado para gravar mensagens de voz.',
-        enableBackgroundPlayback: false
-      }
-    ],
+    ['expo-audio', { enableBackgroundPlayback: false }],
     ['expo-notifications', { mode: 'production' }]
   ],
   experiments: { typedRoutes: true, reactCompiler: true }

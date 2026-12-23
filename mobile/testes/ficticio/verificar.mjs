@@ -711,7 +711,7 @@ async function scenarios() {
 
       const started = Date.now()
       await order(key('lento'))
-      check(`${act}, lento: 30 s para responder`, Date.now() - started >= 30_000)
+      check(`${act}, lento: 75 s para responder`, Date.now() - started >= 75_000)
       await finish('lento', done)
     })
   )

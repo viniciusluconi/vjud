@@ -2,9 +2,9 @@ import { requireNativeModule, requireNativeView } from 'expo'
 import type { Ref } from 'react'
 import type { ColorValue, NativeSyntheticEvent, StyleProp, ViewStyle } from 'react-native'
 
-import type { EmailPageProps, PdfReaderProps, PdfReaderRef, QuickLookProps } from './types'
+import type { EmailPageProps, PdfReaderProps, PdfReaderRef, QuickLookProps, Sound } from './types'
 
-export type { PdfFailure, PdfReaderRef } from './types'
+export type { PdfFailure, PdfReaderRef, Sound } from './types'
 
 // The app's own native code, in ios/. `index.web.tsx` stands for it in the browser preview.
 const MODULE = 'Visualizador'
@@ -50,6 +50,19 @@ export const EmailPage = ({ onHeight, onLink, ...props }: EmailPageProps) => (
   />
 )
 
+interface NativeFunctions {
+  saveToPhotos: (file: string, isVideo: boolean) => Promise<boolean>
+  countPages: (file: string) => Promise<number>
+  readSound: (file: string, bars: number) => Promise<Sound>
+}
+
+const native = () => requireNativeModule<NativeFunctions>(MODULE)
+
 /** saveToPhotos puts a file of the phone in its photo library. False when the person did not allow it. */
-export const saveToPhotos = (file: string, isVideo: boolean): Promise<boolean> =>
-  requireNativeModule<{ saveToPhotos: typeof saveToPhotos }>(MODULE).saveToPhotos(file, isVideo)
+export const saveToPhotos = (file: string, isVideo: boolean) => native().saveToPhotos(file, isVideo)
+
+/** countPages tells how many pages a PDF of the phone has: none when it cannot be read or has a password. */
+export const countPages = (file: string) => native().countPages(file)
+
+/** readSound decodes an audio file of the phone, to draw it in so many bars. It fails with what iOS does not play. */
+export const readSound = (file: string, bars: number) => native().readSound(file, bars)

@@ -58,6 +58,9 @@ ao mesmo tempo, mude os três e as portas.
 Use `http://localhost:9100`, e não `127.0.0.1`: sem HTTPS, o servidor só aceita o WebSocket cuja origem é
 `localhost`.
 
+Para ver o app num servidor que ainda não tem as rotas dele, como o de produção antes de publicar:
+`node mobile/testes/ficticio/antigo.mjs 9140 9100`, e use `http://localhost:9140`.
+
 ## Usuários
 
 Senha de todos: `SenhaDeTeste!123` (só existe neste ambiente).
@@ -91,7 +94,7 @@ sequencial** (os sete antes do hífen):
 | ------ | ------- | ----------------------------------------------------------------------- |
 | 91     | recusa  | recusado na hora; nada é gravado                                        |
 | 92     | incerto | termina sem a resposta do tribunal; alguém precisa conferir             |
-| 93     | lento   | a resposta ao pedido leva 30 s; depois segue normalmente                |
+| 93     | lento   | a resposta ao pedido leva 75 s; depois segue normalmente                |
 | 94     | queda   | a conexão cai com o pedido já gravado; o protocolo termina assim mesmo  |
 | 95     | falha   | falha antes do envio; na renúncia do eproc, por PDFs parados na seleção |
 | outros | sucesso |                                                                         |

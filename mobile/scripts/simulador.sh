@@ -11,12 +11,17 @@ APP=build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
 APARELHO_NOME='iPhone 17 Pro'
 TRABALHO="$PWD/build/ficticio"
 BANCO="$PWD/build/postgres"
-export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DISABLE_UPDATE_CHECK=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 
 echo '::group::Banco, fila e servidor com dados fictícios'
-brew install --quiet postgresql@17 redis
-PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+# Homebrew has nothing ready for Macs with Intel: it would compile even the compilers, for hours.
+MAC="osx-$(uname -m | sed s/x86_//)"
+curl -fsSL -o build/micromamba \
+  "https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA:?}/micromamba-$MAC"
+chmod +x build/micromamba
+build/micromamba create --yes --quiet --no-rc --root-prefix build/mamba --prefix build/programas \
+  --channel conda-forge postgresql=17 redis-server=8
+PATH="$PWD/build/programas/bin:$PATH"
 initdb -D "$BANCO" -U libredesk --auth=trust --encoding=UTF8 --locale=C >/dev/null
 pg_ctl -D "$BANCO" -l build/postgres.log -w -o '-c listen_addresses=127.0.0.1' start
 redis-server --port 6379 --daemonize yes --dir "$PWD/build" >/dev/null
@@ -24,13 +29,15 @@ chmod +x "$SERVIDOR"
 node testes/ficticio/iniciar.mjs --binario "$SERVIDOR" --pasta "$TRABALHO" \
   --dsn postgres://libredesk:libredesk@127.0.0.1:5432 >build/ficticio.log 2>&1 &
 AMBIENTE=$!
-trap 'kill "$AMBIENTE" 2>/dev/null || true' EXIT
+node testes/ficticio/antigo.mjs 9140 9100 &
+ANTIGO=$!
+trap 'kill "$AMBIENTE" "$ANTIGO" 2>/dev/null || true' EXIT
 for _ in $(seq 120); do
   [ -f "$TRABALHO/ambiente.json" ] && break
   kill -0 "$AMBIENTE" 2>/dev/null || { cat build/ficticio.log; exit 1; }
   sleep 1
 done
-curl -fsS http://localhost:9100/api/v1/app/info
+curl -fsS -w '\n' http://localhost:9100/api/v1/app/info
 echo '::endgroup::'
 
 echo '::group::Simulador'
@@ -64,13 +71,16 @@ NOMES=(
   -e "PROCESSO=$(id "processos['projudi-completo'].id")"
   -e "INCERTO=$(id "processos['projudi-incerto'].id")"
   -e "PROTOCOLO=$(id "processos['cenario-projudi-protocolo-incerto'].id")"
+  -e "LENTO=$(id "processos['cenario-projudi-protocolo-lento'].id")"
   -e "WHATSAPP=$(id "conversas['whatsapp-longa'].uuid")"
   -e "EMAIL=$(id "conversas['email-contrato'].uuid")"
   -e "CONTATO=$(id "contatos['marcos.antunes']")"
 )
 percorrer() {
   mkdir -p "capturas/$2"
-  maestro --device "$UDID" test --debug-output "build/maestro-$1" \
+  # One that hangs is given up, so the others still show their pictures.
+  perl -e 'alarm shift; exec @ARGV' 900 \
+    maestro --device "$UDID" test --debug-output "build/maestro-$1" \
     -e "PASTA=capturas/$2" "${NOMES[@]}" "testes/simulador/$1.yaml"
 }
 # A walk that fails does not keep the others from showing their pictures.
@@ -79,11 +89,10 @@ xcrun simctl ui "$UDID" appearance light
 percorrer claro claro || FALHOU=1
 percorrer protocolo claro || FALHOU=1
 PEDIDOS="$(curl -fsS http://127.0.0.1:9101/_ficticio/pedidos)"
-[ "$(jq '[.por_processo[].protocolar // 0] | add // 0' <<<"$PEDIDOS")" = 1 ] || {
-  echo "::error::O tribunal simulado devia ter recebido um protocolo: $(jq -c .por_processo <<<"$PEDIDOS")"
+[ "$(jq -c '[.por_processo[].protocolar | values]' <<<"$PEDIDOS")" = '[1,1]' ] || {
+  echo "::error::O tribunal simulado devia ter recebido um protocolo de cada processo: $(jq -c .por_processo <<<"$PEDIDOS")"
   FALHOU=1
 }
-# The app opens again with the session kept in the Keychain.
 xcrun simctl ui "$UDID" appearance dark
 percorrer escuro escuro || FALHOU=1
 exit "$FALHOU"

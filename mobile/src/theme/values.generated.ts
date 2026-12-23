@@ -149,41 +149,6 @@ export const radius = {
   xl: 16
 } as const
 
-export const fontFamily = 'Inter' as const
-
-export const text = {
-  heading: {
-    size: 16,
-    lineHeight: 24,
-    weight: 600,
-    color: 'foreground'
-  },
-  subheading: {
-    size: 14,
-    lineHeight: 20,
-    weight: 600,
-    color: 'foreground'
-  },
-  description: {
-    size: 14,
-    lineHeight: 20,
-    weight: 400,
-    color: 'mutedForeground'
-  },
-  dialogHeading: {
-    size: 18,
-    lineHeight: 28,
-    weight: 600,
-    color: 'foreground'
-  },
-  displayHeading: {
-    size: 24,
-    lineHeight: 32,
-    weight: 600,
-    color: 'foreground'
-  }
-} as const
-
 export const bubble = {
   radius: 7.5,
   paddingHorizontal: 10,

@@ -37,3 +37,9 @@ export interface EmailPageProps {
   onHeight: (height: number) => void
   onLink: (address: string) => void
 }
+
+export interface Sound {
+  seconds: number
+  /** The height of each bar, from 0 to 1, where 1 is the loudest. */
+  levels: number[]
+}

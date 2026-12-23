@@ -52,7 +52,7 @@
       <true/>
     </dict>
     <key>NSCameraUsageDescription</key>
-    <string>A câmera é usada para fotografar o que você envia nas conversas.</string>
+    <string>A câmera é usada para tirar as fotos que você envia nas conversas e as dos contatos.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>O Face ID protege a sua entrada no Vjud.</string>
     <key>NSMicrophoneUsageDescription</key>
@@ -60,7 +60,7 @@
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>O Vjud salva em Fotos as imagens e os vídeos que você escolher.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>As fotos são usadas para enviar imagens nas conversas e no seu perfil.</string>
+    <string>As fotos são usadas nas conversas, no seu perfil e nos contatos.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

@@ -1,7 +1,12 @@
-# Files a petition at the fake court, which ends without telling how. The person touches the last button twice; the
-# script then counts the orders the court received.
+# Files two petitions at the fake court: one that ends without telling how, and one the court takes more than a minute
+# to accept. The person touches the last button twice; the script then counts the orders the court received.
 appId: com.viniciusluconi.vjud
 ---
+# The app opens again with the session kept in the Keychain.
+- launchApp
+- extendedWaitUntil:
+    visible: Cumpridas hoje
+    timeout: 60000
 - runFlow:
     file: abrir.yaml
     env: { NOME: 40-antes-do-protocolo, ENDERECO: 'processo/${PROTOCOLO}?aba=peca' }
@@ -22,3 +27,22 @@ appId: com.viniciusluconi.vjud
     visible: Conferir protocolo
     timeout: 90000
 - takeScreenshot: ${PASTA}/43-protocolo-sem-confirmacao
+- tapOn: Fechar
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 44-antes-do-protocolo-lento, ENDERECO: 'processo/${LENTO}?aba=peca' }
+- tapOn: Assinar e protocolar no Projudi
+- extendedWaitUntil:
+    visible: Tipo de movimento
+    timeout: 60000
+- scrollUntilVisible:
+    element: Ao confirmar, você autoriza.*
+    direction: DOWN
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- doubleTapOn: Assinar e protocolar 1 processo
+- extendedWaitUntil:
+    visible: .*na fila de protocolo.*
+    timeout: 150000
+- takeScreenshot: ${PASTA}/45-protocolo-na-fila
