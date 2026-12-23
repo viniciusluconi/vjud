@@ -23,10 +23,12 @@ export const viajudNavItems = [
     courts: true
   },
   {
+    // Out of the sidebar by the office's choice; the command palette still opens it.
     titleKey: 'viajud.nav.cases',
     href: '/viajud/processos',
     permission: 'viajud:read',
-    icon: 'folder_open'
+    icon: 'folder_open',
+    inSidebar: false
   },
   {
     titleKey: 'viajud.nav.calculation',

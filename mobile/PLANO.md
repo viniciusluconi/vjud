@@ -18,16 +18,16 @@ Fica de fora: administração (`/admin`), relatórios e o que só existe para te
 
 ## Navegação
 
-Cinco abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais; quem não lê conversas não vê Conversas.
+Quatro abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais; quem não lê conversas não vê Conversas.
 
 | Aba | O que abre | No web |
 |---|---|---|
 | Início | só os próximos prazos, por escolha do escritório; os números, o gráfico, os erros, os tribunais e a equipe ficam no web | `/viajud/inicio` |
 | Intimações | a lista de um tribunal; os outros ficam no topo | `/viajud/intimacoes/:tribunal` |
-| Processos | busca e lista de processos | `/viajud/processos` |
 | Conversas | listas, equipes e visualizações | `/inboxes/…` |
 | Mais | conta, contatos, cálculo, aprendizado, tema e sair | menu lateral e menu do usuário |
 
+A lista de processos não está nas abas nem no menu, por escolha do escritório: abre só por link.
 O processo, a conversa, o contato e os outros detalhes entram por cima das abas, com o gesto de voltar. Formulários
 abrem em folha. Protocolo, renúncia e arquivos abrem em tela cheia e só fecham pelo botão.
 

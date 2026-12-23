@@ -34,14 +34,6 @@ const tabs: TabSpec[] = [
     }
   },
   {
-    name: 'processos',
-    label: t('viajud.nav.cases'),
-    icon: {
-      default: require('../../assets/images/abas/folder-simple.png'),
-      selected: require('../../assets/images/abas/folder-simple-aberta.png')
-    }
-  },
-  {
     name: 'conversas',
     label: t('globals.terms.conversation', 2),
     icon: {

@@ -12,10 +12,6 @@ appId: com.viniciusluconi.vjud
 - waitForAnimationToEnd
 - takeScreenshot: 20-intimacoes
 - tapOn:
-    id: aba-processos
-- waitForAnimationToEnd
-- takeScreenshot: 30-processos
-- tapOn:
     id: aba-conversas
 - waitForAnimationToEnd
 - takeScreenshot: 50-conversas

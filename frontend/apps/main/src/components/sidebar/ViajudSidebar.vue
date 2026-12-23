@@ -96,7 +96,9 @@ const { t } = useI18n()
 const store = useViajudStore()
 const userStore = useUserStore()
 
-const items = computed(() => filterNavItems(viajudNavItems, userStore.can))
+const items = computed(() =>
+  filterNavItems(viajudNavItems, userStore.can).filter((item) => item.inSidebar !== false)
+)
 const isActive = (href) => route.path.startsWith(href)
 const isOpenDesk = (id) => route.name === 'viajud-notices' && route.params.system === id
 </script>

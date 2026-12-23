@@ -14,7 +14,6 @@ export const unstable_settings = { anchor: 'inicio' }
 const ICONS: Record<ReturnType<typeof useTabs>[number]['name'], IconName> = {
   inicio: 'home-outline-rounded',
   intimacoes: 'mail-outline-rounded',
-  processos: 'folder-open-outline-rounded',
   conversas: 'chat-outline-rounded',
   mais: 'more-horiz-rounded'
 }

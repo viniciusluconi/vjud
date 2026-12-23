@@ -8,14 +8,6 @@ appId: com.viniciusluconi.vjud
     visible: Próximos prazos
     timeout: 60000
 - tapOn:
-    id: aba-processos
-- waitForAnimationToEnd
-- swipe:
-    direction: UP
-- waitForAnimationToEnd
-- takeScreenshot: 36-processos-rolada
-
-- tapOn:
     id: aba-intimacoes
 - waitForAnimationToEnd
 - tapOn:

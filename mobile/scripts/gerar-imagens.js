@@ -72,7 +72,6 @@ const TAB = 28
 for (const name of [
   'house',
   'envelope-simple',
-  'folder-simple',
   'chats-circle',
   'dots-three-circle'
 ]) {

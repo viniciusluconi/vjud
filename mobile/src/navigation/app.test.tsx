@@ -123,8 +123,8 @@ test('what is opened from outside takes the place of a form or a file, and only 
   await act(async () => openFromAnywhere('/processo/13'))
   await act(async () => router.back())
   await isAt('/contatos/12')
-  await act(async () => openFromAnywhere('/processos'))
-  await isAt('/processos')
+  await act(async () => openFromAnywhere('/intimacoes'))
+  await isAt('/intimacoes')
   // Nothing is left over the tabs.
   expect(router.canDismiss()).toBe(false)
 })
@@ -159,7 +159,7 @@ test('an order without an answer stays under what is opened from outside, and is
 test('a link to a tab the person does not have goes nowhere, and says so', async () => {
   await open('/', ['conversations:read'])
   await isAt('/conversas')
-  await act(async () => openFromAnywhere('/processos'))
+  await act(async () => openFromAnywhere('/intimacoes'))
   await isAt('/conversas')
   expect(useToasts.getState().items).toMatchObject([{ tone: 'error', text: 'Permissão negada' }])
 })

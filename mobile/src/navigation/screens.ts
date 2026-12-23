@@ -26,6 +26,8 @@ const CONVERSATIONS = 'conversations:read*'
 
 /** Every screen over the tabs, by the name of its file in `src/app/(app)`. */
 export const screens: Record<string, ScreenSpec> = {
+  // No tab nor menu leads to the list of cases, by the office's choice: only links do.
+  processos: { needs: 'viajud:read' },
   'processo/[id]': { needs: 'viajud:read' },
   calculo: { needs: 'viajud:read' },
   aprendizado: { needs: 'viajud:read' },
@@ -66,7 +68,6 @@ export const screens: Record<string, ScreenSpec> = {
 export const tabNeeds = {
   inicio: 'viajud:read',
   intimacoes: 'viajud:read',
-  processos: 'viajud:read',
   conversas: CONVERSATIONS,
   mais: undefined
 } satisfies Record<string, string | undefined>

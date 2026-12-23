@@ -1,9 +1,8 @@
-import { router, useScrollToTop } from 'expo-router'
-import { useRef, useState } from 'react'
-import { View, type FlatList as NativeFlatList } from 'react-native'
+import { router } from 'expo-router'
+import { useState } from 'react'
+import { View } from 'react-native'
 
 import type { CasesFilter } from '@/api/types/viajud'
-import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
 import { useDebounced } from '@/lib/useDebounced'
 import { routes } from '@/navigation/routes'
@@ -33,16 +32,13 @@ export function CasesScreen() {
   const { data, error, isFetchNextPageError: moreFailed } = query
   const pullToRefresh = usePullToRefresh(query.refetch)
   const loadMore = () => void query.fetchNextPage()
-  const list = useRef<NativeFlatList>(null)
-  useScrollToTop(list)
 
   return (
     <Screen
-      tab
       header={
         <Header
           title={t('viajud.nav.cases')}
-          actions={<Bell />}
+          leave="back"
           main={
             canWrite ? (
               <HeaderAction
@@ -56,7 +52,6 @@ export function CasesScreen() {
       }
     >
       <FlatList
-        ref={list}
         testID="processos"
         data={data?.rows}
         keyExtractor={({ id }) => String(id)}
