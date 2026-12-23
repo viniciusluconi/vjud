@@ -1,7 +1,9 @@
-"""Projudi: a exportação que ficou na lista de tarefas e o download recusado pelo serviço de exportação.
+"""Projudi: a exportação que ficou na lista de tarefas e o download recusado pelo tribunal.
 
-O caso de 22/12/2026: o Projudi concluiu a exportação, o serviço recusou o download (403) e a exportação ficou na lista. Com
-ela lá, o tribunal não registra outra do mesmo processo, e toda tentativa seguinte falhava com "não registrou a exportação".
+O caso de 22/12/2026: o Projudi concluiu a exportação, o firewall do tribunal recusou o download e o descarte (403), e a
+exportação ficou na lista. Com ela lá, o tribunal não registra outra do mesmo processo, e toda tentativa seguinte falhava com
+"não registrou a exportação". O firewall recusa, desde 17/12/2026, o pedido que leva o cookie que ele gravou no navegador; a
+página do Projudi pede o arquivo sem cookies.
 """
 import apoio  # noqa: F401 - antes de app: banco e ambiente do teste
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -99,28 +101,38 @@ def testar_pendente(nav, estado, dados):
 
 
 def testar_download(nav, destino):
-    """O pedido do arquivo, num servidor de verdade: o que é recusa (vale insistir), o que é erro e o que é o PDF."""
+    """O pedido do arquivo, num servidor de verdade: o que é recusa (vale insistir), o que é erro e o que é o PDF. Como o
+    firewall do tribunal, ele recusa o pedido com o cookie que está no navegador, tanto do download como do descarte."""
     from app import sistemas
     pedidos = []
+    bloqueio = b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE>Request blocked.</HTML>"
 
     class Servico(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
 
         def do_GET(self):
-            pedidos.append(self.headers.get("Referer"))
+            pedidos.append((self.path, self.headers.get("Cookie"), self.headers.get("Origin"), self.headers.get("Referer")))
             codigo = int(self.path.split("/")[1])
             corpo = b"" if codigo != 200 else PJ_CERTIDAO if self.path.endswith("pdf") else b"<html>Aguarde</html>"
+            if self.headers.get("Cookie"):
+                codigo, corpo = 403, bloqueio
             self.send_response(codigo)
             self.send_header("Content-Length", str(len(corpo)))
             self.end_headers()
             self.wfile.write(corpo)
 
-    del nav._baixar_exportacao               # volta a ser o do robô
+    del nav._baixar_exportacao, nav._descartar_exportacao        # voltam a ser os do robô
     servico = ThreadingHTTPServer(("127.0.0.1", 0), Servico)
     Thread(target=servico.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{servico.server_port}/"
+    nav._gravar_cookie = lambda: nav.ctx.add_cookies([{"name": "aws-waf-token", "value": "x", "url": base}])
+    nav.executar("gravar_cookie")
     try:
+        nav.executar("baixar_exportacao", base + "200/pdf", destino)
+        assert destino.read_bytes() == PJ_CERTIDAO
+        destino.unlink()
+        nav.executar("descartar_exportacao", base + "200/remover")
         for caminho, recusado in (("403/x", True), ("503/x", True), ("404/x", False), ("200/html", False)):
             try:
                 nav.executar("baixar_exportacao", base + caminho, destino)
@@ -129,9 +141,8 @@ def testar_download(nav, destino):
             else:
                 raise AssertionError(f"{caminho} aceito como arquivo da exportação.")
             assert not destino.exists()
-        nav.executar("baixar_exportacao", base + "200/pdf", destino)
-        assert destino.read_bytes() == PJ_CERTIDAO
-        assert pedidos == ["https://projudi.tjpr.jus.br/projudi/"] * 5
+        assert [p[0] for p in pedidos] == ["/200/pdf", "/200/remover", "/403/x", "/503/x", "/404/x", "/200/html"]
+        assert {p[1:] for p in pedidos} == {(None, "https://projudi.tjpr.jus.br", "https://projudi.tjpr.jus.br/")}
     finally:
         servico.shutdown()
 

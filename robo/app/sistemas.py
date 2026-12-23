@@ -41,6 +41,7 @@ import threading
 import time
 import traceback
 from collections import deque
+from contextlib import contextmanager
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -58,9 +59,10 @@ SESSAO_GUARDADA_HORAS = 12      # cookies de sessão guardados que ainda valem a
 TENTATIVAS_LOGIN = 3            # login que falhou sem recusa: mais duas tentativas, cada uma de uma tela mais limpa
 DESVIO_MINIMO_S = 3             # diferença de relógio com o tribunal a partir da qual o código TOTP é ajustado
 EXPORTACAO_TIMEOUT_MS = 20 * 60 * 1000       # download do PDF exportado (o maior teste: 80 MB em ~3 min)
-# O serviço de exportação do TJPR responde 403 a qualquer falha dele e pode recusar o arquivo que o Projudi acabou de dar por
-# concluído (visto em 22/12/2026): segundos de espera antes de cada nova tentativa.
-ESPERAS_DOWNLOAD_S = (3, 5, 10, 20, 30)
+ESPERAS_DOWNLOAD_S = (3, 10)    # antes de cada nova tentativa do arquivo que o Projudi concluiu e o tribunal não entregou
+# Como a página do Projudi pede ao serviço de exportação o arquivo e o descarte dele (toastnotify.js): sem cookies. O pedido
+# com o cookie que o firewall do tribunal grava no navegador (aws-waf-token) é recusado (403) desde 17/12/2026.
+PAGINA_PROJUDI = {"Origin": "https://projudi.tjpr.jus.br", "Referer": "https://projudi.tjpr.jus.br/"}
 # Leituras que podem ser repetidas depois de refazer o login, se a sessão cair no meio. Protocolo e renúncia, nunca:
 # repetir poderia protocolar ou renunciar duas vezes.
 RELER_APOS_RECONEXAO = {"listar", "coletar", "exportar"}
@@ -1791,18 +1793,39 @@ class Navegador:
                     log.warning("%s: arquivo da exportação entregue na tentativa %s, depois de %.0f s.",
                                 NOME_SISTEMA[self.sistema], tentativa, time.monotonic() - inicio)
                 return
-            self._progresso(f"{NOME_SISTEMA[self.sistema]}: o tribunal ainda não liberou o arquivo do processo completo; "
+            self._progresso(f"{NOME_SISTEMA[self.sistema]}: o tribunal não entregou o arquivo do processo completo; "
                             f"nova tentativa em {espera} s…")
             time.sleep(espera)
             # O endereço leva uma chave do tribunal: vale o que estiver agora na lista de tarefas.
             url = next((t["url"] for t in self._exportacoes(processo) if t["id"] == arquivo.get("id") and t["url"]), url)
 
+    @contextmanager
+    def _pedidos(self):
+        """Quem pede o arquivo da exportação ao tribunal: no eproc, a sessão do navegador; no Projudi, um cliente sem
+        cookies, como a página dele (o endereço já leva a chave do arquivo)."""
+        if self.eproc:
+            yield self.ctx.request
+            return
+        pedidos = self.pw.request.new_context(user_agent=db.cfg_ler("navegador_ua", "") or None,
+                                              extra_http_headers=PAGINA_PROJUDI)
+        try:
+            yield pedidos
+        finally:
+            pedidos.dispose()
+
     def _baixar_exportacao(self, url, caminho):
+        with self._pedidos() as pedidos:
+            corpo = self._ler_exportacao(pedidos, url)
+        if not corpo.startswith(b"%PDF"):
+            raise ErroExportacaoTribunal("O arquivo baixado da exportação não é um PDF.")
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_bytes(corpo)
+
+    def _ler_exportacao(self, pedidos, url):
         # Tempo esgotado ou conexão interrompida são falhas da exportação (não de endereço vencido): o pipeline não
         # deve reler a lista nem pedir outra exportação ao tribunal.
-        cabecalhos = {} if self.eproc else {"Referer": "https://projudi.tjpr.jus.br/projudi/"}
         try:
-            resposta = self.ctx.request.get(url, timeout=EXPORTACAO_TIMEOUT_MS, headers=cabecalhos)
+            resposta = pedidos.get(url, timeout=EXPORTACAO_TIMEOUT_MS)
         except Exception as e:  # noqa: BLE001
             raise ErroExportacaoTribunal("O download do processo completo não terminou (tempo esgotado ou conexão "
                                          "interrompida).") from e
@@ -1817,7 +1840,7 @@ class Navegador:
                     raise ErroDownloadRecusado("O tribunal gerou o processo completo, mas não entregou o arquivo "
                                                f"(erro {resposta.status}). Tente de novo em alguns minutos.")
                 raise ErroExportacaoTribunal(f"O download do processo completo falhou (erro {resposta.status} no tribunal).")
-            corpo = resposta.body()
+            return resposta.body()
         except ErroExportacaoTribunal:
             raise
         except Exception as e:  # noqa: BLE001
@@ -1827,10 +1850,6 @@ class Navegador:
                 resposta.dispose()        # sem isso, o corpo (dezenas de MB) fica na memória até o navegador fechar
             except Exception:  # noqa: BLE001
                 pass
-        if not corpo.startswith(b"%PDF"):
-            raise ErroExportacaoTribunal("O arquivo baixado da exportação não é um PDF.")
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.write_bytes(corpo)
 
     def _descartar(self, lista):
         for a in lista:
@@ -1838,15 +1857,13 @@ class Navegador:
                 self._descartar_exportacao(a["remover"])
 
     def _descartar_exportacao(self, url):
-        # Como o botão «Descartar» do Projudi (toastnotify.js, apaga_tarefa_MS): GET no serviço de exportação, a partir
-        # da página do tribunal. A tarefa que fica na lista vira um cartão fixo na tela e atrapalha o protocolo.
+        # Como o botão «Descartar» do Projudi (toastnotify.js, apaga_tarefa_MS): GET no serviço de exportação. A tarefa que
+        # fica na lista vira um cartão fixo na tela, atrapalha o protocolo e impede outra exportação do mesmo processo.
         try:
-            r = self.ctx.request.get(url, timeout=30000,
-                                     headers={"Origin": "https://projudi.tjpr.jus.br",
-                                              "Referer": "https://projudi.tjpr.jus.br/projudi/"})
-            if not r.ok:
-                log.warning("Projudi: o descarte da tarefa de exportação foi recusado (erro %s).", r.status)
-            r.dispose()
+            with self._pedidos() as pedidos:
+                r = pedidos.get(url, timeout=30000)
+                if not r.ok:
+                    log.warning("Projudi: o descarte da tarefa de exportação foi recusado (erro %s).", r.status)
         except Exception as e:  # noqa: BLE001 - a tarefa expira sozinha
             log.warning("Projudi: o descarte da tarefa de exportação falhou (%s).", type(e).__name__)
 
