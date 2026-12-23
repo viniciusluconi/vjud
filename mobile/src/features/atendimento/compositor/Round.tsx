@@ -1,16 +1,16 @@
-import { use, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Icon, type IconName } from '@/icons/Icon'
 import { createStyles, type ColorName } from '@/theme'
 import { touched } from '@/ui/anchor'
-import { Glass, hasGlass, OnGlass } from '@/ui/Glass'
 import { Spinner } from '@/ui/Spinner'
 
-/** The height of the composer's buttons, and of a field with one line. */
-export const ROUND = 40
-/** What a finger needs around it. */
-const REACH = (44 - ROUND) / 2
+/** The composer's measures, as WhatsApp's on the iPhone: a field with one line, and what a button takes beside it. */
+export const FIELD = 32
+export const SLOT = 44
+/** The circle of what sends and of what records. */
+export const CIRCLE = 32
 
 interface Props {
   icon: IconName
@@ -19,7 +19,7 @@ interface Props {
   /** How large the icon is. */
   size?: number
   color?: ColorName
-  /** What sends, in the colour of the app. */
+  /** What sends or records: in a circle of the colour of the app. */
   main?: boolean
   loading?: boolean
   disabled?: boolean
@@ -28,13 +28,13 @@ interface Props {
   children?: ReactNode
 }
 
-/** Round is a circle of glass, such as the ones beside the field. On glass it only has its icon, or its colour. */
+/** Round is a button beside the field, or in it: only its icon, or a filled circle for the main one. */
 export function Round({
   icon,
   label,
-  size = 22,
-  color = 'foreground',
   main,
+  size = main ? 19 : 26,
+  color = 'foreground',
   loading,
   disabled,
   onPress,
@@ -42,16 +42,8 @@ export function Round({
   children
 }: Props) {
   const styles = useStyles()
-  const onGlass = use(OnGlass)
   const inactive = disabled || loading
-  // Glass may not fade: when it cannot be used it loses its colour, and what is on it fades.
-  const isFilled = main && (onGlass || !disabled)
-  const shown = isFilled ? 'primaryForeground' : disabled ? 'mutedForeground' : color
-  const content = loading ? (
-    <Spinner size={20} color={shown} />
-  ) : (
-    <Icon name={icon} size={size} color={shown} />
-  )
+  const shown = main ? 'primaryForeground' : color
   return (
     <Pressable
       onPress={(event) => {
@@ -60,39 +52,34 @@ export function Round({
       }}
       onLongPress={onLongPress}
       disabled={inactive}
-      hitSlop={REACH}
+      hitSlop={{ top: (SLOT - CIRCLE) / 2, bottom: (SLOT - CIRCLE) / 2 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
-      style={({ pressed }) => pressed && (onGlass || !hasGlass) && styles.pressed}
+      style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
     >
-      {onGlass ? (
-        <View style={[styles.circle, isFilled && styles.main, disabled && styles.faded]}>
-          {content}
-        </View>
-      ) : (
-        <Glass
-          interactive={!inactive}
-          tint={isFilled ? 'primary' : undefined}
-          style={styles.circle}
-        >
-          <View style={disabled && styles.faded}>{content}</View>
-        </Glass>
-      )}
+      <View style={[styles.circle, main && styles.main, disabled && styles.faded]}>
+        {loading ? (
+          <Spinner size={18} color={shown} />
+        ) : (
+          <Icon name={icon} size={size} color={shown} />
+        )}
+      </View>
       {children}
     </Pressable>
   )
 }
 
 const useStyles = createStyles((colors) => ({
+  slot: { width: SLOT, height: CIRCLE, alignItems: 'center', justifyContent: 'center' },
   circle: {
-    width: ROUND,
-    height: ROUND,
+    width: CIRCLE,
+    height: CIRCLE,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: ROUND / 2
+    borderRadius: CIRCLE / 2
   },
   main: { backgroundColor: colors.primary },
   faded: { opacity: 0.4 },
-  pressed: { opacity: 0.6 }
+  pressed: { opacity: 0.5 }
 }))

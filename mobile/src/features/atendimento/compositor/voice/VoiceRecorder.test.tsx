@@ -136,14 +136,14 @@ test('a touch leaves it recording: it is paused, gone on with and sent by the bu
   const sent = await open()
   await press(MICROPHONE)
   await wait(150)
-  expect(screen.queryByPlaceholderText('Mensagem')).toBeNull()
+  expect(screen.queryByLabelText('Mensagem')).toBeNull()
   await press('Pausar gravação')
   button('Ouvir gravação')
   await press('Continuar gravação')
   await wait(150)
   await press('Enviar mensagem de voz')
   await waitFor(() => expect(sent()).toMatchObject([{ attachments: [5] }]))
-  screen.getByPlaceholderText('Mensagem')
+  screen.getByLabelText('Mensagem')
 })
 
 describe('the finger on the microphone', () => {
@@ -236,7 +236,7 @@ describe('a microphone that is not allowed', () => {
     await press(MICROPHONE)
     await screen.findByText('O Vjud não pode usar o microfone')
     button('Abrir Ajustes')
-    screen.getByPlaceholderText('Mensagem')
+    screen.getByLabelText('Mensagem')
   })
 
   test('is asked for once, though the question takes the finger away', async () => {

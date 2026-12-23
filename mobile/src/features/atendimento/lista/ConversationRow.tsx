@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
@@ -7,7 +7,6 @@ import { Icon } from '@/icons/Icon'
 import { listTime } from '@/lib/dates'
 import { fullName } from '@/lib/text'
 import { useAgent, useSession } from '@/session/store'
-import { createStyles } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
 import { BLOCK_RADIUS } from '@/ui/Card'
@@ -136,6 +135,7 @@ export const ConversationRow = memo(function ConversationRow({
                   )
                 }
                 signs={signs}
+                labels={row.tags}
                 preview={
                   typing ? (
                     <Text weight="italic" color="mutedForeground">
@@ -153,9 +153,6 @@ export const ConversationRow = memo(function ConversationRow({
                 }
                 marks={
                   <>
-                    {row.tags.length ? (
-                      <Icon name="sell-rounded" size={16} color="mutedForeground" />
-                    ) : null}
                     {ofTeam ? null : <OwnerMark row={row} team={team} />}
                     {row.pinned ? <PinMark /> : null}
                     <UnreadBadge count={unread} />
@@ -223,16 +220,5 @@ function OwnerMark({ row, team }: { row: RowItem; team: string | undefined }) {
   )
 }
 
-/** PinMark is the pin of what stays on top, leaning as WhatsApp's. */
-export function PinMark() {
-  const styles = useStyles()
-  return (
-    <View style={styles.pin}>
-      <Icon name="keep-rounded" size={16} color="mutedForeground" />
-    </View>
-  )
-}
-
-const useStyles = createStyles(() => ({
-  pin: { transform: [{ rotate: '45deg' }] }
-}))
+/** PinMark is the pin of what stays on top. */
+export const PinMark = () => <Icon name="keep-rounded" size={18} color="mutedForeground" />

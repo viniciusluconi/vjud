@@ -199,7 +199,7 @@ export function MenuRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
       {leading}
-      {icon ? <Icon name={icon} size={22} color={color} /> : null}
+      {icon ? <Icon name={icon} size={26} color={color} /> : null}
       <View style={styles.rowText}>
         <Text size="base" color={color}>
           {label}

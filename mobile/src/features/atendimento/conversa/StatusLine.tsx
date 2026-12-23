@@ -55,7 +55,7 @@ function marksOf(message: Message, conversation: Channel) {
     }
   ]
   const before: Mark[] = message.private
-    ? [{ icon: 'lock-outline-rounded', size: 12, label: t('globals.terms.privateNote') }]
+    ? [{ icon: 'lock-rounded', size: 12, label: t('globals.terms.privateNote') }]
     : []
   return { before, after: after.filter((mark) => Boolean(mark)) as Mark[] }
 }

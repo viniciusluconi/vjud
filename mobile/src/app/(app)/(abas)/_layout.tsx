@@ -30,7 +30,7 @@ export default function TabsLayout() {
           disableAutomaticContentInsets
         >
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={tab.icon} />
+          <NativeTabs.Trigger.Icon src={tab.icon} renderingMode="template" />
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>

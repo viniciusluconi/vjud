@@ -13,8 +13,7 @@ import { ContactPage } from '@/features/contatos/ContactPage'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
-import { IconButton } from '@/ui/Button'
-import { RoundAction } from '@/ui/RoundAction'
+import { CardAction } from '@/ui/CardAction'
 import { Group, Row, SectionLabel } from '@/ui/rows'
 import { Loading, Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
@@ -45,17 +44,9 @@ export function DetailsScreen() {
   return (
     <ContactPage
       title={t('conversation.sidebar.contactInfo')}
-      actions={[
-        canEdit && contactId ? (
-          <IconButton
-            key="edit"
-            header
-            icon="edit-outline-rounded"
-            label={t('contact.editContact')}
-            onPress={() => router.navigate(routes.editContact(contactId))}
-          />
-        ) : null
-      ]}
+      onEdit={
+        canEdit && contactId ? () => router.navigate(routes.editContact(contactId)) : undefined
+      }
       contact={contact ?? knownConversation(uuid)?.contact}
       address={addressOf(conversation)}
       presence={
@@ -65,13 +56,13 @@ export function DetailsScreen() {
       }
       buttons={
         <>
-          <RoundAction
+          <CardAction
             icon="auto-awesome-outline-rounded"
             label={JUNO}
             onPress={() => router.navigate(routes.juno(uuid))}
           />
           {canRead ? (
-            <RoundAction
+            <CardAction
               icon="person-outline-rounded"
               label={t('globals.terms.contact', 1)}
               disabled={!contactId}
@@ -79,7 +70,7 @@ export function DetailsScreen() {
             />
           ) : null}
           {canReadMessages ? (
-            <RoundAction
+            <CardAction
               icon="photo-library-outline-rounded"
               label={t('conversation.sidebar.mediaTab')}
               onPress={() => router.navigate(routes.sharedMedia(uuid))}

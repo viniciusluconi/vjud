@@ -33,7 +33,7 @@ interface HeaderProps {
   main?: ReactNode
   /** What stays under the bar while the content scrolls. */
   children?: ReactNode
-  /** Over a conversation, whose list goes upwards. */
+  /** Over a conversation: the bar has its colour, and the messages end at it. */
   overThread?: boolean
 }
 
@@ -89,8 +89,10 @@ export function Header({
 
   return (
     <View style={{ paddingTop: inSheet ? space(4) : top }} pointerEvents="box-none">
-      {hasGlass ? (
-        <EdgeEffect list={lists} own={overThread} soft={overThread} style={behind} />
+      {overThread ? (
+        <View style={[behind, styles.ground]} />
+      ) : hasGlass ? (
+        <EdgeEffect list={lists} style={behind} />
       ) : (
         <Animated.View style={[behind, styles.painted, isLarge && small]} />
       )}
@@ -192,6 +194,7 @@ const useStyles = createStyles((colors) => ({
     borderBottomWidth: 0.5,
     borderBottomColor: colors.border
   },
+  ground: { backgroundColor: colors.chatWallpaper },
   bar: {
     flexDirection: 'row',
     minHeight: 44,

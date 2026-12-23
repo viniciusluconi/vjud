@@ -1,21 +1,21 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useWindowDimensions, View } from 'react-native'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { LayoutAnimationConfig, useSharedValue, ZoomIn } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
+import { useEmojiKeyboard } from '@/lib/useEmojiKeyboard'
 import { type } from '@/theme/typography'
-import { Glass, OnGlass } from '@/ui/Glass'
+import { Glass } from '@/ui/Glass'
 import { MAX_FONT_SCALE } from '@/ui/Text'
 import { isBlank } from './content'
-import { EmojiPanel } from './EmojiPanel'
 import { FormatBar } from './FormatBar'
 import { MessageField, type FieldHandle } from './MessageField'
 import { ActionChips, NoteLabel, QuoteLine, WaitingFiles } from './Pieces'
-import { Round, ROUND } from './Round'
+import { FIELD, Round } from './Round'
 import { Suggestions } from './Suggestions'
-import { openTray, type TrayActions } from './Tray'
+import { Tray, useTray, type TrayActions } from './Tray'
 import type { Composer } from './useComposer'
 import { Microphone } from './voice/Microphone'
 import { VoiceRecorder, type RecorderHandle } from './voice/VoiceRecorder'
@@ -24,13 +24,13 @@ import { Working } from './Working'
 const TEXT = type('base')
 const LINE = 22
 const LINES = 6
-const PADDING = (ROUND - LINE) / 2
+const PADDING = (FIELD - LINE) / 2
 /** What does not fit goes behind this much of the field's edge. */
-const EDGE = 4
+const EDGE = 2
 /** What the four buttons and the room around them take of a line, and the word that waits in the field. */
-const BESIDE = 230
+const BESIDE = 190
 const WORD = 80
-const RADIUS = ROUND / 2
+const RADIUS = FIELD / 2
 
 interface Props extends TrayActions {
   composer: Composer
@@ -42,16 +42,16 @@ interface Props extends TrayActions {
 }
 
 /**
- * ChatBar is WhatsApp's: circles of glass around a field that grows with what is in it. It floats over the
- * conversation, with nothing behind it.
+ * ChatBar is WhatsApp's: a field that grows with what is in it, between a "+", which opens a tray in the place of the
+ * keyboard, and the camera and the microphone, which give their place to what sends.
  */
-export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
+export function ChatBar({ composer, field, notice, onFiles, ...actions }: Props) {
   const styles = useStyles()
   const { fontScale, width, height: screen } = useWindowDimensions()
   const scale = Math.min(fontScale, MAX_FONT_SCALE)
   // A field with one line, whose middle is also the buttons', whatever the size of the iPhone's letters.
   const line = LINE * scale
-  const height = Math.max(ROUND, line + 2 * PADDING)
+  const height = Math.max(FIELD, line + 2 * PADDING)
   // Large letters leave the conversation in sight on a small iPhone too.
   const maxHeight = Math.min(LINES * line, screen / 5) + 2 * (PADDING - EDGE)
   // The camera is also in the tray: it gives its place to a field that would have none.
@@ -59,7 +59,8 @@ export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
   const beside = [styles.beside, { height }]
 
   const [voice, setVoice] = useState<'held' | 'locked' | null>(null)
-  const [emoji, setEmoji] = useState(false)
+  const emoji = useEmojiKeyboard()
+  const more = useTray()
   const recorder = useRef<RecorderHandle>(null)
   const pulled = useSharedValue(0)
   /** Leaves the microphone recording by itself, unless it no longer is, as when it is not allowed. */
@@ -71,7 +72,7 @@ export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
   // While the AI writes, what is in the field may be what it was asked for, and not for the contact to read.
   const ready = !blank && !generating
   const speaks = blank && !sending && !generating
-  const selecting = selection.start !== selection.end && !voice && !emoji
+  const selecting = selection.start !== selection.end && !voice
 
   return (
     <LayoutAnimationConfig skipEntering>
@@ -85,91 +86,95 @@ export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
         ) : null}
 
         <View style={styles.row} pointerEvents="box-none">
-          {voice ? null : emoji ? (
-            <EmojiPanel onPick={composer.insert} />
-          ) : (
-            <Suggestions composer={composer} />
-          )}
+          {voice ? null : <Suggestions composer={composer} />}
 
           {voice ? null : (
             <View style={beside}>
               <Round
-                icon="add-rounded"
-                size={25}
-                label={t('globals.terms.more')}
+                icon={more.open ? 'keyboard-outline-rounded' : 'add-rounded'}
+                size={28}
+                label={more.open ? t('app.composer.keyboard') : t('globals.terms.more')}
                 loading={choosing}
-                onPress={() => void openTray(composer, tray)}
+                onPress={() => (more.open ? field?.current?.focus() : more.show())}
                 // As in WhatsApp, the shortest way to the photos.
                 onLongPress={() => {
                   haptics.light()
-                  tray.onChoose('media')
+                  actions.onChoose('media')
                 }}
               />
             </View>
           )}
 
-          <Glass
-            tint={isNote ? 'private' : undefined}
-            style={[styles.field, voice === 'locked' && styles.recorder]}
+          <View
+            style={[
+              styles.field,
+              isNote && styles.private,
+              voice && styles.alone,
+              voice === 'locked' && styles.recorder
+            ]}
           >
-            <OnGlass value>
-              <QuoteLine composer={composer} />
-              {voice ? (
-                <VoiceRecorder
-                  ref={recorder}
-                  composer={composer}
-                  held={voice === 'held'}
-                  pulled={pulled}
-                  height={height}
-                  onLock={lock}
-                  onClose={() => setVoice(null)}
+            <QuoteLine composer={composer} />
+            {voice ? (
+              <VoiceRecorder
+                ref={recorder}
+                composer={composer}
+                held={voice === 'held'}
+                pulled={pulled}
+                height={height}
+                onLock={lock}
+                onClose={() => setVoice(null)}
+              />
+            ) : (
+              <>
+                <WaitingFiles count={content.files.length} onPress={onFiles} />
+                <ActionChips writing={composer} style={styles.chips} />
+              </>
+            )}
+            {voice === 'locked' ? null : (
+              // Under the recording that the finger holds it stays, and the keyboard with it.
+              <View style={[styles.writing, voice && styles.covered]}>
+                <MessageField
+                  ref={field}
+                  value={content.text}
+                  onChangeText={composer.onChangeText}
+                  onSelect={composer.onSelect}
+                  onFocus={() => more.hide(true)}
+                  onBlur={() => {
+                    emoji.close()
+                    composer.onBlur()
+                  }}
+                  // WhatsApp's field is empty; a note says what it is.
+                  placeholder={isNote ? t('globals.terms.note', 1) : ''}
+                  label={t(isNote ? 'globals.terms.privateNote' : 'globals.terms.message', 1)}
+                  style={[styles.text, { maxHeight }]}
                 />
-              ) : (
-                <>
-                  <WaitingFiles count={content.files.length} onPress={onFiles} />
-                  <ActionChips writing={composer} style={styles.chips} />
-                </>
-              )}
-              {voice === 'locked' ? null : (
-                // Under the recording that the finger holds it stays, and the keyboard with it.
-                <View style={[styles.writing, voice && styles.covered]}>
-                  <MessageField
-                    ref={field}
-                    value={content.text}
-                    onChangeText={composer.onChangeText}
-                    onSelect={composer.onSelect}
-                    onFocus={() => setEmoji(false)}
-                    onBlur={composer.onBlur}
-                    placeholder={
-                      isNote ? t('globals.terms.note', 1) : t('globals.terms.message', 1)
+                <View style={beside}>
+                  <Round
+                    icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
+                    size={24}
+                    label={
+                      emoji.isOpen ? t('app.composer.keyboard') : t('globals.messages.addEmoji')
                     }
-                    label={isNote ? t('globals.terms.privateNote', 1) : undefined}
-                    style={[styles.text, { maxHeight }]}
+                    onPress={() => {
+                      if (emoji.isOpen) return emoji.close()
+                      void emoji.open()
+                      field?.current?.focus()
+                    }}
                   />
-                  <View style={beside}>
-                    <Round
-                      icon={emoji ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
-                      label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
-                      onPress={() => {
-                        setEmoji(!emoji)
-                        if (emoji) field?.current?.focus()
-                      }}
-                    />
-                  </View>
                 </View>
-              )}
-              {generating ? <Working radius={RADIUS} /> : null}
-            </OnGlass>
-          </Glass>
+              </View>
+            )}
+            {generating ? <Working radius={RADIUS} /> : null}
+          </View>
 
           {speaks && hasCamera && !voice ? (
             <Animated.View key="camera" entering={ZoomIn.duration(150)} style={beside}>
               <Round
                 icon="photo-camera-outline-rounded"
-                size={24}
+                size={28}
                 label={t('app.composer.camera')}
                 disabled={choosing}
-                onPress={() => tray.onChoose('camera')}
+                onPress={() => actions.onChoose('camera')}
               />
             </Animated.View>
           ) : null}
@@ -202,13 +207,16 @@ export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
             </Animated.View>
           )}
         </View>
+        {more.mounted ? (
+          <Tray composer={composer} actions={actions} leaving={!more.open} onClose={more.hide} />
+        ) : null}
       </View>
     </LayoutAnimationConfig>
   )
 }
 
-const useStyles = createStyles(() => ({
-  bar: { gap: space(2), paddingHorizontal: space(4), paddingBottom: space(2) },
+const useStyles = createStyles((colors) => ({
+  bar: { gap: space(2), paddingTop: 10, paddingBottom: space(2) },
   format: {
     alignSelf: 'center',
     maxWidth: '100%',
@@ -216,10 +224,22 @@ const useStyles = createStyles(() => ({
     paddingVertical: 2
   },
   // What is over the bar grows upwards, and its buttons stay by the last line.
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space(2) },
+  row: { flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 2, paddingRight: 3 },
   beside: { justifyContent: 'center' },
-  field: { flex: 1, minHeight: ROUND, borderRadius: RADIUS },
-  recorder: { borderRadius: 27 },
+  field: {
+    flex: 1,
+    minHeight: FIELD,
+    marginRight: 6,
+    borderRadius: RADIUS,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.input,
+    backgroundColor: colors.chatBubbleIn
+  },
+  private: { backgroundColor: colors.private },
+  // Without the "+" before it.
+  alone: { marginLeft: 14 },
+  recorder: { marginRight: 13, borderRadius: 24 },
   chips: { paddingTop: space(2), paddingHorizontal: space(2) },
   writing: { flexDirection: 'row', alignItems: 'flex-end' },
   covered: { opacity: 0, pointerEvents: 'none' },
@@ -228,7 +248,7 @@ const useStyles = createStyles(() => ({
     flex: 1,
     minWidth: 0,
     marginVertical: EDGE,
-    paddingLeft: space(3.5),
+    paddingLeft: space(3),
     paddingVertical: PADDING - EDGE
   }
 }))

@@ -205,7 +205,17 @@ function ConversationList({ open }: { open: OpenList }) {
                 />
               ) : null
             }
-            actions={<Bell />}
+            actions={
+              <>
+                <IconButton
+                  header
+                  icon="search-rounded"
+                  label={t('globals.terms.search')}
+                  onPress={() => router.navigate(routes.search())}
+                />
+                <Bell />
+              </>
+            }
             main={
               canWrite ? (
                 <HeaderAction

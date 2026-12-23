@@ -12,29 +12,27 @@ import {
 } from 'react'
 import {
   FlatList,
-  StyleSheet,
   useWindowDimensions,
   View,
   type FlatListProps,
   type NativeScrollEvent,
   type NativeSyntheticEvent
 } from 'react-native'
-import { KeyboardStickyView } from 'react-native-keyboard-controller'
 import Animated, { FadeIn, FadeOut, ZoomIn, ZoomOut } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
 import { dayName } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
+import { shadows } from '@/theme/effects'
 import { useArea } from '@/ui/area'
 import { UnreadBadge } from '@/ui/Badge'
 import { Button, IconButton } from '@/ui/Button'
-import { Glass, hasGlass } from '@/ui/Glass'
 import { useSize } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
-import { EdgeEffect } from '../../../../modules/visualizador'
 import { DayChip } from './Bubble'
 import { ChatScrollView } from './ChatScrollView'
+import { Raised, useLift } from '../compositor/raised'
 import { useReadMark } from './live'
 import type { Row } from './rows'
 import { flash, markSeen, ThreadRow } from './ThreadRow'
@@ -141,6 +139,9 @@ export function Thread({
   const [day, setDay] = useState('')
   const [dragging, setDragging] = useState(false)
 
+  // What came up in the place of the keyboard, such as the tray of the "+".
+  const lift = useLift()
+
   useReadMark({ conversation, newest: last, endVisible })
 
   const scrollToEnd = (animated = true) => {
@@ -244,6 +245,7 @@ export function Thread({
           <ChatScrollView
             {...props}
             offset={(footer ? insets.bottom : 0) + blank}
+            extraContentPadding={lift.extra}
             onContentInsetChange={({ top: height }) => {
               covered.current = height
             }}
@@ -274,6 +276,7 @@ export function Thread({
         onScrollToIndexFailed={jump.onScrollToIndexFailed}
         onScrollBeginDrag={() => {
           jump.cancel()
+          lift.close()
           setDragging(true)
         }}
         onScrollEndDrag={() => setDragging(false)}
@@ -293,22 +296,16 @@ export function Thread({
         </View>
       )}
       <FloatingDate day={older.loading ? '' : day} moving={dragging} top={top + DATE_TOP} />
-      <KeyboardStickyView
-        offset={{ opened: insets.bottom }}
-        style={styles.foot}
-        pointerEvents="box-none"
-      >
+      <Animated.View style={[styles.foot, lift.style]} pointerEvents="box-none">
         {atEnd ? null : <ToEnd count={arrived} onPress={() => scrollToEnd()} />}
         <View
           {...foot.view}
-          pointerEvents="box-none"
-          style={[!hasGlass && styles.ground, { paddingBottom: insets.bottom }]}
+          style={[Boolean(footer) && styles.ground, { paddingBottom: insets.bottom }]}
         >
-          {hasGlass ? <EdgeEffect own soft edge="bottom" style={StyleSheet.absoluteFill} /> : null}
           {notice}
-          {footer}
+          <Raised value={lift.raised}>{footer}</Raised>
         </View>
-      </KeyboardStickyView>
+      </Animated.View>
     </PlacesContext>
   )
 }
@@ -370,19 +367,18 @@ export function ToEnd({ count, onPress }: { count: number; onPress: () => void }
   const styles = useStyles()
   const label = t('globals.messages.scrollToBottom')
   return (
-    // Glass does not fade: it grows.
     <Animated.View
       entering={ZoomIn.duration(200)}
       exiting={ZoomOut.duration(150)}
       style={styles.toEnd}
     >
-      <Glass interactive>
-        <IconButton
-          icon="expand-more-rounded"
-          label={count ? `${label}: ${t('aiThread.unreadCount', { count }, count)}` : label}
-          onPress={onPress}
-        />
-      </Glass>
+      <IconButton
+        icon="expand-more-rounded"
+        size="icon-sm"
+        label={count ? `${label}: ${t('aiThread.unreadCount', { count }, count)}` : label}
+        onPress={onPress}
+        style={styles.toEndCircle}
+      />
       {count ? (
         <View style={styles.countPlace} pointerEvents="none">
           <UnreadBadge count={count} />
@@ -406,8 +402,15 @@ const useStyles = createStyles((colors) => ({
   date: { position: 'absolute', left: space(4), right: space(4) },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   ground: { backgroundColor: colors.chatWallpaper },
-  // Over the composer, in line with the bubbles.
-  toEnd: { position: 'absolute', right: space(4), bottom: '100%', marginBottom: 35 },
+  // Over the composer, in line with what sends.
+  toEnd: { position: 'absolute', right: 9, bottom: '100%', marginBottom: 25 },
+  toEndCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.chatBubbleIn,
+    boxShadow: shadows.small
+  },
   // On the edge of the button.
   countPlace: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' }
 }))

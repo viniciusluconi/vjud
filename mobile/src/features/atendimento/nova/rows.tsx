@@ -252,9 +252,9 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     gap: space(2),
     minHeight: LINE,
-    paddingHorizontal: space(4)
+    paddingHorizontal: space(5)
   },
-  error: { paddingHorizontal: space(4), paddingBottom: space(2) },
+  error: { paddingHorizontal: space(5), paddingBottom: space(2) },
   // Without a line height iOS centres the text of a one-line field by itself.
   input: {
     ...type('base'),

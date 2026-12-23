@@ -73,7 +73,7 @@ function ConversationRow({
           .join(' • ')}
       </Text>
       {isCurrent ? (
-        <Icon name="check-rounded" size={16} color="primary" weight="600" />
+        <Icon name="check-rounded" size={16} color="primary" />
       ) : (
         <Icon name="chevron-right-rounded" size={14} color="mutedForeground" />
       )}
@@ -82,13 +82,13 @@ function ConversationRow({
 }
 
 const useStyles = createStyles((colors) => ({
-  none: { paddingHorizontal: space(4), paddingVertical: space(4) },
+  none: { paddingHorizontal: space(5), paddingVertical: space(4) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2.5),
     minHeight: 52,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   pressed: { backgroundColor: greyFill(colors) },

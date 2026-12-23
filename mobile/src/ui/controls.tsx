@@ -32,9 +32,7 @@ export function Mark({ checked, disabled }: { checked: boolean; disabled?: boole
   const styles = useStyles()
   return (
     <View style={[styles.mark, checked && styles.markOn, disabled && styles.disabled]}>
-      {checked ? (
-        <Icon name="check-rounded" size={16} color="primaryForeground" weight="700" />
-      ) : null}
+      {checked ? <Icon name="check-rounded" size={16} color="primaryForeground" /> : null}
     </View>
   )
 }

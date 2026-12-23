@@ -1,19 +1,14 @@
-import { router } from 'expo-router'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 
-import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
-import { createStyles, greyFill, space } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { ErrorNote } from '@/ui/states'
-import { Text } from '@/ui/Text'
 import type { useViews } from '../visualizacoes/views'
 import { InboxFilter, useInboxes } from './InboxFilter'
 import { ListChips } from './ListChips'
 import type { OpenList } from './lists'
 
-/** ListTop is over the rows and goes away with them: the way to the search, the lists and the inboxes. */
+/** ListTop is over the rows and goes away with them: the lists and the inboxes. */
 export function ListTop({
   open,
   views,
@@ -40,17 +35,6 @@ export function ListTop({
       pointerEvents={disabled ? 'none' : 'auto'}
       accessibilityElementsHidden={disabled}
     >
-      <Pressable
-        onPress={() => router.navigate(routes.search())}
-        accessibilityRole="button"
-        accessibilityLabel={t('globals.terms.search')}
-        style={({ pressed }) => [styles.search, pressed && styles.pressed]}
-      >
-        <Icon name="search-rounded" size={20} color="mutedForeground" />
-        <Text size="base" weight="medium" color="mutedForeground" numberOfLines={1}>
-          {t('globals.terms.search')}
-        </Text>
-      </Pressable>
       <View>
         <ListChips list={open.list} inbox={chosen} views={views} hasFilter={choices.length > 1} />
         {choices.length > 1 ? <InboxFilter inboxes={choices} chosen={chosen} /> : null}
@@ -67,20 +51,8 @@ export function ListTop({
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  top: { paddingTop: 6, paddingBottom: space(3) },
+const useStyles = createStyles(() => ({
+  top: { paddingTop: space(2.5), paddingBottom: space(4) },
   disabled: { opacity: 0.4 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 44,
-    marginHorizontal: space(4),
-    marginBottom: 22,
-    paddingHorizontal: space(3),
-    borderRadius: 999,
-    backgroundColor: greyFill(colors)
-  },
-  pressed: { opacity: 0.6 },
   note: { paddingHorizontal: space(4), paddingTop: space(4) }
 }))

@@ -5,7 +5,7 @@ appId: com.viniciusluconi.vjud
 # The app opens again with the session kept in the Keychain.
 - launchApp
 - extendedWaitUntil:
-    visible: Cumpridas hoje.*
+    visible: Próximos prazos
     timeout: 60000
 - runFlow:
     file: protocolar.yaml

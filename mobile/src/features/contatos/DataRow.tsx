@@ -55,7 +55,7 @@ export function DataRow({
   const isText = typeof children === 'string'
   const content = (
     <>
-      {icon ? <Icon name={icon} size={22} style={styles.icon} /> : null}
+      {icon ? <Icon name={icon} size={26} style={styles.icon} /> : null}
       <View style={stacked ? styles.stack : styles.sides}>
         <Text
           size={stacked ? 'sm' : 'base'}
@@ -119,8 +119,8 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(2.5),
-    minHeight: 52,
-    paddingHorizontal: space(4),
+    minHeight: 50,
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   besideButton: { paddingRight: BUTTON + space(2) },
@@ -134,7 +134,7 @@ const useStyles = createStyles((colors) => ({
   },
   stack: { flex: 1, minWidth: 0, gap: 1 },
   // The first of the texts begins where the line between two rows does.
-  icon: { marginRight: space(1) },
+  icon: { marginRight: space(1.5) },
   label: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   value: { flexShrink: 1, minWidth: 0 },
   note: { width: '100%', paddingTop: space(1) },

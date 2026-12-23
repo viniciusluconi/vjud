@@ -3,11 +3,16 @@ const fs = require('fs')
 const path = require('path')
 const { Resvg } = require('@resvg/resvg-js')
 
-const { drawing } = require('./gerar-icones')
+const phosphor = require('@iconify-json/ph/icons.json').icons
 const { loadTheme } = require('./gerar-tema')
 
 const IMAGES = path.resolve(__dirname, '../assets/images')
 const { colors } = loadTheme()
+const material = require('@iconify-json/material-symbols/icons.json')
+
+/** drawing gives a Material Symbol, the web's icons, as one SVG path. */
+const drawing = (name) =>
+  /d="([^"]+)"/.exec(material.icons[material.aliases?.[name]?.parent ?? name].body)[1]
 
 // The gavel is the web's icon for Viajud.
 const BRAND = drawing('gavel-rounded')
@@ -61,6 +66,22 @@ fs.writeFileSync(
 
 save('abertura.png', symbol(BRAND, { size: 448, share: 1, color: colors.light.primary }), 448)
 save('abertura-escura.png', symbol(BRAND, { size: 448, share: 1, color: colors.dark.primary }), 448)
+
+// The tabs, which the iPhone paints: an icon as it is and, while its tab is open, filled.
+const TAB = 28
+for (const name of [
+  'house',
+  'envelope-simple',
+  'folder-simple',
+  'chats-circle',
+  'dots-three-circle'
+]) {
+  for (const [end, style] of Object.entries({ '': '', '-aberta': '-fill' })) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${phosphor[name + style].body}</svg>`
+    for (const scale of [1, 2, 3])
+      save(`abas/${name}${end}${scale > 1 ? `@${scale}x` : ''}.png`, svg, TAB * scale)
+  }
+}
 
 // The background of a conversation: outlines of what a law office works with, turned and spread, on a tile that repeats
 // without a seam. The app paints it, and `Wallpaper` has its size.

@@ -77,6 +77,10 @@ export function EmailPage({ html, style, onHeight, onLink }: EmailPageProps) {
   )
 }
 
+export const showEmoji = async () => true
+export const hideEmoji = async () => undefined
+export const onLetters = () => () => undefined
+
 export const saveToPhotos = async () => true
 
 export const countPages = async () => 0

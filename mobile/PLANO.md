@@ -22,7 +22,7 @@ Cinco abas do próprio iOS. Quem não tem `viajud:read` vê só Conversas e Mais
 
 | Aba | O que abre | No web |
 |---|---|---|
-| Início | números do dia, prazos, erros e listas dos tribunais | `/viajud/inicio` |
+| Início | só os próximos prazos, por escolha do escritório; os números, o gráfico, os erros, os tribunais e a equipe ficam no web | `/viajud/inicio` |
 | Intimações | a lista de um tribunal; os outros ficam no topo | `/viajud/intimacoes/:tribunal` |
 | Processos | busca e lista de processos | `/viajud/processos` |
 | Conversas | listas, equipes e visualizações | `/inboxes/…` |
@@ -39,7 +39,7 @@ continua atendendo essas listas, e o app as oferece, como pedido.
 1. **Nada de site dentro do app.** As telas são nativas. O único navegador embutido mostra o corpo de e-mails em
    HTML, sem scripts e sem acesso à sessão.
 2. **As cores vêm do web, e o desenho é o do iPhone.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa
-   diferença, e o lint recusa cor solta nas telas. Do sistema são a letra (San Francisco), os ícones (SF Symbols), as abas, as
+   diferença, e o lint recusa cor solta nas telas. Do sistema são a letra (San Francisco), os menus, o teclado de emoji, as abas, as
    folhas, os menus, as perguntas, os interruptores e o vidro (Liquid Glass, a partir do iOS 26; antes dele, os mesmos
    componentes pintados). O vidro fica só no que flutua sobre o conteúdo, como a Apple pede.
    - As conversas têm o layout do WhatsApp para iPhone (medidas, ordem e gestos), com as cores do Vjud. Nada do WhatsApp foi
@@ -104,7 +104,7 @@ Tudo o que está em "O que entra" foi feito. Isto não é igual:
 | Conversas | equipes, Minha caixa, Menções, Não atribuídas e visualizações | o web as esconde; o servidor atende, e o pedido as inclui |
 | Lista de conversas | confirmações de entregue e lida, tipo do arquivo e nota privada na linha | é o layout do WhatsApp; precisam da rota nova do servidor |
 | Busca | os resultados não escrevem a prioridade, a caixa nem os nomes do responsável e das etiquetas | seguem a linha da lista, como no WhatsApp |
-| Início | em “Situação das pendentes”, o número de cada tribunal aparece ao tocar na linha | cabe na largura do iPhone |
+| Emojis | vêm do teclado do próprio iPhone, também nas reações | é como no WhatsApp |
 | Cálculo | os juros ficam logo abaixo do critério que os pede | no celular, um campo por linha |
 
 O app faz a mais: Face ID, capa de privacidade, avisos no iPhone, aparelhos conectados, seleção de todos os processos
@@ -121,12 +121,12 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 | Regras do Viajud | `frontend/apps/main/src/features/viajud/lib` (escritas neste repositório) | AGPL-3.0, com autoria do dono do repositório |
 | Regras do atendimento | os arquivos da decisão 4. São do LibreDesk `email-recipients.js`, `email-sender.js`, `whatsappTemplate.js` e `messageDeliveryStatus.js`; os outros foram escritos neste repositório | AGPL-3.0 |
 | Cores, raios e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
-| Ícones SF Symbols | o próprio iPhone os desenha; nenhum arquivo deles vai no app | licença da Apple: só em apps para sistemas dela, e não no ícone nem na marca do app |
+| Ícones do app | Phosphor, pelo pacote `@iconify-json/ph`: o conjunto aberto mais próximo dos ícones do WhatsApp, que são da Meta e não podem ser copiados | MIT |
+| Ícones SF Symbols | só nos menus do sistema: o próprio iPhone os desenha, e nenhum arquivo deles vai no app | licença da Apple: só em apps para sistemas dela, e não no ícone nem na marca do app |
 | Martelo do ícone do app e contornos do fundo das conversas | Material Symbols, do Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
 | Fonte Inter e ícones Material Symbols | só na prévia do navegador, usada no desenvolvimento: não vão no app | SIL OFL 1.1 e Apache-2.0 |
 | Marca do WhatsApp | `frontend/apps/main/src/components/icons/WhatsAppIcon.vue` | marca da Meta: usada só para dizer de que canal é a conversa |
 | Códigos dos países | `internal/countries/countries.json` (LibreDesk), com os nomes em português do CLDR | AGPL-3.0 e Unicode-3.0 |
-| Emojis e seus nomes em português | emojibase-data 18, com os nomes do CLDR | MIT e Unicode-3.0 |
 | Bibliotecas de `package.json` | npm | MIT, Apache-2.0 e BSD |
 
 **No app.** Mais › Licenças mostra a AGPL-3.0, a autoria do LibreDesk, a ausência de garantia, o link para o código do
@@ -144,5 +144,4 @@ para o escritório testar; para publicar, é preciso uma destas saídas:
 
 Nos dois casos, manter acessível o código-fonte da versão publicada, a que o app já leva. Vale confirmar com quem cuida de propriedade intelectual no escritório.
 
-A versão para Android vai precisar de outros ícones, porque os SF Symbols são só para sistemas da Apple. O nome de cada
-um já é o do Material Symbols correspondente (`src/icons/symbols.ts`).
+A versão para Android usa os mesmos ícones; só os SF Symbols dos menus são exclusivos dos sistemas da Apple.

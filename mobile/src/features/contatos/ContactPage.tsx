@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, {
   interpolate,
   runOnJS,
@@ -38,8 +38,10 @@ const TO_TITLE = 20
 interface Props {
   /** What the page is, in the bar until the name goes behind it. */
   title: string
-  /** Icon buttons of the bar. */
-  actions: (ReactElement | false | null | undefined)[]
+  /** Opens the form of the contact. */
+  onEdit?: () => void
+  /** Icon buttons of the bar, after the one that edits. */
+  actions?: (ReactElement | false | null | undefined)[]
   /** What is already known of the contact. */
   contact:
     | { first_name: string; last_name: string; avatar_url: string | null; enabled?: boolean }
@@ -49,7 +51,7 @@ interface Props {
   /** In the place of the photo, when it is more than a photo. */
   photo?: ReactElement
   presence?: Availability
-  /** The round buttons under the name. */
+  /** The blocks under the name: see `CardAction`. */
   buttons?: ReactNode
   query: { error: unknown; isError: boolean; refetch: () => Promise<unknown> }
   /** What is read again when the page is pulled down. */
@@ -61,7 +63,8 @@ interface Props {
 /** ContactPage is the page of a contact as WhatsApp's: who they are, what can be done with them, and groups of rows. */
 export function ContactPage({
   title,
-  actions,
+  onEdit,
+  actions = [],
   contact,
   address,
   photo,
@@ -82,7 +85,23 @@ export function ContactPage({
   })
   const refreshControl = usePullToRefresh(refresh)
   const name = fullName(contact)
-  const inBar = actions.filter(Boolean)
+  const others = actions.filter(Boolean)
+  const inBar = onEdit
+    ? [
+        <Pressable
+          key="edit"
+          onPress={onEdit}
+          accessibilityRole="button"
+          accessibilityLabel={t('contact.editContact')}
+          style={({ pressed }) => [styles.edit, pressed && styles.pressed]}
+        >
+          <Text size="base" weight="medium" maxFontSizeMultiplier={1.1}>
+            {t('globals.messages.edit')}
+          </Text>
+        </Pressable>,
+        ...others
+      ]
+    : others
   const retry = () => void refetch()
   return (
     <Screen
@@ -95,7 +114,7 @@ export function ContactPage({
               name={name}
               nameHeight={nameHeight}
               past={past}
-              actions={inBar.length}
+              end={(onEdit ? EDIT + (others.length ? BETWEEN : 0) : 0) + widthOf(others.length)}
             />
           }
           actions={inBar.length ? inBar : null}
@@ -151,6 +170,9 @@ export function ContactPage({
 
 const BUTTON = 44
 const BETWEEN = space(1.5)
+const EDIT = 80
+/** What so many icon buttons take of the bar. */
+const widthOf = (count: number) => count * BUTTON + Math.max(0, count - 1) * BETWEEN
 
 /** BarTitle says what the page is, and gives its place to the name once that is behind the bar. */
 function BarTitle({
@@ -158,14 +180,14 @@ function BarTitle({
   name,
   nameHeight,
   past,
-  actions
+  end
 }: {
   title: string
   name: string
   nameHeight: SharedValue<number>
   past: SharedValue<number>
-  /** How many buttons there are at the end of the bar. */
-  actions: number
+  /** How wide the end of the bar is. */
+  end: number
 }) {
   const styles = useStyles()
   // Only the bar knows how far the page went.
@@ -190,7 +212,6 @@ function BarTitle({
     }
   )
   // The end of the bar may be wider or narrower than its start, and the title is in the middle of the screen.
-  const end = actions * BUTTON + Math.max(0, actions - 1) * BETWEEN
   const start = { flexBasis: Math.max(0, end - BUTTON) }
   const line = (text: string) => (
     <>
@@ -226,13 +247,10 @@ const useStyles = createStyles(() => ({
   presence: { position: 'absolute', right: 11, bottom: 11, transform: [{ scale: 1.4 }] },
   name: { marginTop: BEFORE_NAME, marginBottom: 2 },
   blocked: { marginTop: space(2) },
-  buttons: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: space(3.5),
-    paddingTop: space(5)
-  },
+  buttons: { flexDirection: 'row', alignSelf: 'stretch', gap: 9, paddingTop: space(6) },
   bar: { flex: 1 },
+  edit: { width: EDIT, height: BUTTON, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.5 },
   line: { ...StyleSheet.absoluteFill, flexDirection: 'row', alignItems: 'center' },
   // Gives its room away before the text loses any.
   margin: { flexGrow: 1, flexShrink: 1000 },

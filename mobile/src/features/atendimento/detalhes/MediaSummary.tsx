@@ -58,7 +58,7 @@ const useStyles = createStyles(() => ({
   tiles: {
     flexDirection: 'row',
     gap: GAP,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingTop: space(1),
     paddingBottom: space(4)
   }

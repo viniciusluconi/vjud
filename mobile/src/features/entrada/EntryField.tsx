@@ -30,7 +30,7 @@ const useStyles = createStyles((colors) => ({
   // The row is the field.
   field: {
     minHeight: 52,
-    paddingLeft: space(4),
+    paddingLeft: space(5),
     paddingRight: space(2),
     borderRadius: 0,
     backgroundColor: 'transparent'

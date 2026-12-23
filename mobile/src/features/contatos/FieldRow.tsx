@@ -41,7 +41,7 @@ export function RowInput(props: InputProps) {
 }
 
 const useStyles = createStyles(() => ({
-  row: { paddingHorizontal: space(4), paddingTop: space(2) },
+  row: { paddingHorizontal: space(5), paddingTop: space(2) },
   // As close to its label as a value that is only read.
   input: {
     minHeight: 38,

@@ -89,7 +89,7 @@ export function Row({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      {icon ? <Icon name={icon} size={22} color={color} /> : null}
+      {icon ? <Icon name={icon} size={26} color={color} /> : null}
       <View style={styles.rowText}>
         <View style={styles.sides}>
           <Text size="base" color={color} style={styles.title}>
@@ -126,7 +126,7 @@ export const Lined = ({ children, line }: { children: ReactNode; line: ReactNode
   ))
 
 /** Where the line between two rows begins, when they have an icon. */
-const AFTER_ICON = space(4) + 22 + space(3.5)
+const AFTER_ICON = space(5) + 26 + space(4)
 
 /** Group is the iPhone's block of rows, with a line between them. */
 export function Group({
@@ -152,7 +152,7 @@ export function Group({
     <View style={style}>
       {title ? <SectionLabel>{title}</SectionLabel> : null}
       <View style={[styles.group, filled && styles.filled]}>
-        <Lined line={<View style={[styles.line, { marginLeft: icons ? AFTER_ICON : space(4) }]} />}>
+        <Lined line={<View style={[styles.line, { marginLeft: icons ? AFTER_ICON : space(5) }]} />}>
           {children}
         </Lined>
       </View>
@@ -176,7 +176,7 @@ export function SectionLabel({
   const styles = useStyles()
   return (
     <View style={[styles.section, style]}>
-      <Text weight="semibold" color="mutedForeground" accessibilityRole="header">
+      <Text size="base" weight="semibold" color="mutedForeground" accessibilityRole="header">
         {children}
       </Text>
     </View>
@@ -258,7 +258,7 @@ export function PriorityIcon({ name }: { name: string }) {
     icon: 'remove-rounded',
     color: 'mutedForeground'
   }
-  return <Icon name={icon} size={16} color={color} weight="700" />
+  return <Icon name={icon} size={16} color={color} />
 }
 
 /**
@@ -289,9 +289,9 @@ const useStyles = createStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(3.5),
-    minHeight: 52,
-    paddingHorizontal: space(4),
+    gap: space(4),
+    minHeight: 50,
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   rowText: { flex: 1, minWidth: 0 },
@@ -309,9 +309,9 @@ const useStyles = createStyles((colors) => ({
     overflow: 'hidden'
   },
   filled: { backgroundColor: greyFill(colors) },
-  line: { height: 0.5, marginRight: space(4), backgroundColor: colors.input },
-  footer: { paddingHorizontal: space(4), paddingTop: space(2) },
-  section: { paddingHorizontal: space(4), paddingBottom: space(2) },
+  line: { height: 1, marginRight: space(4), backgroundColor: colors.border },
+  footer: { paddingHorizontal: space(5), paddingTop: space(2) },
+  section: { paddingHorizontal: space(5), paddingBottom: space(2) },
   card: {
     padding: space(4),
     borderRadius: BLOCK_RADIUS,

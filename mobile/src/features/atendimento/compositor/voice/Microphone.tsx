@@ -17,7 +17,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, space } from '@/theme'
 import { Glass } from '@/ui/Glass'
-import { Round, ROUND } from '../Round'
+import { Round, SLOT } from '../Round'
 
 const HOLD_MS = 200
 /** How far the finger goes to the left to throw the recording away, and up to let go without ending it. */
@@ -127,7 +127,7 @@ const useStyles = createStyles(() => ({
   lock: {
     position: 'absolute',
     bottom: '100%',
-    left: (ROUND - LOCK_WIDTH) / 2,
+    left: (SLOT - LOCK_WIDTH) / 2,
     marginBottom: space(4)
   },
   capsule: {

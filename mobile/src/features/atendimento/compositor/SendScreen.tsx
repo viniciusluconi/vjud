@@ -6,6 +6,7 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
+import { useEmojiKeyboard } from '@/lib/useEmojiKeyboard'
 import { Icon } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { createStyles, space, useTheme, withAlpha } from '@/theme'
@@ -23,7 +24,6 @@ import { filePath, pictureSource } from '../conversa/attachments'
 import { DocumentIcon } from '../conversa/DocumentCard'
 import { useVideoPoster } from '../conversa/videoPoster'
 import type { StagedFile } from './content'
-import { EmojiPanel } from './EmojiPanel'
 import { FilePreview } from './FilePreview'
 import { asFileLike, discardFiles, kindOfFile, removeFile, sendAhead, useProgress } from './files'
 import { chooseSource } from './menu'
@@ -72,7 +72,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
   }
   const selected = files.find(({ key }) => key === chosen) ?? files[0]
   const [pages, setPages] = useState<Record<string, number>>({})
-  const [emoji, setEmoji] = useState(false)
+  const emoji = useEmojiKeyboard()
   const to = isNote ? t('globals.terms.privateNote', 1) : fullName(conversation.contact)
 
   const discard = async () => {
@@ -182,11 +182,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
               ) : null}
 
               <View>
-                {emoji ? (
-                  <EmojiPanel onPick={composer.insert} />
-                ) : (
-                  <Suggestions composer={composer} />
-                )}
+                <Suggestions composer={composer} />
                 <Glass tint={isNote ? 'private' : undefined} style={styles.caption}>
                   <OnGlass value>
                     <QuoteLine composer={composer} />
@@ -206,7 +202,6 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                         value={content.text}
                         onChangeText={composer.onChangeText}
                         onSelect={composer.onSelect}
-                        onFocus={() => setEmoji(false)}
                         onBlur={composer.onBlur}
                         placeholder={t('conversation.media.addCaption')}
                         label={isNote ? t('globals.terms.privateNote', 1) : undefined}
@@ -214,11 +209,13 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                       />
                       <View style={styles.beside}>
                         <Round
-                          icon={emoji ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
+                          icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
                           label={
-                            emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')
+                            emoji.isOpen
+                              ? t('app.composer.keyboard')
+                              : t('globals.messages.addEmoji')
                           }
-                          onPress={() => setEmoji(!emoji)}
+                          onPress={() => (emoji.isOpen ? emoji.close() : void emoji.open())}
                         />
                       </View>
                     </View>

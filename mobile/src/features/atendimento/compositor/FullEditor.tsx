@@ -3,6 +3,7 @@ import { View } from 'react-native'
 
 import type { Conversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
+import { useEmojiKeyboard } from '@/lib/useEmojiKeyboard'
 import type { IconName } from '@/icons/Icon'
 import { sendableAddresses } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
@@ -12,7 +13,6 @@ import { Tabs } from '@/ui/controls'
 import { Sheet } from '@/ui/Sheet'
 import { CopyButtons, CopyRows, FormRow, RowInput, SenderRow } from '../nova/rows'
 import { isBlank } from './content'
-import { EmojiPanel } from './EmojiPanel'
 import { Floating } from './Floating'
 import { FormatBar } from './FormatBar'
 import { chooseSource } from './menu'
@@ -98,13 +98,13 @@ export function FullEditor({ composer, field, visible, onClose, onClosed, onTemp
 /** Tools is the bar over the keyboard: what goes with the text or, while part of it is chosen, how it is written. */
 function Tools({ composer, onTemplate }: { composer: Composer; onTemplate: () => void }) {
   const styles = useStyles()
-  const [emoji, setEmoji] = useState(false)
+  const emoji = useEmojiKeyboard()
   const [formatting, setFormatting] = useState(false)
   const { kind, selection, generating } = composer
   const selecting = selection.start !== selection.end
   return (
     <>
-      {emoji ? <EmojiPanel onPick={composer.insert} /> : <Suggestions composer={composer} />}
+      <Suggestions composer={composer} />
       <Floating style={[styles.tools, kind === 'private_note' && styles.private]}>
         {formatting || selecting ? (
           <FormatBar writing={composer} />
@@ -117,9 +117,9 @@ function Tools({ composer, onTemplate }: { composer: Composer; onTemplate: () =>
               onPress={() => void chooseSource((source) => void composer.choose(source))}
             />
             <Tool
-              icon={emoji ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
-              label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
-              onPress={() => setEmoji(!emoji)}
+              icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
+              label={emoji.isOpen ? t('app.composer.keyboard') : t('globals.messages.addEmoji')}
+              onPress={() => (emoji.isOpen ? emoji.close() : void emoji.open())}
             />
             <Tool
               icon="bolt-outline-rounded"

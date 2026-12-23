@@ -29,7 +29,7 @@ appId: com.viniciusluconi.vjud
     id: entrar
 # The iPhone may offer to keep the password, over the first screen or a little before it.
 - extendedWaitUntil:
-    visible: Cumpridas hoje.*|Agora [Nn]ão
+    visible: Próximos prazos|Agora [Nn]ão
     timeout: 60000
 - runFlow:
     when:
@@ -37,5 +37,5 @@ appId: com.viniciusluconi.vjud
     commands:
       - tapOn: Agora [Nn]ão
 - extendedWaitUntil:
-    visible: Cumpridas hoje.*
+    visible: Próximos prazos
     timeout: 60000

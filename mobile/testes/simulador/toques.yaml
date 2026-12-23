@@ -5,7 +5,7 @@ appId: com.viniciusluconi.vjud
 # The app opens again on its tabs, with the session kept in the Keychain.
 - launchApp
 - extendedWaitUntil:
-    visible: Cumpridas hoje.*
+    visible: Próximos prazos
     timeout: 60000
 - tapOn:
     id: aba-processos

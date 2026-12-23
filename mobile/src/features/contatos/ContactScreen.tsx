@@ -12,7 +12,7 @@ import { openLink } from '@/navigation/links'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
 import { IconButton } from '@/ui/Button'
-import { RoundAction } from '@/ui/RoundAction'
+import { CardAction } from '@/ui/CardAction'
 import { CopyButton, Group } from '@/ui/rows'
 import { Loading } from '@/ui/Spinner'
 import { channelLabel } from '../atendimento/labels'
@@ -60,16 +60,8 @@ export function ContactScreen() {
   return (
     <ContactPage
       title={t('globals.terms.contact', 1)}
+      onEdit={contact && canEdit ? () => router.navigate(routes.editContact(id)) : undefined}
       actions={[
-        contact && canEdit ? (
-          <IconButton
-            key="edit"
-            header
-            icon="edit-outline-rounded"
-            label={t('contact.editContact')}
-            onPress={() => router.navigate(routes.editContact(id))}
-          />
-        ) : null,
         contact && hasMenu ? (
           <IconButton
             key="menu"
@@ -87,20 +79,20 @@ export function ContactScreen() {
       buttons={
         <>
           {canStart ? (
-            <RoundAction
+            <CardAction
               icon="chat-bubble-outline-rounded"
               label={t('app.contact.write')}
               disabled={!contact}
               onPress={() => router.navigate(routes.newConversation(id))}
             />
           ) : null}
-          <RoundAction
+          <CardAction
             icon="call-outline-rounded"
             label={t('app.contact.call')}
             disabled={!phone}
             onPress={() => call(phone)}
           />
-          <RoundAction
+          <CardAction
             icon="mail-outline-rounded"
             label={t('globals.terms.email')}
             disabled={!email}

@@ -33,7 +33,7 @@ type Symbol =
   | SFSymbols4_1
   | SFSymbols4_2
 
-/** The iPhone's own symbol for each icon of the web. */
+/** The iPhone's own symbol of each icon, for the system's menus, which draw no others. */
 export const symbols: Record<IconName, Symbol> = {
   'account-balance-outline-rounded': 'building.columns',
   'add-circle-rounded': 'plus.circle.fill',
@@ -43,6 +43,7 @@ export const symbols: Record<IconName, Symbol> = {
   'attach-file-outline-rounded': 'paperclip',
   'attach-file-rounded': 'paperclip',
   'auto-awesome-outline-rounded': 'sparkles',
+  'auto-awesome-rounded': 'sparkles',
   'block-outline-rounded': 'nosign',
   'bolt-outline-rounded': 'bolt',
   'bolt-rounded': 'bolt.fill',
@@ -100,6 +101,7 @@ export const symbols: Record<IconName, Symbol> = {
   'group-outline-rounded': 'person.2',
   'group-rounded': 'person.2.fill',
   'headphones-outline-rounded': 'headphones',
+  'headphones-rounded': 'headphones',
   'hide-image-outline-rounded': 'photo',
   'id-card-outline-rounded': 'person.text.rectangle',
   'home-outline-rounded': 'house',
@@ -164,7 +166,6 @@ export const symbols: Record<IconName, Symbol> = {
   'search-off-rounded': 'magnifyingglass',
   'search-rounded': 'magnifyingglass',
   'sell-outline-rounded': 'tag',
-  'sell-rounded': 'tag.fill',
   'send-outline-rounded': 'paperplane',
   'send-rounded': 'paperplane.fill',
   'settings-outline-rounded': 'gearshape',
@@ -179,7 +180,6 @@ export const symbols: Record<IconName, Symbol> = {
   'sticker-outline-rounded': 'face.smiling',
   'sticky-note-2-outline-rounded': 'note.text',
   'stop-circle-outline-rounded': 'stop.circle',
-  'task-outline-rounded': 'doc.text',
   'text-format-rounded': 'textformat',
   'tune-rounded': 'line.3.horizontal.decrease',
   'unfold-more-rounded': 'chevron.up.chevron.down',

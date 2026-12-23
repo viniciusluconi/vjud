@@ -44,7 +44,7 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 | `features/` | as telas, por área |
 | `ui/` | componentes: barras, listas, botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
 | `theme/` | cores, geradas do web, e os tamanhos de letra do iPhone |
-| `icons/` | o símbolo do iPhone de cada ícone |
+| `icons/` | os ícones (Phosphor) e o símbolo do iPhone de cada um, para os menus do sistema |
 | `api/` | cliente HTTP, tipos e pedidos de cada área |
 | `shared/` | as regras do web, com tipos: `viajud.ts` e `atendimento.ts` |
 | `session/` | entrada, credencial no Keychain, permissões, bloqueio |
@@ -58,8 +58,8 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 - **Cores e medidas**: `createStyles((colors) => ({…}))` e `space(4)`. Cor escrita à mão não passa no lint.
 - **Letra**: `<Text size="base" weight="medium" color="mutedForeground">`. Os nomes são os do Tailwind, e os tamanhos, os do iPhone
   (`base` é o de uma linha de lista).
-- **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web, e `icons/symbols.ts` diz qual símbolo do iPhone ele é. Depois de usar um
-  novo, acrescente-o ali e rode `npm run icones`, que faz os desenhos da prévia no navegador.
+- **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web; `scripts/icones.json` diz qual desenho do Phosphor ele é, e
+  `icons/symbols.ts`, o símbolo do iPhone para os menus. Depois de usar um novo, `npm run icones`.
 - **Listas**: a lista principal de uma tela vem de `ui/scroll`, que deixa o lugar das barras. O conteúdo passa por trás delas.
 - **Vidro**: só no que flutua (`Glass`, `Header`, `Footer`, `Button`). Nunca em linhas, cartões e balões, nem um sobre o outro. A opacidade dele
   e do que está em volta não se anima.

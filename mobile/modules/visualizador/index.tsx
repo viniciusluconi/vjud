@@ -83,6 +83,9 @@ export const EdgeEffect = (props: EdgeEffectProps) => (
 )
 
 interface NativeFunctions {
+  addListener: (event: 'onLetters', listener: () => void) => { remove: () => void }
+  showEmoji: () => Promise<boolean>
+  hideEmoji: () => Promise<void>
   hasMenus: boolean
   openMenu: (tag: number, title: string, entries: MenuEntry[]) => Promise<number>
   closeMenu: () => Promise<void>
@@ -95,6 +98,18 @@ interface NativeFunctions {
 }
 
 const native = () => requireNativeModule<NativeFunctions>(MODULE)
+
+/** showEmoji opens the iPhone's keyboard on its emoji. False when the person took them out of the keyboards. */
+export const showEmoji = () => native().showEmoji()
+
+/** hideEmoji goes back to the letters. */
+export const hideEmoji = () => native().hideEmoji()
+
+/** onLetters is told when the person goes back to the letters by the keyboard's own key. Gives what stops it. */
+export function onLetters(listener: () => void) {
+  const subscription = native().addListener('onLetters', listener)
+  return () => subscription.remove()
+}
 
 /** saveToPhotos puts a file of the phone in its photo library. False when the person did not allow it. */
 export const saveToPhotos = (file: string, isVideo: boolean) => native().saveToPhotos(file, isVideo)

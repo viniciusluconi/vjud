@@ -227,7 +227,7 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     gap: GAP,
     minHeight: 52,
-    paddingHorizontal: space(4)
+    paddingHorizontal: space(5)
   },
   filled: { backgroundColor: greyFill(colors) }
 }))

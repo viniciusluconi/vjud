@@ -71,13 +71,13 @@ export function PageVisits({ conversation: { uuid, contact } }: { conversation: 
 
 const useStyles = createStyles((colors) => ({
   alone: { alignItems: 'center', paddingVertical: space(4) },
-  none: { paddingHorizontal: space(4), paddingVertical: space(4) },
+  none: { paddingHorizontal: space(5), paddingVertical: space(4) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
     minHeight: 52,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   pressed: { backgroundColor: greyFill(colors) },

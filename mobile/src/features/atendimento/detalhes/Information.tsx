@@ -118,7 +118,7 @@ function Feedback({ text }: { text: string }) {
 const useStyles = createStyles(() => ({
   inbox: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   shrink: { flexShrink: 1 },
-  feedback: { gap: space(1), paddingHorizontal: space(4), paddingVertical: space(3) },
+  feedback: { gap: space(1), paddingHorizontal: space(5), paddingVertical: space(3) },
   italic: fonts.italic,
   more: { alignSelf: 'flex-start' }
 }))

@@ -21,15 +21,9 @@ import { StatusLine } from '../components/StatusLine'
 import { homeQuery, useCourts } from '../courts'
 import { everyListIsBusy, homeStatus } from '../status'
 import { useListRefresh } from '../useListRefresh'
-import { Chart } from './Chart'
-import { CourtsCard } from './CourtsCard'
 import { Deadlines } from './Deadlines'
-import { Errors } from './Errors'
-import { Numbers } from './Numbers'
-import { Pending } from './Pending'
-import { Team } from './Team'
 
-/** HomeScreen is the day of the office: what was settled, what is pending and how each court is. */
+/** HomeScreen is what the office has ahead: its next deadlines. */
 export function HomeScreen() {
   const styles = useStyles()
   const { canWrite } = useViajudAgent()
@@ -66,7 +60,7 @@ export function HomeScreen() {
         />
       }
     >
-      {/* Until the courts are known there are only their codes to call them by. When they fail, the day still shows: each
+      {/* Until the courts are known there are only their codes to call them by. When they fail, the day still shows: the
           card asks for them again as it is drawn, and waiting here once more would never end. */}
       {courts.query.isPending && !courts.query.errorUpdateCount ? (
         <Loading />
@@ -91,7 +85,6 @@ export function HomeScreen() {
 function Summary({ home }: { home: ViajudHome }) {
   const courts = useCourts()
   const { loaded, activeDesks } = courts
-  const { equipe: people, serie, por_sistema: done } = home.cumpridas
   const status = homeStatus(courts, useToday())
   return (
     <>
@@ -101,13 +94,7 @@ function Summary({ home }: { home: ViajudHome }) {
           <NoCourt />
         </Card>
       ) : null}
-      <Numbers home={home} />
-      <Chart series={serie} />
-      <Pending pending={home.pendentes} />
       <Deadlines home={home} />
-      <Errors home={home} />
-      {activeDesks.length ? <CourtsCard done={done} /> : null}
-      {people && people.length > 1 ? <Team people={people} /> : null}
     </>
   )
 }

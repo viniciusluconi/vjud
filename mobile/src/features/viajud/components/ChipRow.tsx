@@ -76,18 +76,17 @@ export function ChipRow<T extends string>({
               (item.count === undefined ? item.label : `${item.label}, ${item.count}`)
             }
             accessibilityState={{ selected: active }}
-            style={({ pressed }) => [styles.chip, pressed && !active && styles.pressed]}
+            style={({ pressed }) => [
+              styles.chip,
+              quiet ? styles.quiet : styles.outlined,
+              active && !quiet && styles.active,
+              pressed && !active && styles.pressed
+            ]}
           >
-            <View style={[styles.fill, active && (quiet ? styles.thumb : styles.active)]} />
+            {quiet ? <View style={[styles.fill, active && styles.thumb]} /> : null}
             <Text
               weight={quiet ? 'medium' : 'semibold'}
-              color={
-                active && !quiet
-                  ? 'primaryForeground'
-                  : active || !quiet
-                    ? 'foreground'
-                    : 'mutedForeground'
-              }
+              color={active ? (quiet ? 'foreground' : 'primary') : 'mutedForeground'}
               numberOfLines={1}
             >
               {item.label}
@@ -95,7 +94,7 @@ export function ChipRow<T extends string>({
             {item.count === undefined ? null : (
               <Text
                 weight="medium"
-                color={active && !quiet ? 'primaryForeground' : 'mutedForeground'}
+                color={active && !quiet ? 'primary' : 'mutedForeground'}
                 tabular
               >
                 {item.count}
@@ -111,18 +110,19 @@ export function ChipRow<T extends string>({
 const useStyles = createStyles((colors, { scheme }) => ({
   row: { flexGrow: 0, marginHorizontal: -space(4) },
   chips: { gap: space(2), paddingHorizontal: space(4) },
-  // The fill is a veil over the page's own colour, or what goes under a line that stays would be read through it.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
-    minHeight: 34,
-    paddingHorizontal: space(3.5),
-    borderRadius: 999,
-    backgroundColor: scheme === 'dark' ? colors.background : colors.muted
+    minHeight: 32,
+    paddingHorizontal: space(3),
+    borderRadius: 999
   },
+  outlined: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  // The fill is a veil over the page's own colour, or what goes under a line that stays would be read through it.
+  quiet: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
   fill: { ...StyleSheet.absoluteFill, borderRadius: 999, backgroundColor: greyFill(colors) },
-  active: { backgroundColor: colors.primary },
+  active: { backgroundColor: colors.accent, borderColor: withAlpha(colors.primary, 0.25) },
   // As the piece that moves in the iPhone's segmented control.
   thumb: {
     backgroundColor: scheme === 'dark' ? withAlpha(colors.mutedForeground, 0.35) : colors.card,

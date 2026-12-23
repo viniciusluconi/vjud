@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
-import { createStyles, space } from '@/theme'
+import { createStyles } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { touched } from '@/ui/anchor'
-import { Glass } from '@/ui/Glass'
 import { Text } from '@/ui/Text'
 
 /** The size of the photo in it. */
@@ -25,8 +24,8 @@ interface Props {
 }
 
 /**
- * NameCapsule says, in the bar of a chat, who it is with: a photo, a name and a second line, in glass that is as tall as
- * the buttons beside it and no wider than what is written.
+ * NameCapsule says, in the bar of a chat, who it is with: a photo, a name and a second line, right on the bar as in
+ * WhatsApp, as tall as the buttons beside it.
  */
 export function NameCapsule({
   photo,
@@ -39,54 +38,45 @@ export function NameCapsule({
 }: Props) {
   const styles = useStyles()
   return (
-    <Glass interactive={Boolean(onPress)} style={styles.capsule}>
-      <Pressable
-        disabled={!onPress}
-        onPress={(event) => {
-          touched(event)
-          onPress?.()
-        }}
-        accessibilityRole={onPress ? 'button' : 'header'}
-        accessibilityLabel={[name, detail].filter(Boolean).join(', ')}
-        accessibilityHint={accessibilityHint}
-        style={styles.content}
-      >
-        {photo}
-        <View style={styles.names}>
-          <Text weight="semibold" allowFontScaling={false} numberOfLines={1} style={styles.name}>
-            {name}
+    <Pressable
+      disabled={!onPress}
+      onPress={(event) => {
+        touched(event)
+        onPress?.()
+      }}
+      accessibilityRole={onPress ? 'button' : 'header'}
+      accessibilityLabel={[name, detail].filter(Boolean).join(', ')}
+      accessibilityHint={accessibilityHint}
+      style={({ pressed }) => [styles.content, pressed && styles.pressed]}
+    >
+      {photo}
+      <View style={styles.names}>
+        <Text weight="semibold" allowFontScaling={false} numberOfLines={1} style={styles.name}>
+          {name}
+        </Text>
+        {detail ? (
+          <Text
+            size="xs"
+            color="mutedForeground"
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={[styles.detail, typing && styles.typing]}
+          >
+            {detail}
           </Text>
-          {detail ? (
-            <Text
-              size="12"
-              color="mutedForeground"
-              allowFontScaling={false}
-              numberOfLines={1}
-              style={[styles.detail, typing && styles.typing]}
-            >
-              {detail}
-            </Text>
-          ) : null}
-        </View>
-        {trailing}
-      </Pressable>
-    </Glass>
+        ) : null}
+      </View>
+      {trailing}
+    </Pressable>
   )
 }
 
 const useStyles = createStyles(() => ({
-  capsule: { alignSelf: 'flex-start', maxWidth: '100%' },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    height: 44,
-    paddingLeft: 2,
-    paddingRight: space(4)
-  },
+  content: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 9, height: 44 },
+  pressed: { opacity: 0.5 },
   names: { flexShrink: 1, minWidth: 0 },
   // As in the iPhone's own bars, these do not follow the size chosen for the texts.
-  name: { fontSize: 16, lineHeight: 20 },
-  detail: { lineHeight: 15 },
+  name: { fontSize: 17, lineHeight: 21 },
+  detail: { lineHeight: 16 },
   typing: fonts.italic
 }))

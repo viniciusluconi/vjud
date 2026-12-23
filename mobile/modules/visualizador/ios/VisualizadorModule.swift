@@ -6,6 +6,8 @@ public final class VisualizadorModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Visualizador")
 
+    Events("onLetters")
+
     // Answers false when the person did not allow it.
     AsyncFunction("saveToPhotos") { (file: URL, isVideo: Bool) async throws -> Bool in
       guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
@@ -66,6 +68,17 @@ public final class VisualizadorModule: Module {
 
     AsyncFunction("takeQuestionBack") {
       MainActor.assumeIsolated { Question.takeBack() }
+    }.runOnQueue(.main)
+
+    // Answers false when the iPhone has no emoji keyboard.
+    AsyncFunction("showEmoji") { () -> Bool in
+      MainActor.assumeIsolated {
+        EmojiKeyboard.show { [weak self] in self?.sendEvent("onLetters") }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("hideEmoji") {
+      MainActor.assumeIsolated { EmojiKeyboard.hide() }
     }.runOnQueue(.main)
 
     View(ContextMenu.self) {

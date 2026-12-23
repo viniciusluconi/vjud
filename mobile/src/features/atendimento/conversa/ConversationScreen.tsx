@@ -30,7 +30,7 @@ import { conversationKeys, conversationQuery, findRow, knownConversation } from 
 import { AssignNotice } from './AssignNotice'
 import { openConversation, ThreadContext, type Lifted, type ThreadActions } from './context'
 import { ConversationHeader } from './ConversationHeader'
-import { pickEmoji } from './EmojiSheet'
+import { pickEmoji } from './pickEmoji'
 import { forwardMessage } from './ForwardSheet'
 import { openAttachment } from './gallery'
 import { useLive } from './live'

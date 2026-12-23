@@ -8,7 +8,8 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { Icon } from '@/icons/Icon'
-import { createStyles, greyFill, space } from '@/theme'
+import { avatarColor } from '@/lib/avatar'
+import { createStyles, greyFill, space, useTheme } from '@/theme'
 import { Mark } from '@/ui/controls'
 import { Uncovered } from '@/ui/SwipeRow'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
@@ -32,6 +33,8 @@ interface Props {
   /** Before the preview: how far a message got, or the kind of its file. */
   signs?: Sign[]
   preview: ReactNode
+  /** Under the preview, each in a block of its colour: the tags. They take its second line. */
+  labels?: string[]
   /** How many lines the preview has. With more than two in all, the row is taller. */
   lines?: number
   /** The small marks at the end, under the time. */
@@ -53,7 +56,8 @@ export function RowLayout({
   subject,
   signs,
   preview,
-  lines = subject ? 1 : 2,
+  labels,
+  lines = subject || labels?.length ? 1 : 2,
   marks,
   filled,
   aside,
@@ -95,7 +99,7 @@ export function RowLayout({
           </View>
           <View style={[styles.second, { minHeight: 40 * scale }]}>
             <View style={styles.preview}>
-              {subject ? (
+              {subject && !labels?.length ? (
                 <Text weight="medium" color="mutedForeground" numberOfLines={1}>
                   {subject}
                 </Text>
@@ -106,8 +110,14 @@ export function RowLayout({
                     <Icon name={icon} size={16} color={color} />
                   </View>
                 ))}
+                {subject && labels?.length ? (
+                  <Text weight="medium" color="mutedForeground">
+                    {subject} ·{' '}
+                  </Text>
+                ) : null}
                 {preview}
               </Text>
+              {labels?.length ? <Labels names={labels} /> : null}
             </View>
             <View style={[styles.marks, { marginTop: 2 + scale, minHeight: 18 * scale }]}>
               {marks}
@@ -116,6 +126,35 @@ export function RowLayout({
           <View style={[styles.line, isCard && styles.hidden]} />
         </View>
       </Animated.View>
+    </View>
+  )
+}
+
+/** How many labels are written before how many more there are. */
+const SHOWN = 2
+
+/** Labels are the tags of a conversation, as WhatsApp's own: small blocks, each always of the same colour. */
+function Labels({ names }: { names: string[] }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
+  const more = names.length - SHOWN
+  return (
+    <View style={styles.labels}>
+      {names.slice(0, SHOWN).map((name) => (
+        <View
+          key={name}
+          style={[styles.label, { backgroundColor: colors[avatarColor(name).content] }]}
+        >
+          <Text size="11" weight="semibold" color="card" uppercase numberOfLines={1}>
+            {name}
+          </Text>
+        </View>
+      ))}
+      {more > 0 ? (
+        <Text size="11" weight="semibold" color="mutedForeground">
+          +{more}
+        </Text>
+      ) : null}
     </View>
   )
 }
@@ -144,6 +183,15 @@ const useStyles = createStyles((colors) => ({
     marginBottom: 9.33
   },
   preview: { flex: 1, minWidth: 0 },
+  labels: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingTop: 2 },
+  label: {
+    flexShrink: 1,
+    minHeight: 16,
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+    borderRadius: 4,
+    borderCurve: 'continuous'
+  },
   // It stands on the line of the text; the gap after it is part of it.
   sign: { width: 20, height: 13, justifyContent: 'center' },
   twice: { width: 24 },

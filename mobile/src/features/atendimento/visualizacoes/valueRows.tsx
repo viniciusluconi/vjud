@@ -201,6 +201,6 @@ function Choice({ field, ...rest }: { field: string } & FieldProps) {
 }
 
 const useStyles = createStyles(() => ({
-  text: { minHeight: 52, justifyContent: 'center', paddingHorizontal: space(4) },
+  text: { minHeight: 52, justifyContent: 'center', paddingHorizontal: space(5) },
   input: { marginTop: 0 }
 }))

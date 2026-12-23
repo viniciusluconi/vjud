@@ -1,14 +1,16 @@
-import { Pressable, useWindowDimensions, View } from 'react-native'
+import { use, useEffect, useState } from 'react'
+import { Keyboard, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { Easing, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { scheduleOnRN } from 'react-native-worklets'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { createStyles, greyFill, space, type ColorName } from '@/theme'
-import { present, type OverlayProps } from '@/ui/overlay'
-import { Sheet } from '@/ui/Sheet'
-import { SheetScroll } from '@/ui/SheetFrame'
+import { createStyles, space, type ColorName } from '@/theme'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
 import type { FileSource } from './files'
+import { Raised, useKeyboardHeight } from './raised'
 import type { Composer } from './useComposer'
 
 export interface TrayActions {
@@ -27,14 +29,6 @@ interface Item {
   name?: string
   disabled?: boolean
   onPress: () => void
-}
-
-/** openTray shows everything a message may carry, and what else can be done from the field, as WhatsApp's "+" does. */
-export async function openTray(composer: Composer, actions: TrayActions) {
-  haptics.light()
-  const items = itemsOf(composer, actions).filter((item) => item !== false)
-  const chosen = await present<Item>((overlay) => <Tray {...overlay} items={items} />)
-  chosen?.onPress()
 }
 
 function itemsOf(
@@ -63,7 +57,7 @@ function itemsOf(
       onPress: () => onChoose('document')
     },
     {
-      icon: 'headphones-outline-rounded',
+      icon: 'headphones-rounded',
       color: 'avatarOrangeContent',
       label: t('conversation.attach.audio'),
       onPress: () => onChoose('audio')
@@ -92,7 +86,7 @@ function itemsOf(
         onPress: () => composer.switchTo(isNote ? 'reply' : 'private_note')
       },
     !isNote && {
-      icon: 'auto-awesome-outline-rounded',
+      icon: 'auto-awesome-rounded',
       color: 'avatarPurpleContent',
       label: t('app.composer.aiReply'),
       name: t('replyBox.generateReply'),
@@ -108,30 +102,84 @@ function itemsOf(
   ]
 }
 
-/** What the longest word under an icon takes, and what stays at the sides of them all. */
-const WORD = 70
-const SIDES = 20
+const rise = { duration: 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77) }
+/** It stays until the keyboard covered it. */
+const toKeyboard = { duration: 450, easing: Easing.in(Easing.poly(12)) }
 
-function Tray({ visible, close, onClosed, items }: OverlayProps<Item> & { items: Item[] }) {
+/** useTray opens the tray in the place of the keyboard, and closes it. */
+export function useTray() {
+  const { height: raised, closes } = use(Raised)
+  const height = useKeyboardHeight()
+  const [state, setState] = useState<'open' | 'leaving' | null>(null)
+  const open = state === 'open'
+  /** `forKeyboard` keeps the place until the keyboard is there. */
+  const hide = (forKeyboard = false) => {
+    if (!open) return
+    setState('leaving')
+    raised.set(
+      withTiming(0, forKeyboard ? toKeyboard : rise, (ended) => {
+        'worklet'
+        if (ended) scheduleOnRN(setState, null)
+      })
+    )
+  }
+  useEffect(() => {
+    closes(open ? () => hide() : null)
+  })
+  return {
+    open,
+    mounted: state !== null,
+    show: () => {
+      haptics.light()
+      setState('open')
+      // The keyboard goes away behind it, and nothing over them moves.
+      raised.set(Keyboard.isVisible() ? height : withTiming(height, rise))
+      Keyboard.dismiss()
+    },
+    hide
+  }
+}
+
+/** What the longest word under an icon takes. */
+const WORD = 76
+const CIRCLE = 60
+
+/** Tray is everything a message may carry, and what else can be done from the field, as WhatsApp's "+" shows. */
+export function Tray({
+  composer,
+  actions,
+  leaving,
+  onClose
+}: {
+  composer: Composer
+  actions: TrayActions
+  /** It is on its way out: nothing in it can be used. */
+  leaving: boolean
+  onClose: () => void
+}) {
   const styles = useStyles()
+  const { bottom } = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
+  const height = useKeyboardHeight()
   // Four in a line, or as many as the size of the iPhone's letters lets be read.
-  const room = (width - SIDES) / (WORD * Math.min(fontScale, MAX_FONT_SCALE))
+  const room = width / (WORD * Math.min(fontScale, MAX_FONT_SCALE))
   const itemWidth = `${100 / Math.min(4, Math.floor(room))}%` as const
   return (
-    <Sheet
-      visible={visible}
-      onRequestClose={() => close()}
-      onClosed={onClosed}
-      title={t('globals.messages.add')}
+    <View
+      style={[styles.tray, { height }]}
+      pointerEvents={leaving ? 'none' : 'auto'}
+      accessibilityElementsHidden={leaving}
     >
-      <SheetScroll contentContainerStyle={styles.grid}>
-        {items.map((item) => {
-          const { icon, color, label, name = label, disabled } = item
-          return (
+      <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: bottom + space(4) }]}>
+        {itemsOf(composer, actions)
+          .filter((item) => item !== false)
+          .map(({ icon, color, label, name = label, disabled, onPress }) => (
             <Pressable
               key={label}
-              onPress={() => close(item)}
+              onPress={() => {
+                onClose()
+                onPress()
+              }}
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel={name}
@@ -143,30 +191,41 @@ function Tray({ visible, close, onClosed, items }: OverlayProps<Item> & { items:
                 disabled && styles.disabled
               ]}
             >
-              <View style={styles.capsule}>
-                <Icon name={icon} size={26} color={color} />
+              <View style={styles.circle}>
+                <Icon name={icon} size={34} color={color} />
               </View>
-              <Text size="12" align="center" numberOfLines={2}>
+              <Text size="xs" align="center" numberOfLines={2}>
                 {label}
               </Text>
             </Pressable>
-          )
-        })}
-      </SheetScroll>
-    </Sheet>
+          ))}
+      </ScrollView>
+    </View>
   )
 }
 
 const useStyles = createStyles((colors) => ({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space(1), rowGap: 10 },
-  item: { alignItems: 'center', gap: space(2), paddingHorizontal: space(1) },
-  capsule: {
-    width: 57,
-    height: 38,
+  // The colour and the corners of the iPhone's keyboard, whose place it takes.
+  tray: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+    borderTopLeftRadius: 27,
+    borderTopRightRadius: 27,
+    borderCurve: 'continuous',
+    backgroundColor: colors.chatHoverStrong
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: space(6), rowGap: 22 },
+  item: { alignItems: 'center', gap: 9, paddingHorizontal: 2 },
+  circle: {
+    width: CIRCLE,
+    height: CIRCLE,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 19,
-    backgroundColor: greyFill(colors)
+    borderRadius: CIRCLE / 2,
+    backgroundColor: colors.card
   },
   pressed: { opacity: 0.5 },
   disabled: { opacity: 0.4 }

@@ -177,7 +177,7 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     gap: space(3),
     minHeight: 52,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   name: { flexShrink: 1 },
@@ -190,7 +190,7 @@ const useStyles = createStyles((colors) => ({
   check: {
     minHeight: 52,
     justifyContent: 'center',
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(1)
   },
   pressed: { backgroundColor: greyFill(colors) }

@@ -36,7 +36,10 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-video', () => ({ VideoView: () => null, useVideoPlayer: () => ({}) }))
 jest.mock('../../../../modules/visualizador', () => ({
   ...jest.requireActual('../../../../modules/visualizador'),
-  PdfReader: () => null
+  PdfReader: () => null,
+  showEmoji: async () => true,
+  hideEmoji: async () => undefined,
+  onLetters: () => () => undefined
 }))
 
 /** Where the cursor was put. React Native's field for the tests does not have it. */
@@ -93,7 +96,10 @@ const routes = {
 }
 
 const toasts = () => useToasts.getState().items.map(({ text }) => text)
-const field = () => screen.getByPlaceholderText(/^(Mensagem|Nota)$/)
+// The full editor, when it is open, has the words that WhatsApp's own field does not.
+const field = () =>
+  screen.queryByPlaceholderText(/^(Mensagem|Nota)$/) ??
+  screen.getByLabelText(/^(Mensagem|Nota privada)$/)
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.press(button(name))
 /** Writes with the cursor at the end, as a keyboard does. */
@@ -149,7 +155,7 @@ afterEach(() => {
 describe('who may write', () => {
   test('without permission to send anything there is no bar', async () => {
     await open({ permissions: ['messages:read'] })
-    expect(screen.queryByPlaceholderText('Mensagem')).toBeNull()
+    expect(screen.queryByLabelText('Mensagem')).toBeNull()
   })
 
   test('with only the notes there is only a note, and no way to answer the contact', async () => {
@@ -233,7 +239,7 @@ describe('answer and private note', () => {
     await open()
     await press('Adicionar emoji')
     expect(screen.queryByRole('button', { name: 'Adicionar emoji' })).toBeNull()
-    await press('Fechar os emojis')
+    await press('Teclado')
     button('Adicionar emoji')
   })
 

@@ -180,11 +180,11 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     columnGap: space(3),
     minHeight: 52,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(1)
   },
   name: { flexGrow: 1, flexShrink: 1, paddingVertical: space(1) },
-  note: { paddingHorizontal: space(4), paddingBottom: space(3) },
+  note: { paddingHorizontal: space(5), paddingBottom: space(3) },
   invalid: { borderColor: colors.destructive },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 }
