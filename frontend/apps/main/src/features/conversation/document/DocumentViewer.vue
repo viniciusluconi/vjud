@@ -111,13 +111,14 @@
         </div>
       </header>
 
-      <div class="relative min-h-0 flex-1 bg-muted">
+      <div class="relative min-h-0 flex-1 bg-muted" @pointerdown.capture="notePress">
         <PdfDocument
           v-if="kind === 'pdf' && !failed"
           :key="attachment.uuid"
           :src="attachment.url"
           :label="fileName"
           @failed="failed = true"
+          @outside="onOutside"
         />
         <DocxDocument
           v-else-if="kind === 'docx' && !failed"
@@ -126,9 +127,10 @@
           :label="fileName"
           @failed="failed = true"
           @escape="close"
+          @outside="onOutside"
         />
         <!-- A file that cannot be read, a damaged or protected one, can still be downloaded. -->
-        <div v-else class="flex size-full items-center justify-center p-6">
+        <div v-else class="flex size-full items-center justify-center p-6" v-on="besideCard">
           <DocumentUnavailable :file="attachment" raised>
             <Button as="a" :href="downloadHref" :download="fileName" class="mt-6">
               <IconDownload aria-hidden="true" />
@@ -172,6 +174,7 @@ import {
   messagePlainText
 } from '@main/features/conversation/message/messageActions.js'
 import { documentViewerKind } from '@main/features/conversation/message/attachment/documentKinds'
+import { clickBeside } from './clickBeside'
 import DocumentUnavailable from './DocumentUnavailable.vue'
 import DocxDocument from './DocxDocument.vue'
 import PdfDocument from './PdfDocument.vue'
@@ -225,6 +228,19 @@ const close = () => {
   reactOpen.value = false
   viewer.close()
 }
+
+// A click beside the document closes the viewer. With the reactions open it only closes them, as Escape
+// does. Open reactions close when the pointer goes down, before the click, but a press inside a Word
+// file's frame is not seen here and leaves them open.
+let reactWasOpen = false
+const notePress = () => (reactWasOpen = reactOpen.value)
+const onOutside = () => {
+  const forReactions = reactOpen.value || reactWasOpen
+  reactWasOpen = false
+  if (forReactions) reactOpen.value = false
+  else close()
+}
+const besideCard = clickBeside(onOutside)
 
 const goToMessage = () => {
   const uuid = message.value?.uuid

@@ -1,7 +1,7 @@
 <template>
   <!-- A Word file's pages, drawn by docx-preview inside a frame of their own. The frame runs no
        script and loads nothing from outside, so a file sent by anyone cannot act on the app. -->
-  <div ref="rootEl" class="relative size-full">
+  <div ref="rootEl" class="relative size-full" v-on="besidePages">
     <iframe
       ref="frameEl"
       class="size-full border-0"
@@ -18,13 +18,15 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import { clickBeside } from './clickBeside'
 
 const props = defineProps({
   // The Word file's address.
   src: { type: String, required: true },
   label: { type: String, default: '' }
 })
-const emit = defineEmits(['failed', 'escape'])
+// outside: a click on the grey around the pages.
+const emit = defineEmits(['failed', 'escape', 'outside'])
 
 const rootEl = ref(null)
 const frameEl = ref(null)
@@ -98,13 +100,21 @@ const onFrameKeydown = (event) => {
   if (event.key === 'Escape') emit('escape')
 }
 
+const besidePages = clickBeside(
+  () => emit('outside'),
+  (event) => !event.target.closest('section.docx')
+)
+
+// Keys and clicks inside the frame never reach the page around it, so its own document listens for them.
+const frameListeners = Object.entries({ keydown: onFrameKeydown, ...besidePages })
+
 // The empty frame's own load can come first in some browsers; drawing waits for the shell.
 const render = async () => {
   const doc = frameEl.value?.contentDocument
   const body = doc?.getElementById('docx-body')
   if (!body || started) return
   started = true
-  doc.addEventListener('keydown', onFrameKeydown)
+  for (const [type, listener] of frameListeners) doc.addEventListener(type, listener)
   try {
     const [response, { renderAsync }] = await Promise.all([
       fetch(props.src, { credentials: 'same-origin' }),
@@ -146,6 +156,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   closed = true
   frameEl.value?.removeEventListener('load', render)
-  frameEl.value?.contentDocument?.removeEventListener('keydown', onFrameKeydown)
+  const doc = frameEl.value?.contentDocument
+  for (const [type, listener] of frameListeners) doc?.removeEventListener(type, listener)
 })
 </script>

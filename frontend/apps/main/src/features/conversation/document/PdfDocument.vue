@@ -2,7 +2,7 @@
   <!-- A PDF's pages stacked on the viewer's grey, as WhatsApp's viewer shows them, with the page
        and zoom control floating at the bottom right. Pages are drawn as they come into view and
        let go far from it; their text can be selected and found with the browser's search. -->
-  <div class="relative size-full">
+  <div class="relative size-full" v-on="besidePages">
     <div
       ref="scroller"
       class="pdf-document absolute inset-0 overflow-auto outline-none"
@@ -37,9 +37,10 @@
 
     <div
       v-if="sizes.length"
-      class="absolute bottom-6 right-6 z-10 flex w-11 flex-col items-center gap-0.5 rounded-full bg-card py-1.5 text-foreground shadow-[0_1px_3px_rgba(11,20,26,0.2),0_4px_12px_rgba(11,20,26,0.12)] dark:ring-1 dark:ring-white/10"
+      class="pdf-controls absolute bottom-6 right-6 z-10 flex w-11 flex-col items-center gap-0.5 rounded-full bg-card py-1.5 text-foreground shadow-[0_1px_3px_rgba(11,20,26,0.2),0_4px_12px_rgba(11,20,26,0.12)] dark:ring-1 dark:ring-white/10"
     >
       <input
+        ref="pageField"
         :value="current"
         type="text"
         inputmode="numeric"
@@ -80,6 +81,7 @@ import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
 import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
 import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import { clickBeside } from './clickBeside'
 import { drawPage, loadTextLayer, openPdf } from './pdf'
 
 const props = defineProps({
@@ -87,7 +89,8 @@ const props = defineProps({
   src: { type: String, required: true },
   label: { type: String, default: '' }
 })
-const emit = defineEmits(['failed'])
+// outside: a click on the grey around the pages.
+const emit = defineEmits(['failed', 'outside'])
 
 const { t } = useI18n()
 
@@ -97,6 +100,7 @@ const SIDE_PADDING = 48
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
 
 const scroller = ref(null)
+const pageField = ref(null)
 const pageEls = []
 // Each page's size at scale 1, in PDF points.
 const sizes = shallowRef([])
@@ -254,6 +258,14 @@ const goToTyped = (event) => {
   goToPage(Number(event.target.value))
   event.target.value = current.value
 }
+
+// Leaving the page field with another number typed takes the reader there and does nothing else.
+const besidePages = clickBeside(
+  () => emit('outside'),
+  (event) =>
+    !event.target.closest('.pdf-page, .pdf-controls') &&
+    (!pageField.value || pageField.value.value === String(current.value))
+)
 
 const setZoom = async (next) => {
   await keepPlace(() => (zoom.value = next))

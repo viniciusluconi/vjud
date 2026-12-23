@@ -125,7 +125,7 @@
         </div>
       </header>
 
-      <div class="relative flex min-h-0 flex-1 flex-col">
+      <div class="relative flex min-h-0 flex-1 flex-col" v-on="besidePhoto">
         <!-- Zoomed in, the photo follows the pointer as WhatsApp's does; on touch it scrolls. -->
         <div
           ref="stageEl"
@@ -171,19 +171,23 @@
           v-html="formatWhatsAppText(caption)"
         />
 
+        <!-- At the ends an arrow is unseen but keeps its place, so one press too many does not land
+             beside the photo and close the viewer. -->
         <button
-          v-if="index > 0"
+          v-if="items.length > 1"
           type="button"
           :class="[ARROW_CLASS, 'left-3 sm:left-6']"
+          :disabled="index === 0"
           :aria-label="t('conversation.mediaViewer.previous')"
           @click="viewer.show(index - 1)"
         >
           <IconChevronLeft class="size-6" aria-hidden="true" />
         </button>
         <button
-          v-if="index < items.length - 1"
+          v-if="items.length > 1"
           type="button"
           :class="[ARROW_CLASS, 'right-3 sm:right-6']"
+          :disabled="index === items.length - 1"
           :aria-label="t('conversation.mediaViewer.next')"
           @click="viewer.show(index + 1)"
         >
@@ -247,7 +251,7 @@
 const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground disabled:opacity-40')
 // WhatsApp's round arrows at the sides of the photo.
 const ARROW_CLASS =
-  'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-popover text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+  'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-popover text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-0'
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -274,6 +278,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { useConversationStore } from '@main/stores/conversation'
 import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import { useMessageActionsStore } from '@main/stores/messageActions'
+import { clickBeside } from '@main/features/conversation/document/clickBeside'
 import MessageReactionBar from '@main/features/conversation/message/MessageReactionBar.vue'
 import ReactionEmojiPicker from '@main/features/conversation/message/ReactionEmojiPicker.vue'
 import SharedMediaThumb from '@main/features/conversation/sidebar/SharedMediaThumb.vue'
@@ -372,6 +377,12 @@ const close = () => {
   reactOpen.value = false
   viewer.close()
 }
+
+// A click beside the photo closes the viewer. With the reactions open it only closes them, as Escape does.
+const besidePhoto = clickBeside(
+  close,
+  ({ target, currentTarget }) => !reactOpen.value && [currentTarget, stageEl.value].includes(target)
+)
 
 const goToMessage = () => {
   const uuid = message.value?.uuid

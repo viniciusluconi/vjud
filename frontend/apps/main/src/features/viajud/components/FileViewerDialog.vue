@@ -38,6 +38,7 @@
         class="min-h-0 flex-1"
         :file="file"
         @escape="file = null"
+        @outside="file = null"
       />
     </DialogContent>
   </Dialog>

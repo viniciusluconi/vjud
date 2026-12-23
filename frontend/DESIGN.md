@@ -206,6 +206,7 @@ The viewer has a 61px header with the sender, file and date, and 40px round acti
 Its pages are white on `bg-muted`, at most 1090px wide, with a hairline and a soft shadow. Their text can be selected and found.
 A PDF has a floating pill at the bottom right with the page number, "/ N", the previous and next page, and zoom in and out.
 A file that cannot be read shows "Prévia indisponível" with a download button.
+Escape closes the viewer, and so does a click on the grey beside the pages. The header and the pill never close it.
 
 PDF.js draws PDFs, and docx-preview draws Word files inside a frame that runs no script and loads nothing from outside.
 
@@ -224,7 +225,8 @@ The photo sits between 44px round arrows on `bg-popover` with a soft shadow, and
 Clicking the photo zooms in where it was clicked and the photo follows the pointer; clicking again zooms out.
 An 88px strip under a hairline holds every photo and video of the conversation, oldest first, as 60px tiles; the open one shrinks inside a 3px `primary` ring.
 The strip shows no scrollbar: `icon-sm` arrows at its ends slide it while there is more that way.
-The arrow keys page through the strip and Escape closes the viewer. Stickers, private notes and deleted messages are left out.
+The arrow keys page through the strip. Escape closes the viewer, and so does a click beside the photo, but not one on the header or the strip.
+Stickers, private notes and deleted messages are left out.
 
 ## Contact panel
 
