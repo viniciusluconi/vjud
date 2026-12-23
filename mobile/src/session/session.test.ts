@@ -170,6 +170,14 @@ test('who cannot unlock the app does not read, after leaving, what waited behind
   useLock.setState({ locked: false })
 })
 
+test('leaving takes away what a notice offers to do, and leaves the others', async () => {
+  useToasts.setState({ items: [] })
+  toast.info('Cálculo limpo.', { label: 'Desfazer', onPress: jest.fn() })
+  toast.info('Processo cadastrado.')
+  await endSession()
+  expect(useToasts.getState().items.map(({ text }) => text)).toEqual(['Processo cadastrado.'])
+})
+
 test('a refused Face ID leaves the app locked, with the session kept', async () => {
   await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
   await setLockEnabled(true)

@@ -237,8 +237,10 @@ const run = (list: Set<Cleanup>) => Promise.allSettled([...list].map(async (clea
 export async function endSession(notice = '') {
   // Before the screens go: what is open over one would stay without it.
   closeOverlays()
-  // Neither does what waited behind the lock, which who is holding the phone may not be able to open.
-  if (useLock.getState().locked) useToasts.setState({ items: [] })
+  // Neither does what waited behind the lock, which who is holding the phone may not be able to open, nor what a notice
+  // offers to do, such as to undo: it would bring back what was this person's.
+  const { locked } = useLock.getState()
+  useToasts.setState(({ items }) => ({ items: items.filter(({ action }) => !locked && !action) }))
   await deleteCredential()
   useSession.setState({
     status: 'signedOut',
