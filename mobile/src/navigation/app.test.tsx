@@ -130,9 +130,15 @@ test('what is opened from outside takes the place of a form or a file, and only 
 })
 
 test('an order without an answer stays under what is opened from outside, and is not forgotten', async () => {
-  const kept = { kind: 'eprocFiling', ids: [12, 13], userId: AGENT.id, since: Date.now() }
   await open('/', EVERYTHING)
   await isAt('/inicio')
+  const kept = {
+    kind: 'eprocFiling',
+    ids: [12, 13],
+    server: useSession.getState().credential?.server,
+    userId: AGENT.id,
+    since: Date.now()
+  }
   await AsyncStorage.setItem('vjud.pedido', JSON.stringify(kept))
   await act(async () => showUnanswered())
   await isAt('/protocolo/eproc')

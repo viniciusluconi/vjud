@@ -10,14 +10,18 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	appmodels "github.com/abhinavxd/libredesk/internal/appsession/models"
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
+	"github.com/abhinavxd/libredesk/internal/conversation"
+	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/httputil"
 	notifier "github.com/abhinavxd/libredesk/internal/notification"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -36,6 +40,9 @@ const (
 	// appChallengeLength is a SHA-256 in base64url, without padding.
 	appChallengeLength = 43
 	maxAppStateLength  = 100
+
+	// maxLastMessages is how many conversations the app asks about at once.
+	maxLastMessages = 50
 )
 
 // appLoginRequest is a sign-in with email and password, with the phone it comes from.
@@ -67,6 +74,7 @@ func initAppHandlers(g *fastglue.Fastglue) {
 	g.DELETE("/api/v1/app/sessions/{id}", auth(handleDeleteAppSession))
 	g.GET(appAuthorizePath, rateLimit(sessionLogin(handleAppAuthorize), "auth"))
 	g.POST("/api/v1/app/oidc/exchange", rateLimit(sessionLogin(handleAppExchange), "auth"))
+	g.GET("/api/v1/app/last-messages", perm(handleGetLastMessages, "messages:read"))
 	g.PUT("/api/v1/notifications/devices", auth(handleUpsertNotificationDevice))
 	g.DELETE("/api/v1/notifications/devices", auth(handleDeleteNotificationDevice))
 }
@@ -74,7 +82,12 @@ func initAppHandlers(g *fastglue.Fastglue) {
 // handleGetAppInfo tells the app what this server offers to it.
 func handleGetAppInfo(r *fastglue.Request) error {
 	app := r.Context.(*App)
-	return r.SendEnvelope(map[string]bool{"session": true, "oidc": true, "push": app.pushNotification.DevicesEnabled()})
+	return r.SendEnvelope(map[string]bool{
+		"session":       true,
+		"oidc":          true,
+		"push":          app.pushNotification.DevicesEnabled(),
+		"last_messages": true,
+	})
 }
 
 // handleCreateAppSession signs a phone in with email and password.
@@ -265,6 +278,46 @@ func handleAppExchange(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(session)
+}
+
+// handleGetLastMessages tells the app's list how far the last message of each conversation got and what kind of
+// file it has. A conversation the agent cannot read is left out, as one that does not exist.
+func handleGetLastMessages(r *fastglue.Request) error {
+	var (
+		app   = r.Context.(*App)
+		auser = r.RequestCtx.UserValue("user").(amodels.User)
+		uuids = make([]string, 0, maxLastMessages)
+	)
+	for param := range strings.SplitSeq(string(r.RequestCtx.QueryArgs().Peek("uuids")), ",") {
+		id, err := uuid.Parse(param)
+		if err != nil || len(uuids) == maxLastMessages {
+			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
+		}
+		uuids = append(uuids, id.String())
+	}
+
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	messages, err := app.conversation.GetLastMessages(uuids)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	readable := make([]conversation.LastMessage, 0, len(messages))
+	for _, message := range messages {
+		allowed, err := app.authz.EnforceConversationAccess(user, cmodels.Conversation{
+			AssignedUserID: message.AssignedUserID,
+			AssignedTeamID: message.AssignedTeamID,
+		})
+		if err != nil {
+			return sendErrorEnvelope(r, err)
+		}
+		if allowed {
+			readable = append(readable, message)
+		}
+	}
+	return r.SendEnvelope(readable)
 }
 
 // handleUpsertNotificationDevice makes the phone that asks receive the agent's notifications.

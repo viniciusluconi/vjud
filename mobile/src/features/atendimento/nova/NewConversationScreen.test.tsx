@@ -246,22 +246,21 @@ test('a search for contacts that failed says so, and can be made again', async (
   expect(screen.getByLabelText('Para')).toHaveProp('value', 'marcos@exemplo.invalid')
 })
 
+/** A conversation as the search finds it, about the same thing and begun just now. */
+const theOne = (uuid: string) => ({
+  uuid,
+  inbox_name: email.name,
+  subject: 'Prazo - #131',
+  created_at: new Date().toISOString()
+})
+
 test('when the answer is lost, looks for the conversation and opens it instead of sending again', async () => {
-  const asked = serve({
+  const asked: Asked[] = serve({
     ...common,
     [CREATE]: () => {
       throw new Dropped()
     },
-    [SEARCH]: () => ({
-      results: [
-        {
-          uuid: 'criada',
-          inbox_name: email.name,
-          subject: 'Prazo - #131',
-          created_at: new Date().toISOString()
-        }
-      ]
-    })
+    [SEARCH]: () => ({ results: creations(asked).length ? [theOne('criada')] : [] })
   })
   await openScreen()
   await writeEmail()
@@ -270,6 +269,26 @@ test('when the answer is lost, looks for the conversation and opens it instead o
   expect(creations(asked)).toHaveLength(1)
   expect(useToasts.getState().items.map((item) => item.text)).toEqual([])
 })
+
+test('a conversation begun a moment before about the same thing is not taken for the one that was lost', async () => {
+  const asked = serve({
+    ...common,
+    [CREATE]: () => {
+      throw new Dropped()
+    },
+    [SEARCH]: { results: [theOne('anterior')] }
+  })
+  await openScreen()
+  await writeEmail()
+  await press('Enviar')
+  expect(
+    await screen.findByText(/confira antes de enviar de novo/, {}, { timeout: 8000 })
+  ).toBeOnTheScreen()
+  expect(creations(asked)).toHaveLength(1)
+  expect(router.replace).not.toHaveBeenCalled()
+  // What was written is still there.
+  expect(useNewConversation.getState().email).toMatchObject({ subject: 'Prazo' })
+}, 15_000)
 
 test('a conversation nobody finds is only sent again when the person insists', async () => {
   const asked = serve({

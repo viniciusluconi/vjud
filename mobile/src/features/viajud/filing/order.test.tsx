@@ -440,6 +440,27 @@ test('a doubt whose screen goes with the session is told to the same person late
   expect(await screen.findByText('O resultado deste pedido não é conhecido.')).toBeOnTheScreen()
 })
 
+test('a doubt is of one office: who has the same number in another one is not told', async () => {
+  await openWaiver(() => {
+    throw new Dropped()
+  })
+  await press(CONFIRM)
+  await act(async () => useSession.setState({ status: 'signedOut' }))
+  await screen.unmount()
+  const enter = async (server?: string) => {
+    signInAs(['viajud:read', 'viajud:file'])
+    const { credential } = useSession.getState()
+    if (server) useSession.setState({ credential: { ...credential!, server } })
+    await drawApp()
+    await act(async () => showUnanswered())
+  }
+  await enter('https://outro.exemplo.invalid')
+  expect(screen.queryByText('O resultado deste pedido não é conhecido.')).toBeNull()
+  await screen.unmount()
+  await enter()
+  expect(await screen.findByText('O resultado deste pedido não é conhecido.')).toBeOnTheScreen()
+})
+
 test('who may no longer file is told once of an order without an answer, and sees the case', async () => {
   await openWaiver(() => new Promise(() => undefined))
   await press(CONFIRM)

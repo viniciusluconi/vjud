@@ -69,7 +69,14 @@ test('leaving the app covers it, and coming back reads what the person may do', 
 })
 
 test('an order to a court the app was closed in the middle of is told when it opens', async () => {
-  const kept = { kind: 'eprocWaiver', ids: [12], userId: 7, since: 1797000000000 }
+  const { credential } = useSession.getState()
+  const kept = {
+    kind: 'eprocWaiver',
+    ids: [12],
+    server: credential?.server,
+    userId: 7,
+    since: 1797000000000
+  }
   await AsyncStorage.setItem('vjud.pedido', JSON.stringify(kept))
   stop = startServices()
   await settle()

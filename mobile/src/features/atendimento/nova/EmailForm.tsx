@@ -86,10 +86,12 @@ export function EmailForm({ inboxes, onOpen }: Props) {
       return
     }
     void send(async () => {
-      // Closed while its files were going, it was given up.
-      if (!(await filesArrive(newEmail)) || !present.current) return undefined
+      if (!(await filesArrive(newEmail))) return undefined
+      const doubt = await traceOf(draft, inbox)
+      // Closed meanwhile, it was given up.
+      if (!present.current) return undefined
       const email = { ...draft, agent, files: newEmail.read().files }
-      return { body: emailBody(email, inbox), doubt: traceOf(draft, inbox) }
+      return { body: emailBody(email, inbox), doubt }
     })
   }
 

@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +17,9 @@ import (
 	"github.com/abhinavxd/libredesk/internal/appsession"
 	auth_ "github.com/abhinavxd/libredesk/internal/auth"
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
+	"github.com/abhinavxd/libredesk/internal/authz"
+	"github.com/abhinavxd/libredesk/internal/conversation"
+	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/helpcenter"
 	notifier "github.com/abhinavxd/libredesk/internal/notification"
 	"github.com/abhinavxd/libredesk/internal/setting"
@@ -22,7 +27,9 @@ import (
 	"github.com/abhinavxd/libredesk/internal/user"
 	"github.com/abhinavxd/libredesk/internal/ws"
 	"github.com/alicebob/miniredis/v2"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -352,6 +359,239 @@ func TestOIDCErrorReturnsToTheApp(t *testing.T) {
 	assert.Equal(t, "/", u.Path, "the web keeps its own page")
 	assert.Equal(t, oidcErrNoAccount, u.Query().Get("error"))
 	assert.Equal(t, "/viajud/inicio", u.Query().Get("next"))
+}
+
+func TestAppInfo(t *testing.T) {
+	e := newAppTest(t, "info")
+	status, data, _ := e.do(handleGetAppInfo, appCall{method: "GET", path: "/api/v1/app/info"})
+	assert.Equal(t, fasthttp.StatusOK, status)
+	assert.JSONEq(t, `{"session": true, "oidc": true, "push": false, "last_messages": true}`, string(data))
+}
+
+var receivedMessage = cmodels.Message{Type: cmodels.MessageIncoming, Status: cmodels.MessageStatusReceived, SenderType: cmodels.SenderTypeContact}
+
+// lastMessagesTest is Ana's phone asking for the last messages of the conversations in her list.
+type lastMessagesTest struct {
+	*appTest
+	routes                                     *fastglue.Fastglue
+	token                                      string
+	colleague, contact, inbox, team, otherTeam int
+}
+
+func newLastMessagesTest(t *testing.T, name string) *lastMessagesTest {
+	t.Helper()
+	e := &lastMessagesTest{appTest: newAppTest(t, "last_messages_"+name)}
+	var err error
+	e.authz, err = authz.NewEnforcer(e.lo, e.i18n)
+	require.NoError(t, err)
+	e.conversation, err = conversation.New(
+		nil /** wsHub **/, e.i18n, nil /** slaStore **/, nil, /** statusStore **/
+		nil /** priorityStore **/, nil /** inboxStore **/, nil, /** userStore **/
+		nil /** teamStore **/, nil /** mediaStore **/, nil, /** settingsStore **/
+		nil /** csatStore **/, nil /** automation **/, nil, /** template **/
+		nil /** webhook **/, nil /** dispatcher **/, conversation.Opts{DB: e.db, Lo: e.lo},
+	)
+	require.NoError(t, err)
+	for id, row := range map[*int]string{
+		&e.colleague: `users (type, first_name, last_name) VALUES ('agent', 'Bia', '')`,
+		&e.contact:   `users (type, first_name, last_name) VALUES ('contact', 'Caio', '')`,
+		&e.inbox:     `inboxes (channel, name) VALUES ('whatsapp', 'WhatsApp')`,
+		&e.team:      `teams (name, conversation_assignment_type) VALUES ('Cível', 'Manual')`,
+		&e.otherTeam: `teams (name, conversation_assignment_type) VALUES ('Cobrança', 'Manual')`,
+	} {
+		require.NoError(t, e.db.Get(id, `INSERT INTO `+row+` RETURNING id`))
+	}
+	e.db.MustExec(`INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`, e.team, e.agent)
+	e.db.MustExec(`WITH role AS (INSERT INTO roles (name) VALUES ('Teste') RETURNING id) INSERT INTO user_roles (role_id, user_id) SELECT id, $1 FROM role`, e.agent)
+	e.routes = fastglue.New()
+	e.routes.SetContext(e.App)
+	initAppHandlers(e.routes)
+	e.token = e.signIn("iPhone")
+	return e
+}
+
+// allow replaces Ana's permissions.
+func (e *lastMessagesTest) allow(permissions ...string) {
+	e.db.MustExec(`UPDATE roles SET permissions = $1 WHERE name = 'Teste'`, pq.Array(permissions))
+	e.user.InvalidateAgentCache(e.agent)
+}
+
+// chat starts a conversation assigned to an agent and to a team, or to nobody when they are 0.
+func (e *lastMessagesTest) chat(agent, team int) (id string) {
+	e.t.Helper()
+	require.NoError(e.t, e.db.Get(&id, `INSERT INTO conversations (contact_id, inbox_id, status_id, assigned_user_id, assigned_team_id, contact_last_seen_at)
+		VALUES ($1, $2, (SELECT id FROM conversation_statuses WHERE name = 'Open'), NULLIF($3, 0), NULLIF($4, 0), NULL) RETURNING uuid`, e.contact, e.inbox, agent, team))
+	return id
+}
+
+// write puts a message in a conversation, as its last one.
+func (e *lastMessagesTest) write(chat string, m cmodels.Message) cmodels.Message {
+	e.t.Helper()
+	m.SenderID = e.agent
+	if m.SenderType == cmodels.SenderTypeContact {
+		m.SenderID = e.contact
+	}
+	if m.Meta == nil {
+		m.Meta = json.RawMessage(`{}`)
+	}
+	require.NoError(e.t, e.db.QueryRow(`INSERT INTO conversation_messages (conversation_id, type, status, private, sender_id, sender_type, meta)
+		SELECT id, $2, $3, $4, $5, $6, $7 FROM conversations WHERE uuid = $1 RETURNING id, uuid, created_at`,
+		chat, m.Type, m.Status, m.Private, m.SenderID, m.SenderType, m.Meta).Scan(&m.ID, &m.UUID, &m.CreatedAt))
+	require.NoError(e.t, e.conversation.UpdateConversationLastMessage(0, chat, "", m.SenderType, m.Type, m.Private, m.CreatedAt, m.SenderID))
+	return m
+}
+
+// ask returns what the server says of each conversation. It goes through the router, which checks the permission.
+func (e *lastMessagesTest) ask(chats ...string) (int, map[string]json.RawMessage) {
+	e.t.Helper()
+	status, data, ctx := e.do(func(r *fastglue.Request) error { e.routes.Handler()(r.RequestCtx); return nil },
+		appCall{method: "GET", path: "/api/v1/app/last-messages?uuids=" + strings.Join(chats, ","), token: e.token})
+	if status == fasthttp.StatusBadRequest {
+		assert.JSONEq(e.t, `{"status": "error", "message": "Bad request", "data": null, "error_type": "InputException"}`, string(ctx.Response.Body()))
+	}
+	if status != fasthttp.StatusOK {
+		return status, nil
+	}
+	var list []json.RawMessage
+	require.NoError(e.t, json.Unmarshal(data, &list))
+	answer := map[string]json.RawMessage{}
+	for _, item := range list {
+		var message conversation.LastMessage
+		require.NoError(e.t, json.Unmarshal(item, &message))
+		answer[message.ConversationUUID] = item
+	}
+	require.Len(e.t, answer, len(list), "one for each conversation")
+	return status, answer
+}
+
+func TestAppLastMessages(t *testing.T) {
+	e := newLastMessagesTest(t, "kinds")
+	e.allow("messages:read", "conversations:read", "conversations:read_all")
+
+	// check compares the whole answer, so a field cannot come or go unnoticed.
+	check := func(name, chat string, m cmodels.Message, details map[string]any) {
+		t.Helper()
+		want := map[string]any{
+			"conversation_uuid": chat, "uuid": m.UUID, "type": m.Type, "private": m.Private, "status": m.Status, "provider_status": "",
+			"sender_id": m.SenderID, "sender_type": m.SenderType, "content_type": "", "file_name": "", "files": 0,
+			"created_at": m.CreatedAt, "contact_last_seen_at": nil,
+		}
+		maps.Copy(want, details)
+		wantJSON, err := json.Marshal(want)
+		require.NoError(t, err)
+		status, got := e.ask(chat)
+		require.Equal(t, fasthttp.StatusOK, status, name)
+		assert.JSONEq(t, string(wantJSON), string(got[chat]), name)
+	}
+
+	sent := cmodels.Message{Type: cmodels.MessageOutgoing, Status: cmodels.MessageStatusSent, SenderType: cmodels.SenderTypeAgent}
+	note, activity, failed, delivered := sent, sent, sent, sent
+	note.Private = true
+	activity.Type, activity.Private = cmodels.MessageActivity, true
+	failed.Status, failed.Meta = cmodels.MessageStatusFailed, json.RawMessage(`{"provider_status": "failed"}`)
+	delivered.Meta = json.RawMessage(`{"provider_status": "delivered"}`)
+	for name, tc := range map[string]struct {
+		message  cmodels.Message
+		provider string
+	}{
+		"received":  {receivedMessage, ""},
+		"sent":      {sent, ""},
+		"note":      {note, ""},
+		"activity":  {activity, ""},
+		"failed":    {failed, "failed"},
+		"delivered": {delivered, "delivered"},
+	} {
+		chat := e.chat(0, 0)
+		e.write(chat, receivedMessage)
+		check(name, chat, e.write(chat, tc.message), map[string]any{"provider_status": tc.provider})
+	}
+
+	chat := e.chat(0, 0)
+	m := e.write(chat, receivedMessage)
+	for _, file := range [][3]string{
+		{"assinatura.png", "image/png", "inline"}, // in the body of an email
+		{"contrato.pdf", "application/pdf", "attachment"},
+		{"anexo.jpg", "image/jpeg", "attachment"},
+	} {
+		e.db.MustExec(`INSERT INTO media (store, model_type, model_id, filename, content_type, disposition) VALUES ('fs', 'messages', $1, $2, $3, $4)`, m.ID, file[0], file[1], file[2])
+	}
+	check("files", chat, m, map[string]any{"content_type": "application/pdf", "file_name": "contrato.pdf", "files": 2})
+
+	var seen time.Time
+	require.NoError(t, e.db.Get(&seen, `UPDATE conversations SET contact_last_seen_at = now() WHERE uuid = $1 RETURNING contact_last_seen_at`, chat))
+	check("read in the live chat", chat, e.write(chat, sent), map[string]any{"contact_last_seen_at": seen})
+}
+
+func TestAppLastMessagesAccess(t *testing.T) {
+	e := newLastMessagesTest(t, "access")
+	chats := map[string]string{
+		"own":        e.chat(e.agent, 0),
+		"team":       e.chat(0, e.team),
+		"colleague":  e.chat(e.colleague, e.team),
+		"other team": e.chat(0, e.otherTeam),
+		"unassigned": e.chat(0, 0),
+	}
+	all := slices.Collect(maps.Values(chats))
+	for _, chat := range all {
+		e.write(chat, receivedMessage)
+	}
+	empty, unknown := e.chat(e.agent, 0), uuid.NewString()
+
+	for scope, want := range map[string][]string{
+		"conversations:read_assigned":   {"own"},
+		"conversations:read_team_inbox": {"team"},
+		"conversations:read_team_all":   {"team", "colleague"},
+		"conversations:read_unassigned": {"unassigned"},
+		"conversations:read_all":        {"own", "team", "colleague", "other team", "unassigned"},
+		"conversations:write":           nil,
+	} {
+		e.allow("messages:read", "conversations:read", scope)
+		agent, err := e.user.GetAgent(e.agent, "")
+		require.NoError(t, err)
+		status, got := e.ask(append(all, empty, unknown)...)
+		require.Equal(t, fasthttp.StatusOK, status, scope)
+		assert.Len(t, got, len(want), scope)
+		for name, chat := range chats {
+			assert.Equal(t, slices.Contains(want, name), got[chat] != nil, "%s, %s", scope, name)
+			_, err := enforceConversationAccess(e.App, chat, agent)
+			assert.Equal(t, err == nil, got[chat] != nil, "%s, %s: the same as opening it", scope, name)
+		}
+	}
+
+	e.allow("conversations:read", "conversations:read_all")
+	status, _ := e.ask(all...)
+	assert.Equal(t, fasthttp.StatusForbidden, status, "it says what is in the messages")
+	e.token = ""
+	status, _ = e.ask(all...)
+	assert.Equal(t, fasthttp.StatusUnauthorized, status)
+}
+
+func TestAppLastMessagesLimits(t *testing.T) {
+	e := newLastMessagesTest(t, "limits")
+	e.allow("messages:read", "conversations:read", "conversations:read_all")
+	chat := e.chat(0, 0)
+	e.write(chat, receivedMessage)
+
+	many := []string{chat}
+	for len(many) < maxLastMessages {
+		many = append(many, uuid.NewString())
+	}
+	status, got := e.ask(many...)
+	assert.Equal(t, fasthttp.StatusOK, status)
+	assert.Len(t, got, 1)
+	status, got = e.ask(chat, strings.ToUpper(chat), "urn:uuid:"+chat)
+	assert.Equal(t, fasthttp.StatusOK, status)
+	assert.Len(t, got, 1, "the same one, however it is written")
+
+	for name, chats := range map[string][]string{
+		"none":     nil,
+		"too many": append(many, chat),
+		"invalid":  {chat, "1"},
+		"empty":    {chat, ""},
+	} {
+		status, _ = e.ask(chats...)
+		assert.Equal(t, fasthttp.StatusBadRequest, status, name)
+	}
 }
 
 func TestNotificationDevice(t *testing.T) {

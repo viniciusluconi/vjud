@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
-import { isUncertain } from '@/api/errors'
+import { isOffline, isUncertain } from '@/api/errors'
 import type {
   ContactSearchResult,
   Conversation,
@@ -133,35 +133,49 @@ export async function createConversation(
 /** The phone's clock and the server's are never the same. */
 const CLOCK_MARGIN = 2 * 60_000
 
-/** traceOf is how an e-mail sent now is found later, if its answer is lost. */
-export const traceOf = (draft: EmailDraft, inbox: Inbox): NonNullable<EmailDraft['doubt']> => ({
-  at: Date.now(),
-  inbox: inbox.name,
-  to: draft.to.trim(),
-  subject: draft.subject.trim()
-})
+type EmailTrace = NonNullable<EmailDraft['doubt']>
 
-/** findEmail looks for the conversation an e-mail without an answer may have created. */
-export async function findEmail({
-  at,
-  inbox,
-  to,
-  subject
-}: NonNullable<EmailDraft['doubt']>): Promise<UUID | undefined> {
+/** lookAlikes are the conversations that may be this e-mail's, the last one first. */
+async function lookAlikes({ at, inbox, to, subject }: Omit<EmailTrace, 'known'>) {
   const { results } = await api.get<CursorPage<ConversationResult>>(
     '/api/v1/search/conversations',
     {
       query: { query: to, sort: 'started_last', page_size: 10 }
     }
   )
-  return results.find(
-    (item) =>
-      item.inbox_name === inbox &&
-      // The server puts the conversation's number after the subject.
-      item.subject?.startsWith(subject) &&
-      Date.parse(item.created_at) >= at - CLOCK_MARGIN
-  )?.uuid
+  return results
+    .filter(
+      (item) =>
+        item.inbox_name === inbox &&
+        // The server puts the conversation's number after the subject.
+        item.subject?.startsWith(subject) &&
+        Date.parse(item.created_at) >= at - CLOCK_MARGIN
+    )
+    .map(({ uuid }) => uuid)
 }
+
+/**
+ * traceOf is how an e-mail about to be sent is found later, if its answer is lost. The same person may have been
+ * written to a moment ago, about the same thing: what is there already is not this one.
+ */
+export async function traceOf(draft: EmailDraft, inbox: Inbox): Promise<EmailTrace> {
+  const trace = {
+    at: Date.now(),
+    inbox: inbox.name,
+    to: draft.to.trim(),
+    subject: draft.subject.trim()
+  }
+  const known = await lookAlikes(trace).catch((error: unknown) => {
+    // Nothing would be sent now. Any other failure happens again when it is looked for, and finds nothing.
+    if (isOffline(error)) throw error
+    return []
+  })
+  return { ...trace, known }
+}
+
+/** findEmail looks for the conversation an e-mail without an answer may have created. */
+export const findEmail = async (trace: EmailTrace): Promise<UUID | undefined> =>
+  (await lookAlikes(trace)).find((uuid) => !trace.known.includes(uuid))
 
 /** findWhatsApp looks for the conversation the number may have now. */
 export async function findWhatsApp({

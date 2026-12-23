@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import type { ContactSearchResult } from '@/api/types/atendimento'
+import type { ContactSearchResult, UUID } from '@/api/types/atendimento'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
 import { EMPTY, type Content, type Place } from '../compositor/content'
@@ -39,8 +39,11 @@ export interface EmailDraft extends Common, Copies, Content {
   from: string
   to: string
   subject: string
-  /** What was sent without an answer: the server may have created the conversation. */
-  doubt: { at: number; inbox: string; to: string; subject: string } | null
+  /**
+   * What was sent without an answer: the server may have created the conversation. `known` are the ones that already
+   * looked like it.
+   */
+  doubt: { at: number; inbox: string; to: string; subject: string; known: UUID[] } | null
 }
 
 export interface WhatsAppDraft extends Common {

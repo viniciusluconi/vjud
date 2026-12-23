@@ -59,6 +59,8 @@ interface KeptOrder {
   kind: OrderKind
   ids: number[]
   chave?: string
+  /** The office it was sent from. In another one the same `userId` is someone else, and the same `ids` other cases. */
+  server?: string
   userId?: number
   /** When it left, by the server's clock. */
   since: number
@@ -69,7 +71,12 @@ interface KeptOrder {
 const KEY = 'vjud.pedido'
 
 /** Whose order it is. The session may be another by the time it ends. */
-type Who = Pick<KeptOrder, 'kind' | 'userId' | 'since'>
+type Who = Pick<KeptOrder, 'kind' | 'server' | 'userId' | 'since'>
+
+function me() {
+  const { credential, agent } = useSession.getState()
+  return { server: credential?.server, userId: agent?.id }
+}
 
 function keepOrder(cases: OrderCase[], who: Who) {
   const order: KeptOrder = { ...who, ids: cases.map(({ id }) => id), chave: cases[0]?.chave }
@@ -92,9 +99,11 @@ export const unansweredSince = (kind: OrderKind, ids: number[]) =>
 export async function showUnanswered() {
   const saved = await AsyncStorage.getItem(KEY)
   if (!saved) return
-  found = JSON.parse(saved) as KeptOrder
-  const { kind, ids, chave, userId } = found
-  if (userId !== useSession.getState().agent?.id) return
+  const order = JSON.parse(saved) as KeptOrder
+  const { server, userId } = me()
+  if (order.server !== server || order.userId !== userId) return
+  found = order
+  const { kind, ids, chave } = order
   if (can('viajud:file')) {
     return router.navigate({
       pathname: PATHS[kind],
@@ -220,8 +229,8 @@ export function useOrder(kind: OrderKind) {
       sent.current = true
       setSending(true)
       const since = serverNow()
-      const { credential, agent } = useSession.getState()
-      const who = { kind, userId: agent?.id, since }
+      const { credential } = useSession.getState()
+      const who = { kind, ...me(), since }
       let left = false
       const app = AppState.addEventListener('change', (state) => {
         if (state === 'background') left = true
