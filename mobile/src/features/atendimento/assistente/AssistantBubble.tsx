@@ -5,6 +5,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { useToday } from '@/lib/clock'
 import { clockTime } from '@/lib/dates'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
@@ -74,7 +75,7 @@ export function AssistantBubble({
   const mine = isMine(message, me)
   const { reply_to: quote, guidance } = threadMeta(message)
   const actions = canWrite ? threadActions(message) : []
-  const outcome = outcomeOf(message)
+  const outcome = outcomeOf(message, useToday())
   const isHinted = hinted && actions.length > 0
 
   const openMenu = () => void showMenu({ items: menu })
@@ -302,12 +303,13 @@ function Confirmation({ meta }: { meta: ThreadMeta }) {
 
 function Schedule({ message, meta }: { message: AIThreadMessage; meta: ThreadMeta }) {
   const styles = useStyles()
+  const today = useToday()
   // While it is ahead, the line under the message already says when.
   const ahead = message.status === 'scheduled' || message.status === 'preparing'
   return (
     <View style={styles.sections}>
       {ahead ? null : (
-        <Labelled label={t('aiThread.section.when')} text={whenText(message.due_at)} />
+        <Labelled label={t('aiThread.section.when')} text={whenText(message.due_at, today)} />
       )}
       {meta.subject ? <Labelled label={t('aiThread.section.subject')} text={meta.subject} /> : null}
       {meta.draft ? (

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Archives the app, has Apple sign it and sends it to TestFlight, for internal tests only. It runs on the Mac of
-# Codemagic (codemagic.yaml).
+# Archives the app, has Apple sign it and sends it to TestFlight, for internal tests only. It runs on GitHub's
+# Mac (.github/workflows/testflight.yml).
 #
 # No certificate nor profile is kept anywhere: Apple signs in its cloud with the key of App Store Connect, which has to
 # be an administrator's.
@@ -33,8 +33,8 @@ codesign --verify --deep "$APP"
 
 CHAVES="$(mktemp -d)"
 trap 'rm -rf "$CHAVES"' EXIT
-CHAVE="$CHAVES/AuthKey_$APP_STORE_CONNECT_KEY_IDENTIFIER.p8"
-(umask 077 && printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" >"$CHAVE")
+CHAVE="$CHAVES/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+(umask 077 && printf '%s\n' "$APP_STORE_CONNECT_KEY" >"$CHAVE")
 
 cat >build/exportar.plist <<XML
 <?xml version="1.0" encoding="UTF-8"?>
@@ -44,7 +44,7 @@ cat >build/exportar.plist <<XML
     <key>method</key><string>app-store-connect</string>
     <key>destination</key><string>upload</string>
     <key>signingStyle</key><string>automatic</string>
-    <key>teamID</key><string>$(node scripts/testflight.js equipe)</string>
+    <key>teamID</key><string>$APPLE_TEAM_ID</string>
     <key>testFlightInternalTestingOnly</key><true/>
     <key>manageAppVersionAndBuildNumber</key><false/>
     <key>uploadSymbols</key><true/>
@@ -56,5 +56,5 @@ XML
 PATH="/usr/bin:/bin:/usr/sbin:/sbin" xcodebuild -exportArchive \
   -archivePath "$ARQUIVO" -exportPath build/exportado -exportOptionsPlist build/exportar.plist \
   -allowProvisioningUpdates -authenticationKeyPath "$CHAVE" \
-  -authenticationKeyID "$APP_STORE_CONNECT_KEY_IDENTIFIER" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+  -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
 node scripts/testflight.js aguardar "$BUILD"

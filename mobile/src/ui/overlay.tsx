@@ -43,7 +43,7 @@ let nextId = 1
 const LEAVING_MS = 1500
 
 /** leaving ends when nothing that was closing is still over the screen, because iOS refuses to open two. */
-function leaving() {
+export function leaving() {
   const closing = useOverlays
     .getState()
     .overlays.filter((overlay) => !overlay.visible)

@@ -66,7 +66,8 @@ function ForwardSheet({
   conversation
 }: OverlayProps<void> & Options) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  /** What the sheet leaves free at its end, which the bar fills. */
+  const end = Math.max(useSafeAreaInsets().bottom, space(4))
   const bar = useSize()
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<ForwardTarget[]>([])
@@ -136,7 +137,7 @@ function ForwardSheet({
           <SheetList
             data={targets.data}
             keyExtractor={({ uuid }) => uuid}
-            contentContainerStyle={[styles.page, { paddingBottom: bar.height + space(4) }]}
+            contentContainerStyle={[styles.page, { paddingBottom: bar.height - end + space(4) }]}
             automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -169,11 +170,8 @@ function ForwardSheet({
           <Loading />
         )}
         {/* The sheet stays where it is when the keyboard comes, and already leaves this room at its end. */}
-        <KeyboardStickyView
-          offset={{ opened: Math.max(insets.bottom, space(4)) }}
-          style={styles.foot}
-        >
-          <View {...bar.view} style={styles.bar}>
+        <KeyboardStickyView offset={{ opened: end }} style={[styles.foot, { bottom: -end }]}>
+          <View {...bar.view} style={[styles.bar, { paddingBottom: space(3) + end }]}>
             <View style={styles.sent}>
               <QuotedMessage
                 compact
@@ -287,14 +285,14 @@ const useStyles = createStyles((colors, { scheme }) => ({
   },
   line: { borderBottomWidth: 0.5, borderBottomColor: colors.input },
   person: { flex: 1, minWidth: 0 },
-  // Over the end of the list.
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // Over the end of the list, until the one of the sheet.
+  foot: { position: 'absolute', left: 0, right: 0 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
     paddingHorizontal: space(4),
-    paddingVertical: space(3),
+    paddingTop: space(3),
     borderTopWidth: 0.5,
     borderTopColor: colors.input,
     backgroundColor: scheme === 'dark' ? colors.background : colors.muted

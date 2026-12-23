@@ -15,6 +15,12 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+/** What an answer means to who asked for it. */
+interface Belonging {
+  /** It still comes after the person left: who asked tells how it ended, and to whom. */
+  outlives?: boolean
+}
+
 /** A finished answer: the body has already arrived. */
 export interface Answer {
   status: number
@@ -34,6 +40,8 @@ export interface Connection {
 interface Setup {
   /** Null while nobody is signed in. */
   connection: () => Connection | null
+  /** Whose session it is: the same value until they leave. */
+  session?: () => unknown
   isOnline: () => boolean
   /** The server no longer accepts the session. */
   onUnauthorized: () => void
@@ -169,10 +177,35 @@ export function readEnvelope<T>(answer: Answer, isChange = false): T {
   })
 }
 
-async function request<T>(method: Method, path: string, options?: RequestOptions): Promise<T> {
+/**
+ * untilSignOut gives an answer only to who asked for it. Once they leave it never comes, because what waits for it
+ * would go on in the account of who comes next.
+ */
+export function untilSignOut<T>(work: Promise<T>): Promise<T> {
+  const session = setup.session?.()
+  const ifStillHere =
+    <V>(go: (value: V) => void) =>
+    (value: V) => {
+      if (setup.session?.() === session) go(value)
+    }
+  return new Promise((resolve, reject) => {
+    work.then(ifStillHere<T>(resolve), ifStillHere(reject))
+  })
+}
+
+async function ask<T>(method: Method, path: string, options?: RequestOptions): Promise<T> {
   const answer = await send(currentConnection(), method, path, options)
   if (answer.status === 401) setup.onUnauthorized()
   return readEnvelope<T>(answer, method !== 'GET')
+}
+
+function request<T>(
+  method: Method,
+  path: string,
+  { outlives, ...options }: RequestOptions & Belonging = {}
+): Promise<T> {
+  const work = ask<T>(method, path, options)
+  return outlives ? work : untilSignOut(work)
 }
 
 /** download gets a file made on the spot, such as a zip, asked for with a body. */
@@ -181,7 +214,9 @@ export async function download(
   body: unknown,
   timeout: number
 ): Promise<Answer & { bytes: Uint8Array }> {
-  const answer = await send(currentConnection(), 'POST', path, { body, timeout, binary: true })
+  const answer = await untilSignOut(
+    send(currentConnection(), 'POST', path, { body, timeout, binary: true })
+  )
   if (answer.status === 401) setup.onUnauthorized()
   if (!answer.bytes) readEnvelope(answer)
   return { ...answer, bytes: answer.bytes ?? new Uint8Array() }
@@ -189,7 +224,7 @@ export async function download(
 
 export const api = {
   get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, options),
-  post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+  post: <T>(path: string, body?: unknown, options?: RequestOptions & Belonging) =>
     request<T>('POST', path, { ...(options?.form ? {} : { body: body ?? {} }), ...options }),
   put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>('PUT', path, { ...(options?.form ? {} : { body: body ?? {} }), ...options }),

@@ -2,6 +2,7 @@ import { View } from 'react-native'
 
 import type { CaseDetail } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { caseState, type CaseActions } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Card, Separator } from '@/ui/Card'
@@ -72,7 +73,7 @@ export function CaseSummary({
 }
 
 function DateFact({ date: { label, start, value, live } }: { date: CaseDate }) {
-  const { note, color } = deadlineLook(value, live)
+  const { note, color } = deadlineLook(value, live, useToday())
   return (
     <View>
       <Text size="xs" color="mutedForeground">

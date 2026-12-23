@@ -5,6 +5,7 @@ import type { IndexStatus, SeriesStatus } from '@/api/types/calculo'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useToday } from '@/lib/clock'
 import { indexDecimals } from '@/shared/viajud'
 import { createStyles, greyFill, space } from '@/theme'
 import { present, type OverlayProps } from '@/ui/overlay'
@@ -32,8 +33,9 @@ interface Props {
 
 /** IndexesCard is what the server knows of each official index. A touch opens its last months. */
 export function IndexesCard({ status, canUpdate, updating, onUpdate }: Props) {
+  const today = useToday()
   const updated = status.atualizado_em
-    ? t('viajud.indexes.updatedAt', { when: when(status.atualizado_em) })
+    ? t('viajud.indexes.updatedAt', { when: when(status.atualizado_em, today) })
     : t('viajud.indexes.neverUpdated')
   return (
     <Group title={t('viajud.indexes.title')} footer={`${updated} ${t('viajud.indexes.automatic')}`}>

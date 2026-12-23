@@ -291,9 +291,12 @@ export function NoticeDetails({
       <View style={styles.facts}>
         {facts.map(([label, value]) =>
           value ? (
-            <Fact key={label} label={label}>
-              {value}
-            </Fact>
+            <View key={label} style={styles.fact}>
+              <Text color="mutedForeground">{label}</Text>
+              <Text selectable align="right" style={styles.value}>
+                {value}
+              </Text>
+            </View>
           ) : null
         )}
       </View>
@@ -315,5 +318,7 @@ const useStyles = createStyles(() => ({
   bulletLine: { flexDirection: 'row' },
   bullet: { flexShrink: 0, width: space(5), paddingLeft: 1.5, lineHeight: 21 },
   notice: { gap: space(2) },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space(6), rowGap: space(2) }
+  facts: { gap: space(1.5), paddingTop: space(1) },
+  fact: { flexDirection: 'row', gap: space(4) },
+  value: { flex: 1 }
 }))

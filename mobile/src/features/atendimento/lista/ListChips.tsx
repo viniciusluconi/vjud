@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { ScrollView, useWindowDimensions, View } from 'react-native'
 
+import type { Inbox } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { useAgent } from '@/session/store'
@@ -12,7 +13,9 @@ import { closeSwipe } from '@/ui/SwipeRow'
 import { viewMenu } from '../visualizacoes/viewMenu'
 import type { useViews } from '../visualizacoes/views'
 import { FILTER_ROOM } from './FilterButton'
+import { INBOX_ICONS } from './InboxFilter'
 import {
+  chooseInbox,
   chooseList,
   inboxLists,
   isSameList,
@@ -29,13 +32,15 @@ const keyOf = ({ kind, id }: ListRef) => `${kind}${id ?? ''}`
 interface Props {
   /** The one on the screen. */
   list: ListRef
+  /** The only one whose conversations are shown. */
+  inbox: Inbox | undefined
   views: ReturnType<typeof useViews>
   /** The button of the inboxes is over the end of the line. */
   hasFilter: boolean
 }
 
 /** ListChips are the lists the person may open: what everyone has, their teams and the saved views. */
-export function ListChips({ list, views: { canManage, own, shared }, hasFilter }: Props) {
+export function ListChips({ list, inbox, views: { canManage, own, shared }, hasFilter }: Props) {
   const styles = useStyles()
   const agent = useAgent()
   const { scroller, view, placed } = useInSight(keyOf(list), hasFilter ? FILTER_ROOM : EDGE)
@@ -63,6 +68,16 @@ export function ListChips({ list, views: { canManage, own, shared }, hasFilter }
       contentContainerStyle={[styles.chips, hasFilter && styles.beforeFilter]}
       {...view}
     >
+      {inbox ? (
+        <Chip
+          active
+          removes
+          icon={INBOX_ICONS[inbox.channel]}
+          label={inbox.name}
+          accessibilityLabel={`${t('globals.terms.remove')} ${inbox.name}`}
+          onPress={() => chooseInbox(null)}
+        />
+      ) : null}
       {[...inboxLists(agent), ...teamLists(agent)].map((option) => (
         <View key={keyOf(option.list)} onLayout={placed(keyOf(option.list))}>
           {chip(option)}

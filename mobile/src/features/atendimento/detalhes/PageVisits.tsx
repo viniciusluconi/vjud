@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native'
 import type { Conversation } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
+import { useMinute } from '@/lib/clock'
 import { relativeTime } from '@/lib/dates'
 import { openLink } from '@/navigation/links'
 import { createStyles, greyFill, space } from '@/theme'
@@ -15,6 +16,7 @@ import { pageVisitsQuery, type PageVisit } from './queries'
 /** PageVisits are the last pages of the site that a visitor of the chat opened. */
 export function PageVisits({ conversation: { uuid, contact } }: { conversation: Conversation }) {
   const styles = useStyles()
+  const now = useMinute()
   const { data, error, isError, refetch } = useScreenQuery(pageVisitsQuery(uuid))
   // While the visitor is on the site the live connection brings the whole list with the contact.
   const visits = (contact as { page_visits?: PageVisit[] }).page_visits ?? data
@@ -53,7 +55,7 @@ export function PageVisits({ conversation: { uuid, contact } }: { conversation: 
             </View>
             {time ? (
               <Text color="mutedForeground" tabular>
-                {relativeTime(time)}
+                {relativeTime(time, now)}
               </Text>
             ) : null}
           </Pressable>

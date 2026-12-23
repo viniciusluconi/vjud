@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 
-import { api, currentConnection, readEnvelope, send } from '@/api/client'
+import { api, currentConnection, readEnvelope, send, untilSignOut } from '@/api/client'
 import { queryClient } from '@/api/queries'
 import type { Macro, MacroCompact, RuleAction, UUID } from '@/api/types/atendimento'
 import { t, tAny } from '@/i18n'
@@ -109,11 +109,13 @@ export function describeAction({ type, value, display_value: names }: RuleAction
  */
 export async function applyMacro(conversation: UUID, { id, actions }: StagedMacro) {
   try {
-    const answer = await send(
-      currentConnection(),
-      'POST',
-      `/api/v1/conversations/${conversation}/macros/${id}/apply`,
-      { body: actions }
+    const answer = await untilSignOut(
+      send(
+        currentConnection(),
+        'POST',
+        `/api/v1/conversations/${conversation}/macros/${id}/apply`,
+        { body: actions }
+      )
     )
     readEnvelope(answer)
     // The server says with the status that only part of it was done.

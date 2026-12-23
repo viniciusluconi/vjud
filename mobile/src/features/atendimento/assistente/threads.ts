@@ -5,6 +5,7 @@ import { isApiError, isUncertain } from '@/api/errors'
 import { queryClient } from '@/api/queries'
 import type { AIThread, AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { events } from '@/realtime/events'
+import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
 import { mergeMessages, threadMeta, type ThreadAction } from '@/shared/atendimento'
 import { isMine } from './thread'
@@ -61,6 +62,7 @@ interface Attempt {
 
 /** What was sent and got no answer, by assistant: it may be in the thread. */
 const doubts = new Map<number, Attempt>()
+onSignOut(() => doubts.clear())
 
 /**
  * sendToThread writes to the assistant. The server keeps the message before it answers, so the thread says whether

@@ -11,6 +11,9 @@ export const hasGlass = true
 
 export const OnGlass = createContext(false)
 
+/** Whether it is on a block of a page. There a button without a colour of its own is painted, as in the iPhone's Settings. */
+export const OnBlock = createContext(false)
+
 export const useGlass = () => !use(OnGlass)
 
 export function Glass({ tint, interactive: _, style, ...props }: GlassProps) {

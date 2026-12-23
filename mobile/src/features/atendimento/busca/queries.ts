@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query'
+import { infiniteQueryOptions } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
 import type {
@@ -25,8 +25,9 @@ export interface Search {
   filters: string | undefined
 }
 
-/** Results of another term stay on the screen, faded, until the new ones arrive. */
+/** Results of another term stay on the screen until the new ones arrive, but not the ones of other filters. */
 const search = <T>(
+  /** The kind, the term, the order and the filters. */
   key: readonly unknown[],
   enabled: boolean,
   read: (cursor: string, signal: AbortSignal) => Promise<CursorPage<T>>
@@ -37,7 +38,8 @@ const search = <T>(
     initialPageParam: '',
     getNextPageParam: (page) => page.next_cursor || undefined,
     enabled,
-    placeholderData: keepPreviousData
+    placeholderData: (before, query) =>
+      query?.queryKey[searchKey.length + 3] === key[3] ? before : undefined
   })
 
 const inConversations =

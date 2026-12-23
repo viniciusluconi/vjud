@@ -107,15 +107,13 @@ function AssigneeRow({
 
 const useStyles = createStyles(() => ({
   block: { marginHorizontal: space(4) },
-  // All that the name of the row leaves, and no more: the name does not break when this is long.
+  // The name of the row does not break when this is long.
   chosen: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: space(2),
-    flexGrow: 1000,
     flexShrink: 1,
-    flexBasis: 0
+    maxWidth: '65%'
   },
   name: { flexShrink: 1 }
 }))

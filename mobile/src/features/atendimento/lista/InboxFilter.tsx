@@ -9,7 +9,7 @@ import { inboxesQuery } from '../queries'
 import { FilterButton } from './FilterButton'
 import { chooseInbox } from './lists'
 
-const ICONS: Record<Channel, IconName> = {
+export const INBOX_ICONS: Record<Channel, IconName> = {
   whatsapp: 'chat-bubble-outline-rounded',
   email: 'mail-outline-rounded',
   livechat: 'language-rounded'
@@ -30,13 +30,11 @@ export function useInboxes(selected: number | null) {
 }
 
 /** InboxFilter shows only what came by one inbox. */
-export function InboxFilter({ inboxes, selected }: { inboxes: Inbox[]; selected: number | null }) {
-  const chosen = inboxes.find(({ id }) => id === selected)
+export function InboxFilter({ inboxes, chosen }: { inboxes: Inbox[]; chosen: Inbox | undefined }) {
   const all = t('globals.messages.all')
   return (
     <FilterButton
       label={`${t('globals.terms.inbox')}: ${chosen?.name ?? all}`}
-      isOn={Boolean(chosen)}
       onPress={() =>
         void showMenu({
           title: t('globals.terms.inbox', 2),
@@ -49,8 +47,8 @@ export function InboxFilter({ inboxes, selected }: { inboxes: Inbox[]; selected:
             },
             ...inboxes.map(({ id, name, channel }) => ({
               label: name,
-              icon: ICONS[channel],
-              checked: id === selected,
+              icon: INBOX_ICONS[channel],
+              checked: id === chosen?.id,
               onPress: () => chooseInbox(id)
             }))
           ]

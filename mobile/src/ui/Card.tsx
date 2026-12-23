@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, greyFill, radius, space, withAlpha } from '@/theme'
 import { useAnnounce } from './announce'
+import { OnBlock } from './Glass'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
 import { usePulse } from './usePulse'
@@ -27,27 +28,29 @@ interface CardProps {
 export function Card({ title, actions, children, flush, style }: CardProps) {
   const styles = useStyles()
   return (
-    <View style={[styles.card, style]}>
-      {title ? (
-        <View style={styles.header}>
-          <Text size="base" weight="semibold" accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          {actions}
-        </View>
-      ) : null}
-      {children === undefined ? null : (
-        <View
-          style={[
-            !flush && styles.body,
-            title && flush && styles.flush,
-            !title && !flush && styles.bodyAlone
-          ]}
-        >
-          {children}
-        </View>
-      )}
-    </View>
+    <OnBlock value>
+      <View style={[styles.card, style]}>
+        {title ? (
+          <View style={styles.header}>
+            <Text size="base" weight="semibold" accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            {actions}
+          </View>
+        ) : null}
+        {children === undefined ? null : (
+          <View
+            style={[
+              !flush && styles.body,
+              title && flush && styles.flush,
+              !title && !flush && styles.bodyAlone
+            ]}
+          >
+            {children}
+          </View>
+        )}
+      </View>
+    </OnBlock>
   )
 }
 
@@ -64,25 +67,27 @@ export function FoldingCard({
   const styles = useStyles()
   const [open, setOpen] = useState(initiallyOpen)
   return (
-    <View style={styles.card}>
-      <Pressable
-        onPress={() => setOpen(!open)}
-        accessibilityRole="button"
-        accessibilityLabel={title}
-        accessibilityState={{ expanded: open }}
-        style={styles.fold}
-      >
-        <Text size="base" weight="semibold" style={styles.title}>
-          {title}
-        </Text>
-        <Icon
-          name={open ? 'expand-less-rounded' : 'expand-more-rounded'}
-          size={20}
-          color="mutedForeground"
-        />
-      </Pressable>
-      {open ? <View style={[styles.body, styles.folded]}>{children}</View> : null}
-    </View>
+    <OnBlock value>
+      <View style={styles.card}>
+        <Pressable
+          onPress={() => setOpen(!open)}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded: open }}
+          style={styles.fold}
+        >
+          <Text size="base" weight="semibold" style={styles.title}>
+            {title}
+          </Text>
+          <Icon
+            name={open ? 'expand-less-rounded' : 'expand-more-rounded'}
+            size={20}
+            color="mutedForeground"
+          />
+        </Pressable>
+        {open ? <View style={[styles.body, styles.folded]}>{children}</View> : null}
+      </View>
+    </OnBlock>
   )
 }
 

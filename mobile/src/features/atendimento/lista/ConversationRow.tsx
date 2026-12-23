@@ -6,7 +6,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { listTime } from '@/lib/dates'
 import { fullName } from '@/lib/text'
-import { useSession } from '@/session/store'
+import { useAgent, useSession } from '@/session/store'
 import { createStyles } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
@@ -46,6 +46,8 @@ interface Props {
   onSelect?: (uuid: string) => void
 }
 
+const NONE: string[] = []
+
 /** A finger that goes on to scroll the list does not light the row. */
 const PRESS_DELAY = 70
 
@@ -67,6 +69,7 @@ export const ConversationRow = memo(function ConversationRow({
 }: Props) {
   const typing = useTyping((state) => state.typing[row.uuid] === true)
   const { last, supported } = useLastMessage(row)
+  const permissions = useAgent()?.permissions ?? NONE
   const line = lastLine(row, last, supported)
 
   const name = fullName(row.contact)
@@ -77,7 +80,9 @@ export const ConversationRow = memo(function ConversationRow({
   const text = typing ? t('globals.terms.typing') : (draft ?? line.text)
   const why = term && whyFound(row, term, [name, subject, text])
   const signs = typing || drafting ? [] : line.signs
-  const actions = selecting ? [] : rowActions(row, onSelect && (() => onSelect(row.uuid)))
+  const actions = selecting
+    ? []
+    : rowActions(row, { permissions, team, select: onSelect && (() => onSelect(row.uuid)) })
 
   return (
     <SwipeRow enabled={!selecting} {...swipesOf(row, actions)}>

@@ -1,4 +1,7 @@
+import { useIsFocused } from 'expo-router'
+import { useEffect } from 'react'
 import type { SFSymbol } from 'sf-symbols-typescript'
+import { create } from 'zustand'
 
 import { t } from '@/i18n'
 import { useAgent } from '@/session/store'
@@ -46,3 +49,19 @@ export function useTabs() {
   const permissions = useAgent()?.permissions
   return tabs.map((tab) => ({ ...tab, hidden: !mayOpen(tabNeeds[tab.name], permissions) }))
 }
+
+/** How many screens have something in the place of the tabs. */
+const useTaken = create(() => ({ by: 0 }))
+
+/** useTabsPlace takes the tabs away while the screen of one of them has something of its own there. */
+export function useTabsPlace(taken: boolean) {
+  const active = useIsFocused() && taken
+  useEffect(() => {
+    if (!active) return
+    useTaken.setState(({ by }) => ({ by: by + 1 }))
+    return () => useTaken.setState(({ by }) => ({ by: by - 1 }))
+  }, [active])
+}
+
+/** useTabsHidden tells the bar that something is in its place. */
+export const useTabsHidden = () => useTaken(({ by }) => by > 0)

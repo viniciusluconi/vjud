@@ -3,6 +3,7 @@ import { Pressable } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useToday } from '@/lib/clock'
 import { createStyles, space } from '@/theme'
 import { NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
@@ -16,9 +17,10 @@ import { listStatus } from '../status'
 export function ListStatus({ system }: { system: string }) {
   const agent = useViajudAgent()
   const { lists, nameOf, systemById } = useCourts()
+  const today = useToday()
   const list = lists[system]
   if (!list || !systemById(system)) return null
-  const { access, warnings, ...status } = listStatus(list, nameOf(system), agent)
+  const { access, warnings, ...status } = listStatus(list, nameOf(system), agent, today)
   return (
     <>
       <StatusLine {...status}>

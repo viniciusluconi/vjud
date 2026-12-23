@@ -48,6 +48,32 @@ test('asks with the session, and never lets iOS keep a cookie', async () => {
   })
 })
 
+test('an answer that comes after who asked has left goes to nobody, unless it is of a court', async () => {
+  let session = 'Helena'
+  let arrive = (_: Response) => {}
+  fetchMock.mockImplementation(() => new Promise((resolve) => (arrive = resolve)))
+  configureClient({
+    connection: () => ({ server: SERVER, headers: {} }),
+    session: () => session,
+    isOnline: () => online,
+    onUnauthorized
+  })
+  const heard = jest.fn()
+  const askAndLeave = async (status: number, options = {}) => {
+    session = 'Helena'
+    void api.post('/api/v1/conversations/c1/messages', {}, options).then(heard, heard)
+    await Promise.resolve()
+    session = 'Rafael'
+    arrive(answer(status, { status: 'success', data: 'ok' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  await askAndLeave(200)
+  await askAndLeave(400)
+  expect(heard).not.toHaveBeenCalled()
+  await askAndLeave(200, { outlives: true })
+  expect(heard).toHaveBeenCalledWith('ok')
+})
+
 test('without connection nothing leaves the phone, so nothing is uncertain', async () => {
   online = false
   const error = await failure(api.post('/api/v1/viajud/protocolos/projudi', {}))

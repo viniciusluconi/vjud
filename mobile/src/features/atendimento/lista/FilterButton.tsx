@@ -16,7 +16,7 @@ export function FilterButton({
   onPress
 }: {
   label: string
-  isOn: boolean
+  isOn?: boolean
   onPress: () => void
 }) {
   const styles = useStyles()

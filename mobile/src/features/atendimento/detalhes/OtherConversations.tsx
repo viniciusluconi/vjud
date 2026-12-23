@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native'
 import type { PreviousConversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useMinute } from '@/lib/clock'
 import { relativeTime } from '@/lib/dates'
 import { routes } from '@/navigation/routes'
 import { createStyles, greyFill, space } from '@/theme'
@@ -46,6 +47,7 @@ function ConversationRow({
   isCurrent: boolean
 }) {
   const styles = useStyles()
+  const now = useMinute()
   const title = subject || last || t('globals.messages.noMessagesYet')
   return (
     <Pressable
@@ -67,7 +69,7 @@ function ConversationRow({
       </View>
       <Text color="mutedForeground" tabular>
         {[created_at, last_message_at]
-          .flatMap((time) => (time ? relativeTime(time) : []))
+          .flatMap((time) => (time ? relativeTime(time, now) : []))
           .join(' • ')}
       </Text>
       {isCurrent ? (

@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard'
-import { Children, Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from 'react'
 import {
   AccessibilityInfo,
   Pressable,
@@ -113,6 +113,18 @@ export function Row({
   )
 }
 
+/**
+ * Lined is one thing under the other with a line between them. Each keeps its own key: with its place as the key, what
+ * comes after one that appears would begin again, and lose what was in it.
+ */
+export const Lined = ({ children, line }: { children: ReactNode; line: ReactNode }) =>
+  Children.toArray(children).map((child, index) => (
+    <Fragment key={isValidElement(child) ? child.key : index}>
+      {index ? line : null}
+      {child}
+    </Fragment>
+  ))
+
 /** Where the line between two rows begins, when they have an icon. */
 const AFTER_ICON = space(4) + 22 + space(3.5)
 
@@ -140,14 +152,9 @@ export function Group({
     <View style={style}>
       {title ? <SectionLabel>{title}</SectionLabel> : null}
       <View style={[styles.group, filled && styles.filled]}>
-        {Children.toArray(children).map((child, index) => (
-          <Fragment key={index}>
-            {index ? (
-              <View style={[styles.line, { marginLeft: icons ? AFTER_ICON : space(4) }]} />
-            ) : null}
-            {child}
-          </Fragment>
-        ))}
+        <Lined line={<View style={[styles.line, { marginLeft: icons ? AFTER_ICON : space(4) }]} />}>
+          {children}
+        </Lined>
       </View>
       {footer ? (
         <Text size="xs" color="mutedForeground" style={styles.footer}>

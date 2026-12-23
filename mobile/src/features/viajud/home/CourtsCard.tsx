@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native'
 
 import type { Periods, ViajudHome } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { routes } from '@/navigation/routes'
 import { createStyles, greyFill, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
@@ -37,7 +38,7 @@ function Court({ id, done }: { id: string; done: Periods | undefined }) {
   const { canWrite } = useViajudAgent()
   const { asking, refreshSystem } = useListRefresh()
   const { labelOf, totalOf, isBusy } = courts
-  const status = courtStatus(id, courts)
+  const status = courtStatus(id, courts, useToday())
   return (
     <Pressable
       onPress={() => router.navigate(routes.notices(id))}

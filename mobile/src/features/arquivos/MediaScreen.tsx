@@ -12,7 +12,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { createStyles, FixedTheme, space, withAlpha } from '@/theme'
+import { createStyles, space, withAlpha } from '@/theme'
+import { fixedColors } from '@/theme/effects'
 import { useArea } from '@/ui/area'
 import { Screen } from '@/ui/Screen'
 import { useMedia, type MediaItem } from './media'
@@ -21,17 +22,14 @@ import { MediaCaption } from './MediaCaption'
 import { MediaPage, Unavailable } from './MediaPage'
 import { MediaStrip } from './MediaStrip'
 
-/** MediaScreen shows photos and videos over the whole screen. It is always dark, whatever the app's theme. */
-export const MediaScreen = () => (
-  <FixedTheme scheme="dark">
-    <Viewer />
-  </FixedTheme>
-)
-
 const CLOSE_DISTANCE = 120
 const CLOSE_VELOCITY = 900
+/** How long the bars take to leave. */
+const LEAVE_MS = 220
 
-function Viewer() {
+/** MediaScreen shows photos and videos over the whole screen: on black once nothing but the photo is seen. */
+export function MediaScreen() {
+  const styles = useStyles()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
@@ -65,6 +63,9 @@ function Viewer() {
 
   const item = items[index]
   const hidden = zoomed || (alone && item?.kind === 'image')
+  const blackStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(hidden ? 1 : 0, { duration: LEAVE_MS })
+  }))
 
   return (
     <Screen
@@ -91,7 +92,11 @@ function Viewer() {
         ) : undefined
       }
     >
-      <Stack.Screen options={{ statusBarStyle: 'light', statusBarHidden: hidden }} />
+      <Stack.Screen options={{ statusBarHidden: hidden }} />
+      <Animated.View
+        style={[StyleSheet.absoluteFill, styles.black, blackStyle]}
+        pointerEvents="none"
+      />
       <GestureDetector gesture={pull}>
         <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
           <FlatList
@@ -134,8 +139,6 @@ function Viewer() {
   )
 }
 
-const LEAVE_MS = 220
-
 /** Bar leaves by its end of the screen and comes back, because glass may not fade. It also goes as the photo is pulled. */
 function Bar({
   edge,
@@ -171,6 +174,7 @@ const useStyles = createStyles((colors) => {
   const shade = (to: string) =>
     `linear-gradient(${to}, ${withAlpha(colors.background, 0.75)}, ${withAlpha(colors.background, 0)})`
   return {
+    black: { backgroundColor: fixedColors.black },
     top: { backgroundImage: shade('to bottom') },
     bottom: { paddingTop: space(3), backgroundImage: shade('to top') }
   }

@@ -4,7 +4,7 @@ import { openLink } from '@/navigation/links'
 import { createStyles, space, useTheme, withAlpha, type Colors } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text, type TextProps } from '@/ui/Text'
-import { readWhatsAppText, type Run } from './whatsappFormat'
+import { readWhatsAppText, withContacts, type Run } from './whatsappFormat'
 
 const MONOSPACE = Platform.select({ ios: 'Menlo', default: 'monospace' })
 
@@ -50,7 +50,7 @@ export function WhatsAppText({ text, tail = '', size = 'base', ...props }: Props
   if (blocks.length === 1 && first && !first.quote) {
     return (
       <Text size={size} {...props}>
-        <Runs runs={first.runs} />
+        <Runs runs={withContacts(first.runs)} />
         {tail}
       </Text>
     )
@@ -60,7 +60,7 @@ export function WhatsAppText({ text, tail = '', size = 'base', ...props }: Props
       {blocks.map(({ quote, runs }, index) => (
         <View key={index} style={quote && styles.quote}>
           <Text size={size} {...props} style={[quote && styles.quoted, props.style]}>
-            <Runs runs={runs} />
+            <Runs runs={withContacts(runs)} />
             {index === blocks.length - 1 ? tail : ''}
           </Text>
         </View>

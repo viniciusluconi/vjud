@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   Easing,
@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@/icons/Icon'
 import { createStyles, easing, greyFill, space, type ColorName } from '@/theme'
 import type { TextSize } from '@/theme/typography'
 import { touched } from './anchor'
-import { Glass, useGlass } from './Glass'
+import { Glass, OnBlock, useGlass } from './Glass'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
 
@@ -123,7 +123,7 @@ interface ButtonProps extends CommonProps {
 
 /**
  * Button is the iPhone's capsule. The main ones are of glass, in the colour of the app or in red. The small ones,
- * which repeat in lists, and the ones on a sheet, which is glass itself, are painted.
+ * which repeat in lists, the ones on a sheet, which is glass itself, and the ones without colour on a card are painted.
  */
 export function Button({
   label,
@@ -145,7 +145,12 @@ export function Button({
   const { height, padding, text, icon: iconSize } = SIZES[size]
   const inactive = disabled || loading
   const tint = TINT[variant]
-  const isGlass = useGlass() && tint !== undefined && height >= MIN_TARGET
+  const onBlock = use(OnBlock)
+  const isGlass =
+    useGlass() &&
+    height >= MIN_TARGET &&
+    tint !== undefined &&
+    !(onBlock && (disabled || tint === null))
   // Without its colour, what is written on it takes the colour of the page.
   const color = isGlass && disabled ? 'mutedForeground' : FOREGROUND[variant]
   const busy = loading && busyLabel

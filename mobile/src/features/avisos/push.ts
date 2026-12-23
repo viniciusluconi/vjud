@@ -244,6 +244,7 @@ onSignOut(async () => {
   known = ''
   waiting = ''
   started = false
+  syncing = null
   usePush.setState(INITIAL, true)
   if (Platform.OS !== 'ios') return
   // Each one is done even when another fails.

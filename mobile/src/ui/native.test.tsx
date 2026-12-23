@@ -1,11 +1,13 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
+import * as ImagePicker from 'expo-image-picker'
 import { View } from 'react-native'
 
-import { ask, openMenu, takeQuestionBack } from '../../modules/visualizador'
+import { ask, openMenu, takeQuestionBack, whenMenusLeave } from '../../modules/visualizador'
 import { renderUi } from '../../testes/render'
 import { lastTouched } from './anchor'
 import { confirm, Select, showMenu, WithMenu } from './menus'
 import { closeOverlays } from './overlay'
+import { choosePhoto } from './photo'
 import { Text } from './Text'
 
 // As on an iPhone, where menus and questions are the system's.
@@ -24,6 +26,7 @@ jest.mock('../../modules/visualizador', () => {
       createElement(jest.requireActual('react-native').View, { testID: 'segurar', ...props })
   }
 })
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }))
 jest.mock('./anchor', () => ({ touched: jest.fn(), lastTouched: jest.fn(() => 12) }))
 
 const open = jest.mocked(openMenu)
@@ -136,4 +139,19 @@ test('a field with a few options opens the menu with the one in use marked', asy
   await fireEvent.press(screen.getByRole('button', { name: 'Ordem' }))
   await waitFor(() => expect(onChange).toHaveBeenCalledWith('b'))
   expect(open.mock.calls[0]![2].map(({ isChecked }) => isChecked)).toEqual([true, false])
+})
+
+test('the photos open once the menu they were chosen in has left', async () => {
+  let leave = () => {}
+  jest
+    .mocked(whenMenusLeave)
+    .mockReturnValueOnce(new Promise<void>((resolve) => (leave = () => resolve())))
+  const photos = jest.mocked(ImagePicker.launchImageLibraryAsync)
+  photos.mockResolvedValueOnce({ canceled: true, assets: null })
+  const chosen = choosePhoto('library')
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(photos).not.toHaveBeenCalled()
+  leave()
+  expect(await chosen).toBeUndefined()
+  expect(photos).toHaveBeenCalledTimes(1)
 })

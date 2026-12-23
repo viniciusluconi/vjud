@@ -31,16 +31,19 @@ export function kindLabel(message: AIThreadMessage): string {
 }
 
 /** whenText is "hoje às 14:05", "amanhã às 10:00" or "qui., 24/12 às 10:00"; empty without a date. */
-export const whenText = (value: ISODate | null | undefined, now?: Date) =>
-  formatWhen(value, { now, locale: 'pt-BR', t: tAny })
+export const whenText = (value: ISODate | null | undefined, today: Date) =>
+  formatWhen(value, { now: today, locale: 'pt-BR', t: tAny })
 
 /** outcomeOf gives the lines under a message that say what became of it. */
-export const outcomeOf = (message: AIThreadMessage) =>
+export const outcomeOf = (message: AIThreadMessage, today: Date) =>
   threadOutcome(message)
     .map((line) => ({
       tone: line.tone,
       text: line.key
-        ? t(line.key, { ...line.params, at: whenText(line.params?.at) }).replace(/\s·\s*$/, '')
+        ? t(line.key, { ...line.params, at: whenText(line.params?.at, today) }).replace(
+            /\s·\s*$/,
+            ''
+          )
         : line.text
     }))
     // The assistant may not have said why.

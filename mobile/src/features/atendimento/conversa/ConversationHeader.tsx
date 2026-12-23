@@ -3,10 +3,10 @@ import { router } from 'expo-router'
 import { api, currentConnection } from '@/api/client'
 import type { Conversation, ConversationReadState } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { formatPhone } from '@/lib/phone'
-import { fullName } from '@/lib/text'
+import { digitsOf, fullName } from '@/lib/text'
 import { routes } from '@/navigation/routes'
 import { events } from '@/realtime/events'
+import { onSignOut } from '@/session'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
@@ -19,6 +19,7 @@ import { copyText } from '@/ui/rows'
 import { toast } from '@/ui/toast'
 import { shareTranscript } from '../actions'
 import { AI_TIMEOUT } from '../compositor/ai'
+import { addressOf } from '../labels'
 import type { OpenConversation } from './context'
 import { CAPSULE_PHOTO, NameCapsule } from './NameCapsule'
 
@@ -37,10 +38,11 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
   const styles = useStyles()
   const maySummarize = useCan('messages:write_private')
   const name = fullName(known?.contact)
-  const contact = detail?.contact
-  const address =
-    formatPhone(contact?.phone_number, contact?.phone_number_country_code) || contact?.email || ''
-  const subtitle = typing ? t('globals.terms.typing').toLowerCase() : address
+  const address = addressOf(detail)
+  // Who has no name is already called by their number or e-mail.
+  const isTheName =
+    address === name || (digitsOf(name) !== '' && digitsOf(address) === digitsOf(name))
+  const subtitle = typing ? t('globals.terms.typing').toLowerCase() : isTheName ? '' : address
 
   const openMenu = (conversation: OpenConversation) =>
     showMenu({
@@ -112,6 +114,9 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
 }
 
 let summarizing = false
+onSignOut(() => {
+  summarizing = false
+})
 
 async function summarize(uuid: string) {
   if (summarizing) return

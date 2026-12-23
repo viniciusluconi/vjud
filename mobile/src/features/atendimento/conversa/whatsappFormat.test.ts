@@ -2,7 +2,7 @@ import { ElementType, parseDocument } from 'htmlparser2'
 import { isDeepStrictEqual } from 'node:util'
 
 import { formatWhatsAppText } from '@main/features/conversation/message/whatsappFormat'
-import { readWhatsAppText, type Run } from './whatsappFormat'
+import { readWhatsAppText, type Run, withContacts } from './whatsappFormat'
 
 interface Piece extends Run {
   quote: boolean
@@ -83,4 +83,31 @@ test('lines that quote make one block', () => {
     { quote: true, runs: [{ text: 'linha 1' }, { text: '\n' }, { text: 'linha 2', bold: true }] },
     { quote: false, runs: [{ text: 'resposta' }] }
   ])
+})
+
+const opens = (text: string) =>
+  withContacts(readWhatsAppText(text).flatMap(({ runs }) => runs)).flatMap(({ link }) => link ?? [])
+
+test.each([
+  ['É luciana.paiva@example.com.', ['mailto:luciana.paiva@example.com']],
+  ['Carlos Contador +55 11 90000-0188', ['tel:+5511900000188']],
+  ['*(11) 90000-0188* ou 41 3333-4444', ['tel:11900000188', 'tel:4133334444']],
+  ['11 90000 0188', ['tel:11900000188']]
+])('%s can be touched', (text, links) => {
+  expect(opens(text)).toEqual(links)
+})
+
+test.each([
+  'Processo 0001204-00.2026.8.16.0999',
+  '5002390-00.2026.8.16.0999',
+  'CPF 123.456.789-09',
+  'CPF 12345678909',
+  'CNPJ 12.345.678/0001-90',
+  'Boleto 23793.38128 60082.677139 44000.063305 1 84410026000',
+  'chave a1b2-1234-5678-9012',
+  'dia 22/12/2026 às 14:30',
+  'R$ 1.250,00 em 10 vezes',
+  '`11 90000-0188`'
+])('%s has no phone in it', (text) => {
+  expect(opens(text)).toEqual([])
 })

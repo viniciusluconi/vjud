@@ -14,6 +14,8 @@ test.each([
 test('a day of the thread has a name', () => {
   expect(dayName(now, now)).toBe('Hoje')
   expect(dayName(new Date(2026, 10, 27, 12), now)).toBe('Sexta-feira')
+  expect(dayName(new Date(2026, 4, 2, 12), now)).toBe('sáb., 2 de mai.')
+  expect(dayName(new Date(2025, 11, 5, 12), now)).toBe('sex., 5 de dez. de 2025')
 })
 
 test.each([

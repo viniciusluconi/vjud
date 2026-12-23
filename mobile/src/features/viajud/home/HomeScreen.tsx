@@ -5,6 +5,7 @@ import type { ViajudHome } from '@/api/types/viajud'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -91,7 +92,7 @@ function Summary({ home }: { home: ViajudHome }) {
   const courts = useCourts()
   const { loaded, activeDesks } = courts
   const { equipe: people, serie, por_sistema: done } = home.cumpridas
-  const status = homeStatus(courts)
+  const status = homeStatus(courts, useToday())
   return (
     <>
       {status ? <StatusLine {...status} /> : null}

@@ -21,6 +21,6 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,
-    backgroundColor: withAlpha(colors.mutedForeground, 0.45)
+    backgroundColor: withAlpha(colors.mutedForeground, 0.65)
   }
 }))

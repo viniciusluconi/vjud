@@ -111,6 +111,17 @@ test('who already allowed them is registered, with the service of Apple that thi
   expect(await statusNow()).toBe('on')
 })
 
+test('a registration that never ended for who left does not keep who comes next from theirs', async () => {
+  asked = serve({ [`PUT ${DEVICES}`]: () => new Promise(() => undefined) })
+  await start()
+  stop()
+  await endSession()
+  asked = serve({ [`PUT ${DEVICES}`]: true })
+  await start()
+  expect(requests()).toEqual([`PUT ${DEVICES}`])
+  expect(await statusNow()).toBe('on')
+})
+
 test('an app made for development uses the test service', async () => {
   jest
     .mocked(Application.getIosPushNotificationServiceEnvironmentAsync)

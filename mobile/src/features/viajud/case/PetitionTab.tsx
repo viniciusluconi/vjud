@@ -2,6 +2,7 @@ import { View } from 'react-native'
 
 import type { CaseDetail, CaseFile } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import {
   IN_PROGRESS,
   isSelectable,
@@ -123,6 +124,7 @@ function Petition({ item, canWrite }: { item: CaseDetail; canWrite: boolean }) {
 }
 
 function PetitionFile({ file, item }: { file: CaseFile; item: CaseDetail }) {
+  const today = useToday()
   const styles = useStyles()
   const version = item.versoes?.find(({ versao }) => versao === item.versao)
   return (
@@ -135,7 +137,7 @@ function PetitionFile({ file, item }: { file: CaseFile; item: CaseDetail }) {
               {version?.nome || file.nome}
             </Text>
             <Text size="xs" color="mutedForeground">
-              {[t('viajud.case.version', { version: item.versao }), when(version?.criado_em)]
+              {[t('viajud.case.version', { version: item.versao }), when(version?.criado_em, today)]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>

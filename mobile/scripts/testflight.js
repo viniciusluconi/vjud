@@ -1,12 +1,11 @@
 // Talks to App Store Connect about the builds of the app, for the workflow that sends them to TestFlight
-// (codemagic.yaml).
+// (.github/workflows/testflight.yml).
 //
 //   node scripts/testflight.js conferir            what is registered at Apple, and what is still missing
-//   node scripts/testflight.js equipe              the id of the team that signs the app
 //   node scripts/testflight.js aguardar <build>    waits until Apple finishes processing a build
 //
 // It only reads: it never sends a build for review nor changes who receives it. The key comes from the
-// environment, with the names Codemagic gives it.
+// environment, where the workflow puts the secrets of the repository.
 const { sign } = require('crypto')
 
 const API = 'https://api.appstoreconnect.apple.com/v1'
@@ -30,11 +29,24 @@ function createToken({ keyId, issuer, key }, now = Date.now()) {
   return `${content}.${base64url(signature)}`
 }
 
+const SECRETS = [
+  'APP_STORE_CONNECT_KEY_ID',
+  'APP_STORE_CONNECT_ISSUER_ID',
+  'APP_STORE_CONNECT_KEY',
+  'APPLE_TEAM_ID'
+]
+
 function credentials() {
-  const keyId = process.env.APP_STORE_CONNECT_KEY_IDENTIFIER
-  const issuer = process.env.APP_STORE_CONNECT_ISSUER_ID
-  const key = process.env.APP_STORE_CONNECT_PRIVATE_KEY
-  if (!keyId || !issuer || !key) throw new Error('Falta a chave do App Store Connect.')
+  const missing = SECRETS.filter((name) => !process.env[name])
+  if (missing.length) {
+    throw new Error(
+      `Faltam segredos no GitHub (Settings › Secrets and variables › Actions):\n- ${missing.join('\n- ')}`
+    )
+  }
+  const [keyId, issuer, key] = SECRETS.map((name) => process.env[name].trim())
+  if (!key.includes('-----BEGIN PRIVATE KEY-----')) {
+    throw new Error('APP_STORE_CONNECT_KEY tem de ser o texto inteiro do arquivo .p8.')
+  }
   return { keyId, issuer, key }
 }
 
@@ -51,8 +63,8 @@ async function get(path, query) {
   throw Object.assign(error, { status: answer.status })
 }
 
-const findIdentifier = (query = {}) =>
-  get('/bundleIds', { 'filter[identifier]': BUNDLE_ID, ...query })
+const findIdentifier = () =>
+  get('/bundleIds', { 'filter[identifier]': BUNDLE_ID, include: 'bundleIdCapabilities' })
 const exact = ({ data }) => data.find((item) => item.attributes.identifier === BUNDLE_ID)
 
 /** isAdmin tells whose the key is. Only an administrator's reads the users, and has Apple sign in its cloud. */
@@ -101,7 +113,7 @@ function missingAt({ identifiers, app, groups, admin }) {
 
 async function check() {
   const [identifiers, app, admin] = await Promise.all([
-    findIdentifier({ include: 'bundleIdCapabilities' }),
+    findIdentifier(),
     findApp(),
     isAdmin()
   ])
@@ -109,12 +121,6 @@ async function check() {
   const missing = missingAt({ identifiers, app, groups, admin })
   if (missing.length) throw new Error(`Falta cadastrar na Apple:\n- ${missing.join('\n- ')}`)
   console.log(`Tudo cadastrado: ${app.attributes.name} (${BUNDLE_ID}).`)
-}
-
-async function printTeam() {
-  const identifier = exact(await findIdentifier())
-  if (!identifier) throw new Error(`O identificador ${BUNDLE_ID} não existe na Apple.`)
-  console.log(identifier.attributes.seedId)
 }
 
 /** outcome reads how the processing of a build is going: `done`, `failed`, or neither yet. */
@@ -166,9 +172,9 @@ module.exports = { createToken, missingAt, outcome }
 
 if (require.main === module) {
   const [, , command, number] = process.argv
-  const commands = { conferir: check, equipe: printTeam, aguardar: () => wait(number) }
+  const commands = { conferir: check, aguardar: () => wait(number) }
   if (!commands[command] || (command === 'aguardar' && !number)) {
-    console.error('Uso: node scripts/testflight.js conferir | equipe | aguardar <build>')
+    console.error('Uso: node scripts/testflight.js conferir | aguardar <build>')
     process.exit(2)
   }
   commands[command]().catch((error) => {

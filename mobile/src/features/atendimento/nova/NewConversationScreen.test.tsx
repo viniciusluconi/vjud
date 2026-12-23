@@ -352,6 +352,24 @@ test('a conversation nobody finds is only sent again when the person insists', a
   expect(creations(asked)).toHaveLength(1)
 }, 15_000)
 
+test('while it is being sent nothing takes the form away: neither the search nor the other kind', async () => {
+  let answer = (_: unknown) => {}
+  const asked = serve({
+    ...common,
+    [CREATE]: () => new Promise((resolve) => (answer = resolve)),
+    [SEARCH]: { results: [] }
+  })
+  await openScreen()
+  await writeEmail()
+  await press('Enviar')
+  await waitFor(() => expect(creations(asked)).toHaveLength(1))
+  expect(screen.getByRole('button', { name: 'Para' })).toBeDisabled()
+  await userEvent.press(screen.getByRole('button', { name: 'WhatsApp' }))
+  expect(useNewConversation.getState().channel).toBe('email')
+  await act(async () => answer({ uuid: 'nova' }))
+  await waitFor(() => expect(router.replace).toHaveBeenCalled())
+})
+
 test('closed before the answer, it opens again in doubt, and only goes when the person insists', async () => {
   let answer = (_: unknown) => {}
   const asked = serve({

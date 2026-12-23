@@ -3,6 +3,7 @@ import { View } from 'react-native'
 
 import type { CaseDetail, CaseFile, CaseVersion } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { canPreview, petitionDocx, petitionPdf } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
@@ -36,6 +37,7 @@ const originOf = ({ versao, adendo }: CaseVersion) =>
     : t(versao === 1 ? 'viajud.versions.first' : 'viajud.versions.again')
 
 function Version({ version, current }: { version: CaseVersion; current: boolean }) {
+  const today = useToday()
   const styles = useStyles()
   const { versao, protocolo: filing } = version
   return (
@@ -60,7 +62,7 @@ function Version({ version, current }: { version: CaseVersion; current: boolean 
         </View>
         <View style={styles.when}>
           <Text size="xs" color="mutedForeground">
-            {[when(version.criado_em), version.usuario].filter(Boolean).join(' · ')}
+            {[when(version.criado_em, today), version.usuario].filter(Boolean).join(' · ')}
           </Text>
           {filing ? (
             <>
@@ -70,7 +72,7 @@ function Version({ version, current }: { version: CaseVersion; current: boolean 
               />
               <Text size="xs" color="mutedForeground" selectable>
                 {[
-                  when(filing.em),
+                  when(filing.em, today),
                   filing.recibo && t('viajud.versions.receipt', { receipt: filing.recibo })
                 ]
                   .filter(Boolean)

@@ -79,7 +79,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export const useTheme = () => useContext(ThemeContext)
 
-/** FixedTheme draws what is inside with one theme, such as the media viewer. */
+/** FixedTheme draws what is inside with one theme, such as an e-mail over white paper. */
 export function FixedTheme({ scheme, children }: { scheme: Scheme; children: ReactNode }) {
   return <ThemeContext.Provider value={themes[scheme]}>{children}</ThemeContext.Provider>
 }

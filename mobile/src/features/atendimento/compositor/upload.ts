@@ -1,6 +1,6 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system'
 
-import { buildUrl, currentConnection, readEnvelope } from '@/api/client'
+import { buildUrl, currentConnection, readEnvelope, untilSignOut } from '@/api/client'
 import { ApiError } from '@/api/errors'
 import type { UploadFile } from '@/api/multipart'
 import type { Media } from '@/api/types/atendimento'
@@ -45,7 +45,10 @@ export function clearRecordings() {
 }
 
 /** uploadFile sends a file to the server, once. It only reaches somebody inside a message. */
-export async function uploadFile(file: UploadFile, { signal, onProgress }: UploadOptions = {}) {
+export const uploadFile = (file: UploadFile, options?: UploadOptions) =>
+  untilSignOut(upload(file, options))
+
+async function upload(file: UploadFile, { signal, onProgress }: UploadOptions = {}) {
   if (!isOnline()) throw new ApiError('offline', t('app.error.offline'))
   const { server, headers } = currentConnection()
   let answer

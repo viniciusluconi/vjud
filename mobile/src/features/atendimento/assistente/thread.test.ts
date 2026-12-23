@@ -34,7 +34,7 @@ describe('texts', () => {
   })
 
   test('what became of a message says who decided and when, if that is known', () => {
-    const texts = (item: AIThreadMessage) => outcomeOf(item).map(({ text }) => text)
+    const texts = (item: AIThreadMessage) => outcomeOf(item, new Date()).map(({ text }) => text)
     const today = new Date()
     today.setHours(9, 5)
     const decided = { decided_by: 'Ana', decided_at: today.toISOString() }
@@ -47,12 +47,12 @@ describe('texts', () => {
 
   test('without a reason there is no line for it', () => {
     const paid = { result: 'not_needed', result_text: 'não precisa mais enviar: já pagou' }
-    expect(outcomeOf(ai('confirm', 'revised', paid))).toEqual([
+    expect(outcomeOf(ai('confirm', 'revised', paid), new Date())).toEqual([
       { text: 'Não foi preciso enviar.', tone: 'muted' },
       { text: 'Já pagou.', tone: 'muted' }
     ])
     const silent = { ...paid, result_text: 'não precisa mais enviar: ' }
-    expect(outcomeOf(ai('confirm', 'revised', silent))).toHaveLength(1)
+    expect(outcomeOf(ai('confirm', 'revised', silent), new Date())).toHaveLength(1)
   })
 
   test('a date near today is said by name', () => {

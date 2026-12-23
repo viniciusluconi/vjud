@@ -12,7 +12,7 @@ import {
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { openLink } from '@/navigation/links'
-import { createStyles, radius, space, useTheme, withAlpha, type Colors } from '@/theme'
+import { createStyles, radius, space, useTheme, type Colors } from '@/theme'
 import { fonts, type, type TextSize } from '@/theme/typography'
 import { readHtml, type Block, type Cell, type Picture, type Run } from './html'
 import { openPictures, pictureSource } from './pictures'
@@ -134,13 +134,13 @@ const monospace = (size?: TextSize): TextStyle => ({
 })
 
 function styleOf(run: Run, size: TextSize | undefined, colors: Colors): TextStyle {
-  const { bold, italic, underline, strike } = run
+  const { bold, italic, strike } = run
+  const underline = run.underline || (run.link && !run.mention)
   return {
     ...(run.mention
       ? {
-          ...fonts.medium,
-          color: colors.primary,
-          backgroundColor: withAlpha(colors.primary, 0.1)
+          ...fonts.semibold,
+          color: colors.primary
         }
       : run.link
         ? { color: colors.link }

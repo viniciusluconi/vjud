@@ -489,6 +489,24 @@ describe('several conversations at once', () => {
     expect(screen.queryByText('2 selecionadas')).toBeNull()
   })
 
+  test('cannot be given up while the conversations are being changed, because the change goes on', async () => {
+    let answer = (_: unknown) => {}
+    await open({
+      [ALL]: conversationPage(rows),
+      'GET /api/v1/tags': [{ id: 1, name: 'urgente' }],
+      'POST /api/v1/conversations/a/tags': () => new Promise((resolve) => (answer = resolve)),
+      'POST /api/v1/conversations/b/tags': true
+    })
+    await select()
+    await userEvent.press(screen.getByRole('button', { name: 'Adicionar etiquetas' }))
+    await userEvent.press(await screen.findByRole('checkbox', { name: 'urgente' }))
+    await userEvent.press(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled())
+    await act(async () => answer(true))
+    await waitFor(() => expect(lastToast()).toBe('Conversas atualizadas'))
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
   test('says when some could not be changed', async () => {
     await open({
       [ALL]: conversationPage(rows),

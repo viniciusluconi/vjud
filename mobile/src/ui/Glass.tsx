@@ -11,6 +11,9 @@ export const hasGlass = isLiquidGlassAvailable() && isGlassEffectAPIAvailable()
 /** Whether something already is on glass, such as in a sheet. There is never a glass over another. */
 export const OnGlass = createContext(false)
 
+/** Whether it is on a block of a page. There a button without a colour of its own is painted, as in the iPhone's Settings. */
+export const OnBlock = createContext(false)
+
 /** useGlass tells whether what floats here is drawn as glass. */
 export const useGlass = () => !use(OnGlass) && hasGlass
 

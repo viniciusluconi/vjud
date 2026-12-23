@@ -121,20 +121,6 @@ test('leaving the conversation saves at once, and what is continued in the web c
   expect(contentOf(reply).text).toBe('Oi, tudo bem?')
 })
 
-test('a draft that was waiting when the person left is not saved in the account of who comes next', async () => {
-  let answer = (_: unknown) => {}
-  post.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-  edit(reply, { text: 'Bom dia' })
-  await later()
-  edit(note, { text: 'O cliente pediu desconto' })
-  await later()
-  expect(post).toHaveBeenCalledTimes(1)
-  signInAs(['messages:write', 'messages:write_private'], { id: 8 })
-  answer(undefined)
-  await later()
-  expect(post).toHaveBeenCalledTimes(1)
-})
-
 test('going to the background saves at once', async () => {
   edit(reply, { text: 'Oi' })
   onAppState('background')

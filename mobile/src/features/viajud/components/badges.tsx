@@ -2,6 +2,7 @@ import { View } from 'react-native'
 
 import type { CaseState } from '@/api/types/viajud'
 import { t, tAny } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import {
   courtDay,
   daysUntil,
@@ -53,10 +54,13 @@ const NEAR = [
   'viajud.deadline.inTwoDays'
 ] as const
 
-/** deadlineLook tells how a deadline still owed is written: what goes under the date, and its colour. */
-export function deadlineLook(value: string | null | undefined, live: boolean, now = new Date()) {
+/**
+ * deadlineLook tells how a deadline still owed is written: what goes under the date, and its colour. `today` comes from
+ * `useToday`.
+ */
+export function deadlineLook(value: string | null | undefined, live: boolean, today: Date) {
   const day = courtDay(value)
-  const days = live && day ? daysUntil(parseCourtDate(day), now) : null
+  const days = live && day ? daysUntil(parseCourtDate(day), today) : null
   if (days === null || days > 2) return { day, note: '', color: undefined }
   if (days < 0) return { day, note: t('viajud.deadline.overdue'), color: 'destructive' as const }
   return { day, note: t(NEAR[days as 0 | 1 | 2]), color: 'warning600' as const }
@@ -80,7 +84,7 @@ export function DeadlineBlock({
   live?: boolean
 }) {
   const styles = useStyles()
-  const { day, note, color } = deadlineLook(value, live)
+  const { day, note, color } = deadlineLook(value, live, useToday())
   return (
     <View
       style={[
@@ -143,7 +147,7 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(2.5),
     borderRadius: 999
   },
-  new: { backgroundColor: withAlpha(colors.primary, 0.1) },
+  new: { backgroundColor: withAlpha(colors.primary, 0.08) },
   progress: { backgroundColor: greyFill(colors) },
   done: { backgroundColor: withAlpha(colors.success, 0.1) },
   attention: { backgroundColor: withAlpha(colors.warning, 0.14) },

@@ -5,7 +5,8 @@ import { tellFailure } from '@/api/failure'
 import type { Rule, RuleChange } from '@/api/types/calculo'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
-import { createStyles, space, withAlpha } from '@/theme'
+import { useToday } from '@/lib/clock'
+import { createStyles, greyFill, space, withAlpha } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/controls'
@@ -51,6 +52,7 @@ interface Props {
 
 /** RuleItem is one rule of the office: where it applies, whether it is in use, its text and who made it. */
 export function RuleItem({ rule, canWrite, isNew }: Props) {
+  const today = useToday()
   const styles = useStyles()
   // What the switch goes to while the server answers.
   const [turning, setTurning] = useState<boolean | null>(null)
@@ -95,7 +97,7 @@ export function RuleItem({ rule, canWrite, isNew }: Props) {
         )}
         <View style={styles.line}>
           <Text size="xs" color="mutedForeground" style={styles.made}>
-            {[rule.origem, rule.autor, when(rule.criado_em)].filter(Boolean).join(' · ')}
+            {[rule.origem, rule.autor, when(rule.criado_em, today)].filter(Boolean).join(' · ')}
           </Text>
           {canWrite && !editing ? (
             <IconButton
@@ -191,13 +193,9 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: 2,
     borderRadius: 11,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border
+    backgroundColor: greyFill(colors)
   },
-  scopeInUse: {
-    borderColor: withAlpha(colors.primary, 0.3),
-    backgroundColor: withAlpha(colors.primary, 0.1)
-  },
+  scopeInUse: { backgroundColor: withAlpha(colors.primary, 0.08) },
   made: { flex: 1 },
   form: { gap: space(2) },
   buttons: { flexDirection: 'row', gap: space(2) }

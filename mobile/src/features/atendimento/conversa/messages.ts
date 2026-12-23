@@ -125,6 +125,7 @@ export const hasOlder = (thread: Thread | undefined) =>
   thread !== undefined && thread.messages.length < thread.total
 
 const loading = new Map<string, Promise<void>>()
+onSignOut(() => loading.clear())
 
 /** loadOlder brings the messages before the ones that are known. */
 export function loadOlder(conversation: string): Promise<void> {

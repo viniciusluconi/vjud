@@ -1,5 +1,6 @@
 import { configureClient } from '@/api/client'
 import { queryClient } from '@/api/queries'
+import { useSession } from '@/session/store'
 
 // Stands in for the server in the tests of a screen.
 
@@ -35,6 +36,7 @@ export function serve(routes: Record<string, Reply>): Asked[] {
   const asked: Asked[] = []
   configureClient({
     connection: () => ({ server: 'https://vjud.exemplo.invalid', headers: {} }),
+    session: () => useSession.getState().credential,
     isOnline: () => true,
     onUnauthorized: () => undefined
   })

@@ -8,6 +8,7 @@ import { Bell } from '@/features/avisos/Bell'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
+import { useTabsPlace } from '@/navigation/tabs'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
@@ -39,7 +40,7 @@ import { ListError, ListFooter, ListMessage, ListSkeleton } from './ListStates'
 import { ListTop } from './ListTop'
 import { canChangeSeveral } from './rowActions'
 import { ASIDE } from './RowLayout'
-import { SelectionActions } from './SelectionActions'
+import { SelectionActions, type Change } from './SelectionActions'
 import { useRowExtras } from './useRowExtras'
 
 const TITLE = t('globals.terms.conversation', 2)
@@ -69,7 +70,8 @@ function ConversationList({ open }: { open: OpenList }) {
   const styles = useStyles()
   const { list, inbox } = open
   const key = listKey(open).join()
-  const me = useAgent()?.id
+  const agent = useAgent()
+  const me = agent?.id
   const canWrite = useCan('conversations:write')
   const canReadAll = useCan('conversations:read_all')
   const ready = useListChoice((state) => state.ready)
@@ -83,6 +85,7 @@ function ConversationList({ open }: { open: OpenList }) {
 
   /** The conversations marked, while there is something to be done to several. */
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null)
+  const [changing, setChanging] = useState<Change | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
   // A selection belongs to one list.
   const [selectedIn, setSelectedIn] = useState(key)
@@ -95,6 +98,7 @@ function ConversationList({ open }: { open: OpenList }) {
 
   const rows = shownRows(query.data, list, me)
   const selecting = selected !== null
+  useTabsPlace(selecting)
   const chosen = rows.filter((row) => selected?.has(row.uuid))
   const allChosen = chosen.length === rows.length
   const count = t('conversation.bulkActions.selected', chosen.length)
@@ -108,6 +112,10 @@ function ConversationList({ open }: { open: OpenList }) {
 
   const scroller = useRef<NativeFlatList>(null)
   useScrollToTop(scroller)
+  // Another list begins at its top.
+  useEffect(() => {
+    scroller.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [key])
   const refreshControl = usePullToRefresh(async () => {
     const [{ isSuccess }] = await Promise.all([
       query.refetch(),
@@ -137,7 +145,7 @@ function ConversationList({ open }: { open: OpenList }) {
 
   const ownView = list.kind === 'view' && views.own.data?.find(({ id }) => id === list.id)
   const options: (MenuItem | { heading: string } | false)[] = [
-    canChangeSeveral() && {
+    canChangeSeveral(agent?.permissions ?? []) && {
       label: t('app.list.select'),
       icon: 'check-circle-outline-rounded',
       disabled: !rows.length,
@@ -165,6 +173,8 @@ function ConversationList({ open }: { open: OpenList }) {
                 header
                 icon="close-rounded"
                 label={t('globals.messages.cancel')}
+                // What is being done to them does not stop.
+                disabled={changing !== null}
                 onPress={() => setSelected(null)}
               />
             }
@@ -210,7 +220,12 @@ function ConversationList({ open }: { open: OpenList }) {
       }
       footer={
         selecting ? (
-          <SelectionActions selected={chosen} onDone={() => setSelected(null)} />
+          <SelectionActions
+            selected={chosen}
+            running={changing}
+            onRunning={setChanging}
+            onDone={() => setSelected(null)}
+          />
         ) : undefined
       }
     >

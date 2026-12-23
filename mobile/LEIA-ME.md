@@ -86,7 +86,9 @@ no resto das vezes, `scripts/trocar-codigo.sh` põe o código novo no app já co
 
 ## TestFlight
 
-O envio é pelo Codemagic (`codemagic.yaml`, na raiz), que guarda a chave do App Store Connect. A assinatura é feita na nuvem da Apple com essa
-chave, sem certificado nem perfil guardado, e por isso ela precisa ter o papel Admin. O envio não começa sozinho: no Codemagic, abra o app do
-Vjud, escolha o branch e o fluxo **Vjud › TestFlight**. O build vai só para o teste interno. Antes do primeiro, o fluxo **Vjud › Conferir o
-cadastro na Apple** diz em um minuto o que ainda falta cadastrar.
+O envio é pelo GitHub Actions (`.github/workflows/testflight.yml`), só para o teste interno. A assinatura é feita na
+nuvem da Apple com a chave do App Store Connect, sem certificado nem perfil guardado, e por isso ela precisa ter o papel
+Admin. A chave fica nos segredos do repositório: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+`APP_STORE_CONNECT_KEY` (o texto inteiro do arquivo `.p8`) e `APPLE_TEAM_ID`. A primeira etapa diz em um minuto o que
+ainda falta cadastrar, no GitHub ou na Apple. Depois que o arquivo estiver na `main`, o envio começa em Actions ›
+**Enviar ao TestFlight** › Run workflow.

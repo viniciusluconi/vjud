@@ -7,11 +7,15 @@ const write = (text: RuleText | null, fallback: string) =>
 const grouped = new Intl.NumberFormat('pt-BR')
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
+// `today` comes from `useToday`, or a text drawn yesterday would still say "hoje".
+
 /** "hoje às 14:30", "03/12 às 09:00" */
-export const when = (value: string | null | undefined) => write(describeWhen(value), value ?? '')
+export const when = (value: string | null | undefined, today: Date) =>
+  write(describeWhen(value, today), value ?? '')
 
 /** "às 14:30", "amanhã às 06:00" */
-export const upcoming = (value: string | null | undefined) => write(describeUpcoming(value), '')
+export const upcoming = (value: string | null | undefined, today: Date) =>
+  write(describeUpcoming(value, today), '')
 
 const monthNames = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
 const MONTHS = Array.from({ length: 12 }, (_, month) =>

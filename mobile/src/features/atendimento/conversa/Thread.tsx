@@ -27,12 +27,11 @@ import { t } from '@/i18n'
 import { dayName } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
 import { useArea } from '@/ui/area'
-import { countText } from '@/ui/Badge'
+import { UnreadBadge } from '@/ui/Badge'
 import { Button, IconButton } from '@/ui/Button'
 import { Glass, hasGlass } from '@/ui/Glass'
 import { useSize } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
-import { Text } from '@/ui/Text'
 import { EdgeEffect } from '../../../../modules/visualizador'
 import { DayChip } from './Bubble'
 import { ChatScrollView } from './ChatScrollView'
@@ -386,11 +385,7 @@ export function ToEnd({ count, onPress }: { count: number; onPress: () => void }
       </Glass>
       {count ? (
         <View style={styles.countPlace} pointerEvents="none">
-          <View style={styles.count}>
-            <Text size="12" weight="semibold" color="primaryForeground" tabular>
-              {countText(count)}
-            </Text>
-          </View>
+          <UnreadBadge count={count} />
         </View>
       ) : null}
     </Animated.View>
@@ -414,14 +409,5 @@ const useStyles = createStyles((colors) => ({
   // Over the composer, in line with the bubbles.
   toEnd: { position: 'absolute', right: space(4), bottom: '100%', marginBottom: 35 },
   // On the edge of the button.
-  countPlace: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' },
-  count: {
-    minWidth: 18,
-    minHeight: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space(1),
-    borderRadius: 999,
-    backgroundColor: colors.primary
-  }
+  countPlace: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' }
 }))

@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { dayName } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
 import { useArea } from '@/ui/area'
@@ -80,6 +81,7 @@ interface Props {
  */
 export function AssistantThread({ ref, rows, unread, renderBubble, older }: Props) {
   const styles = useStyles()
+  const today = useToday()
   const insets = useSafeAreaInsets()
   const { height: screen } = useWindowDimensions()
   const { top, bottom, footer } = useArea()
@@ -166,7 +168,7 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
         renderItem={({ item: { kind, row } }) =>
           kind === 'day' ? (
             <View style={styles.day}>
-              <DayChip label={dayName(row.message.created_at)} />
+              <DayChip label={dayName(row.message.created_at, today)} />
             </View>
           ) : kind === 'unread' ? (
             <View style={styles.run}>

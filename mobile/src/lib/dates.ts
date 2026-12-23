@@ -38,23 +38,32 @@ export const formatDay = (value: DateLike, pattern: string) =>
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** dayName is how WhatsApp names a day: "Hoje", "Ontem", "Quarta-feira" or "02/12/2026". */
-export function dayName(value: DateLike, now = new Date()) {
-  const date = toDate(value)
+/** nearDay names a day of the last week. Nothing for the others. */
+function nearDay(date: Date, now: Date) {
   const days = differenceInCalendarDays(now, date)
   if (days === 0) return t('globals.terms.today')
   if (days === 1) return t('globals.terms.yesterday')
-  if (days > 1 && days < 7) return capitalize(format(date, 'EEEE', { locale: ptBR }))
-  return shortDay(date)
+  return days > 1 && days < 7 ? format(date, 'EEEE', { locale: ptBR }) : ''
+}
+
+/**
+ * dayName is how WhatsApp names a day in a conversation: "Hoje", "Ontem", "Quarta-feira", "ter., 15 de dez." or
+ * "sex., 5 de dez. de 2025".
+ */
+export function dayName(value: DateLike, now = new Date()) {
+  const date = toDate(value)
+  const near = nearDay(date, now)
+  if (near) return capitalize(near)
+  // The library shortens the weekdays in another way.
+  const weekday = format(date, 'EEEE', { locale: ptBR }).slice(0, 3)
+  const year = date.getFullYear() === now.getFullYear() ? '' : " 'de' yyyy"
+  return `${weekday}., ${format(date, `d 'de' MMM'.'${year}`, { locale: ptBR })}`
 }
 
 /** listTime is the time of a row in a list: "14:05", "Ontem", "quarta-feira" or "02/12/2026". */
 export function listTime(value: DateLike, now = new Date()) {
   const date = toDate(value)
-  if (isSameDay(date, now)) return clockTime(date)
-  const day = dayName(date, now)
-  // WhatsApp writes the weekday in lower case there.
-  return day === t('globals.terms.yesterday') ? day : day.toLowerCase()
+  return isSameDay(date, now) ? clockTime(date) : nearDay(date, now) || shortDay(date)
 }
 
 /** relativeTime is the web's short time: "agora", "5min", "3h", "2d", "4 meses". */

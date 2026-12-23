@@ -29,6 +29,7 @@ export function ListTop({
   const inboxes = useInboxes(open.inbox)
   // The server does not filter a view by inbox: the view has its own filters.
   const choices = open.list.kind === 'view' ? [] : inboxes.choices
+  const chosen = choices.find(({ id }) => id === open.inbox)
   // In silence, a view that is missing would look deleted, and a filtered list like everything there is.
   const failed = [views.own, views.shared, inboxes.query].filter(
     ({ isError, data }) => isError && !data
@@ -51,8 +52,8 @@ export function ListTop({
         </Text>
       </Pressable>
       <View>
-        <ListChips list={open.list} views={views} hasFilter={choices.length > 1} />
-        {choices.length > 1 ? <InboxFilter inboxes={choices} selected={open.inbox} /> : null}
+        <ListChips list={open.list} inbox={chosen} views={views} hasFilter={choices.length > 1} />
+        {choices.length > 1 ? <InboxFilter inboxes={choices} chosen={chosen} /> : null}
       </View>
       {failed.length && online ? (
         <View style={styles.note}>

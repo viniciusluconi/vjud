@@ -7,6 +7,7 @@ import { ApiError, kindOfStatus } from '@/api/errors'
 import { t } from '@/i18n'
 import { isOnline } from '@/realtime/network'
 import { fileExtension } from '@/shared/viajud'
+import { leaving } from '@/ui/overlay'
 import { useMedia } from './media'
 import { useOpenFile, type ServerFile } from './open'
 
@@ -143,7 +144,11 @@ export function fileKind(uri: string): FileKind {
 export const readText = (uri: string): Promise<string> => new File(uri).text()
 
 /** shareLocalFile opens the iPhone's share sheet for a file already on the phone. */
-export const shareLocalFile = (uri: string) => Sharing.shareAsync(uri)
+export async function shareLocalFile(uri: string) {
+  // It may have been asked for in a menu, which is still going away.
+  await leaving()
+  await Sharing.shareAsync(uri)
+}
 
 /** shareFile brings a file of the server and opens the share sheet, where it can be saved or sent. */
 export async function shareFile(file: ServerFile, options?: DownloadOptions) {

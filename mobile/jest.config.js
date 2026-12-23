@@ -32,6 +32,12 @@ module.exports = {
   ],
   moduleDirectories: ['node_modules', '<rootDir>/node_modules'],
   transform: {
+    // As it goes in the app: React's compiler keeps what was drawn while its values are the same ones, and what a screen
+    // reads outside of them would only be seen to grow old there.
+    '/mobile/src/.+\\.tsx?$': [
+      babel,
+      { ...options, caller: { ...options.caller, supportsReactCompiler: true } }
+    ],
     '/frontend/.+\\.test\\.js$': [
       babel,
       { ...options, plugins: [require.resolve('./testes/dynamicImport.js')] }

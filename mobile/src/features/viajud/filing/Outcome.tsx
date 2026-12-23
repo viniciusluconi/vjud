@@ -8,6 +8,7 @@ import type { CaseDetail, CaseState, ExcludedCase } from '@/api/types/viajud'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { routes } from '@/navigation/routes'
 import { useSession } from '@/session/store'
 import { caseState, isEproc } from '@/shared/viajud'
@@ -275,6 +276,7 @@ function State({
   chave?: string
   since: number
 }) {
+  const today = useToday()
   const record = recordOf(kind, item, chave)
   // An older record is how another order ended.
   if (!record || Date.parse(record.atualizado_em) < since - CLOCKS_MS)
@@ -288,7 +290,7 @@ function State({
       {OF_ORDER.has(state) ? <CaseStateBadge state={state} /> : null}
       <Text>{titleOf(record, isEproc(item.sistema))}</Text>
       <Text size="xs" color="mutedForeground">
-        {[when(record.atualizado_em), record.usuario].filter(Boolean).join(' · ')}
+        {[when(record.atualizado_em, today), record.usuario].filter(Boolean).join(' · ')}
       </Text>
     </>
   )

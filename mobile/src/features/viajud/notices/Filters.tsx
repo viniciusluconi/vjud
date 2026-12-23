@@ -21,7 +21,8 @@ export function Search({ system, items }: { system: string; items: ViajudCase[] 
       <SearchField
         value={search}
         onChangeText={(text) => useDesk.setState({ search: text })}
-        placeholder={t('viajud.notices.search')}
+        placeholder={t('globals.terms.search')}
+        accessibilityLabel={t('viajud.notices.search')}
         style={styles.field}
       />
       <IconButton

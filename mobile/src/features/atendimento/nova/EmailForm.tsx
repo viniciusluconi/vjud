@@ -35,11 +35,12 @@ interface Props {
   /** The person has just come from the search: the next field takes the keyboard. */
   goesOn: boolean
   onShowTop: () => void
+  onSending: (sending: boolean) => void
   onOpen: (conversation: UUID) => void
 }
 
 /** EmailForm begins a conversation by e-mail, written as in the iPhone's Mail. */
-export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onOpen }: Props) {
+export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onSending, onOpen }: Props) {
   const styles = useStyles()
   const draft = useNewConversation((state) => state.email)
   const [tried, setTried] = useState(false)
@@ -81,6 +82,7 @@ export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onOpen }: Prop
     doubt: draft.doubt,
     find: findEmail,
     repeats: true,
+    onSending,
     onDoubt: (doubt) => editEmail({ doubt }),
     onCreated: async (uuid) => {
       if (draft.macro) await applyMacro(uuid, draft.macro)
@@ -117,6 +119,8 @@ export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onOpen }: Prop
               label={t('globals.terms.to')}
               contact={draft.contact}
               address={draft.to}
+              // The form goes away with the search, and what is being sent with it.
+              disabled={sending}
               onPress={onSearch}
             />
           ) : (

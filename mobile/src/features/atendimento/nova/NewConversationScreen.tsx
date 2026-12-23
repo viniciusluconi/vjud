@@ -178,6 +178,7 @@ function Forms({
   const channel = useNewConversation((state) => state.channel)
   const page = useRef<KeyboardAwareScrollViewRef>(null)
   const [ready, setReady] = useState(false)
+  const [sending, setSending] = useState(false)
   const [start] = useState(() => ({
     contact,
     channels: (['email', 'whatsapp'] as const).filter((item) => byChannel[item].length > 0)
@@ -214,7 +215,8 @@ function Forms({
           fill
           items={start.channels.map((value) => ({ value, label: LABELS[value] }))}
           value={channel}
-          onChange={(value) => useNewConversation.setState({ channel: value })}
+          // The form goes away with the other kind, and what is being sent with it.
+          onChange={(value) => !sending && useNewConversation.setState({ channel: value })}
           style={styles.tabs}
         />
       ) : null}
@@ -223,6 +225,7 @@ function Forms({
         channel={channel}
         inboxes={byChannel[channel]}
         onShowTop={() => page.current?.scrollTo({ y: 0 })}
+        onSending={setSending}
         onOpen={onOpen}
       />
     </KeyboardAwareScrollView>
@@ -234,11 +237,13 @@ function Conversation({
   channel,
   inboxes,
   onShowTop,
+  onSending,
   onOpen
 }: {
   channel: NewChannel
   inboxes: Inbox[]
   onShowTop: () => void
+  onSending: (sending: boolean) => void
   onOpen: (conversation: UUID) => void
 }) {
   const mayFind = useCan('contacts:read')
@@ -274,6 +279,7 @@ function Conversation({
     inboxes,
     goesOn,
     onSearch: mayFind ? () => setSearching(true) : undefined,
+    onSending,
     onOpen
   }
   return channel === 'email' ? (

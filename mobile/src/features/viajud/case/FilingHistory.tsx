@@ -2,6 +2,7 @@ import { View } from 'react-native'
 
 import type { CaseDetail, FilingRecord } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { isEproc } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Card, NoteBox } from '@/ui/Card'
@@ -28,6 +29,7 @@ export function FilingHistory({ item, records }: { item: CaseDetail; records: Fi
 }
 
 function Filing({ item, record }: { item: CaseDetail; record: FilingRecord }) {
+  const today = useToday()
   const styles = useStyles()
   const eproc = isEproc(item.sistema)
   const unsettled = !record.recibo && (record.estado === 'incerto' || record.estado === 'falhou')
@@ -56,7 +58,7 @@ function Filing({ item, record }: { item: CaseDetail; record: FilingRecord }) {
       <Text size="xs" color="mutedForeground">
         {[
           eproc && record.evento,
-          when(record.atualizado_em),
+          when(record.atualizado_em, today),
           t('viajud.case.version', { version: record.versao }),
           record.usuario
         ]

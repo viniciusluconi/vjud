@@ -6,6 +6,7 @@ import { documentPath } from '@/api/viajudPaths'
 import { openFile, shareFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useToday } from '@/lib/clock'
 import { fileExtension, foldText } from '@/shared/viajud'
 import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
@@ -203,6 +204,7 @@ function Document({ caseId, document }: { caseId: number; document: CaseDocument
 }
 
 function About({ collection, complete }: { collection: CaseCollection; complete: CaseFile[] }) {
+  const today = useToday()
   const styles = useStyles()
   const { coletado_em: at, documentos: documents, paginas: pages, origem: origin } = collection
   return (
@@ -210,7 +212,7 @@ function About({ collection, complete }: { collection: CaseCollection; complete:
       <View style={styles.about}>
         <Text>
           {[
-            at && t('viajud.files.fetched', { when: when(at) }),
+            at && t('viajud.files.fetched', { when: when(at, today) }),
             t('viajud.count.documents', documents.length),
             pages && t('viajud.count.pages', pages),
             t(origin === 'exportacao' ? 'viajud.files.fromExport' : 'viajud.files.oneByOne')

@@ -46,6 +46,7 @@ configureClient({
     const { credential } = useSession.getState()
     return credential && connectionOf(credential)
   },
+  session: () => useSession.getState().credential,
   isOnline,
   onUnauthorized: () => void confirmExpired()
 })

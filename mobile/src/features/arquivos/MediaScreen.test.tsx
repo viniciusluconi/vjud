@@ -89,11 +89,9 @@ test('a photo says who sent it, when, and what was written with it', async () =>
 test('a long text written with the photo opens whole with a touch', async () => {
   await show([{ ...receipt, caption: 'Segue o comprovante da *entrada*. '.repeat(20).trim() }])
   const text = () => screen.getByText(/^Segue o comprovante da entrada/)
-  const caption = () => screen.getByRole('button', { name: /^Segue o comprovante/ })
   expect(text().props.numberOfLines).toBe(3)
-  await fireEvent.press(caption())
+  await fireEvent.press(text())
   expect(text().props.numberOfLines).toBeUndefined()
-  expect(caption()).toBeExpanded()
 })
 
 test('a photo of today says so', async () => {

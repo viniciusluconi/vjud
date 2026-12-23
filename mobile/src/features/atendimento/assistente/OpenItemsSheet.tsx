@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native'
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { useToday } from '@/lib/clock'
 import { isAwaitingTeam, kindTone, quoteText, threadMeta } from '@/shared/atendimento'
 import { createStyles, greyFill, space } from '@/theme'
 import { BLOCK_RADIUS } from '@/ui/Card'
@@ -90,6 +91,7 @@ function Block({
 /** Item is what waits: the client it is about, what it is and when, and what it says. */
 function Item({ item, onPress }: { item: AIThreadMessage; onPress: () => void }) {
   const styles = useStyles()
+  const today = useToday()
   const { contact, subject } = threadMeta(item)
   const scheduled = item.kind === 'schedule'
   const kind = kindLabel(item)
@@ -114,7 +116,7 @@ function Item({ item, onPress }: { item: AIThreadMessage; onPress: () => void })
               {' · '}
             </>
           ) : null}
-          {whenText(scheduled ? item.due_at : item.created_at)}
+          {whenText(scheduled ? item.due_at : item.created_at, today)}
         </Text>
         <Text size="xs" color="mutedForeground" numberOfLines={2}>
           {(scheduled && subject) || quoteText(item)}

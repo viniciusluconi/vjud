@@ -13,6 +13,8 @@ interface Options<Doubt> {
   find: (doubt: Doubt) => Promise<UUID | undefined>
   /** Sending again would make a second conversation, instead of being refused by the server. */
   repeats: boolean
+  /** Something of it is on its way, or no longer. */
+  onSending: (sending: boolean) => void
   onDoubt: (doubt: Doubt | null) => void
   onCreated: (uuid: UUID) => void | Promise<void>
 }
@@ -21,17 +23,26 @@ interface Options<Doubt> {
  * useSending creates the conversation, once. After an answer that never came, the next step is always to look
  * for the conversation, and only the person decides to send another time.
  */
-export function useSending<Doubt>({ doubt, find, repeats, onDoubt, onCreated }: Options<Doubt>) {
+export function useSending<Doubt>({
+  doubt,
+  find,
+  repeats,
+  onSending,
+  onDoubt,
+  onCreated
+}: Options<Doubt>) {
   const [work, setWork] = useState<'checking' | 'sending'>()
 
   const run = async (name: 'checking' | 'sending', task: () => Promise<void>) => {
     setWork(name)
+    onSending(true)
     try {
       await task()
     } catch (error) {
       toast.error(error)
     } finally {
       setWork(undefined)
+      onSending(false)
     }
   }
 

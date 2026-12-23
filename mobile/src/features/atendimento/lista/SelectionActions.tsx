@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,35 +15,38 @@ import { toast } from '@/ui/toast'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
 import { conversationKeys } from '../queries'
 
+/** What is being changed. */
+export type Change = 'agent' | 'team' | 'tags'
+
 interface Props {
   selected: ConversationListItem[]
+  /** Null while nothing is being changed. */
+  running: Change | null
+  onRunning: (change: Change | null) => void
   /** Everything was changed: the selection ends. */
   onDone: () => void
 }
 
-type Kind = 'agent' | 'team' | 'tags'
-
-/** SelectionActions floats over the tabs while conversations are selected, with what is done to all of them. */
-export function SelectionActions({ selected, onDone }: Props) {
+/** SelectionActions takes the place of the tabs while conversations are selected, with what is done to all of them. */
+export function SelectionActions({ selected, running, onRunning, onDone }: Props) {
   const styles = useStyles()
   const { bottom } = useSafeAreaInsets()
   const canAssignAgent = useCan('conversations:update_user_assignee')
   const canAssignTeam = useCan('conversations:update_team_assignee')
   const canTag = useCan('conversations:update_tags')
-  const [running, setRunning] = useState<Kind | null>(null)
 
   /** Undefined from the list is that the person closed it. */
   const change = <T,>(
-    kind: Kind,
+    kind: Change,
     choose: () => Promise<T | undefined>,
     apply: (row: ConversationListItem, chosen: T) => Promise<void>
   ) => {
     choose()
       .then(async (chosen) => {
         if (chosen === undefined) return
-        setRunning(kind)
+        onRunning(kind)
         await changeAll(selected, (row) => apply(row, chosen))
-        setRunning(null)
+        onRunning(null)
         onDone()
       })
       .catch(toast.error)
@@ -56,7 +58,7 @@ export function SelectionActions({ selected, onDone }: Props) {
       entering={SlideInDown.duration(300)}
       exiting={SlideOutDown.duration(200)}
       pointerEvents="box-none"
-      style={[styles.place, { paddingBottom: bottom + space(2) }]}
+      style={[styles.place, { paddingBottom: Math.max(bottom, space(4)) }]}
     >
       <Glass style={styles.bar}>
         {canAssignAgent ? (
@@ -168,7 +170,7 @@ async function changeAll(
 }
 
 const useStyles = createStyles(() => ({
-  // As wide as the tabs, and just over them.
+  // As wide as the tabs.
   place: { paddingHorizontal: 21 },
   bar: { flexDirection: 'row', minHeight: 52, paddingHorizontal: space(1) },
   action: { flex: 1, minHeight: 44, justifyContent: 'center' },

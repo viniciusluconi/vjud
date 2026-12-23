@@ -74,7 +74,8 @@ export function CasesScreen() {
             <SearchField
               value={search}
               onChangeText={setSearch}
-              placeholder={t('viajud.cases.search')}
+              placeholder={t('globals.terms.search')}
+              accessibilityLabel={t('viajud.cases.search')}
               loading={query.isPlaceholderData}
             />
             <ChipRow

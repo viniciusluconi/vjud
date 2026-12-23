@@ -147,6 +147,18 @@ test('a touch leaves it recording: it is paused, gone on with and sent by the bu
 })
 
 describe('the finger on the microphone', () => {
+  test('a finger that leaves before the recorder is drawn leaves it recording, with the buttons', async () => {
+    await open()
+    await move(() => {
+      finger.begin()
+      finger.activate()
+      finger.end()
+    })
+    await wait(150)
+    expect(button('Pausar gravação')).toBeEnabled()
+    expect(button('Enviar mensagem de voz')).toBeEnabled()
+  })
+
   test('what was said goes when it lets go', async () => {
     const sent = await open()
     await hold(3)

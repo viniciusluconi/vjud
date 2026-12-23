@@ -85,7 +85,9 @@ export function SheetFrame({
       <View
         style={[styles.frame, tall && styles.fill, style]}
         accessibilityViewIsModal
-        onAccessibilityEscape={onRequestClose}
+        onAccessibilityEscape={() => {
+          if (!locked) onRequestClose()
+        }}
       >
         <View style={styles.top}>
           <View style={styles.side}>

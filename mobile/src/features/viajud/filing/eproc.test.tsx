@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 import { AppState } from 'react-native'
 
 import { routes } from '@/navigation/routes'
+import { deleteFile } from '@/lib/files'
 import { useLock } from '@/session/lock'
 import * as live from '../live'
 import {
@@ -211,6 +212,33 @@ test('carries the PDFs of the phone inside the order, in order and with their ow
   expect(attached(sent!)).toEqual(['Comprovação de pagamento.pdf', 'Procuração.pdf'])
   // The order comes before its files.
   expect(sent!.form!.indexOf('name="pedido"')).toBeLessThan(sent!.form!.indexOf('name="anexos"'))
+})
+
+test('a PDF chosen while eproc is being asked is still there when it answers, also about another event', async () => {
+  jest.mocked(deleteFile).mockClear()
+  const answers = [later(), later()]
+  await open([item(3)], {
+    [options(3)]: () => answers[times(asked, options(3)) - 1]!.promise
+  })
+  pick('Procuração.pdf')
+  await press('Adicionar outros documentos em PDF a 5003-3')
+  const description = await screen.findByLabelText('Descrição do documento')
+  await answers[0]!.answer(answer)
+  await answered()
+  // The same field, with the person's finger in it: it was not drawn again.
+  expect(screen.getByLabelText('Descrição do documento')).toBe(description)
+
+  await choose('Evento a ser lançado', 'CONTESTAÇÃO')
+  await act(async () => jest.advanceTimersByTime(1000))
+  await answers[1]!.answer(answer)
+  await answered()
+  expect(deleteFile).not.toHaveBeenCalled()
+
+  await fireEvent.changeText(screen.getByLabelText('Descrição do documento'), 'Procuração')
+  await readReview()
+  await confirm(FILE)
+  expect(attached(orders()[0]!)).toEqual(['Procuração.pdf'])
+  expect(toasts()).toEqual(['success: 1 processo na fila de protocolo do eproc.'])
 })
 
 test('with several deadlines none comes ticked, and the event that needs one waits for it', async () => {

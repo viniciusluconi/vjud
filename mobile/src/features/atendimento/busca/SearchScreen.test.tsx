@@ -444,6 +444,26 @@ describe('the filters', () => {
     expect(titles()).toEqual(['Conversas', 'Contatos', 'Mensagens'])
   })
 
+  test('what was found without them does not pass for what they find, while the server is asked', async () => {
+    let answer = (_: unknown) => {}
+    await open(
+      EVERYTHING,
+      {
+        ...CHOICES,
+        [CONVERSATIONS]: page([]),
+        [MESSAGES]: ({ query }: Asked) =>
+          query.filters ? new Promise((resolve) => (answer = resolve)) : page([message]),
+        [CONTACTS]: []
+      },
+      { typed: 'acordo' }
+    )
+    await screen.findByRole('button', { name: /Quer fazer o/ })
+    await changeFilters({ 'Caixa de entrada': 'E-mail' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Quer fazer o/ })).toBeNull())
+    await act(async () => answer(page([message])))
+    expect(await screen.findByRole('button', { name: /Quer fazer o/ })).toBeOnTheScreen()
+  })
+
   test('are the same for what the lists have, and so is the order', async () => {
     const loaded = [
       listed('a', 'João', { inbox_name: 'E-mail', inbox_channel: 'email' }),

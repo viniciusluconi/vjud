@@ -256,6 +256,7 @@ export function Chip({
   icon,
   count,
   active,
+  removes,
   onPress,
   onLongPress
 }: {
@@ -266,6 +267,8 @@ export function Chip({
   icon?: IconName
   count?: number | string
   active?: boolean
+  /** A touch takes it off: it ends with an X. */
+  removes?: boolean
   onPress: () => void
   onLongPress?: () => void
 }) {
@@ -300,6 +303,7 @@ export function Chip({
           {count}
         </Text>
       )}
+      {removes ? <Icon name="close-rounded" size={12} color={color} /> : null}
     </Pressable>
   )
 }

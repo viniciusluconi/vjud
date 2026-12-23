@@ -3,6 +3,7 @@ import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated'
 
 import type { ViajudCase } from '@/api/types/viajud'
 import { t } from '@/i18n'
+import { useTabsPlace } from '@/navigation/tabs'
 import { canFilePetition, isEproc, isSelectable } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { useArea } from '@/ui/area'
@@ -17,10 +18,10 @@ import { clearSelection, select } from './desk'
 
 /** Its height while everything fits in one line. */
 const HEIGHT = 52
-/** Between it and what the screen already has at its end. */
+/** Between it and the end of the list. */
 const GAP = space(2)
 
-/** BulkBar floats over the end of the list with what can be done with the selected cases. */
+/** BulkBar takes the place of the tabs, over the end of the list, with what can be done with the selected cases. */
 export function BulkBar({
   items,
   shown,
@@ -35,6 +36,7 @@ export function BulkBar({
 }) {
   const styles = useStyles()
   const { bottom } = useArea()
+  useTabsPlace(true)
   const { canWrite, canFile, userId } = useViajudAgent()
   const [busy, setBusy] = useState<BulkAction | null>(null)
 
@@ -87,7 +89,7 @@ export function BulkBar({
       entering={SlideInDown.duration(300)}
       exiting={SlideOutDown.duration(200)}
       onLayout={({ nativeEvent }) => onRoom(nativeEvent.layout.height + GAP)}
-      style={[styles.place, { bottom: bottom + GAP }]}
+      style={[styles.place, { bottom: Math.max(bottom, space(4)) }]}
       pointerEvents="box-none"
     >
       <Glass style={styles.bar}>

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useMinute } from '@/lib/clock'
 import { relativeTime } from '@/lib/dates'
 import { openFromAnywhere } from '@/navigation/open'
 import { createStyles, greyFill, space } from '@/theme'
@@ -21,7 +22,7 @@ const PRESS_DELAY = 70
  */
 export function NotificationRow({ item }: { item: AppNotification }) {
   const target = targetOf(item)
-  const age = relativeTime(item.created_at)
+  const age = relativeTime(item.created_at, useMinute())
   const read = {
     label: t('globals.messages.markAsRead'),
     icon: 'check-rounded',

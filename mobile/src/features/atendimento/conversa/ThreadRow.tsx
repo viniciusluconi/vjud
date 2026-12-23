@@ -17,6 +17,7 @@ import Animated, {
 import { create } from 'zustand'
 
 import { t } from '@/i18n'
+import { useToday } from '@/lib/clock'
 import { clockTime, dayName } from '@/lib/dates'
 import { onSignOut } from '@/session'
 import { createStyles, easing, space, useTheme, withAlpha } from '@/theme'
@@ -157,12 +158,13 @@ interface Props {
 /** ThreadRow is one line of the thread. One that has just arrived slides in. */
 export function ThreadRow({ row, fresh, onGrow }: Props) {
   const styles = useStyles()
+  const today = useToday()
   // Decided once: it is no longer new by the next time it is drawn.
   const [arrives] = useState(fresh)
   if (row.kind === 'day') {
     return (
       <View style={styles.day}>
-        <DayChip label={dayName(row.date)} />
+        <DayChip label={dayName(row.date, today)} />
       </View>
     )
   }

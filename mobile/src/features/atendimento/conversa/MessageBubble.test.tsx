@@ -65,6 +65,14 @@ describe('whose it is', () => {
   })
 })
 
+test('an emoji beside a picture pasted in the text does not hide it', async () => {
+  const picture = '<img src="https://exemplo.invalid/a.png">'
+  await show(answer({ content_type: 'html', content: `<p>👍</p>${picture}` }), {
+    inbox_channel: 'email'
+  })
+  expect(screen.getByRole('imagebutton')).toBeOnTheScreen()
+})
+
 test('one that was not sent has a mark beside it, which opens what can be done', async () => {
   const failed = answer({ status: 'failed' })
   await show(failed)

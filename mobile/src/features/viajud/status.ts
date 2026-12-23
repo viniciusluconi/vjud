@@ -32,10 +32,10 @@ const lost = (more: string): Status => ({
   more
 })
 
-function nextReading(lists: CourtList[]) {
+function nextReading(lists: CourtList[], today: Date) {
   const next = automaticReading(lists)
   if (next === 'off') return t('viajud.list.automaticOff')
-  return next ? t('viajud.list.automaticAt', { when: upcoming(next) }) : ''
+  return next ? t('viajud.list.automaticAt', { when: upcoming(next, today) }) : ''
 }
 
 const listsOf = ({ activeDesks, originsOf, lists }: Courts) =>
@@ -53,17 +53,17 @@ export function everyListIsBusy(courts: Courts) {
 }
 
 /** homeStatus says how current the numbers of the home are. Null while nothing is known about the lists. */
-export function homeStatus(courts: Courts): Status | null {
+export function homeStatus(courts: Courts, today: Date): Status | null {
   const { activeDesks, originsOf, nameOf, lists } = courts
   const known = listsOf(courts)
   // The oldest: the summary is only as current as the list read longest ago.
   const [oldest] = sortInstants(known.map((list) => list.atualizado_em))
-  const readAt = oldest ? t('viajud.list.allReadAt', { when: when(oldest) }) : ''
+  const readAt = oldest ? t('viajud.list.allReadAt', { when: when(oldest, today) }) : ''
   if (known.length && known.every(outOfReach)) return lost(readAt)
 
   const read = withAccess(courts)
   if (!read.length) return null
-  const more = nextReading(read)
+  const more = nextReading(read, today)
   const reading = activeDesks.find(({ id }) =>
     originsOf(id).some((origin) => lists[origin]?.atualizando)
   )
@@ -82,11 +82,12 @@ export function homeStatus(courts: Courts): Status | null {
  */
 export function courtStatus(
   id: string,
-  { originsOf, lists }: Courts
+  { originsOf, lists }: Courts,
+  today: Date
 ): (Status & { next?: string }) | null {
   const list = lists[id]
   if (!list) return null
-  const readAt = when(list.atualizado_em)
+  const readAt = when(list.atualizado_em, today)
   if (outOfReach(list)) {
     const more = readAt && t('viajud.list.summary.read', { when: readAt })
     return { color: 'warning600', text: t('app.viajud.list.outOfReach'), more }
@@ -96,7 +97,7 @@ export function courtStatus(
   const busy = (['reading', 'queued'] as const).find((state) => states.includes(state))
   if (busy) return { busy: true, text: t(`viajud.list.summary.${busy}`) }
 
-  const next = upcoming(list.auto.proxima_auto)
+  const next = upcoming(list.auto.proxima_auto, today)
   switch (states[0]) {
     case 'suspended': {
       const text = t('viajud.list.summary.suspended')
@@ -123,12 +124,13 @@ export function courtStatus(
 export function listStatus(
   list: CourtList,
   system: string,
-  { canWrite }: { canWrite: boolean }
+  { canWrite }: { canWrite: boolean },
+  today: Date
 ): Status & { access?: boolean; warnings: string[] } {
   const { avisos: warnings, atualizado_em: at, navegador: browser } = list
-  const readAt = at ? t('viajud.list.readAt', { system, when: when(at) }) : ''
+  const readAt = at ? t('viajud.list.readAt', { system, when: when(at, today) }) : ''
   if (outOfReach(list)) return { ...lost(readAt), warnings }
-  const more = nextReading([list])
+  const more = nextReading([list], today)
   switch (listState(list)) {
     case 'missing':
       return { access: true, text: t('viajud.list.missing', { system }), warnings }

@@ -1,6 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { useState } from 'react'
-import { Pressable, useWindowDimensions, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -9,7 +9,7 @@ import { isoDayToBR } from '@web/viajud/dates'
 import { Button, IconButton } from './Button'
 import { present, type OverlayProps } from './overlay'
 import { Sheet } from './Sheet'
-import { MAX_FONT_SCALE, Text } from './Text'
+import { Text } from './Text'
 
 interface PickOptions {
   title: string
@@ -52,6 +52,8 @@ interface FieldProps {
   clearable?: boolean
   invalid?: boolean
   disabled?: boolean
+  /** The iPhone's low capsule, for a line of a group. */
+  compact?: boolean
 }
 
 const pad = (number: number) => String(number).padStart(2, '0')
@@ -72,13 +74,14 @@ export function DateField({
   placeholder = t('app.date.placeholder'),
   clearable,
   invalid,
-  disabled
+  disabled,
+  compact
 }: FieldProps) {
   const styles = useStyles()
   return (
     <Pressable
       disabled={disabled}
-      hitSlop={2}
+      hitSlop={compact ? 5 : 2}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={{ text: value ? isoDayToBR(value) : placeholder }}
@@ -95,6 +98,7 @@ export function DateField({
       }}
       style={({ pressed }) => [
         styles.field,
+        compact && styles.compact,
         invalid && styles.invalid,
         pressed && styles.pressed,
         disabled && styles.disabled
@@ -104,7 +108,7 @@ export function DateField({
         size="base"
         tabular
         color={value ? 'foreground' : 'mutedForeground'}
-        style={styles.text}
+        style={!compact && styles.text}
       >
         {value ? isoDayToBR(value) : placeholder}
       </Text>
@@ -116,38 +120,31 @@ export function DateField({
           color="mutedForeground"
           onPress={() => onChange('')}
         />
-      ) : (
+      ) : compact ? null : (
         <Icon name="calendar-today-outline-rounded" size={18} color="mutedForeground" />
       )}
     </Pressable>
   )
 }
 
-/** What a day takes: its digits, in letters of the usual size, and what is around them. */
-const DAY = { digits: 102, around: 66 }
-
 /** DayRow is a day as a line of a `Group`. The day goes under the name when both do not fit in the line. */
 export function DayRow({
   label,
   note,
   ...field
-}: Omit<FieldProps, 'title' | 'placeholder'> & {
+}: Omit<FieldProps, 'title' | 'placeholder' | 'compact'> & {
   label: string
   /** What comes of it as it is. */
   note?: string
 }) {
   const styles = useStyles()
-  const { fontScale } = useWindowDimensions()
-  const width = DAY.around + DAY.digits * Math.min(fontScale, MAX_FONT_SCALE)
   return (
     <View>
       <View style={styles.row}>
         <Text size="base" style={styles.name}>
           {label}
         </Text>
-        <View style={{ width }}>
-          <DateField {...field} title={label} />
-        </View>
+        <DateField {...field} compact title={label} />
       </View>
       {note ? (
         <Text size="xs" color="warning600" style={styles.note}>
@@ -176,6 +173,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: greyFill(colors)
   },
   text: { flex: 1 },
+  compact: { minHeight: 34, paddingHorizontal: space(3), borderRadius: 999 },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

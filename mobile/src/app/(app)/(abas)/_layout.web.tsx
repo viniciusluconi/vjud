@@ -3,7 +3,7 @@ import { Pressable } from 'react-native'
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon, type IconName } from '@/icons/Icon'
-import { useTabs } from '@/navigation/tabs'
+import { useTabs, useTabsHidden } from '@/navigation/tabs'
 import { createStyles, greyFill, space } from '@/theme'
 import { Glass } from '@/ui/Glass'
 import { Text } from '@/ui/Text'
@@ -27,38 +27,41 @@ export default function TabsLayout() {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const tabs = useTabs()
+  const hidden = useTabsHidden()
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
       screenLayout={({ children }) => (
-        <SafeAreaInsetsContext value={{ ...insets, bottom: COVERED }}>
+        <SafeAreaInsetsContext value={{ ...insets, bottom: hidden ? insets.bottom : COVERED }}>
           {children}
         </SafeAreaInsetsContext>
       )}
-      tabBar={({ state }) => (
-        <Glass style={styles.bar}>
-          {tabs
-            .filter((tab) => !tab.hidden)
-            .map(({ name, label }) => {
-              const active = state.routes[state.index]?.name === name
-              return (
-                <Pressable
-                  key={name}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: active }}
-                  onPress={() => router.navigate(`/${name}`)}
-                  style={[styles.tab, active && styles.active]}
-                >
-                  <Icon name={ICONS[name]} size={24} color="foreground" />
-                  <Text size="11" weight="medium" numberOfLines={1}>
-                    {label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-        </Glass>
-      )}
+      tabBar={({ state }) =>
+        hidden ? null : (
+          <Glass style={styles.bar}>
+            {tabs
+              .filter((tab) => !tab.hidden)
+              .map(({ name, label }) => {
+                const active = state.routes[state.index]?.name === name
+                return (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => router.navigate(`/${name}`)}
+                    style={[styles.tab, active && styles.active]}
+                  >
+                    <Icon name={ICONS[name]} size={24} color="foreground" />
+                    <Text size="11" weight="medium" numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+          </Glass>
+        )
+      }
     >
       {tabs.map((tab) => (
         <Tabs.Screen

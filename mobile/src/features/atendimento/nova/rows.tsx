@@ -3,7 +3,7 @@ import { Pressable, TextInput, View, type TextInputProps } from 'react-native'
 
 import type { Inbox } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { createStyles, space, useTheme, withAlpha } from '@/theme'
+import { createStyles, space, useTheme } from '@/theme'
 import { type } from '@/theme/typography'
 import { useAnnounce } from '@/ui/announce'
 import { Button, IconButton } from '@/ui/Button'
@@ -75,7 +75,7 @@ export function RowInput({ ref, label, ...props }: RowInputProps) {
       accessibilityLabel={label}
       {...props}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
-      placeholderTextColor={withAlpha(colors.mutedForeground, 0.6)}
+      placeholderTextColor={colors.mutedForeground}
       selectionColor={colors.primary}
       cursorColor={colors.primary}
       keyboardAppearance={scheme}

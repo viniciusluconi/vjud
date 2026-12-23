@@ -9,9 +9,11 @@ import { Icon } from '@/icons/Icon'
 import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { BLOCK_RADIUS } from '@/ui/Card'
+import { OnBlock } from '@/ui/Glass'
 import { Group } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { FileTypeIcon } from '../components/badges'
 import { usePdfPicker } from './pdfs'
 
 /** Subheading names a part of a review. */
@@ -24,7 +26,11 @@ export const Subheading = ({ children, tabular }: { children: string; tabular?: 
 /** Box is a block of a review, such as a case. The muted one is for what is inside a case. */
 export function Box({ muted, style, ...props }: ViewProps & { muted?: boolean }) {
   const styles = useStyles()
-  return <View {...props} style={[styles.box, muted ? styles.inner : styles.block, style]} />
+  return (
+    <OnBlock value>
+      <View {...props} style={[styles.box, muted ? styles.inner : styles.block, style]} />
+    </OnBlock>
+  )
 }
 
 /** StartOver opens a new review. It sends nothing: the order still leaves by the last button of that review. */
@@ -64,7 +70,7 @@ export function PdfLink({ name, path }: { name: string; path: string }) {
       accessibilityHint={t('viajud.filing.review')}
       style={({ pressed }) => [styles.pdf, pressed && styles.pressed]}
     >
-      <Icon name="picture-as-pdf-outline-rounded" size={22} color="destructive" />
+      <FileTypeIcon name={name} />
       <Text weight="medium" style={styles.pdfName}>
         {name}
       </Text>

@@ -4,6 +4,7 @@ import { Linking } from 'react-native'
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
 import { confirm } from './menus'
+import { leaving } from './overlay'
 
 // The iPhone's own editor cuts the square, and gives back a JPEG of the size of the screen even for a photo the
 // server would refuse: HEIC, or with too many pixels.
@@ -22,6 +23,8 @@ function asUpload({ uri, mimeType, fileSize }: ImagePicker.ImagePickerAsset): Up
 
 /** choosePhoto opens the camera or the library, for the photo of someone. Undefined when the person gives up. */
 export async function choosePhoto(from: 'camera' | 'library'): Promise<UploadFile | undefined> {
+  // Chosen in a menu, which is still going away.
+  await leaving()
   if (from === 'camera' && !(await cameraAllowed())) return undefined
   const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync(OPTIONS)

@@ -102,7 +102,8 @@ export function CasePage({
 
 const useStyles = createStyles(() => ({
   page: { ...StyleSheet.absoluteFill },
-  waiting: { opacity: 0 },
+  // Out of the screen, and not transparent: UIKit takes the glass off what cannot be seen and does not put it back.
+  waiting: { transform: [{ translateX: 10_000 }] },
   content: { paddingBottom: space(4) },
   row: { paddingHorizontal: space(4) }
 }))

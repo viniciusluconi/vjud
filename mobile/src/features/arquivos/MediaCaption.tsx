@@ -23,12 +23,8 @@ export function MediaCaption({ text }: { text: string }) {
         scrollEnabled={whole}
         alwaysBounceVertical={false}
       >
-        <Pressable
-          onPress={() => setWhole(!whole)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: whole }}
-          style={styles.text}
-        >
+        {/* VoiceOver reads the whole text and reaches its links, which a button around them would hide. */}
+        <Pressable accessible={false} onPress={() => setWhole(!whole)} style={styles.text}>
           <Text numberOfLines={whole ? undefined : LINES}>
             {readWhatsAppText(text).map(({ runs }, index) => (
               <Fragment key={index}>

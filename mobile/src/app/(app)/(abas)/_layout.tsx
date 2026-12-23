@@ -1,6 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 
-import { useTabs } from '@/navigation/tabs'
+import { useTabs, useTabsHidden } from '@/navigation/tabs'
 import { useTheme } from '@/theme'
 
 // The tab under a screen opened from outside. Without it the router takes the one with the shortest name.
@@ -12,6 +12,7 @@ export default function TabsLayout() {
   const tabs = useTabs()
   return (
     <NativeTabs
+      hidden={useTabsHidden()}
       // As in WhatsApp, the open tab is told by its filled icon and its capsule. The iPhone colours the others.
       tintColor={colors.foreground}
       badgeBackgroundColor={colors.destructive}

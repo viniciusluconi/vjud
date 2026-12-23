@@ -12,6 +12,8 @@ final class Segments: ExpoView {
   }
 
   private let control = UISegmentedControl()
+  /// Waits for the app after a touch.
+  private var answer: DispatchWorkItem?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -37,7 +39,13 @@ final class Segments: ExpoView {
       labels.indices.contains(selected) ? selected : UISegmentedControl.noSegment
   }
 
+  /// The control moves by itself with the touch, but the app decides, and may refuse: then it goes back to what the app
+  /// says.
   @objc private func changed() {
     onChoose(["index": control.selectedSegmentIndex])
+    answer?.cancel()
+    let answer = DispatchWorkItem { [weak self] in self?.select() }
+    self.answer = answer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: answer)
   }
 }

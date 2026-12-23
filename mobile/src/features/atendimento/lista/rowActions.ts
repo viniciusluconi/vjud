@@ -1,5 +1,5 @@
 import { api } from '@/api/client'
-import { agentsQuery, teamsQuery } from '@/api/people'
+import { agentsQuery } from '@/api/people'
 import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
 import type { ConversationPinState, ConversationReadState } from '@/api/types/atendimento'
@@ -7,7 +7,6 @@ import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { fullMoment } from '@/lib/dates'
 import { fullName } from '@/lib/text'
-import { can } from '@/session/store'
 import { confirm, showMenu, type MenuItem } from '@/ui/menus'
 import type { SwipeAction } from '@/ui/SwipeRow'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
@@ -94,20 +93,29 @@ const agentName = (row: RowItem) =>
       row.assignee
   )
 
-const teamName = (row: RowItem) =>
-  queryClient.getQueryData(teamsQuery.queryKey)?.find(({ id }) => id === row.assigned_team_id)?.name
-
 /** canChangeSeveral tells whether there is anything the person may do to several conversations at once. */
-export const canChangeSeveral = () =>
-  can('conversations:update_user_assignee') ||
-  can('conversations:update_team_assignee') ||
-  can('conversations:update_tags')
+export const canChangeSeveral = (permissions: string[]) =>
+  [
+    'conversations:update_user_assignee',
+    'conversations:update_team_assignee',
+    'conversations:update_tags'
+  ].some((permission) => permissions.includes(permission))
+
+interface RowPerson {
+  permissions: string[]
+  /** The name of the team that takes care of the conversation. */
+  team?: string
+  /** Begins to select several, with this one. */
+  select?: () => void
+}
 
 /**
  * rowActions gives what the person may do to a conversation, in the order of the web's menu. What is not known of it,
- * such as whether it is pinned, is not offered.
+ * such as whether it is pinned, is not offered. All that changes comes in the arguments, or the row would keep it as it
+ * was when it was first drawn.
  */
-export function rowActions(row: RowItem, select?: () => void): RowAction[] {
+export function rowActions(row: RowItem, { permissions, team, select }: RowPerson): RowAction[] {
+  const can = (permission: string) => permissions.includes(permission)
   const canRead = can('conversations:read')
   const actions: (RowAction | false | undefined)[] = [
     canRead &&
@@ -141,12 +149,12 @@ export function rowActions(row: RowItem, select?: () => void): RowAction[] {
     can('conversations:update_team_assignee') && {
       id: 'team',
       label: t('actions.assignTeam'),
-      hint: teamName(row),
+      hint: team,
       icon: 'group-outline-rounded',
       run: () => void attempt(() => giveToTeam(row))
     },
     select &&
-      canChangeSeveral() && {
+      canChangeSeveral(permissions) && {
         id: 'select',
         label: t('conversation.bulkActions.selectConversation'),
         icon: 'check-circle-outline-rounded',

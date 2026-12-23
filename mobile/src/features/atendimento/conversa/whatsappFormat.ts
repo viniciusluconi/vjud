@@ -130,6 +130,31 @@ export function readWhatsAppText(text: string): Block[] {
   return blocks.filter((block) => block.runs.length > 0)
 }
 
+// An e-mail, or a phone written as one: with its "+", or with something before its last four digits. A row of digits alone
+// may be a document, and a case number has other digits around these.
+const EMAIL = String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`
+const PHONE = String.raw`(?<![\w.\-/+(])(?:\+\d[\d ()-]{8,16}\d|\(?\d{2}\)?[ -]?9?\d{4}[ -]\d{4})(?![\w\-/]|\.\d)`
+const CONTACT = new RegExp(`(${EMAIL})|(${PHONE})`, 'g')
+
+/** withContacts makes the e-mails and the phones of a text open, as WhatsApp does. */
+export const withContacts = (runs: Run[]): Run[] =>
+  runs.flatMap((run) => {
+    if (run.link || run.code) return run
+    const pieces: Run[] = []
+    let from = 0
+    for (const { 0: text, 1: email, index } of run.text.matchAll(CONTACT)) {
+      if (index > from) pieces.push({ ...run, text: run.text.slice(from, index) })
+      pieces.push({
+        ...run,
+        text,
+        link: email ? `mailto:${email}` : `tel:${text.replace(/[^\d+]/g, '')}`
+      })
+      from = index + text.length
+    }
+    if (from < run.text.length) pieces.push({ ...run, text: run.text.slice(from) })
+    return pieces
+  })
+
 /** readInline is the same text in one block, for a preview of a few lines. */
 export const readInline = (text: string): Run[] =>
   readWhatsAppText(text).flatMap(({ runs }, index) => (index ? [{ text: '\n' }, ...runs] : runs))

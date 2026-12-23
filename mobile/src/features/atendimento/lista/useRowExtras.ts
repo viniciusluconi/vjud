@@ -1,10 +1,10 @@
 import { teamsQuery } from '@/api/people'
 import { useScreenQuery } from '@/api/useScreenQuery'
+import { useToday } from '@/lib/clock'
 import { useDrafts } from '../compositor/drafts'
 import { draftsQuery, settingsQuery } from '../queries'
 import type { RowItem } from './listData'
 import { draftTexts } from './preview'
-import { useToday } from './useToday'
 
 /** useRowExtras reads what a row shows besides its conversation: the day, the team, what was being written there. */
 export function useRowExtras() {

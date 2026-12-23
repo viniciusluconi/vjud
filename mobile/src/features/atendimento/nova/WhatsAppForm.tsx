@@ -27,11 +27,12 @@ interface Props {
   onSearch: (() => void) | undefined
   /** The person has just come from the search: the next field takes the keyboard. */
   goesOn: boolean
+  onSending: (sending: boolean) => void
   onOpen: (conversation: UUID) => void
 }
 
 /** WhatsAppForm begins a conversation by WhatsApp, which only takes an approved template as a first message. */
-export function WhatsAppForm({ inboxes, onSearch, goesOn, onOpen }: Props) {
+export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: Props) {
   const styles = useStyles()
   const draft = useNewConversation((state) => state.whatsapp)
   const { contact, values } = draft
@@ -57,6 +58,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onOpen }: Props) {
     find: findWhatsApp,
     // The server keeps a contact with a single conversation in each inbox.
     repeats: false,
+    onSending,
     onDoubt: (doubt) => editWhatsApp({ doubt }),
     onCreated: close
   })
@@ -80,6 +82,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onOpen }: Props) {
               label={t('globals.terms.phoneNumber')}
               contact={contact}
               address={contact ? formatPhone(draft.number, draft.country) : draft.number}
+              disabled={sending}
               onPress={onSearch}
             />
           ) : (

@@ -8,7 +8,7 @@ import { listTime } from '@/lib/dates'
 import { routes } from '@/navigation/routes'
 import { useAgent } from '@/session/store'
 import { quoteText } from '@/shared/atendimento'
-import { createStyles, space, withAlpha } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
 import { Text } from '@/ui/Text'
@@ -119,6 +119,6 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: space(1.5),
     borderRadius: 999,
-    backgroundColor: withAlpha(colors.primary, 0.12)
+    backgroundColor: colors.accent
   }
 }))

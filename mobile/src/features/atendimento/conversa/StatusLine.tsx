@@ -6,7 +6,7 @@ import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { clockTime } from '@/lib/dates'
 import { getMessageDeliveryStatus, type DeliveryStatus } from '@/shared/atendimento'
-import { createStyles, space, useTheme, type ColorName } from '@/theme'
+import { createStyles, space, useTheme, type ColorName, withAlpha } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { bubble, BUBBLE_COLORS, type BubbleTone } from './Bubble'
@@ -94,19 +94,27 @@ export function StatusLine({ message, conversation, tone, author, over, onMenu, 
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const { before, after } = marksOf(message, conversation)
-  const white = over === 'photo' ? fixedColors.white : undefined
+  // On the blue of one's own the grey of the others could not be read in dark.
+  const tint =
+    over === 'photo'
+      ? fixedColors.white
+      : tone === 'out'
+        ? withAlpha(colors.foreground, 0.7)
+        : undefined
   const time = clockTime(message.created_at)
 
   const draw = (mark: Mark) => {
     // Over a dark picture the read ticks are lighter.
-    const readOverPhoto = white && mark.color === 'primary'
+    const readOverPhoto = over === 'photo' && mark.color === 'primary'
     return (
       <Icon
         key={mark.icon}
         name={mark.icon}
         size={mark.size}
         color={mark.color ?? 'mutedForeground'}
-        tint={readOverPhoto ? fixedColors.readOverPhoto[scheme] : white}
+        tint={
+          readOverPhoto ? fixedColors.readOverPhoto[scheme] : over || !mark.color ? tint : undefined
+        }
       />
     )
   }
@@ -134,7 +142,12 @@ export function StatusLine({ message, conversation, tone, author, over, onMenu, 
       ]}
     >
       {before.map(draw)}
-      <Text size="12" color="mutedForeground" tabular style={white && styles.white}>
+      <Text
+        size="12"
+        color="mutedForeground"
+        tabular
+        style={[tint !== undefined && { color: tint }, over === 'photo' && styles.white]}
+      >
         {time}
       </Text>
       {after.map(draw)}

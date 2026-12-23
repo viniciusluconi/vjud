@@ -76,6 +76,7 @@ final class MenuButton: UIButton {
   private static weak var current: MenuButton?
   private var answer: ((Int) -> Void)?
   private var isOpen = false
+  private var hasLeft = false
 
   /// `answer` gets the place of the entry, `nothing` or `notOpened`.
   static func open(
@@ -135,14 +136,19 @@ final class MenuButton: UIButton {
     animator: (any UIContextMenuInteractionAnimating)?
   ) {
     super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-    let gone = { [weak self] in
-      Menus.left()
-      self?.leave()
-    }
-    if let animator { animator.addCompletion(gone) } else { gone() }
+    if let animator { animator.addCompletion { self.leave() } } else { leave() }
+  }
+
+  /// The screen under the menu may be taken away while it is open, and UIKit may not say that the menu ended.
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil { leave() }
   }
 
   private func leave() {
+    guard !hasLeft else { return }
+    hasLeft = true
+    if isOpen { Menus.left() }
     // An entry has already answered, before the menu left.
     end(Self.nothing)
     if Self.current === self { Self.current = nil }
@@ -164,9 +170,19 @@ final class ContextMenu: ExpoView, UIContextMenuInteractionDelegate {
   var surface: UIColor?
   var radius: CGFloat = 0
 
+  private var isOpen = false {
+    didSet { if isOpen != oldValue { isOpen ? Menus.came() : Menus.left() } }
+  }
+
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     addInteraction(UIContextMenuInteraction(delegate: self))
+  }
+
+  /// The row may be taken away while its menu is open, and UIKit may not say that the menu ended.
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil { isOpen = false }
   }
 
   func contextMenuInteraction(
@@ -188,7 +204,7 @@ final class ContextMenu: ExpoView, UIContextMenuInteractionDelegate {
     animator: (any UIContextMenuInteractionAnimating)?
   ) {
     forgetTouches()
-    Menus.came()
+    isOpen = true
   }
 
   func contextMenuInteraction(
@@ -201,7 +217,7 @@ final class ContextMenu: ExpoView, UIContextMenuInteractionDelegate {
     touches?.isEnabled = false
     let gone = {
       touches?.isEnabled = true
-      Menus.left()
+      self.isOpen = false
     }
     if let animator { animator.addCompletion(gone) } else { gone() }
   }

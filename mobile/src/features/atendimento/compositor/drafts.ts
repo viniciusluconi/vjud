@@ -6,7 +6,7 @@ import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
 import type { Conversation, Draft, DraftMeta, UUID } from '@/api/types/atendimento'
 import { events } from '@/realtime/events'
-import { can, onSignOut, useSession } from '@/session'
+import { can, onSignOut } from '@/session'
 import { draftsQuery } from '../queries'
 import {
   contentFromHtml,
@@ -268,10 +268,7 @@ function save(slot: Slot, away = !useDrafts.getState().open[slot.conversation]) 
   signatures.set(key, signature)
   publish(slot, signature ? draft : null)
   const path = `/api/v1/conversations/${slot.conversation}/draft`
-  const { credential } = useSession.getState()
   queue = queue.then(async () => {
-    // It may have waited for a slow one until someone else signed in, and would be written as theirs.
-    if (useSession.getState().credential !== credential) return
     try {
       if (signature) await api.post(path, draft)
       else await api.delete(path, undefined, { query: { type: slot.kind } })
@@ -323,5 +320,7 @@ onSignOut(() => {
   slots.clear()
   held.clear()
   signatures.clear()
+  // The one on its way no longer answers.
+  queue = Promise.resolve()
   useDrafts.setState({ contents: {}, open: {}, last: {} })
 })

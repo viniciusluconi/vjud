@@ -71,7 +71,8 @@ export function MessageText({
   // The sender chose the colours for white paper: a dark bubble has a sheet of it.
   const paper = page && scheme === 'dark'
   const quotes = page && quotesEmail(text)
-  const emoji = page ? 0 : emojiSize(messageText(message))
+  // The text of a picture is empty, and it would be left out.
+  const emoji = page || (!plain && /<img\b/i.test(text)) ? 0 : emojiSize(messageText(message))
   const written = plain ? text : withTail(text, tail)
   const inline = !page && !emoji && !statusBelow && !folded && written !== null
 

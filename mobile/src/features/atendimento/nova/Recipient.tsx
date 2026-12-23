@@ -17,12 +17,14 @@ export function Recipient({
   label,
   contact,
   address,
+  disabled,
   onPress
 }: {
   /** What it is, for who does not see the label. */
   label: string
   contact: Contact | null
   address: string
+  disabled: boolean
   onPress: () => void
 }) {
   const styles = useStyles()
@@ -32,8 +34,10 @@ export function Recipient({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       accessibilityValue={{ text: [name, address].filter(Boolean).join(', ') }}
       accessibilityHint={t('app.newConversation.changeRecipient')}
       style={({ pressed }) => [styles.recipient, pressed && styles.pressed]}

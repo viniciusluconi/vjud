@@ -11,7 +11,6 @@ import { BlockRow } from '@/features/contatos/BlockRow'
 import { ContactNotes } from '@/features/contatos/ContactNotes'
 import { ContactPage } from '@/features/contatos/ContactPage'
 import { t } from '@/i18n'
-import { formatPhone } from '@/lib/phone'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
 import { IconButton } from '@/ui/Button'
@@ -20,6 +19,7 @@ import { Group, Row, SectionLabel } from '@/ui/rows'
 import { Loading, Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
 import { shareTranscript } from '../actions'
+import { addressOf } from '../labels'
 import { conversationKeys, conversationQuery, knownConversation } from '../queries'
 import { Assignment } from './Assignment'
 import { AttributeRow } from './Attributes'
@@ -57,9 +57,7 @@ export function DetailsScreen() {
         ) : null
       ]}
       contact={contact ?? knownConversation(uuid)?.contact}
-      address={
-        formatPhone(contact?.phone_number, contact?.phone_number_country_code) || contact?.email
-      }
+      address={addressOf(conversation)}
       presence={
         conversation?.inbox_channel === 'livechat'
           ? (contact?.availability_status as Availability)

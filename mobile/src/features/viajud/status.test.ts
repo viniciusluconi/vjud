@@ -1,7 +1,7 @@
 import type { CourtList } from '@/api/types/viajud'
 import { COURTS, courtList } from '../../../testes/viajud'
 import { courtsOf } from './courts'
-import { courtStatus, everyListIsBusy, homeStatus, listStatus } from './status'
+import * as status from './status'
 
 const courts = (lists: Record<string, CourtList>) => courtsOf(COURTS, lists)
 const writer = { canWrite: true }
@@ -17,8 +17,13 @@ const waiting = courtList({ auto: { na_fila: true } })
 const stopped = courtList({ navegador: { suspenso } })
 const failed = courtList({ mensagem: 'erro', avisos: ['O eproc está fora do ar.'] })
 
-beforeAll(() => jest.useFakeTimers({ now: new Date('2026-12-22T17:00:00Z') }))
-afterAll(() => jest.useRealTimers())
+const NOW = new Date('2026-12-22T17:00:00Z')
+const { everyListIsBusy } = status
+const homeStatus = (all: Parameters<typeof status.homeStatus>[0]) => status.homeStatus(all, NOW)
+const courtStatus = (id: string, all: Parameters<typeof status.courtStatus>[1]) =>
+  status.courtStatus(id, all, NOW)
+const listStatus = (list: CourtList, system: string, who: { canWrite: boolean }) =>
+  status.listStatus(list, system, who, NOW)
 
 test('the home is only as current as the list read longest ago', () => {
   const older = courtList({

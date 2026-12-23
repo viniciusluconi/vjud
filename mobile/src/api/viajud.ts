@@ -41,6 +41,8 @@ const MINUTE = 60_000
 const COURT = { timeout: 10 * MINUTE }
 const AI = { timeout: 10 * MINUTE }
 const FILE = { timeout: 5 * MINUTE }
+// What cannot be undone tells how it ended, whoever is there by then (features/viajud/filing/order).
+const ORDER = { ...FILE, outlives: true }
 // Answers that go through the robot's database and files, without visiting the court.
 const ROBOT = { timeout: MINUTE }
 // The server waits up to 10 seconds for the robot, so the phone waits a little longer to hear the answer.
@@ -90,7 +92,7 @@ export const viajudApi = {
       { ...COURT, ...options }
     ),
   fileProjudi: (body: object) =>
-    api.post<ProjudiFilingResult>(`${BASE}/protocolos/projudi`, body, FILE),
+    api.post<ProjudiFilingResult>(`${BASE}/protocolos/projudi`, body, ORDER),
   uploadFilingPdf: (id: number, file: UploadFile) =>
     api.post<UploadedPdf>(`${BASE}/processos/${id}/protocolo/anexos`, undefined, {
       form: [['arquivo', file]],
@@ -98,7 +100,7 @@ export const viajudApi = {
     }),
   previewProjudiWaiver: (body: { id: number; chave: string }) =>
     api.post<ProjudiWaiverPreview>(`${BASE}/renuncias/projudi/previa`, body, ROBOT),
-  waiveProjudi: (body: object) => api.post<unknown>(`${BASE}/renuncias/projudi`, body, FILE),
+  waiveProjudi: (body: object) => api.post<unknown>(`${BASE}/renuncias/projudi`, body, ORDER),
 
   // Filing and waiving on eproc
   previewEprocFiling: (ids: number[]) =>
@@ -106,11 +108,11 @@ export const viajudApi = {
   getEprocOptions: (id: number, body: object, options?: Signal) =>
     api.post<EprocOptions>(`${BASE}/processos/${id}/eproc/opcoes`, body, { ...COURT, ...options }),
   fileEproc: (id: number, form: FormField[]) =>
-    api.post<unknown>(`${BASE}/processos/${id}/eproc/protocolar`, undefined, { form, ...FILE }),
+    api.post<unknown>(`${BASE}/processos/${id}/eproc/protocolar`, undefined, { form, ...ORDER }),
   previewEprocWaiver: (id: number) =>
     api.post<EprocWaiverPreview>(`${BASE}/processos/${id}/eproc/renuncia/previa`, {}, ROBOT),
   waiveEproc: (id: number, body: object) =>
-    api.post<unknown>(`${BASE}/processos/${id}/eproc/renunciar`, body, FILE),
+    api.post<unknown>(`${BASE}/processos/${id}/eproc/renunciar`, body, ORDER),
 
   // What the court did not confirm
   settleFiling: (id: number, record: number, body: SettleBody) =>

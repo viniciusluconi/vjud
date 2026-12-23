@@ -2,6 +2,11 @@
 # sheets, and what is seen behind the bars.
 appId: com.viniciusluconi.vjud
 ---
+# The app opens again on its tabs, with the session kept in the Keychain.
+- launchApp
+- extendedWaitUntil:
+    visible: Cumpridas hoje.*
+    timeout: 60000
 - tapOn:
     id: aba-processos
 - waitForAnimationToEnd
@@ -39,8 +44,7 @@ appId: com.viniciusluconi.vjud
 - takeScreenshot: 38-peca-rolada
 - tapOn: Fechar
 
-- tapOn:
-    id: aba-conversas
+- openLink: vjud://conversas
 - waitForAnimationToEnd
 - tapOn: Mais ações
 - waitForAnimationToEnd

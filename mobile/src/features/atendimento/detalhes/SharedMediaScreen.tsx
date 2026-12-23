@@ -220,7 +220,14 @@ function LoadingTiles({ size, columns }: { size: number; columns: number }) {
 
 const useStyles = createStyles((colors) => ({
   // In the middle of the screen: there is nothing at the end of the bar to weigh as much as the button that leaves.
-  tabs: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginRight: 44 },
+  tabs: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 240,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4
+  },
   list: { flexGrow: 1, paddingBottom: space(4) },
   error: { paddingHorizontal: space(4), paddingTop: space(2) },
   empty: { flexGrow: 1, justifyContent: 'center' },

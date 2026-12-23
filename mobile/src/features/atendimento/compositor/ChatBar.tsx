@@ -180,8 +180,9 @@ export function ChatBar({ composer, field, notice, onFiles, ...tray }: Props) {
                 pulled={pulled}
                 onTouch={() => setVoice('locked')}
                 onHold={() => setVoice('held')}
-                onRelease={() => recorder.current?.release()}
-                onCancel={() => recorder.current?.cancel()}
+                // The finger may leave before the recorder is drawn.
+                onRelease={() => (recorder.current ? recorder.current.release() : lock())}
+                onCancel={() => (recorder.current ? recorder.current.cancel() : setVoice(null))}
                 onLock={() => {
                   haptics.light()
                   lock()

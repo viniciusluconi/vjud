@@ -15,11 +15,14 @@ export function sectionsOf(
   now?: Date
 ): Month<ContactListItem>[] {
   if (field === 'users.created_at') return byMonth(contacts, now)
-  const sections = new Map<string, ContactListItem[]>()
+  const sections: Month<ContactListItem>[] = []
   for (const contact of contacts) {
     const first = foldText(contact.email?.charAt(0)).toUpperCase()
-    const letter = /^[A-Z]$/.test(first) ? first : OTHERS
-    sections.set(letter, [...(sections.get(letter) ?? []), contact])
+    const title = /^[A-Z]$/.test(first) ? first : OTHERS
+    const last = sections.at(-1)
+    // Only neighbours are together: who has no e-mail is at the end, and a page never goes in above what is being read.
+    if (last?.title === title) last.data.push(contact)
+    else sections.push({ title, data: [contact] })
   }
-  return [...sections].map(([title, data]) => ({ title, data }))
+  return sections
 }
