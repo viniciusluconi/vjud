@@ -13,7 +13,10 @@ import type {
   WhatsAppTemplate
 } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { toHtml } from '../compositor/text'
+import { digitsOf, isEmail } from '@/lib/text'
+import { sendableAddresses } from '@/shared/atendimento'
+import { htmlOf } from '../compositor/content'
+import { invalidRecipients, split } from '../compositor/recipients'
 import { templateFields } from '../compositor/whatsapp'
 import type { EmailDraft, WhatsAppDraft } from './draft'
 
@@ -21,38 +24,17 @@ import type { EmailDraft, WhatsAppDraft } from './draft'
 
 // ---------------------------------------------------------------- what goes in it
 
-/** addressesOf lists what an e-mail inbox may write from: its own address first, then the confirmed ones. */
-export function addressesOf(inbox: Pick<Inbox, 'from' | 'aliases'> | undefined): string[] {
-  if (!inbox) return []
-  const own = /<([^>]+)>/.exec(inbox.from)?.[1] ?? inbox.from
-  const confirmed = (inbox.aliases ?? []).filter(
-    (alias) => alias.verification_status === 'verified' || alias.verified_at
-  )
-  return [own, ...confirmed.map((alias) => alias.email)]
-    .map((address) => address.trim().toLowerCase())
-    .filter(Boolean)
-}
-
-const splitAddresses = (text: string | null) =>
-  (text ?? '')
-    .split(',')
-    .map((address) => address.trim())
-    .filter(Boolean)
-
-const isAddress = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
-
 export type EmailProblems = Partial<
   Record<'inbox' | 'to' | 'cc' | 'bcc' | 'firstName' | 'subject' | 'text', string>
 >
 
-/** emailProblems says what is missing or wrong in an e-mail, by field. */
+/** emailProblems says what is missing or wrong in an e-mail, field by field, in the order of the form. */
 export function emailProblems(draft: EmailDraft, inbox: Inbox | undefined): EmailProblems {
-  const wrongAddress = t('validation.invalidEmail')
+  const { to, cc, bcc } = draft
   const problems: EmailProblems = {}
   if (!inbox) problems.inbox = t('app.newConversation.inboxRequired')
-  if (!isAddress(draft.to.trim())) problems.to = wrongAddress
-  if (!splitAddresses(draft.cc).every(isAddress)) problems.cc = wrongAddress
-  if (!splitAddresses(draft.bcc).every(isAddress)) problems.bcc = wrongAddress
+  if (!isEmail(to.trim())) problems.to = t('validation.invalidEmail')
+  Object.assign(problems, invalidRecipients({ cc, bcc }))
   if (!draft.firstName.trim()) problems.firstName = t('app.newConversation.nameRequired')
   if (!draft.subject.trim()) problems.subject = t('validation.subjectCannotBeEmpty')
   if (!draft.text.trim()) problems.text = t('validation.messageCannotBeEmpty')
@@ -61,13 +43,13 @@ export function emailProblems(draft: EmailDraft, inbox: Inbox | undefined): Emai
 
 /** emailBody is the request for an e-mail. */
 export function emailBody(draft: EmailDraft, inbox: Inbox) {
-  const addresses = addressesOf(inbox)
+  const addresses = sendableAddresses(inbox.from, inbox.aliases)
   return {
     inbox_id: inbox.id,
     send_from: addresses.includes(draft.from) ? draft.from : (addresses[0] ?? ''),
     contact_email: draft.to.trim(),
-    cc: splitAddresses(draft.cc),
-    bcc: splitAddresses(draft.bcc),
+    cc: split(draft.cc),
+    bcc: split(draft.bcc),
     first_name: draft.firstName.trim(),
     last_name: draft.lastName.trim(),
     external_user_id: draft.contact?.external_user_id || undefined,
@@ -76,18 +58,11 @@ export function emailBody(draft: EmailDraft, inbox: Inbox) {
     team_id: draft.team,
     agent_id: draft.agent,
     subject: draft.subject.trim(),
-    content:
-      draft.source?.text === draft.text
-        ? draft.source.html
-        : toHtml(draft.text, draft.tokens, { rich: true }),
-    attachments: draft.files.flatMap(({ id }) => (id === undefined ? [] : [id])),
+    content: htmlOf(draft, true),
+    attachments: draft.files.flatMap(({ media }) => media?.id ?? []),
     initiator: 'agent'
   }
 }
-
-/** isTemplateReady tells whether every blank of the template was filled in. */
-export const isTemplateReady = (template: WhatsAppTemplate, values: Record<string, string>) =>
-  templateFields(template).every(({ key }) => values[key]?.trim())
 
 /** whatsAppBody is the request for a WhatsApp conversation, which always begins with a template. */
 export function whatsAppBody(draft: WhatsAppDraft, inbox: Inbox, template: WhatsAppTemplate) {
@@ -187,8 +162,6 @@ export async function findEmail({
       Date.parse(item.created_at) >= at - CLOCK_MARGIN
   )?.uuid
 }
-
-const digitsOf = (text: string | null) => (text ?? '').replace(/\D/g, '')
 
 /** findWhatsApp looks for the conversation the number may have now. */
 export async function findWhatsApp({

@@ -246,13 +246,6 @@ export interface PreviousConversation {
   last_message: string | null
   last_message_at: ISODate | null
 }
-export interface Participant {
-  id: number
-  first_name: string
-  last_name: string
-  avatar_url: string | null
-}
-
 export interface Media {
   // answer of POST /media (internal/media/models)
   id: number
@@ -639,14 +632,6 @@ export interface SLAPolicy {
   notifications: unknown[]
 }
 
-export interface SidebarCounts {
-  assigned: number
-  mentioned: number
-  unassigned: number
-  all: number
-  views: Record<string, number>
-}
-
 export interface View {
   id: number
   created_at: ISODate
@@ -684,22 +669,6 @@ export interface FilterGroup {
 }
 
 export type Filters = FilterLeaf[] | FilterGroup
-
-export interface ListQuery {
-  page?: number
-  page_size?: number
-  order_by?: string
-  order?: 'asc' | 'desc'
-  filters?: string /* JSON */
-}
-
-export interface SearchQuery {
-  query: string
-  page_size?: number
-  sort?: SearchSort
-  cursor?: string
-  filters?: string /* JSON */
-}
 
 export type SearchSort = 'newest' | 'oldest' | 'started_first' | 'started_last' // messages: only the first two
 
@@ -789,24 +758,4 @@ export interface AIThreadMessage {
   due_at: ISODate | null
   content: string
   meta: { preview?: string; [k: string]: unknown }
-}
-
-export interface UserNotification {
-  id: number
-  created_at: ISODate
-  updated_at: ISODate
-  user_id: number
-  notification_type: string
-  title: string
-  body: string | null
-  is_read: boolean
-  conversation_id: number | null
-  message_id: number | null
-  actor_id: number | null
-  meta: unknown
-  actor_first_name: string | null
-  actor_last_name: string | null
-  actor_avatar_url: string | null
-  conversation_uuid: string | null
-  message_uuid: string | null
 }

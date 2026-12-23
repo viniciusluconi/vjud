@@ -4,12 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { Button } from '@/ui/Button'
 import { NoteBox } from '@/ui/Card'
 import { Header } from '@/ui/Header'
 import { Field, Input } from '@/ui/Input'
 import { Screen } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
+import { useUnsaved } from '@/ui/useUnsaved'
 import {
   formatCaseNumber,
   isCaseNumber,
@@ -24,8 +26,10 @@ export function RegisterCaseScreen() {
   const insets = useSafeAreaInsets()
   const { number, searching, error } = useRegistration()
   useEffect(openRegistration, [])
+  useUnsaved(Boolean(number) && !searching)
+  useAnnounce(searching && t('viajud.cases.register.searching'))
   return (
-    <Screen header={<Header sheet leave="close" title={t('viajud.cases.register.title')} />}>
+    <Screen header={<Header leave="close" title={t('viajud.cases.register.title')} />}>
       <KeyboardAwareScrollView
         contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, space(6)) }]}
         keyboardShouldPersistTaps="handled"

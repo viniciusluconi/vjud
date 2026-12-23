@@ -1,4 +1,5 @@
-import { act, screen, userEvent } from '@testing-library/react-native'
+import { act, screen, userEvent, within } from '@testing-library/react-native'
+import { KeyboardController } from 'react-native-keyboard-controller'
 
 import { renderUi } from '../../../../testes/render'
 import type { Capabilities } from './messageActions'
@@ -12,12 +13,14 @@ const EVERYTHING: Capabilities = {
   deleteNote: false
 }
 
+const measure = jest.fn(async () => ({ x: 16, y: 300, width: 200, height: 60 }))
+
 async function open(capabilities: Partial<Capabilities> = {}, current?: string) {
   const chosen = jest.fn()
   await renderUi(<></>)
   await act(() => {
     void showMessageMenu({
-      frame: { x: 16, y: 300, width: 200, height: 60 },
+      measure,
       sent: false,
       capabilities: { ...EVERYTHING, ...capabilities },
       current
@@ -26,7 +29,10 @@ async function open(capabilities: Partial<Capabilities> = {}, current?: string) 
   return chosen
 }
 
-const options = () => screen.getAllByRole('menuitem').map(({ props }) => props.accessibilityLabel)
+const options = () =>
+  within(screen.getByTestId('menu-da-mensagem'))
+    .getAllByRole('button')
+    .map(({ props }) => props.accessibilityLabel)
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 300)))
 
 test('has what can be done to the message, and the quick reactions', async () => {
@@ -46,7 +52,7 @@ test('the reaction that is there is taken back when it is touched again', async 
 
 test('what WhatsApp does not take now is off, with the reason', async () => {
   await open({ replyAndReact: 'off', blocked: 'conversation.forward.windowClosed' })
-  expect(screen.getByRole('menuitem', { name: 'Responder' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Responder' })).toBeDisabled()
   expect(screen.getByText('Janela de 24 horas fechada')).toBeOnTheScreen()
   expect(screen.queryByRole('button', { name: 'Reagir 👍' })).toBeNull()
 })
@@ -54,6 +60,43 @@ test('what WhatsApp does not take now is off, with the reason', async () => {
 test('a note only has its own options', async () => {
   await open({ replyAndReact: 'hidden', forward: false, deleteNote: true })
   expect(options()).toEqual(['Copiar', 'Excluir nota'])
+})
+
+describe('while the person writes', () => {
+  const { dismiss, isVisible, setFocusTo } = jest.mocked(KeyboardController)
+  const choose = async (name: string) => {
+    await userEvent.press(screen.getByRole('button', { name }))
+    await settle()
+  }
+  beforeEach(() => {
+    jest.clearAllMocks()
+    isVisible.mockReturnValue(true)
+  })
+  afterEach(() => {
+    isVisible.mockReturnValue(false)
+  })
+
+  test('the bubble is measured where the keyboard leaves it', async () => {
+    let leave: () => void = () => undefined
+    dismiss.mockReturnValueOnce(new Promise((resolve) => (leave = resolve)))
+    await open()
+    expect(measure).not.toHaveBeenCalled()
+    await act(async () => leave())
+    expect(measure).toHaveBeenCalledTimes(1)
+    expect(options()).toContain('Copiar')
+  })
+
+  test('the keyboard comes back after what is done right there', async () => {
+    await open()
+    await choose('Copiar')
+    expect(setFocusTo).toHaveBeenCalledWith('current')
+  })
+
+  test('the keyboard does not come over what opens next', async () => {
+    await open()
+    await choose('Encaminhar')
+    expect(setFocusTo).not.toHaveBeenCalled()
+  })
 })
 
 describe('where the menu goes', () => {

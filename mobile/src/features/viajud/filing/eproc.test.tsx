@@ -1,7 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { getDocumentAsync } from 'expo-document-picker'
+import { useKeepAwake } from 'expo-keep-awake'
+import { router } from 'expo-router'
+import { AppState } from 'react-native'
 
 import { routes } from '@/navigation/routes'
+import { useLock } from '@/session/lock'
 import * as live from '../live'
 import {
   button,
@@ -20,6 +25,7 @@ import { signInAs } from '../../../../testes/render'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))
+jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }))
 jest.mock('@/lib/files', () => ({
   readBytes: async (uri: string) => {
     if (uri === 'copia-Apagado.pdf') throw new Error('No such file')
@@ -119,6 +125,8 @@ test('asks eproc about one case at a time, and waits for all before it can be se
   const first = later()
   await open([item(3), item(4)], { [options(3)]: () => first.promise })
   await act(async () => jest.advanceTimersByTime(60_000))
+  // An iPhone that locks itself would drop the question.
+  expect(jest.mocked(useKeepAwake)).toHaveBeenCalled()
   expect(times(asked, options(3))).toBe(1)
   expect(times(asked, options(4))).toBe(0)
   expect(asked.at(-1)!.body).toEqual({ versao: 2, assinatura: 'sig3', evento: 'PETIÇÃO' })
@@ -351,16 +359,101 @@ test('files one case after another, in order, and a refusal of one does not hold
   expect(screen.queryByRole('button', { name: /^Peticionar/ })).toBeNull()
 })
 
-test('the cases still to go are sent even if the screen is taken away', async () => {
+/** Each one leaves nobody watching the rest of the batch leave. */
+const absences: [string, () => void][] = [
+  ['the screen is taken away', () => signInAs(['viajud:read'])],
+  ['someone else signs in', () => signInAs(['viajud:read', 'viajud:file'], { id: 8 })],
+  ['the app is locked', () => useLock.setState({ locked: true })],
+  [
+    'the app was left, even for a moment',
+    () => {
+      const listeners = jest.mocked(AppState.addEventListener).mock.calls
+      for (const state of ['background', 'active'] as const)
+        listeners.forEach(([, listener]) => listener(state as never))
+    }
+  ]
+]
+test.each(absences)('when %s, the cases still to go wait for a new review', async (_, leave) => {
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => undefined })
   const first = later()
-  await open([item(3), item(4)], { [order(3)]: () => first.promise })
+  await open([item(3), item(4), item(5)], { [order(3)]: () => first.promise })
+  await answered()
+  await readReview()
+  await confirm('Peticionar em 3 processos')
+  await act(async () => leave())
+  await first.answer({ ok: true, id: 1 })
+  await act(async () => useLock.setState({ locked: false }))
+  expect(orders().map(({ what }) => what)).toEqual([order(3)])
+  const told = screen.queryByText('Fora do envio (2)')
+  if (told) {
+    expect(screen.getAllByText(/^Não foi enviado: o envio parou/)).toHaveLength(2)
+    expect(button('Abrir nova conferência')).toBeEnabled()
+  } else {
+    expect(toasts()).toEqual([
+      'success: 1 processo na fila de protocolo do eproc. Confira os processos que ficaram fora do envio.'
+    ])
+  }
+  jest.restoreAllMocks()
+})
+
+test('the screen stays on only while something is asked of the court', async () => {
+  const awake = jest.mocked(useKeepAwake)
+  await open([item(3)])
+  await answered()
+  awake.mockClear()
+  await readReview()
+  expect(awake).not.toHaveBeenCalled()
+  const sending = later()
+  asked = serve({ [order(3)]: () => sending.promise })
+  await confirm(FILE)
+  expect(awake).toHaveBeenCalled()
+  await sending.answer({ ok: true, id: 1 })
+})
+
+test('the last button waits for a list to leave, so a second touch on an option does not send', async () => {
+  await open([item(3)])
+  await answered()
+  await readReview()
+  await pause()
+  expect(button(FILE)).toBeEnabled()
+  // The event already chosen: nothing changes, and the list closes over the button.
+  await choose('Evento a ser lançado', 'PETIÇÃO')
+  expect(button(FILE)).toBeDisabled()
+  await pause()
+  expect(button(FILE)).toBeEnabled()
+})
+
+test('PDFs that together are more than the server takes are refused when they are added', async () => {
+  await open([item(3)])
+  await answered()
+  jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+    canceled: false,
+    assets: ['Laudo.pdf', 'Fotos.pdf'].map((name) => ({
+      name,
+      size: 60 * 1024 * 1024,
+      uri: `copia-${name}`,
+      lastModified: 0
+    }))
+  })
+  await press('Adicionar outros documentos em PDF a 5003-3')
+  expect(await screen.findByText('Laudo.pdf')).toBeVisible()
+  expect(screen.queryByText('Fotos.pdf')).toBeNull()
+  expect(toasts()).toEqual([expect.stringMatching(/^error: Fotos\.pdf não coube/)])
+})
+
+test('with several cases in doubt, checking one goes back to the others', async () => {
+  const lose = () => {
+    throw new Dropped()
+  }
+  await open([item(3), item(4)], { [order(3)]: lose, [order(4)]: lose })
   await answered()
   await readReview()
   await confirm('Peticionar em 2 processos')
-  await act(async () => signInAs(['viajud:read']))
-  await first.answer({ ok: true, id: 1 })
-  expect(orders().map(({ what }) => what)).toEqual([order(3), order(4)])
-  expect(toasts()).toEqual(['success: 2 processos na fila de protocolo do eproc.'])
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Conferir protocolo' })[0]!)
+  expect(screen).toHavePathnameWithParams('/conferencia/3?aba=intimacoes')
+  await act(async () => router.back())
+  expect(screen.getByText('5003-3')).toBeOnTheScreen()
+  expect(screen.getByText('5004-4')).toBeOnTheScreen()
 })
 
 test('the one case without an answer is told apart from the refused ones', async () => {
@@ -382,10 +475,13 @@ test('the one case without an answer is told apart from the refused ones', async
         {
           id: 1,
           estado: 'incerto',
-          atualizado_em: '2026-12-22T17:30:00Z',
+          renuncia: false,
+          mensagem: 'O eproc pode ter recebido a petição.',
+          atualizado_em: '2099-01-01T00:00:00Z',
           usuario: 'Helena Duarte'
         }
       ],
+      renuncia_atos: [],
       renuncias: []
     }
   })
@@ -415,6 +511,38 @@ test('when none is known to be in the queue, it does not say that there are none
   await confirm(FILE)
   expect(screen.getByText('O resultado deste pedido não é conhecido.')).toBeVisible()
   expect(screen.queryByText(/na fila de protocolo/)).toBeNull()
+})
+
+test('a session that is over at the moment of sending says that the petition did not go', async () => {
+  await open([item(3)], {
+    [order(3)]: () => {
+      throw new Refusal(401, 'Sessão inválida ou expirada')
+    }
+  })
+  await answered()
+  await readReview()
+  await confirm(FILE)
+  expect(toasts()).toEqual([
+    'error: Sessão inválida ou expirada Confira a situação dos processos antes de tentar novamente.'
+  ])
+})
+
+test('a doubt that comes after the session ended stays with who made the order', async () => {
+  const first = later()
+  await open([item(3)], { [order(3)]: () => first.promise })
+  await answered()
+  await readReview()
+  await confirm(FILE)
+  const { userId } = JSON.parse((await AsyncStorage.getItem('vjud.pedido'))!)
+  await act(async () => signInAs(['viajud:read'], { id: userId + 1 }))
+  await first.fail(new Dropped())
+  expect(toasts()).toEqual([
+    expect.stringMatching(/^error: O resultado deste pedido não é conhecido/)
+  ])
+  expect(JSON.parse((await AsyncStorage.getItem('vjud.pedido'))!)).toMatchObject({
+    ids: [3],
+    userId
+  })
 })
 
 test('a PDF the phone can no longer read keeps only its case from going, and nothing is in doubt', async () => {

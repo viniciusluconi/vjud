@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { KeyboardController } from 'react-native-keyboard-controller'
 import Animated, {
   Easing,
   runOnJS,
@@ -28,7 +29,7 @@ type Choice = { action: MessageAction } | { emoji: string }
 
 interface Options {
   /** Where the bubble is: it stays in view, and the menu goes beside it. */
-  frame: Frame
+  measure: () => Promise<Frame>
   /** The bubble is at the right. */
   sent: boolean
   capabilities: Capabilities
@@ -37,13 +38,26 @@ interface Options {
 }
 
 /** showMessageMenu opens the menu of a message over the thread, with the quick reactions. */
-export const showMessageMenu = (options: Options) =>
-  present<Choice>((overlay) => <MessageMenu {...overlay} {...options} />)
+export async function showMessageMenu({ measure, ...options }: Options) {
+  const typing = KeyboardController.isVisible()
+  // The keyboard goes when the menu opens, and the thread comes down with it: only then the bubble is in its place.
+  if (typing) await KeyboardController.dismiss()
+  const frame = await measure()
+  const choice = await present<Choice>((overlay) => (
+    <MessageMenu {...overlay} {...options} frame={frame} />
+  ))
+  const staysHere = !choice || 'emoji' in choice || choice.action === 'copy'
+  if (typing && staysHere) KeyboardController.setFocusTo('current')
+  return choice
+}
 
 const WIDTH = 217
 const EDGE = 12
 const GAP = 8
 const BAR_HEIGHT = 50
+// Between the reactions there is room for each to take 44 points of the finger.
+const BAR_WIDTH = 314
+const REACTION_SLOP = { top: 5, bottom: 5, left: 2, right: 2 }
 const OPEN_MS = 200
 const CLOSE_MS = 100
 const ease = Easing.bezier(...easing.out)
@@ -74,7 +88,7 @@ function MessageMenu({
   sent,
   capabilities,
   current
-}: OverlayProps<Choice> & Options) {
+}: OverlayProps<Choice> & Omit<Options, 'measure'> & { frame: Frame }) {
   const styles = useStyles()
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -123,7 +137,7 @@ function MessageMenu({
     <Pressable
       onPress={() => pick({ action })}
       disabled={disabled}
-      accessibilityRole="menuitem"
+      accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
@@ -158,11 +172,19 @@ function MessageMenu({
         accessibilityLabel={t('globals.messages.close')}
       />
       {reacts ? (
-        <Animated.View style={[styles.bar, side, { top: place.bar }, grow]}>
+        <Animated.View
+          style={[
+            styles.bar,
+            side,
+            { top: place.bar, width: Math.min(BAR_WIDTH, width - 2 * EDGE) },
+            grow
+          ]}
+        >
           {QUICK_REACTIONS.map((emoji) => (
             <Pressable
               key={emoji}
               onPress={() => pick({ emoji: emoji === current ? '' : emoji })}
+              hitSlop={REACTION_SLOP}
               accessibilityRole="button"
               accessibilityLabel={`${t('conversation.message.react')} ${emoji}`}
               accessibilityState={{ selected: emoji === current }}
@@ -179,6 +201,7 @@ function MessageMenu({
           ))}
           <Pressable
             onPress={() => pick({ action: 'react' })}
+            hitSlop={REACTION_SLOP}
             accessibilityRole="button"
             accessibilityLabel={t('conversation.reactions.more')}
             style={[styles.reaction, styles.more]}
@@ -188,9 +211,9 @@ function MessageMenu({
         </Animated.View>
       ) : null}
       <Animated.View
+        testID="menu-da-mensagem"
         style={[styles.menu, side, { top: place.menu }, grow]}
         onLayout={({ nativeEvent }) => setMenuHeight(nativeEvent.layout.height)}
-        accessibilityRole="menu"
       >
         {replyAndReact === 'hidden'
           ? null
@@ -246,7 +269,7 @@ const useStyles = createStyles((colors, { scheme }) => {
       position: 'absolute',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space(0.5),
+      justifyContent: 'space-between',
       height: BAR_HEIGHT,
       padding: space(1),
       borderRadius: 999,

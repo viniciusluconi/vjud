@@ -1,4 +1,3 @@
-import { AccessibilityInfo } from 'react-native'
 import { create } from 'zustand'
 
 import { errorMessage } from '@/api/errors'
@@ -18,6 +17,8 @@ export interface ToastItem {
   tone: ToastTone
   text: string
   action?: ToastAction
+  /** How long it stays, in milliseconds, from when it is on the screen. */
+  lifetime: number
 }
 
 interface ToastState {
@@ -38,16 +39,15 @@ export const dismissToast = (id: number) =>
 
 function show(tone: ToastTone, text: string, action?: ToastAction) {
   if (!text) return
-  const id = nextId++
+  const reading = Math.max(LIFETIME, text.length * LETTER_MS)
+  const lifetime = action ? (action.duration ?? reading * 2) : reading
   useToasts.setState(({ items }) => ({
     // The same notice twice in a row only renews the first.
-    items: [...items.filter((item) => item.text !== text), { id, tone, text, action }].slice(
-      -MAX_ITEMS
-    )
+    items: [
+      ...items.filter((item) => item.text !== text),
+      { id: nextId++, tone, text, action, lifetime }
+    ].slice(-MAX_ITEMS)
   }))
-  AccessibilityInfo.announceForAccessibility(text)
-  const lifetime = Math.max(LIFETIME, text.length * LETTER_MS)
-  setTimeout(() => dismissToast(id), action ? (action.duration ?? lifetime * 2) : lifetime)
 }
 
 /** toast tells how something ended, over any screen. */

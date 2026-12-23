@@ -1,11 +1,12 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 import { queryClient } from '@/api/queries'
 import type { CaseDetail, FilingRecord } from '@/api/types/viajud'
+import { useOpenFile } from '@/features/arquivos/open'
 import { routes } from '@/navigation/routes'
 import { endSession } from '@/session'
 import { useToasts } from '@/ui/toast'
-import { renderUi, signInAs } from '../../../../testes/render'
+import { openOptions, renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { caseDetail, COURTS, notice, PETITION, waiver } from '../../../../testes/viajud'
@@ -26,9 +27,11 @@ const sent = () => asked.filter(({ what }) => what.startsWith('POST'))
 const toasts = () => useToasts.getState().items.map(({ tone, text }) => `${tone}: ${text}`)
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.press(button(name))
-const openTab = (name: string) => fireEvent.press(screen.getByRole('tab', { name }))
+/** A tab is read with how many it has: "Petições, 1". */
+const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}(, \\d+)?$`) })
+const openTab = (name: string) => fireEvent.press(tab(name))
 const activeTab = () =>
-  screen.getAllByRole('tab').find(({ props }) => props.accessibilityState?.selected)?.props
+  screen.getAllByRole('button').find(({ props }) => props.accessibilityState?.selected)?.props
     .accessibilityLabel
 
 const ready = {
@@ -85,7 +88,7 @@ describe('opening', () => {
     expect(screen.getByText('Você')).toBeVisible()
     await press(/^Assinar e protocolar no Projudi/)
     // The review sends; this page only opens it.
-    expect(router.push).toHaveBeenCalledWith({
+    expect(router.navigate).toHaveBeenCalledWith({
       pathname: '/protocolo/projudi',
       params: { ids: '12' }
     })
@@ -96,6 +99,8 @@ describe('opening', () => {
     await open(ready, { tab: 'analise' })
     expect(await screen.findByText('Requerer a penhora.')).toBeVisible()
     expect(activeTab()).toBe('Análise')
+    // Asked for once: the same tab may be asked for again later.
+    expect(router.setParams).toHaveBeenCalledWith({ aba: undefined })
     await screen.unmount()
     await open(ready, { tab: 'autos' })
     await screen.findByText('Peça pronta')
@@ -110,7 +115,7 @@ describe('opening', () => {
     status = 'concluido'
     await refresh()
     expect(await screen.findByText('Peça pronta')).toBeVisible()
-    expect(activeTab()).toBe('Intimações')
+    expect(activeTab()).toBe('Intimações, 1')
   })
 
   test('a case that is not there says so, and can be tried again', async () => {
@@ -143,7 +148,37 @@ describe('opening', () => {
   })
 })
 
+test('a download holds nothing else', async () => {
+  let done: (value: unknown) => void = () => undefined
+  await open(
+    {
+      ...ready,
+      arquivos: [PETITION, { ...PETITION, nome: 'Petição.docx', caminho: 'a.docx', tipo: 'docx' }]
+    },
+    {
+      tab: 'peca',
+      routes: { [`POST ${BASE}/zip`]: () => new Promise((resolve) => (done = resolve)) }
+    }
+  )
+  await fireEvent.press(await screen.findByRole('button', { name: 'Baixar todos' }))
+  expect(button('Baixar todos')).toBeBusy()
+  expect(button(/^Assinar e protocolar no Projudi/)).toBeEnabled()
+  await act(async () => done(null))
+})
+
 describe('who may do what', () => {
+  test('a manager who may not write is not offered what the server would refuse', async () => {
+    const held = { ...ready, bloqueado_por: 9, bloqueado_nome: 'Rafael' }
+    await open(held, { permissions: ['viajud:read', 'viajud:write', 'viajud:manage'] })
+    await screen.findByText('Peça pronta')
+    await press(/^Mais ações do processo/)
+    expect(openOptions()).toContain('Assumir o processo')
+    await screen.unmount()
+    await open(held, { permissions: ['viajud:read', 'viajud:manage'] })
+    await screen.findByText('Peça pronta')
+    expect(screen.queryByRole('button', { name: /^Mais ações do processo/ })).toBeNull()
+  })
+
   test('a reader sees the case and no button that changes it', async () => {
     await open({ ...ready, orientacao: 'Pedir urgência.' }, { permissions: READER })
     await screen.findByText('Peça pronta')
@@ -277,7 +312,7 @@ describe('writing about the case', () => {
     const chooseFetchOnly = async () => {
       await waitFor(() => expect(button(/^Mais ações do processo/)).toBeEnabled())
       await press(/^Mais ações do processo/)
-      await fireEvent.press(await screen.findByRole('menuitem', { name: 'Só baixar os autos' }))
+      await fireEvent.press(await screen.findByRole('button', { name: 'Só baixar os autos' }))
     }
     await chooseFetchOnly()
     expect(await screen.findByText('Só baixar os autos?')).toBeOnTheScreen()
@@ -324,7 +359,7 @@ describe('notices and what was sent to the court', () => {
       }
     })
     expect(await screen.findByText(/O envio pode ter sido concluído/)).toBeVisible()
-    expect(activeTab()).toBe('Intimações')
+    expect(activeTab()).toBe('Intimações, 1')
     expect(
       screen.getByText(/A intimação foi aberta pelo sistema: o prazo está correndo\./)
     ).toBeVisible()
@@ -388,10 +423,32 @@ describe('notices and what was sent to the court', () => {
     expect(screen.getByText('O processo saiu da lista.')).toBeVisible()
     expect(screen.getByText('Confirmando a renúncia.')).toBeVisible()
     await press(/^Renunciar este prazo/)
-    expect(router.push).toHaveBeenCalledWith({
+    expect(router.navigate).toHaveBeenCalledWith({
       pathname: '/renuncia/projudi',
       params: { id: '12', chave: 'n2' }
     })
+  })
+
+  test('a deadline waits for what is running on the case', async () => {
+    let done: (value: unknown) => void = () => undefined
+    await open(
+      {
+        status: 'nova',
+        intimacoes: [notice(), notice()],
+        renuncia_atos: [waiver(), waiver({ chave: 'n2', pode: true })]
+      },
+      {
+        tab: 'intimacoes',
+        routes: {
+          [`POST ${BASE}/processos/12/assumir`]: () => new Promise((resolve) => (done = resolve))
+        }
+      }
+    )
+    expect(await screen.findByRole('button', { name: /^Renunciar este prazo/ })).toBeEnabled()
+    await press(/^Reservar para mim/)
+    expect(button(/^Renunciar este prazo/)).toBeDisabled()
+    await act(async () => done(null))
+    await waitFor(() => expect(button(/^Renunciar este prazo/)).toBeEnabled())
   })
 
   test('choosing what to waive leads to the notices of this same page', async () => {
@@ -405,8 +462,8 @@ describe('notices and what was sent to the court', () => {
     await screen.findByText('Sem peça')
     expect(activeTab()).toBe('Análise')
     await press(/^Escolher na aba Intimações o prazo a renunciar/)
-    expect(activeTab()).toBe('Intimações')
-    expect(router.push).not.toHaveBeenCalled()
+    expect(activeTab()).toBe('Intimações, 2')
+    expect(router.navigate).not.toHaveBeenCalled()
   })
 })
 
@@ -444,12 +501,11 @@ describe('the case files', () => {
     await press('Demais documentos dos autos (9)')
     expect(screen.getByText('Sem texto legível')).toBeVisible()
     await fireEvent.press(screen.getByText(/mov\. 4\.1 · Procuração/))
-    expect(router.push).toHaveBeenCalledWith(
-      routes.file({
-        name: 'mov. 4.1 · Procuração.pdf',
-        path: `${BASE}/processos/12/documentos?nome=4.pdf`
-      })
-    )
+    expect(router.navigate).toHaveBeenCalledWith(routes.file())
+    expect(useOpenFile.getState().file).toEqual({
+      name: 'mov. 4.1 · Procuração.pdf',
+      path: `${BASE}/processos/12/documentos?nome=4.pdf`
+    })
   })
 
   test('a search looks in both groups, without accents, and by why the AI read each one', async () => {
@@ -505,11 +561,14 @@ test('the versions tell where each one came from and which was filed', async () 
   expect(screen.getByText('Petição v1')).toBeVisible()
   expect(screen.getByText('Primeira versão')).toBeVisible()
   expect(screen.getByText('Protocolada no Projudi')).toBeVisible()
-  expect(screen.getByText('18/10 às 19:08 · nº 000123')).toBeVisible()
+  // The year only shows when it is not this one.
+  expect(screen.getByText(/^18\/10(\/2026)? às 19:08 · nº 000123$/)).toBeVisible()
   expect(screen.getByText('Sem arquivos')).toBeVisible()
   await press('Abrir · PDF')
-  expect(router.push).toHaveBeenCalledWith(
-    routes.file({ name: 'Petição.pdf', path: `${BASE}/arquivos?caminho=a.pdf&ver=1` })
-  )
-  expect(within(screen.getByRole('tab', { name: 'Petições' })).getByText('1')).toBeVisible()
+  expect(router.navigate).toHaveBeenCalledWith(routes.file())
+  expect(useOpenFile.getState().file).toEqual({
+    name: 'Petição.pdf',
+    path: `${BASE}/arquivos?caminho=a.pdf&ver=1`
+  })
+  expect(screen.getByRole('button', { name: 'Petições, 1' })).toBeSelected()
 })

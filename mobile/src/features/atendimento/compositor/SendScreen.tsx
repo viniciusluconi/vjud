@@ -18,10 +18,10 @@ import { Toaster } from '@/ui/Toaster'
 import { filePath, pictureSource } from '../conversa/attachments'
 import { DocumentIcon } from '../conversa/DocumentCard'
 import { useVideoPoster } from '../conversa/videoPoster'
-import type { StagedFile } from './drafts'
+import type { StagedFile } from './content'
 import { EmojiPanel } from './EmojiPanel'
 import { FilePreview } from './FilePreview'
-import { asFileLike, discardFiles, kindOfFile, removeFile, sendAhead } from './files'
+import { asFileLike, discardFiles, kindOfFile, removeFile, sendAhead, useProgress } from './files'
 import { chooseSource } from './menu'
 import { MessageField, type FieldHandle } from './MessageField'
 import { QuoteLine } from './Pieces'
@@ -43,7 +43,8 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
   const styles = useStyles()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const { content, slot, kind, sending } = composer
+  const { content, place, kind, sending } = composer
+  const isNote = kind === 'private_note'
   // Sent or thrown away, they stay in sight while the screen leaves.
   const [files, setFiles] = useState(content.files)
   if (content.files.length && content.files !== files) setFiles(content.files)
@@ -55,9 +56,9 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
   if (keys.join() !== known.join()) {
     // A new file comes up selected, and the neighbour of one that was taken out.
     const added = keys.find((key) => !known.includes(key))
-    const place = Math.min(known.indexOf(chosen ?? ''), keys.length - 1)
+    const next = Math.min(known.indexOf(chosen ?? ''), keys.length - 1)
     if (added) setChosen(added)
-    else if (!keys.includes(chosen ?? '')) setChosen(keys[Math.max(0, place)])
+    else if (!keys.includes(chosen ?? '')) setChosen(keys[Math.max(0, next)])
     setKnown(keys)
   }
   const selected = files.find(({ key }) => key === chosen) ?? files[0]
@@ -70,7 +71,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
       action: t('conversation.media.discard'),
       variant: 'destructive'
     })
-    if (sure) discardFiles(slot)
+    if (sure) discardFiles(place)
   }
 
   return (
@@ -135,7 +136,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
           <View style={styles.writing}>
             {emoji ? <EmojiPanel onPick={composer.insert} /> : <Suggestions composer={composer} />}
             <QuoteLine composer={composer} />
-            <View style={[styles.caption, kind === 'private_note' && styles.private]}>
+            <View style={[styles.caption, isNote && styles.private]}>
               <MessageField
                 ref={field}
                 value={content.text}
@@ -143,11 +144,12 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                 onSelect={composer.onSelect}
                 onBlur={composer.onBlur}
                 placeholder={t('conversation.media.addCaption')}
+                label={isNote ? t('globals.terms.privateNote', 1) : undefined}
                 style={styles.text}
               />
               <IconButton
                 icon="mood-outline-rounded"
-                label={t('globals.messages.addEmoji')}
+                label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
                 color={emoji ? 'primary' : 'mutedForeground'}
                 onPress={() => setEmoji(!emoji)}
                 style={styles.emoji}
@@ -169,9 +171,9 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                   selected={file.key === selected?.key}
                   onPress={() => {
                     setChosen(file.key)
-                    if (file.failed) void sendAhead(slot, file.key)
+                    if (file.failed) void sendAhead(place, file.key)
                   }}
-                  onRemove={() => removeFile(slot, file.key)}
+                  onRemove={() => removeFile(place, file.key)}
                 />
               ))}
               <Pressable
@@ -229,7 +231,8 @@ function Thumbnail({
   onRemove: () => void
 }) {
   const styles = useStyles()
-  const { name, media, failed, progress = 0 } = file
+  const { name, media, failed } = file
+  const progress = useProgress((all) => all[file.key] ?? 0)
   const kind = kindOfFile(file.type)
   const poster = useVideoPoster(asFileLike(file), kind === 'video')
   const picture =
@@ -269,7 +272,7 @@ function Thumbnail({
       {selected ? (
         <Pressable
           onPress={onRemove}
-          hitSlop={10}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={`${t('globals.messages.removeAttachment')}: ${name}`}
           style={styles.remove}
@@ -303,7 +306,8 @@ const useStyles = createStyles((colors) => ({
   },
   private: { backgroundColor: colors.private },
   text: { flex: 1, fontSize: 17, lineHeight: 25, maxHeight: 125, marginVertical: space(1.5) },
-  emoji: { width: 36, height: 36 },
+  // Smaller to the box around it than to the finger.
+  emoji: { margin: -2 },
   bottom: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -100,10 +100,7 @@ export async function restoreInbox() {
   useListChoice.setState({ inbox: Number(saved) || null, ready: true })
 }
 
-export function forgetChoice() {
-  chooseInbox(null)
-  useListChoice.setState(NOTHING)
-}
+export const forgetChoice = () => useListChoice.setState(NOTHING)
 
 export interface OpenList {
   list: ListRef

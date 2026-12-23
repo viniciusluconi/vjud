@@ -15,21 +15,20 @@ import { Sheet } from '@/ui/Sheet'
 import { Loading } from '@/ui/Spinner'
 import { Centered, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import type { Kind } from './drafts'
-import { describeAction, macrosQuery, macroTextQuery } from './macros'
+import { describeAction, macrosQuery, macroTextQuery, type MacroView } from './macros'
 
 const WAIT = 300
 
 /** chooseMacro lists the macros for what is being written, and shows one before it is used. */
-export const chooseMacro = (kind: Kind) =>
-  present<MacroCompact>((overlay) => <MacroSheet {...overlay} kind={kind} />)
+export const chooseMacro = (view: MacroView) =>
+  present<MacroCompact>((overlay) => <MacroSheet {...overlay} view={view} />)
 
 function MacroSheet({
   visible,
   close,
   onClosed,
-  kind
-}: OverlayProps<MacroCompact> & { kind: Kind }) {
+  view
+}: OverlayProps<MacroCompact> & { view: MacroView }) {
   const [search, setSearch] = useState('')
   const [shown, setShown] = useState<MacroCompact>()
   return (
@@ -43,19 +42,19 @@ function MacroSheet({
       {shown ? (
         <Details macro={shown} onBack={() => setShown(undefined)} onUse={() => close(shown)} />
       ) : (
-        <List kind={kind} search={search} onSearch={setSearch} onChoose={setShown} />
+        <List view={view} search={search} onSearch={setSearch} onChoose={setShown} />
       )}
     </Sheet>
   )
 }
 
 function List({
-  kind,
+  view,
   search,
   onSearch,
   onChoose
 }: {
-  kind: Kind
+  view: MacroView
   search: string
   onSearch: (text: string) => void
   onChoose: (macro: MacroCompact) => void
@@ -63,7 +62,7 @@ function List({
   const styles = useStyles()
   const term = useDebounced(search.trim(), WAIT)
   const { data, error, isFetching, refetch } = useQuery({
-    ...macrosQuery(kind, term),
+    ...macrosQuery(view, term),
     placeholderData: keepPreviousData
   })
   return (

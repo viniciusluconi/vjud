@@ -6,14 +6,15 @@ import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
+import { isPicture } from '@/shared/atendimento'
 import { bubble, createStyles, space, type ColorName } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
-import { isPicture, listedFiles, pictureSource, thumbnailPath } from './attachments'
+import { listedFiles, pictureSource, thumbnailPath } from './attachments'
 import { officeName } from './messageActions'
 import { Touch } from './Touch'
 import { Runs } from './WhatsAppText'
-import { readInline } from './whatsappText'
+import { readInline } from './whatsappFormat'
 
 type Media = NonNullable<ReplyRef['media']>
 
@@ -122,6 +123,6 @@ const useStyles = createStyles((colors) => ({
   line: { flexDirection: 'row', gap: space(1) },
   icon: { marginTop: 2 },
   text: { flexShrink: 1, fontSize: 13.2, lineHeight: 20 },
-  missing: { fontFamily: fonts.italic },
+  missing: fonts.italic,
   picture: { width: 54, alignSelf: 'stretch', maxHeight: 94 }
 }))

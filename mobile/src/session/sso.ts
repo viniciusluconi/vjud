@@ -5,6 +5,7 @@ import { readEnvelope, send } from '@/api/client'
 import { ApiError } from '@/api/errors'
 import type { AppInfo } from '@/api/types/account'
 import { t, type TextKey } from '@/i18n'
+import { readQuery } from '@/lib/text'
 import { deviceDescription } from './device'
 import { openAppSession, type AppLogin } from './index'
 
@@ -28,16 +29,6 @@ const toBase64Url = (base64: string) =>
 const randomText = () =>
   Array.from(Crypto.getRandomBytes(32), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
-export function readReturn(url: string) {
-  const query = url.split('?')[1]?.split('#')[0] ?? ''
-  return Object.fromEntries(
-    query
-      .split('&')
-      .filter(Boolean)
-      .map((pair) => pair.split('=').map(decodeURIComponent) as [string, string])
-  )
-}
-
 /** signInWithProvider opens the provider's page. False when the person closes it. */
 export async function signInWithProvider(server: string, appInfo: AppInfo, provider: number) {
   const verifier = randomText()
@@ -56,7 +47,7 @@ export async function signInWithProvider(server: string, appInfo: AppInfo, provi
   )
   if (result.type !== 'success') return false
 
-  const answer = readReturn(result.url)
+  const answer = readQuery(result.url)
   if (answer.error) {
     throw new ApiError('unauthorized', t(ERRORS[answer.error] ?? 'auth.oidcLoginFailed'))
   }

@@ -4,7 +4,6 @@
   "app.filter.between": "entre",
   "app.filter.contains": "contém",
   "app.filter.equals": "é igual a",
-  "app.filter.from": "De",
   "app.filter.incomplete": "Complete os filtros destacados.",
   "app.filter.notContains": "não contém",
   "app.filter.notEquals": "é diferente de",
@@ -16,10 +15,10 @@
   "app.list.noAccess": "Você não tem acesso às conversas",
   "app.list.noAccessHint": "Quem administra o Vjud no escritório pode liberar o seu acesso.",
   "app.list.unassigned": "Não atribuídas",
+  "app.sla.left": "Tempo restante: {time}",
   "app.swipe.assign": "Atribuir",
   "app.swipe.delete": "Apagar",
   "app.swipe.pin": "Fixar",
   "app.swipe.tag": "Etiquetar",
-  "app.swipe.unpin": "Desafixar",
-  "app.swipe.unread": "Não lida"
+  "app.swipe.unpin": "Desafixar"
 }

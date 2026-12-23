@@ -5,17 +5,11 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import type { SharedFile } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { formatDuration, isPicture, isVideo } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
-import {
-  duration,
-  filePath,
-  isPicture,
-  isVideo,
-  pictureSource,
-  thumbnailPath
-} from '../conversa/attachments'
+import { filePath, pictureSource, thumbnailPath } from '../conversa/attachments'
 import { DocumentIcon } from '../conversa/DocumentCard'
 import { useVideoPoster } from '../conversa/videoPoster'
 
@@ -103,7 +97,7 @@ function Film({ attachment }: Attached) {
         <Icon name="videocam-outline-rounded" size={14} tint={fixedColors.white} />
         {poster ? (
           <Text size="11" style={styles.onPhoto}>
-            {duration(poster.seconds)}
+            {formatDuration(poster.seconds)}
           </Text>
         ) : null}
       </View>

@@ -1,28 +1,28 @@
 # The main screens, for who already signed in.
 appId: com.viniciusluconi.vjud
 ---
-- takeScreenshot: ${PASTA}/10-inicio
+- takeScreenshot: 10-inicio
 - swipe:
     direction: UP
 - swipe:
     direction: UP
-- takeScreenshot: ${PASTA}/11-inicio-prazos
+- takeScreenshot: 11-inicio-prazos
 - tapOn:
     id: aba-intimacoes
 - waitForAnimationToEnd
-- takeScreenshot: ${PASTA}/20-intimacoes
+- takeScreenshot: 20-intimacoes
 - tapOn:
     id: aba-processos
 - waitForAnimationToEnd
-- takeScreenshot: ${PASTA}/30-processos
+- takeScreenshot: 30-processos
 - tapOn:
     id: aba-conversas
 - waitForAnimationToEnd
-- takeScreenshot: ${PASTA}/50-conversas
+- takeScreenshot: 50-conversas
 - tapOn:
     id: aba-mais
 - waitForAnimationToEnd
-- takeScreenshot: ${PASTA}/80-mais
+- takeScreenshot: 80-mais
 - runFlow:
     file: abrir.yaml
     env: { NOME: 31-processo-analise, ENDERECO: 'processo/${PROCESSO}?aba=analise' }

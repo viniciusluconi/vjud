@@ -10,7 +10,7 @@ import { Centered, ErrorState } from '@/ui/states'
 import { toast } from '@/ui/toast'
 import { saveContact } from './contact'
 import { ContactForm } from './ContactForm'
-import { tellFailure } from './failure'
+import { tellFailure } from '@/api/failure'
 import { contactKeys, contactQuery } from './queries'
 
 /** EditContactScreen changes a contact, from their page or from a conversation. */
@@ -21,7 +21,7 @@ export function EditContactScreen() {
   // Every field is written back, so the form only opens over what is in the server now.
   const contact = query.dataUpdatedAt >= openedAt ? query.data : undefined
   return (
-    <Screen header={<Header sheet title={t('contact.editContact')} leave="close" />}>
+    <Screen header={<Header title={t('contact.editContact')} leave="close" />}>
       {contact ? (
         <ContactForm
           stored={contact}

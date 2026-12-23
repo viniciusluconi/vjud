@@ -38,6 +38,12 @@ const withPdf = (item: EprocDraft, file: UploadFile): EprocDraft => ({
   documentos: [...item.documentos, eprocExtra(item, file)]
 })
 
+// What the server takes in one request, with some room for what is not a file.
+const MAX_BYTES = 99 * 1024 * 1024
+
+const sizeOf = ({ documentos }: EprocDraft) =>
+  documentos.reduce((total, { arquivo }) => total + (arquivo?.size ?? 0), 0)
+
 /** EprocFilingItem is one case under review in a filing on eproc. */
 export function EprocFilingItem({
   item,
@@ -86,6 +92,10 @@ export function EprocFilingItem({
     const fresh = files.filter((file) => {
       if (hasDocumentNamed(named, file.name)) {
         toast.error(t('viajud.filing.eproc.sameName', { name: file.name }))
+        return false
+      }
+      if (sizeOf(named) + (file.size ?? 0) > MAX_BYTES) {
+        toast.error(t('app.court.filesTooLarge', { name: file.name }))
         return false
       }
       named = withPdf(named, file)

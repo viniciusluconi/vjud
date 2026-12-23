@@ -4,7 +4,7 @@
   "app.case.fetchOnly.title": "Só baixar os autos?",
   "app.cases.register.canClose": "Você pode fechar esta tela. O aviso aparece quando terminar.",
   "app.cases.register.digits": "O número completo tem 20 dígitos.",
-  "app.cases.register.uncertain": "A pesquisa pode ter terminado no servidor. Tente de novo: se o processo já estiver cadastrado, ele abre na hora.",
+  "app.cases.register.uncertain": "A pesquisa pode ter terminado mesmo assim. Tente de novo: se o processo já estiver cadastrado, ele abre na hora.",
   "app.files.noneFound": "Nenhum documento encontrado",
   "app.files.search": "Buscar documento",
   "app.petition.noneReason": "O motivo está na aba Análise.",

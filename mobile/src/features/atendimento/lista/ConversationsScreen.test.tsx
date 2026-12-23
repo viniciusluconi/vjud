@@ -4,7 +4,7 @@ import { Dimensions, ScrollView, type ScrollViewInstance } from 'react-native'
 import type { ConversationListItem } from '@/api/types/atendimento'
 import { useToasts } from '@/ui/toast'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
-import { renderUi, signInAs } from '../../../../testes/render'
+import { openOptions, renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { ConversationsScreen } from './ConversationsScreen'
@@ -30,6 +30,14 @@ const person = (uuid: string, name: string, change: Partial<ConversationListItem
   return { ...row, contact: { ...row.contact, first_name: name, last_name: '' } }
 }
 const inbox = (id: number, name: string, channel: string) => ({ id, name, channel, enabled: true })
+const rafael = {
+  id: 8,
+  type: 'agent' as const,
+  first_name: 'Rafael',
+  last_name: 'Moreira',
+  avatar_url: null,
+  availability_status: 'away_manual' as const
+}
 
 /** What the screen reads besides the list. */
 const OFFICE = {
@@ -56,7 +64,7 @@ const rowOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^
 const holdRow = async (name: string) => {
   await fireEvent(rowOf(name), 'longPress')
 }
-const choose = (name: string) => userEvent.press(screen.getByRole('menuitem', { name }))
+const choose = (name: string) => userEvent.press(screen.getByRole('button', { name }))
 /** Straight to the list: the gesture around each row does not let the event of a test through. */
 const reachEnd = () =>
   fireEvent(screen.container.queryAll((item) => 'onEndReached' in item.props)[0]!, 'endReached')
@@ -72,19 +80,59 @@ test('shows each conversation with what matters about it', async () => {
   await open({
     [ALL]: conversationPage([
       person('a', 'Marcos', {
+        subject: 'Entrada do acordo',
         last_message: 'Segue\no comprovante',
         last_message_sender: 'agent',
         unread_message_count: 2,
         tags: ['acordo', 'urgente'],
         assigned_team_id: 2,
         pinned: true
-      })
+      }),
+      person('b', 'Maria', { assigned_user_id: 8, assignee: rafael })
     ])
   })
   expect(
     await screen.findByRole('button', {
-      name: /^Marcos, .*2 mensagens não lidas, Segue o comprovante, Etiquetas: acordo, urgente, Cobrança, Conversa fixada$/
+      name: /^Marcos, .*2 mensagens não lidas, Entrada do acordo, Agente: Segue o comprovante, Etiquetas: acordo, urgente, Equipe: Cobrança, Conversa fixada$/
     })
+  ).toBeOnTheScreen()
+  expect(
+    screen.getByRole('button', { name: /^Maria, .*, Mensagem de b, Responsável: Rafael Moreira$/ })
+  ).toBeOnTheScreen()
+})
+
+test('leaves out the subject where the office chose not to show it', async () => {
+  await open({
+    [ALL]: conversationPage([person('a', 'Marcos', { subject: 'Entrada do acordo' })]),
+    'GET /api/v1/settings/general': { 'app.show_conversation_subject': false }
+  })
+  await screen.findByRole('button', { name: /^Marcos/ })
+  await waitFor(() => expect(screen.queryByText('Entrada do acordo')).toBeNull())
+  expect(rowOf('Marcos')).not.toHaveAccessibleName(/Entrada do acordo/)
+})
+
+test("an assistant's row says who wrote last, and tells to touch instead of clicking", async () => {
+  const thread = (id: number, name: string, author: 'ai' | 'agent', content: string) => ({
+    assistant_id: id,
+    name,
+    avatar_url: null,
+    unread: 0,
+    pending: 0,
+    last_read_id: 0,
+    last: { author, content, created_at: '2026-12-22T12:00:00Z', meta: {} }
+  })
+  await open({
+    [ALL]: conversationPage([]),
+    'GET /api/v1/ai/threads': [
+      thread(1, 'Íris', 'ai', 'Clique com o botão direito no balão do pedido.'),
+      thread(2, 'Lia', 'agent', 'Pode enviar')
+    ]
+  })
+  expect(
+    await screen.findByRole('button', { name: /, toque e segure o balão do pedido., Fixada$/i })
+  ).toBeOnTheScreen()
+  expect(
+    screen.getByRole('button', { name: /^Lia, .*, Agente: Pode enviar, Fixada$/ })
   ).toBeOnTheScreen()
 })
 
@@ -168,6 +216,22 @@ test('the inbox of the last time shows even when it is past the edge', async () 
   expect(scrollTo).toHaveBeenLastCalledWith({ x: 112 })
 })
 
+test('a list filtered by an inbox says that the inboxes could not be read', async () => {
+  chooseInbox(3)
+  let broken = true
+  await open({
+    [ALL]: conversationPage([]),
+    'GET /api/v1/inboxes': () => {
+      if (broken) throw new Refusal(500, 'Algo deu errado')
+      return OFFICE['GET /api/v1/inboxes']
+    }
+  })
+  expect(await screen.findByText('Algo deu errado')).toBeOnTheScreen()
+  broken = false
+  await userEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }))
+  expect(await screen.findByRole('button', { name: 'E-mail' })).toBeSelected()
+})
+
 test('an inbox that no longer exists is not chosen any more', async () => {
   chooseInbox(9)
   await open({ [ALL]: conversationPage([]) })
@@ -187,6 +251,23 @@ test('a list that fails says why, and asks again when the person wants', async (
   broken = false
   await userEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }))
   expect(await screen.findByRole('button', { name: /^Marcos/ })).toBeOnTheScreen()
+})
+
+test('the views the office shares, when they fail, are asked for again where they would be', async () => {
+  let broken = true
+  await open({
+    [ALL]: conversationPage([]),
+    'GET /api/v1/views/shared': () => {
+      if (broken) throw new Refusal(500, 'Algo deu errado')
+      return [{ id: 4, name: 'Urgentes' }]
+    }
+  })
+  await userEvent.press(await screen.findByRole('button', { name: 'Conversas' }))
+  expect(await screen.findByText('Algo deu errado')).toBeOnTheScreen()
+  broken = false
+  await userEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }))
+  await userEvent.press(await screen.findByRole('button', { name: 'Urgentes' }))
+  expect(useListChoice.getState().list).toEqual({ kind: 'view', id: 4 })
 })
 
 test('the search looks at what is loaded, and takes the term to the full search', async () => {
@@ -253,10 +334,7 @@ describe('the menu of a conversation', () => {
     ])
     await screen.findByRole('button', { name: /^Marcos/ })
     await holdRow('Marcos')
-    expect(screen.getAllByRole('menuitem').map((item) => item.props.accessibilityLabel)).toEqual([
-      'Fixar conversa',
-      'Marcar como não lida'
-    ])
+    expect(openOptions()).toEqual(['Fixar conversa', 'Marcar como não lida'])
   })
 
   test('pins at once, and takes it back when the server refuses', async () => {
@@ -317,7 +395,7 @@ describe('the menu of a conversation', () => {
     await choose('Marcar como não lida')
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
     expect(asked.filter((request) => request.what.endsWith('mark-unread'))).toHaveLength(1)
-    expect(lastToast()).toBe('O servidor não respondeu. Confira a sua conexão.')
+    expect(lastToast()).toBe('Sem resposta do Vjud. Confira a sua conexão.')
   })
 })
 
@@ -374,6 +452,19 @@ describe('several conversations at once', () => {
     await userEvent.press(await screen.findByRole('checkbox', { name: 'urgente' }))
     await userEvent.press(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(lastToast()).toBe('Não foi possível atualizar algumas conversas'))
+  })
+
+  test('the lists to choose from do not say that nobody takes care of them', async () => {
+    await open({
+      [ALL]: conversationPage(rows),
+      'GET /api/v1/agents/compact': [{ ...rafael, enabled: true }]
+    })
+    await select()
+    for (const name of ['Atribuir agente', 'Atribuir equipe']) {
+      await userEvent.press(screen.getByRole('button', { name }))
+      expect(await screen.findByRole('button', { name: 'Nenhum' })).not.toBeSelected()
+      await userEvent.press(screen.getByRole('button', { name: 'Fechar' }))
+    }
   })
 
   test('a search or another list forgets what was marked', async () => {

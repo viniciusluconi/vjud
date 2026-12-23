@@ -99,7 +99,10 @@ export function buildRows(
   const outgoingOf = new Map(waiting.map(({ item, message }) => [message.uuid, item]))
   // A private message that is not of the office is never drawn.
   const drawn = messages.filter((message) => !(message.private && message.type === 'incoming'))
-  const all = [...waiting.map(({ message }) => message), ...drawn]
+  // What is being sent is the last thing said. What was not sent stays where it was said.
+  const time = ({ uuid, created_at: at }: Message) =>
+    outgoingOf.get(uuid)?.state === 'sending' ? Number.MAX_VALUE : Date.parse(at)
+  const all = [...waiting.map(({ message }) => message), ...drawn].sort((a, b) => time(b) - time(a))
   const days = new Set<string>()
 
   return all.flatMap((message, index) => {

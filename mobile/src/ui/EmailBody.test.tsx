@@ -41,12 +41,14 @@ test('the page is as tall as its content', async () => {
 })
 
 test('an e-mail that comes back to the screen has its height from the start', async () => {
-  const view = await renderUi(<EmailBody html="<p>Segue a minuta</p>" />)
+  const view = await renderUi(<EmailBody html={picture('x')} />)
   expect(page()).toHaveStyle({ height: 1 })
   await fireEvent(page(), 'height', 540)
   await view.unmount()
-  await renderUi(<EmailBody html="<p>Segue a minuta</p>" />)
+  // Even with its pictures signed again.
+  await renderUi(<EmailBody html={picture('y')} />)
   expect(page()).toHaveStyle({ height: 540 })
+  expect(page().props.html).toContain('sig=y')
 })
 
 test('a link opens outside, and only after the touch', async () => {
@@ -62,7 +64,7 @@ test('touching a picture opens it among the others of the e-mail', async () => {
   )
   await fireEvent(page(), 'link', 'imagem:1')
   expect(openURL).not.toHaveBeenCalled()
-  expect(router.push).toHaveBeenCalledWith('/midia')
+  expect(router.navigate).toHaveBeenCalledWith('/midia')
   expect(useMedia.getState()).toMatchObject({
     index: 1,
     items: [

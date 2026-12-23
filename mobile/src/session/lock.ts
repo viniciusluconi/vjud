@@ -50,7 +50,8 @@ export function watchLock() {
     } else if (state === 'active' && leftAt) {
       const away = Date.now() - leftAt
       leftAt = 0
-      if (away > GRACE_MS) void unlock()
+      // Less than nothing is a clock set back, which says nothing about the time away.
+      if (away < 0 || away > GRACE_MS) void unlock()
       else useLock.setState({ locked: false })
     }
   })

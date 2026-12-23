@@ -1,29 +1,12 @@
-import { useEffect } from 'react'
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 
 import { createStyles, withAlpha } from '@/theme'
-
-const PULSE_MS = 1200
+import { usePulse } from '@/ui/usePulse'
 
 /** LoadingBar is a thin line under the header while something is being brought. */
 export function LoadingBar() {
   const styles = useStyles()
-  const pulse = useSharedValue(0.4)
-  useEffect(() => {
-    pulse.set(
-      withRepeat(withTiming(1, { duration: PULSE_MS, easing: Easing.inOut(Easing.quad) }), -1, true)
-    )
-    return () => cancelAnimation(pulse)
-  }, [pulse])
-  const pulsing = useAnimatedStyle(() => ({ opacity: pulse.get() }))
-  return <Animated.View style={[styles.bar, pulsing]} pointerEvents="none" />
+  return <Animated.View style={[styles.bar, usePulse(0.4, 1, 1200)]} pointerEvents="none" />
 }
 
 const useStyles = createStyles((colors) => ({

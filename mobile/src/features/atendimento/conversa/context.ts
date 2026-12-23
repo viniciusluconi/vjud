@@ -45,7 +45,7 @@ export interface ThreadActions {
   showQuoted: (uuid: string) => void
   openFile: (message: Message, file: FileLike) => void
   /** The menu of a message, beside its bubble. */
-  openMenu: (message: Message, frame: Frame) => void
+  openMenu: (message: Message, measure: () => Promise<Frame>) => void
   openReactions: (message: Message) => void
   /** What to do about a message that was not sent. */
   openFailure: (message: Message, outgoing?: OutgoingMessage) => void
@@ -58,6 +58,16 @@ interface ThreadContextValue {
 }
 
 export const ThreadContext = createContext<ThreadContextValue | null>(null)
+
+interface RowContextValue {
+  /** It was already on the screen: what is large is only brought then. */
+  seen: boolean
+  /** Called when the person opens more of the message, so that what is over it stays where it is. */
+  unfold: () => void
+}
+
+/** RowContext is what a message knows of its place in the thread. */
+export const RowContext = createContext<RowContextValue>({ seen: true, unfold: () => undefined })
 
 export function useThread() {
   const value = useContext(ThreadContext)

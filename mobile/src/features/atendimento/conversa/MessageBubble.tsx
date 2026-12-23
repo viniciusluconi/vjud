@@ -6,12 +6,13 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
+import { isStickerMessage } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import type { OutgoingMessage } from '../compositor/outbox'
-import { groupFiles, isSticker, listedFiles } from './attachments'
+import { fileKey, groupFiles, listedFiles } from './attachments'
 import { Bubble, type BubbleTone } from './Bubble'
 import { BubbleGestures, type BubbleGesturesRef } from './BubbleGestures'
 import { useThread } from './context'
@@ -71,7 +72,7 @@ export function MessageBubble({ message, first, outgoing }: Props) {
   const files = deleted ? [] : listedFiles(message.attachments)
   const { media, audio, documents } = groupFiles(files)
   const withText = !deleted && hasText(message)
-  const sticker = !email && isSticker(files, withText)
+  const sticker = !email && isStickerMessage(files, withText)
   const framed = !email && !sticker && media.length + documents.length > 0
   const overPhoto = framed && !withText && !audio.length && !documents.length
 
@@ -84,9 +85,11 @@ export function MessageBubble({ message, first, outgoing }: Props) {
     documents.length ? documentWidth(room) : 0
   )
 
-  const gestures = useRef<BubbleGesturesRef>(null)
-  const withMenu = me !== null && hasMenu(message, me)
   const withTail = first && !failed && !sticker
+  const gestures = useRef<BubbleGesturesRef>(null)
+  const measure = async () => ({ ...(await gestures.current!.measure()), tail: withTail })
+  const openMenu =
+    me !== null && hasMenu(message, me) ? () => actions.openMenu(message, measure) : undefined
 
   const suggestion = suggestionOf(message)
   const canRetry = failed && mine
@@ -95,7 +98,7 @@ export function MessageBubble({ message, first, outgoing }: Props) {
     conversation,
     tone,
     canRetry,
-    onMenu: withMenu ? () => gestures.current?.openMenu() : undefined
+    onMenu: openMenu
   }
   const status = (
     <StatusLine
@@ -133,7 +136,7 @@ export function MessageBubble({ message, first, outgoing }: Props) {
       ) : null}
       {audio.map((file, index) => (
         <VoiceMessage
-          key={file.uuid || file.url}
+          key={fileKey(file)}
           file={file}
           message={message}
           outgoing={sent}
@@ -145,7 +148,7 @@ export function MessageBubble({ message, first, outgoing }: Props) {
       ))}
       {documents.map((file) => (
         <DocumentCard
-          key={file.uuid || file.url}
+          key={fileKey(file)}
           file={file}
           room={room}
           onOpen={(chosen) => openFile(chosen as (typeof files)[number])}
@@ -159,9 +162,7 @@ export function MessageBubble({ message, first, outgoing }: Props) {
       ref={gestures}
       canReply={me !== null && canReply(message, conversation, me)}
       onReply={() => actions.reply(message)}
-      onLongPress={
-        withMenu ? (frame) => actions.openMenu(message, { ...frame, tail: withTail }) : undefined
-      }
+      onLongPress={openMenu}
       style={[sent ? styles.sent : styles.received, reactions.length > 0 && styles.reacted]}
     >
       <View style={{ maxWidth: column }}>
@@ -335,7 +336,7 @@ const useStyles = createStyles((colors) => ({
     gap: space(1),
     marginBottom: space(0.5)
   },
-  italic: { fontFamily: fonts.italic, flexShrink: 1 },
+  italic: { ...fonts.italic, flexShrink: 1 },
   quote: { marginHorizontal: -7, marginBottom: space(1.5) },
   quoteOnTop: { marginTop: -3 },
   framedQuote: { marginBottom: 3 },

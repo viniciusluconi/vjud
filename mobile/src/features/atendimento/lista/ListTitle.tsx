@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Pressable, ScrollView, View } from 'react-native'
 
@@ -145,11 +145,7 @@ function ListSheet({ visible, close, onClosed }: OverlayProps<Choice>) {
                 />
               </View>
             ))}
-            {own.isError && !own.data ? (
-              <View style={styles.note}>
-                <ErrorNote error={own.error} onRetry={() => void own.refetch()} />
-              </View>
-            ) : null}
+            {failed(own) ? <ViewsError query={own} /> : null}
             <MenuRow
               label={t('command.newView')}
               icon="add-rounded"
@@ -158,12 +154,25 @@ function ListSheet({ visible, close, onClosed }: OverlayProps<Choice>) {
           </>
         ) : null}
 
-        {shared.data?.length ? (
+        {shared.data?.length || failed(shared) ? (
           <SectionLabel style={styles.section}>{t('globals.terms.sharedView', 2)}</SectionLabel>
         ) : null}
         {shared.data?.map(viewRow)}
+        {failed(shared) ? <ViewsError query={shared} /> : null}
       </ScrollView>
     </Sheet>
+  )
+}
+
+/** failed tells that a list was never read. One that was is still shown when an update fails. */
+const failed = ({ isError, data }: UseQueryResult) => isError && !data
+
+function ViewsError({ query: { error, refetch } }: { query: UseQueryResult }) {
+  const styles = useStyles()
+  return (
+    <View style={styles.note}>
+      <ErrorNote error={error} onRetry={() => void refetch()} />
+    </View>
   )
 }
 

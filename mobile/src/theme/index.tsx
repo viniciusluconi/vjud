@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import type { ThemeProvider as NavigationThemeProvider } from 'expo-router'
+import { createContext, useContext, useMemo, type ComponentProps, type ReactNode } from 'react'
 import {
   Appearance,
   StyleSheet,
@@ -107,12 +108,14 @@ export function withAlpha(color: string, alpha: number) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
 
+type NavigationTheme = NonNullable<ComponentProps<typeof NavigationThemeProvider>['value']>
+
 const navigationFonts = {
-  regular: { fontFamily: fonts.normal, fontWeight: '400' },
-  medium: { fontFamily: fonts.medium, fontWeight: '500' },
-  bold: { fontFamily: fonts.semibold, fontWeight: '600' },
-  heavy: { fontFamily: fonts.bold, fontWeight: '700' }
-} as const
+  regular: fonts.normal,
+  medium: fonts.medium,
+  bold: fonts.semibold,
+  heavy: fonts.bold
+} as NavigationTheme['fonts']
 
 /** useNavigationTheme colours what the navigator itself draws, between screens. */
 export function useNavigationTheme() {

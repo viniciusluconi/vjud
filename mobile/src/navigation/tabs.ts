@@ -1,62 +1,48 @@
-import type { ImageSourcePropType } from 'react-native'
+import type { SFSymbol } from 'sf-symbols-typescript'
 
 import { t } from '@/i18n'
 import { useAgent } from '@/session/store'
+import { mayOpen, tabNeeds } from './screens'
 
 interface TabSpec {
   /** The route's file in `src/app/(app)/(abas)`. */
-  name: 'inicio' | 'intimacoes' | 'processos' | 'conversas' | 'mais'
+  name: keyof typeof tabNeeds
   label: string
-  icon: ImageSourcePropType
-  activeIcon: ImageSourcePropType
-  /** How the permission that opens it begins; everyone sees the one without it. */
-  permission?: string
+  /** The iPhone's own symbol for it, as it is and while the tab is open. */
+  icon: { default: SFSymbol; selected: SFSymbol }
 }
 
-/** The tabs, in order. Their images come from scripts/gerar-imagens.js. */
-export const tabs: TabSpec[] = [
+/** The tabs, in order. */
+const tabs: TabSpec[] = [
   {
     name: 'inicio',
     label: t('viajud.nav.home'),
-    icon: require('../../assets/images/abas/inicio.png'),
-    activeIcon: require('../../assets/images/abas/inicio-ativa.png'),
-    permission: 'viajud:read'
+    icon: { default: 'house', selected: 'house.fill' }
   },
   {
     name: 'intimacoes',
     label: t('viajud.nav.notices'),
-    icon: require('../../assets/images/abas/intimacoes.png'),
-    activeIcon: require('../../assets/images/abas/intimacoes-ativa.png'),
-    permission: 'viajud:read'
+    icon: { default: 'envelope', selected: 'envelope.fill' }
   },
   {
     name: 'processos',
     label: t('viajud.nav.cases'),
-    icon: require('../../assets/images/abas/processos.png'),
-    activeIcon: require('../../assets/images/abas/processos-ativa.png'),
-    permission: 'viajud:read'
+    icon: { default: 'folder', selected: 'folder.fill' }
   },
   {
     name: 'conversas',
     label: t('globals.terms.conversation', 2),
-    icon: require('../../assets/images/abas/conversas.png'),
-    activeIcon: require('../../assets/images/abas/conversas-ativa.png'),
-    // Of all of them, of a team, only one's own: any of these has a list to show.
-    permission: 'conversations:read'
+    icon: { default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }
   },
   {
     name: 'mais',
-    label: t('app.nav.more'),
-    icon: require('../../assets/images/abas/mais.png'),
-    activeIcon: require('../../assets/images/abas/mais-ativa.png')
+    label: t('globals.terms.more'),
+    icon: { default: 'ellipsis', selected: 'ellipsis' }
   }
 ]
 
 /** useTabs tells which of them the person sees. */
 export function useTabs() {
-  const permissions = useAgent()?.permissions ?? []
-  return tabs.map(({ permission, ...tab }) => ({
-    ...tab,
-    hidden: permission !== undefined && !permissions.some((own) => own.startsWith(permission))
-  }))
+  const permissions = useAgent()?.permissions
+  return tabs.map((tab) => ({ ...tab, hidden: !mayOpen(tabNeeds[tab.name], permissions) }))
 }

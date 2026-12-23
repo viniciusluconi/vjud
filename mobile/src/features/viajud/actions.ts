@@ -1,7 +1,8 @@
 import { router } from 'expo-router'
 import { Keyboard } from 'react-native'
 
-import { errorMessage, isApiError, type ApiError } from '@/api/errors'
+import { isApiError, isUncertain, type ApiError } from '@/api/errors'
+import { failureText } from '@/api/failure'
 import type {
   FilingRecord,
   ProcessMode,
@@ -57,24 +58,23 @@ const MODE_TOASTS = {
  * the person is told to look first, at the case as it is now.
  */
 export function reportFailure(error: unknown, check = t('viajud.waiver.checkBeforeRetry')) {
-  if (isApiError(error) && !error.uncertain) return toast.error(error)
-  toast.error(`${errorMessage(error)} ${check}`)
-  refreshViajud()
+  toast.error(failureText(error, check))
+  if (isUncertain(error)) refreshViajud()
 }
 
 export function openCase(id: number, tab?: CaseTab) {
   // Found by a search, the case would open under the keyboard.
   Keyboard.dismiss()
-  router.push(routes.case(id, tab))
+  router.navigate(routes.case(id, tab))
 }
 
 /** fileCases opens the review of a filing. Nothing is sent before its last button. */
 export function fileCases(ids: number[], system: string) {
-  if (ids.length) router.push(isEproc(system) ? routes.fileEproc(ids) : routes.fileProjudi(ids))
+  if (ids.length) router.navigate(isEproc(system) ? routes.fileEproc(ids) : routes.fileProjudi(ids))
 }
 
 export const downloadZip = async (ids: number[]) => {
-  const { bytes } = await viajudApi.downloadZip({ ids })
+  const { bytes } = await viajudApi.downloadZip(ids)
   await shareBytes(bytes, t('viajud.zipName'))
 }
 
@@ -90,14 +90,21 @@ async function processOne(item: ViajudCase, mode: ProcessMode, orientation?: str
   else toast.info(t('viajud.toast.alreadyRunning'))
 }
 
-/** Downloading only the files takes the ready petition out of the case until another version is written. */
-const confirmFetchOnly = async (item: ViajudCase) =>
-  !hasPetition(item) ||
-  confirm({
-    title: t('app.case.fetchOnly.title'),
-    description: t('app.case.fetchOnly.description'),
-    action: t('viajud.action.fetchOnly')
-  })
+/** Downloading only the files takes a ready petition out of its case until another version is written. */
+export async function confirmFetchOnly(items: ViajudCase[]) {
+  const ready = items.filter(hasPetition).length
+  return (
+    !ready ||
+    confirm({
+      title: t('app.case.fetchOnly.title'),
+      description:
+        items.length === 1
+          ? t('app.case.fetchOnly.description')
+          : t('app.viajud.bulk.fetchOnly', { count: ready }, ready),
+      action: t('viajud.action.fetchOnly')
+    })
+  )
+}
 
 async function copyClientMessage(item: ViajudCase & { resultado?: { mensagem_cliente?: string } }) {
   const text =
@@ -160,8 +167,8 @@ export async function runCaseAction(
       case 'protocolar':
         return fileCases([item.id], item.sistema)
       case 'renunciar':
-        if (action.chave) router.push(routes.waiveProjudi(item.id, action.chave))
-        else if (isEproc(item.sistema)) router.push(routes.waiveEproc(item.id))
+        if (action.chave) router.navigate(routes.waiveProjudi(item.id, action.chave))
+        else if (isEproc(item.sistema)) router.navigate(routes.waiveEproc(item.id))
         else openCase(item.id, 'intimacoes')
         return
       case 'zip':
@@ -171,7 +178,7 @@ export async function runCaseAction(
       case 'gerar':
       case 'coletar':
       case 'analisar':
-        if (id === 'coletar' && !(await confirmFetchOnly(item))) return
+        if (id === 'coletar' && !(await confirmFetchOnly([item]))) return
         await processOne(item, id, orientation)
         break
       case 'reservar':

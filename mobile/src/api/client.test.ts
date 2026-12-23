@@ -1,4 +1,4 @@
-import { api, configureClient, fileSource } from './client'
+import { api, configureClient, download, fileSource } from './client'
 import { ApiError, isUncertain } from './errors'
 
 const SERVER = 'https://vjud.exemplo.invalid'
@@ -78,7 +78,7 @@ test('a server that takes too long is given up, and an order stays uncertain', a
           signal.addEventListener('abort', () => reject(new Error('stop')))
         )
     )
-    const request = failure(api.post('/api/v1/viajud/zip', {}, { timeout: 5000 }))
+    const request = failure(api.post('/api/v1/viajud/processar', {}, { timeout: 5000 }))
     await jest.advanceTimersByTimeAsync(5000)
     const error = await request
     expect(error.kind).toBe('timeout')
@@ -114,6 +114,13 @@ test('a page of a proxy is not an answer: an order through it is uncertain', asy
   expect(isUncertain(error)).toBe(true)
 })
 
+test('a file asked for with a body changes nothing, so nobody is sent to check it', async () => {
+  fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'))
+  expect(isUncertain(await failure(download('/api/v1/viajud/zip', {}, 5000)))).toBe(false)
+  fetchMock.mockResolvedValueOnce(answer(504, '<html>Gateway Timeout</html>'))
+  expect(isUncertain(await failure(download('/api/v1/viajud/zip', {}, 5000)))).toBe(false)
+})
+
 test('too many requests are told in Portuguese, whatever the server says', async () => {
   fetchMock.mockResolvedValue(answer(429, { status: 'error', message: 'Rate limit exceeded' }))
   expect((await failure(api.get('/api/v1/agents/me'))).message).toBe('Muitas solicitações.')
@@ -146,4 +153,5 @@ test("a file of another storage never receives the person's session", () => {
   })
   expect(fileSource('https://bucket.exemplo.com/abc')?.headers).toEqual({})
   expect(fileSource(`${SERVER}.atacante.com/abc`)?.headers).toEqual({})
+  expect(fileSource(' https://atacante.com/abc')?.headers).toEqual({})
 })

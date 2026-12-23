@@ -15,7 +15,7 @@ const item = { id: 12, numero: '0001223-00.2026.8.16.0999', sistema: 'projudi' }
 const eprocItem = { ...item, sistema: 'eproc_tjsc' }
 const toasts = () => useToasts.getState().items.map(({ tone, text }) => `${tone}: ${text}`)
 
-let push: jest.SpyInstance
+let open: jest.SpyInstance
 let refresh: jest.SpyInstance
 const confirm = jest.spyOn(menus, 'confirm')
 const confirmWithText = jest.spyOn(menus, 'confirmWithText')
@@ -26,7 +26,7 @@ afterAll(() => jest.useRealTimers())
 beforeEach(() => {
   jest.resetAllMocks()
   useToasts.setState({ items: [] })
-  push = jest.spyOn(router, 'push').mockImplementation(() => undefined)
+  open = jest.spyOn(router, 'navigate').mockImplementation(() => undefined)
   refresh = jest.spyOn(live, 'refreshViajud').mockImplementation(() => undefined)
 })
 
@@ -36,7 +36,7 @@ test('filing and waiving only open the review: nothing is sent from a list', asy
   await runCaseAction({ action: 'renunciar', label: '', chave: 'n1' }, item)
   await runCaseAction({ action: 'renunciar', label: '' }, eprocItem)
   await runCaseAction({ action: 'renunciar', label: '', tab: 'intimacoes' }, item)
-  expect(push.mock.calls.map(([route]) => [route.pathname, route.params])).toEqual([
+  expect(open.mock.calls.map(([route]) => [route.pathname, route.params])).toEqual([
     ['/protocolo/projudi', { ids: '12' }],
     ['/protocolo/eproc', { ids: '12' }],
     ['/renuncia/projudi', { id: '12', chave: 'n1' }],

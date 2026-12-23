@@ -45,8 +45,8 @@ concurrency:
 
 env:
   NODE: '24'
-  # Apple requires the iOS 26 SDK or later; Expo SDK 58 requires Xcode 26.4 or later.
-  XCODE: '26.6'
+  # What the system draws (bars, sheets, menus, buttons of Liquid Glass) looks as in the iOS of this version.
+  XCODE: '27.2'
   # Drives the simulator (testes/simulador).
   MAESTRO: '2.14.0'
   MICROMAMBA: '2.10.0-1'
@@ -108,9 +108,7 @@ jobs:
 
   ios:
     name: Build de iOS
-    # GitHub's Macs with Apple's chip are often all taken, and a job that waits 15 minutes is dropped. The Intel ones
-    # build the same app for the simulator.
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 120
     defaults:
       run:
@@ -174,7 +172,7 @@ jobs:
           xcodebuild build \
             -workspace ios/Vjud.xcworkspace -scheme Vjud -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/simulador ARCHS=x86_64 \
+            -derivedDataPath build/simulador ARCHS=arm64 \
             | tee build-simulador.log | xcbeautify --renderer github-actions
 
       - name: Registro da compilação

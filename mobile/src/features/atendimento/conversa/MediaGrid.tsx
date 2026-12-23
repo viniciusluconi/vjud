@@ -4,17 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { formatDuration, isVideo } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
-import {
-  duration,
-  filePath,
-  isVideo,
-  pictureSource,
-  thumbnailPath,
-  type FileLike
-} from './attachments'
+import { fileKey, filePath, pictureSource, thumbnailPath, type FileLike } from './attachments'
 import { useVideoPoster } from './videoPoster'
 
 // WhatsApp's largest picture in a bubble. Very wide or very tall ones are cut to the smallest sides.
@@ -48,11 +42,9 @@ function mediaBox(ratio: number | undefined, room: number): Box {
 // Shapes already seen: a message that comes back to the screen has its size from the start.
 const ratios = new Map<string, number>()
 
-const keyOf = (file: FileLike) => file.uuid || file.url
-
 /** useMediaBox gives the box of a message's photos and videos, and learns the shape of one on its own. */
 export function useMediaBox(files: FileLike[], room: number) {
-  const key = files.length === 1 ? keyOf(files[0]!) : ''
+  const key = files.length === 1 ? fileKey(files[0]!) : ''
   // What was on its way and arrived has another address, and the same shape.
   const [seen, setSeen] = useState<number>()
   const onRatio = (ratio: number) => {
@@ -92,7 +84,7 @@ export function MediaGrid({ files, box, onRatio, shade, onOpen }: Props) {
     <View style={[styles.album, { width: box.width }]}>
       {shown.map((file, index) => (
         <View
-          key={keyOf(file)}
+          key={fileKey(file)}
           style={{
             height: side,
             width: files.length === 3 && index === 2 ? box.width : side
@@ -123,6 +115,9 @@ function Tile({ file, shade, more = 0, onRatio, onPress }: TileProps) {
   const styles = useStyles()
   const [failed, setFailed] = useState(false)
   const video = isVideo(file)
+  const label = video
+    ? t('conversation.media.playVideo')
+    : t('conversation.media.openPhoto', { name: file.name })
   const poster = useVideoPoster(file, video)
   const ratio = poster && poster.image.width / poster.image.height
 
@@ -134,11 +129,7 @@ function Tile({ file, shade, more = 0, onRatio, onPress }: TileProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="imagebutton"
-      accessibilityLabel={
-        video
-          ? t('conversation.media.playVideo')
-          : t('conversation.media.openPhoto', { name: file.name })
-      }
+      accessibilityLabel={more > 0 ? `${label}, +${more}` : label}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
       {failed ? (
@@ -149,18 +140,27 @@ function Tile({ file, shade, more = 0, onRatio, onPress }: TileProps) {
           </Text>
         </View>
       ) : (
-        <Image
-          source={video ? poster?.image : pictureSource(filePath(file))}
-          placeholder={video || !file.uuid ? undefined : pictureSource(thumbnailPath(file))}
-          placeholderContentFit="cover"
-          contentFit="cover"
-          cachePolicy="memory"
-          style={StyleSheet.absoluteFill}
-          onLoad={({ source }) => {
-            if (!video && source.height) onRatio?.(source.width / source.height)
-          }}
-          onError={() => setFailed(!video)}
-        />
+        <>
+          {video || !file.uuid ? null : (
+            <Image
+              source={pictureSource(thumbnailPath(file))}
+              contentFit="cover"
+              // The `placeholder` of the picture below would be kept on the phone.
+              cachePolicy="memory"
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          <Image
+            source={video ? poster?.image : pictureSource(filePath(file))}
+            contentFit="cover"
+            cachePolicy="memory"
+            style={StyleSheet.absoluteFill}
+            onLoad={({ source }) => {
+              if (!video && source.height) onRatio?.(source.width / source.height)
+            }}
+            onError={() => setFailed(!video)}
+          />
+        </>
       )}
       {shade || video ? <View style={styles.shade} /> : null}
       {video ? (
@@ -174,7 +174,7 @@ function Tile({ file, shade, more = 0, onRatio, onPress }: TileProps) {
             <View style={styles.length}>
               <Icon name="videocam-outline-rounded" size={14} tint={fixedColors.white} />
               <Text size="11" style={styles.onPhoto}>
-                {duration(poster.seconds)}
+                {formatDuration(poster.seconds)}
               </Text>
             </View>
           ) : null}

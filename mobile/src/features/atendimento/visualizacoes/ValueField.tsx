@@ -1,21 +1,19 @@
-import { queryOptions, useQuery, type UseQueryOptions } from '@tanstack/react-query'
-import { Pressable, View } from 'react-native'
+import { queryOptions } from '@tanstack/react-query'
+import { View } from 'react-native'
 
 import { api } from '@/api/client'
 import { agentsQuery, teamsQuery } from '@/api/people'
 import type { SLAPolicy, Status } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { DateField } from '@/ui/DateField'
 import { Input } from '@/ui/Input'
-import { pickMany, Select, type Option } from '@/ui/menus'
+import { Select } from '@/ui/menus'
 import { PriorityIcon } from '@/ui/rows'
-import { ErrorNote } from '@/ui/states'
-import { Text } from '@/ui/Text'
-import { channelLabel, priorityLabel } from '../labels'
-import { inboxesQuery, prioritiesQuery, tagsQuery } from '../queries'
+import { channelLabel, priorityLabel, teamLabel } from '../labels'
+import { OfficeSelect, TagsSelect } from '../OfficeSelect'
+import { inboxesQuery, prioritiesQuery } from '../queries'
 import {
   kindOf,
   readDays,
@@ -62,7 +60,13 @@ export function ValueField({
     case 'choice':
       return <Choice field={field} {...props} />
     case 'tags':
-      return <Tags {...props} />
+      return (
+        <TagsSelect
+          value={readTags(value)}
+          onChange={(tags) => onChange(writeTags(tags))}
+          invalid={invalid}
+        />
+      )
     case 'date':
       return operator === 'between' ? (
         <Days {...props} />
@@ -80,6 +84,7 @@ export function ValueField({
           value={value}
           onChangeText={onChange}
           invalid={invalid}
+          accessibilityLabel={t('globals.terms.value')}
           placeholder={t('globals.terms.value')}
           autoCapitalize="none"
           autoCorrect={false}
@@ -90,11 +95,13 @@ export function ValueField({
   }
 }
 
-function Choice({ field, ...props }: { field: string } & FieldProps) {
+function Choice({ field, ...rest }: { field: string } & FieldProps) {
+  const title = t('placeholders.selectValue')
+  const props = { title, placeholder: title, ...rest }
   switch (field) {
     case 'priority_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={prioritiesQuery}
           option={({ id, name }) => ({
             value: String(id),
@@ -106,18 +113,15 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'assigned_team_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={teamsQuery}
-          option={({ id, name, emoji }) => ({
-            value: String(id),
-            label: [emoji, name].filter(Boolean).join(' ')
-          })}
+          option={(team) => ({ value: String(team.id), label: teamLabel(team) })}
           {...props}
         />
       )
     case 'assigned_user_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={agentsQuery}
           option={(agent) => ({ value: String(agent.id), label: fullName(agent) })}
           {...props}
@@ -125,7 +129,7 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'inbox_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={inboxesQuery}
           option={({ id, name }) => ({ value: String(id), label: name })}
           {...props}
@@ -133,7 +137,7 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'sla_policy_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={slaQuery}
           option={({ id, name }) => ({ value: String(id), label: name })}
           {...props}
@@ -141,7 +145,7 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'status_id':
       return (
-        <FromServer
+        <OfficeSelect
           query={statusesQuery}
           option={({ id, name }) => {
             const key = STATUSES[name]
@@ -152,7 +156,7 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'last_interaction_sender':
       return (
-        <Options
+        <Select
           options={[
             { value: 'contact', label: t('globals.terms.contact') },
             { value: 'agent', label: t('globals.terms.agent') }
@@ -162,7 +166,7 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
       )
     case 'channel':
       return (
-        <Options
+        <Select
           options={(['email', 'livechat', 'whatsapp'] as const).map((channel) => ({
             value: channel,
             label: channelLabel(channel)
@@ -175,37 +179,6 @@ function Choice({ field, ...props }: { field: string } & FieldProps) {
   }
 }
 
-function Options({
-  options,
-  loading,
-  ...props
-}: { options: Option<string>[]; loading?: boolean } & FieldProps) {
-  return (
-    <Select
-      title={t('placeholders.selectValue')}
-      placeholder={loading ? t('globals.terms.loading') : t('placeholders.selectValue')}
-      disabled={loading}
-      options={options}
-      {...props}
-    />
-  )
-}
-
-/** FromServer chooses among what the office has registered. */
-function FromServer<T>({
-  query: options,
-  option,
-  ...props
-}: {
-  query: UseQueryOptions<T[], Error, T[], string[]>
-  option: (item: T) => Option<string>
-} & FieldProps) {
-  const query = useQuery(options)
-  if (query.isError && !query.data)
-    return <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
-  return <Options options={query.data?.map(option) ?? []} loading={!query.data} {...props} />
-}
-
 function Days({ value, onChange, invalid }: FieldProps) {
   const styles = useStyles()
   const [from, until] = readDays(value)
@@ -213,8 +186,8 @@ function Days({ value, onChange, invalid }: FieldProps) {
     <View style={styles.days}>
       <View style={styles.fill}>
         <DateField
-          title={t('app.filter.from')}
-          placeholder={t('app.filter.from')}
+          title={t('globals.terms.from')}
+          placeholder={t('globals.terms.from')}
           value={from}
           invalid={invalid && !from}
           onChange={(day) => onChange(writeDays(day, until))}
@@ -233,59 +206,7 @@ function Days({ value, onChange, invalid }: FieldProps) {
   )
 }
 
-function Tags({ value, onChange, invalid }: FieldProps) {
-  const styles = useStyles()
-  const query = useQuery(tagsQuery)
-  const chosen = readTags(value)
-  const { data: tags } = query
-  if (query.isError && !tags)
-    return <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
-  const names = tags?.filter((tag) => chosen.includes(tag.id)).map((tag) => tag.name)
-  return (
-    <Pressable
-      disabled={!tags}
-      accessibilityRole="combobox"
-      accessibilityLabel={t('placeholders.selectTags')}
-      accessibilityValue={{ text: names?.join(', ') }}
-      onPress={async () => {
-        const picked = await pickMany({
-          title: t('placeholders.selectTags'),
-          options: (tags ?? []).map(({ id, name }) => ({ value: id, label: name })),
-          selected: chosen,
-          empty: t('conversation.noLabels')
-        })
-        if (picked) onChange(writeTags(picked))
-      }}
-      style={({ pressed }) => [styles.tags, invalid && styles.invalid, pressed && styles.pressed]}
-    >
-      <Text
-        size="base"
-        color={names?.length ? 'foreground' : 'mutedForeground'}
-        style={styles.fill}
-      >
-        {names?.join(', ') || t(tags ? 'placeholders.selectTags' : 'globals.terms.loading')}
-      </Text>
-      <Icon name="unfold-more-rounded" size={16} color="mutedForeground" />
-    </Pressable>
-  )
-}
-
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   days: { flexDirection: 'row', gap: space(2) },
-  fill: { flex: 1 },
-  tags: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(2),
-    minHeight: 40,
-    paddingHorizontal: space(3.5),
-    // As tall as the other fields while the names fit in one line.
-    paddingVertical: 7,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.input
-  },
-  invalid: { borderColor: colors.destructive },
-  pressed: { backgroundColor: colors.chatHover }
+  fill: { flex: 1 }
 }))

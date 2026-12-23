@@ -1,24 +1,22 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { FlatList } from 'react-native'
+import type { FlatList, FlatListProps } from 'react-native'
 
-import type { Row } from './rows'
-
-// A message is shown a quarter of the way down the screen. The list counts from the bottom.
-const SHOWN_AT = 0.75
 const TRIES = 12
 const STEP_MS = 50
 
+type OnFailed = NonNullable<FlatListProps<unknown>['onScrollToIndexFailed']>
+
 /**
- * useJump takes the list to a row. Far from what was already drawn, the place of a row is a guess that gets
- * better as the ones around it are drawn, so it is asked for again until it settles.
+ * useJump takes an inverted list to a row, by its key. Far from what was already drawn, the place of a row is a
+ * guess that gets better as the ones around it are drawn, so it is asked for again until it settles.
  */
-export function useJump(list: RefObject<FlatList<Row> | null>, rows: Row[]) {
-  const known = useRef(rows)
-  const jump = useRef<{ timer?: ReturnType<typeof setTimeout> }>({})
+export function useJump<T>(list: RefObject<FlatList<T> | null>, keys: string[]) {
+  const known = useRef(keys)
+  const jump = useRef<{ timer?: ReturnType<typeof setTimeout>; drawn: number }>({ drawn: 0 })
 
   useEffect(() => {
-    known.current = rows
-  }, [rows])
+    known.current = keys
+  }, [keys])
   useEffect(() => {
     const { current } = jump
     return () => clearTimeout(current.timer)
@@ -29,18 +27,30 @@ export function useJump(list: RefObject<FlatList<Row> | null>, rows: Row[]) {
     jump.current.timer = undefined
   }
 
-  const go = (key: string, onArrived: () => void) => {
+  /** Puts a row at a height of the screen: 0 is its bottom, where the list begins, and 1 its top. */
+  const go = (key: string, viewPosition: number, onArrived?: () => void) => {
     cancel()
     const step = (left: number) => {
-      const index = known.current.findIndex((row) => row.key === key)
-      if (index >= 0) {
-        list.current?.scrollToIndex({ index, viewPosition: SHOWN_AT, animated: false })
-      }
-      jump.current.timer = left ? setTimeout(() => step(left - 1), STEP_MS) : undefined
-      if (!left) onArrived()
+      const { drawn } = jump.current
+      const index = known.current.indexOf(key)
+      if (index >= 0) list.current?.scrollToIndex({ index, viewPosition, animated: false })
+      // Nothing is spent on the way there, while the list still has rows to draw.
+      const next = jump.current.drawn > drawn ? TRIES : left - 1
+      jump.current.timer = next ? setTimeout(() => step(next), STEP_MS) : undefined
+      if (!next) onArrived?.()
     }
     step(TRIES)
   }
 
-  return { go, cancel, isJumping: () => jump.current.timer !== undefined }
+  /** For the list, which only knows where the rows it has drawn are: it goes as far as they do. */
+  const onScrollToIndexFailed: OnFailed = ({
+    index,
+    averageItemLength,
+    highestMeasuredFrameIndex
+  }) => {
+    jump.current.drawn = highestMeasuredFrameIndex
+    list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
+  }
+
+  return { go, cancel, isJumping: () => jump.current.timer !== undefined, onScrollToIndexFailed }
 }

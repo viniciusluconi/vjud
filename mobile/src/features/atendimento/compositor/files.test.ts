@@ -17,7 +17,8 @@ import {
   refusalOf,
   removeFile,
   stageFiles,
-  typeOf
+  typeOf,
+  useProgress
 } from './files'
 import { uploadFile, type UploadOptions } from './upload'
 
@@ -180,13 +181,11 @@ describe('sending ahead', () => {
     )
     const first = await stageFiles(slot, [photo, contract], true)
     expect(first).toBe(files()[0]!.key)
-    expect(files()).toMatchObject([
-      { name: 'foto.jpg', progress: 0.5 },
-      { name: 'contrato.pdf', progress: 0.5 }
-    ])
+    expect(files().map(({ key }) => useProgress.getState()[key])).toEqual([0.5, 0.5])
     const arrived = filesArrive(slot)
     waiting.reverse().forEach((finish) => finish())
     expect(await arrived).toBe(true)
+    expect(useProgress.getState()).toEqual({})
     expect(upload).toHaveBeenCalledTimes(2)
     expect(files().map(({ media }) => media?.filename)).toEqual(['foto.jpg', 'contrato.pdf'])
   })
@@ -214,6 +213,23 @@ describe('sending ahead', () => {
     expect(await arrived).toBe(false)
     expect(files()).toEqual([])
     expect(toasts()).toEqual(['Arquivo não permitido'])
+  })
+
+  test('the others do not go without the one the server refused, but go without one that was taken out', async () => {
+    const refuse = heldUpload()
+    await stageFiles(slot, [photo, contract], true)
+    const waiting = filesArrive(slot)
+    refuse(new ApiError('server', 'Arquivo não permitido', { status: 400 }))
+    expect(await waiting).toBe(false)
+    expect(files()).toMatchObject([{ name: 'contrato.pdf' }])
+
+    const cancel = heldUpload()
+    const key = (await stageFiles(slot, [photo], true))!
+    const again = filesArrive(slot)
+    removeFile(slot, key)
+    cancel(new ApiError('canceled', ''))
+    expect(await again).toBe(true)
+    expect(files()).toMatchObject([{ name: 'contrato.pdf' }])
   })
 
   test('without connection the file stays, and only goes again when the person asks', async () => {

@@ -25,6 +25,7 @@ import { Screen } from '@/ui/Screen'
 import { Loading } from '@/ui/Spinner'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
+import { channelLabel } from '../atendimento/labels'
 import { openContactMenu, useHasContactMenu } from './actions'
 import { ContactNotes } from './ContactNotes'
 import { ContactPhoto } from './ContactPhoto'
@@ -74,7 +75,7 @@ export function ContactScreen() {
                     header
                     icon="edit-outline-rounded"
                     label={t('contact.editContact')}
-                    onPress={() => router.push(routes.editContact(id))}
+                    onPress={() => router.navigate(routes.editContact(id))}
                   />
                 ) : null}
                 {hasMenu ? (
@@ -139,17 +140,27 @@ function Identity({ contact }: { contact: ContactFull | ContactListItem }) {
         </View>
       </View>
       {contact.external_user_id ? (
-        <Fact icon="id-card-outline-rounded" text={contact.external_user_id} />
+        <Fact
+          icon="id-card-outline-rounded"
+          label={t('globals.terms.contactExternalId')}
+          text={contact.external_user_id}
+        />
       ) : null}
       {identities.map(({ channel, identifier }) =>
         channel === 'whatsapp' ? (
           <Fact
             key={channel + identifier}
             leading={<WhatsAppIcon size={14} color="mutedForeground" />}
+            label={channelLabel('whatsapp')}
             text={formatPhone(identifier)}
           />
         ) : (
-          <Fact key={channel + identifier} icon="id-card-outline-rounded" text={identifier} />
+          <Fact
+            key={channel + identifier}
+            icon="id-card-outline-rounded"
+            label={t('globals.terms.contactExternalId')}
+            text={identifier}
+          />
         )
       )}
       <Fact
@@ -160,13 +171,29 @@ function Identity({ contact }: { contact: ContactFull | ContactListItem }) {
   )
 }
 
-function Fact({ icon, leading, text }: { icon?: IconName; leading?: ReactNode; text: string }) {
+function Fact({
+  icon,
+  leading,
+  label,
+  text
+}: {
+  icon?: IconName
+  leading?: ReactNode
+  /** What the picture before the text says, when the text does not. */
+  label?: string
+  text: string
+}) {
   const styles = useStyles()
   return (
     <View style={styles.fact}>
       {leading}
       {icon ? <Icon name={icon} size={14} color="mutedForeground" /> : null}
-      <Text size="xs" color="mutedForeground" style={styles.shrink}>
+      <Text
+        size="xs"
+        color="mutedForeground"
+        accessibilityLabel={label && `${label}: ${text}`}
+        style={styles.shrink}
+      >
         {text}
       </Text>
     </View>

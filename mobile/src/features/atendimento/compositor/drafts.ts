@@ -4,68 +4,31 @@ import { create } from 'zustand'
 
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
-import type {
-  Conversation,
-  Draft,
-  DraftMeta,
-  ReplyRef,
-  RuleAction,
-  UUID
-} from '@/api/types/atendimento'
+import type { Conversation, Draft, DraftMeta, UUID } from '@/api/types/atendimento'
+import { events } from '@/realtime/events'
 import { can, onSignOut } from '@/session'
 import { draftsQuery } from '../queries'
-import { fromHtml, toHtml, type Token } from './text'
+import {
+  contentFromHtml,
+  EMPTY,
+  htmlOf,
+  isBlank,
+  type Content,
+  type Place,
+  type StagedFile,
+  type StagedMacro
+} from './content'
 
 // What is being written in each conversation: one content for the answer and another for the private note. It is
 // also a draft on the server, where the web and the list of conversations find it.
 
 export type Kind = Draft['type']
 
-/** Where something is written. */
-export interface Slot {
+/** One of the two places of a conversation. */
+export interface Slot extends Place {
   conversation: UUID
   kind: Kind
-  /** Lists, pictures and tables are kept: everywhere but in an answer by WhatsApp. */
-  rich: boolean
 }
-
-export type StagedMedia = NonNullable<DraftMeta['attachments']>[number]
-
-/** A file chosen for the message. */
-export interface StagedFile {
-  key: string
-  name: string
-  type: string
-  size: number
-  /** Where it is on the phone. A file of a draft made elsewhere is only on the server. */
-  uri?: string
-  width?: number
-  height?: number
-  /** What the server made of it, once it is there. */
-  media?: StagedMedia
-  /** How much of it went up, from 0 to 1. */
-  progress?: number
-  failed?: boolean
-}
-
-/** A quick reply in use: what it does to the conversation after the message is accepted. */
-export interface StagedMacro {
-  id: number
-  actions: RuleAction[]
-}
-
-export interface Content {
-  text: string
-  tokens: Token[]
-  /** The HTML it came from. While nobody touches the text, it goes back as it was. */
-  source?: { html: string; text: string }
-  files: StagedFile[]
-  macro?: StagedMacro
-  /** The quote of an answer the server refused. */
-  replyTo?: ReplyRef
-}
-
-const EMPTY: Content = { text: '', tokens: [], files: [] }
 
 interface Drafts {
   /** What was touched on this phone. The rest is as the server has it. */
@@ -78,30 +41,22 @@ interface Drafts {
 
 export const useDrafts = create<Drafts>(() => ({ contents: {}, open: {}, last: {} }))
 
-export const slotOf = (
+export function slotOf(
   { uuid, inbox_channel: channel }: Pick<Conversation, 'uuid' | 'inbox_channel'>,
   kind: Kind
-): Slot => ({
-  conversation: uuid,
-  kind,
-  rich: kind === 'private_note' || channel !== 'whatsapp'
-})
-
-const keyOf = ({ conversation, kind }: Slot) => `${conversation}::${kind}`
-
-/** isBlank tells whether there is nothing to send. */
-export const isBlank = ({ text, files, macro }: Content) =>
-  !text.trim() && !files.length && !macro?.actions.length
-
-/** contentFromHtml is what a quick reply, a draft or the AI wrote, ready for the field. */
-export function contentFromHtml(html: string, rich: boolean) {
-  const { text, tokens } = fromHtml(html, { rich })
-  return { text, tokens, source: { html, text } }
+): Slot {
+  const slot: Slot = {
+    conversation: uuid,
+    kind,
+    rich: kind === 'private_note' || channel !== 'whatsapp',
+    macros: kind === 'reply' ? 'replying' : 'adding_private_note',
+    read: () => contentOf(slot),
+    change: (update) => edit(slot, update)
+  }
+  return slot
 }
 
-/** htmlOf is the text as the server wants it. */
-export const htmlOf = ({ text, tokens, source }: Content, rich: boolean) =>
-  source?.text === text ? source.html : toHtml(text, tokens, { rich })
+const keyOf = ({ conversation, kind }: Slot) => `${conversation}::${kind}`
 
 // ---------------------------------------------------------------- reading
 
@@ -173,8 +128,8 @@ const SAVE_AFTER = 500
 const slots = new Map<string, Slot>()
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-/** patch changes the content without saving it, for what is not part of the draft. */
-export function patch(slot: Slot, change: (content: Content) => Content) {
+/** put changes the content without saving it. */
+function put(slot: Slot, change: (content: Content) => Content) {
   const key = keyOf(slot)
   slots.set(key, slot)
   const content = change(contentOf(slot))
@@ -183,34 +138,56 @@ export function patch(slot: Slot, change: (content: Content) => Content) {
 
 /** edit changes the content, and saves the draft a moment later. */
 export function edit(slot: Slot, change: Partial<Content> | ((content: Content) => Content)) {
-  patch(slot, typeof change === 'function' ? change : (content) => ({ ...content, ...change }))
+  put(slot, typeof change === 'function' ? change : (content) => ({ ...content, ...change }))
+  saveIn(slot, SAVE_AFTER)
+}
+
+function saveIn(slot: Slot, wait: number) {
   const key = keyOf(slot)
   clearTimeout(timers.get(key))
   timers.set(
     key,
-    setTimeout(() => save(slot), SAVE_AFTER)
+    setTimeout(() => save(slot), wait)
   )
 }
 
-/** take empties the place and gives what was there. The server keeps the draft until `settle`. */
+/** take empties the place and gives what was there. What `hold` does not keep leaves the draft too. */
 export function take(slot: Slot): Content {
   const content = contentOf(slot)
-  held.add(keyOf(slot))
-  patch(slot, () => EMPTY)
+  put(slot, () => EMPTY)
   return content
+}
+
+/** What a draft has of a message, or of a part of it. */
+interface Written {
+  html: string
+  files: StagedFile[]
+  macro?: StagedMacro
+}
+
+/** What left each place and the server does not have. */
+const held = new Map<string, Set<Written>>()
+
+/**
+ * hold keeps in the draft what left the field, until what it gives back is called: when the server has it, or when
+ * the person gives up on it. Before that iOS may close the app, and the draft is the only other copy.
+ */
+export function hold(slot: Slot, written: Written) {
+  const key = keyOf(slot)
+  const all = held.get(key) ?? new Set()
+  held.set(key, all.add(written))
+  return () => {
+    all.delete(written)
+    // A message of several parts goes out of the draft at once.
+    saveIn(slot, 0)
+  }
 }
 
 /** giveBack returns to its place what could not be sent. False when something else was written there. */
 export function giveBack(slot: Slot, content: Content): boolean {
   if (!isBlank(contentOf(slot))) return false
-  patch(slot, () => content)
+  put(slot, () => content)
   return true
-}
-
-/** settle ends what `take` began: the server's draft becomes what is written now. */
-export function settle(slot: Slot) {
-  held.delete(keyOf(slot))
-  save(slot)
 }
 
 const setOpen = (conversation: UUID, kind: Kind | undefined) =>
@@ -247,22 +224,25 @@ export function insertIntoReply(
 
 // ---------------------------------------------------------------- saving
 
-/** Being sent. Until the server answers, its draft is the only copy. */
-const held = new Set<string>()
 /** What the server has of each place touched here. */
 const signatures = new Map<string, string>()
 // One request after the other: an old draft never lands after the one that deleted it.
 let queue = Promise.resolve()
 
-function draftOf({ kind, rich }: Slot, content: Content) {
-  const { files, macro } = content
-  const attachments = files.flatMap(({ media }) => (media ? [media] : []))
+/** draftOf is what left a place and the server does not have, followed by what is written there now. */
+function draftOf(slot: Slot, content: Content) {
+  const written: Written[] = [
+    ...(held.get(keyOf(slot)) ?? []),
+    { ...content, html: htmlOf(content, slot.rich) }
+  ]
+  const attachments = written.flatMap(({ files }) => files.flatMap(({ media }) => media ?? []))
+  const macro = written.flatMap((part) => part.macro ?? []).at(-1)
   const meta: DraftMeta = {
     ...(macro?.id ? { macro_id: macro.id } : {}),
     ...(macro?.actions.length ? { macro_actions: macro.actions } : {}),
     ...(attachments.length ? { attachments } : {})
   }
-  return { type: kind, content: htmlOf(content, rich), meta }
+  return { type: slot.kind, content: written.map(({ html }) => html).join(''), meta }
 }
 
 /** Two drafts with the same signature are the same. An empty one has none. */
@@ -277,7 +257,6 @@ function save(slot: Slot, away = !useDrafts.getState().open[slot.conversation]) 
   const key = keyOf(slot)
   clearTimeout(timers.get(key))
   timers.delete(key)
-  if (held.has(key)) return
 
   const draft = draftOf(slot, contentOf(slot))
   const signature = sign(draft)
@@ -310,7 +289,7 @@ function forget(slot: Slot, signature: string) {
     (local.replyTo ||
       local.files.some(({ media }) => !media) ||
       sign(draftOf(slot, local)) !== signature)
-  if (unsaved || held.has(key)) return
+  if (unsaved || held.get(key)?.size) return
   slots.delete(key)
   signatures.delete(key)
   useDrafts.setState(({ contents: { [key]: _, ...contents } }) => ({ contents }))
@@ -332,6 +311,8 @@ const publish = (slot: Slot, draft: ReturnType<typeof draftOf> | null) =>
 AppState.addEventListener('change', (state) => {
   if (state === 'background') slots.forEach((slot) => save(slot, true))
 })
+// What was written without a connection.
+events.on('reconnected', () => slots.forEach((slot) => save(slot)))
 
 onSignOut(() => {
   timers.forEach((timer) => clearTimeout(timer))

@@ -1,0 +1,23 @@
+# Files the petition of a case at the fake court. ID is the case, and the pictures' names begin with NOME. The person
+# touches the last button twice.
+appId: com.viniciusluconi.vjud
+---
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: '${NOME}-1-processo', ENDERECO: 'processo/${ID}?aba=peca' }
+- tapOn: Assinar e protocolar no Projudi.*
+- extendedWaitUntil:
+    visible: Selecione o movimento
+    timeout: 60000
+- takeScreenshot: ${NOME}-2-conferencia
+- tapOn: Selecione o movimento
+- tapOn: JUNTADA DE PETIÇÃO DE MANIFESTAÇÃO DA PARTE
+- scrollUntilVisible:
+    element: Ao confirmar, você autoriza.*
+    direction: DOWN
+    timeout: 60000
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: ${NOME}-3-conferencia-lida
+- doubleTapOn: Assinar e protocolar 1 processo

@@ -4,11 +4,13 @@ import { View } from 'react-native'
 import { api } from '@/api/client'
 import { ApiError } from '@/api/errors'
 import { queryClient } from '@/api/queries'
-import type { Conversation, Message } from '@/api/types/atendimento'
+import type { Conversation, DraftMeta, Message } from '@/api/types/atendimento'
+import { events } from '@/realtime/events'
 import { useToasts } from '@/ui/toast'
 import { renderUi, signInAs } from '../../../../testes/render'
 import { conversationKeys, draftsQuery, inboxesQuery } from '../queries'
-import { contentOf, edit, slotOf, useDrafts, type Content, type StagedFile } from './drafts'
+import type { Content, StagedFile } from './content'
+import { contentOf, edit, slotOf, useDrafts } from './drafts'
 import { discardOutgoing, retryOutgoing, useOutbox } from './outbox'
 import { partsOf, sendContent } from './send'
 import { mentionToken } from './text'
@@ -26,6 +28,7 @@ const conversation = {
   contact: { email: 'beatriz@cliente.invalid' }
 } as unknown as Conversation
 const MESSAGES = '/api/v1/conversations/c1/messages'
+const DRAFT = '/api/v1/conversations/c1/draft'
 
 const file = (name: string, type: string, id: number): StagedFile => ({
   key: name,
@@ -72,6 +75,18 @@ const accepted = (body: Record<string, unknown>, change: Partial<Message> = {}) 
     ...change
   }) as unknown as Message
 
+/** The next message only has its answer when the test calls what this gives. */
+function holdAnswer() {
+  let answer: () => void = () => undefined
+  post.mockImplementationOnce(
+    (_, body) => new Promise((resolve) => (answer = () => resolve(accepted(body as never))))
+  )
+  return () => answer()
+}
+
+/** The draft the server has, which is what comes back when the app is closed and opened again. */
+let kept: { content: string; meta: DraftMeta } | null = null
+
 /** Lets what is waiting run. */
 const settled = () => act(() => jest.advanceTimersByTimeAsync(2000))
 
@@ -81,17 +96,20 @@ beforeEach(() => {
   queryClient.setQueryData(draftsQuery.queryKey, [])
   queryClient.setQueryData(inboxesQuery.queryKey, [])
   queryClient.setQueryData(conversationKeys.messages('c1'), { messages: [], total: 0 })
-  jest.spyOn(api, 'delete').mockResolvedValue(true)
-  post.mockImplementation(async (path, body) =>
-    path === MESSAGES ? accepted(body as Record<string, unknown>) : undefined
-  )
+  kept = null
+  jest.spyOn(api, 'delete').mockImplementation(async () => (kept = null))
+  post.mockImplementation(async (path, body) => {
+    if (path === MESSAGES) return accepted(body as Record<string, unknown>)
+    kept = path === DRAFT ? (body as typeof kept) : kept
+  })
 })
 
 afterEach(async () => {
   await settled()
+  useOutbox.getState().messages.forEach(({ echoId }) => discardOutgoing(echoId))
+  await settled()
   queryClient.clear()
   useDrafts.setState({ contents: {}, open: {}, last: {} })
-  useOutbox.setState({ messages: [] })
   useToasts.setState({ items: [] })
   post.mockReset()
   get.mockReset()
@@ -183,15 +201,14 @@ describe('what is sent', () => {
   })
 
   test('messages leave in the order they were written', async () => {
-    let answer: (message: Message) => void = () => undefined
-    post.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve as never)))
+    const answer = holdAnswer()
     write({ text: 'Primeira' })
     await sendContent({ conversation, kind: 'reply' })
     write({ text: 'Segunda' })
     await sendContent({ conversation, kind: 'reply' })
     await settled()
     expect(bodies().map(({ message }) => message)).toEqual(['<p>Primeira</p>'])
-    answer(accepted(bodies()[0]!))
+    answer()
     await settled()
     expect(bodies().map(({ message }) => message)).toEqual(['<p>Primeira</p>', '<p>Segunda</p>'])
   })
@@ -348,12 +365,28 @@ describe('when the connection drops after it left', () => {
     expect(useOutbox.getState().messages).toEqual([])
   })
 
+  test('a note with only a file is not taken for the one sent just before', async () => {
+    const kind = 'private_note'
+    write({ files: [photo] }, note)
+    await sendContent({ conversation, kind })
+    await settled()
+    const first = { ...thread()[0]!, attachments: [{ uuid: 'u11' }] }
+    post.mockRejectedValueOnce(dropped())
+    get.mockResolvedValue({ results: [first] })
+    write({ files: [contract] }, note)
+    await sendContent({ conversation, kind })
+    await settled()
+    expect(useOutbox.getState().messages).toMatchObject([
+      { state: 'failed', files: [{ name: 'contrato.pdf' }] }
+    ])
+  })
+
   test('one that did not arrive waits for the person, who may send or forget it', async () => {
     get.mockResolvedValue({ results: [] })
     const { echoId } = await sendAndDrop()
     await settled()
     expect(useOutbox.getState().messages).toMatchObject([
-      { state: 'failed', error: 'A conexão caiu e a mensagem não chegou ao servidor.' }
+      { state: 'failed', error: 'A conexão caiu e a mensagem não foi enviada.' }
     ])
     expect(bodies()).toHaveLength(1)
 
@@ -387,7 +420,156 @@ describe('when the connection drops after it left', () => {
     await settled()
     expect(bodies()).toHaveLength(1)
     expect(useOutbox.getState().messages.map(({ state }) => state)).toEqual(['uncertain', 'failed'])
-    useOutbox.getState().messages.forEach(({ echoId }) => discardOutgoing(echoId))
+  })
+
+  test('it is looked for again when the connection comes back', async () => {
+    get.mockRejectedValueOnce(dropped())
+    await sendAndDrop()
+    await settled()
+    expect(useOutbox.getState().messages).toMatchObject([{ state: 'uncertain' }])
+
+    get.mockImplementation(async () => ({ results: [accepted(bodies()[0]!)] }))
+    events.emit('reconnected')
+    await settled()
     expect(useOutbox.getState().messages).toEqual([])
+    expect(thread()).toHaveLength(1)
+    expect(bodies()).toHaveLength(1)
+  })
+
+  test('one that a slow server wrote after it was given up is found all the same', async () => {
+    get.mockResolvedValueOnce({ results: [] })
+    const { echoId } = await sendAndDrop()
+    await settled()
+    expect(useOutbox.getState().messages).toMatchObject([{ state: 'failed' }])
+
+    get.mockImplementation(async () => ({ results: [accepted(bodies()[0]!)] }))
+    events.emit('new_message', { echo_id: echoId })
+    await settled()
+    expect(useOutbox.getState().messages).toEqual([])
+    expect(bodies()).toHaveLength(1)
+  })
+
+  test('one that was refused afterwards goes on saying why', async () => {
+    get.mockResolvedValue({ results: [] })
+    const { echoId } = await sendAndDrop()
+    await settled()
+    post.mockRejectedValueOnce(new ApiError('input', 'Recusada', { status: 400 }))
+    await act(() => retryOutgoing(echoId))
+    events.emit('reconnected')
+    await settled()
+    expect(useOutbox.getState().messages).toMatchObject([{ state: 'failed', error: 'Recusada' }])
+  })
+
+  test('asked for again at once, it is not said to be lost while it goes', async () => {
+    get.mockResolvedValue({ results: [] })
+    const { echoId } = await sendAndDrop()
+    const answer = holdAnswer()
+    await act(async () => void retryOutgoing(echoId))
+    await settled()
+    expect(bodies()).toHaveLength(2)
+    expect(useOutbox.getState().messages).toMatchObject([{ state: 'sending' }])
+    answer()
+  })
+})
+
+// iOS may close the app at any moment. The draft on the server is what is left.
+describe('what is kept while the server does not have the message', () => {
+  const send = (kind: 'reply' | 'private_note' = 'reply') => sendContent({ conversation, kind })
+  const outgoing = () => useOutbox.getState().messages.map(({ echoId }) => echoId)
+
+  test('everything while it goes, and nothing once it is there', async () => {
+    const answer = holdAnswer()
+    const macro = { id: 5, actions: [{ type: 'add_tags', value: ['acordo'], display_value: [] }] }
+    write({ text: 'Segue', files: [photo], macro })
+    await send()
+    await settled()
+    expect(contentOf(reply).text).toBe('')
+    expect(kept).toMatchObject({
+      content: '<p>Segue</p>',
+      meta: { macro_id: 5, attachments: [{ id: 11 }] }
+    })
+    answer()
+    await settled()
+    expect(kept).toBeNull()
+  })
+
+  test('a message without an answer, until it is found or the person gives up on it', async () => {
+    post.mockRejectedValueOnce(dropped())
+    get.mockRejectedValue(dropped())
+    write({ text: 'Oi' }, note)
+    await send('private_note')
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Oi</p>' })
+    outgoing().forEach(discardOutgoing)
+    await settled()
+    expect(kept).toBeNull()
+  })
+
+  test('one that did not arrive, until it is sent again', async () => {
+    post.mockRejectedValueOnce(dropped())
+    get.mockResolvedValue({ results: [] })
+    write({ text: 'Oi' })
+    await send()
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Oi</p>' })
+    await act(() => retryOutgoing(outgoing()[0]!))
+    await settled()
+    expect(kept).toBeNull()
+  })
+
+  test('only the parts that are not there, in the order they were written', async () => {
+    get.mockResolvedValue({ results: [] })
+    post
+      .mockImplementationOnce(async (_, body) => accepted(body as never))
+      .mockRejectedValueOnce(dropped())
+    write({ text: 'Segue', files: [photo, contract] })
+    await send()
+    write({ text: 'Chegou?' })
+    await send()
+    await settled()
+    expect(kept).toMatchObject({ content: '', meta: { attachments: [{ id: 12 }] } })
+  })
+
+  test('what waits for another one to go, and what is being written after it', async () => {
+    const answer = holdAnswer()
+    write({ text: 'Primeira' })
+    await send()
+    write({ text: 'Segunda' })
+    await send()
+    write({ text: 'Terceira' })
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Primeira</p><p>Segunda</p><p>Terceira</p>' })
+    expect(contentOf(reply).text).toBe('Terceira')
+    answer()
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Terceira</p>' })
+  })
+
+  test('one that was refused with something else in the field, until it is thrown away', async () => {
+    post.mockRejectedValueOnce(new ApiError('input', 'Recusada', { status: 400 }))
+    write({ text: 'Oi' })
+    await send()
+    write({ text: 'Outra coisa' })
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Oi</p><p>Outra coisa</p>' })
+    outgoing().forEach(discardOutgoing)
+    await settled()
+    expect(kept).toMatchObject({ content: '<p>Outra coisa</p>' })
+  })
+
+  test('one that came back to the field, once', async () => {
+    post.mockImplementation(async (path, body) => {
+      if (path === MESSAGES) throw new ApiError('input', 'Recusada', { status: 400 })
+      kept = body as typeof kept
+    })
+    write({ text: 'Segue', files: [photo, contract] })
+    await send()
+    await settled()
+    expect(contentOf(reply).text).toBe('Segue')
+    expect(kept).toMatchObject({
+      content: '<p>Segue</p>',
+      meta: { attachments: [{ id: 11 }, { id: 12 }] }
+    })
+    expect(post.mock.calls.filter(([path]) => path === DRAFT)).toHaveLength(1)
   })
 })

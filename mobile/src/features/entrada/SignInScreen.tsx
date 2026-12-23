@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/errors'
 import type { AppInfo, PublicConfig, SsoProvider } from '@/api/types/account'
 import { normalizeServer } from '@/config'
 import { t } from '@/i18n'
+import { isEmail } from '@/lib/text'
 import { routes } from '@/navigation/routes'
 import { getAppInfo, getPublicConfig, signIn } from '@/session'
 import { forgetServer, lastServer, rememberServer, serverName } from '@/session/server'
@@ -20,13 +21,10 @@ import { Field, Input, PasswordInput, type InputHandle } from '@/ui/Input'
 import { Loading } from '@/ui/Spinner'
 import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { Frame } from './Frame'
+import { Frame, FrameLink } from './Frame'
 
 /** The built-in administrator signs in by this name instead of an e-mail. */
 const BUILT_IN = 'System'
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export const isEmail = (text: string) => EMAIL.test(text)
 
 /** SignInScreen asks where the office's Vjud is, once, and then who the person is. */
 export function SignInScreen() {
@@ -79,7 +77,7 @@ function ServerForm({ onChosen }: { onChosen: (server: string) => void }) {
 
   return (
     <Frame title="Vjud" subtitle={t('auth.signIn')} error={error} attempts={attempts}>
-      <Field label={t('app.signIn.server')} hint={t('app.signIn.serverHint')}>
+      <Field muted label={t('app.signIn.server')} hint={t('app.signIn.serverHint')}>
         <Input
           value={text}
           onChangeText={setText}
@@ -97,7 +95,7 @@ function ServerForm({ onChosen }: { onChosen: (server: string) => void }) {
       </Field>
       <Button
         block
-        label={t('app.signIn.continue')}
+        label={t('globals.terms.continue')}
         loading={busy}
         disabled={!text.trim()}
         onPress={() => void submit()}
@@ -128,7 +126,7 @@ function Credentials({ server, onChangeServer }: { server: string; onChangeServe
       <Text size="xs" color="mutedForeground">
         {serverName(server)}
       </Text>
-      <Button variant="link" label={t('app.signIn.changeServer')} onPress={onChangeServer} />
+      <FrameLink label={t('app.signIn.changeServer')} onPress={onChangeServer} />
     </>
   )
   if (query.data) return <SignInForm server={server} info={query.data} footer={footer} />
@@ -235,7 +233,7 @@ function SignInForm({
       {local ? (
         <>
           <View style={styles.fields}>
-            <Field label={t('globals.terms.email')}>
+            <Field muted label={t('globals.terms.email')}>
               <Input
                 value={email}
                 onChangeText={setEmail}
@@ -252,7 +250,7 @@ function SignInForm({
                 testID="email"
               />
             </Field>
-            <Field label={t('globals.terms.password')}>
+            <Field muted label={t('globals.terms.password')}>
               <PasswordInput
                 ref={password}
                 value={secret}
@@ -263,16 +261,16 @@ function SignInForm({
                 testID="senha"
               />
             </Field>
-            <Button
-              variant="link"
+            <FrameLink
               label={t('auth.forgotPassword')}
               style={styles.forgot}
-              onPress={() => router.push(routes.forgotPassword())}
+              onPress={() => router.navigate(routes.forgotPassword())}
             />
           </View>
           <Button
             block
             label={t('auth.signInButton')}
+            busyLabel={t('auth.loggingIn')}
             loading={busy === 'password'}
             disabled={busy !== null}
             onPress={submit}

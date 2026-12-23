@@ -4,7 +4,7 @@ import { queryClient } from '@/api/queries'
 import type { Conversation, CustomAttribute } from '@/api/types/atendimento'
 import { useToasts } from '@/ui/toast'
 import { CONTACT_ID, contactRecord, conversationOf } from '../../../../testes/contatos'
-import { renderUi, signInAs } from '../../../../testes/render'
+import { openOptions, renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Refusal, serve } from '../../../../testes/server'
 import { conversationQuery } from '../queries'
@@ -97,16 +97,27 @@ test('who may only see the conversation sees who takes care of it, and nothing t
 test('choosing an agent shows them once the server took it, with who is choosing first in the list', async () => {
   const asked = await open(ALL, { [`PUT ${PATH}/assignee/user`]: true })
   await press('Agente, Nenhum')
-  const names = (await screen.findAllByRole('menuitem')).map(
-    (item) => item.props.accessibilityLabel
-  )
-  expect(names).toEqual(['Nenhum', 'Helena (Você)', 'Rafael'])
-  await fireEvent.press(screen.getByRole('menuitem', { name: 'Rafael' }))
+  await screen.findByRole('button', { name: 'Rafael' })
+  expect(openOptions()).toEqual(['Nenhum', 'Helena (Você)', 'Rafael'])
+  await fireEvent.press(screen.getByRole('button', { name: 'Rafael' }))
   expect(await screen.findByRole('button', { name: 'Agente, Rafael' })).toBeOnTheScreen()
   expect(asked.at(-1)).toMatchObject({
     what: `PUT ${PATH}/assignee/user`,
     body: { assignee_id: 8 }
   })
+})
+
+test('the list of agents says who is away', async () => {
+  await open(ALL, {
+    'GET /api/v1/agents/compact': [
+      agent(7, 'Helena'),
+      { ...agent(8, 'Rafael'), availability_status: 'away_and_reassigning' },
+      { ...agent(9, 'Íris'), type: 'ai_assistant' }
+    ]
+  })
+  await press('Agente, Nenhum')
+  expect(await screen.findByHintText('Ausente')).toHaveAccessibleName('Rafael')
+  expect(screen.getByHintText('Online')).toHaveAccessibleName('Helena (Você)')
 })
 
 test('an agent the server refuses is not shown as chosen, and the reason is told', async () => {
@@ -116,7 +127,7 @@ test('an agent the server refuses is not shown as chosen, and the reason is told
     }
   })
   await press('Agente, Nenhum')
-  await fireEvent.press(await screen.findByRole('menuitem', { name: 'Rafael' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Rafael' }))
   await waitFor(() => expect(notices()[0]).toMatch(/^error: Este agente está ausente/))
   expect(button('Agente, Nenhum')).toBeOnTheScreen()
 })
@@ -147,10 +158,49 @@ test("a list's field is chosen among its values, and can be taken off", async ()
     { contact: contactRecord({ custom_attributes: { tipo: 'Cliente' } }) }
   )
   await fireEvent.press(await screen.findByRole('button', { name: 'Editar: Tipo de cliente' }))
-  await fireEvent.press(await screen.findByRole('menuitem', { name: 'Nenhum' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Nenhum' }))
   expect(await screen.findByText('Definir')).toBeOnTheScreen()
   expect(asked.at(-1)?.body).toEqual({ tipo: null })
   expect(notices()).toEqual(['success: Alterações salvas'])
+})
+
+test('a list that could not be read is not taken for nothing', async () => {
+  let broken = true
+  const failing = (list: unknown) => () => {
+    if (broken) throw new Refusal(500, 'Algo deu errado')
+    return list
+  }
+  await open(
+    ALL,
+    {
+      'GET /api/v1/teams/compact': failing([{ id: 1, name: 'Cível', emoji: '⚖️' }]),
+      'GET /api/v1/custom-attributes': failing([clientKind])
+    },
+    { assigned_team_id: 1 }
+  )
+  await screen.findByRole('button', { name: 'Equipe, Não foi possível carregar' })
+  expect(screen.getByText('Atributos personalizados')).toBeOnTheScreen()
+  broken = false
+  await press('Tentar novamente')
+  expect(await screen.findByRole('button', { name: 'Editar: Tipo de cliente' })).toBeOnTheScreen()
+  expect(screen.queryByText('Algo deu errado')).toBeNull()
+  // Opening the list asks for it again, and gives the row its name.
+  await press('Equipe, Não foi possível carregar')
+  expect(await screen.findByRole('button', { name: 'Equipe, ⚖️ Cível' })).toBeOnTheScreen()
+})
+
+test('what is only drawn beside a text is said with it', async () => {
+  await open(
+    [],
+    { [`GET ${PATH}/page-visits`]: [] },
+    {
+      inbox_channel: 'livechat',
+      contact: contactRecord({ email: null }),
+      first_response_deadline_at: new Date(Date.now() + 5.5 * 60 * 60_000).toISOString()
+    }
+  )
+  expect(screen.getByLabelText('Tempo restante: 5h')).toBeOnTheScreen()
+  expect(screen.getByLabelText('E-mail: Não disponível')).toBeOnTheScreen()
 })
 
 test("the contact's other conversations open over this one, and this one does not", async () => {
@@ -167,7 +217,7 @@ test("the contact's other conversations open over this one, and this one does no
   await open([], {}, { previous_conversations: [other(UUID, 'Esta'), other('c0', 'Boletos')] })
   expect(screen.getByRole('button', { name: /Esta/ })).toBeDisabled()
   await fireEvent.press(screen.getByText('Boletos'))
-  expect(router.push).toHaveBeenCalledWith({
+  expect(router.navigate).toHaveBeenCalledWith({
     pathname: '/conversa/[uuid]',
     params: { uuid: 'c0', mensagem: undefined }
   })

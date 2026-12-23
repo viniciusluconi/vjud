@@ -12,7 +12,7 @@ import { events, type ConnectionEvents, type ServerEvents } from '@/realtime/eve
 import { followList } from '@/realtime/socket'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
-import { conversationKeys, patchConversation } from '../queries'
+import { conversationKeys, findRow, patchConversation } from '../queries'
 import { enters, listKey, openListOf, rowsOf, withRows, type ListData } from './listData'
 import { forgetChoice, openList, restoreInbox, useListChoice, type OpenList } from './lists'
 
@@ -35,15 +35,6 @@ function forEachList(change: (data: ListData, open: OpenList) => ListData) {
     const changed = data && change(data, openListOf(key))
     if (changed !== data) queryClient.setQueryData(key, changed)
   }
-}
-
-function findRow(uuid: string): ConversationListItem | undefined {
-  const lists = queryClient.getQueriesData<ListData>({ queryKey: conversationKeys.lists })
-  for (const [, data] of lists) {
-    const row = rowsOf(data).find((item) => item.uuid === uuid)
-    if (row) return row
-  }
-  return undefined
 }
 
 /** place updates a conversation where it is known, and puts it in the lists it now belongs to. */

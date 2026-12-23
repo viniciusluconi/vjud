@@ -1,16 +1,17 @@
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
+import { StyleSheet } from 'react-native'
 
 import { readEnvelope, send } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { t } from '@/i18n'
+import { isEmail } from '@/lib/text'
 import { routes } from '@/navigation/routes'
 import { lastServer } from '@/session/server'
 import { Button } from '@/ui/Button'
 import { Field, Input } from '@/ui/Input'
 import { toast } from '@/ui/toast'
-import { Frame } from './Frame'
-import { isEmail } from './SignInScreen'
+import { Frame, FrameLink } from './Frame'
 
 /** ForgotPasswordScreen asks for the link that sets a new password. The link opens in the browser. */
 export function ForgotPasswordScreen() {
@@ -59,8 +60,9 @@ export function ForgotPasswordScreen() {
       subtitle={t('auth.enterEmailForReset')}
       error={error}
       attempts={attempts}
+      after={<FrameLink label={t('auth.backToLogin')} onPress={back} style={styles.back} />}
     >
-      <Field label={t('globals.terms.email')}>
+      <Field muted label={t('globals.terms.email')}>
         <Input
           value={email}
           onChangeText={(text) => {
@@ -84,11 +86,13 @@ export function ForgotPasswordScreen() {
       <Button
         block
         label={t('auth.sendResetLink')}
+        busyLabel={t('globals.messages.sending')}
         loading={busy}
         disabled={!server}
         onPress={() => void submit()}
       />
-      <Button variant="link" label={t('auth.backToLogin')} onPress={back} />
     </Frame>
   )
 }
+
+const styles = StyleSheet.create({ back: { alignSelf: 'center' } })

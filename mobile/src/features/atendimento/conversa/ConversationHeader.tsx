@@ -3,7 +3,6 @@ import { Pressable, View } from 'react-native'
 
 import { api, currentConnection } from '@/api/client'
 import type { Conversation, ConversationReadState } from '@/api/types/atendimento'
-import { shareFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { formatPhone } from '@/lib/phone'
 import { fullName } from '@/lib/text'
@@ -19,10 +18,9 @@ import { showMenu } from '@/ui/menus'
 import { copyText } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { shareTranscript } from '../actions'
+import { AI_TIMEOUT } from '../compositor/ai'
 import type { OpenConversation } from './context'
-
-// The AI reads the whole conversation before it answers.
-const SUMMARY_TIMEOUT = 120_000
 
 interface Props {
   known: OpenConversation | undefined
@@ -82,7 +80,7 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
       title={
         known ? (
           <Pressable
-            onPress={() => router.push(routes.conversationDetails(known.uuid))}
+            onPress={() => router.navigate(routes.conversationDetails(known.uuid))}
             accessibilityRole="button"
             accessibilityLabel={[name, subtitle].filter(Boolean).join(', ')}
             accessibilityHint={t('conversation.sidebar.contactInfo')}
@@ -123,17 +121,6 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
   )
 }
 
-async function shareTranscript(uuid: string, reference: string) {
-  try {
-    await shareFile({
-      name: t('app.thread.transcriptFile', { reference }),
-      path: `/api/v1/conversations/${uuid}/transcript`
-    })
-  } catch (error) {
-    toast.error(error)
-  }
-}
-
 let summarizing = false
 
 async function summarize(uuid: string) {
@@ -141,11 +128,7 @@ async function summarize(uuid: string) {
   summarizing = true
   toast.info(t('conversation.summarizing'))
   try {
-    await api.post(
-      '/api/v1/ai/summarize',
-      { conversation_uuid: uuid },
-      { timeout: SUMMARY_TIMEOUT }
-    )
+    await api.post('/api/v1/ai/summarize', { conversation_uuid: uuid }, { timeout: AI_TIMEOUT })
     toast.success(t('conversation.summarizeAdded'))
   } catch (error) {
     toast.error(error)

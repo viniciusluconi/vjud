@@ -10,6 +10,7 @@ import conta from './textos/conta.json'
 import contatos from './textos/contatos.json'
 import conversa from './textos/conversa.json'
 import conversas from './textos/conversas.json'
+import nova from './textos/nova.json'
 import processos from './textos/processos.json'
 import tribunal from './textos/tribunal.json'
 import viajud from './textos/viajud.json'
@@ -26,6 +27,7 @@ const app = {
   ...contatos,
   ...conversa,
   ...conversas,
+  ...nova,
   ...processos,
   ...tribunal,
   ...viajud

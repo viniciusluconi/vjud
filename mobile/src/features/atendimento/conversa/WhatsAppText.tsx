@@ -4,19 +4,13 @@ import { openLink } from '@/navigation/links'
 import { createStyles, space, useTheme, withAlpha, type Colors } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text, type TextProps } from '@/ui/Text'
-import { readWhatsAppText, type Run } from './whatsappText'
+import { readWhatsAppText, type Run } from './whatsappFormat'
 
 const MONOSPACE = Platform.select({ ios: 'Menlo', default: 'monospace' })
 
 function look({ bold, italic, strike, code, link }: Run, colors: Colors): TextStyle {
   return {
-    ...(bold && italic
-      ? { fontFamily: fonts.boldItalic }
-      : bold
-        ? { fontFamily: fonts.bold }
-        : italic
-          ? { fontFamily: fonts.italic }
-          : {}),
+    ...(bold && italic ? fonts.boldItalic : bold ? fonts.bold : italic ? fonts.italic : {}),
     ...(code ? { fontFamily: MONOSPACE } : {}),
     ...(code === 'inline' ? { backgroundColor: withAlpha(colors.foreground, 0.08) } : {}),
     ...(strike ? { textDecorationLine: 'line-through' } : {}),

@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { queryClient } from '@/api/queries'
 import type { Conversation } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
-import { shareFile } from '@/features/arquivos/files'
 import { ContactNotes } from '@/features/contatos/ContactNotes'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
@@ -20,7 +19,7 @@ import { Row, SectionLabel, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
 import { Loading, Spinner } from '@/ui/Spinner'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
-import { toast } from '@/ui/toast'
+import { shareTranscript } from '../actions'
 import { conversationQuery, knownConversation } from '../queries'
 import { Assignment } from './Assignment'
 import { Attributes } from './Attributes'
@@ -57,7 +56,7 @@ export function DetailsScreen() {
                 header
                 icon="edit-outline-rounded"
                 label={t('contact.editContact')}
-                onPress={() => router.push(routes.editContact(contactId))}
+                onPress={() => router.navigate(routes.editContact(contactId))}
               />
             ) : null
           }
@@ -98,9 +97,10 @@ function Details({ conversation }: { conversation: Conversation }) {
   const { uuid, contact } = conversation
   const canReadMessages = useCan('messages:read')
   const canReadNotes = useCan('contact_notes:read')
-  const { data: attributes = [] } = useQuery(attributesQuery)
-  const ofContact = attributes.filter(({ applies_to: owner }) => owner === 'contact')
-  const ofConversation = attributes.filter(({ applies_to: owner }) => owner === 'conversation')
+  const { data: attributes, isError, error, refetch } = useQuery(attributesQuery)
+  const ofContact = attributes?.filter(({ applies_to: owner }) => owner === 'contact') ?? []
+  const ofConversation =
+    attributes?.filter(({ applies_to: owner }) => owner === 'conversation') ?? []
 
   return (
     <>
@@ -116,7 +116,11 @@ function Details({ conversation }: { conversation: Conversation }) {
       <Part title={t('conversation.sidebar.information')}>
         <Information conversation={conversation} attributes={ofConversation} />
       </Part>
-      {ofContact.length ? (
+      {isError && !attributes ? (
+        <Part title={t('globals.terms.customAttribute', 2)}>
+          <ErrorNote error={error} onRetry={() => void refetch()} />
+        </Part>
+      ) : ofContact.length ? (
         <Part title={t('conversation.sidebar.contactAttributes')}>
           <Attributes uuid={uuid} attributes={ofContact} values={contact.custom_attributes} />
         </Part>
@@ -164,22 +168,13 @@ function Part({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
-/** Transcript gives the public messages as a text, in the share sheet. */
 function Transcript({ uuid, reference }: { uuid: string; reference: string }) {
   const styles = useStyles()
   const [busy, setBusy] = useState(false)
   const share = async () => {
     setBusy(true)
-    try {
-      await shareFile({
-        name: t('app.thread.transcriptFile', { reference }),
-        path: `/api/v1/conversations/${uuid}/transcript`
-      })
-    } catch (error) {
-      toast.error(error)
-    } finally {
-      setBusy(false)
-    }
+    await shareTranscript(uuid, reference)
+    setBusy(false)
   }
   return (
     <View style={styles.transcript}>

@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { joinBytes } from '@/lib/bytes'
 import { readBytes } from '@/lib/files'
 import { ApiError } from './errors'
 
@@ -45,11 +46,5 @@ export async function encodeMultipart(fields: FormField[], boundary = randomBoun
   }
   parts.push(encoder.encode(`--${boundary}--\r\n`))
 
-  const body = new Uint8Array(parts.reduce((total, part) => total + part.length, 0))
-  let at = 0
-  for (const part of parts) {
-    body.set(part, at)
-    at += part.length
-  }
-  return { body, contentType: `multipart/form-data; boundary=${boundary}` }
+  return { body: joinBytes(parts), contentType: `multipart/form-data; boundary=${boundary}` }
 }

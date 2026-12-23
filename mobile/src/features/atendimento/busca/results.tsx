@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router'
 import type { ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import { Keyboard, Pressable, View } from 'react-native'
 
 import type {
   Channel,
@@ -12,15 +12,15 @@ import type {
 } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
 import { relativeTime } from '@/lib/dates'
 import { formatPhone } from '@/lib/phone'
-import { fullName } from '@/lib/text'
+import { fullName, oneLine } from '@/lib/text'
 import { routes } from '@/navigation/routes'
 import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { PriorityIcon } from '@/ui/rows'
 import { Text } from '@/ui/Text'
+import { ChannelIcon } from '../ChannelIcon'
 import { priorityLabel } from '../labels'
 import { aroundMatch, Highlighted } from './Highlighted'
 
@@ -30,9 +30,6 @@ interface RowProps<T> {
   item: T
   term: string
 }
-
-/** On one line: a message brings its line breaks, which HTML does not show. */
-const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim()
 
 export function ConversationRow({ item, term }: RowProps<ConversationResult>) {
   return (
@@ -45,7 +42,7 @@ export function ConversationRow({ item, term }: RowProps<ConversationResult>) {
     >
       {item.last_message ? (
         <Highlighted
-          text={flat(item.last_message)}
+          text={oneLine(item.last_message)}
           term={term}
           color="mutedForeground"
           numberOfLines={1}
@@ -69,7 +66,7 @@ export function MessageRow({ item, term }: RowProps<MessageResult>) {
       {item.snippet ? (
         <Highlighted
           lead={<Text>{fullName(item.sender) || contactName(item.contact)}: </Text>}
-          text={aroundMatch(flat(item.snippet), term)}
+          text={aroundMatch(oneLine(item.snippet), term)}
           term={term}
           color="mutedForeground"
           numberOfLines={2}
@@ -94,7 +91,11 @@ export function ContactRow({ item, term }: RowProps<ContactSearchResult>) {
         <Highlighted text={item.email} term={term} color="mutedForeground" numberOfLines={1} />
       ) : null}
       {item.external_user_id ? (
-        <Detail icon="id-card-outline-rounded" text={item.external_user_id} />
+        <Detail
+          icon="id-card-outline-rounded"
+          label={t('globals.terms.contactExternalId')}
+          text={item.external_user_id}
+        />
       ) : null}
     </ResultRow>
   )
@@ -127,7 +128,11 @@ function ResultRow({
   const name = contactName(contact)
   return (
     <Pressable
-      onPress={() => router.push(href)}
+      onPress={() => {
+        // The result would open under the keyboard.
+        Keyboard.dismiss()
+        router.navigate(href)
+      }}
       accessibilityRole="button"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -178,20 +183,36 @@ function Details({
       {item.priority ? (
         <Detail
           leading={<PriorityIcon name={item.priority} />}
+          label={t('globals.terms.priority')}
           text={priorityLabel(item.priority)}
         />
       ) : null}
       <Detail text={`#${reference}`} />
       {item.inbox_name ? (
-        <Detail leading={<ChannelIcon channel={item.inbox_channel} />} text={item.inbox_name} />
+        <Detail
+          leading={<ChannelIcon channel={item.inbox_channel} />}
+          label={t('globals.terms.inbox')}
+          text={item.inbox_name}
+        />
       ) : null}
       <Detail
         icon="person-outline-rounded"
+        label={t('globals.terms.assignee')}
         text={fullName(item.assignee) || t('globals.terms.unassigned')}
       />
-      {item.team_name ? <Detail icon="group-outline-rounded" text={item.team_name} /> : null}
+      {item.team_name ? (
+        <Detail
+          icon="group-outline-rounded"
+          label={t('globals.terms.team')}
+          text={item.team_name}
+        />
+      ) : null}
       {tags.length ? (
-        <View style={styles.tags}>
+        <View
+          accessible
+          accessibilityLabel={`${t('globals.terms.tag', tags.length)}: ${tags.join(', ')}`}
+          style={styles.tags}
+        >
           <Icon name="sell-outline-rounded" size={14} color="mutedForeground" />
           {tags.map((tag) => (
             <View key={tag} style={styles.tag}>
@@ -206,27 +227,34 @@ function Details({
   )
 }
 
-function Detail({ icon, leading, text }: { icon?: IconName; leading?: ReactNode; text: string }) {
+function Detail({
+  icon,
+  leading,
+  label,
+  text
+}: {
+  icon?: IconName
+  leading?: ReactNode
+  /** What it is, for who does not see the drawing. */
+  label?: string
+  text: string
+}) {
   const styles = useStyles()
   return (
     <View style={styles.detail}>
       {leading}
       {icon ? <Icon name={icon} size={14} color="mutedForeground" /> : null}
-      <Text size="xs" color="mutedForeground" tabular numberOfLines={1} style={styles.name}>
+      <Text
+        size="xs"
+        color="mutedForeground"
+        tabular
+        numberOfLines={1}
+        accessibilityLabel={label && `${label}: ${text}`}
+        style={styles.name}
+      >
         {text}
       </Text>
     </View>
-  )
-}
-
-function ChannelIcon({ channel }: { channel: Channel | null }) {
-  if (channel === 'whatsapp') return <WhatsAppIcon size={14} color="mutedForeground" />
-  return (
-    <Icon
-      name={channel === 'livechat' ? 'chat-bubble-outline-rounded' : 'mail-outline-rounded'}
-      size={14}
-      color="mutedForeground"
-    />
   )
 }
 

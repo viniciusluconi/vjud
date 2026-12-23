@@ -2,18 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
 import type { UploadFile } from '@/api/multipart'
-import type { Conversation, MacroCompact, Message, UUID } from '@/api/types/atendimento'
-import { queryClient } from '@/api/queries'
-import { t } from '@/i18n'
+import type { Conversation, Message, UUID } from '@/api/types/atendimento'
 import { useCan } from '@/session/store'
-import { confirm } from '@/ui/menus'
-import { toast } from '@/ui/toast'
 import { quoteOf } from '../conversa/messageActions'
 import { threadQuery } from '../conversa/messages'
 import { draftsQuery } from '../queries'
 import {
-  contentFromHtml,
-  contentOf,
   edit,
   openDrafts,
   slotOf,
@@ -21,19 +15,14 @@ import {
   switchKind,
   useContent,
   useDrafts,
-  type Content,
-  type Kind,
-  type StagedMacro
+  type Kind
 } from './drafts'
-import { insert, type Edit, type Selection } from './editing'
-import { chooseFiles, filesArrive, stageFiles, stageVoice, type FileSource } from './files'
-import { macroTextQuery } from './macros'
+import { filesArrive, stageVoice } from './files'
 import type { FieldHandle } from './MessageField'
 import { recipientsOf, type Recipients } from './recipients'
 import { sendContent } from './send'
-import type { Token } from './text'
 import { startTyping, stopTyping } from './typing'
-import { useAI } from './useAI'
+import { useWriting } from './useWriting'
 
 export interface ComposerProps {
   conversation: Conversation
@@ -60,23 +49,7 @@ export function useComposer(
   const slot = slotOf(conversation, kind)
   const content = useContent(slot)
   const quote = quoted ? quoteOf(quoted) : content.replyTo
-
-  const [selection, setSelection] = useState<Selection>({ start: 0, end: 0 })
-  // The field only takes a cursor for a text it already has.
-  const [cursor, setCursor] = useState<Selection>()
-  useEffect(() => {
-    if (cursor) field.current?.select(cursor)
-  }, [field, cursor])
-
-  const change = (text: string, more?: Partial<Content>) =>
-    edit(slot, { text, ...(text ? {} : { tokens: [], source: undefined }), ...more })
-
-  /** Puts a changed text in the field, with the cursor where the change left it. */
-  const apply = ({ text, selection: next }: Edit, more?: Partial<Content>) => {
-    change(text, more)
-    setSelection(next)
-    setCursor(next)
-  }
+  const writing = useWriting(slot, content, field)
 
   // Whoever answers a message goes on to write.
   const quotedUuid = quoted?.uuid
@@ -88,12 +61,7 @@ export function useComposer(
 
   const recipients = useRecipients(conversation, kind === 'reply' && channel === 'email')
 
-  const { generating, generate, rewrite } = useAI({ conversation: uuid, slot, selection, apply })
-
-  // ---------------------------------------------------------------- sending
-
   const [sending, setSending] = useState(false)
-
   const send = async () => {
     setSending(true)
     try {
@@ -109,98 +77,32 @@ export function useComposer(
     }
   }
 
-  // ---------------------------------------------------------------- files
-
-  const [choosing, setChoosing] = useState(false)
-  const isWhatsAppReply = kind === 'reply' && channel === 'whatsapp'
-
-  /** Opens the camera, the photos or the files. It gives the first file that can go. */
-  const choose = async (source: FileSource) => {
-    setChoosing(true)
-    try {
-      return await stageFiles(slot, await chooseFiles(source, isWhatsAppReply), isWhatsAppReply)
-    } catch (error) {
-      toast.error(error)
-      return undefined
-    } finally {
-      setChoosing(false)
-    }
-  }
-
   return {
+    ...writing,
     conversation,
     kind,
-    slot,
-    content,
     quote,
     original: quoted ?? undefined,
     canReply,
     canNote,
-    isWhatsAppReply,
+    isWhatsAppReply: kind === 'reply' && channel === 'whatsapp',
 
-    selection,
-    onSelect: setSelection,
     onChangeText: (text: string) => {
-      change(text)
+      writing.change(text)
       if (kind === 'reply' && channel === 'livechat') startTyping(uuid)
     },
     onBlur: stopTyping,
-    apply,
-    insert: (piece: string, token?: Token, range: Selection = selection) =>
-      apply(insert(content.text, range, piece), token && { tokens: [...content.tokens, token] }),
     cancelQuote: () => {
       if (content.replyTo) edit(slot, { replyTo: undefined })
       onQuoteEnd()
     },
     switchTo: (next: Kind) => {
-      if (!generating) switchKind(uuid, next)
+      if (!writing.generating) switchKind(uuid, next)
     },
+    generate: () => writing.generate(uuid),
 
     recipients,
 
-    generating,
-    generate,
-    rewrite,
-
-    /**
-     * Uses a macro: its message takes the place of a range of the text, or of all of it, and its actions wait
-     * for the message.
-     */
-    pickMacro: async (macro: MacroCompact, range?: Selection) => {
-      try {
-        const html = macro.has_message_content
-          ? await queryClient.fetchQuery(macroTextQuery(macro.id))
-          : ''
-        if (html && !range && isTyped(contentOf(slot)) && !(await confirmReplacing())) return
-        // The person may have gone on writing while the message came.
-        const now = contentOf(slot)
-        const staged = stagedMacro(now.macro, macro, range !== undefined)
-        const written = contentFromHtml(html, slot.rich)
-        const others = range ? now.text.slice(0, range.start) + now.text.slice(range.end) : ''
-        if (!html) edit(slot, { macro: staged })
-        else if (range && others.trim()) {
-          apply(insert(now.text, range, written.text), {
-            tokens: [...now.tokens, ...written.tokens],
-            macro: staged
-          })
-        } else {
-          const end = written.text.length
-          apply(
-            { text: written.text, selection: { start: end, end } },
-            { ...written, macro: staged }
-          )
-        }
-      } catch (error) {
-        toast.error(error)
-      }
-    },
-    removeAction: (type: string) => {
-      const { id = 0, actions = [] } = content.macro ?? {}
-      edit(slot, { macro: { id, actions: actions.filter((action) => action.type !== type) } })
-    },
-
-    choose,
-    choosing,
     /**
      * Sends a voice message alone, by the same checks as any other. What stops it leaves the file waiting in the
      * bar. It rejects while the server does not have the file.
@@ -213,13 +115,6 @@ export function useComposer(
     send
   }
 }
-
-/** A quick reply without actions does not take the place of a macro already in use. */
-const stagedMacro = (
-  current: StagedMacro | undefined,
-  { id, actions }: MacroCompact,
-  quick: boolean
-): StagedMacro => (quick && current?.id && !actions.length ? current : { id, actions })
 
 /** useKind is what is being written: the answer or a private note. Only the person changes it. */
 function useKind(conversation: Conversation): Kind {
@@ -242,16 +137,6 @@ function useKind(conversation: Conversation): Kind {
   return open ?? first
 }
 
-/** isTyped tells whether the person wrote something, and not only brought it from a macro or from the AI. */
-const isTyped = ({ text, source }: Content) => text.trim() !== '' && source?.text !== text
-
-const confirmReplacing = () =>
-  confirm({
-    title: t('app.composer.replaceTitle'),
-    description: t('app.composer.replaceDescription'),
-    action: t('app.composer.replace')
-  })
-
 /** useRecipients fills who gets an e-mail from the conversation, until the person changes it. */
 function useRecipients(conversation: Conversation, used: boolean) {
   const { data } = useQuery({ ...threadQuery(conversation.uuid), enabled: used })
@@ -262,7 +147,7 @@ function useRecipients(conversation: Conversation, used: boolean) {
   if (!used) return undefined
   const change = typed.answer === answer ? typed.change : {}
   return {
-    value: { ...recipientsOf(conversation, messages), ...change } as Recipients,
+    value: { ...recipientsOf(conversation, messages), ...change },
     set: (next: Partial<Recipients>) => setTyped({ answer, change: { ...change, ...next } })
   }
 }

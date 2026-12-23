@@ -1,2 +1,2 @@
-/** loadFonts has nothing to do on the iPhone, where Inter is part of the app (see `expo-font` in app.config.ts). */
+/** loadFonts has nothing to do on the iPhone, where the app uses the system's own letter. */
 export const loadFonts = async () => {}

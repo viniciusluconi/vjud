@@ -219,6 +219,12 @@ test('who may not write has nowhere to put an answer but the clipboard', async (
   expect(screen.queryByRole('button', { name: 'Adicionar como nota privada' })).toBeNull()
 })
 
+test('who does not see the sides of the chat hears who said each thing', async () => {
+  await open({ [HISTORY]: history })
+  expect(await screen.findByLabelText('Você: E agora?')).toBeOnTheScreen()
+  expect(screen.getByLabelText('Juno')).toBeOnTheScreen()
+})
+
 test('clearing the chat asks first', async () => {
   const asked = await open({ [HISTORY]: history, 'DELETE /api/v1/ai/copilot/messages': true })
   await fireEvent.press(await screen.findByRole('button', { name: 'Limpar chat' }))

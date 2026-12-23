@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { router, useIsFocused } from 'expo-router'
 import { useState } from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, Keyboard, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { queryClient } from '@/api/queries'
@@ -21,8 +21,7 @@ import { SearchField } from '@/ui/Input'
 import { showMenu } from '@/ui/menus'
 import { PressableCard, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
-import { Spinner } from '@/ui/Spinner'
-import { Centered, EmptyState, ErrorNote, ErrorState } from '@/ui/states'
+import { Centered, EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { contactsQuery, MIN_TERM, type ContactListItem, type ContactOrder } from './queries'
 
@@ -58,7 +57,7 @@ export function ContactsScreen() {
               <Button
                 size="sm"
                 label={t('contact.new')}
-                onPress={() => router.push(routes.newContact())}
+                onPress={() => router.navigate(routes.newContact())}
                 style={styles.create}
               />
             ) : null
@@ -123,15 +122,7 @@ export function ContactsScreen() {
           ListEmptyComponent={
             <EmptyState icon="person-search-outline-rounded" title={t('contact.noContactsFound')} />
           }
-          ListFooterComponent={
-            query.isFetchingNextPage ? (
-              <View style={styles.next}>
-                <Spinner size={20} />
-              </View>
-            ) : query.isFetchNextPageError ? (
-              <ErrorNote error={query.error} onRetry={() => void query.fetchNextPage()} />
-            ) : undefined
-          }
+          ListFooterComponent={<ListEnd query={query} />}
         />
       )}
     </Screen>
@@ -172,7 +163,15 @@ function ContactCard({ contact, canOpen }: { contact: ContactListItem; canOpen: 
   const name = fullName(contact)
   return (
     <PressableCard
-      onPress={canOpen ? () => router.push(routes.contact(contact.id)) : undefined}
+      onPress={
+        canOpen
+          ? () => {
+              // Found by a search, the page would open under the keyboard.
+              Keyboard.dismiss()
+              router.navigate(routes.contact(contact.id))
+            }
+          : undefined
+      }
       style={styles.card}
     >
       <View style={styles.photo}>
@@ -200,7 +199,13 @@ function ContactCard({ contact, canOpen }: { contact: ContactListItem; canOpen: 
         {contact.external_user_id ? (
           <View style={styles.external}>
             <Icon name="id-card-outline-rounded" size={12} color="mutedForeground" />
-            <Text size="xs" color="mutedForeground" numberOfLines={1} style={styles.shrink}>
+            <Text
+              size="xs"
+              color="mutedForeground"
+              numberOfLines={1}
+              accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
+              style={styles.shrink}
+            >
               {contact.external_user_id}
             </Text>
           </View>

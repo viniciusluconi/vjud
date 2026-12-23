@@ -11,6 +11,8 @@ export const ChatScrollView = (props: Props) => (
   <KeyboardChatScrollView
     {...props}
     inverted
+    // The top of an inverted list is its end: a touch on the clock would go down to it.
+    scrollsToTop={false}
     automaticallyAdjustContentInsets={false}
     contentInsetAdjustmentBehavior="never"
   />

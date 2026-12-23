@@ -7,18 +7,21 @@ import { errorMessage, isOffline } from '@/api/errors'
 import type { CaseDetail, CaseState, ExcludedCase } from '@/api/types/viajud'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { viajudApi } from '@/api/viajud'
-import { t, tAny } from '@/i18n'
+import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
-import { caseState, cleanProgress, rowMessage } from '@/shared/viajud'
+import { useSession } from '@/session/store'
+import { caseState, isEproc } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { Button } from '@/ui/Button'
 import { NoteBox, Skeleton } from '@/ui/Card'
+import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { ACTION_ICONS } from '../actions'
+import { titleOf } from '../case/FilingHistory'
 import { CaseStateBadge } from '../components/badges'
 import { viajudKeys } from '../courts'
 import { when } from '../format'
-import { useAnnounce } from './CourtScreen'
 import {
   checkFirst,
   forgetOrder,
@@ -28,22 +31,41 @@ import {
   type OrderKind
 } from './order'
 import { Box, ExcludedCases, StartOver, Subheading } from './parts'
+import type { ReviewProps } from './Review'
 
-/** Outcome tells how an order that did not end well went. Neither form of it can send the order again. */
+/**
+ * Outcome takes the place of a review that could not be read or whose order did not end well. No form of it can send
+ * the order again.
+ */
 export function Outcome({
   kind,
+  error,
   failure,
+  results,
+  excluded = [],
   startOver
 }: {
   kind: OrderKind
-  failure: Failure
-  startOver: () => void
+  /** Why the review could not be read. */
+  error: unknown
+  failure: Failure | null
+  /** When not all the cases of the order went. */
+  results?: Results | null
+  /** The cases that were already out of the order. */
+  excluded?: ExcludedCase[]
+  startOver: ReviewProps['startOver']
 }) {
-  return 'refused' in failure ? (
-    <Refused text={failure.refused} startOver={startOver} />
-  ) : (
-    <Unanswered kind={kind} cases={failure.unanswered} />
-  )
+  if (error) return <ErrorState error={error} onRetry={() => startOver()} />
+  if (failure) {
+    return 'refused' in failure ? (
+      <Refused text={failure.refused} startOver={() => startOver()} />
+    ) : (
+      <Unanswered kind={kind} cases={failure.unanswered} since={failure.since} />
+    )
+  }
+  return results ? (
+    <CaseResults kind={kind} results={results} excluded={excluded} startOver={startOver} />
+  ) : null
 }
 
 function Refused({ text, startOver }: { text: string; startOver: () => void }) {
@@ -60,29 +82,29 @@ function Refused({ text, startOver }: { text: string; startOver: () => void }) {
 export interface Results {
   summary: string
   refused: ExcludedCase[]
-  unanswered?: OrderCase[]
+  /** The cases without an answer, and when their order left, by the server's clock. */
+  doubt?: { cases: OrderCase[]; since: number }
 }
 
-/** CaseResults tells what became of each case of an order, when not all of them went. */
-export function CaseResults({
+/** CaseResults tells what became of each case of an order. */
+function CaseResults({
   kind,
-  results: { summary, refused, unanswered = [] },
+  results: { summary, refused, doubt },
   excluded,
   startOver
 }: {
   kind: OrderKind
   results: Results
-  /** The cases that were already out of the order. */
   excluded: ExcludedCase[]
-  startOver: (ids: number[]) => void
+  startOver: ReviewProps['startOver']
 }) {
   useAnnounce(summary)
   return (
     <>
       {summary ? <Text>{summary}</Text> : null}
-      {unanswered.length ? <Unanswered kind={kind} cases={unanswered} /> : null}
+      {doubt ? <Unanswered kind={kind} {...doubt} /> : null}
       <ExcludedCases cases={[...excluded, ...refused]} />
-      {refused.length && !unanswered.length ? (
+      {refused.length && !doubt ? (
         <StartOver onPress={() => startOver(refused.map(({ id }) => id))} />
       ) : null}
     </>
@@ -96,10 +118,13 @@ export function CaseResults({
 export function Unanswered({
   kind,
   cases,
+  since,
   closed = false
 }: {
   kind: OrderKind
   cases: OrderCase[]
+  /** When the order left, by the server's clock. */
+  since: number
   /** The app was closed before the answer. */
   closed?: boolean
 }) {
@@ -107,8 +132,13 @@ export function Unanswered({
   const reason = t(closed ? 'app.court.unknownClosed' : 'app.court.unknownReason')
   const text = `${reason} ${checkFirst(kind)}`
   useAnnounce(`${t('app.court.unknown')} ${text}`)
-  // Seen and left: it is not told again when the app opens.
-  useEffect(() => () => void forgetOrder(), [])
+  // Seen and left: it is not told again when the app opens. The end of the session takes the screen before it is read.
+  useEffect(
+    () => () => {
+      if (useSession.getState().status === 'signedIn') void forgetOrder()
+    },
+    []
+  )
   return (
     <>
       <NoteBox tone="warning">
@@ -120,14 +150,25 @@ export function Unanswered({
       <View style={styles.cases}>
         <Subheading>{t('app.court.situation')}</Subheading>
         {cases.map((item) => (
-          <Situation key={item.id} kind={kind} item={item} />
+          <Situation
+            key={item.id}
+            kind={kind}
+            item={item}
+            since={since}
+            // With others still to check, the case opens over this list.
+            onCheck={() =>
+              cases.length > 1
+                ? router.navigate(routes.checkCase(item.id))
+                : router.dismissTo(routes.case(item.id, 'intimacoes'))
+            }
+          />
         ))}
       </View>
     </>
   )
 }
 
-// The states that come from an order to the court. In any other, the order is not on the case.
+// The states that come from an order to the court.
 const OF_ORDER: ReadonlySet<CaseState> = new Set<CaseState>([
   'protocolando',
   'cumprido',
@@ -148,12 +189,22 @@ const caseQuery = (id: number) =>
   })
 
 /** Situation is how the server says a case is now. It follows the case while the screen is open. */
-function Situation({ kind, item: { id, numero, chave } }: { kind: OrderKind; item: OrderCase }) {
+function Situation({
+  kind,
+  item: { id, numero, chave },
+  since,
+  onCheck
+}: {
+  kind: OrderKind
+  item: OrderCase
+  since: number
+  onCheck: () => void
+}) {
   const styles = useStyles()
   // What was read before the order says nothing about it.
-  const [since] = useState(() => Date.now())
+  const [drawn] = useState(() => Date.now())
   const query = useScreenQuery({ ...caseQuery(id), refetchOnMount: 'always' })
-  const known = query.dataUpdatedAt >= since ? query.data : undefined
+  const known = query.dataUpdatedAt >= drawn ? query.data : undefined
   return (
     <Box style={styles.situation}>
       <Text weight="semibold" tabular>
@@ -176,7 +227,7 @@ function Situation({ kind, item: { id, numero, chave } }: { kind: OrderKind; ite
         </NoteBox>
       ) : null}
       {known ? (
-        <State item={known} chave={chave} />
+        <State kind={kind} item={known} chave={chave} since={since} />
       ) : query.isError ? null : (
         <Skeleton style={styles.skeleton} />
       )}
@@ -185,30 +236,51 @@ function Situation({ kind, item: { id, numero, chave } }: { kind: OrderKind; ite
         variant="outline"
         icon={ACTION_ICONS.conferir}
         label={t(isWaiver(kind) ? 'viajud.action.checkWaiver' : 'viajud.action.checkFiling')}
-        onPress={() => router.dismissTo(routes.case(id, 'intimacoes'))}
+        onPress={onCheck}
         style={styles.start}
       />
     </Box>
   )
 }
 
-function State({ item, chave }: { item: CaseDetail; chave?: string }) {
-  const act = chave ? item.renuncia_atos.find((other) => other.chave === chave) : undefined
-  const state = caseState(item, act)
-  const message = rowMessage(item, act)
-  const [last] = [...item.protocolos, ...item.renuncias].sort((a, b) =>
-    b.atualizado_em.localeCompare(a.atualizado_em)
+/** recordOf is what the court's robot wrote about the last order of this kind. */
+function recordOf(kind: OrderKind, item: CaseDetail, chave: string | undefined) {
+  const records =
+    kind === 'projudiWaiver'
+      ? item.renuncias.filter((record) => record.chave === chave)
+      : item.protocolos.filter((record) => Boolean(record.renuncia) === isWaiver(kind))
+  return records.sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em))[0]
+}
+
+// Two machines at the office may not agree on the second.
+const CLOCKS_MS = 2000
+
+function State({
+  kind,
+  item,
+  chave,
+  since
+}: {
+  kind: OrderKind
+  item: CaseDetail
+  chave?: string
+  since: number
+}) {
+  const record = recordOf(kind, item, chave)
+  // An older record is how another order ended.
+  if (!record || Date.parse(record.atualizado_em) < since - CLOCKS_MS)
+    return <Text color="mutedForeground">{t('app.court.notSeen')}</Text>
+  const state = caseState(
+    item,
+    item.renuncia_atos.find((act) => act.chave === chave)
   )
-  if (!OF_ORDER.has(state)) return <Text color="mutedForeground">{t('app.court.notSeen')}</Text>
   return (
     <>
-      <CaseStateBadge state={state} />
-      <Text>{message.key ? tAny(message.key, message.params) : cleanProgress(message.text)}</Text>
-      {last ? (
-        <Text size="xs" color="mutedForeground">
-          {[when(last.atualizado_em), last.usuario].filter(Boolean).join(' · ')}
-        </Text>
-      ) : null}
+      {OF_ORDER.has(state) ? <CaseStateBadge state={state} /> : null}
+      <Text>{titleOf(record, isEproc(item.sistema))}</Text>
+      <Text size="xs" color="mutedForeground">
+        {[when(record.atualizado_em), record.usuario].filter(Boolean).join(' · ')}
+      </Text>
     </>
   )
 }

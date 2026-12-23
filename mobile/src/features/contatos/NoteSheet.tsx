@@ -13,7 +13,7 @@ import { Input } from '@/ui/Input'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toast'
-import { tellFailure } from './failure'
+import { tellFailure } from '@/api/failure'
 import { BASE, contactKeys, contactNotesQuery } from './queries'
 
 /** writeNote opens the sheet where a note about a contact is written. It ends when the sheet is closed. */

@@ -2,17 +2,45 @@ import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, radius, space } from '@/theme'
+import { formatFileSize } from '@/shared/atendimento'
+import { createStyles, radius, space, withAlpha } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
-import { fileSize } from '../conversa/attachments'
 import { QuotedMessage } from '../conversa/QuotedMessage'
-import { describeAction } from './macros'
 import { removeFile, sendAhead } from './files'
+import { describeAction } from './macros'
 import type { Composer } from './useComposer'
+import type { Writing } from './useWriting'
 
-// What goes with the text of a message, shown near the field.
+// What goes with the text of a message, shown near the field, and the buttons that bring it.
+
+/** ToolButton is a button of the row at the end of an e-mail. */
+export function ToolButton({
+  icon,
+  label,
+  disabled,
+  onPress
+}: {
+  icon: IconName
+  label: string
+  disabled?: boolean
+  onPress: () => void
+}) {
+  const styles = useStyles()
+  return (
+    <IconButton
+      size="icon-sm"
+      variant="outline"
+      icon={icon}
+      label={label}
+      color="mutedForeground"
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.tool}
+    />
+  )
+}
 
 /** QuoteLine is the message being answered, with a button to give up on it. */
 export function QuoteLine({ composer }: { composer: Composer }) {
@@ -38,16 +66,15 @@ export function QuoteLine({ composer }: { composer: Composer }) {
   )
 }
 
-/** ActionChips are what a macro will do to the conversation once the message goes. */
-export function ActionChips({
-  composer,
-  style
-}: {
-  composer: Composer
+interface ChipsProps {
+  writing: Writing
   style?: StyleProp<ViewStyle>
-}) {
+}
+
+/** ActionChips are what a macro will do to the conversation once the message goes. */
+export function ActionChips({ writing, style }: ChipsProps) {
   const styles = useStyles()
-  const actions = composer.content.macro?.actions ?? []
+  const actions = writing.content.macro?.actions ?? []
   if (!actions.length) return null
   return (
     <View style={[styles.chips, style]}>
@@ -60,7 +87,7 @@ export function ActionChips({
             label={value}
             accessibilityLabel={text}
             removeLabel={`${t('globals.messages.removeAction')}: ${text}`}
-            onRemove={() => composer.removeAction(action.type)}
+            onRemove={() => writing.removeAction(action.type)}
           />
         )
       })}
@@ -68,16 +95,10 @@ export function ActionChips({
   )
 }
 
-/** FileChips lists the files of a message in the full editor. One that did not get there is sent again at a touch. */
-export function FileChips({
-  composer,
-  style
-}: {
-  composer: Composer
-  style?: StyleProp<ViewStyle>
-}) {
+/** FileChips lists the files of an e-mail. One that did not get there is sent again at a touch. */
+export function FileChips({ writing, style }: ChipsProps) {
   const styles = useStyles()
-  const { slot, content } = composer
+  const { place, content } = writing
   if (!content.files.length) return null
   return (
     <View style={[styles.chips, style]}>
@@ -88,10 +109,10 @@ export function FileChips({
           busy={!media && !failed}
           failed={failed}
           label={name}
-          detail={failed ? t('globals.terms.tryAgain') : fileSize(size)}
-          onPress={failed ? () => void sendAhead(slot, key) : undefined}
+          detail={failed ? t('globals.terms.tryAgain') : formatFileSize(size, 'pt-BR')}
+          onPress={failed ? () => void sendAhead(place, key) : undefined}
           removeLabel={`${t('globals.messages.removeAttachment')}: ${name}`}
-          onRemove={() => removeFile(slot, key)}
+          onRemove={() => removeFile(place, key)}
         />
       ))}
     </View>
@@ -125,6 +146,7 @@ function Chip({
       <Pressable
         onPress={onPress}
         disabled={!onPress}
+        hitSlop={6}
         accessibilityRole={onPress ? 'button' : 'text'}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ busy }}
@@ -139,7 +161,7 @@ function Chip({
           {label}
         </Text>
         {detail ? (
-          <Text size="xs" color={failed ? 'destructive' : 'mutedForeground'}>
+          <Text size="xs" color={failed ? 'destructive' : 'mutedForeground'} style={styles.detail}>
             {detail}
           </Text>
         ) : null}
@@ -158,6 +180,7 @@ function Chip({
 }
 
 const useStyles = createStyles((colors) => ({
+  tool: { width: 44, height: 44, borderColor: withAlpha(colors.border, 0.7) },
   quote: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -188,5 +211,6 @@ const useStyles = createStyles((colors) => ({
     paddingLeft: space(2)
   },
   shrink: { flexShrink: 1, maxWidth: 192 },
+  detail: { flexShrink: 0 },
   remove: { padding: space(2) }
 }))

@@ -1,24 +1,22 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 
 import { agentsQuery, teamsQuery } from '@/api/people'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
-import { createStyles, radius, space } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { DateField } from '@/ui/DateField'
 import { Field } from '@/ui/Input'
-import { pickMany, Select, type Option } from '@/ui/menus'
+import type { Option } from '@/ui/menus'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { PriorityIcon } from '@/ui/rows'
 import { Sheet } from '@/ui/Sheet'
-import { Text } from '@/ui/Text'
-import { priorityLabel } from '../labels'
-import { inboxesQuery, prioritiesQuery, tagsQuery } from '../queries'
+import { agentLabel, priorityLabel, teamLabel } from '../labels'
+import { OfficeSelect, TagsSelect, type OfficeSelectProps } from '../OfficeSelect'
+import { inboxesQuery, prioritiesQuery } from '../queries'
 import { countFilters, NO_FILTERS, UNASSIGNED, type SearchFilters } from './filters'
 
 /** chooseFilters opens the search's filters. Undefined when the person closes them without applying. */
@@ -40,10 +38,6 @@ function FilterSheet({
   const me = useAgent()
   const [filters, setFilters] = useState(initial)
   const set = (change: Partial<SearchFilters>) => setFilters({ ...filters, ...change })
-  const inboxes = useQuery(inboxesQuery).data
-  const agents = useQuery(agentsQuery).data
-  const priorities = useQuery(prioritiesQuery).data
-  const teams = useQuery(teamsQuery).data
 
   return (
     <Sheet
@@ -55,59 +49,53 @@ function FilterSheet({
       <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.fields}>
         <Choice
           label={t('globals.terms.inbox')}
+          query={inboxesQuery}
+          option={({ id, name }) => ({ value: id, label: name })}
           value={filters.inbox}
-          options={inboxes?.map(({ id, name }) => ({ value: id, label: name }))}
           onChange={(inbox) => set({ inbox })}
         />
-        <Choice<number | typeof UNASSIGNED>
+        <Choice
           label={t('globals.terms.assignee')}
           all={t('globals.terms.everyone')}
+          first={[unassigned]}
+          query={agentsQuery}
+          option={(agent) => ({
+            value: agent.id,
+            label: agentLabel(agent, me?.id),
+            leading: (
+              <Avatar
+                name={fullName(agent)}
+                uri={agent.avatar_url}
+                size={28}
+                assistant={agent.type === 'ai_assistant'}
+              />
+            )
+          })}
           value={filters.assignee}
-          options={
-            agents && [
-              unassigned,
-              ...agents.map((agent) => ({
-                value: agent.id,
-                label:
-                  fullName(agent) + (agent.id === me?.id ? ` (${t('globals.terms.you')})` : ''),
-                leading: (
-                  <Avatar
-                    name={fullName(agent)}
-                    uri={agent.avatar_url}
-                    size={28}
-                    assistant={agent.type === 'ai_assistant'}
-                  />
-                )
-              }))
-            ]
-          }
           onChange={(assignee) => set({ assignee })}
         />
         <Choice
           label={t('globals.terms.priority')}
-          value={filters.priority}
-          options={priorities?.map(({ id, name }) => ({
+          query={prioritiesQuery}
+          option={({ id, name }) => ({
             value: id,
             label: priorityLabel(name),
             leading: <PriorityIcon name={name} />
-          }))}
+          })}
+          value={filters.priority}
           onChange={(priority) => set({ priority })}
         />
-        <Choice<number | typeof UNASSIGNED>
+        <Choice
           label={t('globals.terms.team')}
+          first={[unassigned]}
+          query={teamsQuery}
+          option={(team) => ({ value: team.id, label: teamLabel(team) })}
           value={filters.team}
-          options={
-            teams && [
-              unassigned,
-              ...teams.map(({ id, emoji, name }) => ({
-                value: id,
-                label: [emoji, name].filter(Boolean).join(' ')
-              }))
-            ]
-          }
           onChange={(team) => set({ team })}
         />
-        <TagsChoice value={filters.tags} onChange={(tags) => set({ tags })} />
+        <Field label={t('globals.terms.tag', 2)}>
+          <TagsSelect value={filters.tags} onChange={(tags) => set({ tags })} />
+        </Field>
         <Field label={t('globals.terms.conversationDate')}>
           <View style={styles.dates}>
             <View style={styles.fill}>
@@ -122,8 +110,8 @@ function FilterSheet({
             <View style={styles.fill}>
               <DateField
                 clearable
-                title={t('app.search.until')}
-                placeholder={t('app.search.until')}
+                title={t('app.filter.until')}
+                placeholder={t('app.filter.until')}
                 value={filters.until}
                 onChange={(until) => set({ until })}
               />
@@ -145,85 +133,25 @@ function FilterSheet({
   )
 }
 
-interface ChoiceProps<T> {
+/** Choice is a filter by one of what the office has registered. Null is having no filter. */
+const Choice = <Item, T>({
+  label,
+  all = t('globals.messages.all'),
+  first = [],
+  ...props
+}: Omit<OfficeSelectProps<Item, T | null>, 'title'> & {
   label: string
-  value: T | null
   /** What having no filter is called. */
   all?: string
-  /** Undefined while they load. */
-  options: Option<T>[] | undefined
-  onChange: (value: T | null) => void
-}
-
-const Choice = <T,>({
-  label,
-  value,
-  all = t('globals.messages.all'),
-  options,
-  onChange
-}: ChoiceProps<T>) => (
+}) => (
   <Field label={label}>
-    <Select<T | null>
-      title={label}
-      value={value}
-      placeholder={t('globals.terms.loading')}
-      disabled={!options}
-      options={options ? [{ value: null, label: all }, ...options] : []}
-      onChange={onChange}
-    />
+    <OfficeSelect title={label} first={[{ value: null, label: all }, ...first]} {...props} />
   </Field>
 )
 
-function TagsChoice({ value, onChange }: { value: number[]; onChange: (tags: number[]) => void }) {
-  const styles = useStyles()
-  const { data: tags = [] } = useQuery(tagsQuery)
-  const label = t('globals.terms.tag', 2)
-  const chosen = tags.filter((tag) => value.includes(tag.id)).map((tag) => tag.name)
-  return (
-    <Field label={label}>
-      <Pressable
-        accessibilityRole="combobox"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: chosen.join(', ') }}
-        onPress={async () => {
-          const marked = await pickMany({
-            title: t('placeholders.selectTags'),
-            options: tags.map(({ id, name }) => ({ value: id, label: name })),
-            selected: value
-          })
-          if (marked) onChange(marked)
-        }}
-        style={({ pressed }) => [styles.tags, pressed && styles.pressed]}
-      >
-        <Text
-          size="base"
-          color={chosen.length ? 'foreground' : 'mutedForeground'}
-          style={styles.fill}
-        >
-          {chosen.join(', ') || t('placeholders.selectTags')}
-        </Text>
-        <Icon name="unfold-more-rounded" size={16} color="mutedForeground" />
-      </Pressable>
-    </Field>
-  )
-}
-
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   fields: { paddingHorizontal: space(4), paddingTop: space(4), gap: space(4) },
   fill: { flex: 1 },
   dates: { flexDirection: 'row', gap: space(2) },
-  tags: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(2),
-    minHeight: 40,
-    paddingHorizontal: space(3.5),
-    paddingVertical: space(2),
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.input
-  },
-  pressed: { backgroundColor: colors.chatHover },
   footer: { paddingHorizontal: space(4), paddingTop: space(4), gap: space(2) }
 }))

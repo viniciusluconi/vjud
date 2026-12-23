@@ -53,7 +53,7 @@ function ReactionsSheet({
           setEmoji(value)
         }}
         hitSlop={6}
-        accessibilityRole="tab"
+        accessibilityRole="button"
         accessibilityLabel={`${label}: ${count}`}
         accessibilityState={{ selected }}
         style={[styles.tab, selected && styles.tabOn]}
@@ -72,7 +72,7 @@ function ReactionsSheet({
       onClosed={onClosed}
       title={t('conversation.reactions.title', { count: reactions.length }, reactions.length)}
     >
-      <View style={styles.tabs} accessibilityRole="tablist">
+      <View style={styles.tabs}>
         {canReact ? (
           <Pressable
             onPress={() => close('add')}

@@ -1,16 +1,14 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 
-import type { ConversationListItem, Draft } from '@/api/types/atendimento'
+import type { Draft } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { fullName } from '@/lib/text'
-import { foldText } from '@/shared/viajud'
+import { oneLine } from '@/lib/text'
 
 // What fits in the line of a row is far less than this.
 const LONGEST = 200
 
-/** oneLine puts a text in the single line of a row, where a line break would end it. */
-export const oneLine = (text: string | null | undefined) =>
-  (text ?? '').slice(0, LONGEST).replace(/\s+/g, ' ').trim()
+/** rowText is a text for the single line of a row, where a line break would end it. */
+export const rowText = (text: string | null | undefined) => oneLine(text?.slice(0, LONGEST))
 
 /**
  * draftTexts gives, by conversation, what the person began to write there. Of an answer and a note, it is the
@@ -32,7 +30,7 @@ export function draftTexts(
 const LINE_END = /<(\/(p|div|li|blockquote|h\d|tr)|br)\b/gi
 
 function draftText({ content, meta }: Draft): string {
-  const text = oneLine(DomUtils.textContent(parseDocument(content.replace(LINE_END, ' $&'))))
+  const text = rowText(DomUtils.textContent(parseDocument(content.replace(LINE_END, ' $&'))))
   if (text) return text
   const file = meta?.attachments?.[0]
   if (file) return fileText(file.content_type)
@@ -47,15 +45,3 @@ const fileText = (type: string) =>
       : type.startsWith('audio/')
         ? t('globals.terms.audio')
         : t('globals.terms.file')
-
-/** matchesSearch looks for a term in what the list knows about a conversation. */
-export function matchesSearch(row: ConversationListItem, term: string): boolean {
-  const query = foldText(term.trim())
-  return [
-    fullName(row.contact),
-    row.contact.email,
-    row.subject,
-    row.last_message,
-    row.reference_number
-  ].some((field) => foldText(field).includes(query))
-}

@@ -2,8 +2,9 @@ import type { CurrentAgent } from '@/api/types/account'
 import type { Attachment, Conversation, Message, Reaction, ReplyRef } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
 import { fullName } from '@/lib/text'
+import { isAudio, isPicture, isVideo, isWhatsAppWindowOpen } from '@/shared/atendimento'
 import { htmlToText } from '@/ui/RichText'
-import { isAudio, isPicture, isVideo, listedFiles } from './attachments'
+import { listedFiles } from './attachments'
 import { hasText } from './messageContent'
 
 // What can be done to a message, and what those actions keep in its `meta`: the message it answers, as it
@@ -15,13 +16,6 @@ type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_inbound_at?:
 
 /** The quick reactions WhatsApp offers over a message, in its order. */
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
-
-const WINDOW_MS = 24 * 60 * 60 * 1000
-
-/** windowIsOpen: WhatsApp takes free text only within 24 hours of the contact's last message. */
-export function windowIsOpen(lastInbound: string | null | undefined, now = Date.now()) {
-  return Boolean(lastInbound) && now - Date.parse(lastInbound!) < WINDOW_MS
-}
 
 export const isDeleted = (message: Message) => Boolean(message.meta.deleted_at)
 
@@ -52,7 +46,7 @@ export const canReply = (message: Message, conversation: Channel, me: Me) =>
   isChat(message) &&
   conversation.inbox_channel === 'whatsapp' &&
   Boolean(message.wa_linked) &&
-  windowIsOpen(conversation.contact_last_inbound_at)
+  isWhatsAppWindowOpen(conversation)
 
 export interface Capabilities {
   /** Shown on every WhatsApp message; when they are off, `blocked` says why. */

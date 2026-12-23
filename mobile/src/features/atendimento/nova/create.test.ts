@@ -1,5 +1,5 @@
 import type { Inbox, WhatsAppTemplate } from '@/api/types/atendimento'
-import { addressesOf, emailBody, emailProblems, isTemplateReady, whatsAppBody } from './create'
+import { emailBody, emailProblems, whatsAppBody } from './create'
 import { blankEmail, blankWhatsApp, type Contact } from './draft'
 
 const inbox = {
@@ -24,6 +24,15 @@ const contact: Contact = {
   external_user_id: 'cliente-12'
 }
 
+const media = {
+  id: 41,
+  uuid: 'u41',
+  url: '/uploads/u41',
+  size: 1,
+  filename: 'a.pdf',
+  content_type: 'application/pdf'
+}
+
 const written = {
   ...blankEmail(),
   to: ' marcos@exemplo.invalid ',
@@ -33,17 +42,13 @@ const written = {
   text: 'Bom dia\nTudo bem?'
 }
 
-test('an inbox writes from its own address and from the confirmed ones', () => {
-  expect(addressesOf(inbox)).toEqual(['contato@exemplo.invalid', 'civel@exemplo.invalid'])
-})
-
 test('says what is missing in an e-mail, field by field', () => {
   expect(Object.keys(emailProblems(blankEmail(), undefined)).sort()).toEqual(
     ['firstName', 'inbox', 'subject', 'text', 'to'].sort()
   )
   expect(emailProblems(written, inbox)).toEqual({})
   expect(emailProblems({ ...written, cc: 'a@b.invalid, c' }, inbox)).toEqual({
-    cc: 'Endereço de e-mail inválido'
+    cc: 'E-mail inválido: c'
   })
 })
 
@@ -55,10 +60,7 @@ test('sends the e-mail as the web does, without changing the contact', () => {
       from: 'civel@exemplo.invalid',
       cc: 'a@b.invalid, c@d.invalid,',
       agent: 2,
-      files: [
-        { key: 'a', name: 'a.pdf', size: 1, id: 41 },
-        { key: 'b', name: 'b.pdf', size: 1, failed: true }
-      ]
+      files: [{ key: 'a', name: 'a.pdf', type: 'application/pdf', size: 1, media }]
     },
     inbox
   )
@@ -104,11 +106,6 @@ const values = {
   'header:nome': 'Marcos',
   button_url_1: 'forum'
 }
-
-test('a template only goes with every blank filled in', () => {
-  expect(isTemplateReady(template, values)).toBe(true)
-  expect(isTemplateReady(template, { ...values, 'body:2': ' ' })).toBe(false)
-})
 
 test('writes to a contact by their number on the server, and to someone new by what was typed', () => {
   const draft = { ...blankWhatsApp(), agent: 2, number: '11900000101', firstName: 'Marcos', values }

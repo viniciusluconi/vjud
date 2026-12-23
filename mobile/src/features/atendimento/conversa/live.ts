@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 
 import { api } from '@/api/client'
@@ -108,21 +108,23 @@ export function useLive(uuid: string) {
   return { typing, deleted }
 }
 
-function useAppInFront() {
-  const [active, setActive] = useState(AppState.currentState === 'active')
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) =>
-      setActive(state === 'active')
-    )
-    return () => subscription.remove()
-  }, [])
+function watchApp(onChange: () => void) {
+  const subscription = AppState.addEventListener('change', onChange)
+  return () => subscription.remove()
+}
+const isActive = () => AppState.currentState === 'active'
+
+/** useInSight tells whether the person has the screen before their eyes: open, and the app in front and unlocked. */
+export function useInSight() {
+  const focused = useIsFocused()
+  const active = useSyncExternalStore(watchApp, isActive)
   const locked = useLock((state) => state.locked)
-  return active && !locked
+  return focused && active && !locked
 }
 
 /**
- * useReadMark says that the conversation was read up to its last message, once the person really has it before
- * their eyes: the end on the screen, and the app in front and unlocked. On WhatsApp the contact sees it.
+ * useReadMark says that the conversation was read up to its last message, once the person really has its end before
+ * their eyes. On WhatsApp the contact sees it.
  */
 export function useReadMark({
   conversation,
@@ -134,10 +136,8 @@ export function useReadMark({
   newest: string | undefined
   endVisible: boolean
 }) {
-  const inFront = useAppInFront()
-  const focused = useIsFocused()
   const marked = useRef('')
-  const ready = inFront && focused && endVisible
+  const ready = useInSight() && endVisible
 
   useEffect(() => {
     if (!ready || !newest || marked.current === newest) return

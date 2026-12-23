@@ -11,7 +11,6 @@ import {
   type Tone
 } from '@/shared/viajud'
 import { createStyles, radius, space, withAlpha, type ColorName } from '@/theme'
-import type { TextSize } from '@/theme/typography'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 
@@ -66,28 +65,16 @@ export function deadlineLook(value: string | null | undefined, live: boolean, no
  */
 export function DeadlineDate({
   value,
-  live = false,
-  size = 'sm',
-  inline
+  live = false
 }: {
   value: string | null | undefined
   live?: boolean
-  size?: TextSize
-  /** The note beside the date, instead of under it. */
-  inline?: boolean
 }) {
-  const styles = useStyles()
   const { day, note, color } = deadlineLook(value, live)
-  if (!day) {
-    return (
-      <Text size={size} color="mutedForeground">
-        —
-      </Text>
-    )
-  }
+  if (!day) return <Text color="mutedForeground">—</Text>
   return (
-    <View style={inline && styles.inline}>
-      <Text size={size} tabular weight={note ? 'medium' : 'normal'} color={color}>
+    <View>
+      <Text tabular weight={note ? 'medium' : 'normal'} color={color}>
         {day}
       </Text>
       {note ? (
@@ -152,7 +139,6 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: withAlpha(colors.destructive, 0.1)
   },
   plain: { borderColor: colors.border },
-  inline: { flexDirection: 'row', alignItems: 'baseline', gap: space(1.5) },
   file: {
     width: 36,
     height: 36,

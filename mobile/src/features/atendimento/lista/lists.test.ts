@@ -1,5 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
-
 import type { CurrentAgent } from '@/api/types/account'
 import {
   chooseInbox,
@@ -60,13 +58,11 @@ test('a view is not filtered by inbox, which the server would ignore', () => {
   expect(openList(someone, { list: { kind: 'all' }, inbox: 3 })?.inbox).toBe(3)
 })
 
-test('the inbox chosen stays for the next time, and leaves with the person', async () => {
+test('the inbox chosen stays for the next time, and everything else for no one', async () => {
   chooseInbox(3)
   useListChoice.setState({ inbox: null, ready: false })
   await restoreInbox()
   expect(useListChoice.getState()).toMatchObject({ inbox: 3, ready: true })
   forgetChoice()
-  expect(await AsyncStorage.getAllKeys()).toEqual([])
-  await restoreInbox()
-  expect(useListChoice.getState().inbox).toBeNull()
+  expect(useListChoice.getState()).toEqual({ list: null, inbox: null, ready: false })
 })

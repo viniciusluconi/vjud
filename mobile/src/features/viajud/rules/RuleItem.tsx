@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 
-import { isUncertain } from '@/api/errors'
+import { tellFailure } from '@/api/failure'
 import type { Rule, RuleChange } from '@/api/types/calculo'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
@@ -22,9 +22,7 @@ async function send(request: () => Promise<unknown>) {
     await reloadRules()
     return true
   } catch (error) {
-    toast.error(error)
-    // Without an answer the change may have been made.
-    if (isUncertain(error)) await reloadRules()
+    tellFailure(error, reloadRules)
     return false
   }
 }
@@ -38,6 +36,10 @@ async function remove(rule: Rule) {
   })
   if (sure) await send(() => viajudApi.deleteRule(rule.id))
 }
+
+const BEGINNING = 60
+const beginningOf = (text: string) =>
+  text.length > BEGINNING ? `${text.slice(0, BEGINNING).trimEnd()}…` : text
 
 interface Props {
   rule: Rule
@@ -60,7 +62,8 @@ export function RuleItem({ rule, canWrite, isNew, first }: Props) {
         <Switch
           checked={turning ?? rule.ativo}
           disabled={!canWrite || turning !== null}
-          label={t('viajud.rules.activate', { text: rule.texto })}
+          // The whole rule is read right after it.
+          label={t('viajud.rules.activate', { text: beginningOf(rule.texto) })}
           onChange={async (ativo) => {
             setTurning(ativo)
             await save({ ativo })

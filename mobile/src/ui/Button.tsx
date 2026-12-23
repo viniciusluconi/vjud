@@ -98,6 +98,8 @@ interface ButtonProps extends CommonProps {
   selected?: boolean
   /** As wide as its container. */
   block?: boolean
+  /** Written beside the spinner while it works, in place of the spinner alone. */
+  busyLabel?: string
   /** What it says to who does not see the screen, when the label alone is not enough. */
   accessibilityLabel?: string
 }
@@ -114,6 +116,7 @@ export function Button({
   loading,
   disabled,
   block,
+  busyLabel,
   style,
   accessibilityLabel = count === undefined ? label : `${label}, ${count}`,
   ...props
@@ -122,6 +125,7 @@ export function Button({
   const { height, padding, text } = SIZES[size]
   const inactive = disabled || loading
   const color = FOREGROUND[variant]
+  const busy = loading && busyLabel
   return (
     <PressScale
       {...props}
@@ -140,8 +144,8 @@ export function Button({
         style
       ]}
     >
-      <View style={[styles.content, loading && styles.hidden]}>
-        {leading}
+      <View style={[styles.content, loading && !busy && styles.hidden]}>
+        {busy ? <Spinner size={20} color={color} /> : leading}
         {icon ? <Icon name={icon} size={16} color={color} /> : null}
         <Text
           size={text}
@@ -150,7 +154,7 @@ export function Button({
           align="center"
           style={[styles.label, variant === 'link' && styles.underlined]}
         >
-          {label}
+          {busy || label}
         </Text>
         {count === undefined ? null : (
           <Text
@@ -163,7 +167,7 @@ export function Button({
           </Text>
         )}
       </View>
-      {loading ? (
+      {loading && !busy ? (
         <View style={styles.spinner}>
           <Spinner size={16} color={color} />
         </View>
@@ -180,6 +184,8 @@ interface IconButtonProps extends CommonProps {
   color?: ColorName
   /** A 44-point box around a 24-point icon, as in the headers. */
   header?: boolean
+  /** Something it started is still going on. Unlike `loading`, it can be used meanwhile. */
+  busy?: boolean
   children?: ReactNode
 }
 
@@ -192,6 +198,7 @@ export function IconButton({
   color,
   header,
   loading,
+  busy = loading,
   disabled,
   style,
   children,
@@ -208,7 +215,7 @@ export function IconButton({
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
+      accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(busy) }}
       hitSlop={Math.max(0, (MIN_TARGET - box) / 2)}
       style={[
         styles.base,
@@ -218,7 +225,7 @@ export function IconButton({
         style
       ]}
     >
-      {loading ? (
+      {busy ? (
         <Spinner size={iconSize} color={tint} />
       ) : (
         <Icon name={icon} size={iconSize} color={tint} />

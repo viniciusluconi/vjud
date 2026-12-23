@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, type ReactNode } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import Animated, {
   Easing,
@@ -24,8 +24,6 @@ interface ContentProps {
   children?: ReactNode
   /** The buttons, the main one first: they stack with it on top. */
   footer: ReactNode
-  /** Whether a touch outside closes it. Questions that need an answer keep it off. */
-  dismissable?: boolean
 }
 
 const OPEN_MS = 200
@@ -33,19 +31,11 @@ const CLOSE_MS = 100
 const ease = Easing.bezier(...easing.out)
 
 /** Dialog is the web's dialog at a phone's width: a centred box over the screen. */
-export function Dialog({ onClosed, ...props }: ContentProps & { onClosed: () => void }) {
-  const [gone, setGone] = useState(false)
-  return (
-    <ModalFrame
-      active={props.visible}
-      gone={gone}
-      onRequestClose={props.onRequestClose}
-      onClosed={onClosed}
-    >
-      <Content {...props} onGone={() => setGone(true)} />
-    </ModalFrame>
-  )
-}
+export const Dialog = ({ onClosed, ...props }: ContentProps & { onClosed: () => void }) => (
+  <ModalFrame active={props.visible} onRequestClose={props.onRequestClose} onClosed={onClosed}>
+    {(onGone) => <Content {...props} onGone={onGone} />}
+  </ModalFrame>
+)
 
 function Content({
   visible,
@@ -54,8 +44,7 @@ function Content({
   title,
   description,
   children,
-  footer,
-  dismissable = false
+  footer
 }: ContentProps & { onGone: () => void }) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
@@ -81,13 +70,7 @@ function Content({
 
   return (
     <>
-      <Animated.View style={[styles.veil, fade]}>
-        <Pressable
-          style={styles.fill}
-          onPress={dismissable ? onRequestClose : undefined}
-          accessible={false}
-        />
-      </Animated.View>
+      <Animated.View style={[styles.veil, fade]} />
       <KeyboardAvoidingView
         behavior="padding"
         style={[
@@ -96,7 +79,11 @@ function Content({
         ]}
         pointerEvents="box-none"
       >
-        <Animated.View style={[styles.box, box]} accessibilityViewIsModal>
+        <Animated.View
+          style={[styles.box, box]}
+          accessibilityViewIsModal
+          onAccessibilityEscape={onRequestClose}
+        >
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.body}

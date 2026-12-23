@@ -1,9 +1,7 @@
-// Writes src/icons/icons.generated.ts with the drawings of the Material Symbols the app uses: the same
-// package and names as the web (`~icons/material-symbols/<name>`). It looks for the names in the app's
-// own source, so using a new icon is only a matter of naming it and running `npm run icones`.
-//
-//   node scripts/gerar-icones.js            writes the file
-//   node scripts/gerar-icones.js --conferir   only checks it
+// Writes src/icons/icons.generated.ts with the drawings of the Material Symbols the app uses: the same package and
+// names as the web (`~icons/material-symbols/<name>`). It looks for the names in the app's own source, so using a new
+// icon is a matter of naming it, running `npm run icones` and saying in src/icons/symbols.ts which one of the
+// iPhone's it is. The drawings only serve the preview in the browser, and Android later.
 const fs = require('fs')
 const path = require('path')
 
@@ -16,7 +14,8 @@ function* sourceFiles(folder) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
     const file = path.join(folder, entry.name)
     if (entry.isDirectory()) yield* sourceFiles(file)
-    else if (/\.tsx?$/.test(entry.name) && !/\.(test|generated)\.tsx?$/.test(entry.name)) yield file
+    else if (/\.tsx?$/.test(entry.name) && !/(\.(test|generated)|^symbols)\.tsx?$/.test(entry.name))
+      yield file
   }
 }
 
@@ -55,15 +54,6 @@ const generate = () =>
 module.exports = { OUTPUT, generate, drawing }
 
 if (require.main === module) {
-  const source = generate()
-  if (process.argv.includes('--conferir')) {
-    if (!fs.existsSync(OUTPUT) || fs.readFileSync(OUTPUT, 'utf8') !== source) {
-      console.error('Os ícones do app estão fora de dia. Rode: npm run icones')
-      process.exit(1)
-    }
-    console.log('Ícones em dia.')
-  } else {
-    fs.writeFileSync(OUTPUT, source)
-    console.log(`Gravado: ${path.relative(process.cwd(), OUTPUT)}`)
-  }
+  fs.writeFileSync(OUTPUT, generate())
+  console.log(`Gravado: ${path.relative(process.cwd(), OUTPUT)}`)
 }

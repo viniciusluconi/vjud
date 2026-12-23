@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { use, useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { runOnJS } from 'react-native-reanimated'
@@ -7,14 +7,21 @@ import type { Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { useCan } from '@/session/store'
+import {
+  formatDuration,
+  isVoiceMessage,
+  transcriptState,
+  transcriptText,
+  type TranscriptState
+} from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Avatar } from '@/ui/Avatar'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
-import { duration, isVoice, type FileLike } from './attachments'
+import { fileKey, type FileLike } from './attachments'
+import { RowContext } from './context'
 import {
-  audioKey,
   BARS,
   nextRate,
   pausePlayback,
@@ -27,7 +34,7 @@ import {
 } from './player'
 import { transcribe } from './requests'
 import { STATUS_DROP, WithStatus } from './StatusLine'
-import { transcriptOf, transcriptState, useTranscription } from './transcription'
+import { useTranscription } from './transcription'
 
 const WIDTH = 300
 const MIN_BAR = 4
@@ -52,9 +59,10 @@ interface Props {
 /** VoiceMessage plays a recording: who sent it, its waveform to move along, its length and its words. */
 export function VoiceMessage({ file, message, outgoing, sender, room, status, tail }: Props) {
   const styles = useStyles()
-  const recording = useRecording(file)
+  const { seen } = use(RowContext)
+  const recording = useRecording(file, seen)
   const { rate } = useRate()
-  const key = audioKey(file)
+  const key = fileKey(file)
   const playback = usePlayback((state) => (state.key === key ? state : null))
   const seconds = recording?.seconds || playback?.seconds || 0
   const position = playback?.position ?? 0
@@ -64,7 +72,13 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   const canAsk = useCan('messages:write')
   const [asking, setAsking] = useState(false)
   const enabled = useTranscription()
-  const transcript = transcriptState(message, { asking, canAsk: canAsk && enabled })
+  const transcript = transcriptState({
+    message,
+    requesting: asking,
+    // What is still leaving the phone cannot be read on the server.
+    enabled: canAsk && enabled && message.id > 0,
+    conversationUUID: message.conversation_uuid
+  })
 
   const photo = (
     <View style={styles.photo}>
@@ -81,7 +95,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
             {rateLabel(rate)}
           </Text>
         </Pressable>
-      ) : isVoice(file) ? (
+      ) : isVoiceMessage(file) ? (
         <>
           <Avatar name={sender.name} uri={sender.avatar} size={44} />
           <Icon
@@ -124,13 +138,13 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           <Waveform
             levels={recording?.levels ?? FLAT}
             progress={progress}
-            time={duration(position)}
+            time={formatDuration(position)}
             onSeek={(fraction) => seekRecording(file, fraction * seconds)}
             onStep={(step) => seekRecording(file, Math.min(Math.max(position + step, 0), seconds))}
             disabled={!seconds}
           />
           <Text size="11" color="mutedForeground" tabular>
-            {duration(started ? position : seconds)}
+            {formatDuration(started ? position : seconds)}
           </Text>
         </View>
         {outgoing ? photo : null}
@@ -139,7 +153,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
       {transcript ? (
         <Transcript
           state={transcript}
-          text={transcriptOf(message)}
+          text={transcriptText(message)}
           status={status}
           tail={tail}
           onAsk={
@@ -214,8 +228,14 @@ function Waveform({ levels, progress, time, disabled, onSeek, onStep }: Waveform
   )
 }
 
+const NO_WORDS = {
+  empty: 'conversation.audio.transcriptEmpty',
+  unsupported: 'conversation.audio.transcriptUnsupported',
+  failed: 'conversation.audio.transcriptFailed'
+} as const
+
 interface TranscriptProps {
-  state: NonNullable<ReturnType<typeof transcriptState>>
+  state: TranscriptState
   text: string
   status?: ReactNode
   tail: string
@@ -225,25 +245,35 @@ interface TranscriptProps {
 /** Transcript is what was said in a recording, or how reading it is going. */
 function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
   const styles = useStyles()
+  const { unfold } = use(RowContext)
   const [lines, setLines] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const cut = !expanded && lines > TRANSCRIPT_LINES
   const room = status ? tail : ''
 
   const link = (label: string, onPress?: () => void) => (
-    <Text color="link" onPress={onPress} accessibilityRole="button">
-      {label}
-    </Text>
+    <Pressable
+      onPress={onPress}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.link}
+    >
+      <Text color="link">
+        {label}
+        {room}
+      </Text>
+    </Pressable>
   )
   const line =
     state === 'done' ? (
       cut ? (
         <>
           <Text numberOfLines={TRANSCRIPT_LINES}>{text}</Text>
-          <Text>
-            {link(t('conversation.audio.readMore'), () => setExpanded(true))}
-            {room}
-          </Text>
+          {link(t('conversation.audio.readMore'), () => {
+            unfold()
+            setExpanded(true)
+          })}
         </>
       ) : (
         <Text
@@ -264,20 +294,15 @@ function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
         </Text>
       </View>
     ) : state === 'available' ? (
-      <Text>
-        {link(t('conversation.audio.transcribe'), onAsk)}
-        {room}
-      </Text>
+      link(t('conversation.audio.transcribe'), onAsk)
     ) : (
-      <Text color="mutedForeground" style={state === 'empty' && styles.italic}>
-        {state === 'empty'
-          ? t('conversation.audio.transcriptEmpty')
-          : state === 'unsupported'
-            ? t('conversation.audio.transcriptUnsupported')
-            : `${t('conversation.audio.transcriptFailed')} `}
+      <>
+        <Text color="mutedForeground" style={state === 'empty' && styles.italic}>
+          {t(NO_WORDS[state])}
+          {room}
+        </Text>
         {state === 'failed' && onAsk ? link(t('conversation.audio.transcriptRetry'), onAsk) : null}
-        {room}
-      </Text>
+      </>
     )
 
   return (
@@ -337,6 +362,7 @@ const useStyles = createStyles((colors) => ({
   },
   status: { position: 'absolute', right: 0, bottom: 0 },
   transcript: { paddingTop: space(2) },
+  link: { alignSelf: 'flex-start' },
   pending: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
-  italic: { fontFamily: fonts.italic }
+  italic: fonts.italic
 }))

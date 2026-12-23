@@ -55,7 +55,12 @@ function withNews(message: Message, since: number) {
 // ---------------------------------------------------------------- joining
 
 // A message read again without changes stays the same object, so its bubble is not drawn again. Only the
-// addresses of its files differ: they are signed at each reading.
+// addresses of its files differ: they are signed at each reading, for half an hour or more. Before they end, the
+// new ones take their place.
+const SIGNED_MS = 20 * 60_000
+const readAt = new WeakMap<Message, number>()
+const isFresh = (message: Message) => Date.now() - (readAt.get(message) ?? 0) < SIGNED_MS
+
 const isSame = (a: Message, b: Message) =>
   a.updated_at === b.updated_at &&
   a.status === b.status &&
@@ -66,7 +71,9 @@ function join(before: Message[], arrived: Message[]) {
   const all = new Map(before.map((message) => [message.uuid, message]))
   for (const message of arrived) {
     const old = all.get(message.uuid)
-    if (!old || !isSame(old, message)) all.set(message.uuid, message)
+    if (old && isSame(old, message) && isFresh(old)) continue
+    all.set(message.uuid, message)
+    readAt.set(message, Date.now())
   }
   return [...all.values()].sort(newestFirst)
 }
@@ -164,6 +171,10 @@ export function patchMessage(conversation: string, uuid: string, fields: Partial
     )
   }))
 }
+
+/** knownMessages are the messages the thread already has. */
+export const knownMessages = (conversation: string): ReadonlySet<string> =>
+  new Set(known(conversation)?.messages.map(({ uuid }) => uuid))
 
 /** findMessage is a message as the thread has it now. */
 export const findMessage = (conversation: string, uuid: string) =>

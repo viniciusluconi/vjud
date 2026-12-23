@@ -6,7 +6,8 @@ import { queryClient } from '@/api/queries'
 import type { AIThread, AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { events } from '@/realtime/events'
 import { useSession } from '@/session/store'
-import { isMine, mergeThread, metaOf, type ThreadAction } from './thread'
+import { mergeMessages, threadMeta, type ThreadAction } from '@/shared/atendimento'
+import { isMine } from './thread'
 
 // The threads between the AI assistants and the team. The rows over the list of conversations and each
 // thread's own screen read the same cache, which the server's events keep up to date.
@@ -100,7 +101,7 @@ async function arrived(assistant: number, { content, replyTo, after }: Attempt) 
         message.id > after &&
         isMine(message, me) &&
         message.content === content &&
-        metaOf(message).reply_to?.uuid === replyTo
+        threadMeta(message).reply_to?.uuid === replyTo
     )
   if (!there) return false
   doubts.delete(assistant)
@@ -156,7 +157,7 @@ function putMessage(message: AIThreadMessage) {
     return {
       ...data,
       pages: data.pages.map((items, index) =>
-        index === at ? mergeThread(items, [message]) : items
+        index === at ? mergeMessages(items, [message]) : items
       )
     }
   })

@@ -127,7 +127,7 @@ const MONOSPACE = Platform.select({ ios: 'Menlo', default: 'monospace' })
 
 const sizeOf = (size: TextSize = 'sm') => type(size).fontSize!
 
-/** Letters of the same width look larger than Inter at the same size. */
+/** Letters of the same width look larger than the others at the same size. */
 const monospace = (size?: TextSize): TextStyle => ({
   fontFamily: MONOSPACE,
   fontSize: sizeOf(size) * 0.9
@@ -138,20 +138,14 @@ function styleOf(run: Run, size: TextSize | undefined, colors: Colors): TextStyl
   return {
     ...(run.mention
       ? {
-          fontFamily: fonts.medium,
+          ...fonts.medium,
           color: colors.primary,
           backgroundColor: withAlpha(colors.primary, 0.1)
         }
       : run.link
         ? { color: colors.link }
         : {}),
-    ...(bold && italic
-      ? { fontFamily: fonts.boldItalic }
-      : bold
-        ? { fontFamily: fonts.bold }
-        : italic
-          ? { fontFamily: fonts.italic }
-          : {}),
+    ...(bold && italic ? fonts.boldItalic : bold ? fonts.bold : italic ? fonts.italic : {}),
     ...(run.code ? monospace(size) : {}),
     ...(run.small ? { fontSize: sizeOf(size) * 0.75 } : {}),
     ...(underline && strike
@@ -231,7 +225,7 @@ function TextPicture({ picture, onPress }: { picture: Picture; onPress: () => vo
 const NARROW = 108
 const WIDE = 144
 
-/** Table keeps its columns readable: past the width of the screen it slides sideways. */
+/** Table keeps its columns readable: with more than two it may be wider than the room, and slides sideways. */
 function Table({
   rows,
   inside
@@ -241,11 +235,14 @@ function Table({
 }) {
   const styles = useStyles()
   const columns = Math.max(...rows.map((row) => row.reduce((sum, cell) => sum + cell.columns, 0)))
-  const width = columns > 2 ? NARROW : WIDE
+  const [room, setRoom] = useState(Infinity)
+  const width = columns > 2 ? NARROW : Math.min(WIDE, Math.floor((room - 1) / columns))
   return (
     <ScrollView
       horizontal
+      scrollsToTop={false}
       alwaysBounceHorizontal={false}
+      onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)}
       style={styles.fits}
       contentContainerStyle={styles.table}
     >

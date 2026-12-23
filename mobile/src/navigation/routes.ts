@@ -1,9 +1,10 @@
 import type { Href } from 'expo-router'
 
 import type { NoticeFilter } from '@/api/types/viajud'
+import { readQuery } from '@/lib/text'
 import type { CaseTab } from '@/shared/viajud'
 
-// Every screen's address, in one place. A screen is opened with `router.push(routes.case(12))`.
+// Every screen's address, in one place. A screen is opened with `router.navigate(routes.case(12))`.
 export const routes = {
   home: (): Href => '/inicio',
   /** The list of a court; without one, the last that was open. */
@@ -34,15 +35,14 @@ export const routes = {
     params: { id: String(id), chave: notice }
   }),
   waiveEproc: (id: number): Href => ({ pathname: '/renuncia/eproc', params: { id: String(id) } }),
-
-  /**
-   * A file of the server in the viewer. Use `openFile`. The router decodes a parameter twice, and the address
-   * of a file has names of its own in it ("Cálculo & custas 10%.pdf").
-   */
-  file: ({ name, path }: { name: string; path: string }): Href => ({
-    pathname: '/arquivo',
-    params: { nome: encodeURIComponent(name), caminho: encodeURIComponent(path) }
+  /** The page of a case over the list of the ones whose order had no answer, to go back to the others. */
+  checkCase: (id: number): Href => ({
+    pathname: '/conferencia/[id]',
+    params: { id: String(id), aba: 'intimacoes' }
   }),
+
+  /** A file in the viewer. Use `openFile`. */
+  file: (): Href => '/arquivo',
 
   /** Photos and videos over the whole screen. Use `openMedia`. */
   media: (): Href => '/midia',
@@ -95,14 +95,8 @@ export const routes = {
  * when the app does not have it.
  */
 export function routeOfWebPath(path: string): Href | null {
-  const [address = '', search = ''] = path.split('?')
-  const parts = address.split('/').filter(Boolean)
-  const query = Object.fromEntries(
-    search
-      .split('&')
-      .filter(Boolean)
-      .map((pair) => pair.split('=').map(decodeURIComponent) as [string, string])
-  )
+  const parts = path.split('?')[0]!.split('/').filter(Boolean)
+  const query = readQuery(path)
   if (parts[0] === 'viajud') {
     if (parts[1] === 'intimacoes') return routes.notices(parts[2])
     if (parts[1] === 'processos') {

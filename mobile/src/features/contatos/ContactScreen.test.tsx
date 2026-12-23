@@ -4,7 +4,7 @@ import type { ContactNote } from '@/api/types/atendimento'
 import { shareFile } from '@/features/arquivos/files'
 import { useToasts } from '@/ui/toast'
 import { CONTACT_ID, contactRecord, fieldsOf } from '../../../testes/contatos'
-import { renderUi, signInAs } from '../../../testes/render'
+import { openOptions, renderUi, signInAs } from '../../../testes/render'
 import { openWith, router, stack } from '../../../testes/router'
 import { Dropped, Refusal, serve } from '../../../testes/server'
 import { ContactScreen } from './ContactScreen'
@@ -45,7 +45,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.press(button(name))
 const choose = async (name: string) => {
   await press('Abrir menu')
-  await fireEvent.press(await screen.findByRole('menuitem', { name }))
+  await fireEvent.press(await screen.findByRole('button', { name }))
 }
 const notices = () => useToasts.getState().items.map(({ tone, text }) => `${tone}: ${text}`)
 
@@ -62,9 +62,7 @@ test('who may only see contacts has nothing to change them with', async () => {
 test('the menu only has what the person may do', async () => {
   await open(['contacts:block'])
   await press('Abrir menu')
-  expect(
-    (await screen.findAllByRole('menuitem')).map((item) => item.props.accessibilityLabel)
-  ).toEqual(['Bloquear'])
+  expect(openOptions()).toEqual(['Bloquear'])
 })
 
 test('blocking asks first, and then the page tells it', async () => {
@@ -88,7 +86,7 @@ test('a change whose answer did not arrive is said, and the contact is read agai
   })
   await choose('Bloquear')
   await fireEvent.press(await screen.findByRole('button', { name: 'Bloquear' }))
-  await waitFor(() => expect(notices()[0]).toMatch(/^error: O servidor não respondeu/))
+  await waitFor(() => expect(notices()[0]).toMatch(/^error: Sem resposta do Vjud/))
   await waitFor(() => expect(asked.at(-1)?.what).toBe(`GET ${PATH}`))
   expect(asked.filter(({ what }) => what.startsWith('PUT'))).toHaveLength(1)
 })
@@ -103,7 +101,7 @@ describe('deleting', () => {
     await open(['contacts:delete'], { [`DELETE ${PATH}`]: true })
     await remove()
     await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1))
-    expect(router.push).not.toHaveBeenCalled()
+    expect(router.navigate).not.toHaveBeenCalled()
     expect(notices()).toEqual(['success: Excluído com sucesso'])
   })
 
@@ -143,9 +141,9 @@ test('taking the photo off asks first and keeps the rest of the record', async (
     [`PUT ${PATH}`]: contactRecord({ avatar_url: null })
   })
   await press('Mudar a foto')
-  await fireEvent.press(await screen.findByRole('menuitem', { name: 'Remover avatar' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Remover foto' }))
   await fireEvent.press(await screen.findByRole('button', { name: 'Remover' }))
-  await waitFor(() => expect(notices()).toEqual(['success: Avatar removido']))
+  await waitFor(() => expect(notices()).toEqual(['success: Foto removida']))
   expect(fieldsOf(asked.at(-1)?.form)).toMatchObject({
     first_name: 'Marcos',
     phone_number: '11900000101',

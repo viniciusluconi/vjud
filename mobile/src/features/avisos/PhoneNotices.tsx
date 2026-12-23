@@ -69,7 +69,7 @@ export function PhoneNotices() {
         <Button
           size="sm"
           variant="outline"
-          label={t('app.push.openSettings')}
+          label={t('app.action.openSettings')}
           onPress={() => void Linking.openSettings()}
           style={styles.button}
         />

@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -9,8 +9,18 @@ import { useNetwork } from '@/realtime/network'
 import { useConnection } from '@/realtime/socket'
 import { createStyles, space } from '@/theme'
 import { shadows } from '@/theme/effects'
+import { useAnnounce } from './announce'
 import { OverlayHost } from './overlay'
 import { Text } from './Text'
+
+/** Whether the screen is a sheet, which does not reach the top of the phone. */
+export const InSheet = createContext(false)
+
+/** useTopInset is what the phone's status bar takes of the screen. */
+export function useTopInset() {
+  const { top } = useSafeAreaInsets()
+  return use(InSheet) ? 0 : top
+}
 
 interface ScreenProps {
   header?: ReactNode
@@ -38,7 +48,7 @@ const RECONNECTING_DELAY = 1500
 /** Most drops recover at the first try, so the notice waits a little instead of flashing. */
 function ConnectionBanner() {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  const top = useTopInset()
   const online = useNetwork((state) => state.online)
   const connecting = useConnection((state) => state.connecting)
   const [late, setLate] = useState(false)
@@ -52,19 +62,22 @@ function ConnectionBanner() {
     }
   }, [connecting])
 
-  if (online && !(connecting && late)) return null
+  const text = !online
+    ? t('globals.messages.noInternetConnection')
+    : connecting && late
+      ? t('globals.messages.connecting')
+      : ''
+  useAnnounce(text)
+  if (!text) return null
   return (
     <Animated.View
       entering={FadeIn.duration(150)}
       exiting={FadeOut.duration(100)}
-      style={[styles.banner, { top: insets.top + space(3) }]}
+      style={[styles.banner, { top: top + space(3) }]}
       pointerEvents="none"
-      accessibilityLiveRegion="polite"
     >
       <View style={styles.dot} />
-      <Text color="warningForeground">
-        {online ? t('globals.messages.connecting') : t('globals.messages.noInternetConnection')}
-      </Text>
+      <Text color="warningForeground">{text}</Text>
     </Animated.View>
   )
 }

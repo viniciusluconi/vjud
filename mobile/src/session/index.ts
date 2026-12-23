@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+
 import {
   api,
   configureClient,
@@ -11,6 +13,7 @@ import type { AppInfo, CurrentAgent, PublicConfig } from '@/api/types/account'
 import { t } from '@/i18n'
 import { isOnline } from '@/realtime/network'
 import { closeOverlays } from '@/ui/overlay'
+import { useToasts } from '@/ui/toast'
 import {
   connectionOf,
   deleteCredential,
@@ -21,6 +24,7 @@ import {
   type Credential
 } from './credential'
 import { deviceDescription } from './device'
+import { useLock } from './lock'
 import { useSession } from './store'
 
 export { can, useAgent, useCan, useSession } from './store'
@@ -84,9 +88,14 @@ const anonymous = (server: string): Connection => ({ server, headers: {} })
 /** getPublicConfig reads what the sign-in screen shows; it also proves that there is a server there. */
 export async function getPublicConfig(server: string, signal?: AbortSignal): Promise<PublicConfig> {
   const answer = await send(anonymous(server), 'GET', '/api/v1/config', { signal })
-  const config = readEnvelope<PublicConfig>(answer)
-  if (!config || typeof config !== 'object') throw new ApiError('server', t('app.server.notVjud'))
-  return config
+  try {
+    const config = readEnvelope<PublicConfig>(answer)
+    if (config && typeof config === 'object') return config
+  } catch (error) {
+    // Only the Vjud gives a type to its errors. With a 5xx it may be there, behind a gateway that says it is down.
+    if (answer.status >= 500 || (isApiError(error) && error.type)) throw error
+  }
+  throw new ApiError('server', t('app.server.notVjud'))
 }
 
 /** getAppInfo tells what the server offers to the app, or null in a server that came before the app. */
@@ -140,18 +149,11 @@ export async function openAppSession(server: string, appInfo: AppInfo, login: Ap
 }
 
 async function start(credential: Credential, appInfo: AppInfo | null) {
-  // The answer of the sign-in does not bring the permissions, which decide what the app shows.
-  const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
-  const agent = readAgent(answer)
+  // Kept first: if what comes next fails, trying again uses the same session instead of opening another.
   await saveCredential(credential, false)
-  useSession.setState({
-    status: 'signedIn',
-    credential,
-    agent,
-    appInfo,
-    lockEnabled: false,
-    notice: ''
-  })
+  useSession.setState({ credential, appInfo, lockEnabled: false, notice: '' })
+  // The answer of the sign-in does not bring the permissions, which decide what the app shows.
+  await loadAgent(credential)
 }
 
 /** restoreSession opens the app with the saved session. With the lock on, it asks for Face ID. */
@@ -165,13 +167,8 @@ export async function restoreSession() {
     useSession.setState({ status: 'locked', lockEnabled })
     return
   }
-  if (!credential) {
-    await deleteCredential()
-    // iOS throws the credential away when the faces or the fingers registered on the phone change.
-    const notice = lockEnabled ? t('app.lock.changed') : ''
-    useSession.setState({ status: 'signedOut', lockEnabled: false, notice })
-    return
-  }
+  // iOS throws the credential away when the faces or the fingers registered on the phone change.
+  if (!credential) return endSession(lockEnabled ? t('app.lock.changed') : '')
   useSession.setState({ credential, lockEnabled })
   await loadAgent(credential)
 }
@@ -183,6 +180,7 @@ async function loadAgent(credential: Credential) {
     if (answer.status === 401) return await endSession(t('app.session.expired'))
     const agent = readAgent(answer)
     useSession.setState({ status: 'signedIn', agent, notice: '' })
+    if (useSession.getState().appInfo) return
     void getAppInfo(credential.server).then(
       (appInfo) => useSession.setState({ appInfo }),
       () => undefined
@@ -208,9 +206,10 @@ export async function refreshAgent() {
   const { credential } = useSession.getState()
   if (!credential) return
   const answer = await send(connectionOf(credential), 'GET', '/api/v1/agents/me')
+  // Meanwhile the person may have left, and someone else come in.
+  if (useSession.getState().credential !== credential) return
   if (answer.status === 401) return endSession(t('app.session.expired'))
-  const agent = readAgent(answer)
-  if (useSession.getState().credential === credential) useSession.setState({ agent })
+  useSession.setState({ agent: readAgent(answer) })
 }
 
 /** setLockEnabled turns the Face ID lock on or off, rewriting the credential with the new protection. */
@@ -221,12 +220,24 @@ export async function setLockEnabled(enabled: boolean) {
   useSession.setState({ lockEnabled: enabled })
 }
 
+// What stays for the next person: where the office's Vjud is, how the app looks, and an order to a court without an
+// answer, which is only shown to who made it.
+const KEPT = new Set(['vjud.instalado', 'vjud.servidor', 'vjud.tema', 'vjud.pedido'])
+
+/** clearStorage deletes what the screens kept, also the ones that were not opened this time. */
+async function clearStorage() {
+  const keys = await AsyncStorage.getAllKeys()
+  await AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('vjud.') && !KEPT.has(key)))
+}
+
 const run = (list: Set<Cleanup>) => Promise.allSettled([...list].map(async (cleanup) => cleanup()))
 
 /** endSession forgets the session on this phone, without talking to the server. */
 export async function endSession(notice = '') {
   // Before the screens go: what is open over one would stay without it.
   closeOverlays()
+  // Neither does what waited behind the lock, which who is holding the phone may not be able to open.
+  if (useLock.getState().locked) useToasts.setState({ items: [] })
   await deleteCredential()
   useSession.setState({
     status: 'signedOut',
@@ -237,6 +248,7 @@ export async function endSession(notice = '') {
     notice
   })
   await run(afterSignOut)
+  await clearStorage()
 }
 
 /**

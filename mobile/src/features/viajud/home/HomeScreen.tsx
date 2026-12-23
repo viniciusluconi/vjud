@@ -63,8 +63,9 @@ export function HomeScreen() {
         />
       }
     >
-      {/* Until the courts are known there are only their codes to call them by. */}
-      {courts.query.isPending ? (
+      {/* Until the courts are known there are only their codes to call them by. When they fail, the day still shows: each
+          card asks for them again as it is drawn, and waiting here once more would never end. */}
+      {courts.query.isPending && !courts.query.errorUpdateCount ? (
         <Loading />
       ) : (
         <QueryView query={query}>

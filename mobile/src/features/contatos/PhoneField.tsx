@@ -17,6 +17,10 @@ export const countryOptions: Option<string>[] = countries.map(({ iso, name }) =>
   leading: flag(iso)
 }))
 
+/** chooseCountry lists the countries by name, with their calling codes. Undefined when the person closes the list. */
+export const chooseCountry = (selected: string) =>
+  pickOne({ title: t('globals.terms.country'), options: callingOptions, selected })
+
 const callingOptions: Option<string>[] = countries.map(({ iso, name, code }) => ({
   value: iso,
   label: `${name} (${code})`,
@@ -37,17 +41,16 @@ interface Props {
 export function PhoneField({ country, onCountry, number, onNumber, error, ref }: Props) {
   const styles = useStyles()
   const chosen = countryOf(country)
-  const title = t('globals.terms.country')
   const choose = async () => {
-    const iso = await pickOne({ title, options: callingOptions, selected: country })
+    const iso = await chooseCountry(country)
     if (iso) onCountry(iso)
   }
   return (
     <Field muted label={t('globals.terms.phoneNumber')} error={error}>
       <View style={styles.line}>
         <Pressable
-          accessibilityRole="combobox"
-          accessibilityLabel={title}
+          accessibilityRole="button"
+          accessibilityLabel={t('globals.terms.country')}
           accessibilityValue={{ text: chosen ? `${chosen.name} ${chosen.code}` : undefined }}
           onPress={() => void choose()}
           style={({ pressed }) => [styles.country, pressed && styles.pressed]}

@@ -1,15 +1,16 @@
+import type { UseQueryResult } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
-import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router'
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import { queryClient } from '@/api/queries'
-import type { Conversation, ConversationListItem, Message } from '@/api/types/atendimento'
+import type { Conversation, Message } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { createStyles, radius, space } from '@/theme'
 import { confirm, showMenu } from '@/ui/menus'
 import { Screen } from '@/ui/Screen'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
@@ -21,7 +22,7 @@ import {
   useOutbox,
   type OutgoingMessage
 } from '../compositor/outbox'
-import { conversationKeys, conversationQuery, knownConversation } from '../queries'
+import { conversationKeys, conversationQuery, findRow, knownConversation } from '../queries'
 import { AssignNotice } from './AssignNotice'
 import { openConversation, ThreadContext, type Frame, type ThreadActions } from './context'
 import { ConversationHeader } from './ConversationHeader'
@@ -48,20 +49,6 @@ type Params = { uuid: string; mensagem?: string }
 export function ConversationScreen() {
   const { uuid, mensagem } = useLocalSearchParams<Params>()
   return <OpenThread key={uuid} uuid={uuid} target={mensagem} />
-}
-
-/** unreadInLists is how many messages the lists say were not read when the conversation was opened. */
-function unreadInLists(uuid: string) {
-  const known = knownConversation(uuid)
-  if (known && 'unread_message_count' in known) return known.unread_message_count
-  const lists = queryClient.getQueriesData<{ pages: { results: ConversationListItem[] }[] }>({
-    queryKey: conversationKeys.lists
-  })
-  for (const [, data] of lists) {
-    const row = data?.pages.flatMap(({ results }) => results).find((item) => item.uuid === uuid)
-    if (row) return row.unread_message_count
-  }
-  return 0
 }
 
 function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
@@ -108,7 +95,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- what was not read on opening
 
-  const [unreadCount] = useState(() => unreadInLists(uuid))
+  const [unreadCount] = useState(() => findRow(uuid)?.unread_message_count ?? 0)
   const [unread, setUnread] = useState<Unread | null>()
   // What was in memory may not have the new messages yet.
   if (unread === undefined && messages && thread.isFetchedAfterMount && me) {
@@ -117,16 +104,17 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- what is being sent
 
-  const [offersAssign, setOffersAssign] = useState(false)
+  // The last answer written while nobody had the conversation: once it gets there, the person may take it.
+  const [answer, setAnswer] = useState<string | null>(null)
+  const answered = answer !== null && messages?.some(({ meta }) => meta.echo_id === answer)
+  const nobody = detail.data?.assigned_user_id === null
   const own = outgoing.filter((message) => message.conversation === uuid)
   const lastOwn = own.at(-1)
   const [seenOwn, setSeenOwn] = useState(lastOwn?.echoId)
   if (lastOwn && lastOwn.echoId !== seenOwn) {
     setSeenOwn(lastOwn.echoId)
     setUnread(null)
-    if (!lastOwn.private && mayAssign && detail.data?.assigned_user_id === null) {
-      setOffersAssign(true)
-    }
+    if (!lastOwn.private && mayAssign && nobody && !answered) setAnswer(lastOwn.echoId)
   }
 
   // ---------------------------------------------------------------- going to a message
@@ -177,10 +165,10 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- what can be done to a message
 
-  const openMenu = async (message: Message, frame: Frame) => {
+  const openMenu = async (message: Message, measure: () => Promise<Frame>) => {
     if (!me || !conversation) return
     const choice = await showMessageMenu({
-      frame,
+      measure,
       sent: message.type === 'outgoing',
       capabilities: capabilities(message, conversation, me),
       current: ownReaction(message)?.emoji
@@ -216,7 +204,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
     showQuoted: (quotedUuid) => setWanted({ uuid: quotedUuid, kind: 'quoted' }),
     openFile: (message, file) =>
       openAttachment(message, file, { messages: messages ?? [], me: me?.id }),
-    openMenu: (message, frame) => void openMenu(message, frame),
+    openMenu: (message, measure) => void openMenu(message, measure),
     openReactions: (message) => void openReactions(message),
     openFailure: (message, waiting) => void openFailure(message, waiting, me?.id),
     reply: (message) => setQuoted(uuid, message)
@@ -226,7 +214,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   const failure = thread.error ?? (known ? null : detail.error)
   const canCompose = mayReply || mayNote
-  const footer = canCompose ? <Footer detail={detail.data} quoted={quoted} uuid={uuid} /> : null
+  const footer = canCompose ? <Footer detail={detail} quoted={quoted} uuid={uuid} /> : null
   const loading = wanted !== null || (!messages && !failure) || (!known && detail.isPending)
 
   return (
@@ -241,8 +229,6 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
         />
       }
     >
-      {/* The whole screen goes back only from its edge: over a bubble the same gesture answers it. */}
-      <Stack.Screen options={{ fullScreenGestureEnabled: false }} />
       <Wallpaper />
       {conversation && messages && me ? (
         <ThreadContext.Provider value={{ conversation, actions }}>
@@ -257,12 +243,8 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
             older={{ loading: older === 'loading', failed: older === 'failed', load: loadMore }}
             footer={footer}
             notice={
-              offersAssign && detail.data?.assigned_user_id === null ? (
-                <AssignNotice
-                  conversation={uuid}
-                  me={me.id}
-                  onClose={() => setOffersAssign(false)}
-                />
+              answered && nobody ? (
+                <AssignNotice conversation={uuid} me={me.id} onClose={() => setAnswer(null)} />
               ) : null
             }
           />
@@ -290,19 +272,25 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
   )
 }
 
-/** Footer keeps the composer's place while the conversation is still being read. */
+/** Footer keeps the composer's place while the conversation is still being read, and says when it was not. */
 function Footer({
-  detail,
+  detail: { data, error, refetch },
   quoted,
   uuid
 }: {
-  detail: Conversation | undefined
+  detail: UseQueryResult<Conversation>
   quoted: Message | null
   uuid: string
 }) {
   const styles = useStyles()
-  if (!detail) return <View style={styles.composerPlace} />
-  return <Composer conversation={detail} quoted={quoted} onQuoteEnd={() => setQuoted(uuid, null)} />
+  if (data) {
+    return <Composer conversation={data} quoted={quoted} onQuoteEnd={() => setQuoted(uuid, null)} />
+  }
+  return (
+    <View style={styles.composerPlace}>
+      {error ? <ErrorNote error={error} onRetry={() => void refetch()} /> : null}
+    </View>
+  )
 }
 
 const confirmDeletion = () =>
@@ -328,7 +316,7 @@ async function openFailure(
       : (waiting?.error ?? message.meta.provider_failure_reason),
     items: [
       (waiting || mine) && {
-        label: t(doubtful ? 'app.thread.sendAnyway' : 'viajud.action.tryAgain'),
+        label: t(doubtful ? 'app.action.sendAgain' : 'viajud.action.tryAgain'),
         icon: 'replay-rounded',
         onPress: () => void (waiting ? retryOutgoing(waiting.echoId) : retry(message))
       },
@@ -342,7 +330,16 @@ async function openFailure(
   })
 }
 
-const useStyles = createStyles(() => ({
-  note: { position: 'absolute', top: space(2), left: space(3), right: space(3) },
-  composerPlace: { height: 64 }
+const useStyles = createStyles((colors) => ({
+  // Over the messages, which would be seen through the notice.
+  note: {
+    position: 'absolute',
+    top: space(2),
+    left: space(3),
+    right: space(3),
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    backgroundColor: colors.background
+  },
+  composerPlace: { minHeight: 64, padding: space(2) }
 }))

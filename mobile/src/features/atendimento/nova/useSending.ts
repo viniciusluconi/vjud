@@ -13,7 +13,7 @@ interface Options<Doubt> {
   find: (doubt: Doubt) => Promise<UUID | undefined>
   /** Sending again would make a second conversation, instead of being refused by the server. */
   repeats: boolean
-  onDoubt: (doubt: Doubt) => void
+  onDoubt: (doubt: Doubt | null) => void
   onCreated: (uuid: UUID) => void | Promise<void>
 }
 
@@ -22,16 +22,16 @@ interface Options<Doubt> {
  * for the conversation, and only the person decides to send another time.
  */
 export function useSending<Doubt>({ doubt, find, repeats, onDoubt, onCreated }: Options<Doubt>) {
-  const [sending, setSending] = useState(false)
+  const [work, setWork] = useState<'checking' | 'sending'>()
 
-  const work = async (task: () => Promise<void>) => {
-    setSending(true)
+  const run = async (name: 'checking' | 'sending', task: () => Promise<void>) => {
+    setWork(name)
     try {
       await task()
     } catch (error) {
       toast.error(error)
     } finally {
-      setSending(false)
+      setWork(undefined)
     }
   }
 
@@ -48,22 +48,30 @@ export function useSending<Doubt>({ doubt, find, repeats, onDoubt, onCreated }: 
   }
 
   const check = () =>
-    work(async () => {
+    run('checking', async () => {
       if (!(await look())) toast.info(t('app.newConversation.notFound'))
     })
 
-  /** `next` is what to look for if this answer is lost too. */
-  const send = (body: NewConversationBody, next: Doubt) =>
-    work(async () => {
+  /**
+   * `prepare` gives what to send, and what to look for if this answer is lost too. Nothing when it cannot go after
+   * all.
+   */
+  const send = (prepare: () => Promise<{ body: NewConversationBody; doubt: Doubt } | undefined>) =>
+    run('sending', async () => {
+      const ready = await prepare()
+      if (!ready) return
+      const { body, doubt: next } = ready
       if (doubt && (await look())) return
       if (doubt && repeats) {
         const sure = await confirm({
           title: t('app.newConversation.doubtTitle'),
           description: t('app.newConversation.doubtDescription'),
-          action: t('app.newConversation.doubtAction')
+          action: t('app.action.sendAgain')
         })
         if (!sure) return
       }
+      // From here on it is in doubt: the form, or the app, may be closed before the answer.
+      onDoubt(next)
       try {
         await onCreated(await createConversation(body, () => find(next)))
       } catch (error) {
@@ -74,11 +82,16 @@ export function useSending<Doubt>({ doubt, find, repeats, onDoubt, onCreated }: 
           toast.error(error)
           await onCreated(existing)
         } else {
-          if (isUncertain(error)) onDoubt(next)
+          if (!isUncertain(error)) onDoubt(doubt)
           throw error
         }
       }
     })
 
-  return { sending, check, send }
+  return {
+    sending: work !== undefined,
+    /** Looks for what was sent before. Without it, nothing is in doubt. */
+    check: doubt && work !== 'sending' ? check : undefined,
+    send
+  }
 }

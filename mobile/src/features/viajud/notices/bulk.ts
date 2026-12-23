@@ -2,29 +2,15 @@ import { isApiError } from '@/api/errors'
 import type { ProcessMode, ViajudCase } from '@/api/types/viajud'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
-import { hasPetition } from '@/shared/viajud'
 import { confirm } from '@/ui/menus'
 import { toast } from '@/ui/toast'
-import { downloadZip, fileCases, reportFailure } from '../actions'
+import { confirmFetchOnly, downloadZip, fileCases, reportFailure } from '../actions'
 import { refreshViajud } from '../live'
 import { clearSelection } from './desk'
 
 // One action on the selected cases of a list, all of one court. What asks first for one case asks once for all.
 
 export type BulkAction = ProcessMode | 'protocolar' | 'zip' | 'reservar' | 'liberar'
-
-/** Downloading only the files takes a ready petition out of its case until another version is written. */
-function confirmFetchOnly(items: ViajudCase[]) {
-  const ready = items.filter(hasPetition).length
-  return (
-    !ready ||
-    confirm({
-      title: t('app.case.fetchOnly.title'),
-      description: t('app.viajud.bulk.fetchOnly', { count: ready }, ready),
-      action: t('viajud.action.fetchOnly')
-    })
-  )
-}
 
 async function processAll(items: ViajudCase[], mode: ProcessMode) {
   if (mode === 'coletar' && !(await confirmFetchOnly(items))) return false

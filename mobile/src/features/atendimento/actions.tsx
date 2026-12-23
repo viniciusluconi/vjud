@@ -2,12 +2,14 @@ import { api } from '@/api/client'
 import { agentsQuery, teamsQuery } from '@/api/people'
 import { queryClient } from '@/api/queries'
 import type { AgentCompact } from '@/api/types/atendimento'
+import { shareFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { fullName } from '@/lib/text'
 import { useSession } from '@/session/store'
-import { Avatar } from '@/ui/Avatar'
+import { Avatar, presenceLabel } from '@/ui/Avatar'
 import { pickMany, pickOne, type Option } from '@/ui/menus'
 import { PriorityIcon } from '@/ui/rows'
+import { toast } from '@/ui/toast'
 import {
   conversationQuery,
   patchConversation,
@@ -15,7 +17,7 @@ import {
   prioritiesQuery,
   tagsQuery
 } from './queries'
-import { priorityLabel } from './labels'
+import { agentLabel, priorityLabel, teamLabel } from './labels'
 
 // What can be done to a conversation from more than one screen: the list's menu, the selection of several and the
 // conversation's details. Each function asks the server once and then shows the result wherever the conversation
@@ -105,26 +107,31 @@ export async function chooseAgent(
     .filter((agent) => agent.enabled || agent.id === current)
     // Who is choosing comes first, as in the web.
     .sort((a, b) => Number(b.id === me) - Number(a.id === me))
-    .map((agent) => ({
-      value: agent.id,
-      label: `${fullName(agent)}${agent.id === me ? ` (${t('globals.terms.you')})` : ''}`,
-      leading: (
-        <Avatar
-          name={fullName(agent)}
-          uri={agent.avatar_url}
-          size={28}
-          assistant={agent.type === 'ai_assistant'}
-          presence={agent.type === 'ai_assistant' ? undefined : agent.availability_status}
-        />
-      ),
-      disabled:
-        agent.availability_status === 'away_and_reassigning' &&
-        settings?.['app.block_assign_away_reassigning'] === true
-    }))
+    .map((agent) => {
+      const presence = agent.type === 'ai_assistant' ? undefined : agent.availability_status
+      return {
+        value: agent.id,
+        label: agentLabel(agent, me),
+        hint: presence && presenceLabel(presence),
+        leading: (
+          <Avatar
+            name={fullName(agent)}
+            uri={agent.avatar_url}
+            size={28}
+            assistant={agent.type === 'ai_assistant'}
+            presence={presence}
+          />
+        ),
+        disabled:
+          agent.availability_status === 'away_and_reassigning' &&
+          settings?.['app.block_assign_away_reassigning'] === true
+      }
+    })
   return pickOne<number | null>({
     title: t('placeholders.selectAgent'),
     options: nobody === null ? options : [none(nobody), ...options],
-    selected: current ?? null,
+    // Undefined is several conversations at once: none of them is said to be with anybody.
+    selected: current,
     search: true
   })
 }
@@ -137,12 +144,12 @@ export async function chooseTeam(
   const teams = await queryClient.fetchQuery(teamsQuery)
   const options: Option<number | null>[] = teams.map((team) => ({
     value: team.id,
-    label: [team.emoji, team.name].filter(Boolean).join(' ')
+    label: teamLabel(team)
   }))
   return pickOne<number | null>({
     title: t('placeholders.selectTeam'),
     options: nobody === null ? options : [none(nobody), ...options],
-    selected: current ?? null
+    selected: current
   })
 }
 
@@ -171,4 +178,16 @@ export async function choosePriority(current: string | null | undefined) {
     })),
     selected: current ?? undefined
   })
+}
+
+/** shareTranscript gives the public messages as a text, in the share sheet. */
+export async function shareTranscript(uuid: string, reference: string) {
+  try {
+    await shareFile({
+      name: t('app.thread.transcriptFile', { reference }),
+      path: `/api/v1/conversations/${uuid}/transcript`
+    })
+  } catch (error) {
+    toast.error(error)
+  }
 }

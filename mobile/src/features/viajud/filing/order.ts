@@ -1,12 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router, useNavigation, usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 
+import { serverNow } from '@/api/client'
 import { errorMessage, isApiError } from '@/api/errors'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
+import { routes } from '@/navigation/routes'
 import { isOnline } from '@/realtime/network'
-import { useSession } from '@/session/store'
+import { useLock } from '@/session/lock'
+import { can, useSession } from '@/session/store'
 import { confirm } from '@/ui/menus'
 import { toast } from '@/ui/toast'
 import { refreshViajud } from '../live'
@@ -29,6 +33,9 @@ export const isWaiver = (kind: OrderKind) => kind === 'projudiWaiver' || kind ==
 /** What the web says after an order that did not end well. */
 export const checkFirst = (kind: OrderKind) =>
   t(isWaiver(kind) ? 'viajud.waiver.checkBeforeRetry' : 'viajud.filing.checkBeforeRetry')
+
+/** What is said of an order without an answer where there is no room to show its cases. */
+const inDoubt = (kind: OrderKind) => `${t('app.court.unknown')} ${checkFirst(kind)}`
 
 /**
  * wasRefused tells that nothing was done: the server said no, or the request never left the phone. After any
@@ -53,31 +60,51 @@ interface KeptOrder {
   ids: number[]
   chave?: string
   userId?: number
+  /** When it left, by the server's clock. */
+  since: number
 }
 
 // Kept on the phone while there is no answer, so that an app closed in the middle can tell when it opens again.
 // It only says which cases they are, never what was being sent.
 const KEY = 'vjud.pedido'
 
-function keepOrder(kind: OrderKind, cases: OrderCase[]) {
-  const order: KeptOrder = {
-    kind,
-    ids: cases.map(({ id }) => id),
-    chave: cases[0]?.chave,
-    userId: useSession.getState().agent?.id
-  }
+/** Whose order it is. The session may be another by the time it ends. */
+type Who = Pick<KeptOrder, 'kind' | 'userId' | 'since'>
+
+function keepOrder(cases: OrderCase[], who: Who) {
+  const order: KeptOrder = { ...who, ids: cases.map(({ id }) => id), chave: cases[0]?.chave }
   return AsyncStorage.setItem(KEY, JSON.stringify(order)).catch(() => undefined)
 }
 
-export const forgetOrder = () => AsyncStorage.removeItem(KEY).catch(() => undefined)
+/** The order the app was closed in the middle of. */
+let found: KeptOrder | null = null
+
+export function forgetOrder() {
+  found = null
+  return AsyncStorage.removeItem(KEY).catch(() => undefined)
+}
+
+/** unansweredSince is when the order the app itself found left. A link from outside cannot say that there is one. */
+export const unansweredSince = (kind: OrderKind, ids: number[]) =>
+  found?.kind === kind && found.ids.join() === ids.join() ? found.since : undefined
 
 /** showUnanswered opens the situation of an order the app was closed in the middle of. */
 export async function showUnanswered() {
   const saved = await AsyncStorage.getItem(KEY)
   if (!saved) return
-  const { kind, ids, chave, userId } = JSON.parse(saved) as KeptOrder
+  found = JSON.parse(saved) as KeptOrder
+  const { kind, ids, chave, userId } = found
   if (userId !== useSession.getState().agent?.id) return
-  router.push({ pathname: PATHS[kind], params: { ids: ids.join(','), chave, semResposta: '1' } })
+  if (can('viajud:file')) {
+    return router.navigate({
+      pathname: PATHS[kind],
+      params: { ids: ids.join(','), chave, semResposta: '1' }
+    })
+  }
+  // Who may no longer file is told once, and still reads the case.
+  void forgetOrder()
+  toast.warning(inDoubt(kind))
+  if (can('viajud:read') && ids[0]) router.navigate(routes.case(ids[0], 'intimacoes'))
 }
 
 // ---------------------------------------------------------------- sending
@@ -93,7 +120,7 @@ export interface Ending {
 }
 
 /** How an order ended when its only request failed. */
-export type Failure = { refused: string } | { unanswered: OrderCase[] }
+export type Failure = { refused: string } | { unanswered: OrderCase[]; since: number }
 
 /** useClose closes the screen it is called from, even with another one over it. */
 export function useClose() {
@@ -143,19 +170,20 @@ export function useOrder(kind: OrderKind) {
     setChanges(0)
   }
 
-  const fail = (error: unknown, cases: OrderCase[]) => {
+  const fail = (error: unknown, cases: OrderCase[], since: number) => {
     const refused = wasRefused(error)
     if (refused) void forgetOrder()
-    const text = `${refused ? errorMessage(error) : t('app.court.unknown')} ${checkFirst(kind)}`
-    // The session ended meanwhile, and the screen with it.
-    if (gone.current) return toast.error(text)
+    const text = refused ? `${errorMessage(error)} ${checkFirst(kind)}` : inDoubt(kind)
+    // The session ended, and the screen goes with it: only a notice is still read over the sign-in.
+    if (gone.current || (isApiError(error) && error.kind === 'unauthorized')) toast.error(text)
+    if (gone.current) return
     settle()
-    setFailure(refused ? { refused: text } : { unanswered: cases })
+    setFailure(refused ? { refused: text } : { unanswered: cases, since })
     haptics.error()
   }
 
-  const finish = ({ tone, notice, stay, unanswered = [] }: Ending) => {
-    if (unanswered.length) void keepOrder(kind, unanswered)
+  const finish = ({ tone, notice, stay, unanswered = [] }: Ending, who: Who) => {
+    if (unanswered.length) void keepOrder(unanswered, who)
     else void forgetOrder()
     if (stay && !gone.current) {
       settle()
@@ -163,7 +191,8 @@ export function useOrder(kind: OrderKind) {
       haptics.warning()
       return
     }
-    toast[tone](notice)
+    if (unanswered.length) toast.error(inDoubt(kind))
+    else toast[tone](notice)
     if (gone.current) return
     settle()
     allowLeaving()
@@ -177,16 +206,37 @@ export function useOrder(kind: OrderKind) {
     changes,
     touch: () => setChanges((count) => count + 1),
     close: closeScreen,
-    /** Sends the order of these cases. Only the first call does anything. */
-    send: async (cases: OrderCase[], request: () => Promise<Ending>) => {
+    /**
+     * Sends the order of these cases. Only the first call does anything. An order made of several requests asks
+     * `isWatched` before each one after the first: whoever touched the button is still there to see it leave.
+     */
+    send: async (
+      cases: OrderCase[],
+      request: (order: { since: number; isWatched: () => boolean }) => Promise<Ending>
+    ) => {
       if (sent.current) return
       if (!isOnline()) return toast.error(t('app.error.offline'))
       // Set at once, not at the next drawing: a second touch in the same instant finds it sent.
       sent.current = true
       setSending(true)
-      await keepOrder(kind, cases)
-      const ending = await request().catch((error: unknown) => fail(error, cases))
-      if (ending) finish(ending)
+      const since = serverNow()
+      const { credential, agent } = useSession.getState()
+      const who = { kind, userId: agent?.id, since }
+      let left = false
+      const app = AppState.addEventListener('change', (state) => {
+        if (state === 'background') left = true
+      })
+      const isWatched = () =>
+        !gone.current &&
+        !left &&
+        !useLock.getState().locked &&
+        useSession.getState().credential === credential
+      await keepOrder(cases, who)
+      const ending = await request({ since, isWatched }).catch((error: unknown) =>
+        fail(error, cases, since)
+      )
+      app.remove()
+      if (ending) finish(ending, who)
       refreshViajud()
     }
   }

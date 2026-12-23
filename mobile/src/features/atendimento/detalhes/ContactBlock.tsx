@@ -5,12 +5,12 @@ import { Pressable, View } from 'react-native'
 
 import { api } from '@/api/client'
 import type { Availability } from '@/api/types/account'
-import type { ContextLink, Conversation } from '@/api/types/atendimento'
+import type { Channel, ContextLink, Conversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
 import { countryOf, flagOf, formatPhone } from '@/lib/phone'
-import { fullName } from '@/lib/text'
+import { digitsOf, fullName } from '@/lib/text'
 import { openLink } from '@/navigation/links'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
@@ -22,6 +22,7 @@ import { CopyButton, Row } from '@/ui/rows'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { channelLabel } from '../labels'
 import { JUNO } from './juno/chat'
 import { JunoIcon } from './juno/JunoIcon'
 import { contextLinksQuery } from './queries'
@@ -67,8 +68,6 @@ export function Identity({ contact, subtitle, presence }: IdentityProps) {
   )
 }
 
-const digits = (text: string) => text.replace(/\D/g, '')
-
 /** ContactBlock is who the contact is, what can be done with them, and what else is known of them. */
 export function ContactBlock({ conversation }: { conversation: Conversation }) {
   const styles = useStyles()
@@ -80,7 +79,7 @@ export function ContactBlock({ conversation }: { conversation: Conversation }) {
   const phone = formatPhone(contact.phone_number, contact.phone_number_country_code)
   // The number under the name is not repeated.
   const identities = (contact.channel_identities ?? []).filter(
-    ({ channel, identifier }) => channel !== 'whatsapp' || digits(identifier) !== digits(phone)
+    ({ channel, identifier }) => channel !== 'whatsapp' || digitsOf(identifier) !== digitsOf(phone)
   )
   const country = countryOf(contact.country)
   const device = visitorDevice(meta.user_agent)
@@ -103,13 +102,13 @@ export function ContactBlock({ conversation }: { conversation: Conversation }) {
           <RoundAction
             label={JUNO}
             icon={<JunoIcon />}
-            onPress={() => router.push(routes.juno(uuid))}
+            onPress={() => router.navigate(routes.juno(uuid))}
           />
           {canOpen ? (
             <RoundAction
               label={t('globals.terms.contact', 1)}
               icon={<Icon name="person-outline-rounded" />}
-              onPress={() => router.push(routes.contact(conversation.contact_id))}
+              onPress={() => router.navigate(routes.contact(conversation.contact_id))}
             />
           ) : null}
         </View>
@@ -121,6 +120,7 @@ export function ContactBlock({ conversation }: { conversation: Conversation }) {
             {(contact.email && phone) || isChat ? (
               <Known
                 icon="mail-outline-rounded"
+                label={t('globals.terms.email')}
                 text={contact.email || t('conversation.sidebar.notAvailable')}
                 muted={!contact.email}
                 trailing={
@@ -132,19 +132,25 @@ export function ContactBlock({ conversation }: { conversation: Conversation }) {
               />
             ) : null}
             {contact.external_user_id ? (
-              <Known icon="id-card-outline-rounded" text={contact.external_user_id} />
+              <Known
+                icon="id-card-outline-rounded"
+                label={t('globals.terms.contactExternalId')}
+                text={contact.external_user_id}
+              />
             ) : null}
             {identities.map(({ channel, identifier }) =>
               channel === 'whatsapp' ? (
                 <Known
                   key={channel + identifier}
                   leading={<WhatsAppIcon size={20} color="mutedForeground" />}
+                  label={channelLabel(channel)}
                   text={formatPhone(identifier)}
                 />
               ) : (
                 <Known
                   key={channel + identifier}
                   icon="id-card-outline-rounded"
+                  label={channelLabel(channel as Channel)}
                   text={identifier}
                 />
               )
@@ -152,13 +158,24 @@ export function ContactBlock({ conversation }: { conversation: Conversation }) {
             {isChat && country ? (
               <Known
                 icon="language-outline-rounded"
+                label={t('globals.terms.country')}
                 text={`${flagOf(country.iso)} ${country.name}`}
               />
             ) : null}
             {isChat && typeof meta.ip === 'string' && meta.ip ? (
-              <Known icon="desktop-windows-outline-rounded" text={meta.ip} />
+              <Known
+                icon="desktop-windows-outline-rounded"
+                label={t('globals.terms.ipAddress')}
+                text={meta.ip}
+              />
             ) : null}
-            {isChat && device ? <Known icon="mobile-outline-rounded" text={device} /> : null}
+            {isChat && device ? (
+              <Known
+                icon="mobile-outline-rounded"
+                label={t('globals.terms.device')}
+                text={device}
+              />
+            ) : null}
             {links.map((link) => (
               <OfficeLink key={link.id} link={link} conversation={uuid} />
             ))}
@@ -201,12 +218,15 @@ function RoundAction({
 function Known({
   icon,
   leading,
+  label,
   text,
   muted,
   trailing
 }: {
   icon?: IconName
   leading?: ReactNode
+  /** What it is, for who does not see the drawing. */
+  label: string
   text: string
   muted?: boolean
   trailing?: ReactNode
@@ -220,6 +240,7 @@ function Known({
         size="15"
         color={muted ? 'mutedForeground' : 'foreground'}
         selectable={!muted}
+        accessibilityLabel={`${label}: ${text}`}
         style={styles.grow}
       >
         {text}

@@ -2,10 +2,9 @@ import { useLocalSearchParams } from 'expo-router'
 import { Fragment, useState, type ReactNode } from 'react'
 
 import { t } from '@/i18n'
-import { useCan } from '@/session/store'
 import { EmptyState } from '@/ui/states'
 import { CourtScreen } from './CourtScreen'
-import { useClose, type OrderKind } from './order'
+import { unansweredSince, useClose, type OrderKind } from './order'
 import { Unanswered } from './Outcome'
 
 export interface ReviewProps {
@@ -42,26 +41,28 @@ export function Review({
     semResposta?: string
   }>()
   const close = useClose()
-  const canFile = useCan('viajud:file')
   const [{ ids, attempt }, setReview] = useState(() => ({
     ids: readIds(params.ids ?? params.id),
     attempt: 1
   }))
 
-  if (!canFile || !ids.length) {
+  if (!ids.length) {
     return (
       <CourtScreen title={title} onClose={close}>
-        <EmptyState
-          icon={canFile ? 'folder-open-outline-rounded' : 'lock-outline-rounded'}
-          title={t(canFile ? 'viajud.cases.noneFound' : 'status.deniedPermission')}
-        />
+        <EmptyState icon="folder-open-outline-rounded" title={t('viajud.cases.noneFound')} />
       </CourtScreen>
     )
   }
-  if (params.semResposta) {
+  const since = params.semResposta && unansweredSince(kind, ids)
+  if (since) {
     return (
       <CourtScreen title={title} onClose={close}>
-        <Unanswered closed kind={kind} cases={ids.map((id) => ({ id, chave: params.chave }))} />
+        <Unanswered
+          closed
+          kind={kind}
+          cases={ids.map((id) => ({ id, chave: params.chave }))}
+          since={since}
+        />
       </CourtScreen>
     )
   }

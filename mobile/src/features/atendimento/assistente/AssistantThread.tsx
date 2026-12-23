@@ -20,13 +20,12 @@ import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { ChatScrollView } from '../conversa/ChatScrollView'
 import { Chip, DayChip } from '../conversa/Bubble'
+import { useJump } from '../conversa/useJump'
 import type { ThreadRow } from './thread'
 
 // This close to the end, what arrives keeps it in sight.
 const NEAR_END = 120
 const FIRST_ROWS = 12
-const LANDING_TRIES = 8
-const LANDING_MS = 50
 // Where a row is put on the screen. The list counts from the bottom.
 const TOP = 1
 const MIDDLE = 0.5
@@ -56,32 +55,21 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older, footer
   const list = useRef<FlatList<ThreadRow>>(null)
   // What the keyboard covers of the list.
   const covered = useRef(0)
+  const jump = useJump(
+    list,
+    rows.map(({ message }) => message.uuid)
+  )
   const [atEnd, setAtEnd] = useState(true)
   const [blank, setBlank] = useState(0)
-
-  const known = useRef(rows)
-  useEffect(() => {
-    known.current = rows
-  }, [rows])
-
-  // The place of a row is a guess until the ones around it are drawn, so it is asked for again until it settles.
-  const landing = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const land = (uuid: UUID, viewPosition: number, tries = LANDING_TRIES) => {
-    clearTimeout(landing.current)
-    const index = known.current.findIndex(({ message }) => message.uuid === uuid)
-    if (index >= 0) list.current?.scrollToIndex({ index, viewPosition, animated: false })
-    if (tries) landing.current = setTimeout(() => land(uuid, viewPosition, tries - 1), LANDING_MS)
-  }
-  useEffect(() => () => clearTimeout(landing.current), [])
 
   useImperativeHandle(ref, () => ({
     show: (uuid) => {
       if (!rows.some(({ message }) => message.uuid === uuid)) return false
-      land(uuid, MIDDLE)
+      jump.go(uuid, MIDDLE)
       return true
     },
     scrollToEnd: () => {
-      clearTimeout(landing.current)
+      jump.cancel()
       list.current?.scrollToOffset({ offset: -covered.current, animated: true })
     }
   }))
@@ -92,7 +80,7 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older, footer
     // Only when it opens: from then on the person is the one who moves the list.
     if (moved.current || firstUnread < 0) return
     moved.current = true
-    land(rows[firstUnread]!.message.uuid, TOP)
+    jump.go(rows[firstUnread]!.message.uuid, TOP)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstUnread])
 
@@ -150,11 +138,9 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older, footer
         onScroll={onScroll}
         onScrollBeginDrag={() => {
           moved.current = true
-          clearTimeout(landing.current)
+          jump.cancel()
         }}
-        onScrollToIndexFailed={({ index, averageItemLength }) =>
-          list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
-        }
+        onScrollToIndexFailed={jump.onScrollToIndexFailed}
         initialNumToRender={Math.max(FIRST_ROWS, firstUnread + 3)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

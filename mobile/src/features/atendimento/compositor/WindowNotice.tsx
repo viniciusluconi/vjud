@@ -43,7 +43,7 @@ export function WindowNotice({
     const time = windowNotice(left)
     if (!time) return null
     return (
-      <View style={[styles.box, styles.closing]} accessibilityLiveRegion="polite">
+      <View style={[styles.box, styles.closing]}>
         <Icon name="lightbulb-outline-rounded" size={16} color="mutedForeground" />
         <Text style={styles.text}>{t('conversation.whatsapp.windowClosing', { time })}</Text>
       </View>
@@ -66,7 +66,7 @@ export function WindowNotice({
   }
   if (linked?.ready) {
     return (
-      <Closed icon="mobile-outline-rounded" quiet onTemplate={onTemplate}>
+      <Closed icon="phone-android-outline-rounded" quiet onTemplate={onTemplate}>
         <Text>{t('conversation.whatsapp.windowClosed.linkedDevice')}</Text>
       </Closed>
     )
@@ -107,7 +107,6 @@ function Closed({
     <View
       style={[styles.box, !quiet && styles.wrong]}
       accessibilityRole={quiet ? undefined : 'alert'}
-      accessibilityLiveRegion="polite"
     >
       <View style={styles.icon}>
         <Icon name={icon} size={16} color={quiet ? 'mutedForeground' : 'destructive'} />

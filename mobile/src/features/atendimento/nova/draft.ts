@@ -5,8 +5,8 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { ContactSearchResult } from '@/api/types/atendimento'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
-import type { StagedMacro } from '../compositor/drafts'
-import type { Token } from '../compositor/text'
+import { EMPTY, type Content, type Place } from '../compositor/content'
+import type { Copies } from '../compositor/recipients'
 
 // What was written in "Nova conversa" and not sent yet, one draft for each channel. As in the web, it stays on
 // this device until it is sent or thrown away, and it goes with the session.
@@ -24,15 +24,6 @@ export type Contact = Pick<
   | 'external_user_id'
 >
 
-export interface DraftFile {
-  key: string
-  name: string
-  size: number
-  /** Its number on the server, once it is there. */
-  id?: number
-  failed?: boolean
-}
-
 interface Common {
   inbox: number | null
   /** Who was chosen from the contacts. Changing the address or the number forgets them. */
@@ -43,20 +34,11 @@ interface Common {
   agent: number | null
 }
 
-export interface EmailDraft extends Common {
+export interface EmailDraft extends Common, Copies, Content {
   /** The address it leaves from, for an inbox with more than one. */
   from: string
   to: string
-  /** With commas. Null while the field is hidden. */
-  cc: string | null
-  bcc: string | null
   subject: string
-  text: string
-  tokens: Token[]
-  /** The HTML of the macro the text came from. While nobody touches the text, it goes as it was. */
-  source: { html: string; text: string } | null
-  files: DraftFile[]
-  macro: StagedMacro | null
   /** What was sent without an answer: the server may have created the conversation. */
   doubt: { at: number; inbox: string; to: string; subject: string } | null
 }
@@ -88,16 +70,12 @@ const common = (): Common => ({
 
 export const blankEmail = (): EmailDraft => ({
   ...common(),
+  ...EMPTY,
   from: '',
   to: '',
   cc: null,
   bcc: null,
   subject: '',
-  text: '',
-  tokens: [],
-  source: null,
-  files: [],
-  macro: null,
   doubt: null
 })
 
@@ -120,17 +98,28 @@ export const useNewConversation = create<NewConversation>()(
   persist(blank, {
     name: 'vjud.nova-conversa',
     storage: createJSONStorage(() => AsyncStorage),
-    // A file still going up belongs to this opening of the app.
+    // A file still going up belongs to this opening of the app, and so does where each one is on the phone.
     partialize: ({ channel, email, whatsapp }) => ({
       channel,
       whatsapp,
-      email: { ...email, files: email.files.filter(({ id }) => id !== undefined) }
+      email: {
+        ...email,
+        files: email.files.filter(({ media }) => media).map(({ uri: _, ...file }) => file)
+      }
     })
   })
 )
 
 export const editEmail = (change: Partial<EmailDraft>) =>
   useNewConversation.setState(({ email }) => ({ email: { ...email, ...change } }))
+
+/** Where the message of a new e-mail is written. */
+export const newEmail: Place = {
+  rich: true,
+  macros: 'starting_conversation',
+  read: () => useNewConversation.getState().email,
+  change: (update) => editEmail(update(newEmail.read()))
+}
 
 export const editWhatsApp = (change: Partial<WhatsAppDraft>) =>
   useNewConversation.setState(({ whatsapp }) => ({ whatsapp: { ...whatsapp, ...change } }))
@@ -204,5 +193,4 @@ export function typeNumber(change: { number: string } | { country: string }) {
 
 onSignOut(() => {
   useNewConversation.setState(blank())
-  void useNewConversation.persist.clearStorage()
 })

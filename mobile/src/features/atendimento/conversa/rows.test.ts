@@ -65,11 +65,22 @@ test('a notice and a message that failed break the run', () => {
 test('what is being sent goes at the end, with its state', () => {
   const rows = build(
     [answer({ uuid: 'a', created_at: at(22, 9, 0) })],
-    [outgoing(), outgoing({ echoId: 'pending-2', state: 'uncertain' })]
+    [outgoing({ state: 'uncertain' }), outgoing({ echoId: 'pending-2' })]
   )
-  expect(read(rows)).toEqual(['dia', '>a', ' pending-1', '>pending-2'])
-  expect(rows[1]).toMatchObject({ kind: 'message', message: { status: 'pending' } })
-  expect(rows[0]).toMatchObject({ kind: 'message', message: { status: 'failed' } })
+  expect(read(rows)).toEqual(['dia', '>a', '>pending-1', '>pending-2'])
+  expect(rows[1]).toMatchObject({ kind: 'message', message: { status: 'failed' } })
+  expect(rows[0]).toMatchObject({ kind: 'message', message: { status: 'pending' } })
+})
+
+test('what was not sent stays where it was said, and goes to the end when it is sent again', () => {
+  const messages = [
+    message({ uuid: 'a', created_at: at(22, 10, 0) }),
+    message({ uuid: 'b', created_at: at(22, 10, 40) })
+  ]
+  const failed = outgoing({ state: 'failed', createdAt: at(22, 10, 30) })
+  expect(read(build(messages, [failed]))).toEqual(['dia', '>a', '>pending-1', '>b'])
+  const again = outgoing({ state: 'sending', createdAt: at(22, 10, 30) })
+  expect(read(build(messages, [again]))).toEqual(['dia', '>a', ' b', '>pending-1'])
 })
 
 test('the server message takes the place of the one being sent, in the same row', () => {

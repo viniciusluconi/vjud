@@ -28,5 +28,5 @@ export const useMedia = create<MediaState>(() => ({ items: [], index: 0 }))
 /** openMedia shows the photos and videos of a conversation, starting at one of them. */
 export function openMedia(items: MediaItem[], index: number) {
   useMedia.setState({ items, index: Math.max(0, index) })
-  router.push(routes.media())
+  router.navigate(routes.media())
 }

@@ -85,7 +85,7 @@ test('touching a picture opens it among the others of the text', async () => {
       { kind: 'image', path: 'https://exemplo.invalid/b.png', name: 'fachada.png' }
     ]
   })
-  expect(router.push).toHaveBeenCalled()
+  expect(router.navigate).toHaveBeenCalled()
 })
 
 test('a picture that does not load leaves its name', async () => {

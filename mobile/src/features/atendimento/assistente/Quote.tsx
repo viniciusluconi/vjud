@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react'
 
+import type { ThreadQuote } from '@/shared/atendimento'
 import { QuotedMessage } from '../conversa/QuotedMessage'
-import type { ThreadQuote } from './thread'
+import { forTouch } from './thread'
 
 const NOBODY = { contact: { first_name: '', last_name: '' } }
 
@@ -16,6 +17,7 @@ export const Quote = ({
     {...props}
     quote={{
       ...quote,
+      text: forTouch(quote.text),
       from: quote.from === 'ai' ? 'contact' : 'agent',
       user_id: quote.user_id ?? undefined
     }}

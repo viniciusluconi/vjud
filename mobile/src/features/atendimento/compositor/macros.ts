@@ -6,13 +6,16 @@ import type { Macro, MacroCompact, RuleAction, UUID } from '@/api/types/atendime
 import { t, tAny } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { can } from '@/session/store'
+import { filterQuickReplies } from '@/shared/atendimento'
 import { toast } from '@/ui/toast'
-import { foldText } from '@web/viajud/text'
 import { priorityLabel } from '../labels'
-import type { Kind, StagedMacro } from './drafts'
+import type { StagedMacro } from './content'
 
 // A macro is a ready message, things to do to the conversation, or both. With a message it is also a quick
 // reply: "/" and its name bring it to the field.
+
+/** What a macro is for: an answer, a private note or beginning a conversation. */
+export type MacroView = MacroCompact['visible_when'][number]
 
 const PERMISSIONS: Record<string, string> = {
   assign_team: 'conversations:update_team_assignee',
@@ -30,15 +33,12 @@ const LIMIT = 30
  * macrosQuery finds the macros for what is being written. With no term it brings them all, unless there are
  * more than the server sends at once.
  */
-export const macrosQuery = (kind: Kind, term = '') =>
+export const macrosQuery = (view: MacroView, term = '') =>
   queryOptions({
-    queryKey: ['macros', kind, term],
+    queryKey: ['macros', view, term],
     queryFn: async ({ signal }) => {
       const macros = await api.get<MacroCompact[]>('/api/v1/macros/search', {
-        query: {
-          view: kind === 'reply' ? 'replying' : 'adding_private_note',
-          q: term || undefined
-        },
+        query: { view, q: term || undefined },
         signal
       })
       return { macros: usable(macros), complete: macros.length < LIMIT }
@@ -68,26 +68,12 @@ export const macroTextQuery = (id: number) =>
     staleTime: 5 * 60_000
   })
 
-/** shortcutOf is what is typed after "/": some are already named "/acordo". */
-export const shortcutOf = ({ name }: Pick<MacroCompact, 'name'>) => name.trim().replace(/^\/+/, '')
-
-/** filterReplies narrows the list by what was typed. The names that begin with it come first. */
-export function filterReplies<T extends Pick<MacroCompact, 'name'>>(replies: T[], typed: string) {
-  const term = foldText(typed.trim().replace(/^\/+/, ''))
-  if (!term) return replies
-  const names = new Map(replies.map((reply) => [reply, foldText(shortcutOf(reply))]))
-  return [
-    ...replies.filter((reply) => names.get(reply)!.startsWith(term)),
-    ...replies.filter((reply) => names.get(reply)!.indexOf(term) > 0)
-  ]
-}
-
 /** findReplies lists the quick replies for what comes after "/". */
-export async function findReplies(kind: Kind, typed: string) {
-  const all = await queryClient.fetchQuery(macrosQuery(kind))
+export async function findReplies(view: MacroView, typed: string) {
+  const all = await queryClient.fetchQuery(macrosQuery(view))
   const found =
-    all.complete || !typed.trim() ? all : await queryClient.fetchQuery(macrosQuery(kind, typed))
-  return filterReplies(
+    all.complete || !typed.trim() ? all : await queryClient.fetchQuery(macrosQuery(view, typed))
+  return filterQuickReplies(
     found.macros.filter((macro) => macro.has_message_content),
     typed
   )

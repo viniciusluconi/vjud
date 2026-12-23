@@ -11,6 +11,7 @@ import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
+import { conversationMatchesSearch } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Header } from '@/ui/Header'
@@ -28,10 +29,10 @@ import { openList, useListChoice, type OpenList } from './lists'
 import { ListSearch, SearchEverywhere } from './ListSearch'
 import { ListError, ListFooter, ListMessage, ListSkeleton } from './ListStates'
 import { ListTitle } from './ListTitle'
-import { draftTexts, matchesSearch } from './preview'
+import { draftTexts } from './preview'
 import { openRowMenu } from './rowActions'
 import { SelectionBar } from './SelectionBar'
-import { closeSwipe } from './SwipeRow'
+import { closeSwipe } from '@/ui/SwipeRow'
 import { useToday } from './useToday'
 
 /** The search in every conversation takes at least this many letters. */
@@ -106,7 +107,7 @@ function ConversationList({ open }: { open: OpenList }) {
   const rows = shownRows(query.data, list, me)
   const search = term.trim()
   const searching = search !== ''
-  const shown = searching ? rows.filter((row) => matchesSearch(row, search)) : rows
+  const shown = searching ? rows.filter((row) => conversationMatchesSearch(row, search)) : rows
   const chosen = rows.filter((row) => selected.has(row.uuid))
   const selecting = chosen.length > 0
   const texts = draftTexts(drafts.data, lastKinds)

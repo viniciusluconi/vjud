@@ -20,7 +20,7 @@ import { RichText } from '@/ui/RichText'
 import { Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { tellFailure } from './failure'
+import { tellFailure } from '@/api/failure'
 import { writeNote } from './NoteSheet'
 import { BASE, contactKeys, contactNotesQuery } from './queries'
 

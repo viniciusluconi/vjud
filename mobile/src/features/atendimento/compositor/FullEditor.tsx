@@ -1,23 +1,22 @@
 import { useState, type Ref } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 
 import type { Conversation } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import type { IconName } from '@/icons/Icon'
 import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
+import { sendableAddresses } from '@/shared/atendimento'
 import { createStyles, radius, space, withAlpha } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
 import { Tabs } from '@/ui/controls'
-import { pickOne } from '@/ui/menus'
 import { Sheet } from '@/ui/Sheet'
-import { FormRow, RowInput, RowSelect } from '../nova/rows'
-import { isBlank } from './drafts'
+import { CopyButtons, CopyRows, FormRow, RowInput, SenderRow } from '../nova/rows'
+import { isBlank } from './content'
 import { EmojiPanel } from './EmojiPanel'
 import { FormatBar } from './FormatBar'
 import { chooseSource } from './menu'
 import { MessageField, type FieldHandle } from './MessageField'
-import { ActionChips, FileChips, QuoteLine } from './Pieces'
-import { invalidRecipients, sendersOf } from './recipients'
+import { ActionChips, FileChips, QuoteLine, ToolButton } from './Pieces'
+import { invalidRecipients } from './recipients'
 import { Suggestions } from './Suggestions'
 import type { Composer } from './useComposer'
 import { Working } from './Working'
@@ -29,36 +28,14 @@ interface Props {
   onClose: () => void
   onClosed: () => void
   onTemplate: () => void
-  onMacro: () => void
 }
 
 /** FullEditor writes a message with the whole screen: always for an e-mail, and in a chat when it is long. */
-export function FullEditor({
-  composer,
-  field,
-  visible,
-  onClose,
-  onClosed,
-  onTemplate,
-  onMacro
-}: Props) {
+export function FullEditor({ composer, field, visible, onClose, onClosed, onTemplate }: Props) {
   const styles = useStyles()
   const { conversation, kind, content, canReply, canNote, generating, sending } = composer
   const isNote = kind === 'private_note'
   const [emoji, setEmoji] = useState(false)
-
-  const tool = (icon: IconName, label: string, onPress: () => void, disabled = false) => (
-    <IconButton
-      size="icon-sm"
-      variant="outline"
-      icon={icon}
-      label={label}
-      color="mutedForeground"
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.tool}
-    />
-  )
 
   return (
     <Sheet
@@ -89,68 +66,79 @@ export function FullEditor({
           onPress={onClose}
         />
       </View>
-      {composer.recipients ? (
-        <RecipientRows conversation={conversation} recipients={composer.recipients} />
-      ) : null}
-      {composer.quote ? (
-        <View style={styles.quote}>
-          <QuoteLine composer={composer} />
-        </View>
-      ) : null}
 
-      <View style={styles.writing}>
-        <MessageField
-          fill
-          autoFocus
-          ref={field}
-          value={content.text}
-          onChangeText={composer.onChangeText}
-          onSelect={composer.onSelect}
-          onBlur={composer.onBlur}
-          placeholder={t('globals.terms.typeMessage')}
-          label={isNote ? t('globals.terms.privateNote', 1) : undefined}
-          style={styles.text}
-        />
-        {generating ? <Working radius={radius.lg} /> : null}
-      </View>
+      {/* What the keyboard leaves may be too little for everything: the way to send stays, and the rest scrolls. */}
+      <ScrollView
+        contentContainerStyle={styles.page}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        {composer.recipients ? (
+          <RecipientRows conversation={conversation} recipients={composer.recipients} />
+        ) : null}
+        {composer.quote ? (
+          <View style={styles.quote}>
+            <QuoteLine composer={composer} />
+          </View>
+        ) : null}
+        <View style={styles.writing}>
+          <MessageField
+            fill
+            autoFocus
+            ref={field}
+            value={content.text}
+            onChangeText={composer.onChangeText}
+            onSelect={composer.onSelect}
+            onBlur={composer.onBlur}
+            placeholder={t('globals.terms.typeMessage')}
+            label={isNote ? t('globals.terms.privateNote', 1) : undefined}
+            style={styles.text}
+          />
+          {generating ? <Working radius={radius.lg} /> : null}
+        </View>
+        <ActionChips writing={composer} style={styles.chips} />
+        <FileChips writing={composer} style={styles.chips} />
+      </ScrollView>
 
       <View style={styles.bottom}>
         {emoji ? <EmojiPanel onPick={composer.insert} /> : <Suggestions composer={composer} />}
-        <ActionChips composer={composer} />
-        <FileChips composer={composer} />
-        <FormatBar composer={composer} />
+        <FormatBar writing={composer} />
         <View style={styles.bar}>
           <View style={styles.tools}>
-            {tool(
-              'attach-file-outline-rounded',
-              t('globals.messages.attachFile'),
-              () => void chooseSource((source) => void composer.choose(source)),
-              composer.choosing
-            )}
-            {tool(
-              emoji ? 'close-rounded' : 'mood-outline-rounded',
-              t('globals.messages.addEmoji'),
-              () => setEmoji(!emoji)
-            )}
-            {tool('bolt-outline-rounded', t('actions.applyMacro'), onMacro)}
+            <ToolButton
+              icon="attach-file-outline-rounded"
+              label={t('globals.messages.attachFile')}
+              disabled={composer.choosing}
+              onPress={() => void chooseSource((source) => void composer.choose(source))}
+            />
+            <ToolButton
+              icon={emoji ? 'close-rounded' : 'mood-outline-rounded'}
+              label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
+              onPress={() => setEmoji(!emoji)}
+            />
+            <ToolButton
+              icon="bolt-outline-rounded"
+              label={t('actions.applyMacro')}
+              onPress={() => void composer.askMacro()}
+            />
             {composer.isWhatsAppReply ? (
               <Pressable
                 onPress={onTemplate}
                 accessibilityRole="button"
                 accessibilityLabel={t('globals.messages.sendTemplate')}
-                style={({ pressed }) => [styles.tool, styles.whatsApp, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.whatsApp, pressed && styles.pressed]}
               >
                 <WhatsAppIcon size={18} color="mutedForeground" />
               </Pressable>
             ) : null}
-            {isNote
-              ? null
-              : tool(
-                  'auto-awesome-outline-rounded',
-                  t('replyBox.generateReply'),
-                  () => void composer.generate(),
-                  generating
-                )}
+            {isNote ? null : (
+              <ToolButton
+                icon="auto-awesome-outline-rounded"
+                label={t('replyBox.generateReply')}
+                disabled={generating}
+                onPress={() => void composer.generate()}
+              />
+            )}
           </View>
           <Button
             size="lg"
@@ -174,93 +162,36 @@ function RecipientRows({
   conversation: Conversation
   recipients: NonNullable<Composer['recipients']>
 }) {
-  const styles = useStyles()
-  const senders = sendersOf(conversation)
-  const [opened, setOpened] = useState({ cc: false, bcc: false })
   // What is wrong is only said once the person has finished writing it.
   const [writing, setWriting] = useState(false)
   const errors = writing ? {} : invalidRecipients(value)
-  const shows = { cc: opened.cc || value.cc !== '', bcc: opened.bcc || value.bcc !== '' }
-
-  const field = (name: 'to' | 'cc' | 'bcc', label: string) => (
-    <RowInput
-      label={label}
-      value={value[name]}
-      onChangeText={(text) => set({ [name]: text })}
-      onFocus={() => setWriting(true)}
-      onBlur={() => setWriting(false)}
-      autoFocus={name !== 'to' && opened[name]}
-      placeholder={t('replyBox.emailAddresess')}
-      keyboardType="email-address"
-      autoCapitalize="none"
-      autoCorrect={false}
-    />
-  )
-  const copies = (name: 'cc' | 'bcc', label: string, remove: string) =>
-    shows[name] ? (
-      <FormRow
-        label={label}
-        error={errors[name]}
-        trailing={
-          <IconButton
-            size="icon-sm"
-            icon="close-rounded"
-            label={remove}
-            color="mutedForeground"
-            onPress={() => {
-              set({ [name]: '' })
-              setOpened((before) => ({ ...before, [name]: false }))
-            }}
-          />
-        }
-      >
-        {field(name, label)}
-      </FormRow>
-    ) : null
-  const open = (name: 'cc' | 'bcc', label: string) =>
-    shows[name] ? null : (
-      <Button
-        size="sm"
-        variant="ghost"
-        label={label}
-        onPress={() => setOpened((before) => ({ ...before, [name]: true }))}
-        style={styles.copy}
-      />
-    )
+  const focus = { onFocus: () => setWriting(true), onBlur: () => setWriting(false) }
 
   return (
     <View>
-      {senders.length > 1 ? (
-        <FormRow label={t('globals.terms.from')}>
-          <RowSelect
-            label={t('globals.terms.from')}
-            value={value.from}
-            placeholder=""
-            onPress={async () => {
-              const from = await pickOne({
-                title: t('globals.terms.from'),
-                options: senders.map((address) => ({ value: address, label: address })),
-                selected: value.from
-              })
-              if (from) set({ from })
-            }}
-          />
-        </FormRow>
-      ) : null}
+      <SenderRow
+        label={t('globals.terms.from')}
+        addresses={sendableAddresses(conversation.inbox_mail, conversation.inbox_aliases)}
+        from={value.from}
+        onChange={set}
+      />
       <FormRow
         label={t('globals.terms.to')}
         error={errors.to}
-        trailing={
-          <>
-            {open('cc', t('replyBox.cc'))}
-            {open('bcc', t('replyBox.bcc'))}
-          </>
-        }
+        trailing={<CopyButtons copies={value} onChange={set} />}
       >
-        {field('to', t('globals.terms.to'))}
+        <RowInput
+          {...focus}
+          label={t('globals.terms.to')}
+          placeholder={t('replyBox.emailAddresess')}
+          value={value.to}
+          onChangeText={(to) => set({ to })}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
       </FormRow>
-      {copies('cc', t('replyBox.cc'), t('replyBox.removeCC'))}
-      {copies('bcc', t('replyBox.bcc'), t('replyBox.removeBCC'))}
+      <CopyRows {...focus} copies={value} errors={errors} onChange={set} />
     </View>
   )
 }
@@ -276,16 +207,17 @@ const useStyles = createStyles((colors) => ({
     paddingBottom: space(2)
   },
   tabs: { flex: 1 },
+  page: { flexGrow: 1 },
   quote: { paddingHorizontal: space(4), paddingTop: space(2) },
-  copy: { paddingHorizontal: space(2) },
   writing: {
-    flex: 1,
-    minHeight: 88,
+    flexGrow: 1,
+    minHeight: 112,
     marginHorizontal: space(2),
     paddingHorizontal: space(2),
     paddingVertical: space(3)
   },
   text: { fontSize: 16, lineHeight: 24 },
+  chips: { paddingHorizontal: space(4), paddingBottom: space(2) },
   bottom: { gap: space(2), paddingHorizontal: space(4) },
   bar: {
     flexDirection: 'row',
@@ -295,8 +227,15 @@ const useStyles = createStyles((colors) => ({
     gap: space(2)
   },
   tools: { flexDirection: 'row', gap: space(1) },
-  tool: { width: 44, height: 44, borderColor: withAlpha(colors.border, 0.7) },
-  whatsApp: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 22 },
+  whatsApp: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: withAlpha(colors.border, 0.7),
+    borderRadius: 22
+  },
   pressed: { backgroundColor: colors.chatHover },
   send: { paddingHorizontal: space(5) }
 }))

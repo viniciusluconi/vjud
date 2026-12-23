@@ -30,7 +30,7 @@ export function OtherConversations({
         <Pressable
           key={uuid}
           disabled={uuid === current}
-          onPress={() => router.push(routes.conversation(uuid))}
+          onPress={() => router.navigate(routes.conversation(uuid))}
           accessibilityRole="button"
           accessibilityState={{ selected: uuid === current }}
           style={({ pressed }) => [

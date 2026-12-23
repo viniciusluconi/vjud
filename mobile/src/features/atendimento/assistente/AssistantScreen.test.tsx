@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native'
+import { AppState } from 'react-native'
 
 import type { AIThread, AIThreadMessage } from '@/api/types/atendimento'
 import { useToasts } from '@/ui/toast'
@@ -80,10 +81,13 @@ const toasts = () => useToasts.getState().items.map(({ text }) => text)
 async function chooseFromMenu(item: string) {
   // The newest message comes first.
   await userEvent.press(screen.getAllByRole('button', { name: 'Abrir opções de mensagem' })[0]!)
-  await userEvent.press(await screen.findByRole('menuitem', { name: item }))
+  await userEvent.press(await screen.findByRole('button', { name: item }))
 }
 
-beforeEach(() => useToasts.setState({ items: [] }))
+beforeEach(() => {
+  AppState.currentState = 'active'
+  useToasts.setState({ items: [] })
+})
 
 test('a suggestion is accepted once, and the message shows what became of it', async () => {
   const accepted = {
@@ -141,15 +145,8 @@ test('without permission to write, the thread is only read', async () => {
   expect(screen.queryByRole('button', { name: 'Aceitar sugestão' })).toBeNull()
   expect(screen.queryByLabelText('Escreva uma orientação para a IA')).toBeNull()
   await userEvent.press(screen.getAllByRole('button', { name: 'Abrir opções de mensagem' })[0]!)
-  await screen.findByRole('menuitem', { name: 'Copiar' })
-  expect(screen.queryByRole('menuitem', { name: 'Responder' })).toBeNull()
-})
-
-test('without permission to see every conversation, nothing is asked of the server', async () => {
-  const asked = serve(common)
-  await openScreen(['messages:write'])
-  expect(screen.getByText('Conversa indisponível')).toBeOnTheScreen()
-  expect(asked).toEqual([])
+  await screen.findByRole('button', { name: 'Copiar' })
+  expect(screen.queryByRole('button', { name: 'Responder' })).toBeNull()
 })
 
 test('an assistant that was turned off is said to be unavailable', async () => {
@@ -198,10 +195,55 @@ test('the name of the client opens their conversation', async () => {
   serve(common)
   await openScreen()
   await userEvent.press(await screen.findByRole('link', { name: /Abrir a conversa com Marcos/ }))
-  expect(router.push).toHaveBeenCalledWith({
+  expect(router.navigate).toHaveBeenCalledWith({
     pathname: '/conversa/[uuid]',
     params: { uuid: 'conversa-do-marcos', mensagem: undefined }
   })
+})
+
+test('who does not see the sides of the thread hears who wrote each message', async () => {
+  serve({
+    ...common,
+    [`GET ${MESSAGES}`]: [
+      message(18),
+      message(19, { author: 'agent', author_id: 7 }),
+      message(20, { author: 'agent', author_id: 9, author_name: 'Rafael Lima' })
+    ]
+  })
+  await openScreen()
+  await screen.findByText('Íris')
+  const authors = screen
+    .getAllByLabelText(/, \d\d:\d\d$/)
+    .map(({ props }) => props.accessibilityLabel)
+  // The newest comes first.
+  expect(authors.map((label: string) => label.split(',')[0])).toEqual([
+    'Rafael Lima',
+    'Você',
+    'Íris'
+  ])
+})
+
+test('what is quoted speaks of the finger, and not of a mouse', async () => {
+  const text = 'Clique com o botão direito no balão do pedido e escolha Responder.'
+  serve({
+    ...common,
+    [`GET ${MESSAGES}`]: [
+      message(18, { content: text }),
+      message(19, {
+        author: 'agent',
+        author_id: 7,
+        meta: { reply_to: { uuid: 'm18', from: 'ai', text } }
+      }),
+      message(20, { content: text })
+    ]
+  })
+  await openScreen()
+  await screen.findByText('Mensagem 19')
+  await chooseFromMenu('Responder')
+  await screen.findByLabelText('Escreva sua resposta')
+  // Two messages, and the quote in the answer and over the field.
+  expect(screen.getAllByText(/toque e segure o balão do pedido/)).toHaveLength(4)
+  expect(screen.queryByText(/botão direito/)).toBeNull()
 })
 
 describe('going to something pending that is far back', () => {

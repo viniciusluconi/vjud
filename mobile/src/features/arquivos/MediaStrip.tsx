@@ -38,6 +38,7 @@ export function MediaStrip({ items, index, onSelect }: Props) {
         extraData={index}
         keyExtractor={({ path }, at) => `${at} ${path}`}
         horizontal
+        scrollsToTop={false}
         showsHorizontalScrollIndicator={false}
         accessibilityLabel={t('conversation.mediaViewer.allMedia')}
         contentContainerStyle={[styles.tiles, { paddingHorizontal: (width - TILE) / 2 }]}

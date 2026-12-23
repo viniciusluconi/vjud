@@ -11,6 +11,8 @@ import type {
 
 /** The server refuses shorter terms. */
 export const MIN_LENGTH = 3
+/** The server gives no more contacts than these, in no order, and has no way to ask for the others. */
+export const MAX_CONTACTS = 15
 const PAGE_SIZE = 30
 
 export interface Search {
@@ -29,7 +31,7 @@ const search = <T>(
     queryKey: ['busca', ...key],
     queryFn: ({ pageParam, signal }) => read(pageParam, signal),
     initialPageParam: '',
-    getNextPageParam: (page) => (page.has_more ? page.next_cursor : undefined),
+    getNextPageParam: (page) => page.next_cursor || undefined,
     enabled,
     placeholderData: keepPreviousData
   })
@@ -47,7 +49,7 @@ const inConversations =
 export const conversationSearch = inConversations<ConversationResult>('conversations')
 export const messageSearch = inConversations<MessageResult>('messages')
 
-/** contactSearch finds contacts by name, e-mail or phone; the server gives fifteen at most. */
+/** contactSearch finds contacts by name, e-mail or phone. */
 export const contactSearch = (term: string, allowed: boolean) =>
   search<ContactSearchResult>(
     ['contacts', term],
@@ -57,6 +59,11 @@ export const contactSearch = (term: string, allowed: boolean) =>
         query: { query: term },
         signal
       })
-      return { results, per_page: results.length, has_more: false, next_cursor: '' }
+      return {
+        results,
+        per_page: MAX_CONTACTS,
+        has_more: results.length >= MAX_CONTACTS,
+        next_cursor: ''
+      }
     }
   )

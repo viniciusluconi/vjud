@@ -2,19 +2,19 @@ import { useQuery } from '@tanstack/react-query'
 import { Pressable } from 'react-native'
 
 import type { Inbox, UUID } from '@/api/types/atendimento'
+import { chooseCountry } from '@/features/contatos/PhoneField'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { countries, countryOf, flagOf } from '@/lib/phone'
+import { countryOf, flagOf } from '@/lib/phone'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { NoteBox } from '@/ui/Card'
-import { pickOne, type Option } from '@/ui/menus'
 import { Text } from '@/ui/Text'
-import { templatesQuery } from '../compositor/whatsapp'
+import { isTemplateReady, templatesQuery } from '../compositor/whatsapp'
 import { AssignmentRows, useAssignee } from './AssignmentRows'
-import { ContactSuggestions, useSuggestions } from './ContactSuggestions'
-import { findWhatsApp, isTemplateReady, openConversationQuery, whatsAppBody } from './create'
+import { ContactSuggestions } from './ContactSuggestions'
+import { findWhatsApp, openConversationQuery, whatsAppBody } from './create'
 import {
   chooseWhatsAppContact,
   discardDraft,
@@ -43,9 +43,6 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
   const mayRegister = useCan('contacts:write')
   const agent = useAssignee(draft.agent)
   const inbox = inboxOf(inboxes, draft.inbox)
-  const contacts = useSuggestions(contact ? '' : draft.number, ({ phone_number: phone }) =>
-    Boolean(phone)
-  )
 
   const templates = useQuery({
     ...templatesQuery(inbox?.id ?? 0),
@@ -77,7 +74,7 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
   return (
     <FormPage
       sending={sending}
-      onCheck={draft.doubt ? check : undefined}
+      onCheck={check}
       final={
         open?.exists
           ? undefined
@@ -85,12 +82,14 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
               label: t('globals.messages.sendTemplate'),
               disabled: !ready,
               onPress: () => {
-                if (inbox && template)
-                  void send(whatsAppBody({ ...draft, agent }, inbox, template), {
-                    inbox: inbox.id,
-                    contact: contact?.id ?? null,
-                    number: draft.number
-                  })
+                if (!inbox || !template) return
+                const body = whatsAppBody({ ...draft, agent }, inbox, template)
+                const doubt = {
+                  inbox: inbox.id,
+                  contact: contact?.id ?? null,
+                  number: draft.number
+                }
+                void send(async () => ({ body, doubt }))
               }
             }
       }
@@ -114,9 +113,11 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
           autoCorrect={false}
         />
       </FormRow>
-      {contacts.length ? (
-        <ContactSuggestions contacts={contacts} onChoose={chooseWhatsAppContact} />
-      ) : null}
+      <ContactSuggestions
+        typed={contact ? '' : draft.number}
+        needs="phone_number"
+        onChoose={chooseWhatsAppContact}
+      />
       {contact || mayRegister ? (
         <NameRow
           firstName={draft.firstName}
@@ -161,12 +162,6 @@ export function WhatsAppForm({ inboxes, onOpen }: Props) {
   )
 }
 
-const countryOptions: Option<string>[] = countries.map(({ iso, name, code }) => ({
-  value: iso,
-  label: `${name} (${code})`,
-  leading: <Text size="lg">{flagOf(iso)}</Text>
-}))
-
 function CountryButton({
   country,
   onChange
@@ -176,15 +171,14 @@ function CountryButton({
 }) {
   const styles = useStyles()
   const chosen = countryOf(country)
-  const title = t('globals.terms.country')
   return (
     <Pressable
       onPress={async () => {
-        const iso = await pickOne({ title, options: countryOptions, selected: country })
+        const iso = await chooseCountry(country)
         if (iso && iso !== country) onChange(iso)
       }}
-      accessibilityRole="combobox"
-      accessibilityLabel={title}
+      accessibilityRole="button"
+      accessibilityLabel={t('globals.terms.country')}
       accessibilityValue={{ text: chosen ? `${chosen.name} ${chosen.code}` : undefined }}
       style={({ pressed }) => [styles.country, pressed && styles.pressed]}
     >

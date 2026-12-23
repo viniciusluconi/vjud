@@ -24,12 +24,14 @@ import { DayChip } from './Bubble'
 import { ChatScrollView } from './ChatScrollView'
 import { useReadMark } from './live'
 import type { Row } from './rows'
-import { flash, ThreadRow } from './ThreadRow'
+import { flash, markSeen, ThreadRow } from './ThreadRow'
 import { TypingBubble } from './TypingBubble'
 import { useJump } from './useJump'
 
 // How close to the end counts as being there, for what arrives to keep it in sight.
 const NEAR_END = 100
+// A message that was looked for is shown a quarter of the way down the screen. The list counts from the bottom.
+const SHOWN_AT = 0.75
 // The empty space after the last message: with it in view the person has read everything.
 const END_SPACE = 40
 const DATE_IDLE_MS = 1500
@@ -78,7 +80,10 @@ export function Thread({
   // What the keyboard covers of the list, and how far its end is.
   const covered = useRef(0)
   const distance = useRef(0)
-  const jump = useJump(list, rows)
+  const jump = useJump(
+    list,
+    rows.map(({ key }) => key)
+  )
   const [atEnd, setAtEnd] = useState(!opensAtMessage)
   const [endVisible, setEndVisible] = useState(!opensAtMessage)
   const [arrived, setArrived] = useState(0)
@@ -101,18 +106,24 @@ export function Thread({
       const row = rows.find((item) => 'message' in item && item.message.uuid === uuid)
       if (!row) return false
       setAtEnd(false)
-      jump.go(row.key, () => setEndVisible(distance.current <= END_SPACE))
+      jump.go(row.key, SHOWN_AT, () => setEndVisible(distance.current <= END_SPACE))
       flash(uuid, kind)
       return true
     }
   }))
 
   // The list does not take another function after it is drawn.
-  const [onViewable] = useState(
-    () =>
-      ({ viewableItems }: { viewableItems: { item: Row }[] }) =>
-        setTop(viewableItems.at(-1)?.item)
-  )
+  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { item: Row }[] }) => {
+    setTop(viewableItems.at(-1)?.item)
+    markSeen(viewableItems.map(({ item }) => item))
+  })
+
+  // The list grows from the bottom up. What the person opens in a message goes on down from the line they were
+  // reading, as in the web; at the end, the end is what stays in sight.
+  const onGrow = (height: number) => {
+    const offset = distance.current - covered.current + height
+    if (distance.current > NEAR_END) list.current?.scrollToOffset({ offset, animated: false })
+  }
 
   const newest = rows[0]?.key
   const settled = useDeferredValue(newest)
@@ -155,7 +166,9 @@ export function Thread({
           inverted
           data={rows}
           keyExtractor={({ key }) => key}
-          renderItem={({ item, index }) => <ThreadRow row={item} fresh={index < freshRows} />}
+          renderItem={({ item, index }) => (
+            <ThreadRow row={item} fresh={index < freshRows} onGrow={onGrow} />
+          )}
           renderScrollComponent={(props) => (
             <ChatScrollView
               {...props}
@@ -185,9 +198,7 @@ export function Thread({
           }}
           onEndReachedThreshold={1}
           onScroll={onScroll}
-          onScrollToIndexFailed={({ index, averageItemLength }) =>
-            list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
-          }
+          onScrollToIndexFailed={jump.onScrollToIndexFailed}
           onScrollBeginDrag={() => {
             jump.cancel()
             setDragging(true)

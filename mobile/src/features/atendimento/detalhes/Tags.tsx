@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native'
 
 import { api } from '@/api/client'
 import type { Conversation } from '@/api/types/atendimento'
-import { tellFailure } from '@/features/contatos/failure'
+import { tellFailure } from '@/api/failure'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { useCan } from '@/session/store'
@@ -12,9 +12,8 @@ import { Button, IconButton } from '@/ui/Button'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { chooseTags, setTags } from '../actions'
+import { AI_TIMEOUT } from '../compositor/ai'
 import { conversationKeys } from '../queries'
-
-const AI_TIMEOUT = 120_000
 
 /** Tags are the conversation's tags in a box, with what the AI suggests under it. */
 export function Tags({ conversation: { uuid, tags } }: { conversation: Conversation }) {
@@ -70,7 +69,7 @@ export function Tags({ conversation: { uuid, tags } }: { conversation: Conversat
                 {canChange ? (
                   <Pressable
                     onPress={() => void save(current.filter((other) => other !== tag))}
-                    hitSlop={{ top: 10, bottom: 10, left: 6, right: 8 }}
+                    hitSlop={14}
                     accessibilityRole="button"
                     accessibilityLabel={`${t('globals.terms.remove')}: ${tag}`}
                   >
@@ -91,7 +90,7 @@ export function Tags({ conversation: { uuid, tags } }: { conversation: Conversat
               ) : (
                 <Pressable
                   onPress={() => void choose()}
-                  hitSlop={8}
+                  hitSlop={12}
                   accessibilityRole="button"
                   style={styles.placeholder}
                 >

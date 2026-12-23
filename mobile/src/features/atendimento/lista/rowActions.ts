@@ -1,6 +1,6 @@
 import { api } from '@/api/client'
-import { isUncertain } from '@/api/errors'
 import { agentsQuery, teamsQuery } from '@/api/people'
+import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
 import type {
   ConversationListItem,
@@ -13,7 +13,6 @@ import { fullMoment } from '@/lib/dates'
 import { fullName } from '@/lib/text'
 import { can } from '@/session/store'
 import { confirm, showMenu } from '@/ui/menus'
-import { toast } from '@/ui/toast'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
 import { conversationKeys, patchConversation } from '../queries'
 import { applyRead, removeConversation } from './live'
@@ -39,8 +38,7 @@ async function attempt(action: () => Promise<unknown>) {
   try {
     await action()
   } catch (error) {
-    toast.error(error)
-    if (isUncertain(error)) void queryClient.invalidateQueries({ queryKey: conversationKeys.lists })
+    tellFailure(error, conversationKeys.lists)
   }
 }
 
@@ -120,7 +118,7 @@ export function rowActions(row: ConversationListItem, select?: () => void): RowA
       row.unread_message_count === 0 && {
         id: 'unread',
         label: t('globals.messages.markAsUnread'),
-        short: t('app.swipe.unread'),
+        short: t('app.state.unread'),
         icon: 'mark-chat-unread-outline-rounded',
         run: () => void attempt(() => markUnread(row))
       },

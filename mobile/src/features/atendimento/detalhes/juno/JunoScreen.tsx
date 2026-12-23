@@ -7,12 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { CopilotMessage, ToolApproval, UUID } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
-import { tellFailure } from '@/features/contatos/failure'
+import { tellFailure } from '@/api/failure'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
 import { createStyles, radius, space, withAlpha } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { Button, IconButton } from '@/ui/Button'
 import { Skeleton } from '@/ui/Card'
 import { Header } from '@/ui/Header'
@@ -25,6 +26,7 @@ import { Loading } from '@/ui/Spinner'
 import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
+import { ToolRequest } from '../../compositor/ToolApprovalBox'
 import { insertIntoReply } from '../../compositor/drafts'
 import { conversationKeys, knownConversation } from '../../queries'
 import {
@@ -114,6 +116,8 @@ export function JunoScreen() {
             {lines.length ? (
               <FlatList
                 inverted
+                // Its top is the end: a touch on the clock would go down to it.
+                scrollsToTop={false}
                 data={lines.reverse()}
                 keyExtractor={(_, index) => String(lines.length - index)}
                 renderItem={({ item }) =>
@@ -186,8 +190,8 @@ function PersonaBar() {
   return (
     <Pressable
       onPress={() => void choose()}
-      hitSlop={{ top: 8, bottom: 4 }}
-      accessibilityRole="combobox"
+      hitSlop={{ top: 12, bottom: 4 }}
+      accessibilityRole="button"
       accessibilityLabel={t('app.juno.persona')}
       accessibilityValue={{ text: name }}
       style={styles.persona}
@@ -233,10 +237,15 @@ function Welcome({ onAsk }: { onAsk: (question: string) => void }) {
   )
 }
 
-function Face({ size }: { size: number }) {
+/** Face is Juno's. Beside what she says it is read by her name. */
+function Face({ size, name }: { size: number; name?: string }) {
   const styles = useStyles()
   return (
-    <View style={[styles.face, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View
+      accessible={name !== undefined}
+      accessibilityLabel={name}
+      style={[styles.face, { width: size, height: size, borderRadius: size / 2 }]}
+    >
       <JunoIcon size={(size * 2) / 3} />
     </View>
   )
@@ -248,7 +257,11 @@ function Line({ message, uuid, busy }: { message: CopilotMessage; uuid: UUID; bu
     return (
       <View style={[styles.line, styles.mine]}>
         <View style={[styles.bubble, styles.question]}>
-          <Text color="primaryForeground" selectable>
+          <Text
+            color="primaryForeground"
+            selectable
+            accessibilityLabel={`${t('globals.terms.you')}: ${message.content}`}
+          >
             {message.content}
           </Text>
         </View>
@@ -257,7 +270,7 @@ function Line({ message, uuid, busy }: { message: CopilotMessage; uuid: UUID; bu
   }
   return (
     <View style={styles.line}>
-      <Face size={24} />
+      <Face size={24} name={JUNO} />
       <View style={styles.said}>
         {message.approval ? (
           <Permission approval={message.approval} uuid={uuid} busy={busy} />
@@ -331,17 +344,6 @@ function AnswerActions({ html, uuid }: { html: string; uuid: UUID }) {
   )
 }
 
-// Where the tool's name goes in the sentence, to write it in another weight.
-const NAME = '\u0000'
-
-function readable(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return text
-  }
-}
-
 /** Permission is where she stops to ask whether she may use something outside the conversation. */
 function Permission({
   approval,
@@ -353,25 +355,10 @@ function Permission({
   busy: boolean
 }) {
   const styles = useStyles()
-  const [before, after] = t('ai.toolApprovalDescription', { tool: NAME }).split(NAME)
   return (
     <View style={styles.permission}>
       <Text weight="semibold">{t('ai.toolApprovalTitle')}</Text>
-      <Text size="xs" color="mutedForeground">
-        {before}
-        <Text size="xs" weight="medium">
-          {approval.tool_display_name}
-        </Text>
-        {after}
-      </Text>
-      <View style={styles.request}>
-        <Text size="xs" weight="medium">
-          {t('globals.terms.arguments')}
-        </Text>
-        <Text size="xs" style={styles.arguments}>
-          {readable(approval.arguments)}
-        </Text>
-      </View>
+      <ToolRequest approval={approval} />
       <View style={styles.decision}>
         <Button
           size="sm"
@@ -395,13 +382,13 @@ const THINKING_LINES = ['100%', '80%', '60%'] as const
 
 function Thinking() {
   const styles = useStyles()
+  useAnnounce(t('copilot.thinking'))
   return (
     <View
       style={styles.line}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('copilot.thinking')}
-      accessibilityLiveRegion="polite"
     >
       <Face size={24} />
       <View style={styles.thoughts}>
@@ -422,7 +409,9 @@ const useStyles = createStyles((colors) => ({
     alignSelf: 'flex-start',
     gap: space(1.5),
     maxWidth: '100%',
-    paddingLeft: space(13),
+    // Under the title, and not under the button to go back.
+    marginLeft: space(10),
+    paddingLeft: space(3),
     paddingRight: space(4),
     paddingBottom: space(3)
   },
@@ -472,14 +461,6 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card
-  },
-  request: { gap: space(1) },
-  arguments: {
-    padding: space(3),
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.muted,
-    fontFamily: 'Menlo'
   },
   decision: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space(2) },
   thoughts: { flex: 1, maxWidth: '85%', gap: space(3), paddingVertical: space(2.5) },

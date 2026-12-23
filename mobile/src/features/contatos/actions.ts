@@ -7,7 +7,7 @@ import { can, useSession } from '@/session/store'
 import { confirm, showMenu } from '@/ui/menus'
 import { toast } from '@/ui/toast'
 import { deleteContact, exportContact, setBlocked } from './contact'
-import { tellFailure } from './failure'
+import { tellFailure } from '@/api/failure'
 import { contactKeys } from './queries'
 
 // What the contact's page offers beyond changing the record. Each entry is only for who may do it.
@@ -39,7 +39,7 @@ export function openContactMenu(contact: ContactFull, { run, leave }: Options) {
       can('conversations:write') && {
         label: t('command.startConversationWithContact'),
         icon: 'add-comment-outline-rounded',
-        onPress: () => router.push(routes.newConversation(contact.id))
+        onPress: () => router.navigate(routes.newConversation(contact.id))
       },
       can('contacts:block') && {
         label: t(contact.enabled ? 'globals.messages.block' : 'globals.messages.unblock'),

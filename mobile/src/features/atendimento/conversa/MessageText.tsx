@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { use, useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
 import type { Conversation, Message } from '@/api/types/atendimento'
@@ -11,6 +11,7 @@ import { EmailBody } from '@/ui/EmailBody'
 import { RichText } from '@/ui/RichText'
 import { Text } from '@/ui/Text'
 import { BUBBLE_COLORS, type BubbleTone } from './Bubble'
+import { RowContext } from './context'
 import { quotesEmail, withoutQuotedEmail, withTail } from './messageContent'
 import { WithStatus } from './StatusLine'
 import { WhatsAppText } from './WhatsAppText'
@@ -52,6 +53,7 @@ export function MessageText({
   const [expanded, setExpanded] = useState(false)
   const [showQuoted, setShowQuoted] = useState(false)
   const { scheme } = useTheme()
+  const { unfold } = use(RowContext)
   const open = whole || expanded
   const folded = !open && height > FOLDED_HEIGHT
 
@@ -82,11 +84,22 @@ export function MessageText({
         >
           {inline ? <WithStatus status={status}>{body}</WithStatus> : body}
         </View>
-        {folded ? <Fade tone={tone} onExpand={() => setExpanded(true)} /> : null}
+        {folded ? (
+          <Fade
+            tone={tone}
+            onExpand={() => {
+              unfold()
+              setExpanded(true)
+            }}
+          />
+        ) : null}
       </View>
       {quotes ? (
         <Pressable
-          onPress={() => setShowQuoted(!showQuoted)}
+          onPress={() => {
+            unfold()
+            setShowQuoted(!showQuoted)
+          }}
           hitSlop={10}
           accessibilityRole="button"
           style={styles.quoted}
@@ -173,5 +186,5 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: fixedColors.paper
   },
   quoted: { alignSelf: 'flex-start', paddingHorizontal: space(2), paddingVertical: space(1) },
-  italic: { fontFamily: fonts.italic }
+  italic: fonts.italic
 }))

@@ -4,10 +4,9 @@ import { View } from 'react-native'
 
 import { agentsQuery, teamsQuery } from '@/api/people'
 import type { Conversation } from '@/api/types/atendimento'
-import { tellFailure } from '@/features/contatos/failure'
+import { tellFailure } from '@/api/failure'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { fullName } from '@/lib/text'
 import { useAgent, useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Row } from '@/ui/rows'
@@ -20,7 +19,7 @@ import {
   chooseTeam,
   setPriority
 } from '../actions'
-import { priorityLabel } from '../labels'
+import { agentLabel, chosenLabel, priorityLabel, teamLabel } from '../labels'
 import { conversationKeys } from '../queries'
 import { Tags } from './Tags'
 
@@ -31,12 +30,12 @@ export function Assignment({ conversation }: { conversation: Conversation }) {
   const canAssignAgent = useCan('conversations:update_user_assignee')
   const canAssignTeam = useCan('conversations:update_team_assignee')
   const canPrioritize = useCan('conversations:update_priority')
-  const { data: agents } = useQuery(agentsQuery)
-  const { data: teams } = useQuery(teamsQuery)
+  const agents = useQuery(agentsQuery)
+  const teams = useQuery(teamsQuery)
   const { uuid, assigned_user_id: agentId, assigned_team_id: teamId, priority } = conversation
 
-  const agent = conversation.assignee ?? agents?.find(({ id }) => id === agentId)
-  const team = teams?.find(({ id }) => id === teamId)
+  const agent = conversation.assignee ?? agents.data?.find(({ id }) => id === agentId)
+  const team = teams.data?.find(({ id }) => id === teamId)
   const none = t('globals.terms.none')
   return (
     <View style={styles.rows}>
@@ -44,11 +43,7 @@ export function Assignment({ conversation }: { conversation: Conversation }) {
         uuid={uuid}
         icon="person-outline-rounded"
         title={t('globals.terms.agent')}
-        value={
-          agentId && agent
-            ? `${fullName(agent)}${agentId === me ? ` (${t('globals.terms.you')})` : ''}`
-            : none
-        }
+        value={chosenLabel(agentId, agent && agentLabel(agent, me), agents) ?? none}
         current={agentId}
         choose={canAssignAgent ? () => chooseAgent(agentId) : undefined}
         save={(id) => assignAgent(uuid, id)}
@@ -57,7 +52,7 @@ export function Assignment({ conversation }: { conversation: Conversation }) {
         uuid={uuid}
         icon="group-outline-rounded"
         title={t('globals.terms.team')}
-        value={teamId && team ? [team.emoji, team.name].filter(Boolean).join(' ') : none}
+        value={chosenLabel(teamId, team && teamLabel(team), teams) ?? none}
         current={teamId}
         choose={canAssignTeam ? () => chooseTeam(teamId) : undefined}
         save={(id) => assignTeam(uuid, id)}

@@ -9,7 +9,7 @@ import type { CourtLists, ViajudCase } from '@/api/types/viajud'
 import { endSession } from '@/session'
 import { useNetwork } from '@/realtime/network'
 import { useToasts } from '@/ui/toast'
-import { AppFrame, signInAs } from '../../../../testes/render'
+import { AppFrame, openOptions, signInAs } from '../../../../testes/render'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import {
   COURTS,
@@ -49,6 +49,8 @@ interface Server {
   courts?: typeof COURTS
   permissions?: string[]
   online?: boolean
+  /** The court whose list was open the last time. */
+  lastCourt?: string
   routes?: Parameters<typeof serve>[0]
 }
 
@@ -61,10 +63,12 @@ async function open(
     courts = COURTS,
     permissions = WRITER,
     online = true,
+    lastCourt,
     routes
   }: Server = {}
 ) {
   await endSession()
+  if (lastCourt) await AsyncStorage.setItem('vjud.ultimoTribunal', lastCourt)
   signInAs(permissions)
   useNetwork.setState({ online })
   useToasts.setState({ items: [] })
@@ -97,27 +101,26 @@ beforeEach(() => AsyncStorage.clear())
 
 describe('the court', () => {
   test('without one in the address, the last one used opens', async () => {
-    await AsyncStorage.setItem('vjud.ultimoTribunal', 'eproc_tjsc')
-    const asked = await open('/intimacoes')
+    const asked = await open('/intimacoes', { lastCourt: 'eproc_tjsc' })
     expect(await screen.findByText('Intimações · TJSC · eproc')).toBeOnTheScreen()
     await waitFor(() => expect(lists(asked)).toEqual(['eproc_tjsc']))
   })
 
   test('the first one with an access opens when the last one lost it', async () => {
-    await AsyncStorage.setItem('vjud.ultimoTribunal', 'eproc_tjrs')
-    await open('/intimacoes')
+    await open('/intimacoes', { lastCourt: 'eproc_tjrs' })
     expect(await screen.findByText('Intimações · TJPR · Projudi')).toBeOnTheScreen()
   })
 
   test('every court with an access is one touch away, with its appeal court counted in it', async () => {
     const asked = await open('/intimacoes?tribunal=projudi')
     await screen.findByText('26')
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
+    const courts = screen.getAllByRole('button', { name: /^TJ/ })
+    expect(courts.map((tab) => tab.props.accessibilityLabel)).toEqual([
       'TJPR · Projudi, 36',
       'TJPR · eproc, 26',
       'TJSC · eproc, 3'
     ])
-    await fireEvent.press(screen.getByRole('tab', { name: 'TJSC · eproc, 3' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'TJSC · eproc, 3' }))
     expect(await screen.findByText('Intimações · TJSC · eproc')).toBeOnTheScreen()
     await waitFor(() => expect(lists(asked)).toEqual(['projudi', 'eproc_tjsc']))
     expect(await AsyncStorage.getItem('vjud.ultimoTribunal')).toBe('eproc_tjsc')
@@ -189,7 +192,7 @@ describe('the filters', () => {
     await open('/intimacoes?tribunal=projudi', { items: [courtCase(1), unread] })
     await waitFor(() => expect(cases()).toEqual(['0001205', '0001201']))
     await press('Ordem e situação')
-    await fireEvent.press(screen.getByRole('menuitem', { name: 'Prazo' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Prazo' }))
     expect(cases()).toEqual(['0001201', '0001205'])
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Aguardando ciência' }))
     await fireEvent.press(button('Fechar'))
@@ -228,13 +231,23 @@ describe('a case', () => {
     await open('/intimacoes?tribunal=projudi', { items, permissions: ['viajud:read'] })
     expect(await screen.findByRole('button', { name: /^Ver peça · 0001209/ })).toBeOnTheScreen()
     await press('Mais ações do processo 0001209-00.2026.8.16.0999')
-    expect(screen.getAllByRole('menuitem').map((item) => item.props.accessibilityLabel)).toEqual([
-      'Baixar arquivos (ZIP)'
-    ])
+    expect(openOptions()).toEqual(['Baixar arquivos (ZIP)'])
     for (const action of [/Gerar/, /Reservar/, /Protocolar/, /Atualizar lista/]) {
       expect(screen.queryByRole('button', { name: action })).toBeNull()
     }
   })
+})
+
+test('the menu of a case shows that its files are being gathered, and still opens', async () => {
+  const menu = 'Mais ações do processo 0001209-00.2026.8.16.0999'
+  await open('/intimacoes?tribunal=projudi', {
+    items: [readyCase(9)],
+    routes: { 'POST /api/v1/viajud/zip': () => new Promise(() => {}) }
+  })
+  await fireEvent.press(await screen.findByRole('button', { name: menu }))
+  await press('Baixar arquivos (ZIP)')
+  expect(button(menu)).toBeBusy()
+  expect(button(menu)).toBeEnabled()
 })
 
 test('a manager takes over the case of someone else, unless the server would refuse', async () => {
@@ -242,7 +255,7 @@ test('a manager takes over the case of someone else, unless the server would ref
   const offered = async (permissions: string[]) => {
     await open('/intimacoes?tribunal=projudi', { items, permissions })
     await fireEvent.press(await screen.findByRole('button', { name: /^Mais ações do processo/ }))
-    return screen.getAllByRole('menuitem').map((item) => item.props.accessibilityLabel)
+    return openOptions()
   }
   expect(await offered(['viajud:read', 'viajud:write', 'viajud:manage'])).toEqual([
     'Baixar arquivos (ZIP)',
@@ -269,7 +282,7 @@ describe('the selection', () => {
     expect(screen.getByText('1 selecionado')).toBeOnTheScreen()
 
     await press('Mais ações')
-    await fireEvent.press(screen.getByRole('menuitem', { name: 'Selecionar todos os 2 processos' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Selecionar todos os 2 processos' }))
     await screen.findByText('2 selecionados')
     await press('Peça pronta, 1')
     expect(cases()).toEqual(['0001202'])
@@ -284,9 +297,7 @@ describe('the selection', () => {
     await waitFor(() => expect(cases()).toHaveLength(2))
     await fireEvent.press(screen.getByRole('checkbox', { name: /0001202/ }))
     await press('Mais ações')
-    const offered = () =>
-      screen.getAllByRole('menuitem').map((item) => item.props.accessibilityLabel)
-    expect(offered()).toEqual([
+    expect(openOptions()).toEqual([
       'Só baixar os autos',
       'Reservar para mim',
       'Selecionar todos os 2 processos'
@@ -294,7 +305,7 @@ describe('the selection', () => {
     await fireEvent.press(button('Fechar'))
     await fireEvent.press(screen.getByRole('checkbox', { name: /0001201/ }))
     await press('Mais ações')
-    expect(offered()).toEqual([
+    expect(openOptions()).toEqual([
       'Assinar e protocolar',
       'Só baixar os autos',
       'Baixar arquivos de 1 (ZIP)',
@@ -325,7 +336,7 @@ describe('reading it', () => {
     expect(
       await screen.findByText('Não foi possível acessar os dados do Viajud.')
     ).toBeOnTheScreen()
-    expect(screen.getByRole('tab', { name: 'TJSC · eproc' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'TJSC · eproc' })).toBeOnTheScreen()
     failing = false
     await press('Tentar novamente')
     await waitFor(() => expect(cases()).toHaveLength(1))

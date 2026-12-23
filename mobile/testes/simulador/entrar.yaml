@@ -8,7 +8,7 @@ appId: com.viniciusluconi.vjud
     visible:
       id: servidor
     timeout: 60000
-- takeScreenshot: ${PASTA}/01-servidor
+- takeScreenshot: 01-servidor
 - tapOn:
     id: servidor
 - inputText: ${SERVIDOR}
@@ -18,7 +18,7 @@ appId: com.viniciusluconi.vjud
     visible:
       id: email
     timeout: 30000
-- takeScreenshot: ${PASTA}/02-entrar
+- takeScreenshot: 02-entrar
 - tapOn:
     id: email
 - inputText: helena@exemplo.invalid
@@ -34,5 +34,5 @@ appId: com.viniciusluconi.vjud
     commands:
       - tapOn: Agora Não|Agora não
 - extendedWaitUntil:
-    visible: Cumpridas hoje
+    visible: Cumpridas hoje.*
     timeout: 60000

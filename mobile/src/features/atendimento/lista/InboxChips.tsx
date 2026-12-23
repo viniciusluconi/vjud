@@ -6,9 +6,11 @@ import type { Channel } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
+import { useNetwork } from '@/realtime/network'
 import { createStyles, space } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Chip } from '@/ui/controls'
+import { ErrorNote } from '@/ui/states'
 import { inboxesQuery } from '../queries'
 import { chooseInbox } from './lists'
 
@@ -17,7 +19,8 @@ const EDGE = space(3)
 /** InboxChips filters the list by inbox. With a single one there is nothing to choose. */
 export function InboxChips({ selected }: { selected: number | null }) {
   const styles = useStyles()
-  const { data: inboxes } = useScreenQuery(inboxesQuery)
+  const { data: inboxes, isError, error, refetch } = useScreenQuery(inboxesQuery)
+  const online = useNetwork((state) => state.online)
   // The inbox of the last time may have been deleted since.
   const gone = selected !== null && inboxes?.every((inbox) => inbox.id !== selected)
   useEffect(() => {
@@ -38,6 +41,13 @@ export function InboxChips({ selected }: { selected: number | null }) {
   const chips = inboxes
     ?.filter((inbox) => inbox.enabled || inbox.id === selected)
     .sort((a, b) => a.id - b.id)
+  // In silence, a list still filtered since the last time would look like everything there is.
+  if (isError && !chips && online)
+    return (
+      <View style={styles.error}>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
+      </View>
+    )
   if (!chips || chips.length < 2) return null
   return (
     <ScrollView
@@ -85,6 +95,7 @@ function ChannelIcon({ channel, active }: { channel: Channel; active: boolean })
 }
 
 const useStyles = createStyles(() => ({
+  error: { paddingHorizontal: EDGE, paddingBottom: space(2) },
   scroll: { flexGrow: 0 },
   chips: { gap: space(2), paddingHorizontal: EDGE, paddingBottom: space(2) }
 }))

@@ -21,7 +21,7 @@ export function Bell() {
       header
       icon="notifications-outline-rounded"
       label={count ? `${label}: ${count}` : label}
-      onPress={() => router.push(routes.notifications())}
+      onPress={() => router.navigate(routes.notifications())}
     >
       {count ? (
         <View style={styles.badge}>

@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router'
 import { useEffect } from 'react'
 
-import { ScreenBoundary } from '@/navigation/ScreenBoundary'
-import { order, sheet, useScreenOptions, viewer } from '@/navigation/screens'
+import { watchStack } from '@/navigation/open'
+import { ScreenFrame } from '@/navigation/ScreenFrame'
+import { screens, useScreenOptions } from '@/navigation/screens'
 import { startServices } from '@/session/services'
 
 // What is opened from outside, such as a notification, still has the tabs under it to go back to.
@@ -14,20 +15,15 @@ export default function AppLayout() {
   return (
     <Stack
       screenOptions={useScreenOptions()}
-      screenLayout={({ children }) => <ScreenBoundary>{children}</ScreenBoundary>}
+      screenLayout={({ route, children }) => (
+        <ScreenFrame name={route.name}>{children}</ScreenFrame>
+      )}
+      screenListeners={watchStack}
     >
       <Stack.Screen name="(abas)" />
-      <Stack.Screen name="cadastrar-processo" options={sheet} />
-      <Stack.Screen name="protocolo/projudi" options={order} />
-      <Stack.Screen name="protocolo/eproc" options={order} />
-      <Stack.Screen name="renuncia/projudi" options={order} />
-      <Stack.Screen name="renuncia/eproc" options={order} />
-      <Stack.Screen name="arquivo" options={viewer} />
-      <Stack.Screen name="midia" options={{ ...viewer, animation: 'fade' }} />
-      <Stack.Screen name="nova-conversa" options={sheet} />
-      <Stack.Screen name="visualizacao" options={sheet} />
-      <Stack.Screen name="contatos/novo" options={sheet} />
-      <Stack.Screen name="contatos/editar" options={sheet} />
+      {Object.entries(screens).map(([name, { options }]) => (
+        <Stack.Screen key={name} name={name} options={options} />
+      ))}
     </Stack>
   )
 }

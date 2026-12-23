@@ -1,9 +1,7 @@
 import { countries } from './countries.generated'
+import { digitsOf } from './text'
 
 export { countries }
-export type Country = (typeof countries)[number]
-
-const digitsOf = (text: string) => text.replace(/\D/g, '')
 
 /** flagOf is a country's flag, from its ISO code. */
 export const flagOf = (iso: string) =>

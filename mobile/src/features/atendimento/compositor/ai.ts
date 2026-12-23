@@ -6,13 +6,13 @@ import { tAny } from '@/i18n'
 
 // What the AI does for who is writing. It takes its time, and nothing it writes leaves without the person.
 
-const TIMEOUT = 120_000
+export const AI_TIMEOUT = 120_000
 
 export const generateReply = (conversation: UUID, instruction: string, signal: AbortSignal) =>
   api.post<AgentRunResult>(
     '/api/v1/ai/generate-reply',
     { conversation_uuid: conversation, instruction },
-    { timeout: TIMEOUT, signal }
+    { timeout: AI_TIMEOUT, signal }
   )
 
 /** answerTool lets the AI use a tool it asked for, or not. It may then ask for another one. */
@@ -20,7 +20,7 @@ export const answerTool = ({ run_id: run }: ToolApproval, approved: boolean, sig
   api.post<AgentRunResult>(
     `/api/v1/ai/tool-runs/${run}/${approved ? 'approve' : 'decline'}`,
     {},
-    { timeout: TIMEOUT, signal }
+    { timeout: AI_TIMEOUT, signal }
   )
 
 /** What the office taught the AI to do with a text, such as correcting it. */
@@ -38,5 +38,5 @@ export const rewrite = (prompt: string, html: string, signal: AbortSignal) =>
   api.post<string>(
     '/api/v1/ai/completion',
     { prompt_key: prompt, content: html },
-    { timeout: TIMEOUT, signal }
+    { timeout: AI_TIMEOUT, signal }
   )

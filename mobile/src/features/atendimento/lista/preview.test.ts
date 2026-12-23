@@ -1,6 +1,5 @@
 import type { Draft } from '@/api/types/atendimento'
-import { conversationRow } from '../../../../testes/conversas'
-import { draftTexts, matchesSearch, oneLine } from './preview'
+import { draftTexts, rowText } from './preview'
 
 const draft = (type: Draft['type'], content: string, meta: Draft['meta'] = {}): Draft => ({
   id: 1,
@@ -18,8 +17,8 @@ const file = (content_type: string) => ({
 })
 
 test('a message with line breaks fits in one line', () => {
-  expect(oneLine('Bom dia,\n\nSegue o  comprovante.\r\n')).toBe('Bom dia, Segue o comprovante.')
-  expect(oneLine(null)).toBe('')
+  expect(rowText('Bom dia,\n\nSegue o  comprovante.\r\n')).toBe('Bom dia, Segue o comprovante.')
+  expect(rowText(null)).toBe('')
 })
 
 describe('what was being written', () => {
@@ -46,16 +45,4 @@ describe('what was being written', () => {
     )
     expect(draftTexts([draft('reply', '<p><img src="x"></p>')], {}).get('a')).toBe('Imagem')
   })
-})
-
-test('the search looks at the name, e-mail, subject, message and reference, whatever the accents', () => {
-  const row = conversationRow('a', {
-    contact: { ...conversationRow('a').contact, first_name: 'João', email: 'joao@exemplo.invalid' },
-    subject: 'Revisão do contrato',
-    last_message: 'Segue a petição',
-    reference_number: '107'
-  })
-  for (const term of ['joao a', 'JOAO@', 'revisao', 'petição', '107', ' peticao '])
-    expect(matchesSearch(row, term)).toBe(true)
-  expect(matchesSearch(row, 'maria')).toBe(false)
 })

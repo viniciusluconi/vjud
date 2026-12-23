@@ -8,8 +8,8 @@ import { IconButton } from '@/ui/Button'
 import { showMenu } from '@/ui/menus'
 import { toast } from '@/ui/toast'
 import { promptLabel, promptsQuery } from './ai'
-import { toggleList, toggleMark, type Edit, type Mark } from './editing'
-import type { Composer } from './useComposer'
+import { toggleList, toggleMark, type Mark } from './editing'
+import type { Writing } from './useWriting'
 
 const MARKS: { mark: Mark; icon: IconName; label: string }[] = [
   { mark: '*', icon: 'format-bold-rounded', label: t('globals.terms.bold') },
@@ -17,14 +17,16 @@ const MARKS: { mark: Mark; icon: IconName; label: string }[] = [
   { mark: '~', icon: 'format-strikethrough-rounded', label: t('editor.tooltip.strikethrough') }
 ]
 
-/** FormatBar formats what is selected. WhatsApp only has the three marks; the rest also has lists. */
-export function FormatBar({ composer }: { composer: Composer }) {
-  const styles = useStyles()
-  const { content, selection, slot, generating } = composer
-  const { text } = content
+const LISTS: { ordered: boolean; icon: IconName; label: string }[] = [
+  { ordered: false, icon: 'format-list-bulleted-rounded', label: t('editor.tooltip.bulletList') },
+  { ordered: true, icon: 'format-list-numbered-rounded', label: t('editor.tooltip.orderedList') }
+]
 
-  const change = (edit: (text: string, selection: Composer['selection']) => Edit) =>
-    composer.apply(edit(text, selection))
+/** FormatBar formats what is selected. WhatsApp only has the three marks; the rest also has lists. */
+export function FormatBar({ writing }: { writing: Writing }) {
+  const styles = useStyles()
+  const { content, selection, place, generating, apply, rewrite } = writing
+  const { text } = content
 
   const askAI = async () => {
     try {
@@ -33,7 +35,7 @@ export function FormatBar({ composer }: { composer: Composer }) {
         title: t('app.composer.rewrite'),
         items: prompts.map((prompt) => ({
           label: promptLabel(prompt),
-          onPress: () => void composer.rewrite(prompt.key)
+          onPress: () => void rewrite(prompt.key)
         }))
       })
     } catch (error) {
@@ -55,27 +57,26 @@ export function FormatBar({ composer }: { composer: Composer }) {
           key={mark}
           icon={icon}
           label={label}
-          onPress={() => change((before, range) => toggleMark(before, range, mark))}
+          disabled={generating}
+          onPress={() => apply(toggleMark(text, selection, mark))}
         />
       ))}
-      {slot.rich ? (
-        <>
-          <IconButton
-            icon="format-list-bulleted-rounded"
-            label={t('editor.tooltip.bulletList')}
-            onPress={() => change((before, range) => toggleList(before, range, false))}
-          />
-          <IconButton
-            icon="format-list-numbered-rounded"
-            label={t('editor.tooltip.orderedList')}
-            onPress={() => change((before, range) => toggleList(before, range, true))}
-          />
-        </>
-      ) : null}
+      {place.rich
+        ? LISTS.map(({ ordered, icon, label }) => (
+            <IconButton
+              key={icon}
+              icon={icon}
+              label={label}
+              disabled={generating}
+              onPress={() => apply(toggleList(text, selection, ordered))}
+            />
+          ))
+        : null}
       <IconButton
         icon="smart-toy-outline-rounded"
         label={t('app.composer.rewrite')}
-        disabled={!text.trim() || generating}
+        disabled={!text.trim()}
+        loading={generating}
         onPress={() => void askAI()}
       />
     </ScrollView>

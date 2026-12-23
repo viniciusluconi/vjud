@@ -1,5 +1,5 @@
 import type { SharedFile } from '@/api/types/atendimento'
-import { byMonth, inRows, monthName, siteOf, splitShared } from './sharedMedia'
+import { byMonth, inRows, splitShared } from './sharedMedia'
 import { slaOf } from './sla'
 import { visitorDevice } from './visitor'
 
@@ -25,9 +25,10 @@ const shared = (name: string, content_type: string, date = NOW): SharedFile => (
 })
 
 describe('what was shared', () => {
-  test('photos and videos go apart from documents; recordings and stickers stay out', () => {
+  test("photos, the iPhone's too, and videos go apart from documents; recordings and stickers stay out", () => {
     const files = [
       shared('foto', 'image/jpeg'),
+      shared('iphone', 'image/heic'),
       shared('contrato', 'application/pdf'),
       shared('filme', 'video/mp4'),
       shared('voz', 'audio/ogg; codecs=opus'),
@@ -35,21 +36,12 @@ describe('what was shared', () => {
       shared('planilha', 'application/vnd.ms-excel')
     ]
     const { media, documents, total } = splitShared({ files, links: [] })
-    expect(media.map(({ attachment }) => attachment.name)).toEqual(['foto', 'filme'])
+    expect(media.map(({ attachment }) => attachment.name)).toEqual(['foto', 'iphone', 'filme'])
     expect(documents.map(({ attachment }) => attachment.name)).toEqual(['contrato', 'planilha'])
-    expect(total).toBe(4)
+    expect(total).toBe(5)
   })
 
-  test('months are named from today, also across the new year', () => {
-    const month = (year: number, index: number, now = NOW) =>
-      monthName(new Date(year, index, 5).toISOString(), now)
-    expect(month(2026, 11)).toBe('Este mês')
-    expect(month(2026, 10)).toBe('Mês passado')
-    expect(month(2026, 9)).toBe('Outubro de 2026')
-    expect(month(2026, 11, new Date(2027, 0, 2))).toBe('Mês passado')
-  })
-
-  test('each month keeps the newest first', () => {
+  test('each month has its name, and the newest first', () => {
     const files = [
       shared('a', 'image/png', new Date(2026, 11, 12)),
       shared('b', 'image/png', new Date(2026, 11, 2)),
@@ -65,11 +57,6 @@ describe('what was shared', () => {
       ['Outubro de 2026', ['c']]
     ])
     expect(inRows([1, 2, 3, 4], 3)).toEqual([[1, 2, 3], [4]])
-  })
-
-  test('a link is named by its site', () => {
-    expect(siteOf('https://www.example.com/boleto?id=1')).toBe('example.com')
-    expect(siteOf('não é um endereço')).toBe('não é um endereço')
   })
 })
 

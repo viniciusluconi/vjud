@@ -1,9 +1,11 @@
 import { router } from 'expo-router'
 import { create } from 'zustand'
 
-import { errorMessage, isUncertain } from '@/api/errors'
+import { isUncertain } from '@/api/errors'
+import { failureText } from '@/api/failure'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
+import { digitsOf } from '@/lib/text'
 import { openFromAnywhere } from '@/navigation/open'
 import { routes } from '@/navigation/routes'
 import { onSignOut } from '@/session'
@@ -40,8 +42,6 @@ export function openRegistration() {
 const DIGITS = 20
 const PUNCTUATION: Record<number, string> = { 7: '-', 9: '.', 13: '.', 14: '.', 16: '.' }
 
-const digitsOf = (number: string) => number.replace(/\D/g, '')
-
 /** A complete number has 20 digits. */
 export const isCaseNumber = (number: string) => digitsOf(number).length === DIGITS
 
@@ -76,9 +76,7 @@ export async function registerCase() {
       })
     }
   } catch (failure) {
-    const text = isUncertain(failure)
-      ? `${errorMessage(failure)} ${t('app.cases.register.uncertain')}`
-      : errorMessage(failure)
+    const text = failureText(failure, t('app.cases.register.uncertain'))
     if (sheetIsOpen) useRegistration.setState({ error: text })
     else toast.error(text)
     if (isUncertain(failure)) refreshViajud()

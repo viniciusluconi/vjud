@@ -1,5 +1,5 @@
-import { router } from 'expo-router'
-import { useState } from 'react'
+import { router, useScrollToTop } from 'expo-router'
+import { useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 
 import type { CasesFilter } from '@/api/types/viajud'
@@ -15,8 +15,7 @@ import { Header } from '@/ui/Header'
 import { SearchField } from '@/ui/Input'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
-import { Spinner } from '@/ui/Spinner'
-import { EmptyState, ErrorNote, ErrorState } from '@/ui/states'
+import { EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { useViajudAgent } from '../agent'
 import { useCourts } from '../courts'
 import { CaseCard } from './CaseCard'
@@ -34,6 +33,8 @@ export function CasesScreen() {
   const { data, error, isFetchNextPageError: moreFailed } = query
   const pullToRefresh = usePullToRefresh(query.refetch)
   const loadMore = () => void query.fetchNextPage()
+  const list = useRef<FlatList>(null)
+  useScrollToTop(list)
 
   return (
     <Screen
@@ -47,7 +48,7 @@ export function CasesScreen() {
                   size="sm"
                   icon="add-rounded"
                   label={t('viajud.cases.register.action')}
-                  onPress={() => router.push(routes.registerCase())}
+                  onPress={() => router.navigate(routes.registerCase())}
                 />
               ) : null}
               <Bell />
@@ -57,6 +58,7 @@ export function CasesScreen() {
       }
     >
       <FlatList
+        ref={list}
         testID="processos"
         data={data?.rows}
         keyExtractor={({ id }) => String(id)}
@@ -105,15 +107,7 @@ export function CasesScreen() {
             />
           )
         }
-        ListFooterComponent={
-          query.isFetchingNextPage ? (
-            <View style={styles.more}>
-              <Spinner size={20} color="mutedForeground" />
-            </View>
-          ) : moreFailed ? (
-            <ErrorNote error={error} onRetry={loadMore} />
-          ) : undefined
-        }
+        ListFooterComponent={<ListEnd query={query} />}
       />
     </Screen>
   )

@@ -14,25 +14,13 @@ import { Text } from './Text'
 interface PickOptions {
   title: string
   value?: Date
-  mode?: 'date' | 'datetime'
-  minimum?: Date
-  maximum?: Date
 }
 
 /** pickDate opens the iPhone's own calendar. Undefined when the person closes it. */
 export const pickDate = (options: PickOptions) =>
   present<Date>((overlay) => <DateSheet {...overlay} {...options} />)
 
-function DateSheet({
-  visible,
-  close,
-  onClosed,
-  title,
-  value,
-  mode = 'date',
-  minimum,
-  maximum
-}: OverlayProps<Date> & PickOptions) {
+function DateSheet({ visible, close, onClosed, title, value }: OverlayProps<Date> & PickOptions) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const [date, setDate] = useState(value ?? new Date())
@@ -41,14 +29,12 @@ function DateSheet({
       <View style={styles.picker}>
         <DateTimePicker
           value={date}
-          mode={mode}
+          mode="date"
           display="inline"
           style={styles.calendar}
           locale="pt-BR"
           themeVariant={scheme}
           accentColor={colors.primary}
-          minimumDate={minimum}
-          maximumDate={maximum}
           onChange={(_, chosen) => chosen && setDate(chosen)}
         />
         <Button block label={t('app.action.choose')} onPress={() => close(date)} />
@@ -92,6 +78,7 @@ export function DateField({
   return (
     <Pressable
       disabled={disabled}
+      hitSlop={2}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={{ text: value ? isoDayToBR(value) : placeholder }}

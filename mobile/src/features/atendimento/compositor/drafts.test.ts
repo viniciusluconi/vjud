@@ -3,15 +3,16 @@ import { AppState } from 'react-native'
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
 import type { Conversation, Draft } from '@/api/types/atendimento'
+import { events } from '@/realtime/events'
 import { signInAs } from '../../../../testes/render'
 import { draftsQuery } from '../queries'
+import { htmlOf } from './content'
 import {
   contentOf,
   edit,
   giveBack,
-  htmlOf,
+  hold,
   openDrafts,
-  settle,
   slotOf,
   startingKind,
   switchKind,
@@ -94,13 +95,19 @@ test('a draft written in the web opens in the field, and goes back as it was whi
   expect(htmlOf(contentOf(note), true)).toBe('<p>Prezada Beatriz,</p>')
 })
 
-test('what could not be saved is sent again with the next change', async () => {
-  post.mockRejectedValueOnce(new Error('sem conexão'))
+test('what could not be saved is sent again with the next change, or when the connection comes back', async () => {
+  post.mockRejectedValueOnce(new Error('sem conexão')).mockRejectedValueOnce(new Error('ainda não'))
   edit(reply, { text: 'Oi' })
   await later()
   edit(reply, (content) => ({ ...content }))
   await later()
   expect(post).toHaveBeenCalledTimes(2)
+  events.emit('reconnected')
+  await later()
+  expect(post).toHaveBeenCalledTimes(3)
+  events.emit('reconnected')
+  await later()
+  expect(post).toHaveBeenCalledTimes(3)
 })
 
 test('leaving the conversation saves at once, and what is continued in the web counts when it opens again', async () => {
@@ -121,16 +128,42 @@ test('going to the background saves at once', async () => {
   expect(post).toHaveBeenCalledTimes(1)
 })
 
-describe('while a message is being sent', () => {
-  test('the server keeps its draft until it accepts the message', async () => {
+describe('what left the field', () => {
+  const written = (text: string) => ({ html: `<p>${text}</p>`, files: [] })
+
+  test('stays in the draft until it ends, because the app may be closed before', async () => {
     onServer(draft('<p>Oi</p>'))
     expect(take(reply).text).toBe('Oi')
+    const release = hold(reply, written('Oi'))
     expect(contentOf(reply).text).toBe('')
     await later()
     expect(remove).not.toHaveBeenCalled()
-    settle(reply)
+    release()
     await later()
     expect(remove).toHaveBeenCalledTimes(1)
+  })
+
+  test('goes in the draft before what is written meanwhile, and comes out without it', async () => {
+    edit(reply, { text: 'Primeira' })
+    take(reply)
+    const release = hold(reply, written('Primeira'))
+    edit(reply, { text: 'Segunda' })
+    await later()
+    expect(saved()).toMatchObject([{ content: '<p>Primeira</p><p>Segunda</p>' }])
+    release()
+    await later()
+    expect(saved()).toMatchObject([{ content: '<p>Segunda</p>' }])
+  })
+
+  test('does not come back to the field when the conversation is opened again', async () => {
+    edit(reply, { text: 'Oi' })
+    take(reply)
+    const release = hold(reply, written('Oi'))
+    openDrafts('c1', 'reply')()
+    await later()
+    expect(saved()).toHaveLength(1)
+    expect(contentOf(reply).text).toBe('')
+    release()
   })
 
   test('what was refused comes back, unless something else was written meanwhile', () => {

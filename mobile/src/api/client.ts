@@ -62,6 +62,12 @@ export function buildUrl(server: string, path: string, query: RequestOptions['qu
   return `${server}${path}${search ? `${path.includes('?') ? '&' : '?'}${search}` : ''}`
 }
 
+// How far the server's clock is from the phone's, by the date of its last answer.
+let skew = 0
+
+/** serverNow is the time at the server, to compare with what it wrote. */
+export const serverNow = () => Date.now() + skew
+
 /**
  * send makes one request, once. It never tries again by itself: only who called knows whether repeating is
  * safe. Reads are repeated by the query cache; what changes something, never.
@@ -79,9 +85,11 @@ export async function send(
     binary
   }: RequestOptions & { binary?: boolean } = {}
 ): Promise<Answer> {
+  // A file made on the spot is asked for with a POST, and changes nothing either.
+  const isRead = method === 'GET' || binary
   if (!setup.isOnline()) {
     // Only who asked for a change needs to hear that it did not leave the phone.
-    const text = method === 'GET' ? 'globals.messages.noInternetConnection' : 'app.error.offline'
+    const text = isRead ? 'globals.messages.noInternetConnection' : 'app.error.offline'
     throw new ApiError('offline', t(text))
   }
 
@@ -114,13 +122,15 @@ export async function send(
       credentials: 'omit',
       signal: controller.signal
     })
+    const date = Date.parse(response.headers.get('date') ?? '')
+    if (date) skew = date - Date.now()
     // The body counts for the deadline too. A failed download still brings the error as text.
     const file = binary && response.ok
     const bytes = file ? new Uint8Array(await response.arrayBuffer()) : null
     const text = file ? '' : await response.text()
     return { status: response.status, ok: response.ok, headers: response.headers, text, bytes }
   } catch {
-    const uncertain = method !== 'GET'
+    const uncertain = !isRead
     if (signal?.aborted && !expired) throw new ApiError('canceled', '', { uncertain })
     if (expired) throw new ApiError('timeout', t('app.error.timeout'), { uncertain })
     throw new ApiError('offline', t('app.error.noAnswer'), { uncertain })
@@ -137,8 +147,8 @@ interface Envelope<T> {
   error_type?: string
 }
 
-/** readEnvelope takes the data out of the server's answer, or throws its error. */
-export function readEnvelope<T>(answer: Answer): T {
+/** readEnvelope takes the data out of the server's answer, or throws its error. `isChange` is for what may be done twice. */
+export function readEnvelope<T>(answer: Answer, isChange = false): T {
   let envelope: Envelope<T> | null = null
   try {
     envelope = answer.text ? (JSON.parse(answer.text) as Envelope<T>) : null
@@ -155,14 +165,14 @@ export function readEnvelope<T>(answer: Answer): T {
     type: envelope?.error_type,
     data: envelope?.data,
     // A gateway gives up on a slow order while the server is still carrying it out.
-    uncertain: !envelope && status >= 500
+    uncertain: isChange && !envelope && status >= 500
   })
 }
 
 async function request<T>(method: Method, path: string, options?: RequestOptions): Promise<T> {
   const answer = await send(currentConnection(), method, path, options)
   if (answer.status === 401) setup.onUnauthorized()
-  return readEnvelope<T>(answer)
+  return readEnvelope<T>(answer, method !== 'GET')
 }
 
 /** download gets a file made on the spot, such as a zip, asked for with a body. */
@@ -194,9 +204,7 @@ export const reportUnauthorized = () => setup.onUnauthorized()
 export function fileSource(path: string) {
   const connection = setup.connection()
   if (!connection) return null
-  // An absolute address belongs to other storage, which must never receive the session.
-  if (/^https?:\/\//i.test(path) && !path.startsWith(`${connection.server}/`))
-    return { uri: path, headers: {} }
   const uri = path.startsWith('/') ? `${connection.server}${path}` : path
-  return { uri, headers: connection.headers }
+  // Any other address is of another place, such as the storage of the files, which must never receive the session.
+  return { uri, headers: uri.startsWith(`${connection.server}/`) ? connection.headers : {} }
 }

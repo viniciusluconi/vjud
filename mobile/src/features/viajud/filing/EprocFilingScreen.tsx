@@ -9,7 +9,7 @@ import {
 import { View } from 'react-native'
 import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 
-import { errorMessage } from '@/api/errors'
+import { errorMessage, isApiError } from '@/api/errors'
 import type { FormField } from '@/api/multipart'
 import type { ExcludedCase } from '@/api/types/viajud'
 import { viajudApi } from '@/api/viajud'
@@ -24,12 +24,11 @@ import {
   type EprocDraft
 } from '@/shared/viajud'
 import { NoteBox } from '@/ui/Card'
-import { ErrorState } from '@/ui/states'
 import { toast } from '@/ui/toast'
 import { CourtScreen } from './CourtScreen'
 import { EprocFilingItem, type EprocQuery } from './EprocFilingItem'
 import { useOrder, wasRefused, type OrderCase } from './order'
-import { CaseResults, Outcome, type Results } from './Outcome'
+import { Outcome, type Results } from './Outcome'
 import { ExcludedCases, isExcluded, StartOver } from './parts'
 import { Review, type ReviewProps } from './Review'
 
@@ -142,19 +141,30 @@ function EprocFiling({ ids, startOver }: ReviewProps) {
     setChecked(new Set(missing.map((item) => item.id)))
     if (missing.length) return toast.error(t('viajud.filing.eproc.missing'))
 
-    void order.send(included, async () => {
+    void order.send(included, async ({ since, isWatched }) => {
       const refused: ExcludedCase[] = []
       const unanswered: OrderCase[] = []
       let queued = 0
       for (const [index, item] of included.entries()) {
+        // Without who confirmed it before the screen, the rest waits for a new review.
+        if (index && !isWatched()) {
+          const motivo = t('app.court.interrupted')
+          refused.push(...included.slice(index).map(({ id, numero }) => ({ id, numero, motivo })))
+          break
+        }
         setCurrent(index + 1)
         try {
           await viajudApi.fileEproc(item.id, eprocForm(item))
           queued++
         } catch (failure) {
-          if (wasRefused(failure)) {
-            refused.push({ id: item.id, numero: item.numero, motivo: errorMessage(failure) })
-          } else unanswered.push(item)
+          if (!wasRefused(failure)) unanswered.push(item)
+          else {
+            const motivo = errorMessage(failure)
+            refused.push({ id: item.id, numero: item.numero, motivo })
+            // The session ended, and the screen goes with it: only a notice is still read over the sign-in.
+            if (isApiError(failure) && failure.kind === 'unauthorized')
+              toast.error(`${motivo} ${t('viajud.filing.checkBeforeRetry')}`)
+          }
         }
       }
       const summary = t('viajud.filing.eproc.queued', queued)
@@ -169,7 +179,7 @@ function EprocFiling({ ids, startOver }: ReviewProps) {
                 // "0 in the queue" would not be true: one without an answer may be there.
                 summary: queued || !unanswered.length ? summary : '',
                 refused,
-                unanswered
+                doubt: unanswered.length ? { cases: unanswered, since } : undefined
               })
           : undefined
       }
@@ -183,6 +193,7 @@ function EprocFiling({ ids, startOver }: ReviewProps) {
       onClose={order.close}
       loading={loading ? t('viajud.filing.checking') : ''}
       sending={order.sending}
+      asking={items.some((item) => queries[item.id]?.running)}
       changes={order.changes}
       progress={
         included.length > 1
@@ -205,18 +216,14 @@ function EprocFiling({ ids, startOver }: ReviewProps) {
         }
       }
     >
-      {error ? <ErrorState error={error} onRetry={() => startOver()} /> : null}
-      {order.failure ? (
-        <Outcome kind="eprocFiling" failure={order.failure} startOver={() => startOver()} />
-      ) : null}
-      {results ? (
-        <CaseResults
-          kind="eprocFiling"
-          results={results}
-          excluded={excluded}
-          startOver={startOver}
-        />
-      ) : null}
+      <Outcome
+        kind="eprocFiling"
+        error={error}
+        failure={order.failure}
+        results={results}
+        excluded={excluded}
+        startOver={startOver}
+      />
       {reviewing ? (
         <>
           {items.map((item) => (

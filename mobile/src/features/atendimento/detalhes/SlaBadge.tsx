@@ -27,15 +27,20 @@ export function SlaBadge({ due, done }: { due: string; done: string | null }) {
     )
   }
   const late = state === 'late'
+  const text = late ? `${t('sla.overdueBy')} ${time}` : time
   return (
-    <View style={[styles.badge, late ? styles.late : styles.left]}>
+    <View
+      accessible
+      accessibilityLabel={late ? text : t('app.sla.left', { time })}
+      style={[styles.badge, late ? styles.late : styles.left]}
+    >
       <Icon
         name={late ? 'error-outline-rounded' : 'schedule-outline-rounded'}
         size={12}
         color={late ? 'destructive' : 'warning600'}
       />
       <Text size="xs" weight="medium" color={late ? 'destructive' : 'warning'} tabular>
-        {late ? `${t('sla.overdueBy')} ${time}` : time}
+        {text}
       </Text>
     </View>
   )

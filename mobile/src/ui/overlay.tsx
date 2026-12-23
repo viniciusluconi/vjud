@@ -88,6 +88,9 @@ export async function present<T>(
   return answer
 }
 
+/** useHasOverlay tells that something is over the screens, until it has left. */
+export const useHasOverlay = () => useOverlays(({ overlays }) => overlays.length > 0)
+
 const takeDown = (chosen: (overlay: Overlay) => boolean) =>
   useOverlays
     .getState()

@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
-import { Linking } from 'react-native'
+import { create } from 'zustand'
 
 import { isApiError, isCanceled } from '@/api/errors'
 import type { UploadFile } from '@/api/multipart'
@@ -10,19 +10,12 @@ import { t } from '@/i18n'
 import { formatDay } from '@/lib/dates'
 import { deleteFile } from '@/lib/files'
 import { onSignOut } from '@/session'
-import { confirm } from '@/ui/menus'
+import { fileExtension, isAudio, isPicture, isVideo } from '@/shared/atendimento'
+import { cameraAllowed } from '@/ui/photo'
 import { toast } from '@/ui/toast'
-import { fileExtension, isAudio, isPicture, isVideo, type FileLike } from '../conversa/attachments'
+import type { FileLike } from '../conversa/attachments'
 import { settingsQuery, type GeneralSettings } from '../queries'
-import {
-  contentOf,
-  edit,
-  patch,
-  type Content,
-  type Slot,
-  type StagedFile,
-  type StagedMedia
-} from './drafts'
+import type { Content, Place, StagedFile, StagedMedia } from './content'
 import { keepFile, uploadFile } from './upload'
 
 // The files of a message: choosing them, what each channel takes, and sending them ahead of the message.
@@ -121,15 +114,6 @@ const OF_WHATSAPP: Partial<Record<FileSource, string[]>> = {
   document: [...ACCEPTED, 'audio/x-m4a']
 }
 
-/** askPermission explains what is missing when the person had refused before, and offers the iPhone's settings. */
-export async function askPermission(granted: boolean, title: string, description: string) {
-  if (granted) return true
-  if (await confirm({ title, description, action: t('app.composer.openSettings') })) {
-    await Linking.openSettings()
-  }
-  return false
-}
-
 // The iPhone gives the files while its own screen still slides away, and presents nothing else until it is gone.
 const PICKER_LEAVES_MS = 600
 
@@ -161,17 +145,7 @@ async function choosePictures(source: 'camera' | 'media'): Promise<ChosenFile[]>
       ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality
   }
-  if (source === 'camera') {
-    const { granted } = await ImagePicker.requestCameraPermissionsAsync()
-    if (
-      !(await askPermission(
-        granted,
-        t('app.composer.cameraTitle'),
-        t('app.composer.cameraDescription')
-      ))
-    )
-      return []
-  }
+  if (source === 'camera' && !(await cameraAllowed())) return []
   const { assets } =
     source === 'camera'
       ? await ImagePicker.launchCameraAsync({ ...options, mediaTypes: ['images'] })
@@ -193,15 +167,21 @@ async function choosePictures(source: 'camera' | 'media'): Promise<ChosenFile[]>
 // ---------------------------------------------------------------- sending ahead
 
 /** What is going up now. */
-const uploads = new Map<string, { controller: AbortController; done: Promise<void> }>()
+const uploads = new Map<string, { controller: AbortController; done: Promise<boolean> }>()
 let nextKey = 1
+/** With the time, because the files of a new e-mail are still there when the app is opened again. */
+const newKey = () => `${Date.now()}-${nextKey++}`
 
-const withFile =
-  (key: string, change: Partial<StagedFile>) =>
-  (content: Content): Content => ({
-    ...content,
-    files: content.files.map((file) => (file.key === key ? { ...file, ...change } : file))
-  })
+/** How much of each file went up, from 0 to 1, while it goes. */
+export const useProgress = create<Record<string, number>>(() => ({}))
+
+const changeFiles = (place: Place, change: (files: StagedFile[]) => StagedFile[]) =>
+  place.change((content) => ({ ...content, files: change(content.files) }))
+
+const changeFile = (place: Place, key: string, change: Partial<StagedFile>) =>
+  changeFiles(place, (files) =>
+    files.map((file) => (file.key === key ? { ...file, ...change } : file))
+  )
 
 /** asStaged is what the draft keeps of a file the server has. */
 const asStaged = ({ disposition, ...media }: Media): StagedMedia => ({
@@ -215,15 +195,15 @@ const asStaged = ({ disposition, ...media }: Media): StagedMedia => ({
 })
 
 /** stageVoice sends a voice message to the server and puts it in the message. It rejects when it cannot. */
-export async function stageVoice(slot: Slot, file: UploadFile) {
+export async function stageVoice(place: Place, file: UploadFile) {
   const { uri, name, type, size = 0 } = file
   const media = asStaged(await uploadFile(file))
-  const staged = { key: `arquivo-${nextKey++}`, uri, name, type, size, media }
-  edit(slot, (content) => ({ ...content, files: [...content.files, staged] }))
+  const staged = { key: newKey(), uri, name, type, size, media }
+  changeFiles(place, (files) => [...files, staged])
 }
 
 /** stageFiles puts in the message the files that can go, and begins to send them. It gives the first one's key. */
-export async function stageFiles(slot: Slot, chosen: ChosenFile[], whatsApp: boolean) {
+export async function stageFiles(place: Place, chosen: ChosenFile[], whatsApp: boolean) {
   const settings = await queryClient.fetchQuery(settingsQuery).catch(() => undefined)
   const added: StagedFile[] = []
   for (const file of chosen) {
@@ -232,69 +212,75 @@ export async function stageFiles(slot: Slot, chosen: ChosenFile[], whatsApp: boo
     else {
       const { uri, size = 0 } = await keepFile(file)
       const { name, type, width, height } = file
-      added.push({ key: `arquivo-${nextKey++}`, name, type, size, uri, width, height, progress: 0 })
+      added.push({ key: newKey(), name, type, size, uri, width, height })
     }
   }
   if (!added.length) return undefined
-  edit(slot, (content) => ({ ...content, files: [...content.files, ...added] }))
-  added.forEach(({ key }) => void sendAhead(slot, key))
+  changeFiles(place, (files) => [...files, ...added])
+  added.forEach(({ key }) => void sendAhead(place, key))
   return added[0]!.key
 }
 
-/** sendAhead sends a file of the message to the server, where it waits for it. */
-export function sendAhead(slot: Slot, key: string): Promise<void> {
+const fileOf = (place: Place, key: string) => place.read().files.find((file) => file.key === key)
+
+/** sendAhead sends a file of the message to the server, where it waits for it. False when it did not get there. */
+export function sendAhead(place: Place, key: string): Promise<boolean> {
   const running = uploads.get(key)
   if (running) return running.done
-  const file = contentOf(slot).files.find((item) => item.key === key)
-  if (!file?.uri || file.media) return Promise.resolve()
+  const file = fileOf(place, key)
+  if (!file?.uri || file.media) return Promise.resolve(Boolean(file?.media))
   const controller = new AbortController()
-  const done = send(slot, { ...file, uri: file.uri }, controller.signal).finally(() =>
+  const done = send(place, { ...file, uri: file.uri }, controller.signal).finally(() => {
     uploads.delete(key)
-  )
+    useProgress.setState(({ [key]: _, ...others }) => others, true)
+  })
   uploads.set(key, { controller, done })
   return done
 }
 
-async function send(slot: Slot, file: StagedFile & { uri: string }, signal: AbortSignal) {
+async function send(place: Place, file: StagedFile & { uri: string }, signal: AbortSignal) {
   const { key, uri, name, type, size } = file
-  patch(slot, withFile(key, { progress: 0, failed: false }))
+  changeFile(place, key, { failed: false })
   try {
     const media = await uploadFile(
       { uri, name, type, size },
-      { signal, onProgress: (progress) => patch(slot, withFile(key, { progress })) }
+      { signal, onProgress: (progress) => useProgress.setState({ [key]: progress }) }
     )
-    edit(slot, withFile(key, { progress: undefined, media: asStaged(media) }))
+    changeFile(place, key, { media: asStaged(media) })
+    return true
   } catch (error) {
-    if (isCanceled(error)) return
+    // The person took it out, and the others go without it.
+    if (isCanceled(error)) return true
     toast.error(error)
     // A dropped connection may do better the next time; what the server refuses will not.
     const refused = isApiError(error) && error.status !== undefined && error.status < 500
-    if (refused) removeFile(slot, key)
-    else patch(slot, withFile(key, { progress: undefined, failed: true }))
+    if (refused) removeFile(place, key)
+    else changeFile(place, key, { failed: true })
+    return false
   }
 }
 
 /** filesArrive waits until the server has every file of the message. False when it will not have one of them. */
-export async function filesArrive(slot: Slot) {
-  const { files } = contentOf(slot)
+export async function filesArrive(place: Place) {
+  const { files } = place.read()
   if (!files.length) return true
-  await Promise.all(files.map(({ key }) => sendAhead(slot, key)))
-  const { files: left } = contentOf(slot)
+  const arrived = await Promise.all(files.map(({ key }) => sendAhead(place, key)))
+  const { files: left } = place.read()
   // With all of them taken out meanwhile, there is no longer a message to send.
-  return left.length > 0 && left.every(({ media }) => media)
+  return arrived.every(Boolean) && left.length > 0 && left.every(({ media }) => media)
 }
 
 /** removeFile takes a file out of the message, even while it is going up. */
-export function removeFile(slot: Slot, key: string) {
+export function removeFile(place: Place, key: string) {
   uploads.get(key)?.controller.abort()
-  const uri = contentOf(slot).files.find((file) => file.key === key)?.uri
+  const uri = fileOf(place, key)?.uri
   if (uri) deleteFile(uri)
-  edit(slot, (content) => ({ ...content, files: content.files.filter((file) => file.key !== key) }))
+  changeFiles(place, (files) => files.filter((file) => file.key !== key))
 }
 
 /** discardFiles takes every file out. The text stays. */
-export const discardFiles = (slot: Slot) =>
-  contentOf(slot).files.forEach(({ key }) => removeFile(slot, key))
+export const discardFiles = (place: Place) =>
+  place.read().files.forEach(({ key }) => removeFile(place, key))
 
 export const isUploading = ({ files }: Content) =>
   files.some(({ media, failed }) => !media && !failed)

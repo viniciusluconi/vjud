@@ -3,8 +3,10 @@ import { act, fireEvent, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { useKeyboardState, type IKeyboardState } from 'react-native-keyboard-controller'
 
-import { useNetwork } from '@/realtime/network'
 import { routes } from '@/navigation/routes'
+import { useNetwork } from '@/realtime/network'
+import { useSession } from '@/session/store'
+import { useToasts } from '@/ui/toast'
 import {
   button,
   confirm,
@@ -20,6 +22,7 @@ import {
 } from '../../../../testes/court'
 import { signInAs } from '../../../../testes/render'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
+import { runCaseAction } from '../actions'
 import { showUnanswered } from './order'
 
 // What every order to a court has in common, seen in the simplest of them: waiving one deadline.
@@ -72,8 +75,8 @@ const theCase = {
   protocolos: [],
   renuncias: []
 }
-/** The case while the court is being asked. */
-const running = {
+/** The case while the court is being asked, by an order that has just arrived. */
+const running = () => ({
   ...theCase,
   status: 'protocolando',
   estado_renuncia: 'preparando',
@@ -81,8 +84,15 @@ const running = {
   renuncia_atos: [
     { ...theCase.renuncia_atos[0], estado: 'preparando', mensagem: 'Na fila de renúncia de prazo.' }
   ],
-  renuncias: [{ ...record, estado: 'preparando', mensagem: 'Na fila de renúncia de prazo.' }]
-}
+  renuncias: [
+    {
+      ...record,
+      estado: 'preparando',
+      mensagem: 'Na fila de renúncia de prazo.',
+      atualizado_em: new Date().toISOString()
+    }
+  ]
+})
 
 let asked: Asked[]
 
@@ -313,7 +323,7 @@ test('without an answer the case is read again, shown, and leads to where it is 
   asked = serve({
     [PREVIEW]: preview,
     [ORDER]: () => {
-      now = running
+      now = running()
       throw new Dropped()
     },
     [CASE]: () => now
@@ -362,6 +372,110 @@ test('an order that is not on the case is not said to be there', async () => {
   expect(await screen.findByText('Este pedido ainda não aparece no processo.')).toBeOnTheScreen()
 })
 
+test('how an older order ended is not told as if it were of this one', async () => {
+  const failed = { ...record, estado: 'falhou', mensagem: 'O Projudi não abriu. Nada foi enviado.' }
+  asked = serve({
+    [PREVIEW]: preview,
+    [ORDER]: () => {
+      throw new Dropped()
+    },
+    [CASE]: {
+      ...theCase,
+      renuncia_atos: [{ ...theCase.renuncia_atos[0], estado: 'falhou', mensagem: failed.mensagem }],
+      renuncias: [failed]
+    }
+  })
+  await openApp()
+  await openReview(routes.waiveProjudi(12, KEY))
+  await fireEvent.press(await screen.findByRole('checkbox', { name: CHECK }))
+  await readReview()
+  await press(CONFIRM)
+  expect(await screen.findByText('Este pedido ainda não aparece no processo.')).toBeOnTheScreen()
+  expect(screen.queryByText(/Nada foi enviado/)).toBeNull()
+})
+
+test('a waiver that went through shows its protocol number', async () => {
+  asked = serve({
+    [PREVIEW]: preview,
+    [ORDER]: () => {
+      throw new Dropped()
+    },
+    [CASE]: () => ({
+      ...running(),
+      status: 'sem_peca',
+      renuncia_atos: [{ ...theCase.renuncia_atos[0], estado: 'cumprido', recibo: '000123' }],
+      renuncias: [{ ...running().renuncias[0], estado: 'cumprido', recibo: '000123' }]
+    })
+  })
+  await openApp()
+  await openReview(routes.waiveProjudi(12, KEY))
+  await fireEvent.press(await screen.findByRole('checkbox', { name: CHECK }))
+  await readReview()
+  await press(CONFIRM)
+  expect(await screen.findByText(/000123/)).toBeOnTheScreen()
+})
+
+test('a session that is over at the moment of sending says that the order did not go', async () => {
+  await openWaiver(() => {
+    throw new Refusal(401, 'Sessão inválida ou expirada')
+  })
+  await press(CONFIRM)
+  expect(toasts()).toEqual([
+    'error: Sessão inválida ou expirada Confira a situação do processo antes de tentar novamente.'
+  ])
+})
+
+test('a doubt whose screen goes with the session is told to the same person later', async () => {
+  await openWaiver(() => {
+    throw new Dropped()
+  })
+  await press(CONFIRM)
+  expect(screen.getByText('O resultado deste pedido não é conhecido.')).toBeOnTheScreen()
+  await act(async () => useSession.setState({ status: 'signedOut' }))
+  await screen.unmount()
+  expect(await AsyncStorage.getItem('vjud.pedido')).not.toBeNull()
+  signInAs(['viajud:read', 'viajud:file'])
+  await drawApp()
+  await act(async () => showUnanswered())
+  expect(await screen.findByText('O resultado deste pedido não é conhecido.')).toBeOnTheScreen()
+})
+
+test('who may no longer file is told once of an order without an answer, and sees the case', async () => {
+  await openWaiver(() => new Promise(() => undefined))
+  await press(CONFIRM)
+  const kept = await AsyncStorage.getItem('vjud.pedido')
+  await screen.unmount()
+  await AsyncStorage.setItem('vjud.pedido', kept!)
+  signInAs(['viajud:read'])
+  useToasts.setState({ items: [] })
+  await drawApp()
+  await act(async () => showUnanswered())
+  expect(screen).toHavePathnameWithParams('/processo/12?aba=intimacoes')
+  expect(toasts()).toEqual([expect.stringMatching(/^warning: O resultado deste pedido não é/)])
+  expect(await AsyncStorage.getItem('vjud.pedido')).toBeNull()
+})
+
+test('a link from outside cannot say that there is an order without an answer', async () => {
+  asked = serve({ [PREVIEW]: preview })
+  await openApp()
+  await openReview('/renuncia/projudi?id=12&chave=k&semResposta=1')
+  expect(await screen.findByRole('checkbox', { name: CHECK })).toBeOnTheScreen()
+  expect(screen.queryByText('O resultado deste pedido não é conhecido.')).toBeNull()
+})
+
+test('two touches on what opens a review open one', async () => {
+  asked = serve({ [PREVIEW]: preview })
+  await openApp()
+  const item = { ...theCase, sistema: 'eproc' } as never
+  await act(async () => {
+    void runCaseAction({ action: 'renunciar' } as never, item)
+    void runCaseAction({ action: 'renunciar' } as never, item)
+  })
+  expect(screen).toHavePathname('/renuncia/eproc')
+  await act(async () => router.back())
+  expect(screen).toHavePathname('/')
+})
+
 test('without connection the situation cannot be read, and nothing says the order did not go', async () => {
   asked = serve({
     [PREVIEW]: preview,
@@ -395,7 +509,7 @@ test('an app closed in the middle tells it when it opens again, and sends nothin
   expect(kept).not.toContain(NUMBER)
   await screen.unmount()
   await AsyncStorage.setItem('vjud.pedido', kept!)
-  asked = serve({ [CASE]: running })
+  asked = serve({ [CASE]: running() })
   await drawApp()
   await act(async () => showUnanswered())
   expect(await screen.findByText('O resultado deste pedido não é conhecido.')).toBeOnTheScreen()

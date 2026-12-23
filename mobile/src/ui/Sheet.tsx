@@ -45,19 +45,11 @@ const drawer = Easing.bezier(...easing.drawer)
  * Sheet slides up from the bottom of the screen and follows the finger down to close, as iOS sheets do. It
  * takes the place of the web's menus, selects and popovers.
  */
-export function Sheet({ onClosed, ...props }: ContentProps & { onClosed: () => void }) {
-  const [gone, setGone] = useState(false)
-  return (
-    <ModalFrame
-      active={props.visible}
-      gone={gone}
-      onRequestClose={props.onRequestClose}
-      onClosed={onClosed}
-    >
-      <Content {...props} onGone={() => setGone(true)} />
-    </ModalFrame>
-  )
-}
+export const Sheet = ({ onClosed, ...props }: ContentProps & { onClosed: () => void }) => (
+  <ModalFrame active={props.visible} onRequestClose={props.onRequestClose} onClosed={onClosed}>
+    {(onGone) => <Content {...props} onGone={onGone} />}
+  </ModalFrame>
+)
 
 function Content({
   visible,
@@ -113,8 +105,8 @@ function Content({
         <Pressable
           style={styles.fill}
           onPress={onRequestClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('globals.messages.close')}
+          // Out of the reach of who does not see the screen: the bar on top of the sheet closes it too.
+          accessible={false}
         />
       </Animated.View>
       {/* What is left between the top of the screen and the keyboard. */}
@@ -127,10 +119,17 @@ function Content({
           style={[styles.sheet, tall && styles.tall, style, slide]}
           onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
           accessibilityViewIsModal
+          onAccessibilityEscape={onRequestClose}
         >
           <GestureDetector gesture={drag}>
             <View collapsable={false} style={styles.top}>
-              <View style={styles.grabber} />
+              <Pressable
+                onPress={onRequestClose}
+                hitSlop={space(3)}
+                accessibilityRole="button"
+                accessibilityLabel={t('globals.messages.close')}
+                style={styles.grabber}
+              />
               {title ? (
                 <View style={styles.header}>
                   <Text size="base" weight="semibold" align="center" accessibilityRole="header">
@@ -146,6 +145,7 @@ function Content({
             </View>
           </GestureDetector>
           <View
+            testID="folha"
             style={[
               styles.content,
               tall && styles.fill,

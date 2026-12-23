@@ -53,8 +53,6 @@ export interface RuleText {
 
 // ---------------------------------------------------------------- dates and texts
 
-export const officeClock = dates.officeClock as (date?: Date) => { day: string; time: string }
-export const parseInstant = dates.parseInstant as (value: unknown) => Date | null
 export const courtDay = dates.courtDay as (text: string | null | undefined) => string
 export const parseCourtDate = dates.parseCourtDate as (
   text: string | null | undefined
@@ -160,12 +158,7 @@ export const inSituation = cases.inSituation as (
   item: ViajudCase,
   situations: readonly Situation[]
 ) => boolean
-export const noticeDue = cases.noticeDue as (notice: Notice, system: string) => number | null
 export const mainNotice = cases.mainNotice as (item: ViajudCase) => Notice
-export const noticeRows = cases.noticeRows as (
-  item: ViajudCase,
-  situations?: readonly Situation[]
-) => NoticeRow[]
 export const countNotices = cases.countNotices as (
   items: ViajudCase[],
   situations?: readonly Situation[]
@@ -301,7 +294,6 @@ export interface FilingProblem extends RuleText {
 }
 
 export const MAX_PROJUDI_EXTRAS = filing.MAX_PROJUDI_EXTRAS as number
-export const EPROC_DEFAULT_SECRECY = filing.EPROC_DEFAULT_SECRECY as string
 
 export const isPdf = filing.isPdf as (file: { name: string; size?: number } | null) => boolean
 export const projudiItem = filing.projudiItem as (
@@ -312,7 +304,6 @@ export const catalogMatches = filing.catalogMatches as (
   preview: ProjudiFilingItem,
   catalog: ProjudiCatalog
 ) => boolean
-export const projudiItemReady = filing.projudiItemReady as (item: ProjudiDraft) => boolean
 export const projudiReady = filing.projudiReady as (items: ProjudiDraft[]) => boolean
 export const projudiPayload = filing.projudiPayload as (
   items: ProjudiDraft[],
@@ -363,8 +354,6 @@ export const emptyInstalment =
 export const emptyPayment = calculation.emptyPayment as () => CalculationForm['abatimentos'][number]
 export const emptyAddition =
   calculation.emptyAddition as () => CalculationForm['acrescimos'][number]
-export const FINE = calculation.FINE as { descricao: string; percentual: number }
-export const FEES = calculation.FEES as { descricao: string; percentual: number }
 export const newCalculation = calculation.newCalculation as (
   options: CalculationOptions | null | undefined,
   now?: Date

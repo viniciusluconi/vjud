@@ -52,6 +52,16 @@ test('a longer absence asks for Face ID, and a refusal keeps it covered', async 
   expect(useLock.getState().locked).toBe(true)
 })
 
+test('a clock set back is not a short absence', async () => {
+  ask.mockResolvedValueOnce({ success: false, error: 'user_cancel' })
+  change('background')
+  jest.setSystemTime(Date.now() - 6 * 60 * 60_000)
+  change('active')
+  await jest.runAllTimersAsync()
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(useLock.getState().locked).toBe(true)
+})
+
 test('without the lock nothing covers the app', () => {
   useSession.setState({ lockEnabled: false })
   change('background')

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -15,17 +15,26 @@ import { toast } from '@/ui/toast'
 import { QuickLook, type PdfReaderRef } from '../../../modules/visualizador'
 import { Downloading } from './Downloading'
 import { downloadFile, fileKind, shareLocalFile, type FileKind } from './files'
+import { useOpenFile, type ServerFile } from './open'
 import { PdfPane } from './PdfPane'
 import { TextPane } from './TextPane'
 
 /** FileScreen reads a file of the server over the whole screen, and shares it. */
 export function FileScreen() {
+  const [file] = useState(() => useOpenFile.getState().file)
+  if (file) return <Viewer {...file} />
+  return (
+    <Screen header={<Header leave="close" title="" />}>
+      <Centered>
+        <EmptyState icon="unknown-document-outline-rounded" title={t('app.file.notFound')} />
+      </Centered>
+    </Screen>
+  )
+}
+
+function Viewer({ name, path }: ServerFile) {
   const styles = useStyles()
   const router = useRouter()
-  const { nome: name = '', caminho: path = '' } = useLocalSearchParams<{
-    nome: string
-    caminho: string
-  }>()
   const pdf = useRef<PdfReaderRef>(null)
   const [progress, setProgress] = useState(0)
   const [searchable, setSearchable] = useState(false)
@@ -113,7 +122,7 @@ export function FileScreen() {
         ) : (
           <Centered>
             <EmptyState
-              icon="scan-delete-outline-rounded"
+              icon="unknown-document-outline-rounded"
               title={t('conversation.document.previewUnavailable')}
               description={t('app.file.openElsewhere')}
               action={
@@ -129,7 +138,7 @@ export function FileScreen() {
 
 function Failure({ error, onRetry }: { error: Error; onRetry: () => void }) {
   if (isApiError(error) && error.kind === 'notFound') {
-    return <EmptyState icon="scan-delete-outline-rounded" title={error.message} />
+    return <EmptyState icon="unknown-document-outline-rounded" title={error.message} />
   }
   return <ErrorState error={error} onRetry={onRetry} />
 }

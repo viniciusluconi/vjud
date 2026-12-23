@@ -4,18 +4,13 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { runOnJS } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
+import { formatDuration } from '@/shared/atendimento'
 import { createStyles, withAlpha } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
-import { duration, type FileLike } from '../../conversa/attachments'
-import {
-  audioKey,
-  pausePlayback,
-  playRecording,
-  seekRecording,
-  usePlayback
-} from '../../conversa/player'
+import { fileKey, type FileLike } from '../../conversa/attachments'
+import { pausePlayback, playRecording, seekRecording, usePlayback } from '../../conversa/player'
 
 const HEIGHT = 28
 const KNOB = 12
@@ -34,7 +29,7 @@ interface Props {
 export function Player({ file, prepare, seconds, levels, disabled }: Props) {
   const styles = useStyles()
   const [width, setWidth] = useState(1)
-  const key = file && audioKey(file)
+  const key = file && fileKey(file)
   const playback = usePlayback((state) => (key && state.key === key ? state : null))
   const playing = playback !== null && playback.state !== 'paused'
   const position = playback?.position ?? 0
@@ -72,7 +67,7 @@ export function Player({ file, prepare, seconds, levels, disabled }: Props) {
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={t('conversation.voice.position')}
-          accessibilityValue={{ text: duration(position) }}
+          accessibilityValue={{ text: formatDuration(position) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={({ nativeEvent }) =>
             goTo(position + (nativeEvent.actionName === 'increment' ? 1 : -1))
@@ -90,7 +85,7 @@ export function Player({ file, prepare, seconds, levels, disabled }: Props) {
         </View>
       </GestureDetector>
       <Text size="base" tabular align="center" style={styles.time}>
-        {duration(playing || position > 0 ? position : seconds)}
+        {formatDuration(playing || position > 0 ? position : seconds)}
       </Text>
     </>
   )

@@ -12,6 +12,7 @@ import { DateField } from '@/ui/DateField'
 import { Field, Input } from '@/ui/Input'
 import { Select } from '@/ui/menus'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
+import { DEFAULT_RATE } from './calculation'
 import { DecimalInput } from './DecimalInput'
 
 /** Changes a value from what it is at that moment: two fields may change before the screen is drawn again. */
@@ -24,11 +25,10 @@ interface Props {
 }
 
 const PARTIES = ['autos', 'credor', 'devedor'] as const
-// As the server reads an emptied rate.
-const DEFAULT_RATE = '1'
 
 /** CalculationForm asks for the criteria, for what is owed and paid, and for what is added in the end. */
 export function CalculationForm({ options, form, onEdit }: Props) {
+  const styles = useStyles()
   const criterion = options.criterios.find(({ id }) => id === form.criterio)
   const change = (values: Partial<Form>) => onEdit((form) => ({ ...form, ...values }))
   return (
@@ -54,16 +54,18 @@ export function CalculationForm({ options, form, onEdit }: Props) {
           />
         }
       >
-        <CheckLine
-          checked={form.multa}
-          onChange={(multa) => change({ multa })}
-          label={t('viajud.calc.fine')}
-        />
-        <CheckLine
-          checked={form.honorarios}
-          onChange={(honorarios) => change({ honorarios })}
-          label={t('viajud.calc.fees')}
-        />
+        <View style={styles.checks}>
+          <CheckLine
+            checked={form.multa}
+            onChange={(multa) => change({ multa })}
+            label={t('viajud.calc.fine')}
+          />
+          <CheckLine
+            checked={form.honorarios}
+            onChange={(honorarios) => change({ honorarios })}
+            label={t('viajud.calc.fees')}
+          />
+        </View>
         <Percentages
           rows={form.acrescimos}
           onEdit={(edit) => onEdit((form) => ({ ...form, acrescimos: edit(form.acrescimos) }))}
@@ -227,6 +229,56 @@ function Half({ children }: { children?: ReactNode }) {
   return <View style={[styles.half, { flexBasis: width }]}>{children}</View>
 }
 
+function Description({
+  row,
+  onChange,
+  placeholder
+}: {
+  row: { descricao: string }
+  onChange: (change: { descricao: string }) => void
+  placeholder: string
+}) {
+  return (
+    <Field label={t('viajud.calc.description')}>
+      <Input
+        value={row.descricao}
+        onChangeText={(descricao) => onChange({ descricao })}
+        placeholder={placeholder}
+      />
+    </Field>
+  )
+}
+
+function ValueAndDate({
+  row,
+  onChange,
+  dateLabel
+}: {
+  row: { valor: string; data: string }
+  onChange: (change: { valor: string } | { data: string }) => void
+  dateLabel: string
+}) {
+  const styles = useStyles()
+  return (
+    <View style={styles.pair}>
+      <Half>
+        <Field label={t('viajud.calc.value')}>
+          <DecimalInput
+            value={row.valor}
+            onChange={(valor) => onChange({ valor })}
+            placeholder="0,00"
+          />
+        </Field>
+      </Half>
+      <Half>
+        <Field label={dateLabel}>
+          <DateField title={dateLabel} value={row.data} onChange={(data) => onChange({ data })} />
+        </Field>
+      </Half>
+    </View>
+  )
+}
+
 function Instalments({
   rows,
   onEdit,
@@ -262,33 +314,12 @@ function Instalments({
               onEdit((rows) => (rows.length > 1 ? removeRow(index)(rows) : [emptyInstalment()]))
             }
           >
-            <Field label={t('viajud.calc.description')}>
-              <Input
-                value={row.descricao}
-                onChangeText={(descricao) => change({ descricao })}
-                placeholder={t('viajud.calc.instalmentPlaceholder')}
-              />
-            </Field>
-            <View style={styles.pair}>
-              <Half>
-                <Field label={t('viajud.calc.value')}>
-                  <DecimalInput
-                    value={row.valor}
-                    onChange={(valor) => change({ valor })}
-                    placeholder="0,00"
-                  />
-                </Field>
-              </Half>
-              <Half>
-                <Field label={t('viajud.calc.baseDate')}>
-                  <DateField
-                    title={t('viajud.calc.baseDate')}
-                    value={row.data}
-                    onChange={(data) => change({ data })}
-                  />
-                </Field>
-              </Half>
-            </View>
+            <Description
+              row={row}
+              onChange={change}
+              placeholder={t('viajud.calc.instalmentPlaceholder')}
+            />
+            <ValueAndDate row={row} onChange={change} dateLabel={t('viajud.calc.baseDate')} />
             <View style={styles.pair}>
               <Half>
                 <Field label={t('viajud.calc.interestSince')}>
@@ -312,7 +343,7 @@ function Instalments({
               </Half>
             </View>
             {noDate ? (
-              <Text size="xs" color="warning600" accessibilityLiveRegion="polite">
+              <Text size="xs" color="warning600">
                 {t('app.calc.noInterestDate')}
               </Text>
             ) : null}
@@ -333,7 +364,6 @@ function Payments({
   rows: Form['abatimentos']
   onEdit: Edit<Form['abatimentos']>
 }) {
-  const styles = useStyles()
   return (
     <Card
       title={t('viajud.calc.payments')}
@@ -355,33 +385,12 @@ function Payments({
               first={index === 0}
               onRemove={() => onEdit(removeRow(index))}
             >
-              <Field label={t('viajud.calc.description')}>
-                <Input
-                  value={row.descricao}
-                  onChangeText={(descricao) => change({ descricao })}
-                  placeholder={t('viajud.calc.paymentPlaceholder')}
-                />
-              </Field>
-              <View style={styles.pair}>
-                <Half>
-                  <Field label={t('viajud.calc.value')}>
-                    <DecimalInput
-                      value={row.valor}
-                      onChange={(valor) => change({ valor })}
-                      placeholder="0,00"
-                    />
-                  </Field>
-                </Half>
-                <Half>
-                  <Field label={t('globals.terms.date')}>
-                    <DateField
-                      title={t('globals.terms.date')}
-                      value={row.data}
-                      onChange={(data) => change({ data })}
-                    />
-                  </Field>
-                </Half>
-              </View>
+              <Description
+                row={row}
+                onChange={change}
+                placeholder={t('viajud.calc.paymentPlaceholder')}
+              />
+              <ValueAndDate row={row} onChange={change} dateLabel={t('globals.terms.date')} />
             </RowBox>
           )
         })
@@ -408,13 +417,11 @@ function Percentages({
         removeLabel={t('viajud.calc.removePercentage', { number: index + 1 })}
         onRemove={() => onEdit(removeRow(index))}
       >
-        <Field label={t('viajud.calc.description')}>
-          <Input
-            value={row.descricao}
-            onChangeText={(descricao) => change({ descricao })}
-            placeholder={t('viajud.calc.additionPlaceholder')}
-          />
-        </Field>
+        <Description
+          row={row}
+          onChange={change}
+          placeholder={t('viajud.calc.additionPlaceholder')}
+        />
         <Field label={t('viajud.calc.percentage')}>
           <DecimalInput
             value={row.percentual}
@@ -429,6 +436,7 @@ function Percentages({
 
 const useStyles = createStyles((colors) => ({
   fields: { gap: space(5) },
+  checks: { gap: space(3) },
   row: { gap: space(3) },
   rowLine: {
     marginTop: space(4),

@@ -13,7 +13,7 @@ import { showUnanswered } from '@/features/viajud/filing/order'
 import { watchViajud } from '@/features/viajud/live'
 import { events } from '@/realtime/events'
 import { useNetwork } from '@/realtime/network'
-import { connect, disconnect, pause, resume } from '@/realtime/socket'
+import { connect, disconnect, pause, resume, useConnection } from '@/realtime/socket'
 import { onSignOut, refreshAgent } from './index'
 import { watchLock } from './lock'
 import { comeBack, watchPresence } from './presence'
@@ -35,6 +35,10 @@ export function startServices() {
   const network = useNetwork.subscribe(({ online }, before) => {
     if (online && !before.online) resume()
   })
+  // The server also closes the connection of a session it has ended, from another phone or by the office.
+  const connection = useConnection.subscribe(({ connecting }, before) => {
+    if (connecting && !before.connecting) void refreshAgent().catch(() => undefined)
+  })
   events.on('reconnected', comeBack)
   // An order to a court the app was closed in the middle of.
   void showUnanswered()
@@ -52,12 +56,15 @@ export function startServices() {
   return () => {
     app.remove()
     network()
+    connection()
     events.off('reconnected', comeBack)
     stops.forEach((stop) => stop())
     disconnect()
   }
 }
 
+// The server closes the connection of who leaves, which would be taken for a session it has ended.
+onSignOut(disconnect, 'before')
 // Nothing of one person stays for the next one.
 onSignOut(() => {
   queryClient.clear()

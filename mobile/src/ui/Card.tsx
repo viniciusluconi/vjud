@@ -1,22 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, radius, space, withAlpha } from '@/theme'
+import { useAnnounce } from './announce'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
+import { usePulse } from './usePulse'
 
 interface CardProps {
   title?: string
-  count?: number
   /** Buttons at the end of the title's line. */
   actions?: ReactNode
   children?: ReactNode
@@ -26,22 +21,15 @@ interface CardProps {
 }
 
 /** Card is a bordered box, with an optional title. */
-export function Card({ title, count, actions, children, flush, style }: CardProps) {
+export function Card({ title, actions, children, flush, style }: CardProps) {
   const styles = useStyles()
   return (
     <View style={[styles.card, style]}>
       {title ? (
         <View style={styles.header}>
-          <View style={styles.title}>
-            <Text size="base" weight="semibold" accessibilityRole="header" style={styles.shrink}>
-              {title}
-            </Text>
-            {count === undefined ? null : (
-              <Text color="mutedForeground" tabular>
-                {count}
-              </Text>
-            )}
-          </View>
+          <Text size="base" weight="semibold" accessibilityRole="header" style={styles.title}>
+            {title}
+          </Text>
           {actions}
         </View>
       ) : null}
@@ -63,12 +51,10 @@ export function Card({ title, count, actions, children, flush, style }: CardProp
 /** FoldingCard opens and closes at its title. */
 export function FoldingCard({
   title,
-  count,
   children,
   initiallyOpen = false
 }: {
   title: string
-  count?: number
   children: ReactNode
   initiallyOpen?: boolean
 }) {
@@ -83,16 +69,9 @@ export function FoldingCard({
         accessibilityState={{ expanded: open }}
         style={styles.fold}
       >
-        <View style={styles.title}>
-          <Text size="base" weight="semibold" style={styles.shrink}>
-            {title}
-          </Text>
-          {count === undefined ? null : (
-            <Text color="mutedForeground" tabular>
-              {count}
-            </Text>
-          )}
-        </View>
+        <Text size="base" weight="semibold" style={styles.title}>
+          {title}
+        </Text>
         <Icon
           name={open ? 'expand-less-rounded' : 'expand-more-rounded'}
           size={20}
@@ -125,13 +104,7 @@ export function Separator({
 /** Skeleton holds the place of what is still loading. */
 export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   const styles = useStyles()
-  const pulse = useSharedValue(1)
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(0.5, { duration: 1000 }), -1, true))
-    return () => cancelAnimation(pulse)
-  }, [pulse])
-  const animated = useAnimatedStyle(() => ({ opacity: pulse.get() }))
-  return <Animated.View style={[styles.skeleton, style, animated]} />
+  return <Animated.View style={[styles.skeleton, style, usePulse()]} />
 }
 
 /** SkeletonList is a stack of blocks where a list will be. */
@@ -178,6 +151,7 @@ export function NoteBox({
   style?: StyleProp<ViewStyle>
 }) {
   const styles = useStyles()
+  useAnnounce((tone === 'error' || tone === 'progress') && typeof children === 'string' && children)
   return (
     <View
       style={[
@@ -186,7 +160,6 @@ export function NoteBox({
         tone === 'error' && styles.noteError,
         style
       ]}
-      accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
     >
       <View style={styles.noteIcon}>
@@ -224,8 +197,7 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(4),
     paddingTop: space(3)
   },
-  title: { flexDirection: 'row', alignItems: 'baseline', gap: space(2), flexShrink: 1 },
-  shrink: { flexShrink: 1 },
+  title: { flexShrink: 1 },
   body: { paddingHorizontal: space(4), paddingTop: space(2), paddingBottom: space(4) },
   bodyAlone: { paddingTop: space(4) },
   folded: { paddingTop: 0 },

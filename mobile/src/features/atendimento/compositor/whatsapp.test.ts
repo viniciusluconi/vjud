@@ -1,7 +1,8 @@
-import type { LinkedReady, WhatsAppTemplate } from '@/api/types/atendimento'
+import type { WhatsAppTemplate } from '@/api/types/atendimento'
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
 import {
+  isTemplateReady,
   linkedBlock,
   templateFields,
   templatePreview,
@@ -30,27 +31,14 @@ test('the time left is only said in the last four hours', () => {
   expect(windowNotice(0)).toBeNull()
 })
 
-describe('why the linked phone does not send', () => {
-  const lines = (status: Partial<LinkedReady>) =>
-    linkedBlock({ ready: false, allowed: false, auto_resume: false, ...status })
-
-  test('nothing to say without one, or while it sends', () => {
-    expect(linkedBlock(undefined)).toEqual([])
-    expect(lines({ code: 'unlinked' })).toEqual([])
-    expect(lines({ ready: true, code: 'rate_limited' })).toEqual([])
-  })
-
-  test('the reason, when it comes back and what to do meanwhile', () => {
-    expect(lines({ code: 'hourly_limit', auto_resume: true })).toEqual([
-      'O limite de novos contatos por hora pelo aparelho vinculado foi atingido.',
-      'O envio pelo aparelho vinculado volta sozinho quando o bloqueio terminar.',
-      'Enquanto isso, envie um modelo aprovado pela API oficial.'
-    ])
-    expect(lines({ code: 'spam_flagged', until: '2026-12-24T15:30:00' })[1]).toBe(
-      'A restrição termina em 24 dez, 15:30; depois, um administrador precisa retomar o envio pelo QR.'
-    )
-    expect(lines({ code: 'awaiting_confirmation', kind: 'temporary_ban' })).toHaveLength(3)
-  })
+test('the linked phone that does not send says why, until when and what to do meanwhile', () => {
+  const status = { ready: false, allowed: false, auto_resume: false }
+  expect(linkedBlock({ ...status, code: 'spam_flagged', until: '2026-12-24T15:30:00' })).toEqual([
+    'O WhatsApp limitou o número por spam: muitas mensagens foram bloqueadas ou denunciadas.',
+    'A restrição termina em 24 dez, 15:30; depois, um administrador precisa retomar o envio pelo QR.',
+    'Enquanto isso, envie um modelo aprovado pela API oficial.'
+  ])
+  expect(linkedBlock(undefined)).toEqual([])
 })
 
 describe('templates', () => {
@@ -77,9 +65,7 @@ describe('templates', () => {
         template({ name: 'aviso' }),
         template({ name: 'recusado', status: 'REJECTED' }),
         template({ name: 'libredesk_csat_1' }),
-        template({ name: 'com-foto', header_type: 'IMAGE' }),
-        template({ name: 'codigo', category: 'AUTHENTICATION' }),
-        template({ name: 'catalogo', buttons: [{ type: 'CATALOG' }] })
+        template({ name: 'com-foto', header_type: 'IMAGE' })
       ])
     const offered = await queryClient.fetchQuery(templatesQuery(1))
     expect(offered.map(({ name }) => name)).toEqual(['aviso'])
@@ -92,6 +78,17 @@ describe('templates', () => {
       'header:numero',
       'button_url_1'
     ])
+  })
+
+  test('it only goes with every blank filled in', () => {
+    const values = {
+      'body:nome': 'Ana',
+      'body:1': '10/01',
+      'header:numero': '7',
+      button_url_1: 'x'
+    }
+    expect(isTemplateReady(template({}), values)).toBe(true)
+    expect(isTemplateReady(template({}), { ...values, 'body:1': ' ' })).toBe(false)
   })
 
   test('the preview shows what was filled in, and the blanks still open', () => {

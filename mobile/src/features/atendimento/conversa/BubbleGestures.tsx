@@ -23,8 +23,8 @@ const LONG_PRESS_MS = 350
 const BACK_MS = 200
 
 export interface BubbleGesturesRef {
-  /** Opens the menu for who cannot hold the bubble. */
-  openMenu: () => void
+  /** Where the bubble is on the screen. */
+  measure: () => Promise<Frame>
 }
 
 interface Props {
@@ -33,7 +33,7 @@ interface Props {
   canReply: boolean
   onReply: () => void
   /** Undefined when the message has no menu. */
-  onLongPress?: (frame: Frame) => void
+  onLongPress?: () => void
   children: ReactNode
   style?: StyleProp<ViewStyle>
 }
@@ -45,19 +45,20 @@ interface Props {
 export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, style }: Props) {
   const styles = useStyles()
   const bubble = useAnimatedRef<Animated.View>()
-  const size = useSharedValue({ width: 0, height: 0 })
   const pulled = useSharedValue(0)
   const ready = useSharedValue(false)
 
-  const open = (frame: Frame) => {
-    haptics.light()
-    onLongPress?.(frame)
-  }
-
   useImperativeHandle(ref, () => ({
-    openMenu: () =>
-      bubble.current?.measureInWindow((x, y, width, height) => open({ x, y, width, height }))
+    measure: () =>
+      new Promise((resolve) =>
+        bubble.current?.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }))
+      )
   }))
+
+  const hold = () => {
+    haptics.light()
+    onLongPress?.()
+  }
 
   const pull = Gesture.Pan()
     .enabled(canReply)
@@ -82,9 +83,7 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
   const press = Gesture.LongPress()
     .enabled(onLongPress !== undefined)
     .minDuration(LONG_PRESS_MS)
-    .onStart(({ absoluteX, absoluteY, x, y }) =>
-      runOnJS(open)({ x: absoluteX - x, y: absoluteY - y, ...size.get() })
-    )
+    .onStart(() => runOnJS(hold)())
 
   const moved = useAnimatedStyle(() => ({ transform: [{ translateX: pulled.get() }] }))
   const arrow = useAnimatedStyle(() => {
@@ -100,13 +99,7 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
         </View>
       </Animated.View>
       <GestureDetector gesture={Gesture.Race(pull, press)}>
-        <Animated.View
-          ref={bubble}
-          style={moved}
-          onLayout={({ nativeEvent: { layout } }) =>
-            size.set({ width: layout.width, height: layout.height })
-          }
-        >
+        <Animated.View ref={bubble} style={moved}>
           {children}
         </Animated.View>
       </GestureDetector>

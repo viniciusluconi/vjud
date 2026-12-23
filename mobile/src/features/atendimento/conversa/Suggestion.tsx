@@ -2,41 +2,22 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import type { AISuggestion, Message } from '@/api/types/atendimento'
-import { t, type TextKey } from '@/i18n'
+import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { clockTime } from '@/lib/dates'
 import { useCan } from '@/session/store'
+import { hasAISuggestion, suggestionResultKey } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Text } from '@/ui/Text'
 import { isDeleted } from './messageActions'
 import { decideSuggestion } from './requests'
 
-const RESULTS: Record<NonNullable<AISuggestion['result']>, TextKey> = {
-  sent: 'conversation.aiSuggestion.resultSent',
-  silent: 'conversation.aiSuggestion.resultSilent',
-  failed: 'conversation.aiSuggestion.resultFailed',
-  window_closed: 'conversation.aiSuggestion.resultWindowClosed',
-  superseded: 'conversation.aiSuggestion.resultSuperseded'
-}
-
 /** suggestionOf is what an AI assistant's note proposes to the team, when it proposes something. */
 export function suggestionOf(message: Message): AISuggestion | null {
-  const suggestion = message.meta.ai_suggestion
   const proposes =
-    message.private &&
-    message.author.type === 'ai_assistant' &&
-    !isDeleted(message) &&
-    suggestion?.items?.length &&
-    suggestion.status
-  return proposes ? suggestion : null
-}
-
-/** suggestionResult says what the AI did after its suggestion was accepted. */
-function suggestionResult({ status, applied_at: applied, result }: AISuggestion) {
-  if (status !== 'accepted') return null
-  if (!applied) return t('conversation.aiSuggestion.working')
-  return t(RESULTS[result ?? 'failed'] ?? RESULTS.failed)
+    hasAISuggestion(message) && message.author.type === 'ai_assistant' && !isDeleted(message)
+  return proposes ? message.meta.ai_suggestion! : null
 }
 
 /** Suggestion lets the team accept or refuse what the AI proposes, and then says how it ended. */
@@ -82,7 +63,7 @@ export function Suggestion({
 
   const accepted = suggestion.status === 'accepted'
   const { decided_by: name, decided_at: at } = suggestion
-  const result = suggestionResult(suggestion)
+  const result = suggestionResultKey(suggestion)
   return (
     <View style={styles.box}>
       <View style={styles.decision}>
@@ -105,7 +86,7 @@ export function Suggestion({
       </View>
       {result ? (
         <Text size="xs" color="mutedForeground" style={styles.result}>
-          {result}
+          {t(result)}
         </Text>
       ) : null}
     </View>

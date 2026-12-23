@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode
+} from 'react'
 import { StyleSheet, View, type ViewProps } from 'react-native'
 import Animated, {
   Easing,
@@ -10,10 +17,12 @@ import { create } from 'zustand'
 
 import { t } from '@/i18n'
 import { clockTime, dayName } from '@/lib/dates'
+import { onSignOut } from '@/session'
 import { createStyles, easing, radius, space, useTheme, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { Chip, DayChip } from './Bubble'
+import { RowContext } from './context'
 import { MessageBubble } from './MessageBubble'
 import type { Row, Unread } from './rows'
 
@@ -62,6 +71,14 @@ function Light({ kind }: { kind: FlashKind }) {
   )
 }
 
+// ---------------------------------------------------------------- what was already on the screen
+
+const useSeen = create<Record<string, true>>(() => ({}))
+onSignOut(() => useSeen.setState({}, true))
+
+export const markSeen = (rows: Row[]) =>
+  useSeen.setState(Object.fromEntries(rows.map(({ key }) => [key, true])))
+
 // ---------------------------------------------------------------- rows
 
 const ENTER_MS = 200
@@ -80,11 +97,50 @@ function SlideIn({ style, children }: ViewProps) {
   return <Animated.View style={[style, sliding]}>{children}</Animated.View>
 }
 
+interface MessageRowProps {
+  id: string
+  /** How much taller the row is, or shorter when it is negative. */
+  onGrow: (height: number) => void
+  children: ReactNode
+}
+
+/** MessageRow measures how much a message grows from the moment the person opens more of it. */
+function MessageRow({ id, onGrow, children }: MessageRowProps) {
+  const seen = useSeen((rows) => id in rows)
+  const row = useRef<ComponentRef<typeof View>>(null)
+  const height = useRef(0)
+  const [times, setTimes] = useState(0)
+  const measured = (now: number) => {
+    const grown = now - height.current
+    height.current = now
+    if (times && grown) onGrow(grown)
+  }
+  // A text has its new height before it is on the screen, and the list moves with it. The page of an e-mail takes
+  // longer, and tells its own by `onLayout`.
+  useLayoutEffect(() => {
+    if (times) row.current?.measure((_x, _y, _width, now) => measured(now))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [times])
+  return (
+    <RowContext value={{ seen, unfold: () => setTimes(times + 1) }}>
+      <View ref={row} onLayout={({ nativeEvent }) => measured(nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </RowContext>
+  )
+}
+
 const unreadLabel = ({ count, many }: Unread) =>
   many ? t('app.thread.unreadMany', { count }) : t('aiThread.unreadDivider', { count }, count)
 
+interface Props {
+  row: Row
+  fresh: boolean
+  onGrow: MessageRowProps['onGrow']
+}
+
 /** ThreadRow is one line of the thread. One that has just arrived slides in. */
-export function ThreadRow({ row, fresh }: { row: Row; fresh: boolean }) {
+export function ThreadRow({ row, fresh, onGrow }: Props) {
   const styles = useStyles()
   // Decided once: it is no longer new by the next time it is drawn.
   const [arrives] = useState(fresh)
@@ -115,7 +171,9 @@ export function ThreadRow({ row, fresh }: { row: Row; fresh: boolean }) {
           </Text>
         </Chip>
       ) : (
-        <MessageBubble message={row.message} first={row.first} outgoing={row.outgoing} />
+        <MessageRow id={row.key} onGrow={onGrow}>
+          <MessageBubble message={row.message} first={row.first} outgoing={row.outgoing} />
+        </MessageRow>
       )}
       <FlashLight uuid={row.message.uuid} />
     </Frame>

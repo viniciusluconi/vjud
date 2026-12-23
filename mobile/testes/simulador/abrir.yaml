@@ -10,4 +10,4 @@ appId: com.viniciusluconi.vjud
       - tapOn: Abrir
 - waitForAnimationToEnd:
     timeout: 8000
-- takeScreenshot: ${PASTA}/${NOME}
+- takeScreenshot: ${NOME}

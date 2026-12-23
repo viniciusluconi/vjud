@@ -9,6 +9,7 @@ import { RULES_EXPORT_PATH } from '@/api/viajud'
 import { shareFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
 import { createStyles, radius, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { Button } from '@/ui/Button'
 import { Card, NoteBox, SkeletonList } from '@/ui/Card'
 import { Header } from '@/ui/Header'
@@ -98,7 +99,7 @@ export function RulesScreen() {
               <EmptyState
                 icon="school-outline-rounded"
                 title={t('viajud.rules.empty')}
-                description={t('viajud.rules.emptyDescription')}
+                description={canWrite ? t('viajud.rules.emptyDescription') : undefined}
               />
             )}
           </View>
@@ -154,7 +155,7 @@ function ListTop({ rules }: { rules: Rule[] }) {
         {t('viajud.rules.registered')}
       </Text>
       {rules.length ? (
-        <Text size="xs" color="mutedForeground" accessibilityLiveRegion="polite">
+        <Text size="xs" color="mutedForeground">
           {t('viajud.rules.activeOf', { active, total: rules.length }, active)}
         </Text>
       ) : null}
@@ -165,6 +166,7 @@ function ListTop({ rules }: { rules: Rule[] }) {
 function NewRule() {
   const styles = useStyles()
   const { text, since } = useWriting()
+  useAnnounce(since !== null && t('viajud.rules.writing'))
   return (
     <Card title={t('viajud.rules.new')} style={styles.new}>
       <View style={styles.form}>

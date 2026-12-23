@@ -8,7 +8,8 @@ import { createStyles, space, useTheme, withAlpha } from '@/theme'
 import { shadows } from '@/theme/effects'
 import { Text } from './Text'
 
-const HIT = 12
+// Around the 18 points of the drawing, for a target of 44.
+const HIT = 13
 
 interface ToggleProps {
   checked: boolean
@@ -71,7 +72,7 @@ export function CheckLine({
         onChange(!checked)
       }}
       disabled={disabled}
-      hitSlop={4}
+      hitSlop={{ top: 8, bottom: 8 }}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityHint={hint}
@@ -164,6 +165,9 @@ function showTab(bar: TabBar, value: string, animated: boolean) {
   bar.placed = true
 }
 
+// The iPhone has no word for a tab, an entry of a menu or a field that opens a list: each one is a button there, and
+// what is chosen or open comes from its state and its label.
+
 /** Tabs are pills inside a track. When they do not fit they scroll to the edges of the screen. */
 export function Tabs<T extends string>({ items, value, onChange, fill, style }: TabsProps<T>) {
   const styles = useStyles()
@@ -174,7 +178,7 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
     if (!bar.current.placed) showTab(bar.current, value, false)
   }
   const track = (
-    <View style={[styles.tabs, fill && styles.tabsFill]} accessibilityRole="tablist">
+    <View style={[styles.tabs, fill && styles.tabsFill]}>
       {items.map((item) => {
         const active = item.value === value
         return (
@@ -189,8 +193,11 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
               measured({ tabs: { ...bar.current.tabs, [item.value]: layout } })
             }
             hitSlop={{ top: 6, bottom: 6 }}
-            accessibilityRole="tab"
-            accessibilityLabel={item.accessibilityLabel ?? item.label}
+            accessibilityRole="button"
+            accessibilityLabel={
+              item.accessibilityLabel ??
+              (item.count === undefined ? item.label : `${item.label}, ${item.count}`)
+            }
             accessibilityState={{ selected: active }}
             style={[styles.tab, fill && styles.tabFill, active && styles.tabActive]}
           >
@@ -205,7 +212,7 @@ export function Tabs<T extends string>({ items, value, onChange, fill, style }: 
               {item.label}
             </Text>
             {item.count === undefined ? null : (
-              <Text color="mutedForeground" tabular>
+              <Text weight="medium" color="mutedForeground" tabular>
                 {item.count}
               </Text>
             )}

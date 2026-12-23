@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 
-import { errorMessage, isUncertain } from '@/api/errors'
+import { failureText } from '@/api/failure'
 import { viajudApi } from '@/api/viajud'
 import { t, tAny } from '@/i18n'
 import { generatedRulesSummary } from '@/shared/viajud'
@@ -21,9 +21,7 @@ async function createRule(id: number, text: string) {
     changeDraft(id, { createdRule: { from: text, summary } })
     toast.success(summary)
   } catch (error) {
-    toast.error(
-      isUncertain(error) ? `${errorMessage(error)} ${t('app.rule.uncertain')}` : errorMessage(error)
-    )
+    toast.error(failureText(error, t('app.rule.uncertain')))
   } finally {
     changeDraft(id, { writingRule: false })
   }

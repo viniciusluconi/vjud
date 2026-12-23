@@ -1,13 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { View, type DimensionValue } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 
 import { errorMessage, isOffline } from '@/api/errors'
 import { t } from '@/i18n'
@@ -17,6 +10,7 @@ import { createStyles, radius, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
+import { usePulse } from '@/ui/usePulse'
 
 /** ListMessage takes the place of the rows when there is none. */
 export function ListMessage({
@@ -100,16 +94,9 @@ const WITH_COUNT = [true, false, false, true, false]
 /** ListSkeleton holds the place of the rows the first time. */
 export function ListSkeleton() {
   const styles = useStyles()
-  const pulse = useSharedValue(1)
-  useEffect(() => {
-    const fade = { duration: 1200, easing: Easing.inOut(Easing.ease) }
-    pulse.set(withRepeat(withTiming(0.55, fade), -1, true))
-    return () => cancelAnimation(pulse)
-  }, [pulse])
-  const fade = useAnimatedStyle(() => ({ opacity: pulse.get() }))
   return (
     <Animated.View
-      style={fade}
+      style={usePulse(1, 0.55, 1200)}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('globals.terms.loading')}

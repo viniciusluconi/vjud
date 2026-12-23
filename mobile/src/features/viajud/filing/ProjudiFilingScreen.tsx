@@ -15,11 +15,10 @@ import {
 } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { NoteBox } from '@/ui/Card'
-import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { CourtScreen } from './CourtScreen'
 import { useOrder } from './order'
-import { CaseResults, Outcome, type Results } from './Outcome'
+import { Outcome, type Results } from './Outcome'
 import { ExcludedCases, isExcluded, StartOver, Subheading } from './parts'
 import { ProjudiFilingItem, type Draft } from './ProjudiFilingItem'
 import { Review, type ReviewProps } from './Review'
@@ -115,18 +114,14 @@ function ProjudiFiling({ ids, startOver }: ReviewProps) {
         }
       }
     >
-      {error ? <ErrorState error={error} onRetry={() => startOver()} /> : null}
-      {order.failure ? (
-        <Outcome kind="projudiFiling" failure={order.failure} startOver={() => startOver()} />
-      ) : null}
-      {results ? (
-        <CaseResults
-          kind="projudiFiling"
-          results={results}
-          excluded={excluded}
-          startOver={startOver}
-        />
-      ) : null}
+      <Outcome
+        kind="projudiFiling"
+        error={error}
+        failure={order.failure}
+        results={results}
+        excluded={excluded}
+        startOver={startOver}
+      />
       {reviewing ? (
         <>
           <CertificateLine certificate={certificate} />

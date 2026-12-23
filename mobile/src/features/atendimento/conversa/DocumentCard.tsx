@@ -1,24 +1,20 @@
 import { Image } from 'expo-image'
-import { useState } from 'react'
+import { use, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
 
+import { downloadFile } from '@/features/arquivos/files'
 import { t } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import { documentLabel, fileExtension } from '@/shared/atendimento'
 import { createStyles, space, useTheme, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
-import {
-  documentDetails,
-  documentType,
-  fileExtension,
-  filePath,
-  pictureSource,
-  type FileLike
-} from './attachments'
+import { countPages } from '../../../../modules/visualizador'
+import { documentDetails, filePath, PREVIEW_MAX_BYTES, type FileLike } from './attachments'
+import { RowContext } from './context'
+import { fileReader } from './fileReader'
 
-// Larger ones keep the plain card: their first page would cost the whole file.
-const STRIP_MAX_BYTES = 25 * 1024 * 1024
 const WIDTH = 330
 
 const KINDS: [extensions: string[], color: string][] = [
@@ -38,12 +34,9 @@ export function DocumentIcon({ name }: { name: string }) {
     KINDS.find(([extensions]) => extensions.includes(extension))?.[1] ?? colors.mutedForeground
   return (
     <View style={styles.icon}>
-      <Svg width={26} height={30} viewBox="0 0 26 30">
-        <Path d="M3 0h14.5L26 8.5V27a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3Z" fill={color} />
-        <Path d="M17.5 0v6a2.5 2.5 0 0 0 2.5 2.5h6Z" fill={fixedColors.white} fillOpacity={0.45} />
-      </Svg>
+      <Icon name="draft-rounded" size={34} tint={color} />
       <Text align="center" allowFontScaling={false} style={styles.type}>
-        {documentType(name)}
+        {documentLabel({ name })}
       </Text>
     </View>
   )
@@ -56,15 +49,26 @@ interface Props {
   onOpen: (file: FileLike) => void
 }
 
+/** The first page and the number of them cost the whole file, which is brought once for both. */
+const { useRead: usePdf } = fileReader(async (file) => {
+  const uri = await downloadFile({ name: file.name, path: filePath(file) })
+  return { uri, pages: await countPages(uri) }
+})
+
 /** documentWidth is as wide as WhatsApp's document, when there is room. */
 export const documentWidth = (room: number) => Math.min(WIDTH, room)
 
-/** DocumentCard is a file with its icon, name, type and size. A PDF shows the top of its first page. */
+/**
+ * DocumentCard is a file with its icon, name, type and size. A PDF also shows the top of its first page and how many
+ * it has.
+ */
 export function DocumentCard({ file, room, onOpen }: Props) {
   const styles = useStyles()
+  const { seen } = use(RowContext)
   const [unreadable, setUnreadable] = useState(false)
-  const strip =
-    !unreadable && fileExtension(file.name) === 'pdf' && file.size <= STRIP_MAX_BYTES && file.uuid
+  const opens =
+    fileExtension(file.name) === 'pdf' && file.size <= PREVIEW_MAX_BYTES && file.uuid !== ''
+  const pdf = usePdf(file, opens && seen)
   return (
     <Pressable
       onPress={() => onOpen(file)}
@@ -76,9 +80,9 @@ export function DocumentCard({ file, room, onOpen }: Props) {
         pressed && styles.pressed
       ]}
     >
-      {strip ? (
+      {opens && pdf !== null && !unreadable ? (
         <Image
-          source={pictureSource(filePath(file))}
+          source={pdf && { uri: pdf.uri }}
           contentFit="cover"
           contentPosition="top"
           cachePolicy="memory"
@@ -94,7 +98,7 @@ export function DocumentCard({ file, room, onOpen }: Props) {
             {file.name}
           </Text>
           <Text size="11" color="mutedForeground" style={styles.details}>
-            {documentDetails(file)}
+            {documentDetails(file, pdf?.pages)}
           </Text>
         </View>
       </View>
@@ -119,14 +123,14 @@ const useStyles = createStyles((colors, { scheme }) => ({
     paddingHorizontal: 19,
     paddingVertical: 13
   },
-  icon: { width: 26, height: 30 },
+  icon: { width: 30, height: 34, alignItems: 'center' },
   type: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 4,
     color: fixedColors.white,
-    fontFamily: fonts.bold,
+    ...fonts.bold,
     fontSize: 7,
     lineHeight: 9
   },

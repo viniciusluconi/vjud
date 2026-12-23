@@ -45,6 +45,7 @@ export function SearchTools({ filters, onFilters, sorts, sort, onSort }: Props) 
             const chosen = await chooseFilters(filters)
             if (chosen) onFilters(chosen)
           }}
+          hitSlop={2}
           accessibilityRole="button"
           accessibilityLabel={count ? `${label}, ${count}` : label}
           style={({ pressed }) => [styles.filter, pressed && styles.pressed]}

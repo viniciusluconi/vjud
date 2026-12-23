@@ -82,12 +82,25 @@ test('older messages that do not come leave the thread as it was, and can be ask
 })
 
 test('reading again keeps what was loaded, and the messages that did not change', () => {
-  const known = { messages: range(60, 1), total: 60 }
+  const known = joinNewest(undefined, page(range(60, 1)))
   const joined = joinNewest(known, page(range(62, 33), { total: 62 }))
   expect(joined.messages.map(({ id }) => id)).toEqual(
     Array.from({ length: 62 }, (_, index) => 62 - index)
   )
   expect(joined.messages[10]).toBe(known.messages[8])
+})
+
+test('the addresses of the files are the ones signed last, before the old ones end', () => {
+  const email = (signature: string) =>
+    message({ id: 1, content: `<img src="/a?sig=${signature}">` })
+  const now = jest.spyOn(Date, 'now')
+  const start = Date.now()
+  const thread = joinNewest(undefined, page([email('1')]))
+  now.mockReturnValue(start + 5 * 60_000)
+  expect(joinNewest(thread, page([email('2')])).messages[0]).toBe(thread.messages[0])
+  now.mockReturnValue(start + 25 * 60_000)
+  expect(joinNewest(thread, page([email('3')])).messages[0]!.content).toContain('sig=3')
+  now.mockRestore()
 })
 
 test('after so long away that there is a gap, the thread starts again from the newest', () => {

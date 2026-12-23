@@ -32,8 +32,8 @@ export function MessageField({ ref, onSelect, label, fill, style, ...props }: Fi
       accessibilityLabel={label ?? props.placeholder}
       placeholderTextColor={colors.mutedForeground}
       style={[
-        { fontFamily: fonts.normal, color: colors.foreground, padding: 0 },
-        fill && { flex: 1 },
+        { ...fonts.normal, color: colors.foreground },
+        fill && { flexGrow: 1, height: 0 },
         style
       ]}
     />

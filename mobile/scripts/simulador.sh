@@ -8,13 +8,13 @@ cd "$(dirname "$0")/.."
 
 SERVIDOR="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 APP=build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
-APARELHO_NOME='iPhone 17 Pro'
+APARELHO_NOME='iPhone 18 Pro'
 TRABALHO="$PWD/build/ficticio"
 BANCO="$PWD/build/postgres"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DISABLE_UPDATE_CHECK=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 
 echo '::group::Banco, fila e servidor com dados fictícios'
-# Homebrew has nothing ready for Macs with Intel: it would compile even the compilers, for hours.
+# Homebrew may have to compile them, and then it takes hours.
 MAC="osx-$(uname -m | sed s/x86_//)"
 curl -fsSL -o build/micromamba \
   "https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA:?}/micromamba-$MAC"
@@ -77,11 +77,15 @@ NOMES=(
   -e "CONTATO=$(id "contatos['marcos.antunes']")"
 )
 percorrer() {
-  mkdir -p "capturas/$2"
+  local registros="build/maestro-$1" resultado=0
   # One that hangs is given up, so the others still show their pictures.
   perl -e 'alarm shift; exec @ARGV' 900 \
-    maestro --device "$UDID" test --debug-output "build/maestro-$1" \
-    -e "PASTA=capturas/$2" "${NOMES[@]}" "testes/simulador/$1.yaml"
+    maestro --device "$UDID" test --debug-output "$registros" --flatten-debug-output \
+    "${NOMES[@]}" "testes/simulador/$1.yaml" || resultado=$?
+  # They are among the tool's own records.
+  mkdir -p "capturas/$2"
+  find "$registros" -path '*/takeScreenshot/*' -name '*.png' -exec mv {} "capturas/$2/" \;
+  return "$resultado"
 }
 # A walk that fails does not keep the others from showing their pictures.
 FALHOU=0

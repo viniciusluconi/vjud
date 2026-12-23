@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { startTransition, useEffect, useEffectEvent, useState, type ReactElement } from 'react'
 import { View } from 'react-native'
 
@@ -16,7 +16,7 @@ import { Screen } from '@/ui/Screen'
 import { ErrorNote, QueryView } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { ACTION_ICONS, actionName } from '../actions'
-import { useViajudAgent } from '../agent'
+import { useCaseAgent } from '../agent'
 import { CaseStateBadge } from '../components/badges'
 import {
   CaseMenuButton,
@@ -87,7 +87,7 @@ function CaseView({
   onRefresh: () => Promise<unknown>
 }) {
   const styles = useStyles()
-  const agent = useViajudAgent()
+  const agent = useCaseAgent()
   const { nameOf } = useCourts()
   const tabs = caseTabs(item)
   const isTab = (name: string | undefined): name is CaseTab =>
@@ -98,7 +98,10 @@ function CaseView({
 
   // This same page may be asked for again, at another tab.
   const openAsked = useEffectEvent((name: string | undefined) => {
+    if (!name) return
     if (isTab(name)) pages.open(name)
+    // Once: the same tab may be asked for again after the person has gone to another.
+    router.setParams({ aba: undefined })
   })
   useEffect(() => openAsked(asked), [asked])
 
@@ -111,7 +114,7 @@ function CaseView({
     orientation: caseDraft(item.id).orientation ?? undefined
   }))
   const state: CaseActionState = {
-    running: orders.running,
+    ...orders,
     // What is done in another tab of this page only leads there.
     run: async (action) =>
       action.tab ? pages.openAt(action.tab, rowToAct(item, action)) : orders.run(action)

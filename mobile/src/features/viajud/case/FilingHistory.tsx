@@ -74,7 +74,11 @@ function Filing({ item, record }: { item: CaseDetail; record: FilingRecord }) {
   )
 }
 
-function titleOf(record: FilingRecord, eproc: boolean) {
+/** titleOf is what a record says: the receipt of what went, or the robot's own words. */
+export function titleOf(
+  record: Pick<FilingRecord, 'recibo' | 'mensagem'> & { renuncia?: boolean },
+  eproc: boolean
+) {
   const { recibo: receipt } = record
   if (!receipt) return record.mensagem
   if (!eproc) return t('viajud.message.receipt', { receipt })
@@ -85,7 +89,8 @@ function titleOf(record: FilingRecord, eproc: boolean) {
 
 function deadlinesOf(record: FilingRecord) {
   const events = (record.prazos ?? []).map(({ seq }) => t('viajud.history.event', { number: seq }))
-  return t(record.renuncia ? 'viajud.history.waivedDeadlines' : 'viajud.history.deadlines', {
+  const waived = record.renuncia && record.recibo
+  return t(waived ? 'viajud.history.waivedDeadlines' : 'viajud.history.deadlines', {
     list: events.length ? events.join(', ') : t('viajud.history.noDeadline')
   })
 }

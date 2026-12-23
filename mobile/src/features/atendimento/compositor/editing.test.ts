@@ -66,6 +66,11 @@ describe('what opens a list over the field', () => {
   test('who was already named is not looked for again', () => {
     expect(find('@Ana Lima pode ver|', true)).toBeNull()
   })
+
+  test('a conversation is looked for after somebody was named, or after any "@"', () => {
+    expect(find('@Ana Lima veja a #106|', true)).toMatchObject({ kind: '#', query: '106' })
+    expect(find('Audiência @ 10h, ver #106|', true)).toMatchObject({ kind: '#', query: '106' })
+  })
 })
 
 test('a piece takes the place of what is selected', () => {

@@ -213,5 +213,5 @@ const useStyles = createStyles((colors) => ({
   },
   name: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   right: { right: 0 },
-  grow: { flex: 1 }
+  grow: { flexGrow: 1 }
 }))

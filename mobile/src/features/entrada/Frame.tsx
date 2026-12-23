@@ -1,5 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { AccessibilityInfo, View } from 'react-native'
+import {
+  AccessibilityInfo,
+  Linking,
+  Pressable,
+  View,
+  type StyleProp,
+  type ViewStyle
+} from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import Animated, {
   useAnimatedStyle,
@@ -23,13 +30,17 @@ interface Props {
   /** Changes at each failure, so the card shakes even when the text is the same. */
   attempts?: number
   children: ReactNode
+  /** Under the error, as the way back. */
+  after?: ReactNode
   footer?: ReactNode
 }
 
 const SHAKE = [5, -5, 5, -5, 0]
+/** The site of LibreDesk, which Vjud is made from. */
+const MAKER = 'https://libredesk.io/'
 
 /** Frame is the web's sign-in card: centred, near the top, and it shakes when something is wrong. */
-export function Frame({ title, subtitle, error, attempts = 0, children, footer }: Props) {
+export function Frame({ title, subtitle, error, attempts = 0, children, after, footer }: Props) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const reduceMotion = useReducedMotion()
@@ -73,11 +84,7 @@ export function Frame({ title, subtitle, error, attempts = 0, children, footer }
           </View>
           {children}
           {error ? (
-            <View
-              style={styles.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-            >
+            <View style={styles.error} accessibilityRole="alert">
               <Icon name="warning-outline-rounded" size={16} color="destructive" />
               <View style={styles.errorText}>
                 <Text weight="medium" color="destructive">
@@ -87,10 +94,37 @@ export function Frame({ title, subtitle, error, attempts = 0, children, footer }
               </View>
             </View>
           ) : null}
+          {after}
         </Animated.View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
+        <Text
+          size="xs"
+          color="mutedForeground"
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(MAKER)}
+          style={styles.maker}
+        >
+          {t('helpCenter.poweredBy')} libredesk
+        </Text>
       </KeyboardAwareScrollView>
     </Screen>
+  )
+}
+
+/** FrameLink is a plain link of the sign-in screens. */
+export function FrameLink({
+  label,
+  onPress,
+  style
+}: {
+  label: string
+  onPress: () => void
+  style?: StyleProp<ViewStyle>
+}) {
+  return (
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" style={style}>
+      <Text color="mutedForeground">{label}</Text>
+    </Pressable>
   )
 }
 
@@ -119,5 +153,6 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: withAlpha(colors.destructive, 0.1)
   },
   errorText: { flex: 1, gap: space(1) },
-  footer: { alignItems: 'center', paddingTop: space(4) }
+  footer: { alignItems: 'center', gap: space(3), paddingTop: space(4) },
+  maker: { marginTop: 'auto', paddingTop: space(10) }
 }))

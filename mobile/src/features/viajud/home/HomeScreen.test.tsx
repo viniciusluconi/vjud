@@ -56,6 +56,23 @@ async function open(
   return asked
 }
 
+test('when the courts cannot be read the day still shows, with a notice, and nothing is asked without end', async () => {
+  let failures = 0
+  const asked = await open(viajudHome(), {
+    routes: {
+      [STATE]: () => {
+        failures++
+        throw new Refusal(500, 'Algo deu errado')
+      }
+    }
+  })
+  expect(await screen.findByText('Cumpridas hoje')).toBeOnTheScreen()
+  await act(async () => jest.advanceTimersByTime(5000))
+  expect(await screen.findByText('Algo deu errado')).toBeOnTheScreen()
+  expect(asked.filter(({ what }) => what === HOME).length).toBeLessThanOrEqual(2)
+  expect(failures).toBeLessThanOrEqual(4)
+})
+
 test('a number opens the list it counts, already filtered', async () => {
   await open(
     viajudHome({

@@ -36,9 +36,9 @@ async function open(routes: Parameters<typeof serve>[0], params: Record<string, 
 const press = (name: string) => userEvent.press(screen.getByRole('button', { name }))
 /** Every condition has fields with the same names: `at` says which one, from the top. */
 const pick = async (field: string, option: string, at = 0) => {
-  await userEvent.press(screen.getAllByRole('combobox', { name: field })[at]!)
-  await userEvent.press(await screen.findByRole('menuitem', { name: option }))
-  await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+  await userEvent.press(screen.getAllByRole('button', { name: field })[at]!)
+  await userEvent.press(await screen.findByRole('button', { name: option }))
+  await waitFor(() => expect(screen.queryByTestId('folha')).toBeNull())
 }
 const save = () => press('Salvar')
 
@@ -93,6 +93,29 @@ test('creates the view a step at a time, and opens it', async () => {
   expect(guard).toBeNull()
 })
 
+test('a text to compare with has a field named for what it is', async () => {
+  const asked = await open({ 'POST /api/v1/views/me': { ...stored, id: 9 } })
+  await userEvent.type(screen.getByLabelText('Nome'), 'Empresas')
+  await press('Selecionar campo')
+  await userEvent.type(await screen.findByLabelText('Pesquisar'), 'e-mail')
+  await press('E-mail de contato')
+  await pick('Selecionar operador', 'contém')
+  await userEvent.type(screen.getByLabelText('Valor'), ' empresa.invalid ')
+  await save()
+  await waitFor(() => expect(router.back).toHaveBeenCalled())
+  expect(asked.at(-1)?.body).toMatchObject({
+    filters: {
+      rules: [
+        {
+          rules: [
+            { model: 'users', field: 'email', operator: 'contains', value: 'empresa.invalid' }
+          ]
+        }
+      ]
+    }
+  })
+})
+
 test('changes a stored view, keeping what was not touched', async () => {
   const asked = await open(
     { 'GET /api/v1/views/me': [stored], 'PUT /api/v1/views/me/4': stored },
@@ -102,7 +125,7 @@ test('changes a stored view, keeping what was not touched', async () => {
   await press('Adicionar grupo')
   await pick('Selecionar campo', 'Etiquetas', 1)
   await pick('Selecionar operador', 'não está preenchido', 1)
-  await userEvent.press(screen.getByRole('tab', { name: 'OU' }))
+  await userEvent.press(screen.getByRole('button', { name: 'OU' }))
   await save()
   await waitFor(() => expect(router.back).toHaveBeenCalled())
   expect(asked.find((request) => request.what.startsWith('PUT'))?.body).toEqual({

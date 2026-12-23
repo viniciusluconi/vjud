@@ -10,12 +10,12 @@ import { createStyles } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
 import { Checkbox } from '@/ui/controls'
+import { SwipeRow, type SwipeAction } from '@/ui/SwipeRow'
 import { Text } from '@/ui/Text'
 import { useTyping } from './live'
-import { oneLine } from './preview'
+import { rowText } from './preview'
 import { rowActions, type RowAction } from './rowActions'
 import { RowLayout } from './RowLayout'
-import { SwipeRow, type SwipeAction } from './SwipeRow'
 
 interface Props {
   row: ConversationListItem
@@ -53,8 +53,10 @@ export const ConversationRow = memo(function ConversationRow({
   const name = fullName(row.contact)
   const time = row.last_message_at ? listTime(row.last_message_at, today) : undefined
   const unread = row.unread_message_count > 0
+  const subject = showSubject ? row.subject : null
   const drafting = !typing && draft !== undefined
-  const text = typing ? t('globals.terms.typing') : (draft ?? oneLine(row.last_message))
+  const answered = !typing && !drafting && row.last_message_sender === 'agent'
+  const text = typing ? t('globals.terms.typing') : (draft ?? rowText(row.last_message))
   const actions = selecting ? [] : rowActions(row)
 
   return (
@@ -73,9 +75,11 @@ export const ConversationRow = memo(function ConversationRow({
           name,
           time,
           unread && t('aiThread.unreadCount', row.unread_message_count),
-          drafting ? `${t('globals.terms.draft')}: ${text}` : text,
-          row.tags.length && `${t('globals.terms.tag', row.tags.length)}: ${row.tags.join(', ')}`,
-          ownerName(row, team),
+          subject,
+          // The colour of a draft and the arrow of who answered, in words.
+          named(drafting ? t('globals.terms.draft') : answered && t('globals.terms.agent'), text),
+          row.tags.length && named(t('globals.terms.tag', row.tags.length), row.tags.join(', ')),
+          ownerLabel(row, team),
           row.pinned && t('conversation.pinned')
         ]
           .filter(Boolean)
@@ -108,8 +112,8 @@ export const ConversationRow = memo(function ConversationRow({
             name={name}
             time={time}
             unread={unread}
-            subject={showSubject ? row.subject : null}
-            answered={!typing && !drafting && row.last_message_sender === 'agent'}
+            subject={subject}
+            answered={answered}
             preview={
               typing ? (
                 <Text color="success">{text}</Text>
@@ -174,11 +178,15 @@ function TagsMark({ count }: { count: number }) {
   )
 }
 
-const ownerName = (row: ConversationListItem, team: string | undefined) =>
+/** named says what a text is before it. What is not known is left out. */
+const named = (what: string | false, text: string | undefined) =>
+  [what, text].filter(Boolean).join(': ')
+
+const ownerLabel = (row: ConversationListItem, team: string | undefined) =>
   row.assigned_user_id
-    ? fullName(row.assignee) || t('globals.terms.assignee')
+    ? named(t('globals.terms.assignee'), fullName(row.assignee))
     : row.assigned_team_id
-      ? team || t('globals.terms.team')
+      ? named(t('globals.terms.team'), team)
       : ''
 
 /** OwnerMark is the photo of who takes care of the conversation, or of the team it waits for. */

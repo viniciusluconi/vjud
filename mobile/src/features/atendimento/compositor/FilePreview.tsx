@@ -7,20 +7,14 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { barsFor, fileExtension } from '@/shared/atendimento'
 import { createStyles, space, useTheme } from '@/theme'
 import { Text } from '@/ui/Text'
 import { PdfReader } from '../../../../modules/visualizador'
-import {
-  documentDetails,
-  fileExtension,
-  filePath,
-  pictureSource,
-  type FileLike
-} from '../conversa/attachments'
+import { documentDetails, filePath, pictureSource, type FileLike } from '../conversa/attachments'
 import { useRecording } from '../conversa/player'
-import type { StagedFile } from './drafts'
+import type { StagedFile } from './content'
 import { asFileLike, kindOfFile } from './files'
-import { barsOf } from './voice/levels'
 import { Player } from './voice/Player'
 
 const BARS = 35
@@ -117,7 +111,7 @@ function Sound({ file }: { file: FileLike }) {
           file={file}
           prepare={async () => file}
           seconds={recording?.seconds ?? 0}
-          levels={barsOf(recording?.levels ?? [], BARS)}
+          levels={barsFor(recording?.levels ?? [], BARS)}
         />
       </View>
     </View>

@@ -168,7 +168,7 @@ const { link, border, mutedForeground } = colors.light
 // How the web writes an e-mail that brings no style of its own (.native-html in main.scss).
 const BASE = `
 body { margin: 0; background: ${fixedColors.paper}; color: ${fixedColors.ink};
-  font: 16px/1.5 Inter, -apple-system, sans-serif; overflow-wrap: break-word }
+  font: 16px/1.5 -apple-system, Inter, sans-serif; overflow-wrap: break-word }
 p { margin: 0 0 8px }
 ul, ol { margin: 8px 0 8px 24px; padding: 0 }
 li { padding-left: 4px }

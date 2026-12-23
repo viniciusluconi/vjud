@@ -9,7 +9,7 @@ import { DateField } from '@/ui/DateField'
 import { Field, Input, type InputProps } from '@/ui/Input'
 import type { OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
-import { readTyped, showValue, type AttributeValue } from './attributes'
+import { readTyped, showValue, type AttributeValue } from './attributeValues'
 
 const KEYBOARDS: Partial<Record<CustomAttribute['data_type'], InputProps>> = {
   number: { keyboardType: 'numbers-and-punctuation' },

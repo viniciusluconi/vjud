@@ -6,11 +6,12 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { listTime } from '@/lib/dates'
 import { routes } from '@/navigation/routes'
+import { quoteText } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
 import { Text } from '@/ui/Text'
-import { quoteText } from '../assistente/thread'
+import { forTouch } from '../assistente/thread'
 import { RowLayout } from './RowLayout'
 
 /** AssistantRows are the conversations between each AI assistant and the team, always over the others. */
@@ -28,7 +29,8 @@ function AssistantRow({ thread, today }: { thread: AIThread; today: Date }) {
   const styles = useStyles()
   const { name, last, unread, pending } = thread
   const time = last ? listTime(last.created_at, today) : undefined
-  const preview = last ? quoteText(last) : t('aiThread.empty')
+  const preview = last ? forTouch(quoteText(last)) : t('aiThread.empty')
+  const answered = last?.author === 'agent'
   return (
     <Pressable
       onPress={() => router.navigate(routes.assistant(String(thread.assistant_id)))}
@@ -38,7 +40,7 @@ function AssistantRow({ thread, today }: { thread: AIThread; today: Date }) {
         time,
         pending && t('aiThread.pendingCount', pending),
         unread && t('aiThread.unreadCount', unread),
-        preview,
+        answered ? `${t('globals.terms.agent')}: ${preview}` : preview,
         t('aiThread.pinned')
       ]
         .filter(Boolean)
@@ -52,7 +54,7 @@ function AssistantRow({ thread, today }: { thread: AIThread; today: Date }) {
           time={time}
           unread={unread > 0}
           preview={preview}
-          answered={last?.author === 'agent'}
+          answered={answered}
           marks={
             <>
               {pending ? (

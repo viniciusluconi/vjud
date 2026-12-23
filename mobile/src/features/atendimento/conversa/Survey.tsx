@@ -14,11 +14,24 @@ const RATINGS: Record<number, { emoji: string; label: TextKey }> = {
   5: { emoji: '🤩', label: 'globals.terms.excellent' }
 }
 
+/** Rating is what the contact thought of the service, from 1 to 5. */
+export function Rating({ value }: { value: number | null | undefined }) {
+  const styles = useStyles()
+  const rating = RATINGS[value ?? 0]
+  if (!rating) return null
+  return (
+    <View style={styles.rating}>
+      <Text size="lg">{rating.emoji}</Text>
+      <Text weight="medium">{t(rating.label)}</Text>
+      <Text size="xs" color="mutedForeground" tabular>{`${value}/5`}</Text>
+    </View>
+  )
+}
+
 /** Survey is what the contact answered to the satisfaction survey, under its question. */
 export function Survey({ meta }: { meta: MessageMeta }) {
   const styles = useStyles()
   const { submitted_rating: value, submitted_feedback: comment } = meta
-  const rating = value ? RATINGS[value] : undefined
   if (!meta.csat_submitted) {
     return (
       <View style={styles.survey}>
@@ -33,13 +46,7 @@ export function Survey({ meta }: { meta: MessageMeta }) {
       <Text size="xs" color="mutedForeground">
         {t('globals.terms.feedback', 1)}
       </Text>
-      {rating ? (
-        <View style={styles.rating}>
-          <Text size="lg">{rating.emoji}</Text>
-          <Text weight="medium">{t(rating.label)}</Text>
-          <Text size="xs" color="mutedForeground">{`${value}/5`}</Text>
-        </View>
-      ) : null}
+      <Rating value={value} />
       {comment ? (
         <View style={styles.comment}>
           <Text color="mutedForeground" style={styles.italic}>
@@ -61,5 +68,5 @@ const useStyles = createStyles((colors) => ({
   },
   rating: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   comment: { paddingLeft: space(3), borderLeftWidth: 2, borderLeftColor: colors.muted },
-  italic: { fontFamily: fonts.italic }
+  italic: fonts.italic
 }))

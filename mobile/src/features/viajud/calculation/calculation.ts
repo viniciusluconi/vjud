@@ -44,13 +44,16 @@ export const calculationQuery = queryOptions({
   queryFn: ({ signal }) => viajudApi.getCalculationOptions({ signal })
 })
 
+/** As the server reads an emptied rate. */
+export const DEFAULT_RATE = '1'
+
 /** requestOf is the web's request, without what was typed in a rate that the criterion does not show. */
 function requestOf(form: CalculationForm, options: CalculationOptions): CalculationRequest {
   const rates = ratesOf(options.criterios.find(({ id }) => id === form.criterio))
   return calculationPayload({
     ...form,
-    taxa_anterior: rates.before ? form.taxa_anterior : '1',
-    taxa_posterior: rates.after ? form.taxa_posterior : '1'
+    taxa_anterior: rates.before ? form.taxa_anterior : DEFAULT_RATE,
+    taxa_posterior: rates.after ? form.taxa_posterior : DEFAULT_RATE
   })
 }
 

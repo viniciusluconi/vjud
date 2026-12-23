@@ -1,27 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 
-import type { Channel, Conversation, CustomAttribute } from '@/api/types/atendimento'
-import { t, type TextKey } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { WhatsAppIcon } from '@/icons/WhatsAppIcon'
+import type { Conversation, CustomAttribute } from '@/api/types/atendimento'
+import { t } from '@/i18n'
 import { formatDay } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Button } from '@/ui/Button'
 import { Text } from '@/ui/Text'
+import { ChannelIcon } from '../ChannelIcon'
+import { Rating } from '../conversa/Survey'
 import { Attributes } from './Attributes'
 import { SlaBadge } from './SlaBadge'
 
 const moment = (date: string | null) => (date ? formatDay(date, 'd MMM yyyy, HH:mm:ss') : '-')
-
-const RATINGS: Record<number, { emoji: string; name: TextKey }> = {
-  1: { emoji: '😢', name: 'globals.terms.poor' },
-  2: { emoji: '😕', name: 'globals.terms.fair' },
-  3: { emoji: '😊', name: 'globals.terms.good' },
-  4: { emoji: '😃', name: 'globals.terms.great' },
-  5: { emoji: '🤩', name: 'globals.terms.excellent' }
-}
 
 /** Information is what the system knows about the conversation, and the fields the office added to it. */
 export function Information({
@@ -32,7 +24,6 @@ export function Information({
   attributes: CustomAttribute[]
 }) {
   const styles = useStyles()
-  const rating = RATINGS[conversation.csat_rating ?? 0]
   return (
     <View style={styles.facts}>
       {conversation.inbox_name ? (
@@ -75,15 +66,9 @@ export function Information({
         attributes={attributes}
         values={conversation.custom_attributes}
       />
-      {conversation.csat_responded_at && rating ? (
+      {conversation.csat_responded_at && conversation.csat_rating ? (
         <Fact label={t('globals.terms.csatRating')}>
-          <View style={styles.inbox}>
-            <Text size="lg">{rating.emoji}</Text>
-            <Text>{t(rating.name)}</Text>
-            <Text size="xs" color="mutedForeground" tabular>
-              {conversation.csat_rating}/5
-            </Text>
-          </View>
+          <Rating value={conversation.csat_rating} />
         </Fact>
       ) : null}
       {conversation.csat_responded_at && conversation.csat_feedback ? (
@@ -150,17 +135,6 @@ function Feedback({ text }: { text: string }) {
   )
 }
 
-function ChannelIcon({ channel }: { channel: Channel }) {
-  if (channel === 'whatsapp') return <WhatsAppIcon size={14} color="mutedForeground" />
-  return (
-    <Icon
-      name={channel === 'livechat' ? 'chat-bubble-outline-rounded' : 'mail-outline-rounded'}
-      size={14}
-      color="mutedForeground"
-    />
-  )
-}
-
 const useStyles = createStyles(() => ({
   facts: { gap: space(3) },
   fact: { flexDirection: 'row', gap: space(4) },
@@ -169,6 +143,6 @@ const useStyles = createStyles(() => ({
   inbox: { flexDirection: 'row', alignItems: 'center', gap: space(1.5), maxWidth: '100%' },
   shrink: { flexShrink: 1 },
   feedback: { gap: space(2) },
-  italic: { fontFamily: fonts.italic },
+  italic: fonts.italic,
   more: { alignSelf: 'flex-start' }
 }))

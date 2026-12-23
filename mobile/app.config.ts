@@ -67,14 +67,6 @@ const config: ExpoConfig = {
     'expo-video',
     'expo-web-browser',
     [
-      'expo-font',
-      {
-        fonts: ['Regular', 'Medium', 'SemiBold', 'Bold', 'Italic', 'BoldItalic'].map(
-          (style) => `./assets/fonts/Inter-${style}.ttf`
-        )
-      }
-    ],
-    [
       'expo-splash-screen',
       {
         image: './assets/images/abertura.png',

@@ -15,7 +15,7 @@ mobile/
 
 ## Rodar
 
-Precisa de Node 22 e, para o iPhone, de um Mac com Xcode 26.4 ou mais novo.
+Precisa de Node 22 e, para o iPhone, de um Mac com Xcode 27.
 
 ```
 npm ci
@@ -27,6 +27,15 @@ npm run lint
 
 `http://localhost` só é aceito como servidor nos builds de teste (`EXPO_PUBLIC_TESTE=1`). Os outros exigem HTTPS.
 
+### Sem um Mac
+
+O desenho das telas também se confere no navegador. O que é do iPhone (abas, leitor de PDF, câmera, Face ID, notificações) fica de fora ou é
+imitado pelos arquivos `*.web.*`, que não entram no app.
+
+1. Suba o servidor com dados inventados, como diz `testes/ficticio/LEIA-ME.md`.
+2. `EXPO_PUBLIC_TESTE=1 npx expo start --web`
+3. `node testes/previa.mjs` e abra `http://localhost:8080`, que também é o endereço do servidor na tela de entrada.
+
 ## Onde fica cada coisa em `src/`
 
 | Pasta | O quê |
@@ -36,10 +45,10 @@ npm run lint
 | `ui/` | componentes: botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
 | `theme/` | cores, medidas e letra, gerados do web |
 | `api/` | cliente HTTP, tipos e pedidos de cada área |
-| `shared/viajud.ts` | as regras do web, com tipos |
+| `shared/` | as regras do web, com tipos: `viajud.ts` e `atendimento.ts` |
 | `session/` | entrada, credencial no Keychain, permissões, bloqueio |
 | `realtime/` | WebSocket, eventos do servidor e estado da rede |
-| `navigation/` | endereço de cada tela (`routes`) e abas |
+| `navigation/` | endereço de cada tela (`routes`), permissão e jeito de abrir (`screens`) e abas |
 | `i18n/` | textos |
 
 ## Convenções
@@ -49,13 +58,16 @@ npm run lint
 - **Letra**: `<Text size="sm" weight="medium" color="mutedForeground">`, nos tamanhos do Tailwind.
 - **Ícones**: `<Icon name="gavel-rounded" />`, com o nome do Material Symbols do web. Depois de usar um novo, `npm run icones`.
 - **Leituras**: `useScreenQuery` com uma chave por área. A tela coberta por outra não pede nada; ao voltar, atualiza.
-- **Mudanças**: chame a API uma vez e mostre o resultado com `toast`. Nunca repita sozinho o que muda alguma coisa.
+- **Mudanças**: chame a API uma vez e mostre o resultado com `toast`; o que falhou, com `tellFailure`. Nunca repita sozinho o que muda alguma
+  coisa.
+- **Abrir uma tela**: `router.navigate(routes.case(12))`. Com `push`, dois toques abrem duas. De uma notificação ou de um link,
+  `openFromAnywhere`.
 - **Perguntas**: `await confirm({…})`, `showMenu`, `pickOne`, `pickMany`, `pickDate`. Cada uma devolve a resposta.
 - **Estados**: toda tela mostra carregando, vazio, erro e sem conexão. `QueryView` e `ui/states` cobrem os quatro.
 - **Permissões**: `useCan('viajud:write')`. O que a pessoa não pode fazer não aparece.
 - Uma tela é `<Screen header={<Header … />}>`. O `Screen` traz o aviso de conexão e as folhas.
-- **Tela nova**: um arquivo em `app/(app)/`, o endereço em `navigation/routes` e, se abrir por cima das outras, o jeito dela em
-  `app/(app)/_layout.tsx`. `navigation/app.test.tsx` abre todas.
+- **Tela nova**: um arquivo em `app/(app)/`, o endereço em `navigation/routes` e uma linha em `navigation/screens`, com a permissão que ela pede.
+  `navigation/app.test.tsx` abre todas.
 
 ## No GitHub
 
@@ -65,6 +77,7 @@ no resto das vezes, `scripts/trocar-codigo.sh` põe o código novo no app já co
 
 ## TestFlight
 
-O envio é pelo Codemagic (`codemagic.yaml`, na raiz), que guarda a chave e o certificado da Apple. Ele não começa sozinho: no Codemagic, abra
-o app do Vjud, escolha o branch e o fluxo **Vjud › TestFlight**. O build vai só para o teste interno. Antes do primeiro, o fluxo **Vjud ›
-Conferir o cadastro na Apple** diz em um minuto o que ainda falta cadastrar.
+O envio é pelo Codemagic (`codemagic.yaml`, na raiz), que guarda a chave do App Store Connect. A assinatura é feita na nuvem da Apple com essa
+chave, sem certificado nem perfil guardado, e por isso ela precisa ter o papel Admin. O envio não começa sozinho: no Codemagic, abra o app do
+Vjud, escolha o branch e o fluxo **Vjud › TestFlight**. O build vai só para o teste interno. Antes do primeiro, o fluxo **Vjud › Conferir o
+cadastro na Apple** diz em um minuto o que ainda falta cadastrar.

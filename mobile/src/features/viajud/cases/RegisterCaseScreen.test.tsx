@@ -101,7 +101,7 @@ test('without an answer it says that the search may have gone on, and does not r
   await type(NUMBER)
   await fireEvent.press(button())
   await answer(refuse(new Dropped()))
-  expect(screen.getByText(/A pesquisa pode ter terminado no servidor/)).toBeVisible()
+  expect(screen.getByText(/A pesquisa pode ter terminado mesmo assim/)).toBeVisible()
   expect(asked).toHaveLength(1)
 })
 

@@ -1,18 +1,11 @@
 {
-  "app.contact.cameraDenied": "O Vjud não tem acesso à câmera",
-  "app.contact.cameraDeniedHint": "Permita o acesso à câmera nos Ajustes do iPhone para tirar a foto.",
   "app.contact.changePhoto": "Mudar a foto",
   "app.contact.choosePhoto": "Escolher uma foto",
   "app.contact.createUncertain": "Veja na lista se o contato foi criado antes de tentar de novo.",
-  "app.contact.discardTitle": "Descartar o que você escreveu?",
   "app.contact.emailKept": "O e-mail de um contato pode ser trocado, mas não apagado.",
   "app.contact.exportName": "Dados de {name}",
-  "app.contact.keepEditing": "Continuar escrevendo",
   "app.contact.notePlaceholder": "Escreva o que a equipe precisa saber deste contato",
   "app.contact.noteUncertain": "Veja se a nota apareceu na lista antes de tentar de novo.",
-  "app.contact.openSettings": "Abrir os Ajustes",
   "app.contact.removePhotoHint": "A foto deste contato será apagada.",
-  "app.contact.takePhoto": "Tirar uma foto",
-  "app.juno.clearHint": "As suas perguntas e as respostas sobre esta conversa serão apagadas.",
-  "app.juno.persona": "Jeito de falar"
+  "app.contact.takePhoto": "Tirar uma foto"
 }

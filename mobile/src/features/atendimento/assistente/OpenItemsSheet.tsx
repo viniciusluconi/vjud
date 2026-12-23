@@ -4,12 +4,13 @@ import { Pressable, ScrollView, View } from 'react-native'
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { isAwaitingTeam, quoteText, threadMeta } from '@/shared/atendimento'
 import { createStyles, radius, space } from '@/theme'
 import { present, type OverlayProps } from '@/ui/overlay'
 import { Sheet } from '@/ui/Sheet'
 import { EmptyState, QueryView } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { isAwaiting, kindLabel, metaOf, quoteText, whenText } from './thread'
+import { kindLabel, whenText } from './thread'
 import { openItemsQuery } from './threads'
 
 /** chooseOpenItem lists what waits in a thread. It gives the message to go to, or undefined. */
@@ -33,7 +34,7 @@ function OpenItemsSheet({
     >
       <QueryView query={query}>
         {(items) => {
-          const awaiting = items.filter(isAwaiting).sort((a, b) => a.id - b.id)
+          const awaiting = items.filter(isAwaitingTeam).sort((a, b) => a.id - b.id)
           const scheduled = items
             .filter(({ kind }) => kind === 'schedule')
             .sort((a, b) => Date.parse(a.due_at ?? '') - Date.parse(b.due_at ?? ''))
@@ -73,7 +74,7 @@ function Group({
         {title}
       </Text>
       {items.map((item) => {
-        const { contact, subject } = metaOf(item)
+        const { contact, subject } = threadMeta(item)
         const scheduled = item.kind === 'schedule'
         return (
           <Pressable

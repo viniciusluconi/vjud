@@ -14,7 +14,7 @@ import type {
 } from '@/api/types/atendimento'
 import { onSignOut } from '@/session'
 import { toast } from '@/ui/toast'
-import { answerTool } from '../../compositor/ai'
+import { AI_TIMEOUT, answerTool } from '../../compositor/ai'
 import { conversationKeys } from '../../queries'
 
 // Juno answers who is taking care of a conversation about it. The chat is private: neither the contact nor the
@@ -23,7 +23,6 @@ import { conversationKeys } from '../../queries'
 export const JUNO = 'Juno'
 
 const PATH = '/api/v1/ai/copilot'
-const TIMEOUT = 120_000
 const KEPT = 5 * 60_000
 const STORAGE_KEY = 'vjud.juno'
 
@@ -70,10 +69,7 @@ export function setPersona(persona: number) {
   void AsyncStorage.setItem(STORAGE_KEY, String(persona))
 }
 
-onSignOut(() => {
-  useJuno.setState({ thinking: [], persona: 0 })
-  return AsyncStorage.removeItem(STORAGE_KEY)
-})
+onSignOut(() => useJuno.setState({ thinking: [], persona: 0 }))
 
 const change = (uuid: UUID, update: (messages: CopilotMessage[]) => CopilotMessage[]) =>
   queryClient.setQueryData(chatQuery(uuid).queryKey, (messages) => update(messages ?? []))
@@ -115,7 +111,7 @@ export const ask = (uuid: UUID, question: string) =>
           message: question,
           ...(persona ? { assistant_id: persona } : {})
         },
-        { timeout: TIMEOUT }
+        { timeout: AI_TIMEOUT }
       )
       change(uuid, (messages) => [...messages, lineOf(result)])
     } catch (error) {

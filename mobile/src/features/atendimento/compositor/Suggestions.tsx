@@ -6,14 +6,15 @@ import { api } from '@/api/client'
 import { agentsQuery, teamsQuery } from '@/api/people'
 import type { ConversationResult, CursorPage, MacroCompact } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { fullName } from '@/lib/text'
+import { fullName, oneLine } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
+import { shortcutName } from '@/shared/atendimento'
 import { createStyles, radius, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { Text } from '@/ui/Text'
 import { foldText } from '@web/viajud/text'
 import { findTrigger, type Trigger } from './editing'
-import { findReplies, macroTextQuery, shortcutOf } from './macros'
+import { findReplies, macroTextQuery } from './macros'
 import { Panel } from './Panel'
 import { fromHtml, mentionToken, referenceToken, type Token } from './text'
 import type { Composer } from './useComposer'
@@ -101,10 +102,10 @@ const Nothing = ({ children }: { children: string }) => {
 
 function Replies({ composer, trigger }: Props) {
   const styles = useStyles()
-  const { kind } = composer
+  const { macros } = composer.place
   const { data } = useQuery({
-    queryKey: ['respostas-rapidas', kind, trigger.query],
-    queryFn: () => findReplies(kind, trigger.query),
+    queryKey: ['respostas-rapidas', macros, trigger.query],
+    queryFn: () => findReplies(macros, trigger.query),
     placeholderData: keepPreviousData
   })
   if (!data) return null
@@ -131,8 +132,8 @@ function Replies({ composer, trigger }: Props) {
 
 function Reply({ reply, onPress }: { reply: MacroCompact; onPress: () => void }) {
   const { data: html } = useQuery(macroTextQuery(reply.id))
-  const preview = html ? fromHtml(html, { rich: false }).text.replace(/\s+/g, ' ') : ''
-  const shortcut = `/${shortcutOf(reply)}`
+  const preview = html ? oneLine(fromHtml(html, { rich: false }).text) : ''
+  const shortcut = `/${shortcutName(reply)}`
   return (
     <Option onPress={onPress} label={[shortcut, preview].filter(Boolean).join(': ')}>
       <Text size="15" weight="semibold" numberOfLines={1}>

@@ -37,7 +37,7 @@ test('a menu runs the entry only once it has closed', async () => {
   await act(async () => {
     void showMenu({ items: [false, { label: 'Abrir', onPress: open }] })
   })
-  await fireEvent.press(screen.getByRole('menuitem', { name: 'Abrir' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'Abrir' }))
   await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
   expect(screen.queryByText('Abrir')).toBeNull()
 })

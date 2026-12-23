@@ -1,7 +1,9 @@
-import { findEmoji } from './EmojiSheet'
+import { screen, userEvent } from '@testing-library/react-native'
 
-const found = (search: string) =>
-  findEmoji(search).flatMap(({ emoji }) => emoji.map(({ char }) => char))
+import { renderUi } from '../../../../testes/render'
+import { EmojiGrid, findEmoji } from './EmojiSheet'
+
+const found = (search: string) => findEmoji(search).flatMap(({ emoji }) => emoji)
 
 test('an emoji is found by its name in Portuguese, with or without accents', () => {
   expect(found('coração vermelho')).toContain('❤️')
@@ -27,4 +29,14 @@ test('without a search all of them are there, by kind', () => {
 
 test('a name that does not exist finds nothing', () => {
   expect(findEmoji('xyzxyz')).toEqual([])
+})
+
+test('who does not see them tells one from another, and gets the one that was touched', async () => {
+  const picked = jest.fn()
+  await renderUi(<EmojiGrid width={390} onPick={picked} />)
+  const names = screen.getAllByRole('button').map(({ props }) => props.accessibilityLabel)
+  expect(names.length).toBeGreaterThan(50)
+  expect(new Set(names).size).toBe(names.length)
+  await userEvent.press(screen.getByRole('button', { name: '😄' }))
+  expect(picked).toHaveBeenCalledWith('😄')
 })

@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { View } from 'react-native'
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller'
+import {
+  KeyboardAwareScrollView,
+  KeyboardStickyView,
+  type KeyboardAwareScrollViewRef
+} from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
@@ -10,6 +14,7 @@ import { NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
 
 interface Props {
+  ref?: Ref<KeyboardAwareScrollViewRef>
   children: ReactNode
   /** Buttons at the start of the bar. */
   tools?: ReactNode
@@ -23,13 +28,14 @@ interface Props {
 const BAR_HEIGHT = 60
 
 /** FormPage scrolls a form over a bar that stays by the keyboard. */
-export function FormPage({ children, tools, final, sending, onCheck }: Props) {
+export function FormPage({ ref, children, tools, final, sending, onCheck }: Props) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const bottom = Math.max(insets.bottom, space(2))
   return (
     <View style={styles.page}>
       <KeyboardAwareScrollView
+        ref={ref}
         style={styles.page}
         contentContainerStyle={styles.content}
         bottomOffset={BAR_HEIGHT + space(4)}

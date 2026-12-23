@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { readWhatsAppText } from '@/features/atendimento/conversa/whatsappText'
+import { readWhatsAppText } from '@/features/atendimento/conversa/whatsappFormat'
 import { Runs } from '@/features/atendimento/conversa/WhatsAppText'
 import { t } from '@/i18n'
 import { clockTime, shortDay } from '@/lib/dates'
@@ -88,6 +88,7 @@ function Viewer() {
             extraData={index}
             keyExtractor={({ path }, at) => `${at} ${path}`}
             horizontal
+            scrollsToTop={false}
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             initialScrollIndex={start}
@@ -220,7 +221,7 @@ function TopBar({
       toast.success(t(isVideo ? 'app.media.videoSaved' : 'app.media.photoSaved'))
     } else {
       toast.warning(t('app.media.notAllowed'), {
-        label: t('app.media.openSettings'),
+        label: t('app.action.openSettings'),
         onPress: () => void Linking.openSettings()
       })
     }

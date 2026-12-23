@@ -2,19 +2,12 @@ import type { Message } from '@/api/types/atendimento'
 import { openFile } from '@/features/arquivos/files'
 import { openMedia, type MediaItem } from '@/features/arquivos/media'
 import { t } from '@/i18n'
-import {
-  filePath,
-  isPicture,
-  isVideo,
-  listedFiles,
-  thumbnailPath,
-  type FileLike
-} from './attachments'
+import { isPicture, isVideo } from '@/shared/atendimento'
+import { filePath, isMedia, listedFiles, thumbnailPath, type FileLike } from './attachments'
 import { authorName, isDeleted, messageText } from './messageActions'
 
 // A photo opens among the others of the conversation, the oldest first.
 
-const isMedia = (file: FileLike) => isPicture(file) || isVideo(file)
 const isStickerFile = (file: FileLike) => file.content_type.toLowerCase().startsWith('image/webp')
 
 const senderName = (message: Message, me: number | undefined) =>

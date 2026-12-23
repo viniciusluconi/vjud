@@ -31,15 +31,15 @@ export function BulkBar({
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const { canWrite, canFile, userId } = useViajudAgent()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<BulkAction | null>(null)
 
   const run = async (action: BulkAction) => {
     if (busy) return
-    setBusy(true)
+    setBusy(action)
     try {
       await runBulk(action, items, userId)
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
   const option = (action: BulkAction, label: string) => ({
@@ -92,7 +92,8 @@ export function BulkBar({
             size="sm"
             icon={ACTION_ICONS.gerar}
             label={t('viajud.bulk.generate')}
-            loading={busy}
+            loading={busy === 'gerar'}
+            disabled={busy !== null}
             onPress={() => void run('gerar')}
           />
         ) : null}
@@ -101,7 +102,8 @@ export function BulkBar({
             icon="more-vert-outline-rounded"
             size="icon-sm"
             label={t('globals.messages.moreActions')}
-            disabled={busy}
+            loading={busy !== null && busy !== 'gerar'}
+            disabled={busy !== null}
             onPress={() => void showMenu({ title: t('viajud.bulk.title'), items: options })}
           />
         ) : null}

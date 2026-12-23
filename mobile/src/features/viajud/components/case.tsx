@@ -42,16 +42,21 @@ type RunOptions = Parameters<typeof runCaseAction>[2]
  */
 export function useCaseAction(item: ViajudCase, options?: () => RunOptions) {
   const [running, setRunning] = useState<CaseAction | null>(null)
+  // It may take minutes and changes nothing in the case: nothing else waits for it.
+  const [downloading, setDownloading] = useState(false)
   const run = async (action: CaseAction) => {
-    if (running) return
-    setRunning(action)
+    const isDownload = action.action === 'zip'
+    if (isDownload ? downloading : running) return
+    if (isDownload) setDownloading(true)
+    else setRunning(action)
     try {
       await runCaseAction(action, item, options?.())
     } finally {
-      setRunning(null)
+      if (isDownload) setDownloading(false)
+      else setRunning(null)
     }
   }
-  return { running, run }
+  return { running, downloading, run }
 }
 
 export type CaseActionState = ReturnType<typeof useCaseAction>
@@ -67,7 +72,6 @@ export function CaseActionButton({
   state,
   size = 'sm',
   variant = action.action === 'cancelar' ? 'outline' : 'default',
-  block,
   style
 }: {
   item: ViajudCase
@@ -75,7 +79,6 @@ export function CaseActionButton({
   state: CaseActionState
   size?: ButtonSize
   variant?: ButtonVariant
-  block?: boolean
   style?: StyleProp<ViewStyle>
 }) {
   return (
@@ -85,7 +88,6 @@ export function CaseActionButton({
       icon={ACTION_ICONS[action.action]}
       size={size}
       variant={variant}
-      block={block}
       style={style}
       loading={isRunning(state, action)}
       disabled={state.running !== null}
@@ -123,6 +125,7 @@ export function CaseMenuButton({
       variant={variant}
       header={header}
       loading={actions.some((action) => isRunning(state, action))}
+      busy={state.downloading && actions.some(({ action }) => action === 'zip')}
       disabled={state.running !== null}
       onPress={() =>
         void showMenu({
@@ -131,6 +134,7 @@ export function CaseMenuButton({
             label: tAny(action.label),
             icon: ACTION_ICONS[action.action],
             destructive: action.action === 'cancelar',
+            disabled: action.action === 'zip' && state.downloading,
             onPress: () => void state.run(action)
           }))
         })

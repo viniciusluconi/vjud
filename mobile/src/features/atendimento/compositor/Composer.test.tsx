@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { useState } from 'react'
-import { TextInput } from 'react-native'
+import { AccessibilityInfo, TextInput } from 'react-native'
 
 import { queryClient } from '@/api/queries'
 import type { Conversation, Draft, Message } from '@/api/types/atendimento'
@@ -8,6 +8,7 @@ import { sendTyping } from '@/realtime/socket'
 import { useToasts } from '@/ui/toast'
 import { renderUi, signInAs } from '../../../../testes/render'
 import { Refusal, serve } from '../../../../testes/server'
+import { usePlayback } from '../conversa/player'
 import { conversationKeys, draftsQuery } from '../queries'
 import { Composer } from './Composer'
 import { useDrafts } from './drafts'
@@ -18,7 +19,10 @@ jest.mock('@/realtime/socket', () => ({ sendTyping: jest.fn() }))
 jest.mock('expo-audio', () => ({
   AudioQuality: {},
   IOSOutputFormat: {},
-  setAudioModeAsync: async () => undefined
+  setAudioModeAsync: async () => undefined,
+  useAudioRecorder: () => ({}),
+  // The iPhone goes on asking the person.
+  requestRecordingPermissionsAsync: () => new Promise(() => undefined)
 }))
 jest.mock('expo-video', () => ({ VideoView: () => null, useVideoPlayer: () => ({}) }))
 jest.mock('../../../../modules/visualizador', () => ({ PdfReader: () => null }))
@@ -89,7 +93,7 @@ async function type(text: string) {
 }
 const choose = async (name: string) => {
   await press('Mais')
-  await fireEvent.press(await screen.findByRole('menuitem', { name }))
+  await fireEvent.press(await screen.findByRole('button', { name }))
 }
 
 interface Options {
@@ -141,17 +145,17 @@ describe('who may write', () => {
     screen.getByText('Nota privada')
     expect(screen.queryByRole('button', { name: 'Resposta' })).toBeNull()
     await press('Mais')
-    await screen.findByRole('menuitem', { name: 'Aplicar macro' })
+    await screen.findByRole('button', { name: 'Aplicar macro' })
     for (const name of ['Enviar modelo', 'Gerar resposta', 'Resposta']) {
-      expect(screen.queryByRole('menuitem', { name })).toBeNull()
+      expect(screen.queryByRole('button', { name })).toBeNull()
     }
   })
 
   test('templates are only for WhatsApp', async () => {
     await open({ conversation: chat({ inbox_channel: 'livechat' }) })
     await press('Mais')
-    await screen.findByRole('menuitem', { name: 'Gerar resposta' })
-    expect(screen.queryByRole('menuitem', { name: 'Enviar modelo' })).toBeNull()
+    await screen.findByRole('button', { name: 'Gerar resposta' })
+    expect(screen.queryByRole('button', { name: 'Enviar modelo' })).toBeNull()
   })
 })
 
@@ -183,6 +187,13 @@ describe('answer and private note', () => {
     expect(screen.queryByRole('button', { name: 'Gravar mensagem de voz' })).toBeNull()
   })
 
+  test('what was being heard stops before the microphone opens', async () => {
+    await open()
+    usePlayback.setState({ key: 'audio', state: 'playing' })
+    await press('Gravar mensagem de voz')
+    expect(usePlayback.getState().state).toBe('paused')
+  })
+
   test('what is being answered is shown, goes with the message, and can be given up', async () => {
     const { sent } = await open({ quoted: received })
     screen.getByText('Quando é a audiência?')
@@ -190,6 +201,14 @@ describe('answer and private note', () => {
     await press('Enviar')
     await waitFor(() => expect(sent()).toMatchObject([{ reply_to: 'm1' }]))
     expect(screen.queryByText('Quando é a audiência?')).toBeNull()
+  })
+
+  test('the button of the emoji says what it does while they are open', async () => {
+    await open()
+    await press('Adicionar emoji')
+    expect(screen.queryByRole('button', { name: 'Adicionar emoji' })).toBeNull()
+    await press('Fechar os emojis')
+    button('Adicionar emoji')
   })
 
   test('giving up on the quote keeps the text', async () => {
@@ -267,26 +286,28 @@ describe('the 24 hours of WhatsApp', () => {
   })
 })
 
+/** A draft made elsewhere, with a file. */
+const withContract: Partial<Draft> = {
+  conversation_uuid: 'c1',
+  type: 'reply',
+  content: '<p>Segue o contrato</p>',
+  meta: {
+    attachments: [
+      {
+        id: 3,
+        uuid: 'u3',
+        url: '/uploads/u3',
+        filename: 'contrato.pdf',
+        size: 1000,
+        content_type: 'application/pdf'
+      }
+    ]
+  }
+}
+
 describe('what comes ready', () => {
   test('a draft made elsewhere is where it was left, with its files waiting', async () => {
-    const attachment = {
-      id: 3,
-      uuid: 'u3',
-      url: '/uploads/u3',
-      filename: 'contrato.pdf',
-      size: 1000,
-      content_type: 'application/pdf'
-    }
-    const { sent } = await open({
-      drafts: [
-        {
-          conversation_uuid: 'c1',
-          type: 'reply',
-          content: '<p>Segue o contrato</p>',
-          meta: { attachments: [attachment] }
-        }
-      ]
-    })
+    const { sent } = await open({ drafts: [withContract] })
     expect(field().props.value).toBe('Segue o contrato')
     await press('1 arquivo para enviar')
     await screen.findByText('contrato.pdf')
@@ -391,13 +412,15 @@ describe('the AI', () => {
     expect(sent()).toEqual([])
   })
 
-  test('while it writes, the request to it cannot be sent to the contact', async () => {
+  test('while it writes, the request to it cannot be sent to the contact, and it is said that it works', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
     await open({ more: { [GENERATE]: () => new Promise(() => undefined) } })
     await type('diga que pode')
     await choose('Gerar resposta')
     await waitFor(() =>
       expect(button('Enviar').props.accessibilityState).toMatchObject({ disabled: true })
     )
+    expect(say).toHaveBeenLastCalledWith('Pensando…')
   })
 
   test('a tool only runs when the person approves it, seeing what it will do', async () => {
@@ -422,26 +445,26 @@ describe('the AI', () => {
     expect(answered).toEqual(['decline'])
   })
 
-  test('what is selected is written in another way, and the rest stays', async () => {
-    const { asked } = await open({
+  test('the whole message is written in another way, whatever is selected', async () => {
+    const { asked, sent } = await open({
       more: {
         'GET /api/v1/ai/prompts': [{ id: 1, key: 'make_concise', title: 'Make Concise' }],
-        'POST /api/v1/ai/completion': '<p>vence <strong>dia 12</strong></p>'
+        'POST /api/v1/ai/completion': '<p>O boleto vence <strong>dia 12</strong>.</p>'
       }
     })
-    const text = 'O boleto vence no dia 12 de janeiro. Obrigada!'
-    await type(text)
-    const start = text.indexOf('vence')
-    const end = text.indexOf('.')
-    await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start, end } } })
+    await type('O boleto vence no dia 12 de janeiro. Obrigada!')
+    await fireEvent(field(), 'selectionChange', {
+      nativeEvent: { selection: { start: 9, end: 14 } }
+    })
     await press('Reescrever com IA')
     // The server's own prompts come named in English.
-    await fireEvent.press(await screen.findByRole('menuitem', { name: 'Encurtar' }))
-    await waitFor(() => expect(field().props.value).toBe('O boleto vence *dia 12*. Obrigada!'))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Encurtar' }))
+    await waitFor(() => expect(field().props.value).toBe('O boleto vence *dia 12*.'))
     expect(asked.find(({ what }) => what.endsWith('/completion'))?.body).toEqual({
       prompt_key: 'make_concise',
-      content: '<p>vence no dia 12 de janeiro</p>'
+      content: '<p>O boleto vence no dia 12 de janeiro. Obrigada!</p>'
     })
+    expect(sent()).toEqual([])
   })
 
   test('a failure says why and leaves the text alone', async () => {
@@ -484,6 +507,21 @@ describe('e-mail', () => {
     )
     // The editor closes by itself.
     await waitFor(() => expect(screen.queryByLabelText('Para')).toBeNull())
+  })
+
+  test('closed, it says what is written, its files and that something is being made', async () => {
+    await open({
+      conversation: mail,
+      drafts: [withContract],
+      more: { 'POST /api/v1/ai/generate-reply': () => new Promise(() => undefined) }
+    })
+    const closed = 'Resposta, Segue o contrato, 1 arquivo para enviar'
+    expect(button(closed).props.accessibilityState).toMatchObject({ busy: false })
+    await press(closed)
+    await screen.findByLabelText('Para')
+    await press('Gerar resposta')
+    await press('Recolher')
+    expect(button(closed).props.accessibilityState).toMatchObject({ busy: true })
   })
 
   test('a wrong address is pointed out and nothing goes', async () => {

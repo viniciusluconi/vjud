@@ -61,7 +61,7 @@ export const viajudApi = {
     api.post<ProcessResult>(`${BASE}/processar`, body, ACTION),
   getCases: (query: { q?: string; filtro?: CasesFilter; pagina?: number }, options?: Signal) =>
     api.get<CasesPage>(`${BASE}/processos`, { query, ...ROBOT, ...options }),
-  registerCase: (body: { numero: string; sistema?: string }) =>
+  registerCase: (body: { numero: string }) =>
     api.post<RegisteredCase>(`${BASE}/processos/cadastrar`, body, COURT),
   getCase: (id: number, options?: Signal) =>
     api.get<CaseDetail>(`${BASE}/processos/${id}`, { ...ROBOT, ...options }),
@@ -78,8 +78,7 @@ export const viajudApi = {
   cancelCase: (id: number) => api.post<unknown>(`${BASE}/processos/${id}/cancelar`, {}, ACTION),
   createCaseRule: (id: number, text: string) =>
     api.post<CreatedRules>(`${BASE}/processos/${id}/regra`, { texto: text }, AI),
-  downloadZip: (body: { ids: number[]; somente_pdf?: boolean }) =>
-    download(`${BASE}/zip`, body, FILE.timeout),
+  downloadZip: (ids: number[]) => download(`${BASE}/zip`, { ids }, FILE.timeout),
 
   // Filing and waiving on Projudi. None of these is ever sent twice by the app itself.
   previewProjudiFiling: (ids: number[]) =>

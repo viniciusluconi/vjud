@@ -1,16 +1,9 @@
-import { useEffect } from 'react'
 import { View, type DimensionValue } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { bubble, createStyles, space } from '@/theme'
+import { usePulse } from '@/ui/usePulse'
 
 // Runs of bubbles from each side, as in the web.
 const BUBBLES: { sent: boolean; first: boolean; width: DimensionValue; lines: DimensionValue[] }[] =
@@ -27,23 +20,10 @@ const BUBBLES: { sent: boolean; first: boolean; width: DimensionValue; lines: Di
     { sent: false, first: false, width: '42%', lines: ['100%'] }
   ]
 
-const PULSE_MS = 1200
-
 /** ThreadSkeleton holds the place of the messages while they come for the first time. */
 export function ThreadSkeleton() {
   const styles = useStyles()
-  const pulse = useSharedValue(1)
-  useEffect(() => {
-    pulse.set(
-      withRepeat(
-        withTiming(0.55, { duration: PULSE_MS, easing: Easing.inOut(Easing.quad) }),
-        -1,
-        true
-      )
-    )
-    return () => cancelAnimation(pulse)
-  }, [pulse])
-  const pulsing = useAnimatedStyle(() => ({ opacity: pulse.get() }))
+  const pulsing = usePulse(1, 0.55, 1200)
   return (
     <View
       style={styles.skeleton}

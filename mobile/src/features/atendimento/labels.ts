@@ -1,5 +1,6 @@
-import type { Channel } from '@/api/types/atendimento'
+import type { AgentCompact, Channel, TeamCompact } from '@/api/types/atendimento'
 import { t, tAny } from '@/i18n'
+import { fullName } from '@/lib/text'
 
 const PRIORITIES: Record<string, string> = {
   low: 'globals.terms.low',
@@ -21,3 +22,27 @@ const CHANNELS: Record<Channel, string> = {
 
 export const channelLabel = (channel: Channel) =>
   tAny(CHANNELS[channel], undefined, undefined, channel)
+
+/** agentLabel names someone of the office, and says when it is the person themselves. */
+export const agentLabel = (
+  agent: Pick<AgentCompact, 'id' | 'first_name' | 'last_name'>,
+  me: number | undefined
+) => `${fullName(agent)}${agent.id === me ? ` (${t('globals.terms.you')})` : ''}`
+
+/** teamLabel is a team's name after its emoji. */
+export const teamLabel = ({ emoji, name }: Pick<TeamCompact, 'emoji' | 'name'>) =>
+  [emoji, name].filter(Boolean).join(' ')
+
+/**
+ * chosenLabel names who was chosen in one of the office's lists, or gives nothing when it is nobody. A name that has
+ * not come yet is not the same as nobody.
+ */
+export function chosenLabel(
+  id: number | null,
+  name: string | undefined,
+  { data, isError }: { data: unknown; isError: boolean }
+) {
+  if (!id) return undefined
+  if (name || data) return name
+  return t(isError ? 'app.state.errorTitle' : 'globals.terms.loading')
+}

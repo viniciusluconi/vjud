@@ -18,8 +18,8 @@ const KEPT = 50
 const heights = new Map<string, number>()
 onSignOut(() => heights.clear())
 
-function remember(page: string, height: number) {
-  heights.set(page, height)
+function remember(email: string, height: number) {
+  heights.set(email, height)
   if (heights.size > KEPT) heights.delete(heights.keys().next().value!)
 }
 
@@ -29,9 +29,10 @@ function remember(page: string, height: number) {
  */
 export function EmailBody({ html }: Props) {
   const { fontScale } = useWindowDimensions()
-  const shown = useSame(html)
-  const page = emailDocument(shown, Math.min(fontScale, MAX_FONT_SCALE))
-  const [height, setHeight] = useState(heights.get(page) ?? 1)
+  const { html: shown, unsigned } = useSame(html)
+  const scale = Math.min(fontScale, MAX_FONT_SCALE)
+  const email = `${scale} ${unsigned}`
+  const [height, setHeight] = useState(heights.get(email) ?? 1)
 
   const open = (address: string) => {
     const picture = touchedPicture(address)
@@ -41,11 +42,11 @@ export function EmailBody({ html }: Props) {
 
   return (
     <EmailPage
-      html={page}
+      html={emailDocument(shown, scale)}
       style={{ height }}
       onHeight={(measured) => {
         setHeight(measured)
-        remember(page, measured)
+        remember(email, measured)
       }}
       onLink={open}
     />
@@ -59,7 +60,7 @@ export function EmailBody({ html }: Props) {
 function useSame(html: string) {
   const unsigned = html.replace(/(\bsrc\s*=\s*["'][^"'?]*)\?[^"']*/gi, '$1')
   const [first, setFirst] = useState({ html, unsigned })
-  if (first.unsigned === unsigned) return first.html
+  if (first.unsigned === unsigned) return first
   setFirst({ html, unsigned })
-  return html
+  return { html, unsigned }
 }

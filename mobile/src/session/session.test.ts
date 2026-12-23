@@ -1,17 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { api } from '@/api/client'
+import { t } from '@/i18n'
+import { toast, useToasts } from '@/ui/toast'
 import {
   endSession,
+  getPublicConfig,
   onSignOut,
   refreshAgent,
   restoreSession,
+  retryRestore,
   setLockEnabled,
   signIn,
   signOut,
   useSession
 } from '.'
 import * as keychain from './keychain'
+import { useLock } from './lock'
 import { can } from './store'
 
 jest.mock('./keychain', () => ({ read: jest.fn(), write: jest.fn(), remove: jest.fn() }))
@@ -28,7 +33,7 @@ const AGENT = {
 }
 
 const vault = new Map<string, string>()
-let answers: Record<string, () => Response>
+let answers: Record<string, () => Response | Promise<Response>>
 const asked: { method: string; path: string; headers: Record<string, string>; body?: unknown }[] =
   []
 
@@ -96,7 +101,7 @@ test("a server without the app's session is used with the web's", async () => {
     session: 'abc123',
     csrf: 'x+/y='
   })
-  expect(asked.at(-1)?.headers).toMatchObject({
+  expect(asked.find(({ path }) => path === '/api/v1/agents/me')?.headers).toMatchObject({
     Cookie: 'libredesk_session=abc123; csrf_token=x+/y=',
     'X-CSRFTOKEN': 'x+/y='
   })
@@ -109,6 +114,26 @@ test('a wrong password changes nothing and says why', async () => {
   )
   expect(useSession.getState().status).toBe('signedOut')
   expect(vault.size).toBe(0)
+})
+
+test('a drop right after signing in is tried again with the same session', async () => {
+  const read = answers['GET /api/v1/agents/me']!
+  delete answers['GET /api/v1/agents/me']
+  await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
+  expect(useSession.getState()).toMatchObject({ status: 'loading', notice: expect.any(String) })
+  answers['GET /api/v1/agents/me'] = read
+  await retryRestore()
+  expect(useSession.getState().status).toBe('signedIn')
+  expect(asked.filter(({ method }) => method === 'POST')).toHaveLength(1)
+})
+
+test.each([
+  ['a page of another site', 200, '<!doctype html>', 'Não encontramos o Vjud neste endereço.'],
+  ['a page that does not exist', 404, 'Not Found', 'Não encontramos o Vjud neste endereço.'],
+  ['a gateway that says it is down', 503, '<html></html>', t('app.error.server')]
+])('the address of %s', async (_name, status, page, text) => {
+  answers['GET /api/v1/config'] = () => new Response(page, { status })
+  await expect(getPublicConfig(SERVER)).rejects.toThrow(text)
 })
 
 test('the app opens again with the saved session', async () => {
@@ -133,6 +158,16 @@ test('what a removed app left in the Keychain is not a session', async () => {
   await restoreSession()
   expect(useSession.getState().status).toBe('signedOut')
   expect(vault.size).toBe(0)
+})
+
+test('who cannot unlock the app does not read, after leaving, what waited behind the lock', async () => {
+  toast.info('Processo cadastrado.')
+  await endSession()
+  expect(useToasts.getState().items).toHaveLength(1)
+  useLock.setState({ locked: true })
+  await endSession()
+  expect(useToasts.getState().items).toHaveLength(0)
+  useLock.setState({ locked: false })
 })
 
 test('a refused Face ID leaves the app locked, with the session kept', async () => {
@@ -178,6 +213,48 @@ test('signing out ends the session in the server, and here even without connecti
   expect(vault.size).toBe(0)
   stopBefore()
   stopAfter()
+})
+
+test('an answer that comes after the person left changes nothing for who comes next', async () => {
+  await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
+  let arrive: () => void = () => undefined
+  answers['GET /api/v1/agents/me'] = () =>
+    new Promise((resolve) => (arrive = () => resolve(refused(401, 'Sessão inválida')())))
+  const late = refreshAgent()
+  answers['GET /api/v1/agents/me'] = ok(AGENT)
+  await signOut()
+  await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
+  arrive()
+  await late
+  expect(useSession.getState()).toMatchObject({ status: 'signedIn', notice: '' })
+})
+
+test('a session iOS threw away, with new faces on the phone, takes with it what the screens kept', async () => {
+  await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
+  await setLockEnabled(true)
+  await AsyncStorage.setItem('vjud.nova-conversa', 'Acordo sigiloso')
+  jest.mocked(keychain.read).mockResolvedValue(null)
+  await restoreSession()
+  expect(useSession.getState()).toMatchObject({
+    status: 'signedOut',
+    notice: t('app.lock.changed')
+  })
+  expect(await AsyncStorage.getItem('vjud.nova-conversa')).toBeNull()
+})
+
+test('what a screen kept of one person does not stay for the next, even if it was not opened', async () => {
+  await AsyncStorage.multiSet([
+    ['vjud.servidor', SERVER],
+    ['vjud.nova-conversa', 'Acordo sigiloso'],
+    ['de-outra-biblioteca', '1']
+  ])
+  await signIn(SERVER, 'helena@exemplo.invalid', 'segredo')
+  await signOut()
+  expect([...(await AsyncStorage.getAllKeys())].sort()).toEqual([
+    'de-outra-biblioteca',
+    'vjud.instalado',
+    'vjud.servidor'
+  ])
 })
 
 test('a role without permissions gives none, and a new one shows at the next reading', async () => {

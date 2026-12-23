@@ -1,4 +1,6 @@
 {
+  "app.assistant.hint": "Para orientar a IA, toque e segure este balão e escolha Responder.",
+  "app.assistant.intro": "Aqui a IA faz pedidos, pede confirmação antes de enviar e avisa dos retornos que agendou. Para responder a um pedido, toque e segure o balão e escolha Responder.",
   "app.emoji.activities": "Atividades",
   "app.emoji.faces": "Rostos e emoções",
   "app.emoji.flags": "Bandeiras",
@@ -8,9 +10,10 @@
   "app.emoji.people": "Pessoas e corpo",
   "app.emoji.places": "Viagens e lugares",
   "app.emoji.symbols": "Símbolos",
+  "app.juno.clearHint": "As suas perguntas e as respostas sobre esta conversa serão apagadas.",
+  "app.juno.persona": "Jeito de falar",
   "app.thread.deleted": "Esta conversa foi excluída.",
   "app.thread.notSent": "Mensagem não enviada",
-  "app.thread.sendAnyway": "Enviar de novo",
   "app.thread.touchToRemove": "Toque para remover",
   "app.thread.transcriptFile": "transcricao-{reference}.txt",
   "app.thread.uncertain": "Envio não confirmado",

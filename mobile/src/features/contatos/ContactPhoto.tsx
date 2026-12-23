@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import { tellFailure } from '@/api/failure'
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -8,11 +9,10 @@ import { useCan } from '@/session/store'
 import { createStyles, withAlpha } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { confirm, showMenu } from '@/ui/menus'
+import { choosePhoto } from '@/ui/photo'
 import { Spinner } from '@/ui/Spinner'
 import { toast } from '@/ui/toast'
 import { changePhoto } from './contact'
-import { tellFailure } from './failure'
-import { choosePhoto } from './photo'
 import { contactKeys } from './queries'
 
 const SIZE = 112
@@ -33,7 +33,7 @@ export function ContactPhoto({ id, name, uri }: Props) {
     setBusy(true)
     try {
       await changePhoto(id, file)
-      toast.success(t(file ? 'toast.avatarUpdated' : 'account.avatarRemoved'))
+      toast.success(t(file ? 'app.photo.updated' : 'app.photo.removed'))
     } catch (error) {
       tellFailure(error, contactKeys.one(id))
     } finally {
@@ -52,7 +52,7 @@ export function ContactPhoto({ id, name, uri }: Props) {
 
   const remove = async () => {
     const sure = await confirm({
-      title: t('globals.messages.removeAvatar'),
+      title: t('app.photo.remove'),
       description: t('app.contact.removePhotoHint'),
       action: t('globals.terms.remove'),
       variant: 'destructive'
@@ -77,7 +77,7 @@ export function ContactPhoto({ id, name, uri }: Props) {
               onPress: choose('library')
             },
             uri !== null && {
-              label: t('globals.messages.removeAvatar'),
+              label: t('app.photo.remove'),
               icon: 'delete-outline-rounded',
               destructive: true,
               onPress: remove

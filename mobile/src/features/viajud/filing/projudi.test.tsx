@@ -285,7 +285,7 @@ test('without the certificate of the team there is no way to send', async () => 
   expect(await screen.findByText(/precisa cadastrar o certificado digital/)).toBeVisible()
   expect(screen.queryByRole('button', { name: /Assinar e protocolar \d/ })).toBeNull()
   expect(screen.getByRole('checkbox', { name: 'Pedido de urgência?' })).toBeDisabled()
-  expect(screen.getByRole('combobox', { name: 'Tipo de movimento' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Tipo de movimento' })).toBeDisabled()
 })
 
 test('some refused: says how many went and why the others did not, and only reviews those again', async () => {
@@ -327,7 +327,15 @@ test('a request that lost its answer leaves every case of it in doubt', async ()
       numero: '0001-1',
       status: 'protocolando',
       mensagem: 'Assinando os PDFs com o certificado da equipe.',
-      protocolos: [],
+      protocolos: [
+        {
+          id: 5,
+          estado: 'enviando',
+          mensagem: 'Assinando os PDFs com o certificado da equipe.',
+          atualizado_em: '2099-01-01T00:00:00Z',
+          usuario: 'Helena Duarte'
+        }
+      ],
       renuncias: [],
       renuncia_atos: [],
       recibos_renuncia: []

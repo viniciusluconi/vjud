@@ -69,7 +69,7 @@ test('each case says who, where and what happened last', async () => {
   )
   expect(screen.getAllByText('14/12/2026 · PROFERIDO DESPACHO')).toHaveLength(2)
   await fireEvent.press(screen.getByText('0001205-00.2026.8.16.0999'))
-  expect(router.push).toHaveBeenCalledWith({
+  expect(router.navigate).toHaveBeenCalledWith({
     pathname: '/processo/[id]',
     params: { id: '5', aba: undefined }
   })
@@ -78,7 +78,7 @@ test('each case says who, where and what happened last', async () => {
 test('registering a case is only for who may write', async () => {
   await open(page([row(5)]))
   await fireEvent.press(await screen.findByRole('button', { name: 'Cadastrar' }))
-  expect(router.push).toHaveBeenCalledWith('/cadastrar-processo')
+  expect(router.navigate).toHaveBeenCalledWith('/cadastrar-processo')
   await screen.unmount()
   await open(page([row(5)]), ['viajud:read'])
   await screen.findByText('0001205-00.2026.8.16.0999')
@@ -105,7 +105,7 @@ test('each filter shows how many cases it has, zero included', async () => {
   await open(({ query }: Asked) => (query.filtro === 'fora' ? page([]) : page([row(5)])))
   await screen.findByText('0001205-00.2026.8.16.0999')
   expect(screen.getAllByText('0')).toHaveLength(2)
-  await fireEvent.press(screen.getByRole('tab', { name: 'Fora da lista' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'Fora da lista, 0' }))
   expect(await screen.findByText('Nenhum processo encontrado')).toBeVisible()
   expect(queries().at(-1)).toMatchObject({ filtro: 'fora', pagina: '1' })
 })

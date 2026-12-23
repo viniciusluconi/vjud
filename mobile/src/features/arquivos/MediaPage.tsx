@@ -143,10 +143,17 @@ function Photo({ item, active, page, onTap, onZoom, onFail }: Props & { onFail: 
             if (active) onZoom(now)
           }}
         >
+          {loading && item.thumbnail ? (
+            <Image
+              source={fileSource(item.thumbnail)}
+              contentFit="contain"
+              // The `placeholder` of the picture below would be kept on the phone.
+              cachePolicy="memory"
+              style={[StyleSheet.absoluteFill, size]}
+            />
+          ) : null}
           <Image
             source={fileSource(item.path)}
-            placeholder={item.thumbnail ? fileSource(item.thumbnail) : undefined}
-            placeholderContentFit="contain"
             contentFit="contain"
             // Photos of clients never stay on the phone.
             cachePolicy="memory"

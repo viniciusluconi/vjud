@@ -9,7 +9,7 @@ import { Screen } from '@/ui/Screen'
 import { toast } from '@/ui/toast'
 import { createContact, type ContactRecord } from './contact'
 import { ContactForm } from './ContactForm'
-import { tellFailure } from './failure'
+import { tellFailure } from '@/api/failure'
 import { contactKeys } from './queries'
 
 /** NewContactScreen creates a contact and opens their page. */
@@ -28,7 +28,7 @@ export function NewContactScreen() {
     }
   }
   return (
-    <Screen header={<Header sheet title={t('contact.new')} leave="close" />}>
+    <Screen header={<Header title={t('contact.new')} leave="close" />}>
       <ContactForm submitLabel={t('globals.messages.create')} onSubmit={create} />
     </Screen>
   )

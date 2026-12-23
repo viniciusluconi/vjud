@@ -6,7 +6,6 @@ import { waiverReady } from '@/shared/viajud'
 import { createStyles } from '@/theme'
 import { NoteBox } from '@/ui/Card'
 import { CheckLine } from '@/ui/controls'
-import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { CourtScreen } from './CourtScreen'
 import { useOrder, type OrderKind } from './order'
@@ -104,7 +103,6 @@ export function WaiverScreen<Item extends Preview>({
         }
       }
     >
-      {error ? <ErrorState error={error} onRetry={() => startOver()} /> : null}
       {excluded ? (
         <>
           <NoteBox tone="error">{excluded.motivo}</NoteBox>
@@ -113,9 +111,7 @@ export function WaiverScreen<Item extends Preview>({
           </Text>
         </>
       ) : null}
-      {order.failure ? (
-        <Outcome kind={kind} failure={order.failure} startOver={() => startOver()} />
-      ) : null}
+      <Outcome kind={kind} error={error} failure={order.failure} startOver={startOver} />
       {children}
     </CourtScreen>
   )

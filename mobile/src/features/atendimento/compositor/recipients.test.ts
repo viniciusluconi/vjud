@@ -1,5 +1,5 @@
 import type { Conversation, Message } from '@/api/types/atendimento'
-import { invalidRecipients, recipientsOf, sendersOf, split } from './recipients'
+import { invalidRecipients, recipientsOf, split } from './recipients'
 
 const conversation = {
   inbox_mail: 'Escritório <contato@escritorio.invalid>',
@@ -30,7 +30,7 @@ test('an answer goes to who wrote, with a copy to who else got the message, and 
     from: 'civel@escritorio.invalid',
     to: 'beatriz@cliente.invalid',
     cc: 'financeiro@cliente.invalid, socio@cliente.invalid',
-    bcc: ''
+    bcc: null
   })
 })
 
@@ -59,20 +59,13 @@ test('without messages it goes to the contact, from the address of the inbox', (
   expect(recipientsOf(conversation, [])).toEqual({
     from: 'contato@escritorio.invalid',
     to: 'beatriz@cliente.invalid',
-    cc: '',
-    bcc: ''
+    cc: null,
+    bcc: null
   })
 })
 
-test('only addresses already confirmed can be the sender', () => {
-  expect(sendersOf(conversation)).toEqual([
-    'contato@escritorio.invalid',
-    'civel@escritorio.invalid'
-  ])
-})
-
 test('each field says which of its addresses are wrong', () => {
-  const recipients = { from: '', to: 'ana@cliente, bia@cliente.invalid', cc: 'x, y', bcc: '' }
+  const recipients = { to: 'ana@cliente, bia@cliente.invalid', cc: 'x, y', bcc: null }
   expect(invalidRecipients(recipients)).toEqual({
     to: 'E-mail inválido: ana@cliente',
     cc: 'E-mails inválidos: x, y'

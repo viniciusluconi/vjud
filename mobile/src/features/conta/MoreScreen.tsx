@@ -1,9 +1,9 @@
 import * as Application from 'expo-application'
-import { router, useFocusEffect, type Href } from 'expo-router'
-import { useCallback, useState, type ReactNode } from 'react'
+import { router, useFocusEffect, useScrollToTop, type Href } from 'expo-router'
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 
-import { isUncertain } from '@/api/errors'
+import { tellFailure } from '@/api/failure'
 import type { Availability } from '@/api/types/account'
 import { onFirstScreen } from '@/features/avisos/push'
 import { useUnreadCount } from '@/features/avisos/unread'
@@ -20,10 +20,10 @@ import { createStyles, space, useAppearance, type AppearanceChoice } from '@/the
 import { Avatar } from '@/ui/Avatar'
 import { countText } from '@/ui/Badge'
 import { Separator } from '@/ui/Card'
-import { Switch, Tabs, type TabItem } from '@/ui/controls'
+import { Tabs, type TabItem } from '@/ui/controls'
 import { Header } from '@/ui/Header'
 import { confirm } from '@/ui/menus'
-import { Row, SectionLabel, usePullToRefresh } from '@/ui/rows'
+import { Row, SectionLabel, SwitchRow, usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
@@ -37,11 +37,14 @@ export function MoreScreen() {
   // Only the app's own session is on the list of phones; the web's cookies are not.
   const hasDevices = useSession(({ credential }) => credential?.kind === 'app')
   const refreshControl = usePullToRefresh(refreshAgent)
+  const page = useRef<ComponentRef<typeof ScrollView>>(null)
+  useScrollToTop(page)
   // The only tab without the bell, which does this in the others.
   useFocusEffect(onFirstScreen)
   return (
-    <Screen header={<Header title={t('app.nav.more')} />}>
+    <Screen header={<Header title={t('globals.terms.more')} />}>
       <ScrollView
+        ref={page}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={refreshControl}
         contentContainerStyle={styles.page}
@@ -110,7 +113,7 @@ const Group = ({ children }: { children: ReactNode }) => {
 }
 
 const Link = ({ icon, title, to }: { icon: IconName; title: string; to: Href }) => (
-  <Row icon={icon} title={title} chevron onPress={() => router.push(to)} />
+  <Row icon={icon} title={title} chevron onPress={() => router.navigate(to)} />
 )
 
 function Person() {
@@ -120,7 +123,7 @@ function Person() {
   const name = fullName(agent)
   return (
     <Pressable
-      onPress={() => router.push(routes.profile())}
+      onPress={() => router.navigate(routes.profile())}
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${agent.email ?? ''}`}
       accessibilityHint={t('account.editProfile')}
@@ -153,8 +156,7 @@ function Presence() {
     try {
       await setAvailability(to)
     } catch (error) {
-      toast.error(error)
-      if (isUncertain(error)) await refreshAgent().catch(() => undefined)
+      tellFailure(error, refreshAgent)
     }
     setTarget(null)
   }
@@ -162,28 +164,18 @@ function Presence() {
   const away = shown === 'away_manual' || reassigning
   return (
     <>
-      <Row
+      <SwitchRow
         title={t('navigation.away')}
-        trailing={
-          <Switch
-            label={t('navigation.away')}
-            checked={away}
-            disabled={target !== null}
-            onChange={(on) => void change(on ? 'away_manual' : 'online')}
-          />
-        }
+        checked={away}
+        disabled={target !== null}
+        onChange={(on) => void change(on ? 'away_manual' : 'online')}
       />
-      <Row
+      <SwitchRow
         title={t('navigation.reassignReplies')}
         value={t('app.account.reassignHint')}
-        trailing={
-          <Switch
-            label={t('navigation.reassignReplies')}
-            checked={reassigning}
-            disabled={target !== null}
-            onChange={(on) => void change(on ? 'away_and_reassigning' : 'away_manual')}
-          />
-        }
+        checked={reassigning}
+        disabled={target !== null}
+        onChange={(on) => void change(on ? 'away_and_reassigning' : 'away_manual')}
       />
     </>
   )
@@ -225,7 +217,7 @@ function Notifications() {
         ) : null
       }
       chevron
-      onPress={() => router.push(routes.notifications())}
+      onPress={() => router.navigate(routes.notifications())}
     />
   )
 }
@@ -245,30 +237,25 @@ function Lock() {
 
   if (!kind) return null
   return (
-    <Row
+    <SwitchRow
       icon="lock-outline-rounded"
       title={t('app.account.lock', { kind })}
-      trailing={
-        <Switch
-          label={t('app.account.lock', { kind })}
-          checked={enabled}
-          disabled={busy}
-          onChange={async (on) => {
-            setBusy(true)
-            try {
-              if (await askIdentity()) await setLockEnabled(on)
-            } catch {
-              // The entry was being written again, and must be there the next time: without the lock it can be.
-              const written = await setLockEnabled(false).then(
-                () => true,
-                () => false
-              )
-              if (on || !written) toast.error(t('app.account.lockFailed', { kind }))
-            }
-            setBusy(false)
-          }}
-        />
-      }
+      checked={enabled}
+      disabled={busy}
+      onChange={async (on) => {
+        setBusy(true)
+        try {
+          if (await askIdentity()) await setLockEnabled(on)
+        } catch {
+          // The entry was being written again, and must be there the next time: without the lock it can be.
+          const written = await setLockEnabled(false).then(
+            () => true,
+            () => false
+          )
+          if (on || !written) toast.error(t('app.account.lockFailed', { kind }))
+        }
+        setBusy(false)
+      }}
     />
   )
 }

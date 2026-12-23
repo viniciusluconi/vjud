@@ -1,16 +1,15 @@
-import { router } from 'expo-router'
-
 import { fileSource } from '@/api/client'
 import { ApiError, kindOfStatus } from '@/api/errors'
 import { t } from '@/i18n'
-import { routes } from '@/navigation/routes'
 import { isOnline } from '@/realtime/network'
 import { fileExtension } from '@/shared/viajud'
-import type { FileKind, ServerFile } from './files'
+import type { FileKind } from './files'
+import type { ServerFile } from './open'
 
 // The browser version only serves the preview used while developing.
 
-export type { FileKind, ServerFile }
+export { openFile, type ServerFile } from './open'
+export type { FileKind }
 
 export const clearFiles = () => {}
 
@@ -18,7 +17,7 @@ export async function downloadFile(
   { name, path }: ServerFile,
   { signal }: { signal?: AbortSignal; onProgress?: (fraction: number) => void } = {}
 ) {
-  if (!isOnline()) throw new ApiError('offline', t('app.error.offline'))
+  if (!isOnline()) throw new ApiError('offline', t('globals.messages.noInternetConnection'))
   const source = fileSource(path)
   if (!source) throw new ApiError('unauthorized', t('auth.invalidOrExpiredSession'))
   const answer = await globalThis['fetch'](source.uri, { headers: source.headers, signal })
@@ -38,8 +37,6 @@ export function fileKind(uri: string): FileKind {
 }
 
 export const readText = async (uri: string) => (await globalThis['fetch'](uri)).text()
-
-export const openFile = (file: ServerFile) => router.push(routes.file(file))
 
 export const shareLocalFile = async (uri: string) => void window.open(uri)
 

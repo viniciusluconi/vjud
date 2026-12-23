@@ -40,19 +40,6 @@ export function Badge({
 
 export const countText = (count: number) => (count > 99 ? '99+' : String(count))
 
-/** CountBadge is the number beside a menu entry, such as a court's notices. */
-export function CountBadge({ count, label }: { count: number; label?: string }) {
-  const styles = useStyles()
-  if (!count) return null
-  return (
-    <View style={styles.count} accessible accessibilityLabel={label}>
-      <Text size="xs" weight="medium" tabular>
-        {countText(count)}
-      </Text>
-    </View>
-  )
-}
-
 /** UnreadBadge is WhatsApp's green count of messages not read yet. */
 export function UnreadBadge({ count }: { count: number }) {
   const styles = useStyles()
@@ -87,17 +74,6 @@ const useStyles = createStyles((colors, theme) => ({
     borderColor: withAlpha(colors.success, 0.3)
   },
   outline: { borderColor: colors.border },
-  count: {
-    minHeight: 18,
-    minWidth: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space(1.5),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background
-  },
   unread: {
     minWidth: 20,
     height: 20,

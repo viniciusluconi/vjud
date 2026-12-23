@@ -1,23 +1,16 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { Image } from 'expo-image'
-import { router } from 'expo-router'
 import * as Sharing from 'expo-sharing'
 
 import { fileSource, reportUnauthorized } from '@/api/client'
 import { ApiError, kindOfStatus } from '@/api/errors'
 import { t } from '@/i18n'
-import { routes } from '@/navigation/routes'
 import { isOnline } from '@/realtime/network'
 import { fileExtension } from '@/shared/viajud'
 import { useMedia } from './media'
+import { useOpenFile, type ServerFile } from './open'
 
-/** A file kept by the server: a petition, a document of the case or an attachment. */
-export interface ServerFile {
-  /** The name the person sees, which the file keeps when it is shared. */
-  name: string
-  /** Its address in the server, or a full address when it is in other storage or on the phone. */
-  path: string
-}
+export { openFile, type ServerFile } from './open'
 
 // A photo takes some 50 MB while it is open, and iOS closes an app that keeps too many of them in memory. Past
 // this, the oldest leave.
@@ -27,15 +20,21 @@ Image.configureCache({ maxMemoryCost: 256 * 1024 * 1024 })
 // session ends.
 const folder = () => new Directory(Paths.cache, 'arquivos')
 
+// Where the pickers, the recorder and the uploads leave copies of what is sent.
+const LEFTOVERS = ['DocumentPicker', 'ImagePicker', 'ExpoAudio', 'uploads']
+
 /** clearFiles deletes every file and picture brought from the server, and forgets what was in the viewer. */
 export function clearFiles() {
-  // The second is where the file picker leaves its copies, when the app closed before deleting them.
-  for (const directory of [folder(), new Directory(Paths.cache, 'DocumentPicker')]) {
+  for (const directory of [
+    folder(),
+    ...LEFTOVERS.map((name) => new Directory(Paths.cache, name))
+  ]) {
     if (directory.exists) directory.delete()
   }
   void Image.clearMemoryCache()
   void Image.clearDiskCache()
   useMedia.setState({ items: [], index: 0 })
+  useOpenFile.setState({ file: null })
 }
 
 const LONGEST_NAME = 100
@@ -97,7 +96,7 @@ interface DownloadOptions {
 export async function downloadFile(file: ServerFile, { signal, onProgress }: DownloadOptions = {}) {
   // Chosen on the phone a moment ago, to be read before it is sent.
   if (file.path.startsWith('file:')) return file.path
-  if (!isOnline()) throw new ApiError('offline', t('app.error.offline'))
+  if (!isOnline()) throw new ApiError('offline', t('globals.messages.noInternetConnection'))
   const source = fileSource(file.path)
   if (!source) throw new ApiError('unauthorized', t('auth.invalidOrExpiredSession'))
   const saved = await File.downloadFileAsync(source.uri, newFile(file.name), {
@@ -142,9 +141,6 @@ export function fileKind(uri: string): FileKind {
 
 /** readText reads a text file. It fails when the text was not written as the iPhone expects. */
 export const readText = (uri: string): Promise<string> => new File(uri).text()
-
-/** openFile shows a file of the server in the app's viewer, with zoom and sharing. */
-export const openFile = (file: ServerFile) => router.push(routes.file(file))
 
 /** shareLocalFile opens the iPhone's share sheet for a file already on the phone. */
 export const shareLocalFile = (uri: string) => Sharing.shareAsync(uri)

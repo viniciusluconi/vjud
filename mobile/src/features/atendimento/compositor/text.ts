@@ -1,6 +1,7 @@
 import { DomUtils, ElementType, parseDocument } from 'htmlparser2'
 
 import { t } from '@/i18n'
+import { closingMark } from '../conversa/whatsappFormat'
 
 // On the phone a message is plain text with WhatsApp's marks (*bold*, _italic_, ~strike~); the server keeps HTML
 // and turns it back into WhatsApp's text when it sends. Both ways follow the server's own rules
@@ -64,7 +65,6 @@ export function mentionsIn(text: string, tokens: Token[]): Mention[] {
 // ---------------------------------------------------------------- text to HTML
 
 const TAGS: Record<string, string> = { '*': 'strong', _: 'em', '~': 's' }
-const WORD = /[\p{L}\p{N}]/u
 const CODE = /```[\s\S]+?```|`[^`\n]+`/g
 // A link ends before the punctuation of the sentence. Without "http" it is left alone: its address would be
 // another text, and WhatsApp would show both.
@@ -110,31 +110,12 @@ export function toHtml(text: string, tokens: Token[], { rich }: Options): string
     .replace(SLOT, (_, index) => slots[Number(index)] ?? '')
 }
 
-// A mark opens after anything but a letter or a digit, and right before its text.
-const opens = (line: string, at: number) =>
-  (at === 0 || !WORD.test(line[at - 1]!)) &&
-  at + 1 < line.length &&
-  !/\s/.test(line[at + 1]!) &&
-  line[at + 1] !== line[at]
-
-const closing = (line: string, from: number) => {
-  for (let at = from + 2; at < line.length; at++) {
-    if (
-      line[at] === line[from] &&
-      !/\s/.test(line[at - 1]!) &&
-      (at + 1 === line.length || !WORD.test(line[at + 1]!))
-    )
-      return at
-  }
-  return -1
-}
-
 function withMarks(line: string): string {
   let html = ''
   let plain = 0
   for (let at = 0; at < line.length; at++) {
     const tag = TAGS[line[at]!]
-    const end = tag && opens(line, at) ? closing(line, at) : -1
+    const end = tag ? closingMark(line, at) : -1
     if (end < 0) continue
     html += `${escapeText(line.slice(plain, at))}<${tag}>${withMarks(line.slice(at + 1, end))}</${tag}>`
     plain = end + 1
@@ -242,7 +223,7 @@ export function fromHtml(html: string, { rich }: Options): { text: string; token
       return token.text
     }
     if (rich && name === 'img') return stand(t('globals.terms.image', 1), node)
-    if (rich && name === 'table') return asBlock(stand(t('app.composer.table'), node))
+    if (rich && name === 'table') return asBlock(stand(t('editor.tooltip.table'), node))
 
     if (LEFT_OUT.has(name)) return ''
     if (name === 'br') return '\n'

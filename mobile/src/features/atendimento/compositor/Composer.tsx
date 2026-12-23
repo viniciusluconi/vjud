@@ -3,17 +3,17 @@ import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { oneLine } from '@/lib/text'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { ChatBar } from './ChatBar'
 import { FullEditor } from './FullEditor'
-import { chooseMacro } from './MacroSheet'
 import type { FieldHandle } from './MessageField'
 import { SendScreen } from './SendScreen'
 import { sendTemplate } from './TemplateSheet'
-import { useComposer, type Composer as Writing, type ComposerProps } from './useComposer'
+import { useComposer, type ComposerProps } from './useComposer'
 import { WindowNotice } from './WindowNotice'
 import { Working } from './Working'
 
@@ -37,17 +37,13 @@ function Writer(props: ComposerProps) {
       files.close()
     }
   })
-  const { conversation, kind, isWhatsAppReply } = composer
+  const { conversation, isWhatsAppReply } = composer
 
   const openFiles = (first?: string) => {
     setFirstFile(first)
     files.open()
   }
   const onTemplate = () => void sendTemplate(conversation)
-  const onMacro = async () => {
-    const macro = await chooseMacro(kind)
-    if (macro) await composer.pickMacro(macro)
-  }
 
   return (
     <>
@@ -67,7 +63,6 @@ function Writer(props: ComposerProps) {
           }}
           onFiles={() => openFiles()}
           onTemplate={onTemplate}
-          onMacro={() => void onMacro()}
           onExpand={editor.open}
         />
       )}
@@ -89,7 +84,6 @@ function Writer(props: ComposerProps) {
           onClose={editor.close}
           onClosed={editor.onClosed}
           onTemplate={onTemplate}
-          onMacro={() => void onMacro()}
         />
       ) : null}
     </>
@@ -111,19 +105,27 @@ function useLayer() {
 const HEIGHT = 44
 
 /** EditorButton is an e-mail's composer while it is closed: what is written so far, and how many files. */
-function EditorButton({ composer, onPress }: { composer: Writing; onPress: () => void }) {
+function EditorButton({
+  composer,
+  onPress
+}: {
+  composer: ReturnType<typeof useComposer>
+  onPress: () => void
+}) {
   const styles = useStyles()
   const { kind, content, sending, generating } = composer
   const isNote = kind === 'private_note'
   const label = isNote ? t('globals.terms.privateNote', 1) : t('globals.terms.reply', 1)
-  const written = content.text.trim().replace(/\s+/g, ' ')
+  const written = oneLine(content.text)
   const { length: files } = content.files
+  const waiting = files ? t('app.composer.files', { count: files }, files) : ''
   return (
     <View style={styles.place}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={[label, written].filter(Boolean).join(': ')}
+        accessibilityLabel={[label, written, waiting].filter(Boolean).join(', ')}
+        accessibilityState={{ busy: sending || generating }}
         style={({ pressed }) => [
           styles.button,
           isNote && styles.private,
@@ -143,11 +145,7 @@ function EditorButton({ composer, onPress }: { composer: Writing; onPress: () =>
           {written || label}
         </Text>
         {files ? (
-          <View
-            style={styles.files}
-            accessible
-            accessibilityLabel={t('app.composer.files', { count: files }, files)}
-          >
+          <View style={styles.files}>
             <Icon name="attach-file-outline-rounded" size={16} color="mutedForeground" />
             <Text size="xs" color="mutedForeground" tabular>
               {files}

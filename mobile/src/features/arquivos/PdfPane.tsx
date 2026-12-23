@@ -70,7 +70,7 @@ export function PdfPane({ ref, file, onLoad, onFail }: Props) {
         <Pressable
           onPress={() => void choosePage()}
           accessibilityRole="button"
-          accessibilityLabel={t('app.file.pageOf', { page, pages })}
+          accessibilityLabel={t('globals.messages.pageNofTotal', { page, total: pages })}
           accessibilityHint={t('app.file.goToPage')}
           style={({ pressed }) => [
             styles.pages,

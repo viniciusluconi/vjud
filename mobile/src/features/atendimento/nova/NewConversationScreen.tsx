@@ -7,7 +7,7 @@ import type { Inbox, UUID } from '@/api/types/atendimento'
 import { contactQuery } from '@/features/contatos/queries'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
-import { can, useCan } from '@/session/store'
+import { can } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Badge } from '@/ui/Badge'
 import { Tabs } from '@/ui/controls'
@@ -17,10 +17,17 @@ import { Screen } from '@/ui/Screen'
 import { Loading } from '@/ui/Spinner'
 import { Centered, EmptyState, ErrorState } from '@/ui/states'
 import { toast } from '@/ui/toast'
+import { discardFiles } from '../compositor/files'
 import { inboxesQuery } from '../queries'
-import { stopUploads } from './attachments'
 import { begin } from './begin'
-import { discardDraft, isStarted, useNewConversation, type Contact, type NewChannel } from './draft'
+import {
+  discardDraft,
+  isStarted,
+  newEmail,
+  useNewConversation,
+  type Contact,
+  type NewChannel
+} from './draft'
 import { EmailForm } from './EmailForm'
 import { WhatsAppForm } from './WhatsAppForm'
 
@@ -28,13 +35,9 @@ import { WhatsAppForm } from './WhatsAppForm'
 export function NewConversationScreen() {
   const styles = useStyles()
   const router = useRouter()
-  const allowed = useCan('conversations:write')
   const { contato } = useLocalSearchParams<{ contato?: string }>()
-  const inboxes = useQuery({ ...inboxesQuery, enabled: allowed })
-  const contact = useQuery({
-    ...contactQuery(Number(contato)),
-    enabled: allowed && Boolean(contato)
-  })
+  const inboxes = useQuery(inboxesQuery)
+  const contact = useQuery({ ...contactQuery(Number(contato)), enabled: Boolean(contato) })
   const [restored, setRestored] = useState(false)
 
   const written = useNewConversation((state) => isStarted.email(state) || isStarted.whatsapp(state))
@@ -57,7 +60,7 @@ export function NewConversationScreen() {
           icon: 'delete-outline-rounded',
           destructive: true,
           onPress: () => {
-            stopUploads()
+            discardFiles(newEmail)
             discardDraft()
             leave()
           }
@@ -82,7 +85,7 @@ export function NewConversationScreen() {
       // The person closed the form while it was being sent, and is somewhere else now.
       toast.success(t('app.newConversation.created'), {
         label: t('globals.messages.openConversation'),
-        onPress: () => router.push(route)
+        onPress: () => router.navigate(route)
       })
     }
   }
@@ -93,7 +96,6 @@ export function NewConversationScreen() {
       background="background"
       header={
         <Header
-          sheet
           background="background"
           title={t('conversation.newConversation')}
           leave="close"
@@ -107,11 +109,7 @@ export function NewConversationScreen() {
         />
       }
     >
-      {!allowed ? (
-        <Centered>
-          <EmptyState icon="lock-outline-rounded" title={t('status.deniedPermission')} />
-        </Centered>
-      ) : failed ? (
+      {failed ? (
         <Centered>
           <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
         </Centered>

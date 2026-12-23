@@ -72,7 +72,7 @@ async function openMore(permissions: string[] = [], routes: Record<string, unkno
 test('what was not read is said along with the way to the notifications', async () => {
   await openMore()
   await fireEvent.press(button('Notificações: 3'))
-  expect(router.push).toHaveBeenCalledWith('/notificacoes')
+  expect(router.navigate).toHaveBeenCalledWith('/notificacoes')
 })
 
 test('each person sees only the ways to what they may open', async () => {
@@ -80,7 +80,7 @@ test('each person sees only the ways to what they may open', async () => {
   expect(button('Cálculo')).toBeOnTheScreen()
   expect(screen.queryByRole('button', { name: 'Contatos' })).toBeNull()
   await fireEvent.press(button('Aprendizado'))
-  expect(router.push).toHaveBeenCalledWith('/aprendizado')
+  expect(router.navigate).toHaveBeenCalledWith('/aprendizado')
   await screen.unmount()
 
   await openMore(['contacts:read_all'])
@@ -111,7 +111,7 @@ test('being away and giving the answers back to the team follow the server', asy
     })
   })
   const away = () => screen.getByRole('switch', { name: 'Ausente' })
-  const reassign = () => screen.getByRole('switch', { name: 'Reatribuir respostas' })
+  const reassign = () => screen.getByRole('switch', { name: /^Reatribuir respostas/ })
   await fireEvent.press(reassign())
   expect(away()).toBeChecked()
   expect(reassign()).toBeChecked()
@@ -201,7 +201,7 @@ test('a photo is chosen, seen and only then sent', async () => {
   )
   expect(asked).toEqual([])
   await fireEvent.press(button('Salvar alterações'))
-  expect(asked[0]?.form).toContain('name="files"; filename="avatar.jpeg"')
+  expect(asked[0]?.form).toContain('name="files"; filename="foto.jpeg"')
   expect(agent().avatar_url).toBe('/uploads/nova')
   expect(notices()).toEqual(['Alterações salvas'])
   expect(button('Salvar alterações')).toBeDisabled()
@@ -222,11 +222,11 @@ test('a refused photo stays there to try again', async () => {
 
 test('removing the photo asks first', async () => {
   await openProfile({ 'DELETE /api/v1/agents/me/avatar': true })
-  await start(button('Remover avatar'))
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Remover avatar' }).at(-1)!)
+  await start(button('Remover foto'))
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Remover foto' }).at(-1)!)
   await waitFor(() => expect(agent().avatar_url).toBeNull())
-  expect(notices()).toEqual(['Avatar removido'])
-  expect(screen.queryByRole('button', { name: 'Remover avatar' })).toBeNull()
+  expect(notices()).toEqual(['Foto removida'])
+  expect(screen.queryByRole('button', { name: 'Remover foto' })).toBeNull()
 })
 
 test('without an answer it looks at how the photo is now', async () => {
@@ -272,9 +272,9 @@ test('this phone comes first, and any other can be ended after a question', asyn
   expect(screen.queryByRole('button', { name: 'Encerrar · iPhone 2' })).toBeNull()
 
   await start(button('Encerrar · iPhone 1'))
-  expect(screen.getByText('Encerrar em iPhone 1?')).toBeOnTheScreen()
+  expect(screen.getByText('Encerrar o acesso em iPhone 1?')).toBeOnTheScreen()
   expect(asked).toHaveLength(1)
   await fireEvent.press(button('Encerrar'))
   await waitFor(() => expect(screen.queryByText('iPhone 1')).toBeNull())
-  expect(notices()).toEqual(['Aparelho encerrado.'])
+  expect(notices()).toEqual(['Acesso encerrado.'])
 })

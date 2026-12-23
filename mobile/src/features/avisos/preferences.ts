@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 
 import { api } from '@/api/client'
-import { isUncertain } from '@/api/errors'
+import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
 import { t, type TextKey } from '@/i18n'
 import { toast } from '@/ui/toast'
@@ -91,9 +91,6 @@ export async function setPreference(kind: string, channel: Channel, enabled: boo
     toast.success(t('globals.messages.savedSuccessfully'))
   } catch (error) {
     show(!enabled)
-    toast.error(error)
-    if (isUncertain(error)) {
-      await queryClient.invalidateQueries({ queryKey: preferencesQuery.queryKey })
-    }
+    tellFailure(error, preferencesQuery.queryKey)
   }
 }

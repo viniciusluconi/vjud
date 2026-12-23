@@ -24,5 +24,3 @@ export function useCaseAgent(): ViajudAgent {
   const agent = useViajudAgent()
   return { ...agent, canManage: agent.canManage && agent.canWrite }
 }
-
-export const viajudAgent = () => read(useSession.getState())

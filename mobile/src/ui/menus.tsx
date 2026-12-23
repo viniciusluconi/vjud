@@ -90,7 +90,7 @@ export function MenuRow({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole={multiple ? 'checkbox' : 'menuitem'}
+      accessibilityRole={multiple ? 'checkbox' : 'button'}
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{
@@ -133,7 +133,6 @@ interface ConfirmOptions {
     label: string
     placeholder?: string
     initial?: string
-    optional?: boolean
     /** Why the last text was refused, when it is asked for again. */
     error?: string
     /** The text is a number. */
@@ -165,7 +164,7 @@ function ConfirmBox({
   field
 }: OverlayProps<string> & ConfirmOptions) {
   const [text, setText] = useState(field?.initial ?? '')
-  const ready = !field || field.optional || text.trim() !== ''
+  const ready = !field || text.trim() !== ''
   return (
     <Dialog
       visible={visible}
@@ -236,9 +235,7 @@ export const pickMany = <T,>(options: PickOptions<T> & { selected: T[] }) =>
 function useFilter<T>({ options, search = options.length >= SEARCH_FROM }: PickOptions<T>) {
   const [text, setText] = useState('')
   const term = foldText(text.trim())
-  const shown = term
-    ? options.filter((option) => foldText(`${option.label} ${option.hint ?? ''}`).includes(term))
-    : options
+  const shown = term ? options.filter((option) => foldText(option.label).includes(term)) : options
   return { search, text, setText, shown }
 }
 
@@ -375,7 +372,6 @@ interface SelectProps<T> {
   placeholder?: string
   disabled?: boolean
   invalid?: boolean
-  search?: boolean
   /** Shows the whole value, in as many lines as it takes, as the web's combobox does. */
   wrap?: boolean
   style?: StyleProp<ViewStyle>
@@ -390,7 +386,6 @@ export function Select<T>({
   placeholder,
   disabled,
   invalid,
-  search,
   wrap,
   style
 }: SelectProps<T>) {
@@ -399,12 +394,13 @@ export function Select<T>({
   return (
     <Pressable
       disabled={disabled}
-      accessibilityRole="combobox"
+      hitSlop={2}
+      accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={{ text: current?.label ?? placeholder }}
       accessibilityState={{ disabled }}
       onPress={async () => {
-        const chosen = await pickOne({ title, options, search, selected: current?.value })
+        const chosen = await pickOne({ title, options, selected: current?.value })
         if (chosen !== undefined) onChange(chosen)
       }}
       style={({ pressed }) => [
@@ -424,6 +420,54 @@ export function Select<T>({
         style={styles.rowText}
       >
         {current?.label ?? placeholder ?? ''}
+      </Text>
+      <Icon name="unfold-more-rounded" size={16} color="mutedForeground" />
+    </Pressable>
+  )
+}
+
+/** SelectMany is Select for several options at once. It grows with what is chosen. */
+export function SelectMany<T>({
+  value,
+  options,
+  onChange,
+  title,
+  disabled,
+  invalid,
+  empty
+}: Pick<SelectProps<T>, 'options' | 'title' | 'disabled' | 'invalid'> & {
+  value: T[]
+  onChange: (value: T[]) => void
+  /** Said in the list when there is nothing to choose. */
+  empty?: string
+}) {
+  const styles = useStyles()
+  const names = options
+    .filter((option) => value.includes(option.value))
+    .map(({ label }) => label)
+    .join(', ')
+  return (
+    <Pressable
+      disabled={disabled}
+      hitSlop={2}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityValue={{ text: names }}
+      accessibilityState={{ disabled }}
+      onPress={async () => {
+        const marked = await pickMany({ title, options, selected: value, empty })
+        if (marked) onChange(marked)
+      }}
+      style={({ pressed }) => [
+        styles.select,
+        styles.many,
+        invalid && styles.invalid,
+        pressed && styles.pressedField,
+        disabled && styles.disabled
+      ]}
+    >
+      <Text size="base" color={names ? 'foreground' : 'mutedForeground'} style={styles.rowText}>
+        {names || title}
       </Text>
       <Icon name="unfold-more-rounded" size={16} color="mutedForeground" />
     </Pressable>
@@ -467,6 +511,8 @@ const useStyles = createStyles((colors) => ({
     borderColor: colors.input
   },
   wrap: { paddingVertical: space(2) },
+  // As tall as the other fields while the names fit in one line.
+  many: { paddingVertical: 7 },
   invalid: { borderColor: colors.destructive },
   pressedField: { backgroundColor: colors.chatHover }
 }))

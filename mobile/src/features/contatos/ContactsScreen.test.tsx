@@ -45,7 +45,7 @@ const reachEnd = () =>
 test('a touch opens the contact, for who may see them', async () => {
   await open(everyone)
   await fireEvent.press(await screen.findByText('Ana'))
-  expect(router.push).toHaveBeenCalledWith({ pathname: '/contatos/[id]', params: { id: '1' } })
+  expect(router.navigate).toHaveBeenCalledWith({ pathname: '/contatos/[id]', params: { id: '1' } })
   expect(screen.queryByRole('button', { name: 'Novo contato' })).toBeNull()
 })
 
@@ -92,7 +92,7 @@ test('the order is chosen by field and by direction', async () => {
   expect(asked[0]?.query).toMatchObject({ order_by: 'users.created_at', order: 'desc' })
   const choose = async (name: string) => {
     await fireEvent.press(screen.getByRole('button', { name: 'Ordenar por' }))
-    await fireEvent.press(await screen.findByRole('menuitem', { name }))
+    await fireEvent.press(await screen.findByRole('button', { name }))
   }
   await choose('E-mail')
   await waitFor(() =>

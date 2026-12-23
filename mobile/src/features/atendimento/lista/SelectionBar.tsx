@@ -7,6 +7,7 @@ import type { ConversationListItem } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { IconButton } from '@/ui/Button'
 import { Checkbox } from '@/ui/controls'
 import { Spinner } from '@/ui/Spinner'
@@ -30,6 +31,8 @@ export function SelectionBar({ selected, allSelected, onSelectAll, onClear }: Pr
   const canAssignTeam = useCan('conversations:update_team_assignee')
   const canTag = useCan('conversations:update_tags')
   const [running, setRunning] = useState(false)
+  const count = t('conversation.bulkActions.selected', selected.length)
+  useAnnounce(count)
 
   /** Undefined from the list is that the person closed it. */
   const change = <T,>(
@@ -56,15 +59,8 @@ export function SelectionBar({ selected, allSelected, onSelectAll, onClear }: Pr
           label={t('conversation.bulkActions.selectAll')}
         />
       </View>
-      <Text
-        size="base"
-        weight="semibold"
-        tabular
-        numberOfLines={1}
-        accessibilityLiveRegion="polite"
-        style={styles.count}
-      >
-        {t('conversation.bulkActions.selected', selected.length)}
+      <Text size="base" weight="semibold" tabular numberOfLines={1} style={styles.count}>
+        {count}
       </Text>
       {running ? <Spinner size={16} color="mutedForeground" /> : null}
       {canAssignAgent ? (

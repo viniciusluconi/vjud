@@ -1,10 +1,9 @@
-import * as ImagePicker from 'expo-image-picker'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { api } from '@/api/client'
-import { isUncertain } from '@/api/errors'
+import { tellFailure } from '@/api/failure'
 import type { UploadFile } from '@/api/multipart'
 import { agentsQuery } from '@/api/people'
 import { queryClient } from '@/api/queries'
@@ -18,29 +17,13 @@ import { Button } from '@/ui/Button'
 import { Separator } from '@/ui/Card'
 import { Header } from '@/ui/Header'
 import { confirm } from '@/ui/menus'
+import { choosePhoto } from '@/ui/photo'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 
 const UPLOAD_MS = 60_000
-
-/**
- * pickPhoto opens the iPhone's photos, where the square is cut. What comes back is a small JPEG or PNG, even
- * when the photo is in a format the server refuses.
- */
-async function pickPhoto(): Promise<UploadFile | null> {
-  const { assets } = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [1, 1],
-    quality: 0.9
-  })
-  const photo = assets?.[0]
-  if (!photo) return null
-  const type = photo.mimeType ?? 'image/jpeg'
-  return { uri: photo.uri, name: `avatar.${type.split('/')[1]}`, type }
-}
 
 /** showPhoto changes the person's photo wherever the app shows it. */
 function showPhoto(url: string | null) {
@@ -66,9 +49,7 @@ export function ProfileScreen() {
       setPicked(null)
       toast.success(done)
     } catch (error) {
-      toast.error(error)
-      // Without an answer the photo may have changed.
-      if (isUncertain(error)) await refreshAgent().catch(() => undefined)
+      tellFailure(error, refreshAgent)
     }
     setBusy(null)
   }
@@ -89,7 +70,7 @@ export function ProfileScreen() {
   const remove = async () => {
     const sure = await confirm({
       title: t('app.profile.removeTitle'),
-      action: t('globals.messages.removeAvatar'),
+      action: t('app.photo.remove'),
       variant: 'destructive'
     })
     if (!sure) return
@@ -99,7 +80,7 @@ export function ProfileScreen() {
         await api.delete('/api/v1/agents/me/avatar')
         showPhoto(null)
       },
-      t('account.avatarRemoved')
+      t('app.photo.removed')
     )
   }
 
@@ -114,10 +95,10 @@ export function ProfileScreen() {
       >
         <View style={styles.title}>
           <Text size="base" accessibilityRole="header">
-            {t('account.publicAvatar')}
+            {t('app.profile.photo')}
           </Text>
           <Text size="xs" color="mutedForeground">
-            {t('account.changeAvatar')}
+            {t('app.profile.photoHint')}
           </Text>
         </View>
         <View style={styles.photo}>
@@ -130,7 +111,7 @@ export function ProfileScreen() {
               disabled={busy !== null}
               onPress={async () => {
                 try {
-                  const photo = await pickPhoto()
+                  const photo = await choosePhoto('library')
                   if (photo) setPicked(photo)
                 } catch {
                   toast.error(t('app.profile.photoFailed'))
@@ -149,7 +130,7 @@ export function ProfileScreen() {
               <Button
                 size="sm"
                 variant="ghost"
-                label={t('globals.messages.removeAvatar')}
+                label={t('app.photo.remove')}
                 loading={busy === 'remove'}
                 disabled={busy !== null}
                 onPress={() => void remove()}

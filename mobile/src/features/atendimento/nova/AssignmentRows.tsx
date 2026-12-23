@@ -7,6 +7,7 @@ import { useAgent } from '@/session/store'
 import { Avatar } from '@/ui/Avatar'
 import { toast } from '@/ui/toast'
 import { chooseAgent, chooseTeam } from '../actions'
+import { agentLabel, chosenLabel, teamLabel } from '../labels'
 import { settingsQuery } from '../queries'
 import { FormRow, RowSelect } from './rows'
 
@@ -34,18 +35,17 @@ interface Props {
 /** AssignmentRows choose the team and the agent who take care of the new conversation. */
 export function AssignmentRows({ team, agent, onChange }: Props) {
   const me = useAgent()
-  const teams = useQuery(teamsQuery).data
-  const agents = useQuery(agentsQuery).data
-  const chosenTeam = teams?.find((item) => item.id === team)
-  const chosenAgent = agents?.find((item) => item.id === agent)
-  const agentName = fullName(chosenAgent)
+  const teams = useQuery(teamsQuery)
+  const agents = useQuery(agentsQuery)
+  const chosenTeam = teams.data?.find((item) => item.id === team)
+  const chosenAgent = agents.data?.find((item) => item.id === agent)
   return (
     <>
       <FormRow label={t('globals.terms.team')} open>
         <RowSelect
           label={t('globals.terms.team')}
           placeholder={t('placeholders.selectTeam')}
-          value={chosenTeam && [chosenTeam.emoji, chosenTeam.name].filter(Boolean).join(' ')}
+          value={chosenLabel(team, chosenTeam && teamLabel(chosenTeam), teams)}
           onPress={() =>
             chooseTeam(team).then((id) => id !== undefined && onChange({ team: id }), toast.error)
           }
@@ -55,13 +55,11 @@ export function AssignmentRows({ team, agent, onChange }: Props) {
         <RowSelect
           label={t('globals.terms.agent')}
           placeholder={t('placeholders.selectAgent')}
-          value={
-            chosenAgent && `${agentName}${agent === me?.id ? ` (${t('globals.terms.you')})` : ''}`
-          }
+          value={chosenLabel(agent, chosenAgent && agentLabel(chosenAgent, me?.id), agents)}
           leading={
             chosenAgent ? (
               <Avatar
-                name={agentName}
+                name={fullName(chosenAgent)}
                 uri={chosenAgent.avatar_url}
                 size={28}
                 assistant={chosenAgent.type === 'ai_assistant'}

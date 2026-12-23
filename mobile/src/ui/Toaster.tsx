@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { FadeInUp, FadeOutUp, runOnJS } from 'react-native-reanimated'
@@ -6,8 +7,10 @@ import { FullWindowOverlay } from 'react-native-screens'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { useLock } from '@/session/lock'
 import { createStyles, radius, space, type ColorName } from '@/theme'
 import { shadows } from '@/theme/effects'
+import { useAnnounce } from './announce'
 import { Text } from './Text'
 import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toast'
 
@@ -21,15 +24,17 @@ const LOOK: Record<ToastTone, { icon: IconName; color: ColorName }> = {
 const SWIPE = -20
 
 /**
- * Toaster shows the short notices at the top of the screen, over anything. On iOS it has a window of its own; on
- * the others, each sheet and dialog repeats it `inside`, where it would be covered.
+ * Toaster shows the short notices at the top of the screen, over anything but the lock: what arrives behind it waits.
+ * On iOS it has a window of its own; on the others, each sheet and dialog repeats it `inside`, where it would be
+ * covered.
  */
 export function Toaster({ inside }: { inside?: boolean }) {
   const items = useToasts((state) => state.items)
+  const locked = useLock((state) => state.locked)
   const styles = useStyles()
   const insets = useSafeAreaInsets()
   const ownWindow = Platform.OS === 'ios'
-  if (!items.length || (inside && ownWindow)) return null
+  if (!items.length || locked || (inside && ownWindow)) return null
   const list = (
     <View style={[styles.area, { top: insets.top + space(1) }]} pointerEvents="box-none">
       {items.map((item) => (
@@ -47,8 +52,13 @@ export function Toaster({ inside }: { inside?: boolean }) {
   )
 }
 
-function Toast({ id, tone, text, action }: ToastItem) {
+function Toast({ id, tone, text, action, lifetime }: ToastItem) {
   const styles = useStyles()
+  useAnnounce(text)
+  useEffect(() => {
+    const timer = setTimeout(() => dismissToast(id), lifetime)
+    return () => clearTimeout(timer)
+  }, [id, lifetime])
   const look = LOOK[tone]
   const swipe = Gesture.Pan()
     .activeOffsetY([-8, 8])
@@ -62,7 +72,6 @@ function Toast({ id, tone, text, action }: ToastItem) {
         exiting={FadeOutUp.duration(200)}
         style={styles.toast}
         accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
       >
         <Icon name={look.icon} size={20} color={look.color} />
         <Text size="13" weight="medium" color="popoverForeground" style={styles.text}>
@@ -85,7 +94,7 @@ function Toast({ id, tone, text, action }: ToastItem) {
         ) : (
           <Pressable
             onPress={() => dismissToast(id)}
-            hitSlop={12}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={t('globals.messages.close')}
           >

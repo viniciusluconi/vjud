@@ -169,7 +169,7 @@ test('a rule is edited in its place', async () => {
     }
   })
   await start(await screen.findByRole('button', { name: 'Mais ações' }))
-  await fireEvent.press(screen.getByRole('menuitem', { name: 'Editar' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'Editar' }))
   const field = await screen.findByLabelText('Texto da regra')
   expect(field).toHaveDisplayValue('Regra de número 1.')
   await fireEvent.changeText(field, 'Texto novo.')
@@ -191,7 +191,7 @@ test('deleting a rule asks first', async () => {
   })
   const erase = async (answer: string) => {
     await start(await screen.findByRole('button', { name: 'Mais ações' }))
-    await fireEvent.press(screen.getByRole('menuitem', { name: 'Excluir' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }))
     expect(await screen.findByText('Excluir esta regra?')).toBeOnTheScreen()
     await fireEvent.press(button(answer))
     await waitFor(() => expect(screen.queryByText('Excluir esta regra?')).toBeNull())

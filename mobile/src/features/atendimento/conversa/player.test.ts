@@ -1,6 +1,11 @@
-import { createAudioPlayer } from 'expo-audio'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
+import { AppState, type AppStateStatus } from 'react-native'
 
+import { downloadFile } from '@/features/arquivos/files'
 import { useToasts } from '@/ui/toast'
+import { readSound } from '../../../../modules/visualizador'
 import {
   closePlayer,
   nextRate,
@@ -10,7 +15,8 @@ import {
   seekRecording,
   stopPlayback,
   usePlayback,
-  useRate
+  useRate,
+  useRecording
 } from './player'
 import { signInAs } from '../../../../testes/render'
 import { attachment } from './testMessages'
@@ -19,6 +25,12 @@ jest.mock('expo-audio', () => ({
   createAudioPlayer: jest.fn(),
   setAudioModeAsync: jest.fn(async () => undefined)
 }))
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => undefined),
+  deactivateKeepAwake: jest.fn(async () => undefined)
+}))
+jest.mock('@/features/arquivos/files', () => ({ downloadFile: jest.fn() }))
+jest.mock('../../../../modules/visualizador', () => ({ readSound: jest.fn() }))
 
 let broken = ''
 
@@ -51,6 +63,12 @@ const player = () =>
   create.mock.results
     .map(({ value }) => value as ReturnType<typeof fakePlayer>)
     .find(({ remove }) => !remove.mock.calls.length)!
+
+/** What the phone tells whoever asked to know that the app came or went. */
+const listeners = jest
+  .mocked(AppState.addEventListener)
+  .mock.calls.flatMap(([event, listener]) => (event === 'change' ? [listener] : []))
+const appGoes = (state: AppStateStatus) => listeners.forEach((listener) => listener(state))
 
 const tell = (status: object) => player().addListener.mock.calls[0]![1](status)
 const playing = (currentTime: number) =>
@@ -118,6 +136,92 @@ test('a recording on its way does not start after the conversation is closed', a
   await starting
   expect(player()).toBeUndefined()
   expect(usePlayback.getState().key).toBeNull()
+})
+
+test('what sounds when the app leaves waits, and does not go on by itself when it comes back', async () => {
+  await playRecording(audio('a8'))
+  playing(4)
+  const left = player()
+  appGoes('background')
+  // The iPhone goes on with every player that is still there.
+  expect(left.pause).toHaveBeenCalled()
+  expect(left.remove).toHaveBeenCalled()
+  expect(usePlayback.getState()).toMatchObject({ key: 'a8', state: 'paused', position: 4 })
+  appGoes('active')
+  expect(player()).toBeUndefined()
+
+  await playRecording(audio('a8'))
+  expect(player().seekTo).toHaveBeenCalledWith(4)
+  expect(player().play).toHaveBeenCalledTimes(1)
+})
+
+test('it sounds with the ringer off, and in the place of the music of another app', async () => {
+  await playRecording(audio('a9'))
+  expect(setAudioModeAsync).toHaveBeenLastCalledWith({
+    playsInSilentMode: true,
+    interruptionMode: 'doNotMix'
+  })
+})
+
+test('the phone does not lock itself while one is heard', async () => {
+  jest.mocked(activateKeepAwakeAsync).mockClear()
+  await playRecording(audio('a10'))
+  expect(activateKeepAwakeAsync).not.toHaveBeenCalled()
+  playing(1)
+  playing(2)
+  expect(activateKeepAwakeAsync).toHaveBeenCalledTimes(1)
+  jest.mocked(deactivateKeepAwake).mockClear()
+  pausePlayback()
+  expect(deactivateKeepAwake).toHaveBeenCalledTimes(1)
+})
+
+describe('the bars of an audio somebody shared', () => {
+  const levels = [0.2, 1, 0.4]
+  const bring = jest.mocked(downloadFile)
+  const local = (uuid: string) => `file:///cache/${uuid}.mp3`
+
+  beforeEach(() => {
+    bring.mockReset().mockImplementation(async ({ path }) => local(path.split('/').pop()!))
+    jest.mocked(readSound).mockResolvedValue({ seconds: 12.3, levels })
+  })
+
+  test('are drawn from the whole of it, brought once, and it is then heard from the phone', async () => {
+    const { result, unmount } = await renderHook(() => useRecording(audio('c1')))
+    await waitFor(() => expect(result.current).toMatchObject({ seconds: 12.3, levels }))
+    await unmount()
+    const again = await renderHook(() => useRecording(audio('c1')))
+    await waitFor(() => expect(again.result.current?.levels).toBe(levels))
+    expect(bring).toHaveBeenCalledTimes(1)
+    await playRecording(audio('c1'))
+    expect(player().holds()).toBe(local('c1'))
+  })
+
+  test('do not keep it from being heard while they come', async () => {
+    bring.mockReturnValue(new Promise(() => undefined))
+    const { result } = await renderHook(() => useRecording(audio('c2')))
+    await waitFor(() => expect(result.current).toMatchObject({ seconds: 12, levels: null }))
+    await playRecording(audio('c2'))
+    expect(player().holds()).toContain('/uploads/c2')
+    expect(player().play).toHaveBeenCalledTimes(1)
+  })
+
+  test('wait until it is on the screen, and are left out when it is large', async () => {
+    const { result, rerender } = await renderHook(
+      ({ seen }: { seen: boolean }) => useRecording(audio('c3'), seen),
+      { initialProps: { seen: false } }
+    )
+    await waitFor(() => expect(result.current?.seconds).toBe(12))
+    expect(bring).not.toHaveBeenCalled()
+    await rerender({ seen: true })
+    await waitFor(() => expect(result.current?.levels).toBe(levels))
+
+    bring.mockClear()
+    const large = { ...audio('c4'), size: 60 * 1024 * 1024 }
+    const other = await renderHook(() => useRecording(large))
+    await waitFor(() => expect(other.result.current?.seconds).toBe(12))
+    await act(async () => undefined)
+    expect(bring).not.toHaveBeenCalled()
+  })
 })
 
 test('one that cannot be opened says so, and can be tried again', async () => {

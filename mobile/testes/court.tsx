@@ -7,6 +7,8 @@ import { EprocFilingScreen } from '@/features/viajud/filing/EprocFilingScreen'
 import { EprocWaiverScreen } from '@/features/viajud/filing/EprocWaiverScreen'
 import { ProjudiFilingScreen } from '@/features/viajud/filing/ProjudiFilingScreen'
 import { ProjudiWaiverScreen } from '@/features/viajud/filing/ProjudiWaiverScreen'
+import { ScreenFrame } from '@/navigation/ScreenFrame'
+import { screens } from '@/navigation/screens'
 import { useNetwork } from '@/realtime/network'
 import { useToasts } from '@/ui/toast'
 import { AppFrame, signInAs } from './render'
@@ -15,17 +17,20 @@ import type { Asked } from './server'
 // What the tests of the orders to a court share: the reviews inside the app's own navigation, over a list.
 
 const Screens = () => (
-  <Stack screenOptions={{ headerShown: false }}>
+  <Stack
+    screenOptions={{ headerShown: false }}
+    screenLayout={({ route, children }) => <ScreenFrame name={route.name}>{children}</ScreenFrame>}
+  >
     <Stack.Screen name="index" />
-    {(['protocolo/projudi', 'protocolo/eproc', 'renuncia/projudi', 'renuncia/eproc'] as const).map(
-      (name) => (
-        <Stack.Screen
-          key={name}
-          name={name}
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-        />
-      )
-    )}
+    {[
+      'protocolo/projudi',
+      'protocolo/eproc',
+      'renuncia/projudi',
+      'renuncia/eproc',
+      'conferencia/[id]'
+    ].map((name) => (
+      <Stack.Screen key={name} name={name} options={screens[name]!.options} />
+    ))}
   </Stack>
 )
 
@@ -45,6 +50,7 @@ export const drawApp = () =>
       _layout: Screens,
       index: () => <Text>Lista</Text>,
       'processo/[id]': () => <Text>Página do processo</Text>,
+      'conferencia/[id]': () => <Text>Página do processo</Text>,
       'protocolo/projudi': ProjudiFilingScreen,
       'protocolo/eproc': EprocFilingScreen,
       'renuncia/projudi': ProjudiWaiverScreen,
@@ -68,7 +74,7 @@ export async function scrollReview(y: number) {
 }
 
 /** pause is the moment the last button takes to be free, after anything changes. */
-export const pause = () => act(async () => jest.advanceTimersByTime(1000))
+export const pause = () => act(async () => jest.advanceTimersByTime(1300))
 
 /** readReview reads the review to its end, which is what frees the last button. */
 export async function readReview() {
@@ -88,9 +94,9 @@ export async function confirm(name: string | RegExp) {
 /** choose picks an option of a field that opens a list; `at` tells it from others of the same name. */
 export async function choose(field: string, option: string, at = 0) {
   // `press` would wait for the list to close, which only happens at the choice.
-  const { onClick } = screen.getAllByRole('combobox', { name: field })[at]!.props
+  const { onClick } = screen.getAllByRole('button', { name: field })[at]!.props
   await act(async () => void onClick({}))
-  await fireEvent.press(screen.getByRole('menuitem', { name: option }))
+  await fireEvent.press(screen.getByRole('button', { name: option }))
 }
 
 export const toasts = () => useToasts.getState().items.map(({ tone, text }) => `${tone}: ${text}`)

@@ -18,10 +18,17 @@ import { Header } from '@/ui/Header'
 import { SearchField } from '@/ui/Input'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
-import { Loading, Spinner } from '@/ui/Spinner'
-import { Centered, EmptyState, ErrorNote, ErrorState } from '@/ui/states'
+import { Loading } from '@/ui/Spinner'
+import { Centered, EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
+import { Text } from '@/ui/Text'
 import { filtersParam, NO_FILTERS } from './filters'
-import { contactSearch, conversationSearch, messageSearch, MIN_LENGTH } from './queries'
+import {
+  contactSearch,
+  conversationSearch,
+  MAX_CONTACTS,
+  messageSearch,
+  MIN_LENGTH
+} from './queries'
 import { ContactRow, ConversationRow, MessageRow } from './results'
 import { SearchTools } from './SearchTools'
 
@@ -73,12 +80,16 @@ export function SearchScreen() {
     const { isSuccess, isPlaceholderData, data } = results[kind]
     return isSuccess && !isPlaceholderData && !data.pages.some((page) => page.results.length)
   }
-  // Until the person picks a tab, the first with something to show is the open one.
-  const kind = picked ?? kinds.find((item) => !isEmpty(item)) ?? kinds[0]
+  // Until the person picks a tab, the first with something to show is the open one. Contacts have no filters: with
+  // one on, they are not what was asked for.
+  const kind =
+    picked ??
+    kinds.find((item) => !isEmpty(item) && !(item === 'contacts' && search.filters)) ??
+    kinds[0]
+  const hasMore = (item: Kind) => results[item].data?.pages.at(-1)?.has_more
   const countOf = (item: Kind) => {
-    const { data, hasNextPage } = results[item]
-    const known = data?.pages.reduce((total, page) => total + page.results.length, 0)
-    return hasNextPage ? `${known}+` : known
+    const known = results[item].data?.pages.reduce((total, page) => total + page.results.length, 0)
+    return hasMore(item) ? `${known}+` : known
   }
 
   const ready = text.trim().length >= MIN_LENGTH
@@ -148,6 +159,13 @@ export function SearchScreen() {
               query={results.contacts}
               idOf={(item) => String(item.id)}
               renderItem={(item) => <ContactRow item={item} term={term} />}
+              footer={
+                hasMore('contacts') ? (
+                  <Text color="mutedForeground" align="center" style={styles.footer}>
+                    {t('app.search.moreContacts', { count: MAX_CONTACTS })}
+                  </Text>
+                ) : undefined
+              }
             />
           )}
         </View>
@@ -168,12 +186,14 @@ function ResultList<T>({
   query,
   idOf,
   renderItem,
-  header
+  header,
+  footer
 }: {
   query: Results<T>
   idOf: (item: T) => string
   renderItem: (item: T) => ReactElement
   header?: ReactElement
+  footer?: ReactElement
 }) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
@@ -227,17 +247,7 @@ function ResultList<T>({
           <Loading text={t('globals.terms.loading')} />
         )
       }
-      ListFooterComponent={
-        query.isFetchingNextPage ? (
-          <View style={styles.more}>
-            <Spinner size={20} color="mutedForeground" />
-          </View>
-        ) : query.isFetchNextPageError ? (
-          <View style={styles.note}>
-            <ErrorNote error={query.error} onRetry={() => void query.fetchNextPage()} />
-          </View>
-        ) : undefined
-      }
+      ListFooterComponent={footer ?? <ListEnd query={query} />}
     />
   )
 }
@@ -270,5 +280,5 @@ const useStyles = createStyles((colors) => ({
   },
   boxEnd: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md },
   note: { marginHorizontal: space(4), marginVertical: space(3) },
-  more: { alignItems: 'center', paddingVertical: space(4) }
+  footer: { paddingHorizontal: space(8), paddingVertical: space(4) }
 }))

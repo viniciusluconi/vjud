@@ -3,11 +3,13 @@ import type { Ref } from 'react'
 
 import { ApiError } from '@/api/errors'
 import { queryClient } from '@/api/queries'
+import { t } from '@/i18n'
 import { useNetwork } from '@/realtime/network'
 import { renderUi } from '../../../testes/render'
-import { openWith, router } from '../../../testes/router'
+import { router } from '../../../testes/router'
 import { downloadFile, readText, shareLocalFile } from './files'
 import { FileScreen } from './FileScreen'
+import { useOpenFile } from './open'
 
 jest.mock('expo-router', () => jest.requireActual('../../../testes/router'))
 jest.mock('./files', () => ({
@@ -35,15 +37,22 @@ jest.mock('../../../modules/visualizador', () => {
 
 const download = jest.mocked(downloadFile)
 
-const open = (nome: string) => {
-  openWith({ nome, caminho: `/api/v1/viajud/arquivos?caminho=${nome}` })
-  download.mockResolvedValue(`file:///cache/arquivos/1/${encodeURIComponent(nome)}`)
+const open = (name: string) => {
+  useOpenFile.setState({ file: { name, path: `/api/v1/viajud/arquivos?caminho=${name}` } })
+  download.mockResolvedValue(`file:///cache/arquivos/1/${encodeURIComponent(name)}`)
 }
 
 beforeEach(() => {
   download.mockReset()
   queryClient.clear()
   useNetwork.setState({ online: true })
+})
+
+test('a link from outside has no file to show, and nothing is asked', async () => {
+  useOpenFile.setState({ file: null })
+  await renderUi(<FileScreen />)
+  expect(screen.getByText(t('app.file.notFound'))).toBeOnTheScreen()
+  expect(download).not.toHaveBeenCalled()
 })
 
 describe('while the file arrives', () => {
@@ -136,9 +145,9 @@ test('any other file goes to the iPhone viewer, and what it does not know can be
 describe('when the file does not come', () => {
   test('a file that is gone does not offer another try', async () => {
     open('sumiu.pdf')
-    download.mockRejectedValue(new ApiError('notFound', 'O arquivo não está mais no servidor.'))
+    download.mockRejectedValue(new ApiError('notFound', 'O arquivo não está mais disponível.'))
     await renderUi(<FileScreen />)
-    expect(await screen.findByText('O arquivo não está mais no servidor.')).toBeOnTheScreen()
+    expect(await screen.findByText('O arquivo não está mais disponível.')).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull()
   })
 

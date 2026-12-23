@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 
 import type { CustomAttribute } from '@/api/types/atendimento'
-import { tellFailure } from '@/features/contatos/failure'
+import { tellFailure } from '@/api/failure'
 import { t } from '@/i18n'
 import { openLink } from '@/navigation/links'
 import { createStyles, space, withAlpha } from '@/theme'
@@ -19,7 +19,7 @@ import {
   showValue,
   type AttributeValue,
   type AttributeValues
-} from './attributes'
+} from './attributeValues'
 import { AttributeSheet } from './AttributeSheet'
 
 /** askValue asks for another value. Undefined when the person gives up; null takes the value off. */

@@ -3,8 +3,10 @@
   "app.viajud.bulk.releaseRunning": "Em {count} processo o sistema abriu a intimação e o protocolo não terminou: o prazo está correndo. | Em {count} processos o sistema abriu a intimação e o protocolo não terminou: o prazo está correndo.",
   "app.viajud.bulk.selectAll": "Selecionar todos os {count} processos",
   "app.viajud.courtAccess": "O acesso aos tribunais é cadastrado no site do Vjud, em Administrador › Viajud › Tribunais.",
+  "app.viajud.courtAccessByManager": "Quem administra o Vjud no escritório cadastra o acesso aos tribunais.",
   "app.viajud.home.settled": "Cumpridas: {today} hoje, {week} na semana, {month} no mês",
   "app.viajud.list.outOfReach": "Sem comunicação agora",
   "app.viajud.notices.options": "Ordem e situação",
+  "app.viajud.notices.optionsChanged": "Ordem e situação, com alterações",
   "app.viajud.outOfReach": "O Viajud está sem comunicação com os tribunais agora. Se continuar, avise o administrador."
 }

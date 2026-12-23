@@ -7,7 +7,7 @@ import type { ContactFull, Conversation, Page } from '@/api/types/atendimento'
 import { shareFile } from '@/features/arquivos/files'
 import { conversationKeys, patchConversation } from '@/features/atendimento/queries'
 import { t } from '@/i18n'
-import { fullName } from '@/lib/text'
+import { fullName, isEmail } from '@/lib/text'
 import { BASE, contactKeys, contactQuery, type ContactListItem } from './queries'
 
 // A contact's record and what can be done to it. Each change is asked of the server once and then shown wherever
@@ -40,7 +40,6 @@ const NAME = { min: 2, max: 50 }
 const PHONE_MAX = 20
 // A national number, or one with its calling code: digits, spaces, brackets and dashes.
 const PHONE = /^\+?[\d\s()-]*\d[\d\s()-]*$/
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type RecordErrors = Partial<Record<keyof ContactRecord, string>>
 
@@ -53,7 +52,7 @@ export function checkRecord(record: ContactRecord, stored?: ContactFull): Record
   if (!name) errors.first_name = t('globals.terms.required')
   else if (name.length < NAME.min || name.length > NAME.max)
     errors.first_name = t('validation.minmax', NAME)
-  if (email && !EMAIL.test(email)) errors.email = t('validation.invalidEmail')
+  if (email && !isEmail(email)) errors.email = t('validation.invalidEmail')
   // The server keeps the old e-mail when it comes empty, and would say that it was saved.
   else if (!email && stored?.email) errors.email = t('app.contact.emailKept')
   else if (!email && !phone) errors.email = t('contact.emailOrPhoneRequired')

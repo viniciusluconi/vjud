@@ -1,19 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { isUncertain } from '@/api/errors'
+import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
 import type { View } from '@/api/types/atendimento'
-import { useUnsaved } from '@/features/contatos/useUnsaved'
+import { useUnsaved } from '@/ui/useUnsaved'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Header } from '@/ui/Header'
-import { Field, Input } from '@/ui/Input'
+import { Field, Input, type InputHandle } from '@/ui/Input'
 import { Screen } from '@/ui/Screen'
 import { Centered, EmptyState, QueryView } from '@/ui/states'
 import { Text } from '@/ui/Text'
@@ -32,7 +32,6 @@ export function ViewScreen() {
     <Screen
       header={
         <Header
-          sheet
           leave="close"
           title={`${t(id ? 'globals.messages.edit' : 'globals.messages.create')} ${t('globals.terms.view')}`}
         />
@@ -78,6 +77,7 @@ function ViewForm({ view }: { view?: View }) {
   const [saving, setSaving] = useState(false)
   const leave = useUnsaved(name !== start.name || tree !== start.tree)
 
+  const nameField = useRef<InputHandle>(null)
   const conditions = tree.groups.flatMap((group) => group.conditions)
   const trimmed = name.trim()
   const nameError = !trimmed
@@ -93,7 +93,12 @@ function ViewForm({ view }: { view?: View }) {
 
   const save = async () => {
     setChecked(true)
-    if (nameError || filtersError) return haptics.error()
+    if (nameError || filtersError) {
+      haptics.error()
+      // It may be out of sight.
+      if (nameError) nameField.current?.focus()
+      return
+    }
     setSaving(true)
     const id = view?.id
     try {
@@ -106,9 +111,7 @@ function ViewForm({ view }: { view?: View }) {
       router.back()
     } catch (error) {
       setSaving(false)
-      toast.error(error)
-      if (isUncertain(error))
-        void queryClient.invalidateQueries({ queryKey: ownViewsQuery.queryKey })
+      tellFailure(error, ownViewsQuery.queryKey)
     }
   }
 
@@ -126,6 +129,7 @@ function ViewForm({ view }: { view?: View }) {
         error={checked ? nameError : undefined}
       >
         <Input
+          ref={nameField}
           value={name}
           onChangeText={setName}
           invalid={checked && Boolean(nameError)}

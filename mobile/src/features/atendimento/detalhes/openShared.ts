@@ -3,8 +3,8 @@ import { openFile } from '@/features/arquivos/files'
 import { openMedia, type MediaItem } from '@/features/arquivos/media'
 import { t } from '@/i18n'
 import { useSession } from '@/session/store'
-import { filePath, isVideo, thumbnailPath } from '../conversa/attachments'
-import { isMedia } from './sharedMedia'
+import { isVideo } from '@/shared/atendimento'
+import { filePath, isMedia, thumbnailPath } from '../conversa/attachments'
 
 /** senderOf names who sent a file or a link. */
 export const senderOf = ({
@@ -25,7 +25,7 @@ const mediaItem = (file: SharedFile): MediaItem => ({
 
 /** openShared opens a file: a photo or video with the others of the conversation around it, oldest first. */
 export function openShared(file: SharedFile, media: SharedFile[]) {
-  if (!isMedia(file)) {
+  if (!isMedia(file.attachment)) {
     openFile({ name: file.attachment.name, path: filePath(file.attachment) })
     return
   }

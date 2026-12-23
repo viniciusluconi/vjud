@@ -7,7 +7,6 @@ import type { Composer } from './useComposer'
 export interface MenuActions {
   onChoose: (source: FileSource) => void
   onTemplate: () => void
-  onMacro: () => void
   onExpand: () => void
 }
 
@@ -39,10 +38,7 @@ export const chooseSource = (onChoose: MenuActions['onChoose']) =>
   showMenu({ title: t('globals.messages.attachFile'), items: sources(onChoose) })
 
 /** openPlusMenu is everything a message may carry, and what else can be done from the field. */
-export function openPlusMenu(
-  composer: Composer,
-  { onChoose, onTemplate, onMacro, onExpand }: MenuActions
-) {
+export function openPlusMenu(composer: Composer, { onChoose, onTemplate, onExpand }: MenuActions) {
   const { kind, canReply, canNote, isWhatsAppReply, generating, switchTo } = composer
   const isNote = kind === 'private_note'
   return showMenu({
@@ -54,7 +50,11 @@ export function openPlusMenu(
         label: t('globals.messages.sendTemplate'),
         onPress: onTemplate
       },
-      { icon: 'bolt-outline-rounded', label: t('actions.applyMacro'), onPress: onMacro },
+      {
+        icon: 'bolt-outline-rounded',
+        label: t('actions.applyMacro'),
+        onPress: () => void composer.askMacro()
+      },
       !isNote && {
         icon: 'auto-awesome-outline-rounded',
         label: t('replyBox.generateReply'),

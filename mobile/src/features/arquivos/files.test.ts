@@ -6,6 +6,7 @@ import { configureClient } from '@/api/client'
 import { useNetwork } from '@/realtime/network'
 import { clearFiles, downloadFile, fileKind, openFile, safeName, shareFile } from './files'
 import { useMedia } from './media'
+import { useOpenFile } from './open'
 
 const SERVER = 'https://vjud.exemplo.invalid'
 const SESSION = { Authorization: 'Bearer vja_teste' }
@@ -144,7 +145,7 @@ describe('when a file does not come', () => {
     answer(404)
     await expect(downloadFile(petition)).rejects.toMatchObject({
       kind: 'notFound',
-      message: 'O arquivo não está mais no servidor.'
+      message: 'O arquivo não está mais disponível.'
     })
   })
 
@@ -209,11 +210,18 @@ test('when the session ends nothing that was opened stays', () => {
     jest.spyOn(Image, 'clearMemoryCache').mockResolvedValue(true),
     jest.spyOn(Image, 'clearDiskCache').mockResolvedValue(true)
   ]
+  openFile(petition)
   clearFiles()
   const mock = Directory as unknown as { deleted: string[] }
-  expect(mock.deleted).toEqual(['file:///cache/arquivos', 'file:///cache/DocumentPicker'])
+  // The app's own folder, and where the pickers, the recorder and the uploads leave copies.
+  expect(mock.deleted).toEqual(
+    ['arquivos', 'DocumentPicker', 'ImagePicker', 'ExpoAudio', 'uploads'].map(
+      (name) => `file:///cache/${name}`
+    )
+  )
   for (const clear of cleared) expect(clear).toHaveBeenCalled()
   expect(useMedia.getState().items).toEqual([])
+  expect(useOpenFile.getState().file).toBeNull()
 })
 
 test('a file goes to the viewer that can show it', () => {
@@ -228,10 +236,9 @@ test('sharing brings the file first', async () => {
   expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringContaining('Petição inicial.pdf'))
 })
 
-test('opening a file goes to its screen with its name and address', () => {
+test('what is opened is not in the address of the screen, where a link could choose it', () => {
   const { router } = jest.requireMock('expo-router')
   openFile(petition)
-  expect(router.push).toHaveBeenCalledWith(
-    expect.objectContaining({ pathname: '/arquivo', params: expect.any(Object) })
-  )
+  expect(router.navigate).toHaveBeenCalledWith('/arquivo')
+  expect(useOpenFile.getState().file).toEqual(petition)
 })

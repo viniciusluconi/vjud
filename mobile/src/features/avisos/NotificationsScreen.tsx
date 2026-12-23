@@ -3,7 +3,7 @@ import { router, useIsFocused } from 'expo-router'
 import { FlatList, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { closeSwipe, SwipeRow } from '@/features/atendimento/lista/SwipeRow'
+import { closeSwipe, SwipeRow } from '@/ui/SwipeRow'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { relativeTime } from '@/lib/dates'
@@ -16,8 +16,7 @@ import { Header } from '@/ui/Header'
 import { confirm, showMenu } from '@/ui/menus'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
-import { Spinner } from '@/ui/Spinner'
-import { EmptyState, ErrorNote, ErrorState } from '@/ui/states'
+import { EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import {
   lookOf,
@@ -89,17 +88,7 @@ export function NotificationsScreen() {
           )
         }
         renderItem={({ item }) => <NotificationRow item={item} />}
-        ListFooterComponent={
-          query.isFetchingNextPage ? (
-            <View style={styles.more}>
-              <Spinner size={20} color="mutedForeground" />
-            </View>
-          ) : query.isFetchNextPageError ? (
-            <View style={styles.note}>
-              <ErrorNote error={query.error} onRetry={() => void query.fetchNextPage()} />
-            </View>
-          ) : undefined
-        }
+        ListFooterComponent={<ListEnd query={query} />}
       />
     </Screen>
   )
@@ -112,7 +101,7 @@ function Actions({ any }: { any: boolean }) {
       {unread ? (
         <IconButton
           header
-          icon="done-all-rounded"
+          icon="check-circle-outline-rounded"
           label={t('globals.messages.markAllAsRead')}
           onPress={() => void markAllRead()}
         />
@@ -137,7 +126,7 @@ function Actions({ any }: { any: boolean }) {
         header
         icon="settings-outline-rounded"
         label={t('notification.settings')}
-        onPress={() => router.push(routes.notificationSettings())}
+        onPress={() => router.navigate(routes.notificationSettings())}
       />
     </>
   )
@@ -170,7 +159,7 @@ function NotificationRow({ item }: { item: AppNotification }) {
           : [
               {
                 icon: 'check-rounded',
-                label: t('app.notifications.read'),
+                label: t('globals.terms.read'),
                 tone: 'primary',
                 run: read.run
               }
@@ -196,7 +185,7 @@ function NotificationRow({ item }: { item: AppNotification }) {
         }
         accessibilityRole="button"
         accessibilityLabel={[
-          item.is_read ? '' : t('app.notifications.unread'),
+          item.is_read ? '' : t('app.state.unread'),
           item.title,
           item.body,
           relativeTime(item.created_at)

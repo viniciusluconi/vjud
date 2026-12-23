@@ -3,7 +3,7 @@ import type { MacroCompact } from '@/api/types/atendimento'
 import { useToasts } from '@/ui/toast'
 import { signInAs } from '../../../../testes/render'
 import { Refusal, serve } from '../../../../testes/server'
-import { applyMacro, describeAction, filterReplies, findReplies, macrosQuery } from './macros'
+import { applyMacro, describeAction, findReplies, macrosQuery } from './macros'
 
 const macro = (id: number, name: string, change: Partial<MacroCompact> = {}) =>
   ({ id, name, actions: [], has_message_content: true, ...change }) as MacroCompact
@@ -39,7 +39,7 @@ test('a macro only brings what the person may do, and disappears with nothing le
       macro(3, 'Só status', { has_message_content: false, actions: [action('set_status', ['2'])] })
     ]
   })
-  const { macros } = await queryClient.fetchQuery(macrosQuery('reply'))
+  const { macros } = await queryClient.fetchQuery(macrosQuery('replying'))
   expect(macros).toMatchObject([{ id: 1, actions: [{ type: 'add_tags' }] }])
   expect(macros[0]!.actions).toHaveLength(1)
 })
@@ -48,8 +48,8 @@ test('quick replies are the macros with a message, for the kind being written', 
   const asked = serve({
     [SEARCH]: [macro(1, '/Boas-vindas'), macro(2, 'Etiquetar', { has_message_content: false })]
   })
-  expect((await findReplies('private_note', '')).map(({ id }) => id)).toEqual([1])
-  expect((await findReplies('private_note', 'boas')).map(({ id }) => id)).toEqual([1])
+  expect((await findReplies('adding_private_note', '')).map(({ id }) => id)).toEqual([1])
+  expect((await findReplies('adding_private_note', 'boas')).map(({ id }) => id)).toEqual([1])
   // The whole list was already known: typing asks nothing else.
   expect(asked.map(({ query }) => query)).toEqual([{ view: 'adding_private_note' }])
 })
@@ -60,18 +60,8 @@ test('with more macros than the server sends at once, what is typed is searched 
     [SEARCH]: ({ query }: { query: Record<string, string> }) =>
       query.q ? [macro(99, 'Acordo parcelado')] : many
   })
-  expect((await findReplies('reply', 'aco')).map(({ id }) => id)).toEqual([99])
+  expect((await findReplies('replying', 'aco')).map(({ id }) => id)).toEqual([99])
   expect(asked.at(-1)!.query).toEqual({ view: 'replying', q: 'aco' })
-})
-
-test('what begins with the typed text comes first, without minding accents or the slash', () => {
-  const names = (typed: string) =>
-    filterReplies([macro(1, 'Novo acórdão'), macro(2, '/Acordo'), macro(3, 'Boleto')], typed).map(
-      ({ name }) => name
-    )
-  expect(names('/ACO')).toEqual(['/Acordo', 'Novo acórdão'])
-  expect(names('')).toHaveLength(3)
-  expect(names('xyz')).toEqual([])
 })
 
 test('an action is written in Portuguese, with names in the place of numbers', () => {

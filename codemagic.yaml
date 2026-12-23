@@ -25,7 +25,7 @@ workflows:
     environment:
       node: 24
       # The same as the simulator's build, in .github/workflows/mobile.yml.
-      xcode: 26.6
+      xcode: 27.2
     scripts:
       - name: Identificador, app e grupo de teste
         script: node scripts/testflight.js conferir

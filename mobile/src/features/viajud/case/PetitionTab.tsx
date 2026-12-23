@@ -56,7 +56,7 @@ export function PetitionTab({
                 variant="ghost"
                 icon="download-outline-rounded"
                 label={t('viajud.action.downloadAll')}
-                loading={state.running === DOWNLOAD_ALL}
+                loading={state.downloading}
                 onPress={() => void state.run(DOWNLOAD_ALL)}
               />
             ) : undefined

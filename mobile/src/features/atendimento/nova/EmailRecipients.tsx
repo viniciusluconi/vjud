@@ -1,57 +1,34 @@
-import { useRef, type Ref } from 'react'
+import type { Ref, RefObject } from 'react'
 
 import { t } from '@/i18n'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
-import { Button, IconButton } from '@/ui/Button'
 import type { InputHandle } from '@/ui/Input'
-import { ContactSuggestions, useSuggestions } from './ContactSuggestions'
+import { ContactSuggestions } from './ContactSuggestions'
 import type { EmailProblems } from './create'
 import { chooseEmailContact, editEmail, typeAddress, type EmailDraft } from './draft'
-import { FormRow, RowInput } from './rows'
+import { CopyButtons, CopyRows, FormRow, RowInput } from './rows'
 
 /** EmailRecipients is who gets the e-mail: a contact or a new address, the copies and the person's name. */
 export function EmailRecipients({
   draft,
-  problems
+  problems,
+  fields: { to, cc, bcc, firstName }
 }: {
   draft: EmailDraft
   problems: EmailProblems
+  fields: Record<'to' | 'cc' | 'bcc' | 'firstName', RefObject<InputHandle | null>>
 }) {
-  const styles = useStyles()
   const mayFind = useCan('contacts:read')
-  const firstName = useRef<InputHandle>(null)
   const known = draft.contact !== null
-  const contacts = useSuggestions(known ? '' : draft.to, ({ email }) => Boolean(email))
   return (
     <>
       <FormRow
         label={t('globals.terms.to')}
         error={problems.to}
-        trailing={
-          <>
-            {draft.cc === null ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                label={t('replyBox.cc')}
-                onPress={() => editEmail({ cc: '' })}
-                style={styles.copy}
-              />
-            ) : null}
-            {draft.bcc === null ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                label={t('replyBox.bcc')}
-                onPress={() => editEmail({ bcc: '' })}
-                style={styles.copy}
-              />
-            ) : null}
-          </>
-        }
+        trailing={<CopyButtons copies={draft} onChange={editEmail} />}
       >
         <RowInput
+          ref={to}
           label={t('globals.terms.to')}
           placeholder={t(mayFind ? 'conversation.searchContact' : 'globals.terms.email')}
           value={draft.to}
@@ -64,23 +41,12 @@ export function EmailRecipients({
           onSubmitEditing={() => firstName.current?.focus()}
         />
       </FormRow>
-      {contacts.length ? (
-        <ContactSuggestions contacts={contacts} onChoose={chooseEmailContact} />
-      ) : null}
-      <CopiesRow
-        label={t('replyBox.cc')}
-        remove={t('replyBox.removeCC')}
-        value={draft.cc}
-        error={problems.cc}
-        onChange={(cc) => editEmail({ cc })}
+      <ContactSuggestions
+        typed={known ? '' : draft.to}
+        needs="email"
+        onChoose={chooseEmailContact}
       />
-      <CopiesRow
-        label={t('replyBox.bcc')}
-        remove={t('replyBox.removeBCC')}
-        value={draft.bcc}
-        error={problems.bcc}
-        onChange={(bcc) => editEmail({ bcc })}
-      />
+      <CopyRows copies={draft} errors={problems} fields={{ cc, bcc }} onChange={editEmail} />
       <NameRow
         ref={firstName}
         firstName={draft.firstName}
@@ -90,49 +56,6 @@ export function EmailRecipients({
         onChange={editEmail}
       />
     </>
-  )
-}
-
-function CopiesRow({
-  label,
-  remove,
-  value,
-  error,
-  onChange
-}: {
-  label: string
-  remove: string
-  /** Null while it is not wanted. */
-  value: string | null
-  error?: string
-  onChange: (value: string | null) => void
-}) {
-  if (value === null) return null
-  return (
-    <FormRow
-      label={label}
-      error={error}
-      trailing={
-        <IconButton
-          size="icon-sm"
-          icon="close-rounded"
-          label={remove}
-          color="mutedForeground"
-          onPress={() => onChange(null)}
-        />
-      }
-    >
-      <RowInput
-        autoFocus
-        label={label}
-        placeholder={t('replyBox.emailAddresess')}
-        value={value}
-        onChangeText={onChange}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-    </FormRow>
   )
 }
 
@@ -174,5 +97,3 @@ export function NameRow({
     </FormRow>
   )
 }
-
-const useStyles = createStyles(() => ({ copy: { paddingHorizontal: space(2) } }))

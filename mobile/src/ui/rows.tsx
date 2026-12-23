@@ -1,21 +1,46 @@
 import * as Clipboard from 'expo-clipboard'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Pressable, RefreshControl, View, type StyleProp, type ViewStyle } from 'react-native'
-import Svg, { Circle, Rect } from 'react-native-svg'
+import {
+  AccessibilityInfo,
+  Pressable,
+  RefreshControl,
+  View,
+  type StyleProp,
+  type ViewStyle
+} from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { createStyles, radius, space, useTheme, type ColorName } from '@/theme'
 import { IconButton } from './Button'
+import { Switch } from './controls'
 import { Text } from './Text'
 import { toast } from './toast'
+
+/** SwitchRow is a row that turns something on or off, touched and read as one thing. */
+export const SwitchRow = ({
+  checked,
+  onChange,
+  ...row
+}: Pick<RowProps, 'title' | 'icon' | 'value' | 'disabled'> & {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) => (
+  <Row
+    {...row}
+    checked={checked}
+    onPress={() => {
+      haptics.selection()
+      onChange(!checked)
+    }}
+    trailing={<Switch checked={checked} onChange={onChange} disabled={row.disabled} />}
+  />
+)
 
 interface RowProps {
   title: string
   icon?: IconName
-  iconColor?: ColorName
-  leading?: ReactNode
   /** Under the title, in muted text. */
   value?: string
   /** At the end of the row: a switch, a count. */
@@ -26,21 +51,22 @@ interface RowProps {
   disabled?: boolean
   onPress?: () => void
   accessibilityLabel?: string
+  /** The row is a switch, on or off. */
+  checked?: boolean
 }
 
 /** Row is a line of a settings page or of the contact panel. */
 export function Row({
   title,
   icon,
-  iconColor = 'mutedForeground',
-  leading,
   value,
   trailing,
   chevron,
   destructive,
   disabled,
   onPress,
-  accessibilityLabel
+  accessibilityLabel,
+  checked
 }: RowProps) {
   const styles = useStyles()
   return (
@@ -49,12 +75,14 @@ export function Row({
       disabled={disabled || !onPress}
       // What is at the end is only reached by itself when the row does nothing.
       accessible={!trailing || Boolean(onPress)}
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={checked !== undefined ? 'switch' : onPress ? 'button' : undefined}
+      accessibilityState={{ checked, disabled }}
       accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      {leading}
-      {icon ? <Icon name={icon} size={20} color={destructive ? 'destructive' : iconColor} /> : null}
+      {icon ? (
+        <Icon name={icon} size={20} color={destructive ? 'destructive' : 'mutedForeground'} />
+      ) : null}
       <View style={styles.rowText}>
         <Text size="base" color={destructive ? 'destructive' : 'foreground'}>
           {title}
@@ -88,33 +116,19 @@ export function SectionLabel({
 /** PressableCard is a card that opens something, with a fill while the finger is on it. */
 export function PressableCard({
   onPress,
-  onLongPress,
   children,
-  selected,
-  style,
-  accessibilityLabel
+  style
 }: {
   onPress?: () => void
-  onLongPress?: () => void
   children: ReactNode
-  selected?: boolean
   style?: StyleProp<ViewStyle>
-  accessibilityLabel?: string
 }) {
   const styles = useStyles()
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={onLongPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected === undefined ? undefined : { selected }}
-      style={({ pressed }) => [
-        styles.card,
-        style,
-        selected && styles.cardSelected,
-        pressed && (onPress || onLongPress) && styles.pressed
-      ]}
+      style={({ pressed }) => [styles.card, style, pressed && onPress && styles.pressed]}
     >
       {children}
     </Pressable>
@@ -146,6 +160,7 @@ export function CopyButton({
       onPress={async () => {
         await Clipboard.setStringAsync(text)
         haptics.selection()
+        AccessibilityInfo.announceForAccessibility(t('globals.messages.copied'))
         setCopied(true)
       }}
     />
@@ -158,35 +173,19 @@ export async function copyText(text: string, message: string) {
   toast.success(message)
 }
 
-const PRIORITIES: Record<string, { level: number; color: ColorName }> = {
-  low: { level: 1, color: 'mutedForeground' },
-  medium: { level: 2, color: 'warning600' },
-  high: { level: 3, color: 'destructive' }
+const PRIORITIES: Record<string, { icon: IconName; color: ColorName } | undefined> = {
+  low: { icon: 'signal-cellular-alt-1-bar-rounded', color: 'mutedForeground' },
+  medium: { icon: 'signal-cellular-alt-2-bar-rounded', color: 'warning600' },
+  high: { icon: 'signal-cellular-alt-rounded', color: 'destructive' }
 }
 
-/** PriorityIcon draws a priority as one to three bars. */
-export function PriorityIcon({ name, size = 13 }: { name: string; size?: number }) {
-  const { colors } = useTheme()
-  const priority = PRIORITIES[name.toLowerCase()]
-  return (
-    <Svg width={size} height={size} viewBox="0 0 13 13">
-      {priority ? (
-        [0, 1, 2].map((bar) => (
-          <Rect
-            key={bar}
-            x={bar * 5}
-            y={8 - bar * 4}
-            width={3}
-            height={5 + bar * 4}
-            rx={1}
-            fill={bar < priority.level ? colors[priority.color] : colors.border}
-          />
-        ))
-      ) : (
-        <Circle cx={6.5} cy={6.5} r={4} fill={colors.mutedForeground} />
-      )}
-    </Svg>
-  )
+/** PriorityIcon marks a priority as the iPhone's reminders do, with one to three points of exclamation. */
+export function PriorityIcon({ name }: { name: string }) {
+  const { icon, color } = PRIORITIES[name.toLowerCase()] ?? {
+    icon: 'remove-rounded',
+    color: 'mutedForeground'
+  }
+  return <Icon name={icon} size={16} color={color} weight="700" />
 }
 
 /**
@@ -202,7 +201,6 @@ export function usePullToRefresh(refresh: () => Promise<unknown>) {
       tintColor={colors.mutedForeground}
       colors={[colors.primary]}
       onRefresh={async () => {
-        haptics.light()
         setRefreshing(true)
         try {
           await refresh()
@@ -237,6 +235,5 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card
-  },
-  cardSelected: { borderColor: colors.ring, backgroundColor: colors.accent }
+  }
 }))

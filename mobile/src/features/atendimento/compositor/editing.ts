@@ -70,7 +70,8 @@ export interface Trigger extends Selection {
   query: string
 }
 
-const TRIGGERS = [/(?:^|\s)(\/)(\S*)$/, /(?:^|\s)(@)([^\n@]{0,40})$/, /(?:^|\s)(#)(\w*)$/]
+// The "@" goes last: a name has spaces, and may take the others for a part of it.
+const TRIGGERS = [/(?:^|\s)(\/)(\S*)$/, /(?:^|\s)(#)(\w*)$/, /(?:^|\s)(@)([^\n@]{0,40})$/]
 
 /** findTrigger reads what comes right before the cursor. People and conversations are only for notes. */
 export function findTrigger(

@@ -13,7 +13,7 @@ import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toast'
 import { mergeMessage, refreshThread } from '../conversa/messages'
 import { TemplateSection } from '../nova/TemplateSection'
-import { templateFields, templatesQuery } from './whatsapp'
+import { isTemplateReady, templatesQuery } from './whatsapp'
 
 /** sendTemplate lets the person choose a template Meta approved, fill it in and send it. */
 export const sendTemplate = (conversation: Conversation) =>
@@ -30,7 +30,7 @@ function TemplateSheet({
   const [template, setTemplate] = useState<WhatsAppTemplate>()
   const [values, setValues] = useState<Record<string, string>>({})
   const [sending, setSending] = useState(false)
-  const complete = template && templateFields(template).every(({ key }) => values[key]?.trim())
+  const complete = template && isTemplateReady(template, values)
 
   const send = async () => {
     setSending(true)

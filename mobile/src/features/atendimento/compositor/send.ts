@@ -7,18 +7,8 @@ import { can } from '@/session/store'
 import { confirm } from '@/ui/menus'
 import { toast } from '@/ui/toast'
 import { inboxesQuery } from '../queries'
-import {
-  contentOf,
-  giveBack,
-  htmlOf,
-  isBlank,
-  settle,
-  slotOf,
-  take,
-  type Content,
-  type Kind,
-  type StagedFile
-} from './drafts'
+import { htmlOf, isBlank, type Content, type StagedFile } from './content'
+import { contentOf, giveBack, hold, slotOf, take, type Kind } from './drafts'
 import { isUploading, kindOfFile, refusalOf } from './files'
 import { applyMacro } from './macros'
 import { deliver, discardOutgoing, type MessageBody, type Parcel } from './outbox'
@@ -152,7 +142,7 @@ function parcelOf(
   { conversation, kind, recipients }: Outgoing,
   { html, text, files }: Part,
   { quote, mentions }: { quote?: ReplyRef; mentions: MessageBody['mentions'] }
-): Parcel {
+): Pick<Parcel, 'message' | 'body'> {
   const echoId = nextEcho()
   const isNote = kind === 'private_note'
   return {
@@ -200,35 +190,40 @@ async function dispatch(outgoing: Outgoing, content: Content) {
   const finish = macro?.id ? () => applyMacro(conversation.uuid, macro) : undefined
 
   if (!text.trim() && !files.length) {
+    const release = hold(slot, { html: '', files, macro })
     if (await finish?.()) toast.success(t('macro.applied'))
-    settle(slot)
+    release()
     return
   }
 
   const html = text.trim() ? htmlOf(content, slot.rich) : ''
   const whatsApp = kind === 'reply' && conversation.inbox_channel === 'whatsapp'
-  const parcels = partsOf(content, html, whatsApp).map((part, index) =>
-    parcelOf(outgoing, part, {
-      quote: index ? undefined : quote,
-      mentions: mentionsIn(text, content.tokens)
-    })
-  )
-  parcels.at(-1)!.onAccepted = () => void finish?.()
+  const parcels = partsOf(content, html, whatsApp).map((part, index, parts): Parcel => {
+    const isLast = index === parts.length - 1
+    const release = hold(slot, { ...part, macro: isLast ? macro : undefined })
+    return {
+      ...parcelOf(outgoing, part, {
+        quote: index ? undefined : quote,
+        mentions: mentionsIn(text, content.tokens)
+      }),
+      onEnd: (accepted) => {
+        release()
+        if (accepted && isLast) void finish?.()
+      }
+    }
+  })
 
   const { from, error } = await deliver(conversation.uuid, parcels)
-  if (error) {
-    toast.error(error)
-    // What was refused goes back to the field, to be corrected. Without room there, it waits in the thread.
-    if (!isUncertain(error)) {
-      const rest = parcels.slice(from)
-      const back = giveBack(slot, {
-        ...content,
-        ...(from ? { text: '', tokens: [], source: undefined } : {}),
-        files: files.slice(files.length - rest.flatMap(({ message }) => message.files).length),
-        replyTo: from ? undefined : quote
-      })
-      if (back) rest.forEach(({ message }) => discardOutgoing(message.echoId))
-    }
-  }
-  settle(slot)
+  if (!error) return
+  toast.error(error)
+  if (isUncertain(error)) return
+  // What was refused goes back to the field, to be corrected. Without room there, it waits in the thread.
+  const rest = parcels.slice(from)
+  const back = giveBack(slot, {
+    ...content,
+    ...(from ? { text: '', tokens: [], source: undefined } : {}),
+    files: files.slice(files.length - rest.flatMap(({ message }) => message.files).length),
+    replyTo: from ? undefined : quote
+  })
+  if (back) rest.forEach(({ message }) => discardOutgoing(message.echoId))
 }

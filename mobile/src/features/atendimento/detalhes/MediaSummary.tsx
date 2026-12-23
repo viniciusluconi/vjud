@@ -46,7 +46,7 @@ export function MediaSummary({ uuid }: { uuid: string }) {
             <Icon name="chevron-right-rounded" size={20} color="mutedForeground" />
           </>
         }
-        onPress={() => router.push(routes.sharedMedia(uuid))}
+        onPress={() => router.navigate(routes.sharedMedia(uuid))}
       />
       {shared && newest.length ? (
         <View style={styles.tiles}>

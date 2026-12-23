@@ -1,3 +1,5 @@
+import { joinBytes } from '@/lib/bytes'
+
 // WhatsApp only shows a voice message for Opus in an Ogg file. The iPhone records the same Opus, but in a file of
 // its own (CAF): here the sound goes from one to the other as it is, and what was recorded in pieces becomes one.
 
@@ -100,17 +102,7 @@ export function writeOgg(
       )
     )
   }
-  return join(pages)
-}
-
-export function join(parts: Uint8Array[]) {
-  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
-  let at = 0
-  for (const part of parts) {
-    whole.set(part, at)
-    at += part.length
-  }
-  return whole
+  return joinBytes(pages)
 }
 
 function opusHead(skip: number) {
@@ -155,7 +147,7 @@ function page(packets: Uint8Array[], { serial, number, flags, position }: PageHe
   view.setUint32(14, serial, true)
   view.setUint32(18, number, true)
   header[26] = lengths.length
-  const whole = join([header, Uint8Array.from(lengths), ...packets])
+  const whole = joinBytes([header, Uint8Array.from(lengths), ...packets])
   new DataView(whole.buffer).setUint32(22, checksum(whole), true)
   return whole
 }

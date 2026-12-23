@@ -109,9 +109,9 @@ test('releasing cases with a running deadline asks first', async () => {
 })
 
 test('filing opens the review with every selected case, and sends nothing', async () => {
-  const push = jest.spyOn(router, 'push').mockImplementation(() => undefined)
+  const open = jest.spyOn(router, 'navigate').mockImplementation(() => undefined)
   await runBulk('protocolar', [readyCase(8), free], ME)
-  expect(push).toHaveBeenCalledWith({ pathname: '/protocolo/projudi', params: { ids: '8,1' } })
+  expect(open).toHaveBeenCalledWith({ pathname: '/protocolo/projudi', params: { ids: '8,1' } })
   expect(selected()).toBe(3)
   expect(refresh).not.toHaveBeenCalled()
 })

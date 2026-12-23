@@ -10,6 +10,7 @@ import { haptics } from '@/lib/haptics'
 import { shortDay } from '@/lib/dates'
 import { openLink } from '@/navigation/links'
 import { routes } from '@/navigation/routes'
+import { linkHost } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Skeleton } from '@/ui/Card'
@@ -21,10 +22,10 @@ import { Text } from '@/ui/Text'
 import { documentDetails } from '../conversa/attachments'
 import { DocumentIcon } from '../conversa/DocumentCard'
 import { Runs } from '../conversa/WhatsAppText'
-import { readInline } from '../conversa/whatsappText'
+import { readInline } from '../conversa/whatsappFormat'
 import { openShared, senderOf } from './openShared'
 import { useSharedMedia } from './queries'
-import { byMonth, inRows, siteOf, splitShared, type Month } from './sharedMedia'
+import { byMonth, inRows, splitShared, type Month } from './sharedMedia'
 import { SharedTile } from './SharedTile'
 
 const TABS = {
@@ -135,7 +136,7 @@ export function SharedMediaScreen() {
 function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   const styles = useStyles()
   return (
-    <View style={styles.tabs} accessibilityRole="tablist">
+    <View style={styles.tabs}>
       {(Object.keys(TABS) as Tab[]).map((name) => {
         const open = name === tab
         return (
@@ -146,7 +147,7 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
               haptics.selection()
               onChange(name)
             }}
-            accessibilityRole="tab"
+            accessibilityRole="button"
             accessibilityState={{ selected: open }}
             style={[styles.tab, open && styles.tabOpen]}
           >
@@ -271,7 +272,7 @@ function Link({ link: { url, text } }: { link: SharedLink }) {
     <>
       <SharedCard
         leading={<Icon name="link-outline-rounded" size={20} color="mutedForeground" />}
-        title={siteOf(url)}
+        title={linkHost(url)}
         detail={url}
         onPress={() => void openLink(url)}
       />

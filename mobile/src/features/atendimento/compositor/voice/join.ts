@@ -1,8 +1,9 @@
 import type { UploadFile } from '@/api/multipart'
+import { joinBytes } from '@/lib/bytes'
 import { formatDay } from '@/lib/dates'
 import { readBytes } from '@/lib/files'
 import { writeFile } from '../upload'
-import { join, readCaf, writeOgg } from './ogg'
+import { readCaf, writeOgg } from './ogg'
 import type { Format } from './useRecorder'
 
 /** joinPieces makes one file of what was recorded between the pauses, named by when it was made. */
@@ -12,5 +13,5 @@ export async function joinPieces(uris: string[], format: Format): Promise<Upload
   return format === 'opus'
     ? writeFile(writeOgg(pieces.map(readCaf)), `${name}.ogg`, 'audio/ogg')
     : // Each piece is a run of frames that stand by themselves.
-      writeFile(join(pieces), `${name}.aac`, 'audio/aac')
+      writeFile(joinBytes(pieces), `${name}.aac`, 'audio/aac')
 }

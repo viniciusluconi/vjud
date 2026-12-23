@@ -100,6 +100,7 @@ function Waiver({
         icon={ACTION_ICONS.renunciar}
         label={t('viajud.action.waiveThis')}
         accessibilityLabel={actionName(waive, item.numero)}
+        disabled={state.running !== null}
         onPress={() => void state.run(waive)}
         style={styles.button}
       />

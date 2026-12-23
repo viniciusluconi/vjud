@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router'
 import type { ReactNode } from 'react'
-import { View, type StyleProp, type ViewStyle } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 
 import { t } from '@/i18n'
 import { createStyles, space } from '@/theme'
 import { IconButton } from './Button'
+import { useTopInset } from './Screen'
 import { Text } from './Text'
 
 interface HeaderProps {
@@ -16,42 +16,33 @@ interface HeaderProps {
    * the first screen of a tab, whose title is larger.
    */
   leave?: 'back' | 'close'
-  onLeave?: () => void
   /** Icon buttons, with `header`. */
   actions?: ReactNode
   /** The conversation list has no line under its header. */
   plain?: boolean
   /** Paints it as the conversation list, instead of as a card. */
   background?: 'card' | 'background'
-  /** Presented as a sheet, it does not reach the top of the phone. */
-  sheet?: boolean
   children?: ReactNode
-  style?: StyleProp<ViewStyle>
 }
 
 /** Header is the web's page header: 56 points, under the phone's status bar. */
 export function Header({
   title,
   leave,
-  onLeave,
   actions,
   plain,
   background = 'card',
-  sheet,
-  children,
-  style
+  children
 }: HeaderProps) {
   const styles = useStyles()
-  const insets = useSafeAreaInsets()
+  const paddingTop = useTopInset()
   const router = useRouter()
-  const go = onLeave ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))
   return (
     <View
       style={[
         background === 'card' ? styles.card : styles.background,
-        { paddingTop: sheet ? 0 : insets.top },
-        !plain && styles.line,
-        style
+        { paddingTop },
+        !plain && styles.line
       ]}
     >
       <View style={[styles.bar, leave && styles.barWithButton]}>
@@ -60,7 +51,7 @@ export function Header({
             header
             icon={leave === 'back' ? 'chevron-left-rounded' : 'close-rounded'}
             label={leave === 'back' ? t('globals.messages.back') : t('globals.messages.close')}
-            onPress={go}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           />
         ) : null}
         <View style={styles.title}>

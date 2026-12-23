@@ -14,6 +14,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, radius, space, useTheme } from '@/theme'
 import { type } from '@/theme/typography'
+import { useAnnounce } from './announce'
 import { IconButton } from './Button'
 import { Spinner } from './Spinner'
 import { MAX_FONT_SCALE, Text } from './Text'
@@ -192,31 +193,29 @@ interface FieldProps {
   label?: string
   /** The label in grey, as in the web's forms outside Viajud. */
   muted?: boolean
-  required?: boolean
   /** Said under the field while there is no error. */
   hint?: string
   error?: string
   children: ReactNode
-  style?: StyleProp<ViewStyle>
 }
 
 /** Field puts a label over a control, and a hint or an error under it. */
-export function Field({ label, muted, required, hint, error, children, style }: FieldProps) {
+export function Field({ label, muted, hint, error, children }: FieldProps) {
   const styles = useStyles()
+  useAnnounce(error)
   return (
-    <View style={[styles.wrap, style]}>
+    <View style={styles.wrap}>
       {label ? (
         <Text
           weight="medium"
           color={error ? 'destructive' : muted ? 'mutedForeground' : 'foreground'}
         >
           {label}
-          {required ? <Text color="destructive"> *</Text> : null}
         </Text>
       ) : null}
       <FieldLabel value={label}>{children}</FieldLabel>
       {error ? (
-        <Text size="xs" weight="medium" color="destructive" accessibilityLiveRegion="polite">
+        <Text size="xs" weight="medium" color="destructive">
           {error}
         </Text>
       ) : hint ? (

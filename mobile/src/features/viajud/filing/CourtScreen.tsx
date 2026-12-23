@@ -1,11 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import {
-  AccessibilityInfo,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent
-} from 'react-native'
+import { View, type LayoutChangeEvent, type NativeScrollEvent } from 'react-native'
 import {
   KeyboardAwareScrollView,
   useKeyboardState,
@@ -16,9 +11,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from '@/ui/announce'
 import { Button, IconButton, type ButtonVariant } from '@/ui/Button'
 import { NoteBox } from '@/ui/Card'
 import { Header } from '@/ui/Header'
+import { useHasOverlay } from '@/ui/overlay'
 import { Screen } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
 
@@ -39,6 +36,8 @@ interface Props {
   onClose: () => void
   /** What is being read before the review can be drawn. */
   loading?: string
+  /** The court is being asked about what is already drawn. */
+  asking?: boolean
   /** The order is on its way: the screen cannot be left. */
   sending?: boolean
   /** How many times something was filled in. */
@@ -52,7 +51,7 @@ interface Props {
 
 // How much of the end may still be hidden for the review to count as read: less than its last note.
 const END = 48
-const PAUSE_MS = 800
+const PAUSE_MS = 1200
 
 /**
  * CourtScreen is the frame of every act at a court: what will be done, scrolling between a fixed title and the
@@ -63,6 +62,7 @@ export function CourtScreen({
   title,
   onClose,
   loading = '',
+  asking = false,
   sending = false,
   changes = 0,
   progress,
@@ -74,9 +74,9 @@ export function CourtScreen({
   const insets = useSafeAreaInsets()
   const [atEnd, measures] = useAtEnd()
   const typing = useKeyboardState((state) => state.isVisible)
-  const free = useFree(final && final.ready && atEnd && !typing, changes)
+  const covered = useHasOverlay()
+  const free = useFree(final && final.ready && atEnd && !typing && !covered, changes)
   const bottom = Math.max(insets.bottom, space(3))
-  useAnnounce(loading)
   const waiting =
     final &&
     (sending
@@ -84,6 +84,7 @@ export function CourtScreen({
       : !final.ready
         ? final.missing
         : !atEnd && t('app.court.readAll'))
+  useAnnounce(sending && waiting)
   return (
     <Screen
       header={
@@ -117,7 +118,7 @@ export function CourtScreen({
         {...measures}
       >
         {loading ? <NoteBox tone="progress">{loading}</NoteBox> : null}
-        {loading || sending ? <Awake /> : null}
+        {loading || asking || sending ? <Awake /> : null}
         {children}
       </KeyboardAwareScrollView>
       {final ? (
@@ -144,15 +145,10 @@ export function CourtScreen({
 
 /** Awake keeps the screen on. An iPhone that locks itself drops what is being asked, and a court takes its time. */
 function Awake() {
-  useKeepAwake()
+  // It may go before the phone has answered that it stays on.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true })
   return null
 }
-
-/** useAnnounce says a text to who does not see the screen, as soon as it changes. */
-export const useAnnounce = (text: string) =>
-  useEffect(() => {
-    if (text) AccessibilityInfo.announceForAccessibility(text)
-  }, [text])
 
 /** useAtEnd tells whether the end of a scrolling view is on the screen. */
 function useAtEnd() {

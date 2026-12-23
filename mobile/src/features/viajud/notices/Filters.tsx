@@ -39,7 +39,9 @@ export function Search({ system, items }: { system: string; items: ViajudCase[] 
       />
       <IconButton
         icon="tune-rounded"
-        label={t('app.viajud.notices.options')}
+        label={t(
+          isArranged(desk) ? 'app.viajud.notices.optionsChanged' : 'app.viajud.notices.options'
+        )}
         variant="outline"
         onPress={() =>
           openOptions({

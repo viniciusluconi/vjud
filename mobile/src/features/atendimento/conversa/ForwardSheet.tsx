@@ -10,6 +10,7 @@ import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
+import { isWhatsAppWindowOpen } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
@@ -21,7 +22,7 @@ import { ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import type { OpenConversation } from './context'
-import { quoteOf, windowIsOpen } from './messageActions'
+import { quoteOf } from './messageActions'
 import { QuotedMessage } from './QuotedMessage'
 
 // WhatsApp forwards a message to at most five chats at once.
@@ -192,7 +193,7 @@ function Target({
   const styles = useStyles()
   const { contact } = target
   // Outside its 24 hours a chat only takes templates, and WhatsApp would refuse the copy.
-  const open = windowIsOpen(target.contact_last_inbound_at)
+  const open = isWhatsAppWindowOpen(target)
   const detail = open
     ? contact.phone_number || target.last_message || ''
     : t('conversation.forward.windowClosed')

@@ -24,8 +24,10 @@ export interface FieldProps {
   label?: string
   editable?: boolean
   autoFocus?: boolean
-  /** Takes all the room it has, as in the full editor, instead of growing with the text. */
+  /** Takes the room there is, whatever it has written, instead of growing with the text. */
   fill?: boolean
+  /** False when it is the page that scrolls, and not the field. */
+  scrollEnabled?: boolean
   style?: StyleProp<TextStyle>
 }
 
@@ -52,12 +54,13 @@ export function MessageField({ ref, onSelect, label, fill, style, ...props }: Fi
       keyboardAppearance={scheme}
       style={[
         {
-          fontFamily: fonts.normal,
+          ...fonts.normal,
           color: colors.foreground,
           textAlignVertical: 'top',
           padding: 0
         },
-        fill && { flex: 1 },
+        // Without the height, in a page that scrolls it would be as tall as its text.
+        fill && { flexGrow: 1, height: 0 },
         style
       ]}
     />

@@ -1,4 +1,4 @@
-import type { UseQueryResult } from '@tanstack/react-query'
+import type { UseInfiniteQueryResult, UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 
@@ -7,9 +7,10 @@ import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { useNetwork } from '@/realtime/network'
 import { createStyles, space } from '@/theme'
+import { useAnnounce } from './announce'
 import { Button } from './Button'
 import { NoteBox } from './Card'
-import { Loading } from './Spinner'
+import { Loading, Spinner } from './Spinner'
 import { Text } from './Text'
 
 interface EmptyProps {
@@ -64,6 +65,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 /** ErrorNote says, over what was already loaded, that the last update failed. */
 export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const text = errorMessage(error)
+  useAnnounce(text)
   if (!text) return null
   return (
     <NoteBox tone="error">
@@ -81,11 +83,9 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
  */
 export function QueryView<T>({
   query,
-  loading,
   children
 }: {
   query: UseQueryResult<T>
-  loading?: ReactNode
   children: (data: T) => ReactNode
 }) {
   if (query.data !== undefined) return children(query.data)
@@ -96,7 +96,24 @@ export function QueryView<T>({
       </Centered>
     )
   }
-  return loading ?? <Loading />
+  return <Loading />
+}
+
+/** ListEnd goes under the last row of a list that brings more as it is scrolled. */
+export function ListEnd({ query }: { query: UseInfiniteQueryResult }) {
+  const styles = useStyles()
+  if (query.isFetchingNextPage)
+    return (
+      <View style={styles.more}>
+        <Spinner size={20} color="mutedForeground" />
+      </View>
+    )
+  if (!query.isFetchNextPageError) return null
+  return (
+    <View style={styles.more}>
+      <ErrorNote error={query.error} onRetry={() => void query.fetchNextPage()} />
+    </View>
+  )
 }
 
 /** Centered puts a state in the middle of the screen, and still scrolls when the text is large. */
@@ -118,5 +135,6 @@ const useStyles = createStyles(() => ({
   },
   icon: { opacity: 0.5, marginBottom: space(1) },
   action: { marginTop: space(2) },
-  centered: { flexGrow: 1, justifyContent: 'center' }
+  centered: { flexGrow: 1, justifyContent: 'center' },
+  more: { alignItems: 'center', paddingVertical: space(3) }
 }))

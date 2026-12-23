@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Modal } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context'
@@ -10,19 +10,20 @@ import { Toaster } from './Toaster'
 interface Props {
   /** Starts closing when it turns false: the questions asked from here close too. */
   active: boolean
-  /** Off the screen: iOS takes the window away and `onClosed` is called. */
-  gone: boolean
   onRequestClose: () => void
+  /** Called once iOS has taken the window away. */
   onClosed: () => void
-  children: ReactNode
+  /** What is in it calls `onGone` when it has left the screen. */
+  children: (onGone: () => void) => ReactNode
 }
 
 /**
  * ModalFrame is the window a sheet or a dialog opens in. The safe area is its own: the one of a tab counts the
  * tab bar, which is not here.
  */
-export function ModalFrame({ active, gone, onRequestClose, onClosed, children }: Props) {
+export function ModalFrame({ active, onRequestClose, onClosed, children }: Props) {
   const styles = useStyles()
+  const [gone, setGone] = useState(false)
   return (
     <Modal
       visible={!gone}
@@ -34,7 +35,7 @@ export function ModalFrame({ active, gone, onRequestClose, onClosed, children }:
     >
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <GestureHandlerRootView style={styles.fill}>
-          {children}
+          {children(() => setGone(true))}
           <OverlayHost active={active} />
           <Toaster inside />
         </GestureHandlerRootView>

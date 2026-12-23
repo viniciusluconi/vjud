@@ -106,13 +106,10 @@ export function patchConversation(
   })
 }
 
-/** knownConversation finds what is already in memory about a conversation, to open its screen at once. */
-export function knownConversation(uuid: string): Conversation | ConversationListItem | undefined {
-  const open = queryClient.getQueryData(conversationQuery(uuid).queryKey)
-  if (open) return open
-  for (const [, data] of queryClient.getQueriesData<ListData>({
-    queryKey: conversationKeys.lists
-  })) {
+/** findRow finds a conversation in the lists already loaded. */
+export function findRow(uuid: string): ConversationListItem | undefined {
+  const lists = queryClient.getQueriesData<ListData>({ queryKey: conversationKeys.lists })
+  for (const [, data] of lists) {
     for (const page of data?.pages ?? []) {
       const row = page.results.find((item) => item.uuid === uuid)
       if (row) return row
@@ -120,3 +117,7 @@ export function knownConversation(uuid: string): Conversation | ConversationList
   }
   return undefined
 }
+
+/** knownConversation finds what is already in memory about a conversation, to open its screen at once. */
+export const knownConversation = (uuid: string): Conversation | ConversationListItem | undefined =>
+  queryClient.getQueryData(conversationQuery(uuid).queryKey) ?? findRow(uuid)

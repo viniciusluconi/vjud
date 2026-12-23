@@ -2,41 +2,32 @@ import { useEffect, useRef, useState } from 'react'
 
 import { isApiError } from '@/api/errors'
 import type { AgentRunResult, UUID } from '@/api/types/atendimento'
+import { t } from '@/i18n'
+import { useAnnounce } from '@/ui/announce'
 import { present } from '@/ui/overlay'
 import { toast } from '@/ui/toast'
 import { answerTool, generateReply, rewrite } from './ai'
-import { contentFromHtml, contentOf, edit, htmlOf, type Content, type Slot } from './drafts'
-import { insert, type Edit, type Selection } from './editing'
-import { toHtml } from './text'
+import { contentFromHtml, htmlOf, type Place } from './content'
 import { ToolApprovalBox } from './ToolApprovalBox'
 
-interface Options {
-  conversation: UUID
-  slot: Slot
-  selection: Selection
-  /** Changes the text and leaves the cursor in its place. */
-  apply: (edit: Edit, more?: Partial<Content>) => void
-}
-
 /** useAI has the AI write in the field, where the person reads it before anything is sent. */
-export function useAI({ conversation, slot, selection, apply }: Options) {
+export function useAI(place: Place) {
   const [generating, setGenerating] = useState(false)
+  useAnnounce(generating && t('copilot.thinking'))
   const work = useRef<AbortController>(null)
-  // What it was writing for this conversation is of no use in another one.
+  // What it was writing for this message is of no use in another one.
   useEffect(() => () => work.current?.abort(), [])
 
-  /** Asks for a text, and `place` puts it where it goes. */
-  const run = async (
-    ask: (signal: AbortSignal) => Promise<string>,
-    place: (html: string) => void
-  ) => {
+  /** Asks for a text, which takes the place of the one in the field. */
+  const run = async (ask: (signal: AbortSignal) => Promise<string>) => {
     if (generating) return
     const controller = new AbortController()
     work.current = controller
     setGenerating(true)
     try {
       const html = await ask(controller.signal)
-      if (!controller.signal.aborted) place(html)
+      if (controller.signal.aborted) return
+      place.change((content) => ({ ...content, ...contentFromHtml(html, place.rich) }))
     } catch (error) {
       toast.error(error)
     } finally {
@@ -44,45 +35,21 @@ export function useAI({ conversation, slot, selection, apply }: Options) {
     }
   }
 
-  const replaceAll = (html: string) => edit(slot, contentFromHtml(html, slot.rich))
-
   return {
     generating,
     /** Writes an answer, following what is in the field when there is something there. */
-    generate: () =>
+    generate: (conversation: UUID) =>
       run(async (signal) => {
-        let result = await generateReply(conversation, contentOf(slot).text, signal)
+        let result = await generateReply(conversation, place.read().text, signal)
         while (result.status === 'approval_required' && result.approval) {
           result = await askApproval(result, signal)
         }
         return result.content ?? ''
-      }, replaceAll),
-    /** Writes in another way what is selected, or everything when nothing is. */
-    rewrite: (prompt: string) => {
-      const content = contentOf(slot)
-      const { text, tokens } = content
-      const selected = text.slice(selection.start, selection.end)
-      if (!selected.trim() || selected === text) {
-        return run((signal) => rewrite(prompt, htmlOf(content, slot.rich), signal), replaceAll)
-      }
-      return run(
-        (signal) => rewrite(prompt, toHtml(selected, tokens, slot), signal),
-        (html) => {
-          const now = contentOf(slot)
-          const written = contentFromHtml(html, slot.rich)
-          apply(insert(now.text, find(now.text, selected, selection.start), written.text), {
-            tokens: [...now.tokens, ...written.tokens]
-          })
-        }
-      )
-    }
+      }),
+    /** Writes the message in another way: all of it, as in the web, whatever is selected. */
+    rewrite: (prompt: string) =>
+      run((signal) => rewrite(prompt, htmlOf(place.read(), place.rich), signal))
   }
-}
-
-/** find is where a part is after the text changed: in its place, somewhere else or, without it, at the end. */
-function find(text: string, part: string, before: number): Selection {
-  const start = text.startsWith(part, before) ? before : text.indexOf(part)
-  return start < 0 ? { start: text.length, end: text.length } : { start, end: start + part.length }
 }
 
 /** askApproval asks the person about a tool, and gives the server's answer. */

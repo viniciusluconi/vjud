@@ -5,28 +5,16 @@ import type { Conversation, Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { clockTime } from '@/lib/dates'
+import { getMessageDeliveryStatus, type DeliveryStatus } from '@/shared/atendimento'
 import { createStyles, space, useTheme, type ColorName } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { BUBBLE_COLORS, type BubbleTone } from './Bubble'
 import { Touch } from './Touch'
 
-type Tick = 'sent' | 'delivered' | 'read'
 type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: string | null }
 
-/** tickOf says how far a message of the office got, or null when that is not known of it. */
-export function tickOf(message: Message, conversation: Channel): Tick | null {
-  if (message.type !== 'outgoing' || message.status !== 'sent' || message.private) return null
-  if (conversation.inbox_channel === 'whatsapp') {
-    const { provider_status: status } = message.meta
-    if (status === 'read' || status === 'delivered') return status
-  }
-  const seen = conversation.inbox_channel === 'livechat' && conversation.contact_last_seen_at
-  if (seen && Date.parse(message.created_at) <= Date.parse(seen)) return 'read'
-  return 'sent'
-}
-
-const TICKS: Record<Tick, { icon: IconName; label: string }> = {
+const TICKS: Record<DeliveryStatus, { icon: IconName; label: string }> = {
   sent: { icon: 'check-rounded', label: t('globals.terms.sent') },
   delivered: { icon: 'done-all-rounded', label: t('globals.terms.delivered') },
   read: { icon: 'done-all-rounded', label: t('globals.terms.read') }
@@ -45,7 +33,7 @@ const TIME_WIDTH = 31
 /** marksOf lists the icons beside the time: before it, and after it. */
 function marksOf(message: Message, conversation: Channel, canRetry: boolean) {
   const { meta } = message
-  const tick = tickOf(message, conversation)
+  const tick = getMessageDeliveryStatus(message, message.type, conversation)
   const failed = message.status === 'failed'
   const after: (Mark | false | undefined)[] = [
     tick !== null && { ...TICKS[tick], size: 15, color: tick === 'read' ? 'primary' : undefined },
@@ -123,6 +111,8 @@ export function StatusLine({
   const { before, after } = marksOf(message, conversation, canRetry)
   const white = over === 'photo' ? fixedColors.white : undefined
   const time = clockTime(message.created_at)
+  // On the screen it is a faded bubble with a spinner.
+  const sending = message.type === 'outgoing' && message.status === 'pending'
 
   const draw = (mark: Mark) => {
     // Over a dark picture the read ticks are lighter.
@@ -142,8 +132,12 @@ export function StatusLine({
     <Touch
       onPress={onPress}
       hitSlop={16}
-      accessibilityLabel={[...before, { label: time }, ...after]
-        .map(({ label }) => label)
+      accessibilityLabel={[
+        ...before.map(({ label }) => label),
+        time,
+        ...after.map(({ label }) => label),
+        sending && t('globals.messages.sending')
+      ]
         .filter(Boolean)
         .join(', ')}
       accessibilityActions={onMenu && MENU_ACTION}

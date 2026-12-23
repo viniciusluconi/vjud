@@ -1,48 +1,24 @@
 # Files two petitions at the fake court: one that ends without telling how, and one the court takes more than a minute
-# to accept. The person touches the last button twice; the script then counts the orders the court received.
+# to accept. The script then counts the orders the court received.
 appId: com.viniciusluconi.vjud
 ---
 # The app opens again with the session kept in the Keychain.
 - launchApp
 - extendedWaitUntil:
-    visible: Cumpridas hoje
+    visible: Cumpridas hoje.*
     timeout: 60000
 - runFlow:
-    file: abrir.yaml
-    env: { NOME: 40-antes-do-protocolo, ENDERECO: 'processo/${PROTOCOLO}?aba=peca' }
-- tapOn: Assinar e protocolar no Projudi
+    file: protocolar.yaml
+    env: { NOME: 40-incerto, ID: '${PROTOCOLO}' }
 - extendedWaitUntil:
-    visible: Tipo de movimento
-    timeout: 60000
-- takeScreenshot: ${PASTA}/41-conferencia
-- scrollUntilVisible:
-    element: Ao confirmar, você autoriza.*
-    direction: DOWN
-- swipe:
-    direction: UP
-- waitForAnimationToEnd
-- takeScreenshot: ${PASTA}/42-conferencia-lida
-- doubleTapOn: Assinar e protocolar 1 processo
-- extendedWaitUntil:
-    visible: Conferir protocolo
+    visible: Conferir protocolo.*
     timeout: 90000
-- takeScreenshot: ${PASTA}/43-protocolo-sem-confirmacao
-- tapOn: Fechar
+- takeScreenshot: 40-incerto-4-depois
 - runFlow:
-    file: abrir.yaml
-    env: { NOME: 44-antes-do-protocolo-lento, ENDERECO: 'processo/${LENTO}?aba=peca' }
-- tapOn: Assinar e protocolar no Projudi
+    file: protocolar.yaml
+    env: { NOME: 41-demorado, ID: '${LENTO}' }
 - extendedWaitUntil:
-    visible: Tipo de movimento
-    timeout: 60000
-- scrollUntilVisible:
-    element: Ao confirmar, você autoriza.*
-    direction: DOWN
-- swipe:
-    direction: UP
-- waitForAnimationToEnd
-- doubleTapOn: Assinar e protocolar 1 processo
-- extendedWaitUntil:
-    visible: .*na fila de protocolo.*
+    # The notice goes away by itself; the state of the case stays.
+    visible: .*na fila de protocolo.*|Protocolando.*|Intimação cumprida.*
     timeout: 150000
-- takeScreenshot: ${PASTA}/45-protocolo-na-fila
+- takeScreenshot: 41-demorado-4-depois

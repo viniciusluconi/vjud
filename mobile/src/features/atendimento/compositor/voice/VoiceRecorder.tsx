@@ -1,26 +1,21 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming
-} from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
+import { barsFor, formatDuration } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
+import { offerSettings } from '@/ui/photo'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
-import { duration, type FileLike } from '../../conversa/attachments'
+import { usePulse } from '@/ui/usePulse'
+import type { FileLike } from '../../conversa/attachments'
 import { stopPlayback } from '../../conversa/player'
-import { askPermission } from '../files'
 import type { Composer } from '../useComposer'
-import { barsOf } from './levels'
 import { Player, SoundBar } from './Player'
 import { MicrophoneDenied, useRecorder } from './useRecorder'
 
@@ -54,13 +49,15 @@ export function VoiceRecorder({ composer, onClose }: Props) {
   const paused = state === 'paused'
 
   const record = async () => {
+    // The microphone would hear it.
+    stopPlayback()
     try {
       await recorder.record()
       haptics.light()
     } catch (error) {
       onClose()
       if (error instanceof MicrophoneDenied) {
-        await askPermission(false, t('app.composer.micTitle'), t('app.composer.micDescription'))
+        await offerSettings(t('app.composer.micTitle'), t('app.composer.micDescription'))
       } else toast.error(t('conversation.voice.micUnavailable'))
     }
   }
@@ -112,7 +109,7 @@ export function VoiceRecorder({ composer, onClose }: Props) {
             file={file}
             prepare={prepare}
             seconds={seconds}
-            levels={barsOf(levels, PAUSED_BARS)}
+            levels={barsFor(levels, PAUSED_BARS)}
             disabled={sending}
           />
           <IconButton
@@ -121,7 +118,6 @@ export function VoiceRecorder({ composer, onClose }: Props) {
             color="destructive"
             disabled={sending}
             onPress={() => {
-              stopPlayback()
               setFile(undefined)
               void record()
             }}
@@ -132,11 +128,11 @@ export function VoiceRecorder({ composer, onClose }: Props) {
           <View
             style={styles.elapsed}
             accessible
-            accessibilityLabel={`${t('conversation.voice.recording')}, ${duration(seconds)}`}
+            accessibilityLabel={`${t('conversation.voice.recording')}, ${formatDuration(seconds)}`}
           >
             {state === 'starting' ? <Spinner size={12} color="mutedForeground" /> : <RedDot />}
             <Text size="base" tabular style={styles.time}>
-              {duration(seconds)}
+              {formatDuration(seconds)}
             </Text>
           </View>
           <View style={styles.live}>
@@ -167,13 +163,7 @@ export function VoiceRecorder({ composer, onClose }: Props) {
 
 function RedDot() {
   const styles = useStyles()
-  const pulse = useSharedValue(1)
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(0.5, { duration: 1000 }), -1, true))
-    return () => cancelAnimation(pulse)
-  }, [pulse])
-  const animated = useAnimatedStyle(() => ({ opacity: pulse.get() }))
-  return <Animated.View style={[styles.dot, animated]} />
+  return <Animated.View style={[styles.dot, usePulse()]} />
 }
 
 const useStyles = createStyles((colors) => ({

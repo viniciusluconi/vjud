@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
@@ -9,6 +9,15 @@ import { clockTime } from '@/lib/dates'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
 import { useAgent, useCan } from '@/session/store'
+import {
+  isAwaitingTeam,
+  kindTone,
+  threadActions,
+  threadMeta,
+  type ThreadAction,
+  type ThreadMeta,
+  type ThreadOutcome
+} from '@/shared/atendimento'
 import { bubble, createStyles, space, withAlpha, type ColorName } from '@/theme'
 import { shadows } from '@/theme/effects'
 import { fonts } from '@/theme/typography'
@@ -20,32 +29,30 @@ import { BubbleGestures } from '../conversa/BubbleGestures'
 import { WhatsAppText } from '../conversa/WhatsAppText'
 import { Quote } from './Quote'
 import {
-  actionsOf,
   contactText,
   forTouch,
-  isAwaiting,
   isMainAction,
   isMine,
-  kindColor,
   kindLabel,
-  metaOf,
   outcomeOf,
-  whenText,
-  type OutcomeLine,
-  type ThreadAction,
-  type ThreadMeta
+  whenText
 } from './thread'
 import { actOnThread } from './threads'
 
 const SIDE = 16
 const COLUMN = 0.92
+/** How long a message that was looked for stays marked. */
+const HIGHLIGHT_MS = 1600
 
 interface Props {
   message: AIThreadMessage
+  /** The name of the AI. */
+  assistant: string
   /** The first of a run has a tail. */
   first: boolean
   /** It was just looked for. */
   highlighted: boolean
+  onHighlighted: () => void
   /** It says how to answer: only the newest one that waits for the team. */
   hinted: boolean
   onReply: () => void
@@ -56,8 +63,10 @@ interface Props {
 /** AssistantBubble is a message of the thread: what the AI asks or tells at the left, and the team at the right. */
 export function AssistantBubble({
   message,
+  assistant,
   first,
   highlighted,
+  onHighlighted,
   hinted,
   onReply,
   onMenu,
@@ -69,12 +78,22 @@ export function AssistantBubble({
   const me = useAgent()?.id
   const canWrite = useCan('messages:write')
   const fromAI = message.author === 'ai'
-  const { reply_to: quote, guidance } = metaOf(message)
-  const author = fromAI || isMine(message, me) ? '' : message.author_name
+  const { reply_to: quote, guidance } = threadMeta(message)
+  const mine = isMine(message, me)
+  const author = fromAI || mine ? '' : message.author_name
   const label = kindLabel(message)
   const contact = contactText(message)
   const conversation = message.conversation_uuid
   const headed = Boolean(label || contact)
+  const time = clockTime(message.created_at)
+
+  // Counted here: one that is far back is only drawn when the thread gets there.
+  const unmark = useEffectEvent(onHighlighted)
+  useEffect(() => {
+    if (!highlighted) return
+    const timer = setTimeout(unmark, HIGHLIGHT_MS)
+    return () => clearTimeout(timer)
+  }, [highlighted])
 
   return (
     <BubbleGestures
@@ -108,7 +127,7 @@ export function AssistantBubble({
                   size="xs"
                   weight="semibold"
                   uppercase
-                  color={kindColor(message)}
+                  color={kindTone(message)}
                   style={styles.label}
                 >
                   {label}
@@ -117,8 +136,8 @@ export function AssistantBubble({
               {contact ? (
                 <Pressable
                   disabled={!conversation}
-                  onPress={() => conversation && router.push(routes.conversation(conversation))}
-                  hitSlop={8}
+                  onPress={() => conversation && router.navigate(routes.conversation(conversation))}
+                  hitSlop={12}
                   accessibilityRole={conversation ? 'link' : undefined}
                   accessibilityLabel={
                     conversation ? t('aiThread.openConversation', { name: contact }) : contact
@@ -152,11 +171,19 @@ export function AssistantBubble({
           ) : null}
           <Decision
             message={message}
-            actions={canWrite ? actionsOf(message) : []}
-            hinted={hinted && canWrite && isAwaiting(message)}
+            actions={canWrite ? threadActions(message) : []}
+            hinted={hinted && canWrite && isAwaitingTeam(message)}
           />
-          <Text size="11" color="mutedForeground" align="right" tabular style={styles.time}>
-            {clockTime(message.created_at)}
+          <Text
+            size="11"
+            color="mutedForeground"
+            align="right"
+            tabular
+            // Only the side and the colour of a bubble show whose it is.
+            accessibilityLabel={`${mine ? t('globals.terms.you') : author || assistant}, ${time}`}
+            style={styles.time}
+          >
+            {time}
           </Text>
           <Pressable
             onPress={onMenu}
@@ -186,7 +213,7 @@ const Labelled = ({ label, text }: { label: string; text: string }) => (
 
 function Body({ message }: { message: AIThreadMessage }) {
   const styles = useStyles()
-  const meta = metaOf(message)
+  const meta = threadMeta(message)
   if (message.author === 'ai') {
     if (message.kind === 'confirm') return <Confirmation meta={meta} />
     if (message.kind === 'schedule') return <Schedule message={message} meta={meta} />
@@ -313,7 +340,7 @@ function Marked({ mark, children }: { mark: string; children: ReactNode }) {
 
 // ---------------------------------------------------------------- what became of it
 
-const TONES: Record<OutcomeLine['tone'], { icon: IconName; color: ColorName }> = {
+const TONES: Record<ThreadOutcome['tone'], { icon: IconName; color: ColorName }> = {
   done: { icon: 'check-circle-outline-rounded', color: 'primary' },
   waiting: { icon: 'schedule-outline-rounded', color: 'foreground' },
   muted: { icon: 'info-outline-rounded', color: 'mutedForeground' },
@@ -443,7 +470,7 @@ const useStyles = createStyles((colors) => ({
     borderLeftColor: withAlpha(colors.mutedForeground, 0.45),
     color: withAlpha(colors.foreground, 0.8)
   },
-  italic: { fontFamily: fonts.italic },
+  italic: fonts.italic,
   lesson: { flexDirection: 'row', gap: space(1.5) },
   bulb: { marginTop: space(1), flexShrink: 0 },
   struck: { textDecorationLine: 'line-through' },

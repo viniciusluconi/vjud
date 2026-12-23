@@ -4,16 +4,18 @@ import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
+  type AudioMode,
   type RecordingOptions
 } from 'expo-audio'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 
 import type { UploadFile } from '@/api/multipart'
 import { deleteFile } from '@/lib/files'
+import { LEVEL_INTERVAL_MS, levelOf } from '@/shared/atendimento'
 import { clearRecordings } from '../upload'
 import { joinPieces } from './join'
-import { levelOf, TICK_MS } from './levels'
 
 // The microphone, as WhatsApp's recorder uses it. The iPhone only closes a file when the recording stops, and one
 // that is open cannot be heard: each pause ends a piece, and the pieces are joined to be heard and sent.
@@ -37,8 +39,16 @@ const FORMATS: Record<Format, RecordingOptions> = {
   aac: voice('.aac', IOSOutputFormat.MPEG4AAC, 44_100)
 }
 
-/** Heard by the speaker, and with the ringer off too. */
-const LISTENING = { allowsRecording: false, playsInSilentMode: true }
+/** Heard by the speaker, with the ringer off too, and without the music of another app, which goes on afterwards. */
+const LISTENING: Partial<AudioMode> = {
+  allowsRecording: false,
+  playsInSilentMode: true,
+  interruptionMode: 'doNotMix'
+}
+
+/** The iPhone tells the loudness in decibels, and the rule measures a sound: it gets one sample that loud. */
+const soundOf = (decibels: number | undefined) =>
+  Float32Array.from(decibels === undefined ? [] : [10 ** (decibels / 20)])
 
 type RecorderState = 'starting' | 'recording' | 'paused'
 
@@ -77,11 +87,7 @@ export function useRecorder() {
     setState('starting')
     const { granted } = await requestRecordingPermissionsAsync()
     if (!granted) throw new MicrophoneDenied()
-    await setAudioModeAsync({
-      allowsRecording: true,
-      playsInSilentMode: true,
-      interruptionMode: 'doNotMix'
-    })
+    await setAudioModeAsync({ ...LISTENING, allowsRecording: true })
     await prepare()
     // The conversation was closed meanwhile.
     if (!present.current) return
@@ -110,13 +116,15 @@ export function useRecorder() {
   useEffect(() => {
     if (!isRecording) return
     const stop = () => void pause().catch(() => undefined)
+    // Nobody touches the screen while speaking, and an iPhone that locks itself ends the recording.
+    activateKeepAwakeAsync('microfone').catch(() => undefined)
     const timer = setInterval(() => {
       const { isRecording: running, durationMillis, metering } = recorder.getStatus()
       // A call, or another app, took the microphone.
       if (!running) return stop()
       setSeconds(pieces.current.seconds + durationMillis / 1000)
-      setLevels((before) => [...before, levelOf(metering)])
-    }, TICK_MS)
+      setLevels((before) => [...before, levelOf(soundOf(metering))])
+    }, LEVEL_INTERVAL_MS)
     // Nothing is recorded with the app out of sight.
     const app = AppState.addEventListener('change', (next) => {
       if (next === 'background') stop()
@@ -124,6 +132,7 @@ export function useRecorder() {
     return () => {
       clearInterval(timer)
       app.remove()
+      deactivateKeepAwake('microfone').catch(() => undefined)
     }
     // `pause` only depends on what is kept outside the drawing.
     // eslint-disable-next-line react-hooks/exhaustive-deps

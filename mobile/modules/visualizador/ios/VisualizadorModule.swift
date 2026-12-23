@@ -29,6 +29,58 @@ public final class VisualizadorModule: Module {
       try Sound.read(file, bars: bars)
     }
 
+    // Only since iOS 17.4 can a menu be opened by the app.
+    Constant("hasMenus") { () -> Bool in
+      if #available(iOS 17.4, *) { return true }
+      return false
+    }
+
+    // Answers with the place of the entry that was touched, or with nothing.
+    AsyncFunction("openMenu") {
+      (tag: Int, title: String, entries: [MenuEntry], promise: Promise) in
+      guard #available(iOS 17.4, *),
+        let view = self.appContext?.findView(withTag: tag, ofType: UIView.self)
+      else { return promise.resolve(nil) }
+      MenuButton.open(entries, title: title, over: view) { promise.resolve($0) }
+    }.runOnQueue(.main)
+
+    View(ContextMenu.self) {
+      Events("onChoose")
+
+      Prop("entries") { (view: ContextMenu, entries: [MenuEntry]) in
+        view.entries = entries
+      }
+
+      Prop("surface") { (view: ContextMenu, color: UIColor?) in
+        view.surface = color
+      }
+
+      Prop("radius") { (view: ContextMenu, radius: Double) in
+        view.radius = radius
+      }
+    }
+
+    View(EdgeEffect.self) {
+      // Another number says that the screen draws another list now.
+      Prop("list") { (_: EdgeEffect, _: Int) in }
+
+      OnViewDidUpdateProps { (view: EdgeEffect) in
+        view.attach()
+      }
+    }
+
+    View(Segments.self) {
+      Events("onChoose")
+
+      Prop("labels") { (view: Segments, labels: [String]) in
+        view.labels = labels
+      }
+
+      Prop("selected") { (view: Segments, selected: Int) in
+        view.selected = selected
+      }
+    }
+
     View(PdfReader.self) {
       Events("onLoad", "onFail", "onPage")
 

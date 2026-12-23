@@ -1,5 +1,4 @@
-// Draws the app's icon, the opening image and the tab bar icons from the same Material Symbols and colours
-// the web uses. Run it when one of them changes: `npm run imagens`.
+// Draws the app's icon and the opening image from the web's own gavel and colours. Run it when one of them changes: `npm run imagens`.
 const fs = require('fs')
 const path = require('path')
 const { Resvg } = require('@resvg/resvg-js')
@@ -12,15 +11,6 @@ const { colors } = loadTheme()
 
 // The gavel is the web's icon for Viajud.
 const BRAND = drawing('gavel-rounded')
-
-// Each tab: the web's icon for the same page, outline when idle and filled when current, as in its rail.
-const TABS = {
-  inicio: ['home-outline-rounded', 'home-rounded'],
-  intimacoes: ['mail-outline-rounded', 'mail-rounded'],
-  processos: ['folder-open-outline-rounded', 'folder-open-rounded'],
-  conversas: ['chat-outline-rounded', 'chat-rounded'],
-  mais: ['menu-rounded', 'menu-rounded']
-}
 
 function save(name, svg, width) {
   const file = path.join(IMAGES, name)
@@ -65,16 +55,4 @@ save(
 save('abertura.png', symbol(BRAND, { size: 448, share: 1, color: colors.light.primary }), 448)
 save('abertura-escura.png', symbol(BRAND, { size: 448, share: 1, color: colors.dark.primary }), 448)
 
-for (const [tab, shapes] of Object.entries(TABS)) {
-  for (const [index, name] of shapes.entries()) {
-    const svg = symbol(drawing(name), { size: 24, share: 1, color: '#000000' })
-    for (const scale of [1, 2, 3]) {
-      save(
-        `abas/${tab}${index ? '-ativa' : ''}${scale > 1 ? `@${scale}x` : ''}.png`,
-        svg,
-        24 * scale
-      )
-    }
-  }
-}
 console.log('Imagens gravadas em assets/images')

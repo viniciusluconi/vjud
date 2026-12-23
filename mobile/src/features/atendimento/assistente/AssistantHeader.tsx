@@ -3,13 +3,13 @@ import { View } from 'react-native'
 
 import type { AIThread } from '@/api/types/atendimento'
 import { t } from '@/i18n'
+import { isAwaitingTeam } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { countText } from '@/ui/Badge'
 import { IconButton } from '@/ui/Button'
 import { Header } from '@/ui/Header'
 import { Text } from '@/ui/Text'
-import { isAwaiting } from './thread'
 import { openItemsQuery } from './threads'
 
 interface Props {
@@ -24,7 +24,7 @@ export function AssistantHeader({ assistant, thread, onOpenItems }: Props) {
   const styles = useStyles()
   const { data: open } = useQuery({ ...openItemsQuery(assistant), enabled: thread !== undefined })
   const pending = thread?.pending ?? 0
-  const awaiting = open?.filter(isAwaiting).length ?? pending
+  const awaiting = open?.filter(isAwaitingTeam).length ?? pending
   const label = t('aiThread.open.title')
   return (
     <Header

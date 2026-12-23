@@ -9,41 +9,45 @@ import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
+import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { contactSearch, MIN_LENGTH } from '../busca/queries'
 
-/**
- * useSuggestions finds contacts by what is being typed in the recipient's field, by name, e-mail or number. Who
- * may not read contacts gets none, and types it all.
- */
-export function useSuggestions(typed: string, accepts: (contact: ContactSearchResult) => boolean) {
-  const text = typed.trim()
-  const term = useDebounced(text)
-  const { data, isPlaceholderData } = useInfiniteQuery(contactSearch(term, useCan('contacts:read')))
-  if (text.length < MIN_LENGTH || isPlaceholderData) return []
-  return (data?.pages[0]?.results ?? []).filter(accepts)
+interface Props {
+  /** What is in the recipient's field, or nothing once a contact was chosen. */
+  typed: string
+  /** What a contact must have to get the message. */
+  needs: 'email' | 'phone_number'
+  onChoose: (contact: ContactSearchResult) => void
 }
 
-/** ContactSuggestions takes the place of the rest of the form while the recipient is being chosen. */
-export function ContactSuggestions({
-  contacts,
-  onChoose
-}: {
-  contacts: ContactSearchResult[]
-  onChoose: (contact: ContactSearchResult) => void
-}) {
+/**
+ * ContactSuggestions finds contacts by what is being typed in the recipient's field: a name, an e-mail or a number.
+ * Who may not read contacts gets none, and types it all.
+ */
+export function ContactSuggestions({ typed, needs, onChoose }: Props) {
   const styles = useStyles()
+  const text = typed.trim()
+  const { data, isPlaceholderData, error, refetch } = useInfiniteQuery(
+    contactSearch(useDebounced(text), useCan('contacts:read'))
+  )
+  if (text.length < MIN_LENGTH || isPlaceholderData) return null
+  if (error && !data) {
+    return (
+      <View style={styles.error}>
+        <ErrorNote error={error} onRetry={() => void refetch()} />
+      </View>
+    )
+  }
+  const contacts = (data?.pages[0]?.results ?? []).filter((contact) => contact[needs])
+  if (!contacts.length) return null
   return (
-    <View
-      style={styles.list}
-      accessibilityRole="menu"
-      accessibilityLabel={t('globals.terms.contact', 2)}
-    >
+    <View style={styles.list} accessibilityLabel={t('globals.terms.contact', 2)}>
       {contacts.map((contact) => (
         <Pressable
           key={contact.id}
           onPress={() => onChoose(contact)}
-          accessibilityRole="menuitem"
+          accessibilityRole="button"
           style={({ pressed }) => [styles.contact, pressed && styles.pressed]}
         >
           <Text weight="medium">{fullName(contact)}</Text>
@@ -60,7 +64,11 @@ export function ContactSuggestions({
           {contact.external_user_id ? (
             <View style={styles.external}>
               <Icon name="id-card-outline-rounded" size={12} color="mutedForeground" />
-              <Text size="xs" color="mutedForeground">
+              <Text
+                size="xs"
+                color="mutedForeground"
+                accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
+              >
                 {contact.external_user_id}
               </Text>
             </View>
@@ -72,6 +80,7 @@ export function ContactSuggestions({
 }
 
 const useStyles = createStyles((colors) => ({
+  error: { margin: space(4) },
   list: { padding: space(2) },
   contact: {
     minHeight: 44,

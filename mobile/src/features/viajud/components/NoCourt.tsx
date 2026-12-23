@@ -9,7 +9,7 @@ export function NoCourt() {
     <EmptyState
       icon="account-balance-outline-rounded"
       title={t('viajud.home.noCourt')}
-      description={canManage ? t('app.viajud.courtAccess') : t('viajud.home.noCourtDescription')}
+      description={t(canManage ? 'app.viajud.courtAccess' : 'app.viajud.courtAccessByManager')}
     />
   )
 }

@@ -41,15 +41,29 @@ continua atendendo essas listas, e o app as oferece, como pedido.
 2. **Cores, medidas e ícones vêm do web.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa diferença.
    O lint recusa cor solta nas telas.
 3. **Textos** vêm de `i18n/pt-BR.json`. O que só o app diz fica em `src/i18n/textos/`, e um teste impede repetição.
-4. **Regras** de situação, prazo, cálculo e protocolo são as do web (`features/viajud/lib`), importadas direto, com
-   os testes delas rodando também aqui. Não há segunda versão.
+4. **Regras** são as do web, importadas direto por `src/shared/viajud.ts` e `src/shared/atendimento.ts`, que dão os
+   tipos. Os testes delas rodam também aqui. Muda-se no web, nunca no app.
+   - Viajud: situação, prazo, cálculo, protocolo e textos (`features/viajud/lib`).
+   - Atendimento: remetente e destinatários de e-mail (`utils/email-sender.js` e `email-recipients.js`), conversa com a
+     IA (`features/aiThread/aiThread.js`), cor de quem não tem foto (`shared-ui/utils/avatar.js`) e, de
+     `features/conversation`, janela de 24 horas, aparelho bloqueado e modelos do WhatsApp, respostas prontas, busca na
+     lista, anexos, entrega, transcrição, sugestão da IA, mídia compartilhada e gravação de voz.
+
+   O que não dá para importar tem uma segunda versão no app, e o que mudar numa precisa mudar na outra:
+   - o que a página do processo diz (aba que abre, avisos, datas e partes) está, no web, dentro do Vue: `CaseView.vue`,
+     `CaseHeader.vue`, `CaseAlerts.vue`, `FilingHistory.vue` e `useNoticeRow.js`. No app está em
+     `features/viajud/case/page.ts` e `notices/rows.ts`;
+   - a formatação do WhatsApp (`features/conversation/message/whatsappFormat.js`) devolve HTML, e o app precisa dos
+     pedaços de texto para desenhar. Um teste compara as duas;
+   - o que se pode fazer com uma mensagem (`features/conversation/message/messageActions.js`) lê o HTML com o navegador.
 5. **Servidor** é uma configuração: a pessoa escreve o endereço na primeira entrada. Só HTTPS.
 6. **Sessão** própria do app, que dura 30 dias sem uso e pode ser encerrada em Mais › Aparelhos conectados. Num
    servidor ainda sem essas rotas, o app usa a sessão do web, de 9 horas.
 7. **Credencial** no Keychain, só neste aparelho. A senha nunca é guardada. O Face ID é opcional e protege o próprio
    item do Keychain.
-8. **Dados do servidor ficam só na memória.** O cache de rede do iOS é desligado. Arquivos abertos ficam no cache do
-   app enquanto ele está em uso e são apagados ao abrir de novo e ao sair.
+8. **Dados do servidor ficam só na memória.** O cache de rede do iOS é desligado. Os arquivos abertos, e os PDFs e áudios que aparecem numa
+   conversa, ficam no cache do app enquanto ele está em uso e são apagados ao abrir de novo e ao sair. A exceção é o rascunho de uma conversa
+   nova, que fica no aparelho, como no navegador, e também é apagado ao sair.
 9. **Nada é repetido sozinho.** Uma leitura pode ser refeita; o que muda alguma coisa, nunca.
 
 ## Protocolo e renúncia
@@ -58,7 +72,10 @@ Não têm volta. As telas seguem `features/viajud/filing` do web passo a passo:
 
 - a prévia vem do servidor e mostra tudo que será enviado; nada fica marcado de antemão;
 - o envio só sai pelo último botão, depois da confirmação, e nenhum gesto o dispara nem fecha a tela;
-- o pedido sai uma vez. Se a conexão cair depois disso, o app não repete: mostra a situação e leva à conferência;
+- o pedido sai uma vez. Se a conexão cair depois disso, o app não repete: mostra a situação e leva à conferência. A situação só mostra o
+  registro deste pedido, nunca o de uma tentativa anterior;
+- no eproc, cada processo de um lote é um pedido. Se a tela fechar, o app sair da frente ou a sessão mudar, os que faltam não são enviados e
+  esperam uma nova conferência;
 - os testes usam só tribunais simulados e dados inventados (`testes/ficticio`).
 
 ## O que ficou diferente do web
@@ -75,7 +92,9 @@ Tudo o que está em "O que entra" foi feito. Isto não é igual:
 | Detalhes da conversa | a transcrição sai em texto, não em PDF | não há gerador de PDF no app |
 | Foto e documento abertos | reagir, encaminhar e ir para a mensagem ficam no menu da mensagem, não no visualizador | o visualizador não conhece a mensagem |
 | Nota de contato | campo simples, sem barra de formatação | idem conversa |
-| Perfil | a foto vem da biblioteca | – |
+| Perfil | a foto vem da biblioteca, e o app diz sempre “foto”, nunca “avatar” | – |
+| Senha nova | o link do e-mail abre a página do web no navegador | é a mesma página para todos |
+| Ausência | o app não marca “ausente” depois de cinco minutos parado | fora da tela ele já encerra a conexão |
 | Conversas | equipes, Minha caixa, Menções, Não atribuídas e visualizações | o web as esconde; o servidor atende, e o pedido as inclui |
 
 O app faz a mais: Face ID, capa de privacidade, avisos no iPhone, aparelhos conectados, seleção de todos os processos
@@ -89,6 +108,7 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 |---|---|---|
 | Textos em português | `i18n/pt-BR.json` (LibreDesk e tradutores, mais os do Viajud) | AGPL-3.0 |
 | Regras do Viajud | `frontend/apps/main/src/features/viajud/lib` (escritas neste repositório) | AGPL-3.0, com autoria do dono do repositório |
+| Regras do atendimento | os arquivos da decisão 4. São do LibreDesk `email-recipients.js`, `email-sender.js`, `whatsappTemplate.js` e `messageDeliveryStatus.js`; os outros foram escritos neste repositório | AGPL-3.0 |
 | Cores, medidas e curvas de animação | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs` | AGPL-3.0 |
 | Fonte Inter | rsms/inter | SIL OFL 1.1 (`assets/fonts/Inter-OFL.txt`) |
 | Ícones Material Symbols | Google, pelo pacote `@iconify-json/material-symbols` | Apache-2.0 |
@@ -101,8 +121,10 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 a terceiros, e por isso apps com código GPL de outras pessoas já foram retirados de lá. O TestFlight interno serve
 para o escritório testar; para publicar, é preciso uma destas saídas:
 
-1. autorização escrita dos autores do LibreDesk para distribuir na App Store o que é deles (textos e valores do tema); ou
-2. trocar por textos e valores próprios o que veio do LibreDesk, deixando no app só material do dono do repositório.
+1. autorização escrita dos autores do LibreDesk para distribuir na App Store o que é deles (textos, valores do tema e
+   quatro arquivos de regras do atendimento); ou
+2. trocar por textos, valores e regras próprios o que veio do LibreDesk, deixando no app só material do dono do
+   repositório.
 
 Nos dois casos: manter o código-fonte da versão publicada acessível, com link no app, e incluir os avisos da Inter e
 dos Material Symbols. Vale confirmar com quem cuida de propriedade intelectual no escritório.

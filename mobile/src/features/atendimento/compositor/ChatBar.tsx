@@ -8,7 +8,7 @@ import { shadows } from '@/theme/effects'
 import { IconButton } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
-import { isBlank } from './drafts'
+import { isBlank } from './content'
 import { EmojiPanel } from './EmojiPanel'
 import { FormatBar } from './FormatBar'
 import { openPlusMenu, type MenuActions } from './menu'
@@ -68,10 +68,11 @@ export function ChatBar({ composer, field, onFiles, ...menu }: Props) {
           ) : null}
         </View>
       ) : null}
-      <ActionChips composer={composer} style={styles.above} />
+      <ActionChips writing={composer} style={styles.above} />
       {content.files.length ? (
         <Pressable
           onPress={onFiles}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityHint={t('conversation.media.sendPreview')}
           style={styles.files}
@@ -85,7 +86,7 @@ export function ChatBar({ composer, field, onFiles, ...menu }: Props) {
       ) : null}
       {selecting ? (
         <View style={styles.format}>
-          <FormatBar composer={composer} />
+          <FormatBar writing={composer} />
         </View>
       ) : null}
 
@@ -103,7 +104,7 @@ export function ChatBar({ composer, field, onFiles, ...menu }: Props) {
             />
             <IconButton
               icon="mood-outline-rounded"
-              label={t('globals.messages.addEmoji')}
+              label={emoji ? t('app.composer.closeEmoji') : t('globals.messages.addEmoji')}
               color={emoji ? 'primary' : undefined}
               onPress={() => setEmoji(!emoji)}
             />

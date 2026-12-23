@@ -1,40 +1,62 @@
+import { Image, type ImageStyle } from 'expo-image'
 import { memo } from 'react'
-import { Platform, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
+import { View, type ColorValue, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 
 import { useTheme, type ColorName } from '@/theme'
-import { icons } from './icons.generated'
+import { decorative } from './decorative'
+import { symbols, type IconName } from './symbols'
 
-export type IconName = keyof typeof icons
+export { decorative }
+export type { IconName }
 
-interface Props {
-  /** The Material Symbol's name, as in the web. After using a new one, run `npm run icones`. */
+export interface IconProps {
+  /** The name it has in the web. `symbols` says which one of the iPhone it is. */
   name: IconName
   size?: number
   color?: ColorName
   /** A colour that is not a theme token, such as an avatar's. */
   tint?: ColorValue
+  /** How thick its lines are, as a text's. */
+  weight?: TextStyle['fontWeight']
   style?: StyleProp<ViewStyle>
 }
 
-/** What keeps a drawing out of VoiceOver, which reads the text beside it. */
-export const decorative = Platform.select({
-  web: { 'aria-hidden': true },
-  default: { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' }
-} as const)
+// A symbol is as large as a letter of its size. This makes it fill the box of the web's icon.
+const LETTER = 0.8
 
-/** Icon draws a Material Symbol. It is decorative: whoever uses it gives the accessible label. */
+/**
+ * Icon draws one of the iPhone's own symbols (SF Symbols). It is decorative: whoever uses it gives the accessible
+ * label.
+ */
 export const Icon = memo(function Icon({
   name,
   size = 24,
   color = 'foreground',
   tint,
+  weight = '500',
   style
-}: Props) {
+}: IconProps) {
   const { colors } = useTheme()
+  const drawing = (
+    <Image
+      source={`sf:${symbols[name]}`}
+      tintColor={(tint ?? colors[color]) as string}
+      contentFit="scale-down"
+      style={[
+        { width: size, height: size, fontSize: size * LETTER, fontWeight: weight },
+        name !== TWICE && (style as StyleProp<ImageStyle>)
+      ]}
+      {...decorative}
+    />
+  )
+  if (name !== TWICE) return drawing
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" style={style} {...decorative}>
-      <Path d={icons[name]} fill={tint ?? colors[color]} />
-    </Svg>
+    <View style={[{ flexDirection: 'row', width: size, height: size }, style]} {...decorative}>
+      <View style={{ width: size * 0.3 }}>{drawing}</View>
+      {drawing}
+    </View>
   )
 })
+
+// The iPhone has no symbol for a delivered message: it is its check mark twice.
+const TWICE = 'done-all-rounded'

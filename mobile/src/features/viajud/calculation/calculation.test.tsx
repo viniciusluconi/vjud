@@ -170,7 +170,7 @@ beforeEach(() => endSession())
 
 test('the form begins as the office set it up', async () => {
   await open()
-  expect(screen.getByRole('combobox', { name: 'Índice de correção' })).toHaveAccessibilityValue({
+  expect(screen.getByRole('button', { name: 'Índice de correção' })).toHaveAccessibilityValue({
     text: 'INPC (IBGE)'
   })
   expect(screen.getByText(/Até 29\/08\/2024, Selic/)).toBeOnTheScreen()
@@ -200,8 +200,8 @@ test('rows without an amount are not sent, and the rest goes as it was typed', a
 test('a rate that the criterion no longer shows does not go along', async () => {
   const asked = await open({ [CALCULATE]: RESULT })
   const choose = async (name: RegExp) => {
-    await start(screen.getByRole('combobox', { name: 'Critério de juros' }))
-    await fireEvent.press(await screen.findByRole('menuitem', { name }))
+    await start(screen.getByRole('button', { name: 'Critério de juros' }))
+    await fireEvent.press(await screen.findByRole('button', { name }))
   }
   await choose(/^Contratual/)
   await type('Juros (% ao mês)', '1,,5')
@@ -393,9 +393,7 @@ test('a lost connection is told, and nothing is sent again by itself', async () 
     }
   })
   await press('Calcular')
-  await waitFor(() =>
-    expect(notices()).toEqual(['O servidor não respondeu. Confira a sua conexão.'])
-  )
+  await waitFor(() => expect(notices()).toEqual(['Sem resposta do Vjud. Confira a sua conexão.']))
   expect(asked.filter(({ what }) => what === CALCULATE)).toHaveLength(1)
 })
 

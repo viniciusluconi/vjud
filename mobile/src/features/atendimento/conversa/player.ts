@@ -5,13 +5,18 @@ import {
   type AudioSource,
   type AudioStatus
 } from 'expo-audio'
-import { useEffect, useState } from 'react'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
+import { AppState } from 'react-native'
 import { create } from 'zustand'
 
 import { t } from '@/i18n'
+import { downloadFile } from '@/features/arquivos/files'
 import { onSignOut } from '@/session'
+import { isVoiceMessage } from '@/shared/atendimento'
 import { toast } from '@/ui/toast'
-import { filePath, isVoice, pictureSource, type FileLike } from './attachments'
+import { readSound } from '../../../../modules/visualizador'
+import { fileKey, filePath, pictureSource, PREVIEW_MAX_BYTES, type FileLike } from './attachments'
+import { fileReader } from './fileReader'
 import { loudness } from './opus'
 import { bringVoice } from './voiceFile'
 
@@ -22,7 +27,7 @@ interface Recording {
   source: AudioSource
   /** Zero when it is not known yet. */
   seconds: number
-  /** The height of each bar, from 0 to 1; null when the sound could not be read. */
+  /** The height of each bar, from 0 to 1; null when the sound was not read. */
   levels: number[] | null
 }
 
@@ -45,14 +50,10 @@ export const usePlayback = create<Playback>(() => ({ key: null, state: 'paused',
 /** The speed is the same for every recording. */
 export const useRate = create(() => ({ rate: 1 }))
 
-export const audioKey = (file: FileLike) => file.uuid || file.url
-
 // ---------------------------------------------------------------- what is known of each one
 
-const recordings = new Map<string, Promise<Recording>>()
-
-async function read(file: FileLike): Promise<Recording> {
-  if (isVoice(file)) {
+const recordings = fileReader(async (file): Promise<Recording> => {
+  if (isVoiceMessage(file)) {
     const { uri, recording } = await bringVoice(file)
     if (recording) {
       return { source: { uri }, seconds: recording.seconds, levels: loudness(recording, BARS) }
@@ -61,7 +62,17 @@ async function read(file: FileLike): Promise<Recording> {
   }
   const source = pictureSource(filePath(file))
   return { source, seconds: await secondsOf(source), levels: null }
-}
+})
+
+/** An audio somebody shared can be heard at once. Its bars are drawn from the whole of it, which comes after. */
+const wholes = fileReader(async (file): Promise<Recording> => {
+  const known = await recordings.of(file)
+  const uri = await downloadFile({ name: file.name, path: filePath(file) })
+  const { seconds, levels } = await readSound(uri, BARS)
+  const whole = { source: { uri }, seconds: seconds || known.seconds, levels }
+  // From now on it is heard from the phone.
+  return recordings.put(file, Promise.resolve(whole))
+})
 
 /** secondsOf asks how long an audio is, bringing only its beginning. A slow one plays all the same. */
 async function secondsOf(source: AudioSource) {
@@ -83,37 +94,12 @@ async function secondsOf(source: AudioSource) {
   }
 }
 
-function recordingOf(file: FileLike) {
-  const key = audioKey(file)
-  let recording = recordings.get(key)
-  if (!recording) {
-    recording = read(file)
-    recordings.set(key, recording)
-    // One that failed is tried again the next time it is needed.
-    recording.catch(() => recordings.delete(key))
-  }
-  return recording
-}
-
-/** useRecording reads a recording when it comes to the screen, for its bars and its length. */
-export function useRecording(file: FileLike) {
-  const [recording, setRecording] = useState<Recording>()
-  const key = audioKey(file)
-  useEffect(() => {
-    let current = true
-    recordingOf(file).then(
-      (found) => {
-        if (current) setRecording(found)
-      },
-      () => undefined
-    )
-    return () => {
-      current = false
-    }
-    // The file is the same while its key is.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  return recording
+/** useRecording reads a recording for its bars and its length. The whole of it only comes once it is `seen`. */
+export function useRecording(file: FileLike, seen = true) {
+  const recording = recordings.useRead(file)
+  const plain = recording?.levels === null
+  const whole = wholes.useRead(file, seen && plain && file.size <= PREVIEW_MAX_BYTES)
+  return whole ?? recording
 }
 
 // ---------------------------------------------------------------- playing
@@ -145,7 +131,7 @@ function onStatus(status: AudioStatus) {
 
 /** playRecording plays a recording from where it was left, in the place of any other. */
 export async function playRecording(file: FileLike) {
-  const key = audioKey(file)
+  const key = fileKey(file)
   const { key: before } = usePlayback.getState()
   usePlayback.setState(
     before === key
@@ -158,9 +144,9 @@ export async function playRecording(file: FileLike) {
   }
   player?.pause()
   try {
-    const { source } = await recordingOf(file)
-    // Heard with the ringer off too, as in WhatsApp.
-    await setAudioModeAsync({ playsInSilentMode: true })
+    const { source } = await recordings.of(file)
+    // As in WhatsApp, heard with the ringer off too, and in the place of the music of another app.
+    await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' })
     const now = usePlayback.getState()
     // Another one was chosen meanwhile, or the conversation was closed.
     if (now.key !== key || now.state !== 'loading') return
@@ -172,7 +158,8 @@ export async function playRecording(file: FileLike) {
     loaded = key
     player.setPlaybackRate(useRate.getState().rate)
     if (now.position) await player.seekTo(now.position)
-    player.play()
+    // The app may have left meanwhile, and the player with it.
+    if (loaded === key) player.play()
   } catch (error) {
     if (usePlayback.getState().key !== key) return
     stopPlayback()
@@ -192,18 +179,37 @@ export function stopPlayback() {
   usePlayback.setState({ key: null, state: 'paused', position: 0 })
 }
 
-/** closePlayer lets the phone's audio go, when the conversation is closed. */
-export function closePlayer() {
-  usePlayback.setState({ key: null, state: 'paused', position: 0 })
-  player?.pause()
+/** letPlayerGo stops what is sounding, which can only go on with another player. */
+function letPlayerGo() {
+  pausePlayback()
   player?.remove()
   player = null
   loaded = null
 }
 
+/** closePlayer lets the phone's audio go, when the conversation is closed. */
+export function closePlayer() {
+  letPlayerGo()
+  usePlayback.setState({ key: null, position: 0 })
+}
+
+// By itself the iPhone goes on with what was sounding as soon as the app comes back, hours later and behind the lock.
+AppState.addEventListener('change', (state) => {
+  if (state === 'background') letPlayerGo()
+})
+
+const AWAKE = 'gravacao'
+
+// Nobody touches the phone while they listen: it would lock itself in the middle.
+usePlayback.subscribe(({ state }, before) => {
+  if (state === before.state) return
+  if (state === 'playing') activateKeepAwakeAsync(AWAKE).catch(() => undefined)
+  else if (before.state === 'playing') deactivateKeepAwake(AWAKE).catch(() => undefined)
+})
+
 /** seekRecording goes to a moment of a recording, even before it is played. */
 export function seekRecording(file: FileLike, seconds: number) {
-  const key = audioKey(file)
+  const key = fileKey(file)
   if (usePlayback.getState().key === key) usePlayback.setState({ position: seconds })
   else {
     player?.pause()
@@ -222,8 +228,4 @@ export function nextRate() {
 
 export const rateLabel = (rate: number) => `${String(rate).replace('.', ',')}×`
 
-// The files brought from the server are deleted when the person leaves.
-onSignOut(() => {
-  closePlayer()
-  recordings.clear()
-})
+onSignOut(closePlayer)

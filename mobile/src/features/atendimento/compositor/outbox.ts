@@ -9,7 +9,7 @@ import { events } from '@/realtime/events'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
 import { toast } from '@/ui/toast'
-import { mergeMessage } from '../conversa/messages'
+import { knownMessages, mergeMessage } from '../conversa/messages'
 import { fromHtml } from './text'
 
 // What is on its way from this phone to the server. Each message is asked once. When the connection drops after
@@ -54,8 +54,8 @@ export interface MessageBody {
 export interface Parcel {
   message: Omit<OutgoingMessage, 'state'>
   body: MessageBody
-  /** Done once the server has it. */
-  onAccepted?: () => void
+  /** Called once, when it no longer waits: the server has it, or it was given up. */
+  onEnd: (accepted: boolean) => void
 }
 
 interface Outbox {
@@ -64,7 +64,14 @@ interface Outbox {
 
 export const useOutbox = create<Outbox>(() => ({ messages: [] }))
 
-const parcels = new Map<string, Parcel & { doubtful?: boolean }>()
+interface Sent extends Parcel {
+  /** The connection dropped after it left. */
+  doubtful?: boolean
+  /** What the thread already had when it left first: none of it is this message. */
+  before?: ReadonlySet<string>
+}
+
+const parcels = new Map<string, Sent>()
 /** The end of the line in each conversation: what is written first arrives first. */
 const lines = new Map<UUID, Promise<unknown>>()
 
@@ -124,6 +131,7 @@ async function post(echoId: string) {
   const parcel = parcels.get(echoId)
   if (!parcel) return
   mark(echoId, { state: 'sending', error: undefined })
+  parcel.before ??= knownMessages(parcel.message.conversation)
   try {
     accept(echoId, await api.post<Message>(messagesPath(parcel.message.conversation), parcel.body))
   } catch (error) {
@@ -144,7 +152,7 @@ function accept(echoId: string, message: Message) {
   mergeMessage(parcel.message.conversation, message)
   // Right after the thread has it, so the bubble does not blink.
   setTimeout(() => discardOutgoing(echoId))
-  parcel.onAccepted?.()
+  parcel.onEnd(true)
 }
 
 const CHECK_AFTER = 1500
@@ -154,7 +162,10 @@ async function check(echoId: string, wait = CHECK_AFTER) {
   // The server may still be writing it.
   await new Promise((resolve) => setTimeout(resolve, wait))
   try {
-    if (!(await isThere(echoId))) mark(echoId, { state: 'failed', error: t('app.composer.lost') })
+    // Meanwhile the person may have asked for it again.
+    if (!(await isThere(echoId)) && find(echoId)?.state === 'uncertain') {
+      mark(echoId, { state: 'failed', error: t('app.composer.lost') })
+    }
   } catch {
     // Asked again when the connection comes back, or when the person tries to send it.
   }
@@ -167,7 +178,11 @@ async function isThere(echoId: string) {
   const { results } = await api.get<Page<Message>>(messagesPath(message.conversation), {
     query: { page: 1, page_size: 30 }
   })
-  const found = results.find((item) => item.meta?.echo_id === echoId || isSameNote(item, message))
+  const before = parcels.get(echoId)?.before
+  const found = results.find(
+    (item) =>
+      item.meta?.echo_id === echoId || (!before?.has(item.uuid) && isSameNote(item, message))
+  )
   if (found) accept(echoId, found)
   return Boolean(found)
 }
@@ -208,23 +223,24 @@ export async function retryOutgoing(echoId: string) {
 
 /** discardOutgoing forgets a message that was not sent. */
 export function discardOutgoing(echoId: string) {
+  parcels.get(echoId)?.onEnd(false)
   parcels.delete(echoId)
   useOutbox.setState(({ messages }) => ({
     messages: messages.filter((message) => message.echoId !== echoId)
   }))
 }
 
-const checkUncertain = () =>
-  useOutbox
-    .getState()
-    .messages.filter(({ state }) => state === 'uncertain')
-    .forEach(({ echoId }) => void check(echoId, 0))
-
-events.on('reconnected', checkUncertain)
-// The live connection may tell that it arrived before anybody asks.
-events.on('new_message', ({ echo_id: echoId }) => {
-  if (typeof echoId === 'string' && find(echoId)?.state === 'uncertain') void check(echoId, 0)
-})
+// A slow server may have written it after it was looked for: the live connection tells, or what is read when it comes
+// back.
+function checkDoubtful(messages: OutgoingMessage[]) {
+  for (const { echoId, state } of messages) {
+    if (state !== 'sending' && parcels.get(echoId)?.doubtful) void check(echoId, 0)
+  }
+}
+events.on('reconnected', () => checkDoubtful(useOutbox.getState().messages))
+events.on('new_message', ({ echo_id: echoId }) =>
+  checkDoubtful(useOutbox.getState().messages.filter((message) => message.echoId === echoId))
+)
 
 onSignOut(() => {
   parcels.clear()

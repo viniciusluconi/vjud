@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
 import * as Audio from 'expo-audio'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { AppState, type AppStateStatus } from 'react-native'
 
 import { deleteFile } from '@/lib/files'
@@ -27,6 +28,10 @@ jest.mock('expo-audio', () => ({
   requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
   setAudioModeAsync: jest.fn(async () => undefined),
   useAudioRecorder: () => mockRecorder
+}))
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => undefined),
+  deactivateKeepAwake: jest.fn(async () => undefined)
 }))
 jest.mock('../upload', () => ({ clearRecordings: jest.fn() }))
 jest.mock('@/lib/files', () => ({ deleteFile: jest.fn() }))
@@ -80,7 +85,7 @@ test('it records in the format of a voice message, and shows time and loudness',
   )
   await wait(300)
   expect(recorder.current.seconds).toBe(2)
-  expect(recorder.current.levels).toHaveLength(3)
+  expect(recorder.current.levels).toEqual(Array(3).fill(expect.closeTo(0.506, 3)))
 })
 
 test('a pause ends a piece, and going on begins another: they are heard and sent as one', async () => {
@@ -114,6 +119,24 @@ test('leaving the app stops the microphone and keeps what was said', async () =>
   expect(Audio.setAudioModeAsync).toHaveBeenLastCalledWith(
     expect.objectContaining({ allowsRecording: false })
   )
+})
+
+test('the screen stays on while it records, and no longer', async () => {
+  const { recorder } = await recording()
+  expect(activateKeepAwakeAsync).toHaveBeenCalledTimes(1)
+  expect(deactivateKeepAwake).not.toHaveBeenCalled()
+  await act(() => recorder.current.pause())
+  expect(deactivateKeepAwake).toHaveBeenCalledTimes(1)
+})
+
+test('the music of another app stops while it records and while it is heard', async () => {
+  const { recorder } = await recording()
+  await act(() => recorder.current.pause())
+  const modes = jest.mocked(Audio.setAudioModeAsync).mock.calls.map(([mode]) => mode)
+  expect(modes).toMatchObject([
+    { allowsRecording: true, interruptionMode: 'doNotMix' },
+    { allowsRecording: false, interruptionMode: 'doNotMix' }
+  ])
 })
 
 test('a call that takes the microphone is a pause', async () => {
