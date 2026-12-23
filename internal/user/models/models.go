@@ -128,6 +128,8 @@ type ChatUser struct {
 	Type               string      `db:"type" json:"type"`
 	ActiveAt           null.Time   `db:"active_at" json:"active_at"`
 	Expectation        string      `db:"expectation" json:"expectation,omitempty"`
+	// AvatarText stands in for a missing photo.
+	AvatarText string `db:"-" json:"avatar_text,omitempty"`
 }
 
 type Note struct {

@@ -2,7 +2,10 @@
   <div class="flex min-w-0 items-center gap-2">
     <Avatar class="size-8 shrink-0" :class="{ 'rounded-[16.7%]': !chatTitle.hasAssignee }">
       <AvatarImage :src="chatTitle.avatarUrl" />
-      <AvatarFallback :class="{ 'rounded-[16.7%]': !chatTitle.hasAssignee }">{{
+      <AvatarFallback
+        :text="chatTitle.avatarText"
+        :class="{ 'rounded-[16.7%]': !chatTitle.hasAssignee }"
+        >{{
         chatTitle.avatarFallback
       }}</AvatarFallback>
     </Avatar>
@@ -128,6 +131,7 @@ const chatTitle = computed(() => {
       name: assignee.first_name,
       avatarUrl: assignee.avatar_url || '',
       avatarFallback: assignee.first_name.charAt(0).toUpperCase(),
+      avatarText: assignee.avatar_text || '',
       availability_status: displayStatus(assignee.availability_status),
       expectation: assignee.expectation || '',
       hasAssignee: true

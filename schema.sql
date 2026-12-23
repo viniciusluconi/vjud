@@ -1151,6 +1151,27 @@ CREATE TABLE notification_devices (
 	CONSTRAINT constraint_notification_devices_on_environment CHECK (environment IN ('production', 'sandbox'))
 );
 
+-- The fictitious teammates a live chat inbox shows to its customers in place of the real ones.
+DROP TABLE IF EXISTS inbox_personas CASCADE;
+CREATE TABLE inbox_personas (
+	id BIGSERIAL PRIMARY KEY,
+	created_at TIMESTAMPTZ DEFAULT NOW(),
+	inbox_id INT REFERENCES inboxes(id) ON DELETE CASCADE ON UPDATE CASCADE NOT NULL,
+	first_name TEXT NOT NULL,
+	last_name TEXT NOT NULL,
+	CONSTRAINT constraint_uniq_inbox_personas UNIQUE (inbox_id, first_name)
+);
+
+-- Who the customer talks to. first_persona_id is set when a returning customer was first given someone else, until transferred_at.
+DROP TABLE IF EXISTS conversation_personas CASCADE;
+CREATE TABLE conversation_personas (
+	conversation_id BIGINT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	persona_id BIGINT REFERENCES inbox_personas(id) ON DELETE CASCADE ON UPDATE CASCADE NOT NULL,
+	first_persona_id BIGINT REFERENCES inbox_personas(id) ON DELETE SET NULL ON UPDATE CASCADE,
+	assigned_at TIMESTAMPTZ NOT NULL,
+	transferred_at TIMESTAMPTZ NULL
+);
+
 DROP TABLE IF EXISTS notification_email_queue CASCADE;
 CREATE TABLE notification_email_queue (
 	id BIGSERIAL PRIMARY KEY,

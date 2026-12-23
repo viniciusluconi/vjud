@@ -136,6 +136,13 @@ func (m *Manager) sendContinuityEmail(conv models.ContinuityConversation, maxMes
 		}
 	}
 
+	if persona := m.senderPersona(conv.UUID, conv.InboxID); persona != nil {
+		for i := range unreadMessages {
+			unreadMessages[i].SenderFirstName = null.StringFrom(persona.FirstName)
+			unreadMessages[i].SenderLastName = null.StringFrom(persona.LastName)
+		}
+	}
+
 	// Build email content with all unread messages
 	emailContent := m.buildContinuityEmailContent(unreadMessages, websiteURL)
 

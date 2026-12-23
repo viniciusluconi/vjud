@@ -44,5 +44,11 @@ export function useConversationAvatar () {
     return initial(author?.first_name)
   }
 
-  return { senderLabel, partnerName, avatarUrl, avatarFallback, isUserMessage }
+  // The letters a teammate without a photo shows in place of the icon.
+  const avatarText = (conversation) => {
+    const author = conversation.last_message?.author
+    return (isUserMessage(author) ? conversation.assignee : author)?.avatar_text || ''
+  }
+
+  return { senderLabel, partnerName, avatarUrl, avatarFallback, avatarText, isUserMessage }
 }

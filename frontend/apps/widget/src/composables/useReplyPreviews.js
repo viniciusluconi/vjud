@@ -4,6 +4,7 @@ import { useWidgetStore } from '@widget/store/widget.js'
 import { useChatStore } from '@widget/store/chat.js'
 import { useUserStore } from '@widget/store/user.js'
 import { getTextFromHTML } from '@shared-ui/utils/string.js'
+import { avatarColor } from '@shared-ui/utils/avatar.js'
 
 const parentOrigin = () => new URLSearchParams(window.location.search).get('parent_origin')
 
@@ -32,6 +33,7 @@ export function useReplyPreviews() {
         .slice(0, 3)
         .map(({ conversation, message }) => {
           const author = message.author || {}
+          const color = avatarColor(author.first_name?.charAt(0))
           return {
             conversation: conversation.uuid,
             key: message.uuid || `${conversation.uuid}:${message.created_at}`,
@@ -39,6 +41,9 @@ export function useReplyPreviews() {
               [author.first_name, author.last_name].filter(Boolean).join(' ') ||
               widget.config.brand_name,
             avatar: author.avatar_url || '',
+            avatarText: author.avatar_text || '',
+            avatarSurface: style.getPropertyValue(`--avatar-${color}-surface`),
+            avatarContent: style.getPropertyValue(`--avatar-${color}-content`),
             text:
               getTextFromHTML(message.text_content || message.content || '').slice(0, 240) ||
               t('globals.terms.attachment'),

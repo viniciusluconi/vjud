@@ -44,131 +44,151 @@
           enter-active-class="animate-slide-in"
           class="flex flex-col"
         >
-          <div
-            v-for="{ message, groupWithPrev, groupWithNext } in messageRows"
-            :key="message.uuid"
-            :data-message-uuid="message.uuid"
-            :class="[
-              'flex flex-col',
-              groupWithPrev ? 'mt-1' : 'mt-4 first:mt-0',
-              message.author.type === 'contact' || message.author.type === 'visitor'
-                ? 'items-end'
-                : 'items-start'
-            ]"
+          <template
+            v-for="{ key, assignment, message, groupWithPrev, groupWithNext } in messageRows"
+            :key="key"
           >
-            <CSATMessageBubble
-              v-if="message.meta?.is_csat"
-              :message="message"
-              @submitted="handleCSATSubmitted"
-            />
-
+            <p
+              v-if="assignment"
+              class="mt-4 first:mt-0 text-center text-xs leading-4 text-muted-foreground"
+            >
+              {{
+                assignment.type === 'assigned'
+                  ? $t('widget.assignedTo', { name: assignment.name })
+                  : $t('widget.unassignedFrom', { name: assignment.name })
+              }}
+            </p>
             <div
               v-else
+              :data-message-uuid="message.uuid"
               :class="[
-                'max-w-[85%] px-4 py-3 rounded-[20px] text-sm leading-[1.4] break-words transition-colors duration-200',
+                'flex flex-col',
+                groupWithPrev ? 'mt-1' : 'mt-4 first:mt-0',
                 message.author.type === 'contact' || message.author.type === 'visitor'
-                  ? [
-                      'text-primary-foreground',
-                      message.status === 'sending' || message.status === 'uploading'
-                        ? 'bg-primary/60'
-                        : message.status === 'failed'
-                          ? 'bg-destructive/60'
-                          : 'bg-primary'
-                    ]
-                  : 'bg-muted text-foreground',
-                {
-                  'show-quoted-text': isQuotedTextVisible(message.uuid),
-                  'hide-quoted-text': !isQuotedTextVisible(message.uuid)
-                }
+                  ? 'items-end'
+                  : 'items-start'
               ]"
             >
-              <span v-if="message.content_type === 'text'" class="whitespace-pre-wrap">{{
-                message.content
-              }}</span>
-              <CitedMessageContent
-                v-else-if="message.meta?.ai_article_ids?.length"
-                :html="message.content"
+              <CSATMessageBubble
+                v-if="message.meta?.is_csat"
+                :message="message"
+                @submitted="handleCSATSubmitted"
               />
-              <Letter
-                v-else
-                :html="message.content"
-                :allowedSchemas="['cid', 'https', 'http', 'mailto']"
-                :allowed-css-properties="extendedCssProperties"
-                class="native-html [&_pre]:whitespace-pre-wrap [&_code]:whitespace-pre-wrap"
-              />
+
               <div
-                v-if="containsQuoteMarkers(message.content)"
-                @click="toggleQuote(message.uuid)"
-                @keydown.enter.prevent="toggleQuote(message.uuid)"
-                @keydown.space.prevent="toggleQuote(message.uuid)"
-                tabindex="0"
-                role="button"
-                :aria-expanded="isQuotedTextVisible(message.uuid)"
+                v-else
                 :class="[
-                  'text-xs cursor-pointer px-2 py-1 w-max rounded-full transition-colors mt-1',
+                  'max-w-[85%] px-4 py-3 rounded-[20px] text-sm leading-[1.4] break-words transition-colors duration-200',
                   message.author.type === 'contact' || message.author.type === 'visitor'
-                    ? 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-primary'
+                    ? [
+                        'text-primary-foreground',
+                        message.status === 'sending' || message.status === 'uploading'
+                          ? 'bg-primary/60'
+                          : message.status === 'failed'
+                            ? 'bg-destructive/60'
+                            : 'bg-primary'
+                      ]
+                    : 'bg-muted text-foreground',
+                  {
+                    'show-quoted-text': isQuotedTextVisible(message.uuid),
+                    'hide-quoted-text': !isQuotedTextVisible(message.uuid)
+                  }
                 ]"
               >
-                {{
-                  isQuotedTextVisible(message.uuid)
-                    ? t('conversation.hideQuotedText')
-                    : t('conversation.showQuotedText')
-                }}
-              </div>
-              <MessageAttachment class="mt-1" :attachments="message.attachments" />
-
-              <PreChatForm
-                v-if="message.uuid === pendingHandoffMessageUUID"
-                handoff-mode
-                :is-submitting="props.handoffFormSubmitting"
-                class="mt-3 border-t border-border pt-3"
-                @submit="emit('handoff-form-submit', { ...$event, message })"
-              />
-            </div>
-
-            <ReplyButtons
-              v-if="message.uuid === suggestedReplyMessageUUID"
-              :replies="message.meta.suggested_replies"
-              class="mt-2 max-w-[85%]"
-              @select="emit('suggested-reply', $event)"
-            />
-
-            <div
-              v-if="!groupWithNext"
-              class="text-xs leading-3 text-muted-foreground mt-1.5 flex items-center gap-2"
-            >
-              <span v-if="message.author.type === 'agent' || message.author.type === 'ai_assistant'">
-                {{ message.author.first_name }} {{ message.author.last_name }}
-                •
-                {{ getMessageTime(message.created_at) }}
-              </span>
-
-              <span
-                v-else-if="message.author.type === 'contact' || message.author.type === 'visitor'"
-                class="flex items-center gap-1"
-              >
-                <span
-                  v-if="message.status === 'sending' || message.status === 'uploading'"
-                  class="flex items-center gap-1"
+                <span v-if="message.content_type === 'text'" class="whitespace-pre-wrap">{{
+                  message.content
+                }}</span>
+                <CitedMessageContent
+                  v-else-if="message.meta?.ai_article_ids?.length"
+                  :html="message.content"
+                />
+                <Letter
+                  v-else
+                  :html="message.content"
+                  :allowedSchemas="['cid', 'https', 'http', 'mailto']"
+                  :allowed-css-properties="extendedCssProperties"
+                  class="native-html [&_pre]:whitespace-pre-wrap [&_code]:whitespace-pre-wrap"
+                />
+                <div
+                  v-if="containsQuoteMarkers(message.content)"
+                  @click="toggleQuote(message.uuid)"
+                  @keydown.enter.prevent="toggleQuote(message.uuid)"
+                  @keydown.space.prevent="toggleQuote(message.uuid)"
+                  tabindex="0"
+                  role="button"
+                  :aria-expanded="isQuotedTextVisible(message.uuid)"
+                  :class="[
+                    'text-xs cursor-pointer px-2 py-1 w-max rounded-full transition-colors mt-1',
+                    message.author.type === 'contact' || message.author.type === 'visitor'
+                      ? 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-primary'
+                  ]"
                 >
-                  <div
-                    class="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin"
-                  ></div>
-                  <span v-if="message.status === 'sending'">
-                    {{ $t('globals.messages.sending') }}
-                  </span>
-                  <span v-if="message.status === 'uploading'">
-                    {{ $t('globals.messages.uploading') }}
-                  </span>
-                </span>
-                <span v-else>
+                  {{
+                    isQuotedTextVisible(message.uuid)
+                      ? t('conversation.hideQuotedText')
+                      : t('conversation.showQuotedText')
+                  }}
+                </div>
+                <MessageAttachment class="mt-1" :attachments="message.attachments" />
+
+                <PreChatForm
+                  v-if="message.uuid === pendingHandoffMessageUUID"
+                  handoff-mode
+                  :is-submitting="props.handoffFormSubmitting"
+                  class="mt-3 border-t border-border pt-3"
+                  @submit="emit('handoff-form-submit', { ...$event, message })"
+                />
+              </div>
+
+              <ReplyButtons
+                v-if="message.uuid === suggestedReplyMessageUUID"
+                :replies="message.meta.suggested_replies"
+                class="mt-2 max-w-[85%]"
+                @select="emit('suggested-reply', $event)"
+              />
+
+              <div
+                v-if="!groupWithNext"
+                class="text-xs leading-3 text-muted-foreground mt-1.5 flex items-center gap-2"
+              >
+                <Avatar v-if="message.author.avatar_text" class="size-5">
+                  <AvatarFallback
+                    :name="message.author.first_name.charAt(0)"
+                    :text="message.author.avatar_text"
+                  />
+                </Avatar>
+                <span v-if="message.author.type === 'agent' || message.author.type === 'ai_assistant'">
+                  {{ message.author.first_name }} {{ message.author.last_name }}
+                  •
                   {{ getMessageTime(message.created_at) }}
                 </span>
-              </span>
+
+                <span
+                  v-else-if="message.author.type === 'contact' || message.author.type === 'visitor'"
+                  class="flex items-center gap-1"
+                >
+                  <span
+                    v-if="message.status === 'sending' || message.status === 'uploading'"
+                    class="flex items-center gap-1"
+                  >
+                    <div
+                      class="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin"
+                    ></div>
+                    <span v-if="message.status === 'sending'">
+                      {{ $t('globals.messages.sending') }}
+                    </span>
+                    <span v-if="message.status === 'uploading'">
+                      {{ $t('globals.messages.uploading') }}
+                    </span>
+                  </span>
+                  <span v-else>
+                    {{ getMessageTime(message.created_at) }}
+                  </span>
+                </span>
+              </div>
             </div>
-          </div>
+          </template>
         </TransitionGroup>
 
         <!-- Typing Indicator -->
@@ -208,9 +228,11 @@ import PreChatForm from './PreChatForm.vue'
 import ReplyButtons from './ReplyButtons.vue'
 import CitedMessageContent from './CitedMessageContent.vue'
 import { TypingIndicator } from '@shared-ui/components/TypingIndicator'
+import { Avatar, AvatarFallback } from '@shared-ui/components/ui/avatar'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { useStickyScroll } from '@shared-ui/composables'
+import { messageTimeline } from '@widget/utils/messageTimeline.js'
 
 const extendedCssProperties = [...allowedCssProperties, 'transform', 'transform-origin']
 
@@ -258,24 +280,12 @@ watch(hasUserScrolled, (scrolled) => (chatStore.messagesScrolledUp = scrolled), 
 onBeforeUnmount(() => (chatStore.messagesScrolledUp = false))
 const isTyping = computed(() => chatStore.isTyping)
 const isLoadingConversation = computed(() => chatStore.isLoadingConversation)
-const GROUP_WINDOW_MS = 60_000
-const canGroup = (a, b) => {
-  if (!a || !b) return false
-  if (a.meta?.is_csat || b.meta?.is_csat) return false
-  if (a.status === 'failed' || b.status === 'failed') return false
-  if (!a.author?.id || a.author.id !== b.author?.id) return false
-  const aBucket = Math.floor(new Date(a.created_at).getTime() / GROUP_WINDOW_MS)
-  const bBucket = Math.floor(new Date(b.created_at).getTime() / GROUP_WINDOW_MS)
-  return aBucket === bBucket
-}
-const messageRows = computed(() => {
-  const messages = chatStore.getCurrentConversationMessages
-  return messages.map((message, index) => ({
-    message,
-    groupWithPrev: canGroup(messages[index - 1], message),
-    groupWithNext: canGroup(message, messages[index + 1])
-  }))
-})
+const messageRows = computed(() =>
+  messageTimeline(
+    chatStore.getCurrentConversationMessages,
+    chatStore.currentConversation?.assignments
+  )
+)
 const suggestedReplyMessageUUID = computed(() => {
   const lastMessage = chatStore.getCurrentConversationLastMessage
   if (

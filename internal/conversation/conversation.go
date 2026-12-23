@@ -447,6 +447,19 @@ type queries struct {
 	FilterAuthorizedListUUIDs          *sqlx.Stmt `query:"filter-authorized-list-uuids"`
 	GetConversationUUIDsByContact      *sqlx.Stmt `query:"get-conversation-uuids-by-contact"`
 	GetConversationUUIDsByContactInbox *sqlx.Stmt `query:"get-conversation-uuids-by-contact-inbox"`
+
+	// Persona queries.
+	GetInboxPersonas               *sqlx.Stmt `query:"get-inbox-personas"`
+	LockInboxPersonas              *sqlx.Stmt `query:"lock-inbox-personas"`
+	GetTakenPersonaNames           *sqlx.Stmt `query:"get-taken-persona-names"`
+	InsertInboxPersona             *sqlx.Stmt `query:"insert-inbox-persona"`
+	GetPersonaCandidate            *sqlx.Stmt `query:"get-persona-candidate"`
+	GetConversationPersona         *sqlx.Stmt `query:"get-conversation-persona"`
+	GetContactPersonas             *sqlx.Stmt `query:"get-contact-personas"`
+	GetContactLastPersona          *sqlx.Stmt `query:"get-contact-last-persona"`
+	GetConversationsMissingPersona *sqlx.Stmt `query:"get-conversations-missing-persona"`
+	InsertConversationPersona      *sqlx.Stmt `query:"insert-conversation-persona"`
+	SettleConversationPersona      *sqlx.Stmt `query:"settle-conversation-persona"`
 }
 
 // CreateConversation creates a new conversation. If maxConversations > 0, the insert is
@@ -581,6 +594,7 @@ func (c *Manager) GetContactChatConversations(contactID, inboxID int) ([]models.
 		c.SignAvatarURL(&conversations[i].LastChatMessage.Author.AvatarURL)
 		c.SignAttachmentURLs(conversations[i].LastChatMessage.Attachments)
 	}
+	c.maskChatConversations(conversations, contactID, inboxID)
 	return conversations, nil
 }
 
@@ -592,6 +606,9 @@ func (c *Manager) GetContactUnreadPreviewMessages(contactID, inboxID, limit int)
 	}
 
 	c.RenderMessagesArticleReferences(messages)
+	for i := range messages {
+		c.MaskMessages(messages[i].ConversationUUID, inboxID, messages[i:i+1])
+	}
 	previews := make([]models.ChatMessage, 0, len(messages))
 	for _, message := range messages {
 		c.SignAvatarURL(&message.Author.AvatarURL)
@@ -2276,7 +2293,9 @@ func (m *Manager) BuildWidgetConversationResponse(conversation models.Conversati
 	if err != nil {
 		return resp, err
 	}
-	resp.Conversation = chatConversation
+	masked := []models.ChatConversation{chatConversation}
+	m.maskChatConversations(masked, conversation.ContactID, conversation.InboxID)
+	resp.Conversation = masked[0]
 
 	// Build messages if requested
 	if includeMessages {
@@ -2292,6 +2311,7 @@ func (m *Manager) BuildWidgetConversationResponse(conversation models.Conversati
 
 		// Generate signed URLs for all attachments.
 		m.RenderMessagesArticleReferences(messages)
+		m.MaskMessages(conversation.UUID, conversation.InboxID, messages)
 		chatMessages := make([]models.ChatMessage, 0, len(messages))
 		for _, msg := range messages {
 			m.SignAvatarURL(&msg.Author.AvatarURL)

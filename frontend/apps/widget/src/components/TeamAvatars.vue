@@ -7,7 +7,7 @@
       :title="member.first_name"
     >
       <AvatarImage :src="member.avatar_url" :alt="member.first_name" />
-      <AvatarFallback>{{ member.first_name?.charAt(0)?.toUpperCase() }}</AvatarFallback>
+      <AvatarFallback :text="member.avatar_text">{{ member.first_name?.charAt(0)?.toUpperCase() }}</AvatarFallback>
     </Avatar>
   </div>
 </template>

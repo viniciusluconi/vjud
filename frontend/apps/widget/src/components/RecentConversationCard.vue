@@ -10,7 +10,9 @@
     <div class="flex items-center gap-3">
       <Avatar class="size-10 shrink-0">
         <AvatarImage :src="avatarUrl(conversation)" />
-        <AvatarFallback>{{ avatarFallback(conversation) }}</AvatarFallback>
+        <AvatarFallback :text="avatarText(conversation)">{{
+          avatarFallback(conversation)
+        }}</AvatarFallback>
       </Avatar>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
@@ -51,7 +53,7 @@ const props = defineProps({
 const chatStore = useChatStore()
 const widgetStore = useWidgetStore()
 const { t } = useI18n()
-const { avatarUrl, avatarFallback, isUserMessage } = useConversationAvatar()
+const { avatarUrl, avatarFallback, avatarText, isUserMessage } = useConversationAvatar()
 
 const authorDisplayName = computed(() => {
   const author = props.conversation.last_message.author

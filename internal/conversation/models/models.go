@@ -109,6 +109,7 @@ type ChatConversation struct {
 	UnreadMessages     []ChatMessage     `db:"-" json:"unread_messages,omitempty"`
 	UnreadMessageCount int               `db:"unread_message_count" json:"unread_message_count"`
 	Assignee           *umodels.ChatUser `db:"assignee" json:"assignee"`
+	Assignments        []ChatAssignment  `db:"-" json:"assignments,omitempty"`
 }
 
 type ChatMessage struct {
@@ -318,6 +319,8 @@ type MessageAuthor struct {
 	AvailabilityStatus string      `db:"availability_status" json:"availability_status"`
 	Type               string      `db:"type" json:"type"`
 	LastActiveAt       null.Time   `db:"last_active_at" json:"last_active_at"`
+	// AvatarText stands in for a missing photo.
+	AvatarText string `db:"-" json:"avatar_text,omitempty"`
 }
 
 func (a *MessageAuthor) FullName() string {
@@ -529,6 +532,8 @@ type OutboundMessage struct {
 	// Sender info
 	SenderID          int
 	MessageReceiverID int
+	// SenderPersona is who a live chat customer sees as the sender, nil for the real one.
+	SenderPersona *Persona
 
 	// Content
 	Content     string

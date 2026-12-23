@@ -59,6 +59,37 @@
                   </FormItem>
                 </FormField>
 
+                <div class="space-y-4">
+                  <FormField
+                    v-slot="{ componentField, handleChange }"
+                    name="config.fictitious_agents.enabled"
+                  >
+                    <FormItem>
+                      <SwitchField
+                        :title="$t('admin.inbox.livechat.fictitiousAgents')"
+                        :description="$t('admin.inbox.livechat.fictitiousAgents.description')"
+                        :checked="componentField.modelValue"
+                        @update:checked="handleChange"
+                      />
+                    </FormItem>
+                  </FormField>
+
+                  <FormGrid v-if="form.values.config?.fictitious_agents?.enabled" compact>
+                    <FormField v-slot="{ componentField }" name="config.fictitious_agents.count">
+                      <FormItem>
+                        <FormLabel>{{ $t('admin.inbox.livechat.fictitiousAgents.count') }}</FormLabel>
+                        <FormControl>
+                          <Input type="number" min="1" max="10" v-bind="componentField" />
+                        </FormControl>
+                        <FormDescription>{{
+                          $t('admin.inbox.livechat.fictitiousAgents.count.description')
+                        }}</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    </FormField>
+                  </FormGrid>
+                </div>
+
                 <FormGrid>
                   <FormField v-slot="{ componentField }" name="name">
                     <FormItem>
@@ -1724,6 +1755,7 @@ const FIELD_SECTION = [
   ['secret', 'security'],
   ['config.continuity', 'continuity'],
   ['config.brand_name', 'basics'],
+  ['config.fictitious_agents', 'basics'],
   ['config.website_url', 'basics'],
   ['config.language', 'basics'],
   ['name', 'basics']
@@ -1931,6 +1963,7 @@ const form = useForm({
       campaigns: [],
       campaign_cooldown: '24h',
       brand_name: '',
+      fictitious_agents: { enabled: false, count: 3 },
       website_url: '',
       theme: 'light',
       show_powered_by: true,

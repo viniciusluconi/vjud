@@ -23,7 +23,9 @@
       >
         <Avatar class="size-10 flex-shrink-0">
           <AvatarImage :src="avatarUrl(conversation)" />
-          <AvatarFallback>{{ avatarFallback(conversation) }}</AvatarFallback>
+          <AvatarFallback :text="avatarText(conversation)">{{
+            avatarFallback(conversation)
+          }}</AvatarFallback>
         </Avatar>
         <div
           class="flex min-w-0 flex-1 flex-col border-b border-border py-4 group-last:border-b-0 can-hover:group-hover:border-transparent"
@@ -75,7 +77,7 @@ import { useConversationAvatar } from '@widget/composables/useConversationAvatar
 const chatStore = useChatStore()
 const widgetStore = useWidgetStore()
 const { t } = useI18n()
-const { senderLabel, partnerName, avatarUrl, avatarFallback, isUserMessage } = useConversationAvatar()
+const { senderLabel, partnerName, avatarUrl, avatarFallback, avatarText, isUserMessage } = useConversationAvatar()
 
 async function openConversation(conversationUUID) {
   widgetStore.navigateToChat()

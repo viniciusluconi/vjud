@@ -106,6 +106,16 @@ describe('Livechat Inbox Form Schema', () => {
     expect(() => schema.parse(validForm)).not.toThrow()
   })
 
+  test('fictitious agents are off by default and go from 1 to 10', () => {
+    expect(schema.parse(validForm).config.fictitious_agents).toEqual({ enabled: false, count: 3 })
+    for (const count of [1, 10, '4']) {
+      expect(() => schema.parse(withConfig({ fictitious_agents: { enabled: true, count } }))).not.toThrow()
+    }
+    for (const count of [0, 11, 2.5, '']) {
+      expect(() => schema.parse(withConfig({ fictitious_agents: { enabled: true, count } }))).toThrow()
+    }
+  })
+
   test('help tab preserves audience placement and featured article order', () => {
     const parsed = schema.parse(
       withConfig({

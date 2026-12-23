@@ -202,6 +202,7 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 
 	// Convert to OutboundMessage for transport
 	outbound := message.ToOutbound()
+	outbound.SenderPersona = m.senderPersona(message.ConversationUUID, message.InboxID)
 
 	if inb.Channel() == inbox.ChannelEmail {
 		inboxRecord, err := m.inboxStore.GetDBRecord(message.InboxID)
@@ -724,6 +725,8 @@ func (m *Manager) QueueReply(media []mmodels.Media, inboxID, senderID, contactID
 
 // InsertMessage inserts a message and attaches the media to the message.
 func (m *Manager) InsertMessage(message *models.Message) error {
+	m.engagePersonaForReply(message)
+
 	tx, err := m.db.Beginx()
 	if err != nil {
 		m.lo.Error("error beginning message insert transaction", "error", err)
@@ -1724,6 +1727,9 @@ func (m *Manager) broadcastMessageToWidgetClients(message *models.Message) {
 
 	m.SignAttachmentURLs(message.Attachments)
 	m.SignAvatarURL(&message.Author.AvatarURL)
+	shown := []models.Message{*message}
+	m.MaskMessages(message.ConversationUUID, conversation.InboxID, shown)
+	message = &shown[0]
 	liveChatInbox.BroadcastMessageToClients(message.ConversationUUID, conversation.ContactID, models.ChatMessage{
 		ID:               message.ID,
 		UUID:             message.UUID,

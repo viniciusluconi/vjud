@@ -275,6 +275,9 @@ export const createFormSchema = (t) =>
         })
         .default(defaultWidgetHelp),
       brand_name: z.string().min(1, { message: t('globals.messages.required') }),
+      fictitious_agents: z
+        .object({ enabled: z.boolean(), count: rangeInteger(t, 1, 10) })
+        .default({ enabled: false, count: 3 }),
       website_url: optionalUrl(t),
       theme: z.enum(['system', 'light', 'dark']),
       show_powered_by: z.boolean(),

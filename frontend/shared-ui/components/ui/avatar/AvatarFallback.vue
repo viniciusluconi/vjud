@@ -12,7 +12,9 @@ const props = defineProps({
   // The name the colour comes from. Without it, the slot's text stands in.
   name: { type: String, required: false, default: undefined },
   // A team or group shows WhatsApp's group icon instead of the person.
-  group: { type: Boolean, required: false, default: false }
+  group: { type: Boolean, required: false, default: false },
+  // Letters shown in place of the icon.
+  text: { type: String, required: false, default: '' }
 })
 
 const slots = useSlots()
@@ -48,7 +50,9 @@ const forwarded = computed(() => ({ delayMs: props.delayMs, asChild: props.asChi
     class="avatar-placeholder flex size-full items-center justify-center rounded-[inherit]"
     :style="colorStyle"
   >
+    <span v-if="text" class="avatar-placeholder-text" aria-hidden="true">{{ text }}</span>
     <component
+      v-else
       :is="group ? IconGroupFilled : IconPersonFilled"
       class="avatar-placeholder-icon"
       aria-hidden="true"
@@ -68,5 +72,11 @@ const forwarded = computed(() => ({ delayMs: props.delayMs, asChild: props.asChi
 .avatar-placeholder-icon {
   width: 66.7cqw;
   height: 66.7cqw;
+}
+
+.avatar-placeholder-text {
+  font-size: 40cqw;
+  font-weight: 600;
+  line-height: 1;
 }
 </style>

@@ -37,6 +37,8 @@ const (
 	DefaultCampaignCooldown  = "24h"
 	DefaultLauncherColor     = "#000000"
 	BackgroundSolid          = "solid"
+	DefaultFictitiousAgents  = 3
+	MaxFictitiousAgents      = 10
 	// Matches the locale the widget falls back to when this is unset.
 	DefaultLanguage = "en-US"
 	// Matches the session TTL the chat handlers fall back to when this is unset.
@@ -211,6 +213,14 @@ type Config struct {
 	SessionDuration                string            `json:"session_duration"`
 	PreChatForm                    PreChatFormConfig `json:"prechat_form"`
 	Messenger                      MessengerConfig   `json:"messenger"`
+	// FictitiousAgents replaces the real teammates with made-up ones in everything the customer sees.
+	FictitiousAgents FictitiousAgentsConfig `json:"fictitious_agents"`
+}
+
+// FictitiousAgentsConfig is how many made-up teammates talk to the customers of the inbox.
+type FictitiousAgentsConfig struct {
+	Enabled bool `json:"enabled"`
+	Count   int  `json:"count"`
 }
 
 // Client represents a connected chat client
@@ -317,6 +327,9 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 	}
 	if c.CampaignCooldown == "" && legacy.CampaignCooldownHours != nil && *legacy.CampaignCooldownHours > 0 {
 		c.CampaignCooldown = strconv.Itoa(*legacy.CampaignCooldownHours) + "h"
+	}
+	if c.FictitiousAgents.Count == 0 {
+		c.FictitiousAgents.Count = DefaultFictitiousAgents
 	}
 	if c.CampaignCooldown == "" {
 		c.CampaignCooldown = DefaultCampaignCooldown
@@ -454,6 +467,19 @@ func (lc *LiveChat) Send(message models.OutboundMessage) error {
 		lc.signAvatarURL(&avatarURL)
 	}
 
+	author := models.MessageAuthor{
+		ID:                 message.SenderID,
+		FirstName:          sender.FirstName,
+		LastName:           sender.LastName,
+		AvatarURL:          avatarURL,
+		AvailabilityStatus: sender.AvailabilityStatus,
+		Type:               sender.Type,
+		LastActiveAt:       sender.LastActiveAt,
+	}
+	if message.SenderPersona != nil {
+		author.SetPersona(*message.SenderPersona)
+	}
+
 	messageData := map[string]any{
 		"type": "new_message",
 		"data": models.ChatMessage{
@@ -464,16 +490,8 @@ func (lc *LiveChat) Send(message models.OutboundMessage) error {
 			TextContent:      message.TextContent,
 			ContentType:      message.ContentType,
 			Meta:             message.Meta,
-			Author: models.MessageAuthor{
-				ID:                 message.SenderID,
-				FirstName:          sender.FirstName,
-				LastName:           sender.LastName,
-				AvatarURL:          avatarURL,
-				AvailabilityStatus: sender.AvailabilityStatus,
-				Type:               sender.Type,
-				LastActiveAt:       sender.LastActiveAt,
-			},
-			Attachments: message.Attachments,
+			Author:           author,
+			Attachments:      message.Attachments,
 		},
 	}
 
@@ -525,6 +543,16 @@ func (lc *LiveChat) ReplyToAddress() string {
 // Name returns the inbox name.
 func (lc *LiveChat) Name() string {
 	return lc.name
+}
+
+// FictitiousAgents returns the inbox's made-up teammates setting.
+func (lc *LiveChat) FictitiousAgents() FictitiousAgentsConfig {
+	return lc.config.FictitiousAgents
+}
+
+// BrandName returns the name customers see when nobody is assigned.
+func (lc *LiveChat) BrandName() string {
+	return lc.config.BrandName
 }
 
 // FromNameTemplate is not applicable to livechat and always returns empty.

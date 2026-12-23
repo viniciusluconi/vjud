@@ -85,6 +85,9 @@ func handleWidgetCampaign(r *fastglue.Request) error {
 		if campaign.SenderID == 0 {
 			snapshot.Sender = config.BrandName
 		}
+		if config.FictitiousAgents.Enabled {
+			snapshot.Sender, snapshot.Avatar = config.BrandName, ""
+		}
 		candidates = append(candidates, campaignCandidate{campaign, snapshot})
 	}
 	if len(candidates) == 0 {
@@ -249,6 +252,9 @@ func validateWidgetFeatures(app *App, config livechat.Config) error {
 	if config.Help.HelpCenterID < 0 || len(config.Help.FeaturedIDs) > 10 || len(config.Campaigns) > 50 {
 		return campaignInputError(app)
 	}
+	if n := config.FictitiousAgents.Count; n < 1 || n > livechat.MaxFictitiousAgents {
+		return envelope.NewError(envelope.InputError, app.i18n.Ts("validation.minmaxNumber", "min", "1", "max", strconv.Itoa(livechat.MaxFictitiousAgents)), nil)
+	}
 	if _, err := parseCampaignCooldown(config.CampaignCooldown); err != nil {
 		return campaignInputError(app)
 	}
@@ -270,7 +276,9 @@ func validateWidgetFeatures(app *App, config livechat.Config) error {
 			return campaignInputError(app)
 		}
 		ids[campaign.ID] = true
-		if _, err := campaignSender(app, campaign.SenderID); err != nil {
+		// A sender deleted after the campaign was saved must not block the rest of the form. The campaign stays hidden without one.
+		var envErr envelope.Error
+		if _, err := campaignSender(app, campaign.SenderID); err != nil && !(errors.As(err, &envErr) && envErr.ErrorType == envelope.NotFoundError) {
 			return err
 		}
 		if campaign.TeamID > 0 {

@@ -64,6 +64,7 @@ export const useChatStore = defineStore('chat', () => {
         first_name: message.author.first_name || '',
         last_name: message.author.last_name || '',
         avatar_url: message.author.avatar_url || '',
+        avatar_text: message.author.avatar_text || '',
         availability_status: message.author.availability_status || '',
         type: message.author.type || '',
         active_at: message.author.active_at || null

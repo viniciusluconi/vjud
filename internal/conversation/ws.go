@@ -257,6 +257,12 @@ func (m *Manager) broadcastTypingToWidgetClients(conversationUUID string, isTypi
 	}
 
 	if liveChatInbox, ok := inboxInstance.(*livechat.LiveChat); ok {
+		// Someone started writing, so the customer sees who before the reply arrives.
+		if isTyping && liveChatInbox.FictitiousAgents().Enabled {
+			if _, err := m.engagePersona(conversationUUID); err != nil {
+				m.lo.Error("error assigning a persona", "conversation_uuid", conversationUUID, "error", err)
+			}
+		}
 		liveChatInbox.BroadcastTypingToClients(conversationUUID, conversation.ContactID, isTyping)
 	}
 }
@@ -299,6 +305,11 @@ func (m *Manager) BroadcastConversationToWidget(conversationUUID string, contact
 	}
 
 	if liveChatInbox, ok := inboxInstance.(*livechat.LiveChat); ok {
+		if liveChatInbox.FictitiousAgents().Enabled {
+			if data = m.maskWidgetUpdate(conversationUUID, data); data == nil {
+				return
+			}
+		}
 		data["uuid"] = conversationUUID
 		liveChatInbox.BroadcastConversationToClients(conversationUUID, contactID, data)
 	}

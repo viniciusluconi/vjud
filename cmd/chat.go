@@ -106,6 +106,7 @@ type chatSettingsResponse struct {
 	BlockedIPs             *struct{}                     `json:"blocked_ips,omitempty"`
 	Continuity             *struct{}                     `json:"continuity,omitempty"`
 	SessionDuration        *struct{}                     `json:"session_duration,omitempty"`
+	FictitiousAgents       *struct{}                     `json:"fictitious_agents,omitempty"`
 	BusinessHours          []bhmodels.BusinessHours      `json:"business_hours,omitempty"`
 	DefaultBusinessHoursID int                           `json:"default_business_hours_id,omitempty"`
 	WorkingHoursUTCOffset  *int                          `json:"working_hours_utc_offset,omitempty"`
@@ -115,16 +116,24 @@ type chatSettingsResponse struct {
 
 // widgetTeamMember is a teammate shown on the messenger home screen when "show team avatars" is on.
 type widgetTeamMember struct {
-	ID        int    `json:"id"`
-	FirstName string `json:"first_name"`
-	AvatarURL string `json:"avatar_url"`
+	ID         int    `json:"id"`
+	FirstName  string `json:"first_name"`
+	AvatarURL  string `json:"avatar_url"`
+	AvatarText string `json:"avatar_text,omitempty"`
 }
 
 // maxWidgetTeamMembers is how many teammate avatars the messenger home screen shows.
 const maxWidgetTeamMembers = 3
 
-// widgetTeamMembers returns up to three enabled agents that have an avatar, online agents first.
-func widgetTeamMembers(app *App) []widgetTeamMember {
+// widgetTeamMembers returns up to three enabled agents that have an avatar, online agents first, or the inbox's made-up teammates when it uses them.
+func widgetTeamMembers(app *App, inboxID int) []widgetTeamMember {
+	if personas, ok := app.conversation.InboxPersonas(inboxID, maxWidgetTeamMembers); ok {
+		members := make([]widgetTeamMember, 0, len(personas))
+		for _, p := range personas {
+			members = append(members, widgetTeamMember{ID: p.ID, FirstName: p.FirstName, AvatarText: p.AvatarText()})
+		}
+		return members
+	}
 	agents, err := app.user.GetAgents()
 	if err != nil {
 		app.lo.Error("error fetching agents for widget team avatars", "error", err)
@@ -191,7 +200,11 @@ func handleGetChatSettings(r *fastglue.Request) error {
 	}
 
 	if config.Messenger.ShowTeamAvatars {
-		response.TeamMembers = widgetTeamMembers(app)
+		inbox, err := getWidgetInbox(r)
+		if err != nil {
+			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, err.Error(), nil))
+		}
+		response.TeamMembers = widgetTeamMembers(app, inbox.ID)
 	}
 
 	// Get business hours data if office hours feature is enabled.

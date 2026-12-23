@@ -1628,3 +1628,91 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) f ON true
 WHERE c.uuid = ANY($1::uuid[]);
+
+-- name: get-inbox-personas
+SELECT id, first_name, last_name FROM inbox_personas WHERE inbox_id = $1 ORDER BY id LIMIT $2;
+
+-- name: lock-inbox-personas
+SELECT pg_advisory_xact_lock(hashtext('inbox_personas'), $1::int);
+
+-- name: get-taken-persona-names
+SELECT first_name, last_name FROM inbox_personas
+UNION
+SELECT first_name, COALESCE(last_name, '') FROM users WHERE type IN ('agent', 'ai_assistant');
+
+-- name: insert-inbox-persona
+INSERT INTO inbox_personas (inbox_id, first_name, last_name) VALUES ($1, $2, $3) RETURNING id;
+
+-- name: get-persona-candidate
+SELECT id, uuid, contact_id, inbox_id, created_at AS engaged_at FROM conversations WHERE uuid = $1;
+
+-- name: get-conversation-persona
+SELECT
+    c.uuid AS conversation_uuid,
+    p.id AS "persona.id",
+    p.first_name AS "persona.first_name",
+    p.last_name AS "persona.last_name",
+    COALESCE(f.id, 0) AS "first.id",
+    COALESCE(f.first_name, '') AS "first.first_name",
+    COALESCE(f.last_name, '') AS "first.last_name",
+    cp.assigned_at,
+    cp.transferred_at
+FROM conversation_personas cp
+JOIN conversations c ON c.id = cp.conversation_id
+JOIN inbox_personas p ON p.id = cp.persona_id
+LEFT JOIN inbox_personas f ON f.id = cp.first_persona_id
+WHERE c.uuid = $1;
+
+-- name: get-contact-personas
+SELECT
+    c.uuid AS conversation_uuid,
+    p.id AS "persona.id",
+    p.first_name AS "persona.first_name",
+    p.last_name AS "persona.last_name",
+    COALESCE(f.id, 0) AS "first.id",
+    COALESCE(f.first_name, '') AS "first.first_name",
+    COALESCE(f.last_name, '') AS "first.last_name",
+    cp.assigned_at,
+    cp.transferred_at
+FROM conversation_personas cp
+JOIN conversations c ON c.id = cp.conversation_id
+JOIN inbox_personas p ON p.id = cp.persona_id
+LEFT JOIN inbox_personas f ON f.id = cp.first_persona_id
+WHERE c.contact_id = $1 AND c.inbox_id = $2;
+
+-- name: get-contact-last-persona
+SELECT cp.persona_id
+FROM conversation_personas cp
+JOIN conversations c ON c.id = cp.conversation_id
+WHERE c.contact_id = $1 AND c.inbox_id = $2 AND c.id <> $3
+ORDER BY cp.assigned_at DESC, c.id DESC
+LIMIT 1;
+
+-- name: get-conversations-missing-persona
+-- Conversations a teammate was assigned to or replied in. Invitations and continuity emails are not replies.
+SELECT c.id, c.uuid, c.contact_id, c.inbox_id, COALESCE(reply.created_at, NOW()) AS engaged_at
+FROM conversations c
+LEFT JOIN LATERAL (
+    SELECT MIN(m.created_at) AS created_at
+    FROM conversation_messages m
+    WHERE m.conversation_id = c.id
+      AND m.type = 'outgoing'
+      AND m.private = false
+      AND m.meta->>'proactive_sender' IS NULL
+      AND NOT COALESCE((m.meta->>'continuity_email')::boolean, false)
+) reply ON true
+WHERE c.contact_id = $1
+  AND c.inbox_id = $2
+  AND (c.assigned_user_id IS NOT NULL OR reply.created_at IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM conversation_personas cp WHERE cp.conversation_id = c.id)
+ORDER BY c.created_at, c.id;
+
+-- name: insert-conversation-persona
+INSERT INTO conversation_personas (conversation_id, persona_id, first_persona_id, assigned_at, transferred_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (conversation_id) DO NOTHING;
+
+-- name: settle-conversation-persona
+UPDATE conversation_personas
+SET transferred_at = NOW()
+WHERE conversation_id = (SELECT id FROM conversations WHERE uuid = $1) AND transferred_at > NOW();
