@@ -509,6 +509,7 @@ describe('Live chat inbox form: branches the other specs skip', () => {
     cy.get('input[name="config.branding.light.home_screen.background.gradient_end"]')
       .invoke('val', '#99f6e4')
       .trigger('input')
+    // The fade is on by default, so the switch turns it off.
     cy.switchFieldIn('Branding', 'Fade background').click()
 
     cy.get('button[type="submit"]').click()
@@ -517,7 +518,7 @@ describe('Live chat inbox form: branches the other specs skip', () => {
       expect(background.type).to.eq('gradient')
       expect(background.gradient_start).to.eq('#0f766e')
       expect(background.gradient_end).to.eq('#99f6e4')
-      expect(config.branding.light.home_screen.fade_background).to.eq(true)
+      expect(config.branding.light.home_screen.fade_background).to.eq(false)
     })
 
     editInbox(inboxId)

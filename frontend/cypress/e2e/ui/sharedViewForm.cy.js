@@ -70,11 +70,19 @@ describe('Shared view form', () => {
     cy.get('[aria-label="Remove group"]').should('not.exist')
   })
 
+  it('offers no status field, since conversations have no status', () => {
+    cy.visit(newPath)
+
+    row(0, 0).find('[data-cy="filter-field"] button[role="combobox"]').click()
+    cy.contains('[role="option"]', /^Priority$/).should('exist')
+    cy.contains('[role="option"]', /^Status$/).should('not.exist')
+  })
+
   it('shows the operator select only after a field is chosen', () => {
     cy.visit(newPath)
 
     row(0, 0).find('[data-cy="filter-operator"] button[role="combobox"]').should('not.exist')
-    pick(0, 0, 'field', /^Status$/)
+    pick(0, 0, 'field', /^Last interaction by$/)
     row(0, 0).find('[data-cy="filter-operator"] button[role="combobox"]').should('exist')
   })
 
@@ -94,7 +102,7 @@ describe('Shared view form', () => {
 
     cy.visit(newPath)
     cy.get('input[name="name"]').type(viewName)
-    pick(0, 0, 'field', /^Status$/)
+    pick(0, 0, 'field', /^Last interaction by$/)
 
     cy.get('button[type="submit"]').click()
 
@@ -107,7 +115,7 @@ describe('Shared view form', () => {
 
     cy.visit(newPath)
     cy.get('input[name="name"]').type(viewName)
-    pick(0, 0, 'field', /^Status$/)
+    pick(0, 0, 'field', /^Last interaction by$/)
     pick(0, 0, 'operator', /^equals$/)
 
     cy.get('button[type="submit"]').click()
@@ -121,7 +129,7 @@ describe('Shared view form', () => {
 
     cy.visit(newPath)
     cy.get('input[name="name"]').type(viewName)
-    condition(0, 0, /^Status$/, /^equals$/, 'Open')
+    condition(0, 0, /^Last interaction by$/, /^equals$/, 'Contact')
 
     cy.get('button[type="submit"]').click()
 
@@ -140,8 +148,9 @@ describe('Shared view form', () => {
       expect(group.rules).to.have.length(1)
       expect(group.rules[0]).to.deep.include({
         model: 'conversations',
-        field: 'status_id',
-        operator: 'equals'
+        field: 'last_interaction_sender',
+        operator: 'equals',
+        value: 'contact'
       })
       expect(JSON.stringify(filters), 'no UI-only keys on the wire').to.not.contain('__id')
     })
@@ -159,9 +168,9 @@ describe('Shared view form', () => {
     cy.get('input[name="name"]').should('have.value', viewName)
     cy.get('[data-cy="filter-group"]').should('have.length', 1)
     cy.get('[data-cy="filter-row"]').should('have.length', 1)
-    row(0, 0).find('[data-cy="filter-field"]').should('contain.text', 'Status')
+    row(0, 0).find('[data-cy="filter-field"]').should('contain.text', 'Last interaction by')
     row(0, 0).find('[data-cy="filter-operator"]').should('contain.text', 'equals')
-    row(0, 0).find('[data-cy="filter-value"]').should('contain.text', 'Open')
+    row(0, 0).find('[data-cy="filter-value"]').should('contain.text', 'Contact')
   })
 
   it('saves an untouched edit byte for byte', () => {
@@ -194,7 +203,7 @@ describe('Shared view form', () => {
       const filters = request.body.filters
       expect(filters.rules, 'still one group').to.have.length(1)
       expect(filters.rules[0].rules).to.have.length(2)
-      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['status_id', 'priority_id'])
+      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['last_interaction_sender', 'priority_id'])
     })
   })
 
@@ -229,7 +238,7 @@ describe('Shared view form', () => {
       expect(response.statusCode).to.eq(200)
       const filters = request.body.filters
       expect(filters.rules, 'two groups').to.have.length(2)
-      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['status_id', 'priority_id'])
+      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['last_interaction_sender', 'priority_id'])
       expect(filters.rules[0].logic, 'first group keeps its ANY').to.eq('OR')
       expect(filters.rules[1].rules).to.have.length(1)
       expect(filters.rules[1].rules[0]).to.deep.include({
@@ -271,7 +280,7 @@ describe('Shared view form', () => {
     cy.wait('@updateView').then(({ request }) => {
       const filters = request.body.filters
       expect(filters.rules).to.have.length(1)
-      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['status_id', 'priority_id'])
+      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq(['last_interaction_sender', 'priority_id'])
     })
   })
 

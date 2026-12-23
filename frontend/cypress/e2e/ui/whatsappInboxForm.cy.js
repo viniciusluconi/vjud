@@ -7,6 +7,7 @@ const newPath = '/admin/inboxes/new'
 const openNewForm = () => {
   cy.visit(newPath)
   cy.contains('button', 'WhatsApp').click()
+  cy.contains('button', 'Enter credentials manually').click()
 }
 
 describe('WhatsApp inbox form', () => {
@@ -19,7 +20,8 @@ describe('WhatsApp inbox form', () => {
     openNewForm()
 
     cy.get('input[name="name"]').should('exist')
-    cy.get('input[name="reopen_window_hours"]').should('exist')
+    // Conversations are never closed, so there is no reopen window to configure.
+    cy.get('input[name="reopen_window_hours"]').should('not.exist')
     cy.get('input[name="config.phone_number_id"]').should('exist')
     cy.get('input[name="config.waba_id"]').should('exist')
     cy.get('input[name="config.access_token"]').should('exist')

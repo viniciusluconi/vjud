@@ -24,7 +24,7 @@ describe('Admin setup and outgoing conversation', () => {
   let conversationUuid
 
   beforeEach(() => {
-    cy.viewport(1280, 800) // desktop layout so the inbox sidebar (New conversation) is visible
+    cy.viewport(1280, 800) // desktop layout: list and conversation side by side
     cy.login()
   })
 
@@ -93,8 +93,8 @@ describe('Admin setup and outgoing conversation', () => {
   it('creates an outgoing conversation from the new inbox', () => {
     cy.intercept('POST', '**/api/v1/conversations').as('createConversation')
 
-    cy.visit('/inboxes/assigned')
-    cy.contains('New conversation').click()
+    cy.visit('/inboxes/all')
+    cy.get('button[aria-label="New conversation"]').click()
 
     cy.get('[role="dialog"]').within(() => {
       cy.get('input[type="email"]').type(contactEmail)

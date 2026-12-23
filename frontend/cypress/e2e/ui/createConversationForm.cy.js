@@ -20,8 +20,8 @@ describe('Create conversation dialog', () => {
   let inboxID
 
   const openDialog = () => {
-    cy.visit('/inboxes/assigned')
-    cy.contains('New conversation').click()
+    cy.visit('/inboxes/all')
+    cy.get('button[aria-label="New conversation"]').click()
     cy.get('[role="dialog"]').should('be.visible')
   }
 
@@ -90,7 +90,7 @@ describe('Create conversation dialog', () => {
   })
 
   beforeEach(() => {
-    cy.viewport(1440, 900) // desktop layout: the sidebar "New conversation" button is visible
+    cy.viewport(1440, 900) // desktop layout: list and conversation side by side
     cy.login()
     cy.intercept('POST', '**/api/v1/conversations').as('createConversation')
   })
@@ -218,7 +218,7 @@ describe('Create conversation dialog', () => {
     cy.get('[role="dialog"]').find('header button[aria-label="Close"]').click()
     cy.get('[role="dialog"]').should('not.exist')
 
-    cy.contains('New conversation').click()
+    cy.get('button[aria-label="New conversation"]').click()
     cy.get('[role="dialog"]').within(() => {
       cy.get('input[type="email"]').should('have.value', '')
       cy.get('input[name="subject"]').should('have.value', '')

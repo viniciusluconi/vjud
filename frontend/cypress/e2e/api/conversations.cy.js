@@ -278,15 +278,32 @@ describe('API: conversations', () => {
     })
   })
 
-  it('changes the status', () => {
-    cy.api('PUT', `/api/v1/conversations/${uuid}/status`, { status: 'Resolved' })
+  // Each contact has a single conversation, always open.
+  it('keeps the conversation open whatever status is asked for', () => {
+    for (const change of [
+      { status: 'Resolved' },
+      { status: 'Closed' },
+      { status: 'Snoozed', snoozed_until: '1h' }
+    ]) {
+      cy.api('PUT', `/api/v1/conversations/${uuid}/status`, change, {
+        failOnStatusCode: false
+      }).then(({ status, body }) => {
+        expect(status, change.status).to.eq(400)
+        expect(body.error_type).to.eq('InputException')
+        expect(body.message).to.match(/have no status/i)
+      })
+    }
+
+    cy.api('PUT', `/api/v1/conversations/${uuid}/status`, { status: 'Open' })
       .its('status')
       .should('eq', 200)
 
     cy.api('GET', `/api/v1/conversations/${uuid}`).then(({ body }) => {
-      expect(body.data.status).to.eq('Resolved')
-      expect(body.data.status_category).to.eq('resolved')
-      expect(body.data.resolved_at).to.not.eq(null)
+      expect(body.data.status).to.eq('Open')
+      expect(body.data.status_category).to.eq('open')
+      expect(body.data.resolved_at).to.eq(null)
+      expect(body.data.closed_at).to.eq(null)
+      expect(body.data.snoozed_until).to.eq(null)
     })
   })
 

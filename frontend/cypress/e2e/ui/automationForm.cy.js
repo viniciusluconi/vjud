@@ -342,14 +342,18 @@ describe('Automation form To email address field', () => {
     pickType('Conversation update')
     cy.contains('button', 'Add condition').first().click()
     openFieldList()
-    cy.contains('[role="option"]', /^Status$/).should('exist')
+    cy.contains('[role="option"]', /^Priority$/).should('exist')
+    // Conversations have no status, so no rule can depend on one.
+    cy.contains('[role="option"]', /^Status$/).should('not.exist')
     cy.contains('[role="option"]', /^To email address$/).should('not.exist')
     closeList()
 
     pickType('Time triggers')
     cy.contains('button', 'Add condition').first().click()
     openFieldList()
-    cy.contains('[role="option"]', /^Status$/).should('exist')
+    cy.contains('[role="option"]', /^Priority$/).should('exist')
+    // Conversations have no status, so no rule can depend on one.
+    cy.contains('[role="option"]', /^Status$/).should('not.exist')
     cy.contains('[role="option"]', /^To email address$/).should('not.exist')
     closeList()
   })

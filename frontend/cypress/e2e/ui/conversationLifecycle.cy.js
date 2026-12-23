@@ -56,12 +56,15 @@ describe('Conversation lifecycle', () => {
       expect(request.body.bcc, 'bcc').to.deep.eq(bcc)
     })
 
-  // The open set of sidebar sections is remembered per browser, so blind toggling closes it later.
-  const openActionsSection = () => {
-    cy.contains('button', 'Actions').then(($trigger) => {
-      if ($trigger.attr('aria-expanded') !== 'true') cy.wrap($trigger).click()
-    })
-  }
+  // The contact's name in the conversation header, which opens their details.
+  const detailsButton = (name) => cy.get(`button[aria-expanded][title="${name}"]`)
+
+  // The contact panel shows its sections one under the other, always open.
+  const panelSection = (name) => cy.get(`section[aria-label="${name}"]`)
+
+  // An assignment row names the setting and shows its current value underneath.
+  const assignmentRow = (setting) =>
+    panelSection('Actions').contains('span', new RegExp(`^${setting}$`)).closest('button')
 
   // Pickers list one server page, so a fresh row is only reachable through the search input.
   const searchInPicker = (text) =>
@@ -70,9 +73,6 @@ describe('Conversation lifecycle', () => {
       .last()
       .invoke('val', text)
       .trigger('input')
-
-  // The list column also renders a status dropdown; this one is the header badge.
-  const statusBadge = () => cy.get('span.bg-primary.rounded-md')
 
   before(() => {
     cy.login()
@@ -182,7 +182,7 @@ describe('Conversation lifecycle', () => {
 
     cy.location('pathname').should('include', conversationUuid)
     cy.contains('Customer opened this conversation.').should('be.visible')
-    statusBadge().should('contain.text', 'Open')
+    detailsButton(contactName).should('be.visible').and('contain.text', contactName)
   })
 
   for (const { model, section, path, unsafeUrl } of [
@@ -204,9 +204,8 @@ describe('Conversation lifecycle', () => {
       cy.intercept('PUT', `**${endpoint}`).as('saveAttribute')
 
       openConversation()
-      cy.contains('button', new RegExp(`^${section}$`)).then(($trigger) => {
-        if ($trigger.attr('aria-expanded') !== 'true') cy.wrap($trigger).click()
-      })
+      panelSection(section).find('h3').should('have.text', section)
+      panelSection(section).find(editButton).scrollIntoView()
       cy.get(editButton).should('be.visible').and('have.attr', 'aria-label', `Edit: ${name}: ${unsafeUrl}`)
         .parent().find('a').should('not.exist')
       cy.get(editButton).focus()
@@ -217,7 +216,7 @@ describe('Conversation lifecycle', () => {
       cy.wait('@saveAttribute').its('response.statusCode').should('eq', 200)
       cy.get('[role="dialog"]').should('not.exist')
       cy.get(editButton).should('have.attr', 'aria-label', `Edit: ${name}`)
-      cy.get(editButton).find('svg').should('have.css', 'width', '12px')
+      cy.get(editButton).find('svg').should('have.css', 'width', '16px')
       cy.get(editButton).parent().should(($row) => {
         expect($row.css('align-items')).to.eq('baseline')
         const button = $row.find('button')[0].getBoundingClientRect()
@@ -263,18 +262,22 @@ describe('Conversation lifecycle', () => {
     }).then(({ body }) => attributeIds.push(body.data.id))
     cy.api('PUT', `/api/v1/conversations/${conversationUuid}/contacts/custom-attributes`, { [key]: value })
     openConversation()
-    cy.contains('button', /^Contact attributes$/).then(($trigger) => {
-      if ($trigger.attr('aria-expanded') !== 'true') cy.wrap($trigger).click()
-    })
-    cy.get(`button[aria-label="Edit: ${name}: ${value}"]`).should('contain.text', value).click()
+    panelSection('Contact attributes').find(`button[aria-label="Edit: ${name}: ${value}"]`).should('contain.text', value).click()
     cy.get('[role="dialog"] input').should('have.value', value)
   })
 
-  it('focuses the date button when the custom snooze picker opens', () => {
+  it('offers no snooze or resolve command in the palette', () => {
     openConversation()
     cy.get('body').trigger('keydown', { key: 'z', code: 'KeyZ', altKey: true })
-    cy.get('[cmdk-input-wrapper] input').type('pick{enter}')
-    cy.contains('button', 'Pick a date').should('be.focused')
+    cy.get('[cmdk-input-wrapper]').should('not.exist')
+
+    cy.get('body').trigger('keydown', { key: 'k', code: 'KeyK', ctrlKey: true })
+    cy.contains('[role="option"]', 'Suggest tags').should('exist')
+    for (const command of ['snooze', 'mark as resolved']) {
+      cy.get('[cmdk-input-wrapper] input').clear()
+      cy.get('[cmdk-input-wrapper] input').type(command)
+      cy.get('[role="dialog"]').contains('No results found').should('be.visible')
+    }
   })
 
   it('suggests tags from the command palette for an open conversation', () => {
@@ -292,38 +295,35 @@ describe('Conversation lifecycle', () => {
     cy.intercept('PUT', `**/conversations/${conversationUuid}/assignee/user`).as('assignAgent')
 
     openConversation()
-    openActionsSection()
-    cy.contains('button[role="combobox"]', 'Select agent').click()
+    assignmentRow('Agent').should('contain.text', 'None').click()
     searchInPicker(agentLastName)
     cy.contains('[role="option"]', agentName).click()
 
     cy.wait('@assignAgent').its('response.statusCode').should('eq', 200)
-    cy.contains('button[role="combobox"]', agentName).should('exist')
+    assignmentRow('Agent').should('contain.text', agentName)
   })
 
   it('assigns the conversation to a team', () => {
     cy.intercept('PUT', `**/conversations/${conversationUuid}/assignee/team`).as('assignTeam')
 
     openConversation()
-    openActionsSection()
-    cy.contains('button[role="combobox"]', 'Select team').click()
+    assignmentRow('Team').should('contain.text', 'None').click()
     searchInPicker(teamName)
     cy.contains('[role="option"]', teamName).click()
 
     cy.wait('@assignTeam').its('response.statusCode').should('eq', 200)
-    cy.contains('button[role="combobox"]', teamName).should('exist')
+    assignmentRow('Team').should('contain.text', teamName)
   })
 
   it('changes the priority', () => {
     cy.intercept('PUT', `**/conversations/${conversationUuid}/priority`).as('setPriority')
 
     openConversation()
-    openActionsSection()
-    cy.contains('button[role="combobox"]', 'Select priority').click()
+    assignmentRow('Priority').should('contain.text', 'None').click()
     cy.get('[role="option"]').contains('High').click()
 
     cy.wait('@setPriority').its('response.statusCode').should('eq', 200)
-    cy.contains('button[role="combobox"]', 'High').should('exist')
+    assignmentRow('Priority').should('contain.text', 'High')
 
     cy.api('GET', `/api/v1/conversations/${conversationUuid}`)
       .its('body.data.priority')
@@ -334,7 +334,6 @@ describe('Conversation lifecycle', () => {
     cy.intercept('POST', `**/conversations/${conversationUuid}/tags`).as('setTags')
 
     openConversation()
-    openActionsSection()
     cy.get('input[aria-label="Select tags"]').click()
     cy.get('input[aria-label="Select tags"]').type(tagName)
     cy.contains('[role="option"]', tagName).click()
@@ -414,15 +413,28 @@ describe('Conversation lifecycle', () => {
       }
       for (const width of [1200, 900, 390, 1440, 900, 1440]) {
         cy.viewport(width, 900)
+        // Below 1280px the contact details leave their column for a drawer, closed until asked for.
+        cy.get('[role="separator"][aria-label="Details"]').should(width < 1280 ? 'not.exist' : 'be.visible')
+        detailsButton(ccContactName).should('have.attr', 'aria-expanded', String(width >= 1280))
         checkEdits()
       }
-      cy.get('[role="separator"][aria-label="Conversations"]').focus()
-      cy.get('[role="separator"][aria-label="Conversations"]').trigger('keydown', { key: 'End' })
-      cy.get('button[aria-label="Details"]').should('have.attr', 'aria-expanded', 'false')
-      cy.get('[role="separator"][aria-label="Details"]').should('not.exist')
+      const divider = '[role="separator"][aria-label="Conversations"]'
+      const moveDivider = (key, listWidth) => {
+        cy.get(divider).focus()
+        // The key goes to the focused divider, whatever is drawn over its 1px line.
+        cy.get(divider).trigger('keydown', { key, force: true })
+        cy.get(divider).should(($divider) => {
+          const line = $divider[0].getBoundingClientRect()
+          const group = $divider[0].parentElement.getBoundingClientRect()
+          expect(line.left - group.left, `list width after ${key}`).to.be.closeTo(listWidth(group.width), 3)
+        })
+      }
+      // The list goes from 280px to 45% of the window; the details keep their column at both ends.
+      moveDivider('Home', () => 280)
+      cy.get('[role="separator"][aria-label="Details"]').should('be.visible')
       checkEdits()
-      cy.get('[role="separator"][aria-label="Conversations"]').trigger('keydown', { key: 'Home' })
-      cy.get('[role="separator"][aria-label="Details"]').should('exist')
+      moveDivider('End', (width) => width * 0.45)
+      cy.get('[role="separator"][aria-label="Details"]').should('be.visible')
       checkEdits()
     })
   })
@@ -673,32 +685,30 @@ describe('Conversation lifecycle', () => {
     cy.get('[data-message-uuid]').contains(replyBody).closest('.bg-private').should('not.exist')
   })
 
-  it('resolves the conversation and it moves out of the open list', () => {
-    cy.intercept('PUT', `**/conversations/${conversationUuid}/status`).as('setStatus')
+  it('keeps the conversation open and in the list, with no way to resolve it', () => {
     cy.intercept('GET', '**/conversations/all?*').as('loadList')
 
     openConversation()
-    statusBadge().click()
-    cy.contains('[role="menuitem"]', 'Resolved').click()
-    cy.wait('@setStatus').its('response.statusCode').should('eq', 200)
-    statusBadge().should('contain.text', 'Resolved')
+    detailsButton(contactName).should('be.visible')
+    cy.contains('button', /^(Open|Resolve|Resolved)$/).should('not.exist')
+    cy.contains('button', /\d+\s*Open/).should('not.exist')
 
-    // Wait for the list to actually load, else "not.exist" passes on an empty list.
+    for (const status of ['Resolved', 'Closed']) {
+      cy.api('PUT', `/api/v1/conversations/${conversationUuid}/status`, { status }, {
+        failOnStatusCode: false
+      }).its('status').should('eq', 400)
+    }
+
     cy.visit('/inboxes/all')
     cy.wait('@loadList')
-    cy.contains(contactName).should('not.exist')
-
-    cy.contains('button', /\d+\s*Open/).click()
-    cy.contains('[role="menuitem"]', 'Resolved').click()
-    cy.wait('@loadList')
-    cy.contains(contactName).should('exist')
+    cy.contains(`a[href="/inboxes/all/conversation/${conversationUuid}"]`, contactName).should('be.visible')
   })
 
   it('keeps the unread badge hidden while sending private notes', () => {
     let authorID
     const events = []
     const unreadCounts = []
-    const badgeSelector = 'div.bg-primary.rounded-full'
+    const badgeSelector = '.bg-success.rounded-full'
     cy.api('GET', '/api/v1/agents/me').then(({ body }) => { authorID = body.data.id })
     cy.api('GET', `/api/v1/conversations/${ccConversationUuid}/messages?page=1`).then(({ body }) => {
       cy.api('PUT', `/api/v1/conversations/${ccConversationUuid}/last-seen`, {
@@ -884,12 +894,7 @@ describe('Conversation lifecycle', () => {
     })
   }
 
-  it('keeps file and image tiles equal and reveals controls only for the active attachment', () => {
-    const finishTransitions = () => cy.get('.group\\/attachment').then(($items) => {
-      for (const item of $items) {
-        for (const animation of item.getAnimations({ subtree: true })) animation.finish()
-      }
-    })
+  it('shows files as equal cards and opens or downloads only the one clicked', () => {
     const attachments = [
       { uuid: 'receipt', name: 'receipt.pdf', content_type: 'application/pdf' },
       { uuid: 'export', name: 'export.csv', content_type: 'text/csv' },
@@ -898,47 +903,61 @@ describe('Conversation lifecycle', () => {
         thumbnail_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBz0AAAAASUVORK5CYII='
       }
     ].map((attachment) => ({ ...attachment, size: 1024, url: `/uploads/${attachment.name}` }))
+    const pdfCard = 'button[title="Show “receipt.pdf”"]'
+    const csvCard = 'button[title="Download “export.csv”"]'
+    const imageTile = 'button[aria-label="delivery.png"]'
+    const box = ($el) => $el[0].getBoundingClientRect()
     cy.api('GET', `/api/v1/conversations/${conversationUuid}/messages?page=1`).then(({ body }) => {
       const original = body.data.results.find((message) => message.type === 'incoming')
       cy.intercept('GET', `**/conversations/${conversationUuid}/messages?page=*`, {
         body: { data: { results: [{ ...original, attachments }], page: 1, total_pages: 1 } }
       }).as('attachmentMessage')
     })
+    // Neither file exists, so the PDF keeps the plain card.
+    cy.intercept('GET', '/uploads/**', { statusCode: 404, body: '' })
     cy.visit(`/inboxes/all/conversation/${conversationUuid}`)
     cy.wait('@attachmentMessage')
-    cy.get('.group\\/attachment').should('have.length', 3).each(($attachment) => {
-      const tile = $attachment.find('.h-28.w-28')[0].getBoundingClientRect()
-      expect(tile.width).to.eq(112)
-      expect(tile.height).to.eq(112)
-    })
-    cy.get('.group\\/attachment').first().find('a[aria-label="Download"]').focus()
-    finishTransitions()
-    cy.get('.group\\/attachment').first().find('a[aria-label="Download"]').should('have.css', 'opacity', '1')
-    cy.get('.group\\/attachment').eq(1).find('a[aria-label="Download"]').should('have.css', 'opacity', '0')
-    cy.get('.group\\/attachment').eq(2).find('a[aria-label="Download"]').parent().should('have.css', 'opacity', '0')
-    cy.get('.group\\/attachment').first().find('a[aria-label="Download"]').blur()
-    cy.get('.group\\/attachment').eq(1).then(($attachment) => {
-      const win = $attachment[0].ownerDocument.defaultView
-      const tile = $attachment[0].getBoundingClientRect()
-      const frame = Cypress.$('iframe.aut-iframe', window.top.document)[0].getBoundingClientRect()
-      const scale = frame.width / win.innerWidth
-      return Cypress.automation('remote:debugger:protocol', {
-        command: 'Input.dispatchMouseEvent',
-        params: { type: 'mouseMoved', x: frame.left + (tile.left + 30) * scale, y: frame.top + (tile.top + 30) * scale }
-      })
-    })
-    finishTransitions()
-    cy.get('.group\\/attachment').eq(1).find('a[aria-label="Download"]').should('have.css', 'opacity', '1')
-    cy.get('.group\\/attachment').first().find('a[aria-label="Download"]').should('have.css', 'opacity', '0')
-    cy.get('.group\\/attachment').eq(2).find('a[aria-label="Download"]').parent().should('have.css', 'opacity', '0')
-    for (const width of [1024, 390]) {
+
+    for (const width of [1440, 1024, 390]) {
       cy.viewport(width, 900)
-      cy.get('.group\\/attachment').each(($attachment) => {
-        const tile = $attachment.find('.h-28.w-28')[0].getBoundingClientRect()
-        expect(tile.width).to.eq(112)
-        expect(tile.height).to.eq(112)
+      cy.get('.message-bubble').should(($bubble) => {
+        const bubble = box($bubble)
+        const pdf = box($bubble.find(pdfCard))
+        const csv = box($bubble.find(csvCard))
+        const image = box($bubble.find(imageTile))
+        expect(pdf.width, 'same card width').to.eq(csv.width)
+        expect(pdf.height, 'same card height').to.eq(csv.height)
+        expect(pdf.width).to.be.greaterThan(200)
+        expect(pdf.width).to.be.at.most(330)
+        expect(image.width).to.be.at.most(330)
+        for (const item of [pdf, csv, image]) {
+          expect(item.left).to.be.at.least(bubble.left)
+          expect(item.right).to.be.at.most(bubble.right)
+        }
       })
     }
+    cy.viewport(1440, 900)
+
+    cy.window().then((win) => {
+      cy.stub(win.HTMLAnchorElement.prototype, 'click').as('download')
+    })
+    cy.get(csvCard).focus()
+    cy.get(csvCard).should('be.focused').click()
+    cy.get('@download').should('have.been.calledOnce').then((download) => {
+      expect(download.firstCall.thisValue.download).to.eq('export.csv')
+      expect(download.firstCall.thisValue.href).to.include('/uploads/export.csv')
+    })
+    cy.get('[role="dialog"]').should('not.exist')
+
+    cy.get(pdfCard).click()
+    cy.get('[role="dialog"][aria-label="receipt.pdf"]').should('be.visible')
+    cy.get('[role="dialog"]').find('button[aria-label="Close"]').click()
+    cy.get('[role="dialog"]').should('not.exist')
+
+    cy.get(imageTile).click()
+    cy.get('[role="dialog"]').should('be.visible').find('button[aria-label="Close"]').click()
+    cy.get('[role="dialog"]').should('not.exist')
+    cy.get('@download').should('have.been.calledOnce')
   })
 
   it('delays the private note spinner and cancels it when the note finishes', () => {

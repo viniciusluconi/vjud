@@ -196,7 +196,7 @@ describe('Live chat inbox form: every field', () => {
       expect(c.branding.light.colors.primary, 'light primary').to.eq(created.lightPrimary)
       expect(c.branding.light.home_screen.header_text_color, 'light header text').to.eq('white')
       expect(c.branding.light.home_screen.background.type, 'light background').to.eq('gradient')
-      expect(c.branding.light.home_screen.fade_background, 'fade').to.eq(true)
+      expect(c.branding.light.home_screen.fade_background, 'fade off').to.eq(false)
       expect(c.branding.dark.colors.primary, 'dark primary').to.eq(created.darkPrimary)
       expect(c.branding.light.launcher.logo_url, 'launcher logo').to.eq(created.launcherLogo)
       expect(c.branding.light.launcher.color, 'launcher color').to.eq(created.lightLauncher)
@@ -384,7 +384,7 @@ describe('Live chat inbox form: every field', () => {
       expect(c.branding.light.colors.primary, 'light primary').to.eq(edited.lightPrimary)
       expect(c.branding.light.home_screen.header_text_color, 'header text').to.eq('black')
       expect(c.branding.light.home_screen.background.type, 'background').to.eq('solid')
-      expect(c.branding.light.home_screen.fade_background, 'fade off again').to.eq(false)
+      expect(c.branding.light.home_screen.fade_background, 'fade on again').to.eq(true)
       // The dark half is untouched by this pass and has to survive it.
       expect(c.branding.dark.colors.primary, 'dark primary kept').to.eq(created.darkPrimary)
 

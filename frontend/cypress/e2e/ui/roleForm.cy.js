@@ -26,12 +26,14 @@ describe('Role form', () => {
 
     cy.visit(newPath)
 
+    cy.contains('label', 'Manage tags').should('exist')
+    cy.contains('label', 'Manage conversation statuses').should('not.exist')
     cy.get('input[name="name"]').type(roleName)
     cy.get('input[name="description"]').type(roleDescription)
     togglePermission('View all conversations')
     togglePermission('Send private notes in conversations')
     togglePermission('Manage tags')
-    togglePermission('Manage conversation statuses')
+    togglePermission('Manage teams')
 
     cy.get('button[type="submit"]').click()
     cy.wait('@createRole').then(({ response }) => {
@@ -40,7 +42,7 @@ describe('Role form', () => {
         'conversations:read_all',
         'messages:write_private',
         'tags:manage',
-        'status:manage'
+        'teams:manage'
       ])
       roleId = response.body.data.id
     })
@@ -60,7 +62,7 @@ describe('Role form', () => {
     permission('View all conversations').should('have.attr', 'data-state', 'checked')
     permission('Send private notes in conversations').should('have.attr', 'data-state', 'checked')
     permission('Manage tags').should('have.attr', 'data-state', 'checked')
-    permission('Manage conversation statuses').should('have.attr', 'data-state', 'checked')
+    permission('Manage teams').should('have.attr', 'data-state', 'checked')
     permission('Manage webhooks').should('have.attr', 'data-state', 'unchecked')
     permission('Delete contacts').should('have.attr', 'data-state', 'unchecked')
   })
@@ -93,7 +95,7 @@ describe('Role form', () => {
     cy.visit(`${listPath}/${roleId}/edit`)
     permission('Manage tags').should('have.attr', 'data-state', 'unchecked')
     permission('Manage webhooks').should('have.attr', 'data-state', 'checked')
-    permission('Manage conversation statuses').should('have.attr', 'data-state', 'checked')
+    permission('Manage teams').should('have.attr', 'data-state', 'checked')
   })
 
   it('persists text edits made alongside a permission toggle', () => {

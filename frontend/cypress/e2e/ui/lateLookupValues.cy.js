@@ -2,7 +2,6 @@ const stamp = Date.now()
 const agentFirst = `Zzlate${stamp}`
 const agentName = `${agentFirst} Agent`
 const teamName = `zzz-late-team-${stamp}`
-const viewName = `ZZ late view ${stamp}`
 const sharedViewName = `ZZ late shared view ${stamp}`
 const ruleName = `ZZ late rule ${stamp}`
 const macroName = `ZZ late macro ${stamp}`
@@ -44,7 +43,11 @@ describe('Saved lookup values outside the first page', () => {
   const ids = {}
 
   // radix-vue focuses a trigger it just unmounted, and Cypress fails the test on uncaught errors.
-  Cypress.on('uncaught:exception', (err) => !err.message.includes("reading 'focus'"))
+  // The ResizeObserver notice only says a resize was reported one frame later; nothing is lost.
+  Cypress.on(
+    'uncaught:exception',
+    (err) => !/reading 'focus'|ResizeObserver loop completed/.test(err.message)
+  )
 
   before(() => {
     cy.login()
@@ -65,11 +68,6 @@ describe('Saved lookup values outside the first page', () => {
         max_auto_assigned_conversations: 0
       }).then(({ body: teamBody }) => {
         ids.team = teamBody.data.id
-
-        cy.api('POST', '/api/v1/views/me', {
-          name: viewName,
-          filters: leafFilters(ids.agent)
-        }).then(({ body: viewBody }) => (ids.view = viewBody.data.id))
 
         cy.api('POST', '/api/v1/shared-views', {
           name: sharedViewName,
@@ -183,33 +181,34 @@ describe('Saved lookup values outside the first page', () => {
   })
 
   describe('user view filters', () => {
-    const openEditDialog = () => {
-      cy.visit('/inboxes/assigned')
-      cy.contains('button', viewName).parent().find('button[aria-haspopup="menu"]').click()
-      cy.get('[role="menuitem"]').contains('Edit').click()
-      cy.get('[data-cy="filter-row"]').should('have.length', 1)
+    // Personal views are only ever created, from the command palette: no screen reopens a saved one.
+    // The label of a saved agent is checked on the shared view, which uses the same filter builder.
+    const pickFilter = (part, option) => {
+      cy.get(`[data-cy="filter-${part}"] button[role="combobox"]`).click()
+      cy.get('[role="option"]').contains(option).click()
     }
 
-    it('labels the saved agent by asking for it by id', () => {
-      blankFirstPage('agents/compact')
-      cy.intercept('GET', '**/api/v1/agents/compact?*ids=*').as('agentById')
-
-      openEditDialog()
-
-      cy.wait('@agentById').its('response.statusCode').should('eq', 200)
-      valueCombobox().should('contain.text', agentName)
-    })
-
-    // Inside a dialog, radix closes the picker on Cypress's synthetic typing after the first key,
-    // so this pins the search call reaching the server. Real typing lists the results.
     it('searches agents on the server', () => {
       cy.intercept('GET', '**/api/v1/agents/compact?*q=*').as('agentSearch')
 
-      openEditDialog()
-      valueCombobox().should('contain.text', agentName).click()
+      cy.visit('/inboxes/all')
+      cy.get('button[aria-label="New conversation"]').should('be.visible')
+      cy.get('body').trigger('keydown', { key: 'k', code: 'KeyK', ctrlKey: true })
+      cy.get('[cmdk-input-wrapper] input').type('new view')
+      cy.contains('[role="option"]', /^New view/).click()
+      cy.get('[role="dialog"] input[name="name"]').should('be.focused')
+
+      pickFilter('field', /^Assign agent$/)
+      pickFilter('operator', /^equals$/)
+      valueCombobox().click()
       typeInPicker(agentFirst)
 
-      cy.wait('@agentSearch').its('request.url').should('include', 'q=')
+      cy.wait('@agentSearch').then(({ request, response }) => {
+        expect(new URL(request.url).searchParams.get('q')).to.eq(agentFirst)
+        expect(response.body.data.map((agent) => agent.id)).to.include(ids.agent)
+      })
+      cy.contains('[role="option"]', agentName).click()
+      valueCombobox().should('contain.text', agentName)
     })
   })
 
@@ -319,11 +318,14 @@ describe('Saved lookup values outside the first page', () => {
       cy.intercept('GET', '**/messages?page=*').as('loadMessages')
       cy.visit(`/inboxes/all/conversation/${ids.conversation}`)
       cy.wait('@loadMessages')
-      // The open set of sidebar sections is remembered per browser, so blind toggling closes it.
-      cy.contains('button', 'Actions').then(($trigger) => {
-        if ($trigger.attr('aria-expanded') !== 'true') cy.wrap($trigger).click()
-      })
     }
+
+    // An assignment row names the setting and shows its current value underneath.
+    const assignmentRow = (setting) =>
+      cy
+        .get('section[aria-label="Actions"]')
+        .contains('span', new RegExp(`^${setting}$`))
+        .closest('button')
 
     it('labels the assigned team by asking for it by id', () => {
       blankFirstPage('teams/compact')
@@ -332,7 +334,7 @@ describe('Saved lookup values outside the first page', () => {
       openConversation()
 
       cy.wait('@teamById').its('response.statusCode').should('eq', 200)
-      cy.contains('button[role="combobox"]', teamName).should('exist')
+      assignmentRow('Team').should('contain.text', teamName)
     })
 
     it('labels the assigned agent from the conversation without an id lookup', () => {
@@ -347,7 +349,7 @@ describe('Saved lookup values outside the first page', () => {
         first_name: agentFirst,
         last_name: 'Agent'
       })
-      cy.contains('button[role="combobox"]', agentName).should('exist')
+      assignmentRow('Agent').should('contain.text', agentName)
       cy.get('@agentById.all').should('have.length', 0)
     })
 
@@ -363,7 +365,7 @@ describe('Saved lookup values outside the first page', () => {
       cy.intercept('GET', '**/api/v1/teams/compact?*q=*').as('teamSearch')
 
       openConversation()
-      cy.contains('button[role="combobox"]', teamName).click()
+      assignmentRow('Team').should('contain.text', teamName).click()
       typeInPicker(teamName)
 
       cy.wait('@teamSearch').its('request.url').should('include', 'q=')
@@ -373,7 +375,6 @@ describe('Saved lookup values outside the first page', () => {
 
   after(() => {
     cy.login()
-    if (ids.view) cy.api('DELETE', `/api/v1/views/me/${ids.view}`)
     if (ids.sharedView) cy.api('DELETE', `/api/v1/shared-views/${ids.sharedView}`)
     if (ids.rule) cy.api('DELETE', `/api/v1/automations/rules/${ids.rule}`)
     if (ids.macro) cy.api('DELETE', `/api/v1/macros/${ids.macro}`)

@@ -59,7 +59,7 @@ describe('Live chat theme and branding', () => {
     })
   })
 
-  it('seeds a dark background when the theme is switched away from light', () => {
+  it('seeds the same brand colours in both themes', () => {
     cy.intercept('POST', '**/api/v1/inboxes').as('createSeeded')
 
     openNewForm()
@@ -72,7 +72,7 @@ describe('Live chat theme and branding', () => {
     cy.openInboxSection('Branding')
     cy.get('input[name="config.branding.dark.home_screen.background.color"]').should(
       'have.value',
-      '#1a1a1e'
+      '#2563eb'
     )
     cy.get('#text-white').should('have.attr', 'data-state', 'checked')
 
@@ -80,7 +80,10 @@ describe('Live chat theme and branding', () => {
     cy.wait('@createSeeded').then(({ response }) => {
       const branding = response.body.data.config.branding
       expect(branding.dark.home_screen.header_text_color, 'dark header text').to.eq('white')
-      expect(branding.light.home_screen.header_text_color, 'light header text').to.eq('black')
+      expect(branding.light.home_screen.header_text_color, 'light header text').to.eq('white')
+      for (const theme of ['light', 'dark']) {
+        expect(branding[theme].home_screen.background.color, `${theme} background`).to.eq('#2563eb')
+      }
       cy.api('DELETE', `/api/v1/inboxes/${response.body.data.id}`, null, {
         failOnStatusCode: false
       })

@@ -34,8 +34,8 @@ describe('Live chat widget embedded on a host page', () => {
       cy.widgetLauncher().then(($button) => {
         const button = $button[0]
         const style = button.ownerDocument.defaultView.getComputedStyle(button)
-        expect(button.getBoundingClientRect().width).to.eq(60)
-        expect(button.getBoundingClientRect().height).to.eq(60)
+        expect(button.getBoundingClientRect().width).to.eq(48)
+        expect(button.getBoundingClientRect().height).to.eq(48)
         expect(style.margin).to.eq('0px')
         expect(style.backgroundImage).to.eq('none')
       })
@@ -109,9 +109,7 @@ describe('Live chat widget embedded on a host page', () => {
       cy.then(() => cy.widgetInit(inbox.uuid)).then((created) => { session = created })
       cy.then(() => cy.visit(`/inboxes/all/conversation/${session.conversationUuid}`))
       cy.document().then((doc) => { originalDocument = doc })
-      cy.then(() => cy.api('PUT', `/api/v1/conversations/${session.conversationUuid}/status`, {
-        status: 'Resolved'
-      })).its('status').should('eq', 200)
+      cy.then(() => cy.sendCsatSurvey(inbox.id, session.conversationUuid))
       cy.contains('[data-message-uuid]', 'Awaiting Response', { timeout: 20000 }).should('be.visible')
       cy.then(() => cy.widgetApi('GET', `/api/v1/widget/chat/conversations/${session.conversationUuid}`,
         session.sessionToken, inbox.uuid)).then(({ body }) => {

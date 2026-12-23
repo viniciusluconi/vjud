@@ -150,13 +150,17 @@ describe('Incoming conversation', () => {
     cy.contains(subject).should('exist')
   })
 
-  it('shows it in the unassigned list too', () => {
-    cy.intercept('GET', '**/conversations/unassigned?*').as('loadUnassigned')
+  // There is one list, as in WhatsApp: the addresses of the old lists land on it.
+  for (const type of ['unassigned', 'assigned', 'mentioned']) {
+    it(`shows it when the old ${type} list address is opened`, () => {
+      cy.intercept('GET', '**/conversations/all?*').as('loadList')
 
-    cy.visit('/inboxes/unassigned')
-    cy.wait('@loadUnassigned')
-    cy.contains(contactName).should('exist')
-  })
+      cy.visit(`/inboxes/${type}`)
+      cy.wait('@loadList')
+      cy.location('pathname').should('eq', '/inboxes/all')
+      cy.contains(contactName).should('exist')
+    })
+  }
 
   it('renders the first message as an inbound bubble', () => {
     openConversation()
@@ -165,7 +169,8 @@ describe('Incoming conversation', () => {
     bubbleFor(firstInbound).find('div.text-left').should('have.class', 'items-start')
     bubbleFor(firstInbound)
       .find('.message-bubble')
-      .should('not.have.class', 'bg-secondary')
+      .should('have.class', 'chat-bubble-in')
+      .and('not.have.class', 'chat-bubble-out')
       .and('not.have.class', 'bg-private')
   })
 
@@ -184,7 +189,8 @@ describe('Incoming conversation', () => {
     bubbleFor(replyBody).find('div.text-left').should('have.class', 'items-end')
     bubbleFor(replyBody)
       .find('.message-bubble')
-      .should('have.class', 'bg-secondary')
+      .should('have.class', 'chat-bubble-out')
+      .and('not.have.class', 'chat-bubble-in')
       .and('not.have.class', 'bg-private')
   })
 
@@ -203,7 +209,8 @@ describe('Incoming conversation', () => {
     bubbleFor(secondInbound).find('div.text-left').should('have.class', 'items-start')
     bubbleFor(secondInbound)
       .find('.message-bubble')
-      .should('not.have.class', 'bg-secondary')
+      .should('have.class', 'chat-bubble-in')
+      .and('not.have.class', 'chat-bubble-out')
       .and('not.have.class', 'bg-private')
   })
 })

@@ -242,7 +242,8 @@ describe('Private note permissions', () => {
         cy.contains('button', /^Private note$/).should('have.attr', 'data-state', 'active')
       }
 
-      cy.get('button[aria-label="More actions"]').click()
+      // The list and every message have a "More actions" menu too; this one is the conversation's.
+      cy.get('.chat-wallpaper').prev().find('button[aria-label="More actions"]').click()
       cy.contains('[role="menuitem"]', 'Download transcript').should('exist')
       cy.contains('[role="menuitem"]', 'Summarize with AI').should(
         combination.canPrivateNote ? 'exist' : 'not.exist'

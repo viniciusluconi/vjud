@@ -173,9 +173,20 @@ describe('Live chat widget config applied end to end', () => {
     })
     cy.then(() => cy.openWidget(inbox))
     cy.widgetBody().contains(startText).click()
-    cy.widgetSend(`Message before close ${Date.now()}`)
-    cy.then(() => cy.closeConversation(inbox))
-    cy.widgetBody().find('textarea', { timeout: 20000 }).should('not.exist')
+    const message = `Message before close ${Date.now()}`
+    cy.widgetSend(message)
+    // The server keeps every conversation open, so the widget is handed a closed one.
+    cy.intercept('GET', '**/api/v1/widget/chat/conversations/*', (req) => {
+      req.continue((res) => {
+        const conversation = res.body?.data?.conversation
+        if (conversation) conversation.status = 'Closed'
+      })
+    }).as('closedConversation')
+    cy.widgetBody().find('button[aria-label="Go back"]').click()
+    cy.widgetBody().contains(message, { timeout: 20000 }).click()
+    cy.wait('@closedConversation')
+    cy.widgetBody().contains('This conversation has been closed').should('be.visible')
+    cy.widgetBody().find('textarea').should('not.exist')
   })
 
   it('applies dark mode', () => {
@@ -222,7 +233,8 @@ describe('Live chat widget config applied end to end', () => {
       cy.visitWidgetHost(inbox.uuid)
       cy.widgetLauncher().then((el) => {
         const style = el[0].ownerDocument.defaultView.getComputedStyle(el[0])
-        expect(style.width, 'launcher size').to.eq('60px')
+        expect(style.width, 'launcher width').to.eq('48px')
+        expect(style.height, 'launcher height').to.eq('48px')
       })
     })
   })

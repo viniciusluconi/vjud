@@ -98,8 +98,8 @@ describe('Login Component', () => {
         // Wait for API call
         cy.wait('@loginSuccess')
 
-        // Verify redirection to inboxes page
-        cy.url().should('include', '/inboxes/assigned')
+        // Verify redirection to the conversation list
+        cy.location('pathname').should('eq', '/inboxes/all')
     })
 
     it('should validate email format', () => {
@@ -163,11 +163,11 @@ describe('Logout', () => {
     beforeEach(() => {
         cy.viewport(1440, 900)
         cy.login()
-        cy.visit('/inboxes/assigned')
+        cy.visit('/inboxes/all')
     })
 
     const clickLogout = () => {
-        cy.contains('button', 'System').click()
+        cy.get('button[aria-label="System"]').click()
         cy.contains('[role="menuitem"]', /log\s*out/i).click()
     }
 
@@ -179,7 +179,7 @@ describe('Logout', () => {
         clickLogout()
         cy.wait('@logoutFailure')
         cy.contains('Logout failed. Try again.').should('be.visible')
-        cy.location('pathname').should('eq', '/inboxes/assigned')
+        cy.location('pathname').should('eq', '/inboxes/all')
         cy.request('/api/v1/agents/me').its('status').should('eq', 200)
     })
 

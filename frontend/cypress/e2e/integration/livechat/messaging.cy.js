@@ -75,17 +75,21 @@ describe('Live chat widget messaging', () => {
     cy.then(() => send('x'.repeat(10001)).its('status').should('eq', 400))
   })
 
-  it('pushes a conversation update when the agent changes status', () => {
+  it('pushes a conversation update when the conversation is assigned to an agent', () => {
     cy.then(() =>
-      cy
-        .api('PUT', `/api/v1/conversations/${session.conversationUuid}/status`, { status: 'Resolved' })
-        .its('status')
-        .should('eq', 200)
+      cy.api('GET', '/api/v1/agents/me').then(({ body: me }) =>
+        cy
+          .api('PUT', `/api/v1/conversations/${session.conversationUuid}/assignee/user`, {
+            assignee_id: me.data.id
+          })
+          .its('status')
+          .should('eq', 200)
+      )
     )
     cy.then(() =>
       cy.waitForFrame(
         () => socket.received.some((m) => m.type === 'conversation_update'),
-        'status change never reached the widget'
+        'assignment never reached the widget'
       )
     )
   })

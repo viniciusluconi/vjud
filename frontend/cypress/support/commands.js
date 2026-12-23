@@ -82,3 +82,51 @@ Cypress.Commands.add('api', (method, path, body, options = {}) => {
     })
   })
 })
+
+// Conversations are never resolved, so the CSAT survey goes out through an automation rule.
+// Runs the survey once for a conversation by changing its priority, then drops the rule.
+Cypress.Commands.add('sendCsatSurvey', (inboxId, conversationUuid) => {
+  cy.api('POST', '/api/v1/automations/rules', {
+    name: `Cypress CSAT ${inboxId} ${Date.now()}`,
+    description: 'Sends the CSAT survey on a priority change',
+    type: 'conversation_update',
+    enabled: true,
+    events: ['conversation.priority.change'],
+    rules: [
+      {
+        group_operator: 'AND',
+        groups: [
+          {
+            logical_op: 'AND',
+            rules: [
+              {
+                field: 'inbox',
+                field_type: 'conversation',
+                operator: 'equals',
+                value: String(inboxId),
+                case_sensitive_match: false
+              }
+            ]
+          }
+        ],
+        actions: [{ type: 'send_csat', value: [] }]
+      }
+    ]
+  }).then(({ body }) => {
+    const ruleId = body.data.id
+    cy.api('PUT', `/api/v1/conversations/${conversationUuid}/priority`, { priority: 'High' })
+      .its('status')
+      .should('eq', 200)
+    const surveySent = (attempt = 0) => {
+      cy.api('GET', `/api/v1/conversations/${conversationUuid}/messages?page=1`).then(({ body: page }) => {
+        if (page.data.results.some((message) => message.meta?.is_csat)) return
+        expect(attempt, 'attempts to find the survey in the conversation').to.be.lessThan(20)
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- the rule runs in the background
+        cy.wait(500)
+        surveySent(attempt + 1)
+      })
+    }
+    surveySent()
+    cy.api('DELETE', `/api/v1/automations/rules/${ruleId}`)
+  })
+})

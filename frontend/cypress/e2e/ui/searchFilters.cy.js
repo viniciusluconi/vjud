@@ -4,6 +4,7 @@ const searchPath = `/inboxes/search?q=${term}`
 const appliedRange = 'created=2026-01-01,2026-01-31'
 
 const filterTrigger = (label) => cy.contains('main button[role="combobox"]', label)
+const openMoreFilters = () => cy.contains('main button', 'More filters').click()
 const pickOption = (label) => cy.get('[role="option"]').contains(label).click()
 const dayCell = (date) => cy.get(`[data-reka-calendar-cell-trigger][data-value="${date}"]`).first()
 
@@ -15,15 +16,17 @@ describe('Search filters', () => {
 
   it('clears a filter when its current value is picked again', () => {
     cy.visit(searchPath)
-    filterTrigger('Status').click()
-    pickOption('Open')
-    cy.location('search').should('match', /status=\d+/)
+    openMoreFilters()
+    filterTrigger('Status').should('not.exist')
+    filterTrigger('Priority').click()
+    pickOption('High')
+    cy.location('search').should('match', /priority=\d+/)
     cy.contains('main button', 'Clear filters').should('be.visible')
 
-    filterTrigger('Open').click()
-    pickOption('Open')
-    cy.location('search').should('not.include', 'status=')
-    filterTrigger('Status').should('be.visible')
+    filterTrigger('High').click()
+    pickOption('High')
+    cy.location('search').should('not.include', 'priority=')
+    filterTrigger('Priority').should('be.visible')
     cy.contains('main button', 'Clear filters').should('not.exist')
   })
 

@@ -383,7 +383,7 @@ describe('WhatsApp channel', () => {
       .should('be.oneOf', [400, 404])
   })
 
-  it('provisions the CSAT template and sends it when the conversation is resolved', () => {
+  it('provisions the CSAT template and sends it when an automation rule asks for the survey', () => {
     let csatName
     cy.then(() => {
       csatName = `libredesk_csat_${inboxID}`
@@ -411,9 +411,7 @@ describe('WhatsApp channel', () => {
       (template) => template?.status === 'APPROVED'
     )
 
-    cy.api('PUT', `/api/v1/conversations/${conversationUUID}/status`, { status: 'Resolved' })
-      .its('status')
-      .should('eq', 200)
+    cy.then(() => cy.sendCsatSurvey(inboxID, conversationUUID))
 
     cy.waPoll(
       'the survey to be sent',
@@ -425,11 +423,11 @@ describe('WhatsApp channel', () => {
     })
   })
 
-  it('reopens the resolved conversation when the contact writes back', () => {
+  it('keeps the same open conversation when the contact writes back', () => {
     post(
       inbound({
         from: waID,
-        id: `wamid.REOPEN.${stamp}`,
+        id: `wamid.BACK.${stamp}`,
         timestamp: hoursAgo(0),
         type: 'text',
         text: { body: 'still broken' }
@@ -439,13 +437,13 @@ describe('WhatsApp channel', () => {
       .should('eq', 200)
 
     cy.waPoll(
-      'the conversation to reopen',
-      () => cy.api('GET', `/api/v1/conversations/${conversationUUID}`).then(({ body }) => body.data),
-      (conversation) => conversation.status === 'Open'
+      'the message to land on the same conversation',
+      () => messages(),
+      (list) => list.some((m) => m.content?.includes('still broken'))
     )
-    messages().then((list) => {
-      expect(list.find((m) => m.content?.includes('still broken')), 'reopening message').to.exist
-    })
+    cy.api('GET', `/api/v1/conversations/${conversationUUID}`)
+      .its('body.data.status')
+      .should('eq', 'Open')
   })
 
   it('drops inbound messages while the inbox is disabled', () => {

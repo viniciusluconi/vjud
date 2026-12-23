@@ -1,8 +1,9 @@
-// The steps run in order and share the view created by the first one.
+// Views are created from the command palette. No screen edits or deletes one: the filter builder's
+// load, edit, rename and delete steps are covered by sharedViewForm.cy.js, and the API by api/views.cy.js.
 
 const stamp = Date.now()
 const viewName = `Cypress user view ${stamp}`
-const renamedView = `Cypress user view ${stamp} edited`
+const FIELD = /^Last interaction by$/
 
 const dialog = () => cy.get('[role="dialog"]')
 
@@ -29,21 +30,17 @@ const awaitFocusedName = () => {
   dialog().find('input[name="name"]').should('be.focused')
 }
 
-const openCreateDialog = () => {
-  cy.visit('/inboxes/assigned')
-  cy.contains('My inbox').should('be.visible')
-  // The add button is a bare icon that only appears on hover, so reach it through the section label.
-  cy.contains('.sidebar-section-label', /^Views$/)
-    .siblings('div')
-    .find('svg')
-    .click({ force: true })
-  awaitFocusedName()
+// There is no list of views to click on, only the command palette.
+const openPalette = (text) => {
+  cy.visit('/inboxes/all')
+  cy.get('button[aria-label="New conversation"]').should('be.visible')
+  cy.get('body').trigger('keydown', { key: 'k', code: 'KeyK', ctrlKey: true })
+  cy.get('[cmdk-input-wrapper] input').type(text)
 }
 
-const openEditDialog = (name) => {
-  cy.visit('/inboxes/assigned')
-  cy.contains('button', name).parent().find('button[aria-haspopup="menu"]').click()
-  cy.get('[role="menuitem"]').contains('Edit').click()
+const openCreateDialog = () => {
+  openPalette('new view')
+  cy.contains('[role="option"]', /^New view/).click()
   awaitFocusedName()
 }
 
@@ -60,7 +57,22 @@ const setName = (value, attempt = 0) => {
 const save = () => dialog().find('button[type="submit"]').click()
 
 describe('User view form', () => {
-  let viewId
+  const viewIds = []
+  let sentFilters
+
+  const fieldsOf = (group) => group.rules.map((rule) => rule.field)
+
+  const saveAndCheck = (check) => {
+    cy.intercept('POST', '**/api/v1/views/me').as('createView')
+    save()
+    cy.wait('@createView').then(({ request, response }) => {
+      expect(response.statusCode).to.eq(200)
+      viewIds.push(response.body.data.id)
+      check(request.body.filters)
+      expect(response.body.data.filters, 'stored as sent').to.deep.eq(request.body.filters)
+    })
+    dialog().should('not.exist')
+  }
 
   // radix-vue focuses the operator trigger it just unmounted, and Cypress fails on uncaught errors.
   Cypress.on('uncaught:exception', (err) => !err.message.includes("reading 'focus'"))
@@ -73,7 +85,9 @@ describe('User view form', () => {
   after(() => {
     cy.login()
     cy.then(() => {
-      if (viewId) cy.api('DELETE', `/api/v1/views/me/${viewId}`, null, { failOnStatusCode: false })
+      for (const id of viewIds) {
+        cy.api('DELETE', `/api/v1/views/me/${id}`, null, { failOnStatusCode: false })
+      }
     })
   })
 
@@ -105,7 +119,7 @@ describe('User view form', () => {
 
     openCreateDialog()
     setName(viewName)
-    pick(0, 0, 'field', /^Status$/)
+    pick(0, 0, 'field', FIELD)
     save()
 
     cy.get('@createView.all').should('have.length', 0)
@@ -117,14 +131,15 @@ describe('User view form', () => {
 
     openCreateDialog()
     setName(viewName)
-    condition(0, 0, /^Status$/, /^equals$/, 'Open')
+    condition(0, 0, FIELD, /^equals$/, 'Contact')
     save()
 
     cy.wait('@createView').then(({ request, response }) => {
       expect(response.statusCode).to.eq(200)
-      viewId = response.body.data.id
+      viewIds.push(response.body.data.id)
 
       const filters = request.body.filters
+      sentFilters = filters
       expect(filters, 'filters is an object, not a legacy array').to.be.an('object')
       expect(filters.logic).to.eq('AND')
       expect(filters.rules).to.have.length(1)
@@ -132,175 +147,113 @@ describe('User view form', () => {
       expect(filters.rules[0].rules).to.have.length(1)
       expect(filters.rules[0].rules[0]).to.deep.include({
         model: 'conversations',
-        field: 'status_id',
-        operator: 'equals'
+        field: 'last_interaction_sender',
+        operator: 'equals',
+        value: 'contact'
       })
       expect(JSON.stringify(filters), 'no UI-only keys on the wire').to.not.contain('__id')
     })
 
     dialog().should('not.exist')
-    cy.contains('button', viewName).should('exist')
   })
 
-  it('loads the saved filter back into the builder', () => {
-    openEditDialog(viewName)
+  it('lists the saved view in the command palette', () => {
+    openPalette(viewName)
+    cy.contains('[role="option"]', viewName).should('be.visible')
+  })
 
-    dialog().find('input[name="name"]').should('have.value', viewName)
-    dialog().find('[data-cy="filter-group"]').should('have.length', 1)
-    dialog().find('[data-cy="filter-row"]').should('have.length', 1)
-    row(0, 0).find('[data-cy="filter-field"]').should('contain.text', 'Status')
-    row(0, 0).find('[data-cy="filter-operator"]').should('contain.text', 'equals')
-    row(0, 0).find('[data-cy="filter-value"]').should('contain.text', 'Open')
+  it('stores the filter exactly as it was sent', () => {
+    cy.api('GET', '/api/v1/views/me').then(({ body }) => {
+      const saved = body.data.find((view) => view.id === viewIds[0])
+      expect(saved.name).to.eq(viewName)
+      expect(saved.filters).to.deep.eq(sentFilters)
+    })
   })
 
   it('holds three conditions in one group joined by ALL', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
+    openCreateDialog()
+    setName(`${viewName} three`)
+    condition(0, 0, FIELD, /^equals$/, 'Contact')
     dialog().contains('button', 'Add condition').click()
     condition(0, 1, /^Priority$/, /^equals$/, 'High')
     dialog().contains('button', 'Add condition').click()
     condition(0, 2, /^Assign team$/, /^set$/)
-    save()
 
-    cy.wait('@updateView').then(({ request, response }) => {
-      expect(response.statusCode).to.eq(200)
-      const filters = request.body.filters
+    saveAndCheck((filters) => {
       expect(filters.rules, 'still one group').to.have.length(1)
       expect(filters.rules[0].logic).to.eq('AND')
-      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq([
-        'status_id',
+      expect(fieldsOf(filters.rules[0])).to.deep.eq([
+        'last_interaction_sender',
         'priority_id',
         'assigned_team_id'
       ])
     })
   })
 
-  it('switches that group to ANY and persists OR', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
-    dialog().find('[data-cy="filter-row"]').should('have.length', 3)
+  it('switches a group to ANY and sends OR', () => {
+    openCreateDialog()
+    setName(`${viewName} any`)
+    condition(0, 0, FIELD, /^equals$/, 'Contact')
+    dialog().contains('button', 'Add condition').click()
+    condition(0, 1, /^Priority$/, /^equals$/, 'High')
     dialog().contains('button', 'ALL').click()
     dialog().contains('button', 'ANY').should('exist')
-    save()
 
-    cy.wait('@updateView').then(({ request }) => {
-      expect(request.body.filters.rules[0].logic).to.eq('OR')
+    saveAndCheck((filters) => {
+      expect(filters.rules[0].logic).to.eq('OR')
+      expect(filters.rules[0].rules).to.have.length(2)
     })
-
-    openEditDialog(viewName)
-    dialog().contains('button', 'ANY').should('exist')
   })
 
-  it('adds a second group and keeps each group its own logic', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
+  const buildTwoGroups = (name) => {
+    openCreateDialog()
+    setName(name)
+    condition(0, 0, FIELD, /^equals$/, 'Contact')
+    dialog().contains('button', 'Add condition').click()
+    condition(0, 1, /^Assign team$/, /^set$/)
+    dialog().contains('button', 'ALL').click()
+    dialog().contains('button', 'ANY').should('exist')
     dialog().contains('button', 'Add group').click()
     dialog().find('[data-cy="filter-group"]').should('have.length', 2)
     condition(1, 0, /^Priority$/, /^equals$/, 'Low')
     dialog().find('[data-cy="filter-group"]').eq(1).contains('button', 'Add condition').click()
-    condition(1, 1, /^Status$/, /^equals$/, 'Closed')
-    save()
+    condition(1, 1, FIELD, /^equals$/, 'Agent')
+  }
 
-    cy.wait('@updateView').then(({ request, response }) => {
-      expect(response.statusCode).to.eq(200)
-      const filters = request.body.filters
+  it('adds a second group and keeps each group its own logic', () => {
+    buildTwoGroups(`${viewName} groups`)
+
+    saveAndCheck((filters) => {
       expect(filters.rules, 'two groups').to.have.length(2)
       expect(filters.logic, 'groups joined by AND until toggled').to.eq('AND')
       expect(filters.rules[0].logic, 'first group keeps its ANY').to.eq('OR')
-      expect(filters.rules[0].rules).to.have.length(3)
+      expect(fieldsOf(filters.rules[0])).to.deep.eq(['last_interaction_sender', 'assigned_team_id'])
       expect(filters.rules[1].logic).to.eq('AND')
-      expect(filters.rules[1].rules.map((r) => r.field)).to.deep.eq(['priority_id', 'status_id'])
+      expect(fieldsOf(filters.rules[1])).to.deep.eq(['priority_id', 'last_interaction_sender'])
     })
   })
 
   it('switches the connector between the two groups to OR', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
-    dialog().find('[data-cy="filter-group"]').should('have.length', 2)
+    buildTwoGroups(`${viewName} connector`)
     dialog().contains('button', 'AND').click()
     dialog().contains('button', 'OR').should('exist')
-    save()
 
-    cy.wait('@updateView').then(({ request }) => {
-      const filters = request.body.filters
+    saveAndCheck((filters) => {
       expect(filters.logic, 'groups now joined by OR').to.eq('OR')
       expect(filters.rules[0].logic, 'inner logic untouched').to.eq('OR')
       expect(filters.rules[1].logic).to.eq('AND')
     })
-
-    openEditDialog(viewName)
-    dialog().contains('button', 'OR').should('exist')
-  })
-
-  it('re-saves a two-group tree byte for byte', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    cy.api('GET', '/api/v1/views/me').then(({ body }) => {
-      const loaded = body.data.find((v) => v.id === viewId).filters
-
-      openEditDialog(viewName)
-      dialog().find('[data-cy="filter-group"]').should('have.length', 2)
-      save()
-
-      cy.wait('@updateView').then(({ request }) => {
-        expect(request.body.filters, 'round trip is stable').to.deep.eq(loaded)
-      })
-    })
   })
 
   it('removes a group and drops only that group', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
+    buildTwoGroups(`${viewName} removed`)
     dialog().find('[aria-label="Remove group"]').should('have.length', 2).last().click()
     dialog().find('[data-cy="filter-group"]').should('have.length', 1)
-    save()
 
-    cy.wait('@updateView').then(({ request }) => {
-      const filters = request.body.filters
+    saveAndCheck((filters) => {
       expect(filters.rules).to.have.length(1)
-      expect(filters.rules[0].rules.map((r) => r.field)).to.deep.eq([
-        'status_id',
-        'priority_id',
-        'assigned_team_id'
-      ])
-    })
-  })
-
-  it('persists a rename', () => {
-    cy.intercept('PUT', `**/api/v1/views/me/${viewId}`).as('updateView')
-
-    openEditDialog(viewName)
-    setName(renamedView)
-    dialog().find('input[name="name"]').should('have.value', renamedView)
-    save()
-
-    cy.wait('@updateView').then(({ request, response }) => {
-      expect(response.statusCode).to.eq(200)
-      expect(request.body.name, 'name on the wire').to.eq(renamedView)
-    })
-    cy.api('GET', '/api/v1/views/me').then(({ body }) => {
-      expect(body.data.find((v) => v.id === viewId).name, 'stored name').to.eq(renamedView)
-    })
-    cy.contains('button', renamedView).should('exist')
-  })
-
-  it('deletes the view from the sidebar', () => {
-    cy.intercept('DELETE', `**/api/v1/views/me/${viewId}`).as('deleteView')
-
-    cy.visit('/inboxes/assigned')
-    cy.contains('button', renamedView).parent().find('button[aria-haspopup="menu"]').click()
-    cy.get('[role="menuitem"]').contains('Delete').click()
-    cy.get('[role="alertdialog"]').contains('button', 'Delete').click()
-
-    cy.wait('@deleteView').its('response.statusCode').should('eq', 200)
-    cy.contains('button', renamedView).should('not.exist')
-    cy.then(() => {
-      viewId = null
+      expect(filters.rules[0].logic).to.eq('OR')
+      expect(fieldsOf(filters.rules[0])).to.deep.eq(['last_interaction_sender', 'assigned_team_id'])
     })
   })
 })
