@@ -1,0 +1,126 @@
+import { screen, userEvent } from '@testing-library/react-native'
+
+import type { Conversation, Message } from '@/api/types/atendimento'
+import { renderUi, signInAs } from '../../../../testes/render'
+import { openConversation, ThreadContext, type ThreadActions } from './context'
+import { MessageBubble } from './MessageBubble'
+import { answer, attachment, conversation, ME, message } from './testMessages'
+
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(), setAudioModeAsync: jest.fn() }))
+jest.mock('./videoPoster', () => ({ useVideoPoster: () => undefined }))
+
+const actions = {
+  showQuoted: jest.fn(),
+  openFile: jest.fn(),
+  openMenu: jest.fn(),
+  openReactions: jest.fn(),
+  forward: jest.fn(),
+  openFailure: jest.fn(),
+  reply: jest.fn()
+} satisfies ThreadActions
+
+const show = (
+  of: Message,
+  { first = true, ...fields }: { first?: boolean } & Partial<Conversation> = {}
+) =>
+  renderUi(
+    <ThreadContext value={{ conversation: openConversation(conversation(fields)), actions }}>
+      <MessageBubble message={of} first={first} last />
+    </ThreadContext>
+  )
+
+const colleague = (fields: Partial<Message> = {}) =>
+  answer({
+    sender_id: 9,
+    author: { ...answer().author, id: 9, first_name: 'Rafael', last_name: 'Moreira' },
+    ...fields
+  })
+const press = (name: string) => userEvent.press(screen.getByRole('button', { name }))
+const forward = () => screen.queryByRole('button', { name: 'Encaminhar' })
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  signInAs(ME.permissions)
+})
+
+describe('whose it is', () => {
+  test('the person does not read their own name, and VoiceOver says that it is theirs', async () => {
+    await show(answer())
+    expect(screen.queryByText('Helena Duarte')).toBeNull()
+    expect(screen.getByLabelText(/^Você, .*Enviada$/)).toBeOnTheScreen()
+  })
+
+  test('a colleague is named once, over the first of what they said', async () => {
+    await show(colleague())
+    expect(screen.getByText('Rafael Moreira')).toBeOnTheScreen()
+    expect(screen.queryByLabelText(/^Você/)).toBeNull()
+    await screen.unmount()
+    await show(colleague(), { first: false })
+    expect(screen.queryByText('Rafael Moreira')).toBeNull()
+  })
+
+  test('the contact is already named by the header', async () => {
+    await show(message())
+    expect(screen.queryByText('Marcos Antunes')).toBeNull()
+  })
+})
+
+test('an emoji beside a picture pasted in the text does not hide it', async () => {
+  const picture = '<img src="https://exemplo.invalid/a.png">'
+  await show(answer({ content_type: 'html', content: `<p>👍</p>${picture}` }), {
+    inbox_channel: 'email'
+  })
+  expect(screen.getByRole('imagebutton')).toBeOnTheScreen()
+})
+
+test('one that was not sent has a mark beside it, which opens what can be done', async () => {
+  const failed = answer({ status: 'failed' })
+  await show(failed)
+  await press('Mensagem não enviada')
+  expect(actions.openFailure).toHaveBeenCalledWith(failed, undefined)
+})
+
+describe('the shortcut to forward', () => {
+  const photo = message({ content: '', attachments: [attachment()] })
+
+  test('is beside a photo', async () => {
+    await show(photo)
+    await press('Encaminhar')
+    expect(actions.forward).toHaveBeenCalledWith(photo)
+  })
+
+  test('is not there for who cannot send', async () => {
+    signInAs(['messages:read'])
+    await show(photo)
+    expect(screen.getByRole('imagebutton', { name: 'Abrir foto, foto.jpg' })).toBeOnTheScreen()
+    expect(forward()).toBeNull()
+  })
+
+  test('is neither beside a sticker, a text, nor an e-mail with a photo', async () => {
+    const sticker = attachment({ name: 'figurinha.webp', content_type: 'image/webp' })
+    await show(message({ content: '', attachments: [sticker] }))
+    expect(forward()).toBeNull()
+    await screen.unmount()
+    await show(message())
+    expect(forward()).toBeNull()
+    await screen.unmount()
+    await show(photo, { inbox_channel: 'email' })
+    expect(forward()).toBeNull()
+  })
+})
+
+test('the reactions are read together, and open who reacted', async () => {
+  const reaction = (emoji: string, from: 'agent' | 'contact') => ({
+    emoji,
+    from,
+    user_id: 7,
+    name: 'Helena Duarte',
+    at: '2026-12-22T10:00:00Z'
+  })
+  const reacted = message({
+    meta: { reactions: [reaction('👍', 'contact'), reaction('❤️', 'agent')] }
+  })
+  await show(reacted)
+  await press('2 reações: 👍 ❤️')
+  expect(actions.openReactions).toHaveBeenCalledWith(reacted)
+})

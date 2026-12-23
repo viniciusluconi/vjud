@@ -1,0 +1,81 @@
+# The main screens, for who already signed in.
+appId: com.viniciusluconi.vjud
+---
+- takeScreenshot: 10-inicio
+- swipe:
+    direction: UP
+- swipe:
+    direction: UP
+- takeScreenshot: 11-inicio-prazos
+- tapOn:
+    id: aba-intimacoes
+- waitForAnimationToEnd
+- takeScreenshot: 20-intimacoes
+- tapOn:
+    id: aba-processos
+- waitForAnimationToEnd
+- takeScreenshot: 30-processos
+- tapOn:
+    id: aba-conversas
+- waitForAnimationToEnd
+- takeScreenshot: 50-conversas
+- tapOn:
+    id: aba-mais
+- waitForAnimationToEnd
+- takeScreenshot: 80-mais
+# The first time, the iPhone asks if a link may open the app.
+- openLink: vjud://mais
+- tapOn:
+    text: Abrir
+    optional: true
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 31-processo-analise, ENDERECO: 'processo/${PROCESSO}?aba=analise' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 32-processo-peca, ENDERECO: 'processo/${PROCESSO}?aba=peca' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 33-processo-peticoes, ENDERECO: 'processo/${PROCESSO}?aba=peticoes' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 34-processo-intimacoes, ENDERECO: 'processo/${INCERTO}?aba=intimacoes' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 35-processo-autos, ENDERECO: 'processo/${PROCESSO}?aba=autos' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 51-conversa-whatsapp, ENDERECO: 'conversa/${WHATSAPP}' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 52-conversa-email, ENDERECO: 'conversa/${EMAIL}' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 53-conversa-detalhes, ENDERECO: 'conversa/detalhes?uuid=${WHATSAPP}' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 54-busca, ENDERECO: busca }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 60-contatos, ENDERECO: contatos }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 61-contato, ENDERECO: 'contatos/${CONTATO}' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 70-calculo, ENDERECO: calculo }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 71-aprendizado, ENDERECO: aprendizado }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 81-notificacoes, ENDERECO: notificacoes }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 82-avisos, ENDERECO: conta/avisos }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 83-aparelhos, ENDERECO: conta/aparelhos }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 84-perfil, ENDERECO: conta/perfil }

@@ -1,0 +1,20 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "types": ["jest", "node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@web/viajud/*": ["../frontend/apps/main/src/features/viajud/lib/*"],
+      "@web/textos": ["../i18n/pt-BR.json"],
+      "@main/*": ["../frontend/apps/main/src/*"],
+      "@main/api/viajud": ["./src/shared/webApi.ts"],
+      "@shared-ui/*": ["../frontend/shared-ui/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "modules/**/*.ts", "modules/**/*.tsx", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

@@ -20,6 +20,7 @@ import (
 	activitylog "github.com/abhinavxd/libredesk/internal/activity_log"
 	"github.com/abhinavxd/libredesk/internal/ai"
 	"github.com/abhinavxd/libredesk/internal/aiagent"
+	"github.com/abhinavxd/libredesk/internal/appsession"
 	auth_ "github.com/abhinavxd/libredesk/internal/auth"
 	"github.com/abhinavxd/libredesk/internal/authz"
 	businesshours "github.com/abhinavxd/libredesk/internal/business_hours"
@@ -106,6 +107,7 @@ type App struct {
 	fs                 stuffbin.FileSystem
 	consts             atomic.Value
 	auth               *auth_.Auth
+	appSession         *appsession.Manager
 	sessionsMu         sync.RWMutex
 	authz              *authz.Enforcer
 	i18n               *i18n.I18n
@@ -275,7 +277,7 @@ func main() {
 		userNotification            = initUserNotification(db, i18n)
 		notificationPreference      = initNotificationPreference(db, i18n)
 		replyDeliveryChecker        = initReplyDeliveryChecker(userNotification, user, notificationPreference)
-		pushNotification            = initPushNotification(db, settings, i18n, replyDeliveryChecker)
+		pushNotification            = initPushNotification(db, settings, i18n, replyDeliveryChecker, userNotification)
 		notificationEmailQueue      = initNotificationEmailQueue(db, notifier, replyDeliveryChecker)
 		notifDispatcher             = initNotifDispatcher(userNotification, notificationPreference, pushNotification, notificationEmailQueue, wsHub, ko.Bool("notification.email.enabled"))
 		automation                  = initAutomationEngine(db, i18n)
@@ -340,6 +342,7 @@ func main() {
 		oidc:             oidc,
 		i18n:             i18n,
 		auth:             auth,
+		appSession:       initAppSession(db, i18n),
 		media:            media,
 		setting:          settings,
 		inbox:            inbox,
@@ -418,6 +421,9 @@ func main() {
 		MaxRequestBodySize:   ko.MustInt("app.server.max_body_size"),
 		MaxKeepaliveDuration: ko.MustDuration("app.server.keepalive_timeout"),
 		ReadBufferSize:       ko.Int("app.server.read_buffer_size"),
+
+		// A malformed request would go to the log with its headers, and the session with them.
+		SecureErrorLogMessage: true,
 	}
 
 	go func() {

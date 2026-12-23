@@ -1,0 +1,114 @@
+# What opens over the screens and follows the finger, for who already signed in: the iPhone's own menus, questions and
+# sheets, and what is seen behind the bars.
+appId: com.viniciusluconi.vjud
+---
+# The app opens again on its tabs, with the session kept in the Keychain.
+- launchApp
+- extendedWaitUntil:
+    visible: Próximos prazos
+    timeout: 60000
+- tapOn:
+    id: aba-processos
+- waitForAnimationToEnd
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: 36-processos-rolada
+
+- tapOn:
+    id: aba-intimacoes
+- waitForAnimationToEnd
+- tapOn:
+    text: Selecionar processo.*
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: 21-intimacoes-escolhidas
+- tapOn:
+    text: Mais ações
+    index: 0
+- waitForAnimationToEnd
+- takeScreenshot: 22-intimacoes-menu
+- tapOn:
+    point: 50%,4%
+- waitForAnimationToEnd
+
+- openLink: vjud://processo/${PROCESSO}?aba=peca
+- waitForAnimationToEnd
+- tapOn: Abrir a peça
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 37-peca-aberta
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: 38-peca-rolada
+- tapOn: Fechar
+
+- openLink: vjud://conversas
+- waitForAnimationToEnd
+- tapOn: Mais ações
+- waitForAnimationToEnd
+- takeScreenshot: 55-menu-da-barra
+- tapOn: Selecionar conversas
+- waitForAnimationToEnd
+- tapOn: Marcos Antunes.*
+- waitForAnimationToEnd
+- takeScreenshot: 56-conversas-escolhidas
+- tapOn: Cancelar
+- longPressOn: Marcos Antunes.*
+- waitForAnimationToEnd
+- takeScreenshot: 57-conversa-segurada
+# A touch outside closes the menu, and does not open what is under the finger.
+- tapOn:
+    point: 50%,4%
+- waitForAnimationToEnd
+- assertVisible:
+    id: aba-conversas
+- swipe:
+    from: Marcos Antunes.*
+    direction: LEFT
+    duration: 500
+- waitForAnimationToEnd
+- takeScreenshot: 58-conversa-puxada
+
+- openLink: vjud://conversa/${WHATSAPP}
+- waitForAnimationToEnd
+- tapOn: Mensagem
+- waitForAnimationToEnd
+- inputText: Bom dia, Marcos. O termo já está assinado.
+- waitForAnimationToEnd
+- takeScreenshot: 59-conversa-escrevendo
+- eraseText: 60
+- hideKeyboard
+- tapOn: Mais
+- waitForAnimationToEnd
+- takeScreenshot: 59-conversa-mais
+
+- openLink: vjud://conversa/${FOTO}
+- waitForAnimationToEnd
+- tapOn:
+    text: Abrir foto.*
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 62-foto
+- tapOn: Fechar
+
+- openLink: vjud://mais
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: Sair
+    direction: DOWN
+- tapOn: Sair
+- waitForAnimationToEnd
+- takeScreenshot: 85-pergunta
+- tapOn: Cancelar
+- assertVisible:
+    id: aba-mais
+
+- pressKey: Home
+- waitForAnimationToEnd
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- takeScreenshot: 90-icone

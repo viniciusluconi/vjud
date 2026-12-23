@@ -1,0 +1,41 @@
+# Signs in from a clean installation. SERVIDOR is the address of the server.
+appId: com.viniciusluconi.vjud
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: servidor
+    timeout: 60000
+- takeScreenshot: 01-servidor
+- tapOn:
+    id: servidor
+- inputText: ${SERVIDOR}
+- tapOn:
+    id: continuar
+- extendedWaitUntil:
+    visible:
+      id: email
+    timeout: 30000
+- takeScreenshot: 02-entrar
+- tapOn:
+    id: email
+- inputText: helena@exemplo.invalid
+- tapOn:
+    id: senha
+- inputText: SenhaDeTeste!123
+- tapOn:
+    id: entrar
+# The iPhone may offer to keep the password, over the first screen or a little before it.
+- extendedWaitUntil:
+    visible: Próximos prazos|Agora [Nn]ão
+    timeout: 60000
+- runFlow:
+    when:
+      visible: Agora [Nn]ão
+    commands:
+      - tapOn: Agora [Nn]ão
+- extendedWaitUntil:
+    visible: Próximos prazos
+    timeout: 60000

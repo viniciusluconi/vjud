@@ -1589,3 +1589,42 @@ AND m.text_content ~* '(https?://|www\.)[^[:space:]]'
 AND m.meta->>'deleted_at' IS NULL
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $2;
+
+-- name: get-last-messages
+-- The message each conversation's last_message came from, with its first file, for the app's list.
+-- last_message_at is the date of that message. Others may have the same one: a proactive message and the reply that
+-- opened the chat, told apart by the sender, or messages imported from the same second, of which the first counts.
+SELECT
+    c.uuid AS conversation_uuid,
+    c.contact_last_seen_at,
+    c.assigned_user_id,
+    c.assigned_team_id,
+    m.uuid,
+    m.type,
+    m.private,
+    m.status,
+    COALESCE(m.meta->>'provider_status', '') AS provider_status,
+    m.sender_id,
+    m.sender_type,
+    m.created_at,
+    COALESCE(f.content_type, '') AS content_type,
+    COALESCE(f.filename, '') AS file_name,
+    COALESCE(f.files, 0) AS files
+FROM conversations c
+JOIN LATERAL (
+    SELECT id, uuid, type, private, status, meta, sender_id, sender_type, created_at
+    FROM conversation_messages
+    WHERE conversation_id = c.id
+      AND created_at <= c.last_message_at
+      AND NOT COALESCE((meta->>'continuity_email')::boolean, false)
+    ORDER BY created_at DESC, sender_type = c.last_message_sender DESC, id
+    LIMIT 1
+) m ON true
+LEFT JOIN LATERAL (
+    SELECT content_type, filename, COUNT(*) OVER () AS files
+    FROM media
+    WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+    ORDER BY id
+    LIMIT 1
+) f ON true
+WHERE c.uuid = ANY($1::uuid[]);

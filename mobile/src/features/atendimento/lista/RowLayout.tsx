@@ -1,0 +1,207 @@
+import { use, type ReactNode } from 'react'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  type SharedValue
+} from 'react-native-reanimated'
+
+import { Icon } from '@/icons/Icon'
+import { avatarColor } from '@/lib/avatar'
+import { createStyles, greyFill, space, useTheme } from '@/theme'
+import { Mark } from '@/ui/controls'
+import { Uncovered } from '@/ui/SwipeRow'
+import { MAX_FONT_SCALE, Text } from '@/ui/Text'
+import type { Sign } from './preview'
+
+/** The size of the photo of a row. */
+export const PHOTO = 56
+/** How far the rows go aside to leave room for the circles, while conversations are selected. */
+export const ASIDE = 44
+/** How long the grey behind a row takes to leave, such as on coming back from its conversation. */
+const FADE_MS = 250
+
+interface Props {
+  /** Without one, the text begins at the edge. */
+  photo?: ReactNode
+  name: string
+  time?: string
+  unread?: boolean
+  /** What an e-mail is about, in a line of its own before the preview. */
+  subject?: ReactNode
+  /** Before the preview: how far a message got, or the kind of its file. */
+  signs?: Sign[]
+  preview: ReactNode
+  /** Under the preview, each in a block of its colour: the tags. They take its second line. */
+  labels?: string[]
+  /** How many lines the preview has. With more than two in all, the row is taller. */
+  lines?: number
+  /** The small marks at the end, under the time. */
+  marks?: ReactNode
+  /** Grey from side to side: under the finger, open or chosen. */
+  filled?: boolean
+  /** How far the row is aside, and whether its circle is there and marked. */
+  aside?: SharedValue<number>
+  selecting?: boolean
+  selected?: boolean
+}
+
+/** RowLayout is a row of the list as WhatsApp draws it: as tall as the others, whatever it has to say. */
+export function RowLayout({
+  photo,
+  name,
+  time,
+  unread,
+  subject,
+  signs,
+  preview,
+  labels,
+  lines = subject || labels?.length ? 1 : 2,
+  marks,
+  filled,
+  aside,
+  selecting,
+  selected = false
+}: Props) {
+  const styles = useStyles()
+  const isCard = use(Uncovered)
+  const { fontScale } = useWindowDimensions()
+  const scale = Math.min(fontScale, MAX_FONT_SCALE)
+  // The three lines of text grow with the phone's setting, and what is beside them stays in the middle.
+  const grown = (scale - 1) * 31
+  const moved = useAnimatedStyle(() => ({ marginLeft: aside?.get() ?? 0 }))
+  return (
+    <View>
+      {filled ? <Animated.View exiting={FadeOut.duration(FADE_MS)} style={styles.filled} /> : null}
+      {selecting ? (
+        <Animated.View
+          entering={FadeIn.duration(FADE_MS)}
+          exiting={FadeOut.duration(FADE_MS)}
+          style={[styles.circle, { top: 30 + grown }]}
+          pointerEvents="none"
+        >
+          <Mark checked={selected} />
+        </Animated.View>
+      ) : null}
+      <Animated.View style={[styles.row, moved]}>
+        {photo ? <View style={[styles.photo, { marginTop: 13 + grown }]}>{photo}</View> : null}
+        <View style={styles.text}>
+          <View style={styles.first}>
+            <Text size="base" weight="semibold" numberOfLines={1} style={styles.name}>
+              {name}
+            </Text>
+            {time ? (
+              <Text tabular color={unread ? 'success' : 'mutedForeground'}>
+                {time}
+              </Text>
+            ) : null}
+          </View>
+          <View style={[styles.second, { minHeight: 40 * scale }]}>
+            <View style={styles.preview}>
+              {subject && !labels?.length ? (
+                <Text weight="medium" color="mutedForeground" numberOfLines={1}>
+                  {subject}
+                </Text>
+              ) : null}
+              <Text color="mutedForeground" numberOfLines={lines}>
+                {signs?.map(({ icon, color = 'mutedForeground' }) => (
+                  <View key={icon} style={[styles.sign, icon === TWICE && styles.twice]}>
+                    <Icon name={icon} size={16} color={color} />
+                  </View>
+                ))}
+                {subject && labels?.length ? (
+                  <Text weight="medium" color="mutedForeground">
+                    {subject} ·{' '}
+                  </Text>
+                ) : null}
+                {preview}
+              </Text>
+              {labels?.length ? <Labels names={labels} /> : null}
+            </View>
+            <View style={[styles.marks, { marginTop: 2 + scale, minHeight: 18 * scale }]}>
+              {marks}
+            </View>
+          </View>
+          <View style={[styles.line, isCard && styles.hidden]} />
+        </View>
+      </Animated.View>
+    </View>
+  )
+}
+
+/** How many labels are written before how many more there are. */
+const SHOWN = 2
+
+/** Labels are the tags of a conversation, as WhatsApp's own: small blocks, each always of the same colour. */
+function Labels({ names }: { names: string[] }) {
+  const styles = useStyles()
+  const { colors } = useTheme()
+  const more = names.length - SHOWN
+  return (
+    <View style={styles.labels}>
+      {names.slice(0, SHOWN).map((name) => (
+        <View
+          key={name}
+          style={[styles.label, { backgroundColor: colors[avatarColor(name).content] }]}
+        >
+          <Text size="11" weight="semibold" color="card" uppercase numberOfLines={1}>
+            {name}
+          </Text>
+        </View>
+      ))}
+      {more > 0 ? (
+        <Text size="11" weight="semibold" color="mutedForeground">
+          +{more}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** The only sign wider than the others. */
+const TWICE = 'done-all-rounded'
+
+const useStyles = createStyles((colors) => ({
+  filled: { ...StyleSheet.absoluteFill, backgroundColor: greyFill(colors) },
+  circle: { position: 'absolute', left: 17 },
+  row: { flexDirection: 'row', paddingLeft: space(4) },
+  photo: { width: PHOTO, marginRight: space(3) },
+  text: { flex: 1, minWidth: 0, paddingTop: space(2) },
+  first: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: space(2),
+    paddingRight: space(4)
+  },
+  name: { flex: 1 },
+  second: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space(4),
+    paddingRight: space(4),
+    marginBottom: 9.33
+  },
+  preview: { flex: 1, minWidth: 0 },
+  labels: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingTop: 2 },
+  label: {
+    flexShrink: 1,
+    minHeight: 16,
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+    borderRadius: 4,
+    borderCurve: 'continuous'
+  },
+  // It stands on the line of the text; the gap after it is part of it.
+  sign: { width: 20, height: 13, justifyContent: 'center' },
+  twice: { width: 24 },
+  marks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: space(1.5),
+    minWidth: 18
+  },
+  line: { height: 1, marginRight: space(4), backgroundColor: colors.border },
+  hidden: { opacity: 0 }
+}))

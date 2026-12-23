@@ -1,0 +1,28 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# Xcode
+ios/build/
+ios/Pods/
+ios/.xcode.env.local
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+
+# Never in the repository: signing material and keys.
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+.env*
+build/
+build-*.log
+capturas/

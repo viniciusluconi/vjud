@@ -1,0 +1,7 @@
+# Opens one screen by its address and takes its picture. ENDERECO is the route and NOME the picture's name.
+appId: com.viniciusluconi.vjud
+---
+- openLink: vjud://${ENDERECO}
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: ${NOME}

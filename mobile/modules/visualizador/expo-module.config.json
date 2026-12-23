@@ -1,0 +1,7 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "modules": ["VisualizadorModule"],
+    "appDelegateSubscribers": ["PrivacyCover", "NoDiskCache"]
+  }
+}

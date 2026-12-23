@@ -1,0 +1,83 @@
+name: Enviar ao TestFlight
+
+# Sends the iPhone app to TestFlight, only for internal tests. Nothing here opens the simulator nor runs the tests of
+# the app. By hand it can only be started once it is in the main branch; until then a change in this file on the app's
+# branch starts it, and running it again gives a build with a larger number.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/amazing-lovelace-dm1k7q]
+    paths: ['.github/workflows/testflight.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+env:
+  NODE: '24'
+  # The same as in mobile.yml.
+  XCODE: '27.2'
+
+jobs:
+  conferir:
+    name: Cadastro na Apple
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+
+      - name: Segredos, identificador, app e grupo de teste
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node mobile/scripts/testflight.js conferir
+
+  enviar:
+    name: Build e envio
+    needs: conferir
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        working-directory: .
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Dependências nativas
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Arquivar, assinar na Apple e enviar
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The office's Vjud, already filled in on the sign-in screen.
+          EXPO_PUBLIC_SERVIDOR: https://luconi.pro
+          # The licences of the app lead to the code it was made from.
+          EXPO_PUBLIC_CODIGO: ${{ github.sha }}
+        run: scripts/enviar-testflight.sh

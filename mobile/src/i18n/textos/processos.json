@@ -1,0 +1,13 @@
+{
+  "app.case.alert.neverListed": "Este processo foi cadastrado pelo número e não está na lista de intimações do tribunal.",
+  "app.case.fetchOnly.description": "A peça pronta sai da aba Peça e não poderá ser protocolada até você gerar uma nova versão. Ela continua na aba Petições.",
+  "app.case.fetchOnly.title": "Só baixar os autos?",
+  "app.cases.register.canClose": "Você pode fechar esta tela. O aviso aparece quando terminar.",
+  "app.cases.register.digits": "O número completo tem 20 dígitos.",
+  "app.cases.register.uncertain": "A pesquisa pode ter terminado mesmo assim. Tente de novo: se o processo já estiver cadastrado, ele abre na hora.",
+  "app.files.noneFound": "Nenhum documento encontrado",
+  "app.files.search": "Buscar documento",
+  "app.petition.noneReason": "O motivo está na aba Análise.",
+  "app.petition.notYetDescription": "Use “Gerar peça” no alto da página. Para direcionar a redação, escreva antes a orientação abaixo.",
+  "app.rule.uncertain": "A regra pode ter sido criada. Confira no Aprendizado antes de gerar de novo."
+}

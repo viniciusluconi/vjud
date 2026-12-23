@@ -1,0 +1,22 @@
+{
+  "app.court.certificate": "O certificado é cadastrado no Viajud pelo computador.",
+  "app.court.filesTooLarge": "{name} não coube: os PDFs de um processo podem somar até 100 MB.",
+  "app.court.fillEproc": "Veja o que falta nos processos acima.",
+  "app.court.fillProjudi": "Escolha o movimento e descreva os documentos incluídos.",
+  "app.court.fillWaiver": "Falta conferir a pendência do cliente.",
+  "app.court.interrupted": "Não foi enviado: o envio parou porque o app saiu da tela.",
+  "app.court.leave": "Sair sem enviar",
+  "app.court.leaveDescription": "O que você preencheu será perdido. Nada foi enviado ao tribunal.",
+  "app.court.leaveTitle": "Sair desta conferência?",
+  "app.court.notSeen": "Este pedido ainda não aparece no processo.",
+  "app.court.readAgain": "Atualizar a situação",
+  "app.court.readAll": "Leia até o fim para liberar o botão.",
+  "app.court.sending": "Enviando… Aguarde a resposta nesta tela.",
+  "app.court.sendingOf": "Enviando {current} de {count}… Aguarde nesta tela.",
+  "app.court.situation": "Situação agora",
+  "app.court.startOver": "Abrir nova conferência",
+  "app.court.stay": "Continuar aqui",
+  "app.court.unknown": "O resultado deste pedido não é conhecido.",
+  "app.court.unknownClosed": "O app foi fechado antes de a confirmação chegar. O pedido pode ter sido aceito e estar em andamento, por isso o app não envia de novo.",
+  "app.court.unknownReason": "O pedido saiu do aparelho, mas a confirmação não chegou. Ele pode ter sido aceito e estar em andamento, por isso o app não envia de novo."
+}

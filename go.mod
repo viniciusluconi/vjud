@@ -2,6 +2,9 @@ module github.com/abhinavxd/libredesk
 
 go 1.27.3
 
+// The mobile app is not Go, but its node_modules has Go files.
+ignore ./mobile
+
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/abhinavxd/ssrfguard v0.1.0

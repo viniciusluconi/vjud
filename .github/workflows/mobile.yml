@@ -1,0 +1,219 @@
+name: App móvel
+
+on:
+  pull_request:
+    paths: &arquivos
+      - 'mobile/**'
+      - 'i18n/**'
+      # The theme and the pure rules the app takes from the web, with their tests.
+      - 'frontend/shared-ui/assets/styles/main.scss'
+      - 'frontend/tailwind.config.cjs'
+      - 'frontend/apps/main/src/features/viajud/lib/**'
+      - 'frontend/apps/main/src/features/aiThread/aiThread*.js'
+      - 'frontend/apps/main/src/features/conversation/quickReplies*.js'
+      - 'frontend/apps/main/src/features/conversation/whatsappLinkedBlock*.js'
+      - 'frontend/apps/main/src/features/conversation/whatsappTemplate*.js'
+      - 'frontend/apps/main/src/features/conversation/list/conversationSearch*.js'
+      - 'frontend/apps/main/src/features/conversation/message/aiSuggestion*.js'
+      - 'frontend/apps/main/src/features/conversation/message/messageDeliveryStatus*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/attachmentKinds*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/documentKinds*.js'
+      - 'frontend/apps/main/src/features/conversation/message/attachment/transcript*.js'
+      - 'frontend/apps/main/src/features/conversation/sidebar/sharedMedia*.js'
+      - 'frontend/apps/main/src/features/conversation/voice/levels*.js'
+      - 'frontend/apps/main/src/utils/email-recipients*.js'
+      - 'frontend/apps/main/src/utils/email-sender*.js'
+      - 'frontend/shared-ui/utils/avatar*.js'
+      # What the app has of its own and its tests compare with the web and the server.
+      - 'frontend/apps/main/src/features/conversation/message/whatsappFormat.js'
+      - 'internal/countries/countries.json'
+      - 'internal/stringutil/htmlwhatsapp_test.go'
+      - 'internal/stringutil/whatsapphtml_test.go'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths: *arquivos
+
+permissions:
+  contents: read
+  # The build for the iPhone takes the server that another job of the same run made.
+  actions: read
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE: '24'
+  # What the system draws (bars, sheets, menus, buttons of Liquid Glass) looks as in the iOS of this version.
+  XCODE: '27.2'
+  # Drives the simulator (testes/simulador).
+  MAESTRO: '2.14.0'
+  MICROMAMBA: '2.10.0-1'
+  APP: mobile/build/simulador/Build/Products/Release-iphonesimulator/Vjud.app
+
+jobs:
+  verificar:
+    name: Tipos, lint e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - name: Tipos
+        run: npm run tipos
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes
+        run: npm test -- --ci
+
+  servidor:
+    # The real server, to open the app on the simulator with fictitious data. It does not carry the web's pages.
+    name: Servidor para o simulador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - run: |
+          mkdir -p frontend/dist/main frontend/dist/widget
+          echo '<!doctype html>' | tee frontend/dist/main/index.html > frontend/dist/widget/index.html
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -ldflags '-s -w' -o servidor-mac ./cmd
+          go install github.com/knadh/stuffbin/...
+          "$(go env GOPATH)/bin/stuffbin" -a stuff -in servidor-mac -out servidor-mac \
+            frontend/dist i18n schema.sql static/email-templates static/public static/widget.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servidor-mac
+          path: servidor-mac
+          retention-days: 1
+
+  ios:
+    name: Build de iOS
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        working-directory: .
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      # Most changes are only in the app's own code. The native part, which takes most of the time, is compiled again
+      # only when something it is made of changes.
+      - name: Impressão digital da parte nativa
+        id: digital
+        run: echo "hash=$(npx fingerprint fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_OUTPUT"
+
+      - name: Parte nativa já compilada
+        id: nativo
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.APP }}
+          key: app-${{ env.XCODE }}-${{ steps.digital.outputs.hash }}
+
+      - name: Trocar o código do app
+        if: steps.nativo.outputs.cache-hit
+        env:
+          EXPO_PUBLIC_TESTE: '1'
+        run: scripts/trocar-codigo.sh "../$APP"
+
+      - uses: actions/cache@v4
+        if: ${{ !steps.nativo.outputs.cache-hit }}
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ env.XCODE }}-${{ hashFiles('mobile/package-lock.json', 'mobile/ios/Podfile', 'mobile/ios/Podfile.properties.json', 'mobile/modules/**') }}
+
+      - name: Dependências nativas
+        if: ${{ !steps.nativo.outputs.cache-hit }}
+        working-directory: mobile/ios
+        run: pod install
+
+      # Xcode signs what goes to the simulator by itself, with no certificate. Without that the Keychain refuses the app.
+      - name: Compilar para o simulador
+        if: ${{ !steps.nativo.outputs.cache-hit }}
+        env:
+          EXPO_PUBLIC_TESTE: '1'
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/Vjud.xcworkspace -scheme Vjud -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/simulador ARCHS=arm64 \
+            | tee build-simulador.log | xcbeautify --renderer github-actions
+
+      - name: Registro da compilação
+        if: failure()
+        run: grep -nE "error:|fatal error|❌|\*\* BUILD FAILED" build-simulador.log | head -60 || true
+
+      - uses: actions/cache/save@v4
+        if: ${{ !steps.nativo.outputs.cache-hit }}
+        with:
+          path: ${{ env.APP }}
+          key: ${{ steps.nativo.outputs.cache-primary-key }}
+
+      - name: Percorrer as telas no simulador
+        timeout-minutes: 70
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The server takes less time than the app, so by now it is ready.
+          for _ in $(seq 20); do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n servidor-mac -D build && break
+            sleep 15
+          done
+          scripts/simulador.sh build/servidor-mac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: |
+            mobile/capturas
+            mobile/ios/Podfile.lock
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registros
+          path: |
+            mobile/build-simulador.log
+            mobile/build/ficticio.log
+            mobile/build/ficticio/*.log
+            mobile/build/maestro-*
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,7 @@
+# The same screens in the dark theme, with a server that still does not have the app's routes (testes/ficticio/antigo.mjs).
+appId: com.viniciusluconi.vjud
+---
+- runFlow:
+    file: entrar.yaml
+    env: { SERVIDOR: 'http://localhost:9140' }
+- runFlow: telas.yaml

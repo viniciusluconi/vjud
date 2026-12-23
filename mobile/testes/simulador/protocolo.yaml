@@ -1,0 +1,24 @@
+# Files two petitions at the fake court: one that ends without telling how, and one the court takes more than a minute
+# to accept. The script then counts the orders the court received.
+appId: com.viniciusluconi.vjud
+---
+# The app opens again with the session kept in the Keychain.
+- launchApp
+- extendedWaitUntil:
+    visible: Próximos prazos
+    timeout: 60000
+- runFlow:
+    file: protocolar.yaml
+    env: { NOME: 40-incerto, ID: '${PROTOCOLO}' }
+- extendedWaitUntil:
+    visible: Conferir protocolo.*
+    timeout: 90000
+- takeScreenshot: 40-incerto-4-depois
+- runFlow:
+    file: protocolar.yaml
+    env: { NOME: 41-demorado, ID: '${LENTO}' }
+- extendedWaitUntil:
+    # The notice goes away by itself; the state of the case stays.
+    visible: .*na fila de protocolo.*|Protocolando.*|Intimação cumprida.*
+    timeout: 150000
+- takeScreenshot: 41-demorado-4-depois
