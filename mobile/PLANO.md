@@ -62,7 +62,8 @@ continua atendendo essas listas, e o app as oferece, como pedido.
    - a formatação do WhatsApp (`features/conversation/message/whatsappFormat.js`) devolve HTML, e o app precisa dos
      pedaços de texto para desenhar. Um teste compara as duas;
    - o que se pode fazer com uma mensagem (`features/conversation/message/messageActions.js`) lê o HTML com o navegador.
-5. **Servidor** é uma configuração: a pessoa escreve o endereço na primeira entrada. Só HTTPS.
+5. **Servidor** é uma configuração. O build do TestFlight já vem com o do escritório (`EXPO_PUBLIC_SERVIDOR`, em
+   `testflight.yml`), e a tela de entrada permite trocar. Só HTTPS.
 6. **Sessão** própria do app, que dura 30 dias sem uso e pode ser encerrada em Mais › Aparelhos conectados. Num
    servidor ainda sem essas rotas, o app usa a sessão do web, de 9 horas.
 7. **Credencial** no Keychain, só neste aparelho. A senha nunca é guardada. O Face ID é opcional e protege o próprio

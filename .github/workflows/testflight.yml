@@ -76,6 +76,8 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The office's Vjud, already filled in on the sign-in screen.
+          EXPO_PUBLIC_SERVIDOR: https://luconi.pro
           # The licences of the app lead to the code it was made from.
           EXPO_PUBLIC_CODIGO: ${{ github.sha }}
         run: scripts/enviar-testflight.sh
