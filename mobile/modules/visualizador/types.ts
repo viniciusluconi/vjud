@@ -73,8 +73,8 @@ export interface ContextMenuProps {
   radius?: number
   style?: StyleProp<ViewStyle>
   children: ReactNode
-  /** Gets the place of the entry in `entries`. */
-  onChoose: (index: number) => void
+  /** Gets the label of the entry. The entries may have changed while the menu was open. */
+  onChoose: (label: string) => void
 }
 
 export interface EdgeEffectProps {

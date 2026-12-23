@@ -26,7 +26,7 @@ final class QuickLookView: ExpoView, QLPreviewControllerDataSource {
       remove()
       return
     }
-    guard file != shown, let holder = holder() else { return }
+    guard file != shown, let holder else { return }
     remove()
     shown = file
     guard FileManager.default.fileExists(atPath: file.path),
@@ -50,15 +50,6 @@ final class QuickLookView: ExpoView, QLPreviewControllerDataSource {
     preview?.view.removeFromSuperview()
     preview?.removeFromParent()
     preview = nil
-  }
-
-  private func holder() -> UIViewController? {
-    var responder: UIResponder? = next
-    while let current = responder {
-      if let controller = current as? UIViewController { return controller }
-      responder = current.next
-    }
-    return nil
   }
 
   func numberOfPreviewItems(in controller: QLPreviewController) -> Int {

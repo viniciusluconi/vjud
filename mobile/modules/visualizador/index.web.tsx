@@ -82,7 +82,9 @@ export const readSound = async (_file: string, bars: number): Promise<Sound> => 
 
 export const hasNativeViews = false
 export const hasMenus = false
-export const openMenu = async () => null
+export const openMenu = async () => undefined
+export const closeMenu = async () => undefined
+export const whenMenusLeave = async () => undefined
 export const ask = async () => false
 export const takeQuestionBack = async () => undefined
 export const Segments = () => null

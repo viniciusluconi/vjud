@@ -35,21 +35,31 @@ public final class VisualizadorModule: Module {
       return false
     }
 
-    // Answers with the place of the entry that was touched, or with nothing.
+    // Answers with the place of the entry that was touched; -1 when none was, and -2 when no menu opened.
     AsyncFunction("openMenu") {
       (tag: Int, title: String, entries: [MenuEntry], promise: Promise) in
       guard #available(iOS 17.4, *),
         let view = self.appContext?.findView(withTag: tag, ofType: UIView.self)
-      else { return promise.resolve(nil) }
+      else { return promise.resolve(-2) }
       MenuButton.open(entries, title: title, over: view) { promise.resolve($0) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("closeMenu") {
+      if #available(iOS 17.4, *) { MenuButton.close() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("whenMenusLeave") { (promise: Promise) in
+      MainActor.assumeIsolated { Menus.whenGone { promise.resolve(nil) } }
     }.runOnQueue(.main)
 
     // Answers true when the person goes ahead.
     AsyncFunction("ask") { (text: QuestionText, tint: UIColor?, promise: Promise) in
-      guard let controller = self.appContext?.utilities?.currentViewController() else {
-        return promise.resolve(false)
-      }
       MainActor.assumeIsolated {
+        // The one still open leaves first: nothing can be presented from it any more.
+        Question.takeBack()
+        guard let controller = self.appContext?.utilities?.currentViewController() else {
+          return promise.resolve(false)
+        }
         Question.ask(text, tint: tint, over: controller) { promise.resolve($0) }
       }
     }.runOnQueue(.main)

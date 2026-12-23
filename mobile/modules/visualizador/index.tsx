@@ -1,5 +1,5 @@
 import { requireNativeModule, requireNativeView, requireOptionalNativeModule } from 'expo'
-import type { ReactNode, Ref } from 'react'
+import type { Ref } from 'react'
 import type { ColorValue, NativeSyntheticEvent, StyleProp, ViewStyle } from 'react-native'
 
 import type {
@@ -39,16 +39,16 @@ const NativeEmail = requireNativeView<{
   onLink: (event: NativeSyntheticEvent<{ address: string }>) => void
 }>(MODULE, 'EmailPage')
 
-interface ChooseEvent {
-  onChoose: (event: NativeSyntheticEvent<{ index: number }>) => void
-}
 const NativeContextMenu = requireNativeView<
-  Omit<ContextMenuProps, 'onChoose'> & ChooseEvent & { children: ReactNode }
+  Omit<ContextMenuProps, 'onChoose'> & {
+    onChoose: (event: NativeSyntheticEvent<{ label: string }>) => void
+  }
 >(MODULE, 'ContextMenu')
-const NativeSegments = requireNativeView<Omit<SegmentsProps, 'onChoose'> & ChooseEvent>(
-  MODULE,
-  'Segments'
-)
+const NativeSegments = requireNativeView<
+  Omit<SegmentsProps, 'onChoose'> & {
+    onChoose: (event: NativeSyntheticEvent<{ index: number }>) => void
+  }
+>(MODULE, 'Segments')
 const NativeEdgeEffect = requireNativeView<EdgeEffectProps>(MODULE, 'EdgeEffect')
 
 /** PdfReader shows a PDF that is already on the phone. */
@@ -75,7 +75,7 @@ export const EmailPage = ({ onHeight, onLink, ...props }: EmailPageProps) => (
 
 /** ContextMenu opens the iPhone's menu when what is in it is held. */
 export const ContextMenu = ({ onChoose, ...props }: ContextMenuProps) => (
-  <NativeContextMenu {...props} onChoose={({ nativeEvent }) => onChoose(nativeEvent.index)} />
+  <NativeContextMenu {...props} onChoose={({ nativeEvent }) => onChoose(nativeEvent.label)} />
 )
 
 /** Segments is the iPhone's segmented control. */
@@ -90,7 +90,9 @@ export const EdgeEffect = (props: EdgeEffectProps) => (
 
 interface NativeFunctions {
   hasMenus: boolean
-  openMenu: (tag: number, title: string, entries: MenuEntry[]) => Promise<number | null>
+  openMenu: (tag: number, title: string, entries: MenuEntry[]) => Promise<number>
+  closeMenu: () => Promise<void>
+  whenMenusLeave: () => Promise<void>
   ask: (text: QuestionText, tint: ColorValue) => Promise<boolean>
   takeQuestionBack: () => Promise<void>
   saveToPhotos: (file: string, isVideo: boolean) => Promise<boolean>
@@ -115,9 +117,22 @@ export const hasNativeViews = Boolean(requireOptionalNativeModule(MODULE))
 /** hasMenus tells whether the app can open the iPhone's menu by itself: since iOS 17.4. */
 export const hasMenus = Boolean(requireOptionalNativeModule<NativeFunctions>(MODULE)?.hasMenus)
 
-/** openMenu opens the iPhone's menu out of a view, and gives the place of what was chosen, if anything was. */
-export const openMenu = (tag: number, title: string, entries: MenuEntry[]) =>
-  native().openMenu(tag, title, entries)
+const NOT_OPENED = -2
+
+/**
+ * openMenu opens the iPhone's menu out of a view, and gives the place of what was chosen: -1 when nothing was, and
+ * `undefined` when no menu opened.
+ */
+export async function openMenu(tag: number, title: string, entries: MenuEntry[]) {
+  const place = await native().openMenu(tag, title, entries)
+  return place === NOT_OPENED ? undefined : place
+}
+
+/** closeMenu closes the one that is open, without a choice. */
+export const closeMenu = () => native().closeMenu()
+
+/** whenMenusLeave ends when no menu is on the screen: what opens before is lost. */
+export const whenMenusLeave = () => native().whenMenusLeave()
 
 /** ask shows the iPhone's own alert, and tells whether the person went ahead. */
 export const ask = (text: QuestionText, tint: ColorValue) => native().ask(text, tint)

@@ -39,27 +39,90 @@ struct MenuEntry: Record {
   )
 }
 
+/// What waits for the app's menus to leave. Their controller goes away a little after the choice, and nothing can be
+/// presented from it meanwhile.
+@MainActor
+enum Menus {
+  private static var open = 0
+  private static var waiting: [() -> Void] = []
+
+  static func came() { open += 1 }
+
+  static func left() {
+    open -= 1
+    guard open == 0 else { return }
+    let ready = waiting
+    waiting = []
+    ready.forEach { $0() }
+  }
+
+  static func whenGone(_ run: @escaping () -> Void) {
+    if open == 0 { run() } else { waiting.append(run) }
+  }
+}
+
 /// Opens the system's menu out of something that React draws. A menu only comes out of a button of UIKit, so a clear
 /// one is put over what was touched.
 @available(iOS 17.4, *)
 final class MenuButton: UIButton {
-  private var answer: ((Int?) -> Void)?
+  /// How it ended when no entry was chosen.
+  static let nothing = -1
+  static let notOpened = -2
 
+  private static weak var current: MenuButton?
+  private var answer: ((Int) -> Void)?
+  private var isOpen = false
+
+  /// `answer` gets the place of the entry, `nothing` or `notOpened`.
   static func open(
     _ entries: [MenuEntry],
     title: String,
     over view: UIView,
-    answer: @escaping (Int?) -> Void
+    answer: @escaping (Int) -> Void
   ) {
-    guard let window = view.window else { return answer(nil) }
-    let button = MenuButton(frame: view.convert(view.bounds, to: window))
+    // A second touch, before the menu of the first one is on the screen.
+    guard current == nil else { return answer(nothing) }
+    // UIKit presents the menu from the controller above the button, and finds none right under a window.
+    guard !entries.isEmpty, view.window != nil, let host = view.holder?.view else {
+      return answer(notOpened)
+    }
+    // The touch that closes the menu also reaches what is under the finger. While it is open this takes it.
+    let cover = UIView(frame: host.bounds)
+    cover.isUserInteractionEnabled = false
+    cover.accessibilityElementsHidden = true
+    host.addSubview(cover)
+    let button = MenuButton(frame: view.convert(view.bounds, to: cover))
     button.answer = answer
-    button.accessibilityElementsHidden = true
     button.preferredMenuElementOrder = .fixed
     button.showsMenuAsPrimaryAction = true
     button.menu = makeMenu(entries, title: title) { [weak button] in button?.end($0) }
-    window.addSubview(button)
+    cover.addSubview(button)
+    current = button
     button.performPrimaryAction()
+    // UIKit says nothing when it opens none, such as while something else is coming or going.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak button] in
+      guard let button, !button.isOpen else { return }
+      button.end(notOpened)
+      button.leave()
+    }
+  }
+
+  /// Closes the one that is open, without a choice.
+  static func close() {
+    // One that never showed stops the app when it is dismissed.
+    if let current, current.isOpen { current.contextMenuInteraction?.dismissMenu() }
+  }
+
+  override func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction,
+    willDisplayMenuFor configuration: UIContextMenuConfiguration,
+    animator: (any UIContextMenuInteractionAnimating)?
+  ) {
+    super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+    guard !isOpen else { return }
+    isOpen = true
+    superview?.isUserInteractionEnabled = true
+    Menus.came()
   }
 
   override func contextMenuInteraction(
@@ -68,15 +131,21 @@ final class MenuButton: UIButton {
     animator: (any UIContextMenuInteractionAnimating)?
   ) {
     super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-    let leave = { [weak self] in
-      // An entry has already answered, before the menu left.
-      self?.end(nil)
-      self?.removeFromSuperview()
+    let gone = { [weak self] in
+      Menus.left()
+      self?.leave()
     }
-    if let animator { animator.addCompletion(leave) } else { leave() }
+    if let animator { animator.addCompletion(gone) } else { gone() }
   }
 
-  private func end(_ choice: Int?) {
+  private func leave() {
+    // An entry has already answered, before the menu left.
+    end(Self.nothing)
+    if Self.current === self { Self.current = nil }
+    superview?.removeFromSuperview()
+  }
+
+  private func end(_ choice: Int) {
     answer?(choice)
     answer = nil
   }
@@ -101,11 +170,36 @@ final class ContextMenu: ExpoView, UIContextMenuInteractionDelegate {
     configurationForMenuAtLocation location: CGPoint
   ) -> UIContextMenuConfiguration? {
     guard !entries.isEmpty else { return nil }
-    forgetTouches()
     return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
       guard let self else { return nil }
-      return makeMenu(entries) { [weak self] in self?.onChoose(["index": $0]) }
+      // The ones of the row may change while the menu is open, and their places with them.
+      let entries = entries
+      return makeMenu(entries) { [weak self] in self?.onChoose(["label": entries[$0].label]) }
     }
+  }
+
+  func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction,
+    willDisplayMenuFor configuration: UIContextMenuConfiguration,
+    animator: (any UIContextMenuInteractionAnimating)?
+  ) {
+    forgetTouches()
+    Menus.came()
+  }
+
+  func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction,
+    willEndFor configuration: UIContextMenuConfiguration,
+    animator: (any UIContextMenuInteractionAnimating)?
+  ) {
+    // The touch that closes the menu is not a press on what is under the finger.
+    let touches = reactTouches
+    touches?.isEnabled = false
+    let gone = {
+      touches?.isEnabled = true
+      Menus.left()
+    }
+    if let animator { animator.addCompletion(gone) } else { gone() }
   }
 
   func contextMenuInteraction(
@@ -132,17 +226,36 @@ final class ContextMenu: ExpoView, UIContextMenuInteractionDelegate {
     return UITargetedPreview(view: self, parameters: look)
   }
 
-  /// Without this React would also take the end of the touch for a press on the row.
+  /// Without this React would also take the end of the touch for a press on the row. One that ends before the menu
+  /// shows still is.
   private func forgetTouches() {
-    guard let handler = NSClassFromString("RCTSurfaceTouchHandler") else { return }
+    guard let touches = reactTouches else { return }
+    touches.isEnabled = false
+    touches.isEnabled = true
+  }
+}
+
+extension UIView {
+  /// The controller this view is in.
+  var holder: UIViewController? {
+    var responder: UIResponder? = next
+    while let current = responder {
+      if let controller = current as? UIViewController { return controller }
+      responder = current.next
+    }
+    return nil
+  }
+
+  /// What gives the touches of this view to React.
+  fileprivate var reactTouches: UIGestureRecognizer? {
+    guard let handler = NSClassFromString("RCTSurfaceTouchHandler") else { return nil }
     var view: UIView? = self
     while let current = view {
-      if let recognizer = current.gestureRecognizers?.first(where: { $0.isKind(of: handler) }) {
-        recognizer.isEnabled = false
-        recognizer.isEnabled = true
-        return
+      if let found = current.gestureRecognizers?.first(where: { $0.isKind(of: handler) }) {
+        return found
       }
       view = current.superview
     }
+    return nil
   }
 }

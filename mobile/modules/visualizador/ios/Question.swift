@@ -20,7 +20,6 @@ enum Question {
     over controller: UIViewController,
     answer: @escaping (Bool) -> Void
   ) {
-    takeBack()
     let alert = UIAlertController(title: text.title, message: text.message, preferredStyle: .alert)
     alert.view.tintColor = tint
     alert.addAction(UIAlertAction(title: text.cancel, style: .cancel) { _ in end(false) })
@@ -35,8 +34,9 @@ enum Question {
     controller.present(alert, animated: true)
   }
 
+  /// At once, for what is under it to be able to leave too.
   static func takeBack() {
-    alert?.dismiss(animated: true)
+    alert?.dismiss(animated: false)
     end(false)
   }
 
