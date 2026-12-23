@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react-native'
+import { fireEvent, screen, userEvent } from '@testing-library/react-native'
 
 import type { Message } from '@/api/types/atendimento'
 import { renderUi, signInAs } from '../../../../testes/render'
@@ -44,4 +44,20 @@ test('who cannot answer the contact only sees one that was already made', async 
   await screen.unmount()
   await show(message())
   expect(screen.queryByText('Transcrever')).toBeNull()
+})
+
+test('a long transcription opens whole and folds back', async () => {
+  const words = 'Bom dia, doutor. Queria saber do meu processo.'
+  await show(message({ meta: { transcript: words, transcript_status: 'done' } }))
+  expect(screen.queryByText('Ler mais')).toBeNull()
+  await fireEvent(screen.getByText(words), 'textLayout', {
+    nativeEvent: { lines: Array(5).fill({}) }
+  })
+  expect(screen.getByText(words).props.numberOfLines).toBe(4)
+  await userEvent.press(screen.getByText('Ler mais'))
+  expect(screen.getByText(words).props.numberOfLines).toBeUndefined()
+  expect(screen.queryByText('Ler mais')).toBeNull()
+  await userEvent.press(screen.getByText('Ler menos'))
+  expect(screen.getByText(words).props.numberOfLines).toBe(4)
+  expect(screen.getByText('Ler mais')).toBeOnTheScreen()
 })

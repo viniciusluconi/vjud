@@ -81,7 +81,7 @@ export function ContactScreen() {
           {canStart ? (
             <CardAction
               icon="chat-bubble-outline-rounded"
-              label={t('app.contact.write')}
+              label={t('conversation.newChat.message')}
               disabled={!contact}
               onPress={() => router.navigate(routes.newConversation(id))}
             />

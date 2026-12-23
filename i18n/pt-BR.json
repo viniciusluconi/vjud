@@ -987,7 +987,6 @@
   "conversation.agentAssigned": "Agente atribuído",
   "conversation.allLoaded": "Todas as conversas carregadas",
   "conversation.assignSelfAction": "Atribuir a mim",
-  "conversation.assignSelfPrompt": "Essa conversa não está atribuída a ninguém.",
   "conversation.assigneeDisabled": "Este agente está desativado e não pode receber conversas. Selecione outro agente.",
   "conversation.bulkActions.clearSelection": "Limpar seleção",
   "conversation.bulkActions.failedToast": "Não foi possível atualizar algumas conversas",

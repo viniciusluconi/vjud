@@ -27,7 +27,6 @@ import {
   type OutgoingMessage
 } from '../compositor/outbox'
 import { conversationKeys, conversationQuery, findRow, knownConversation } from '../queries'
-import { AssignNotice } from './AssignNotice'
 import { openConversation, ThreadContext, type Lifted, type ThreadActions } from './context'
 import { ConversationHeader } from './ConversationHeader'
 import { pickEmoji } from './pickEmoji'
@@ -61,7 +60,6 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
   const online = useNetwork((state) => state.online)
   const mayReply = useCan('messages:write')
   const mayNote = useCan('messages:write_private')
-  const mayAssign = useCan('conversations:update_user_assignee')
 
   const detail = useScreenQuery(conversationQuery(uuid))
   const thread = useScreenQuery(threadQuery(uuid))
@@ -107,17 +105,12 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- what is being sent
 
-  // The last answer written while nobody had the conversation: once it gets there, the person may take it.
-  const [answer, setAnswer] = useState<string | null>(null)
-  const answered = answer !== null && messages?.some(({ meta }) => meta.echo_id === answer)
-  const nobody = detail.data?.assigned_user_id === null
   const own = outgoing.filter((message) => message.conversation === uuid)
   const lastOwn = own.at(-1)
   const [seenOwn, setSeenOwn] = useState(lastOwn?.echoId)
   if (lastOwn && lastOwn.echoId !== seenOwn) {
     setSeenOwn(lastOwn.echoId)
     setUnread(null)
-    if (!lastOwn.private && mayAssign && nobody && !answered) setAnswer(lastOwn.echoId)
   }
 
   // ---------------------------------------------------------------- going to a message
@@ -248,11 +241,6 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
             typing={typing}
             older={{ loading: older === 'loading', failed: older === 'failed', load: loadMore }}
             footer={footer}
-            notice={
-              answered && nobody ? (
-                <AssignNotice conversation={uuid} me={me.id} onClose={() => setAnswer(null)} />
-              ) : null
-            }
           />
           {thread.error && online ? (
             <UnderHeader>

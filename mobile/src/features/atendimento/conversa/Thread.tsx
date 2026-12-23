@@ -99,8 +99,6 @@ interface Props {
   older: { loading: boolean; failed: boolean; load: () => void }
   /** The composer, which floats over the end of the thread and rises with the keyboard. */
   footer: ReactNode
-  /** Over the composer, such as a question about the conversation. */
-  notice?: ReactNode
 }
 
 /** Thread is the list of messages, from the bottom of the screen up. It goes behind the header and the composer. */
@@ -113,8 +111,7 @@ export function Thread({
   me,
   typing,
   older,
-  footer,
-  notice
+  footer
 }: Props) {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
@@ -302,7 +299,6 @@ export function Thread({
           {...foot.view}
           style={[Boolean(footer) && styles.ground, { paddingBottom: insets.bottom }]}
         >
-          {notice}
           <Raised value={lift.raised}>{footer}</Raised>
         </View>
       </Animated.View>

@@ -251,7 +251,7 @@ function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
   const { unfold } = use(RowContext)
   const [lines, setLines] = useState(0)
   const [expanded, setExpanded] = useState(false)
-  const cut = !expanded && lines > TRANSCRIPT_LINES
+  const cut = lines > TRANSCRIPT_LINES
   const room = status ? tail : ''
 
   const link = (label: string, onPress?: () => void) => (
@@ -270,7 +270,7 @@ function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
   )
   const line =
     state === 'done' ? (
-      cut ? (
+      cut && !expanded ? (
         <>
           <Text numberOfLines={TRANSCRIPT_LINES}>{text}</Text>
           {link(t('conversation.audio.readMore'), () => {
@@ -278,10 +278,18 @@ function Transcript({ state, text, status, tail, onAsk }: TranscriptProps) {
             setExpanded(true)
           })}
         </>
+      ) : cut ? (
+        <>
+          <Text>{text}</Text>
+          {link(t('conversation.audio.readLess'), () => {
+            unfold()
+            setExpanded(false)
+          })}
+        </>
       ) : (
         <Text
           // One line more than what is shown is enough to know that it does not fit.
-          numberOfLines={expanded ? undefined : TRANSCRIPT_LINES + 1}
+          numberOfLines={TRANSCRIPT_LINES + 1}
           onTextLayout={({ nativeEvent }) => setLines(nativeEvent.lines.length)}
         >
           {text}

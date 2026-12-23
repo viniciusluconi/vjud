@@ -298,26 +298,22 @@ describe('what is on its way', () => {
     expect(screen.queryByText(/Já respondo/)).toBeNull()
   })
 
-  test('offers to take a conversation that has nobody once it gets there, and not when it is refused', async () => {
+  test('never asks who will take a conversation that has nobody', async () => {
     await open([message({ id: 1 })], {
       permissions: [...ME.permissions, 'conversations:update_user_assignee'],
       routes: {
         [DETAIL]: conversation({ assigned_user_id: null }),
-        [`GET ${PATH}/messages/m2`]: answer({ id: 2, meta: { echo_id: 'pending-2' } })
+        [`GET ${PATH}/messages/m2`]: answer({ id: 2, meta: { echo_id: 'pending-1' } })
       }
     })
-    const offer = () => screen.queryByRole('button', { name: 'Atribuir a mim' })
     await screen.findByText('Campo')
     await act(() => useOutbox.setState({ messages: [going()] }))
-    // What was refused goes back to the field.
-    await act(() => useOutbox.setState({ messages: [] }))
-    expect(offer()).toBeNull()
-    await act(() => useOutbox.setState({ messages: [going({ echoId: 'pending-2' })] }))
-    expect(offer()).toBeNull()
     await act(() =>
       events.emit('new_message', { conversation_uuid: CONVERSATION, uuid: 'm2', type: 'outgoing' })
     )
-    expect(await screen.findByRole('button', { name: 'Atribuir a mim' })).toBeOnTheScreen()
+    expect(await screen.findByLabelText(/, Enviada$/)).toBeOnTheScreen()
+    expect(screen.queryByText(/atribuída a ninguém/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Atribuir a mim' })).toBeNull()
   })
 
   test('that may have arrived is only sent again by the person, after being told', async () => {
