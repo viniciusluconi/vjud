@@ -1,9 +1,13 @@
+import { api } from '@/api/client'
+import { queryClient } from '@/api/queries'
 import type { ConversationListItem } from '@/api/types/atendimento'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
 import {
   joinFirstPage,
   joinNextPage,
+  listQuery,
   nextPage,
+  readMore,
   rowsOf,
   shownRows,
   totalOf,
@@ -114,6 +118,23 @@ describe('reading more', () => {
     expect(uuids(joined)).toHaveLength(49)
     expect(new Set(uuids(joined)).size).toBe(49)
     expect(totalOf(joined)).toBe(60)
+  })
+
+  test('goes past a page that only repeats what is known', async () => {
+    const open = { list: { kind: 'all' as const }, inbox: null }
+    const { queryKey } = listQuery(open)
+    queryClient.setQueryData(queryKey, list(numbered(1, 49), 81))
+    // Of the 81, the first is not known here yet: it pushes the others one place down.
+    const rows = numbered(0, 80)
+    const get = jest.spyOn(api, 'get').mockImplementation(async (_, options) => {
+      const page = Number(options?.query?.page)
+      return conversationPage(rows.slice((page - 1) * 25, page * 25), 81, page)
+    })
+    await readMore(open, 49)
+    expect(uuids(queryClient.getQueryData(queryKey)!)).toEqual(uuids(list(numbered(1, 74))))
+    expect(totalOf(queryClient.getQueryData(queryKey))).toBe(81)
+    get.mockRestore()
+    queryClient.clear()
   })
 
   test('ends when nothing new comes, even if the total says otherwise', () => {

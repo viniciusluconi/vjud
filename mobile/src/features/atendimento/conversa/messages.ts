@@ -136,12 +136,22 @@ export function loadOlder(conversation: string): Promise<void> {
   return load
 }
 
+function isKnown(conversation: string, messages: Message[]) {
+  const uuids = knownMessages(conversation)
+  return messages.every(({ uuid }) => uuids.has(uuid))
+}
+
 async function readOlder(conversation: string) {
   const thread = known(conversation)
   if (!thread || !hasOlder(thread)) return
   // Pages count from the newest message. The one where the known ones end overlaps them, so what arrived
   // meanwhile never leaves a gap.
-  const page = await readPage(conversation, Math.floor(thread.messages.length / PAGE) + 1, PAGE)
+  let number = Math.floor(thread.messages.length / PAGE) + 1
+  let page = await readPage(conversation, number, PAGE)
+  // So much arrived that this stretch is all known: the older ones went one page further.
+  while (page.results.length >= PAGE && isKnown(conversation, page.results)) {
+    page = await readPage(conversation, ++number, PAGE)
+  }
   change(conversation, ({ messages: before, total }) => {
     const messages = join(before, page.results)
     // A page without anything new is the end, whatever the count says.

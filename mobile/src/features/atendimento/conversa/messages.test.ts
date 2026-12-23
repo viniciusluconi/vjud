@@ -53,6 +53,20 @@ test('older messages come after the known ones, without repeating or skipping an
   expect(hasOlder(queryClient.getQueryData(threadQuery(CONVERSATION).queryKey))).toBe(true)
 })
 
+test('a page that only repeats what is known is not the end: the next one is read', async () => {
+  get.mockResolvedValueOnce(page(range(100, 71), { total: 100 }))
+  await open()
+  // Message 101 is on the server, and this phone was not told yet.
+  get.mockImplementation(async (_, options) => {
+    const from = 101 - (Number(options?.query?.page) - 1) * 30
+    return page(range(from, Math.max(from - 29, 1)), { total: 101 })
+  })
+  while (hasOlder(queryClient.getQueryData(threadQuery(CONVERSATION).queryKey))) {
+    await loadOlder(CONVERSATION)
+  }
+  expect(ids()!.slice(-100)).toEqual(Array.from({ length: 100 }, (_, index) => 100 - index))
+})
+
 test('two requests for older messages at once are one', async () => {
   get.mockResolvedValueOnce(page(range(40, 11), { total: 40 }))
   await open()

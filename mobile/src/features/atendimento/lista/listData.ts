@@ -84,9 +84,19 @@ export const listQuery = (open: OpenList) =>
     structuralSharing: false
   })
 
+function isKnown(open: OpenList, rows: ConversationListItem[]) {
+  const known = byUuid(queryClient.getQueryData<ListData>(listKey(open)))
+  return rows.every(({ uuid }) => known.has(uuid))
+}
+
 /** readMore reads the rows after the ones already loaded. */
 export async function readMore(open: OpenList, loaded: number) {
-  const page = await readPage(open, nextPage(loaded))
+  let number = nextPage(loaded)
+  let page = await readPage(open, number)
+  // So much arrived that this stretch is all known: the rest went one page further.
+  while (page.results.length >= PAGE_SIZE && isKnown(open, page.results)) {
+    page = await readPage(open, ++number)
+  }
   queryClient.setQueryData<ListData>(listKey(open), (data) => data && joinNextPage(data, page))
 }
 
