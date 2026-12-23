@@ -927,7 +927,8 @@ func (m *Manager) buildPacedHistory(msgs []cmodels.Message, contactID, systemUse
 			label = labelTeamNotePrefx + authorName(msg) + labelTeamNoteSufx
 		case msg.SenderType == cmodels.SenderTypeContact:
 			label = labelContact
-		case isAIReply(msg):
+		case isAIReply(msg) || metaString(meta, "proactive_sender") != "":
+			// The customer is answering the invitation, so the assistant takes it as its own words.
 			role = aimodels.RoleAssistant
 			label = labelSelf
 		case metaBool(meta, "wa_business_app"):

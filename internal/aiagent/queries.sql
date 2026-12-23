@@ -176,6 +176,8 @@ SELECT c.id AS conversation_id, c.assigned_user_id, i.channel AS inbox_channel,
        (SELECT max(o.created_at) FROM conversation_messages o
          WHERE o.conversation_id = c.id AND o.private = false AND o.type = 'outgoing'
            AND NOT (o.meta ? 'ai_assistant_id')
+           -- A proactive invitation goes out by itself: nobody at the office is handling the conversation.
+           AND NOT (o.meta ? 'proactive_sender')
            AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)
            AND NOT COALESCE((o.meta->>'continuity_email')::boolean, false)
            AND (o.sender_id <> $2 OR COALESCE((o.meta->>'wa_business_app')::boolean, false))
