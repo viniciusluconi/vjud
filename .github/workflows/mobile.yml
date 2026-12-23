@@ -186,7 +186,7 @@ jobs:
           key: ${{ steps.nativo.outputs.cache-primary-key }}
 
       - name: Percorrer as telas no simulador
-        timeout-minutes: 50
+        timeout-minutes: 70
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

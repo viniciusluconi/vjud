@@ -2,12 +2,6 @@
 appId: com.viniciusluconi.vjud
 ---
 - openLink: vjud://${ENDERECO}
-- runFlow:
-    # The first time, the iPhone asks if the link may open the app.
-    when:
-      visible: Abrir
-    commands:
-      - tapOn: Abrir
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: ${NOME}

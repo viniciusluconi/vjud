@@ -23,6 +23,11 @@ appId: com.viniciusluconi.vjud
     id: aba-mais
 - waitForAnimationToEnd
 - takeScreenshot: 80-mais
+# The first time, the iPhone asks if a link may open the app.
+- openLink: vjud://mais
+- tapOn:
+    text: Abrir
+    optional: true
 - runFlow:
     file: abrir.yaml
     env: { NOME: 31-processo-analise, ENDERECO: 'processo/${PROCESSO}?aba=analise' }

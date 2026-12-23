@@ -77,15 +77,31 @@ NOMES=(
   -e "FOTO=$(id "conversas['comprovante'].uuid")"
   -e "CONTATO=$(id "contatos['marcos.antunes']")"
 )
+# Runs a command and gives it up when it takes too long, so the other walks still show their pictures, or with 75 when the
+# tool says that it lost the simulator: it would stay there for ever.
+VIGIA='
+  $| = 1;
+  my $limit = shift;
+  my $pid = open(my $out, "-|", "sh", "-c", q(exec "$@" 2>&1), "sh", @ARGV) or die;
+  $SIG{ALRM} = sub { kill 9, $pid; exit 124 };
+  alarm $limit;
+  while (<$out>) { print; if (/Device became unreachable/) { kill 9, $pid; exit 75 } }
+  close $out;
+  exit($? >> 8);
+'
 percorrer() {
-  local registros="build/maestro-$1-$2" resultado=0
-  # One that hangs is given up, so the others still show their pictures.
-  perl -e 'alarm shift; exec @ARGV' 900 \
-    maestro --device "$UDID" test --debug-output "$registros" --flatten-debug-output \
-    "${NOMES[@]}" "testes/simulador/$1.yaml" || resultado=$?
-  # They are among the tool's own records.
-  mkdir -p "capturas/$2"
-  find "$registros" -path '*/takeScreenshot/*' -name '*.png' -exec mv {} "capturas/$2/" \;
+  local registros resultado vez
+  for vez in 1 2; do
+    registros="build/maestro-$1-$2-$vez" resultado=0
+    perl -e "$VIGIA" 900 \
+      maestro --device "$UDID" test --debug-output "$registros" --flatten-debug-output \
+      "${NOMES[@]}" "testes/simulador/$1.yaml" || resultado=$?
+    # They are among the tool's own records.
+    mkdir -p "capturas/$2" "$registros"
+    find "$registros" -path '*/takeScreenshot/*' -name '*.png' -exec mv {} "capturas/$2/" \;
+    # What was sent to the court is never sent again.
+    [ "$resultado" = 75 ] && [ "$1" != protocolo ] || break
+  done
   return "$resultado"
 }
 # A walk that fails does not keep the others from showing their pictures.
