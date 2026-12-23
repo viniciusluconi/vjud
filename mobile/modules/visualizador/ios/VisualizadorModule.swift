@@ -44,6 +44,20 @@ public final class VisualizadorModule: Module {
       MenuButton.open(entries, title: title, over: view) { promise.resolve($0) }
     }.runOnQueue(.main)
 
+    // Answers true when the person goes ahead.
+    AsyncFunction("ask") { (text: QuestionText, tint: UIColor?, promise: Promise) in
+      guard let controller = self.appContext?.utilities?.currentViewController() else {
+        return promise.resolve(false)
+      }
+      MainActor.assumeIsolated {
+        Question.ask(text, tint: tint, over: controller) { promise.resolve($0) }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("takeQuestionBack") {
+      MainActor.assumeIsolated { Question.takeBack() }
+    }.runOnQueue(.main)
+
     View(ContextMenu.self) {
       Events("onChoose")
 
@@ -61,6 +75,18 @@ public final class VisualizadorModule: Module {
     }
 
     View(EdgeEffect.self) {
+      Prop("edge") { (view: EdgeEffect, edge: String) in
+        view.edge = edge == "bottom" ? .bottom : .top
+      }
+
+      Prop("soft") { (view: EdgeEffect, isSoft: Bool) in
+        view.isSoft = isSoft
+      }
+
+      Prop("own") { (view: EdgeEffect, isOwn: Bool) in
+        view.isOwn = isOwn
+      }
+
       // Another number says that the screen draws another list now.
       Prop("list") { (_: EdgeEffect, _: Int) in }
 

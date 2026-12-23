@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native'
 
 /** Why a PDF was not opened: it has a password, or it is not a whole PDF. */
@@ -42,4 +42,55 @@ export interface Sound {
   seconds: number
   /** The height of each bar, from 0 to 1, where 1 is the loudest. */
   levels: number[]
+}
+
+export interface MenuEntry {
+  label: string
+  /** One of the iPhone's own symbols. */
+  symbol?: string
+  /** Under the label. */
+  hint?: string
+  isDestructive?: boolean
+  isDisabled?: boolean
+  isChecked?: boolean
+  /** Neighbours of another group come after a line. */
+  group: number
+}
+
+export interface QuestionText {
+  title: string
+  message?: string
+  /** The button that goes ahead. */
+  action: string
+  cancel: string
+  isDestructive?: boolean
+}
+
+export interface ContextMenuProps {
+  entries: MenuEntry[]
+  /** Behind the row while it is lifted. */
+  surface?: ColorValue
+  radius?: number
+  style?: StyleProp<ViewStyle>
+  children: ReactNode
+  /** Gets the place of the entry in `entries`. */
+  onChoose: (index: number) => void
+}
+
+export interface EdgeEffectProps {
+  edge?: 'top' | 'bottom'
+  /** Without the line that iOS 27 puts at the end of the bar. */
+  soft?: boolean
+  /** For a list that goes upwards, such as a conversation: the effect does not follow it, and is always there. */
+  own?: boolean
+  /** Another number says that the screen draws another list now. */
+  list?: number
+  style?: StyleProp<ViewStyle>
+}
+
+export interface SegmentsProps {
+  labels: string[]
+  selected: number
+  style?: StyleProp<ViewStyle>
+  onChoose: (index: number) => void
 }

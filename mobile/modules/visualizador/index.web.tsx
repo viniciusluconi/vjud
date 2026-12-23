@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { View } from 'react-native'
 
-import type { EmailPageProps, PdfReaderProps, QuickLookProps, Sound } from './types'
+import type {
+  ContextMenuProps,
+  EdgeEffectProps,
+  EmailPageProps,
+  PdfReaderProps,
+  QuickLookProps,
+  Sound
+} from './types'
 
-export type { PdfFailure, PdfReaderRef, Sound } from './types'
+export type { MenuEntry, PdfFailure, PdfReaderRef, Sound } from './types'
 
 // The browser version only serves the preview used while developing.
 
@@ -72,3 +79,30 @@ export const readSound = async (_file: string, bars: number): Promise<Sound> => 
   seconds: 0,
   levels: Array.from({ length: bars }, (_, bar) => 0.3 + 0.7 * Math.abs(Math.sin(bar)))
 })
+
+export const hasNativeViews = false
+export const hasMenus = false
+export const openMenu = async () => null
+export const ask = async () => false
+export const takeQuestionBack = async () => undefined
+export const Segments = () => null
+export const ContextMenu = ({ style, children }: ContextMenuProps) => (
+  <View style={style}>{children}</View>
+)
+
+/** Close to what the iPhone draws: a blur that ends little by little. */
+export const EdgeEffect = ({ edge = 'top', style }: EdgeEffectProps) => {
+  const mask = `linear-gradient(to ${edge === 'top' ? 'bottom' : 'top'}, black 60%, transparent)`
+  return (
+    <View style={style} pointerEvents="none">
+      <div
+        style={{
+          position: 'absolute',
+          inset: edge === 'top' ? '0 0 -12px' : '-12px 0 0',
+          backdropFilter: 'blur(12px)',
+          maskImage: mask
+        }}
+      />
+    </View>
+  )
+}

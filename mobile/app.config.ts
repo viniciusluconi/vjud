@@ -14,16 +14,11 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   platforms: ['ios', 'web'],
-  icon: './assets/images/icone.png',
   backgroundColor: colors.light.background,
   ios: {
     bundleIdentifier: 'com.viniciusluconi.vjud',
     supportsTablet: false,
-    icon: {
-      light: './assets/images/icone.png',
-      dark: './assets/images/icone-escuro.png',
-      tinted: './assets/images/icone-tonalizado.png'
-    },
+    icon: './assets/vjud.icon',
     config: { usesNonExemptEncryption: false },
     // Why the iPhone asks for each permission is only written here: the plugins below find it.
     infoPlist: {

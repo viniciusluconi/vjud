@@ -29,20 +29,19 @@ function remember(email: string, height: number) {
  */
 export function EmailBody({ html }: Props) {
   const { fontScale } = useWindowDimensions()
-  const { html: shown, unsigned } = useSame(html)
   const scale = Math.min(fontScale, MAX_FONT_SCALE)
-  const email = `${scale} ${unsigned}`
+  const email = `${scale} ${withoutSignatures(html)}`
   const [height, setHeight] = useState(heights.get(email) ?? 1)
 
   const open = (address: string) => {
     const picture = touchedPicture(address)
     if (picture === undefined) void openLink(address)
-    else openPictures(cleanEmail(shown).pictures, picture)
+    else openPictures(cleanEmail(html).pictures, picture)
   }
 
   return (
     <EmailPage
-      html={emailDocument(shown, scale)}
+      html={emailDocument(html, scale)}
       style={{ height }}
       onHeight={(measured) => {
         setHeight(measured)
@@ -53,14 +52,6 @@ export function EmailBody({ html }: Props) {
   )
 }
 
-/**
- * useSame gives back the first HTML while nothing but the signature of its pictures changes. Each answer of the
- * server signs them again, and the page would be drawn again for nothing.
- */
-function useSame(html: string) {
-  const unsigned = html.replace(/(\bsrc\s*=\s*["'][^"'?]*)\?[^"']*/gi, '$1')
-  const [first, setFirst] = useState({ html, unsigned })
-  if (first.unsigned === unsigned) return first
-  setFirst({ html, unsigned })
-  return { html, unsigned }
-}
+/** The addresses of its pictures are signed again at each reading, and it is the same e-mail. */
+const withoutSignatures = (html: string) =>
+  html.replace(/(\bsrc\s*=\s*["'][^"'?]*)\?[^"']*/gi, '$1')

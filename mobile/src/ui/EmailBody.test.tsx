@@ -74,12 +74,10 @@ test('touching a picture opens it among the others of the e-mail', async () => {
   })
 })
 
-test('new signatures of the same pictures do not draw the page again, and another text does', async () => {
+test('new addresses of the same pictures reach the page, which keeps its height', async () => {
   const view = await renderUi(<EmailBody html={picture('primeira')} />)
-  const first = page().props.html
-  expect(first).toContain('sig=primeira')
+  await fireEvent(page(), 'height', 320)
   await view.rerender(<EmailBody html={picture('segunda')} />)
-  expect(page().props.html).toBe(first)
-  await view.rerender(<EmailBody html="<p>Texto corrigido</p>" />)
-  expect(page().props.html).toContain('Texto corrigido')
+  expect(page().props.html).toContain('sig=segunda')
+  expect(page()).toHaveStyle({ height: 320 })
 })
