@@ -9,7 +9,7 @@ import { renderUi, signInAs } from '../../../../testes/render'
 import { guard, openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { uploadFile } from '../compositor/upload'
-import { discardDraft, useNewConversation } from './draft'
+import { discardDraft, editEmail, useNewConversation } from './draft'
 import { NewConversationScreen } from './NewConversationScreen'
 
 jest.mock('expo-router', () => jest.requireActual('../../../../testes/router'))
@@ -423,6 +423,20 @@ test('closed while it was being sent, the form says when the conversation was cr
     expect(useToasts.getState().items.map((item) => item.text)).toEqual(['A conversa foi criada.'])
   )
   expect(router.replace).not.toHaveBeenCalled()
+})
+
+test('a late answer does not erase what was begun after the one that was sent', async () => {
+  let answer: (body: object) => void = () => undefined
+  serve({ ...common, [CREATE]: () => new Promise((resolve) => (answer = resolve)) })
+  await openScreen()
+  await writeEmail()
+  await press('Enviar')
+  await screen.unmount()
+  discardDraft()
+  await act(async () => editEmail({ to: 'outro@exemplo.invalid', subject: 'Outro assunto' }))
+  await act(async () => answer({ uuid: 'nova' }))
+  await waitFor(() => expect(useToasts.getState().items).toHaveLength(1))
+  expect(useNewConversation.getState().email.subject).toBe('Outro assunto')
 })
 
 test('writes by WhatsApp to a contact found by name, with the template filled in', async () => {

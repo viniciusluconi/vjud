@@ -13,7 +13,13 @@ import { Text } from '@/ui/Text'
 import { isTemplateReady, templatesQuery } from '../compositor/whatsapp'
 import { AssignmentRows, useAssignee } from './AssignmentRows'
 import { findWhatsApp, openConversationQuery, whatsAppBody } from './create'
-import { discardDraft, editWhatsApp, typeNumber, useNewConversation } from './draft'
+import {
+  discardDraft,
+  editWhatsApp,
+  typeNumber,
+  useNewConversation,
+  type WhatsAppDraft
+} from './draft'
 import { DoubtNote, FormFooter } from './FormPage'
 import { NameRow, Recipient } from './Recipient'
 import { FormRow, inboxOf, InboxRow, RowInput } from './rows'
@@ -49,8 +55,10 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
     enabled: contact !== null && inbox !== undefined
   })
 
-  const close = (uuid: UUID) => {
-    discardDraft('whatsapp')
+  const isSent = (doubt: WhatsAppDraft['doubt']) =>
+    useNewConversation.getState().whatsapp.doubt === doubt
+  const close = (uuid: UUID, sent: WhatsAppDraft['doubt']) => {
+    if (isSent(sent)) discardDraft('whatsapp')
     onOpen(uuid)
   }
   const { sending, check, send } = useSending({
@@ -60,6 +68,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
     repeats: false,
     onSending,
     onDoubt: (doubt) => editWhatsApp({ doubt }),
+    isStill: isSent,
     onCreated: close
   })
 
@@ -124,7 +133,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
               size="sm"
               variant="outline"
               label={t('globals.messages.openConversation')}
-              onPress={() => close(open.uuid)}
+              onPress={() => close(open.uuid, draft.doubt)}
             />
           ) : null}
         </NoteBox>

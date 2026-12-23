@@ -21,7 +21,14 @@ import { ActionChips, FileChips } from '../compositor/Pieces'
 import { useWriting } from '../compositor/useWriting'
 import { AssignmentRows, useAssignee } from './AssignmentRows'
 import { emailBody, emailProblems, findEmail, traceOf, type EmailProblems } from './create'
-import { discardDraft, editEmail, newEmail, typeAddress, useNewConversation } from './draft'
+import {
+  discardDraft,
+  editEmail,
+  newEmail,
+  typeAddress,
+  useNewConversation,
+  type EmailDraft
+} from './draft'
 import { DoubtNote, FormFooter } from './FormPage'
 import { NameRow, Recipient } from './Recipient'
 import { CopyLine, CopyRows, FormRow, inboxOf, InboxRow, RowInput, SenderRow } from './rows'
@@ -38,6 +45,8 @@ interface Props {
   onSending: (sending: boolean) => void
   onOpen: (conversation: UUID) => void
 }
+
+const isSent = (doubt: EmailDraft['doubt']) => useNewConversation.getState().email.doubt === doubt
 
 /** EmailForm begins a conversation by e-mail, written as in the iPhone's Mail. */
 export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onSending, onOpen }: Props) {
@@ -84,9 +93,10 @@ export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onSending, onO
     repeats: true,
     onSending,
     onDoubt: (doubt) => editEmail({ doubt }),
-    onCreated: async (uuid) => {
+    isStill: isSent,
+    onCreated: async (uuid, sent) => {
       if (draft.macro) await applyMacro(uuid, draft.macro)
-      discardDraft('email')
+      if (isSent(sent)) discardDraft('email')
       onOpen(uuid)
     }
   })

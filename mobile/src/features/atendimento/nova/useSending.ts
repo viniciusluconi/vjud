@@ -16,7 +16,10 @@ interface Options<Doubt> {
   /** Something of it is on its way, or no longer. */
   onSending: (sending: boolean) => void
   onDoubt: (doubt: Doubt | null) => void
-  onCreated: (uuid: UUID) => void | Promise<void>
+  /** Whether the draft still is the one that left with this doubt: another may have been begun meanwhile. */
+  isStill: (doubt: Doubt) => boolean
+  /** `sent` is the doubt it left with. */
+  onCreated: (uuid: UUID, sent: Doubt) => void | Promise<void>
 }
 
 /**
@@ -29,6 +32,7 @@ export function useSending<Doubt>({
   repeats,
   onSending,
   onDoubt,
+  isStill,
   onCreated
 }: Options<Doubt>) {
   const [work, setWork] = useState<'checking' | 'sending'>()
@@ -52,9 +56,9 @@ export function useSending<Doubt>({
       (await find(doubt).catch((error) => {
         if (isOffline(error)) throw error
       }))
-    if (!uuid) return false
+    if (!uuid || !doubt) return false
     toast.info(t('app.newConversation.found'))
-    await onCreated(uuid)
+    await onCreated(uuid, doubt)
     return true
   }
 
@@ -84,16 +88,16 @@ export function useSending<Doubt>({
       // From here on it is in doubt: the form, or the app, may be closed before the answer.
       onDoubt(next)
       try {
-        await onCreated(await createConversation(body, () => find(next)))
+        await onCreated(await createConversation(body, () => find(next)), next)
       } catch (error) {
         const existing = isApiError(error)
           ? (error.data as { conversation_uuid?: UUID } | null | undefined)?.conversation_uuid
           : undefined
         if (existing) {
           toast.error(error)
-          await onCreated(existing)
+          await onCreated(existing, next)
         } else {
-          if (!isUncertain(error)) onDoubt(doubt)
+          if (!isUncertain(error) && isStill(next)) onDoubt(doubt)
           throw error
         }
       }
