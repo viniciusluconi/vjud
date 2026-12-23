@@ -41,7 +41,7 @@ export const colors = {
     canvas: '#d1d8e0',
     chatWallpaper: '#edeff3',
     chatBubbleIn: '#ffffff',
-    chatBubbleOut: '#eff0eb',
+    chatBubbleOut: '#e0eaf9',
     chatHover: '#f2f4f8',
     chatHoverStrong: '#e4e8ec',
     chatSelected: '#ebf3fd',

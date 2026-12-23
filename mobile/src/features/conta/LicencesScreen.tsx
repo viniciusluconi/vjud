@@ -57,7 +57,8 @@ export function LicenceScreen({ name }: { name: string }) {
         keyExtractor={(_, index) => String(index)}
         renderItem={({ item }) => (
           <Text size="xs" selectable>
-            {item.replace(/^ +/gm, '')}
+            {/* The files break their lines at the width of a page. */}
+            {item.replace(/^ +/gm, '').replace(/\n(?=[a-z("])/g, ' ')}
           </Text>
         )}
         contentContainerStyle={styles.text}

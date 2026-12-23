@@ -150,7 +150,6 @@ export const symbols: Record<IconName, Symbol> = {
   'photo-camera-rounded': 'camera.fill',
   'photo-library-outline-rounded': 'photo.on.rectangle',
   'photo-library-rounded': 'photo.fill.on.rectangle.fill',
-  'picture-as-pdf-outline-rounded': 'doc.richtext',
   'play-arrow-rounded': 'play.fill',
   'redo-rounded': 'arrowshape.turn.up.right.fill',
   'refresh-rounded': 'arrow.clockwise',

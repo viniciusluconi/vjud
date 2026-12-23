@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native'
 import { Linking } from 'react-native'
 
+import '@/session'
 import { dependencies } from '../../../package.json'
 import { renderUi, signInAs } from '../../../testes/render'
 import { router } from '../../../testes/router'

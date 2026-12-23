@@ -15,7 +15,7 @@ test('the colours are the ones of the visual identity', () => {
     foreground: '#0b2236',
     accent: '#ebf3fd',
     mutedForeground: '#56626e',
-    chatBubbleOut: '#eff0eb'
+    chatBubbleOut: '#e0eaf9'
   })
   expect(colors.dark).toMatchObject({
     background: '#0b2236',
