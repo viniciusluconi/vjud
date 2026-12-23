@@ -84,6 +84,8 @@
   "admin.ai.assistant.maxTurnsHint": "Number of back-and-forth replies before the assistant hands off. Between 1 and 20.",
   "admin.ai.assistant.nameHint": "The display name customers see when they chat with this assistant.",
   "admin.ai.assistant.new": "New assistant",
+  "admin.ai.assistant.ownKnowledge": "Answer only from its own instructions",
+  "admin.ai.assistant.ownKnowledgeHint": "Keeps the shared knowledge base away from this assistant. Turn it on when the assistant serves another product or company.",
   "admin.ai.assistant.offerHandoff": "Offer handoff to a human",
   "admin.ai.assistant.offerHandoffHint": "When off, the assistant never offers to connect the customer with a human agent and tells them it cannot help with questions outside its knowledge.",
   "admin.ai.assistant.preview.empty": "The drafted reply will appear here.",

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abhinavxd/libredesk/internal/aiagent/models"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/volatiletech/null/v9"
 )
@@ -49,5 +50,22 @@ func TestCustomerConversationContext(t *testing.T) {
 	}
 	if strings.Count(got, "<<end customer_context>>") != 1 {
 		t.Fatalf("customer data changed the context boundary: %s", got)
+	}
+}
+
+func TestOwnKnowledgePromptNeverMentionsTheSharedBase(t *testing.T) {
+	for _, handoff := range []bool{true, false} {
+		got := strings.ToLower(buildSystemPrompt(models.Assistant{Name: "Ana", KnowledgeDisabled: true, CitationsEnabled: true, HandoffEnabled: handoff, Instructions: "Só o ODSign."}))
+		for _, banned := range []string{"knowledge base", "search_", "[[cite", "%!"} {
+			if strings.Contains(got, banned) {
+				t.Errorf("handoff=%v: prompt still has %q", handoff, banned)
+			}
+		}
+		if !strings.Contains(got, "só o odsign.") {
+			t.Error("the admin instructions are missing")
+		}
+	}
+	if !strings.Contains(buildSystemPrompt(models.Assistant{Name: "Ana"}), "search_knowledge_base") {
+		t.Error("other assistants keep the knowledge base")
 	}
 }

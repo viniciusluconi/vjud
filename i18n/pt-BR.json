@@ -84,6 +84,8 @@
   "admin.ai.assistant.maxTurnsHint": "Número de trocas de respostas antes de o assistente transferir a conversa. Entre 1 e 20.",
   "admin.ai.assistant.nameHint": "O nome de exibição que os clientes veem quando conversam com este assistente.",
   "admin.ai.assistant.new": "Novo assistente",
+  "admin.ai.assistant.ownKnowledge": "Responder só pelas próprias instruções",
+  "admin.ai.assistant.ownKnowledgeHint": "Este assistente não consulta a base de conhecimento, que é a mesma para todos. Ligue quando ele atende outro produto ou empresa.",
   "admin.ai.assistant.offerHandoff": "Oferecer transferência para um humano",
   "admin.ai.assistant.offerHandoffHint": "Quando desativado, o assistente nunca se oferece para conectar o cliente a um agente humano e informa que não pode ajudar com perguntas fora do seu conhecimento.",
   "admin.ai.assistant.preview.empty": "A resposta redigida aparecerá aqui.",

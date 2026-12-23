@@ -145,6 +145,17 @@
       </FormItem>
     </FormField>
 
+    <FormField v-slot="{ componentField, handleChange }" name="knowledge_disabled">
+      <FormItem>
+        <SwitchField
+          :title="t('admin.ai.assistant.ownKnowledge')"
+          :description="t('admin.ai.assistant.ownKnowledgeHint')"
+          :checked="componentField.modelValue"
+          @update:checked="handleChange"
+        />
+      </FormItem>
+    </FormField>
+
     <FormField v-slot="{ componentField, handleChange }" name="handoff_enabled">
       <FormItem>
         <SwitchField
@@ -464,6 +475,7 @@ const form = useForm({
       fallback_team_id: z.string().optional(),
       handoff_enabled: z.boolean().optional(),
       citations_enabled: z.boolean().optional(),
+      knowledge_disabled: z.boolean().optional(),
       languages: z.array(z.string()).optional(),
       instructions: z.string().optional(),
       guardrails: z.string().optional(),
@@ -491,6 +503,7 @@ const form = useForm({
     fallback_team_id: 'none',
     handoff_enabled: true,
     citations_enabled: true,
+    knowledge_disabled: false,
     languages: [],
     instructions: '',
     guardrails: '',
@@ -531,6 +544,7 @@ watch(
         fallback_team_id: values.fallback_team_id ? String(values.fallback_team_id) : 'none',
         handoff_enabled: values.handoff_enabled ?? true,
         citations_enabled: values.citations_enabled ?? !props.isEditing,
+        knowledge_disabled: !!values.knowledge_disabled,
         languages: [...(values.languages || [])],
         instructions: values.instructions || '',
         guardrails: values.guardrails || '',

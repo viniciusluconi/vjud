@@ -42,8 +42,11 @@ type Assistant struct {
 	CitationsEnabled bool           `db:"citations_enabled" json:"citations_enabled"`
 	HandoffEnabled   bool           `db:"handoff_enabled" json:"handoff_enabled"`
 	Languages        pq.StringArray `db:"languages" json:"languages"`
-	Enabled          bool           `db:"enabled" json:"enabled"`
-	ToolIDs          []int          `db:"-" json:"tool_ids"`
+	// KnowledgeDisabled keeps the shared knowledge base away from this assistant: it answers only from
+	// its own instructions and tools, so another business's content never reaches its customers.
+	KnowledgeDisabled bool  `db:"knowledge_disabled" json:"knowledge_disabled"`
+	Enabled           bool  `db:"enabled" json:"enabled"`
+	ToolIDs           []int `db:"-" json:"tool_ids"`
 
 	// HumanPaced switches the assistant to the WhatsApp attendant mode: it answers only within its
 	// business hours, after a human-like delay, may stay silent, pauses after an office message and

@@ -317,8 +317,9 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 
 	outcome := &runOutcome{}
 	var hits []aimodels.SearchResult
-	tools := []ai.Tool{
-		&searchKnowledgeTool{m: m, citationsEnabled: assistant.CitationsEnabled, collect: func(rs []aimodels.SearchResult) { hits = append(hits, rs...) }},
+	var tools []ai.Tool
+	if !assistant.KnowledgeDisabled {
+		tools = append(tools, &searchKnowledgeTool{m: m, citationsEnabled: assistant.CitationsEnabled, collect: func(rs []aimodels.SearchResult) { hits = append(hits, rs...) }})
 	}
 	if assistant.HandoffEnabled {
 		tools = append(tools, &handoffTool{m: m, conv: conv, assistant: assistant, outcome: outcome})
@@ -351,6 +352,7 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		ContactExternalID: conv.Contact.ExternalUserID.String,
 		ContactType:       conv.Contact.Type,
 		ConversationUUID:  conv.UUID,
+		MessageUUID:       inbound.UUID,
 		InboxID:           conv.InboxID,
 		ContactEmail:      func() string { return conv.Contact.Email.String },
 		Verified:          verified,
@@ -675,7 +677,10 @@ func (m *Manager) PreviewReply(ctx context.Context, assistantID int, message str
 	}
 	history := []aimodels.ChatMessage{{Role: aimodels.RoleUser, Content: message}}
 	var hits []aimodels.SearchResult
-	tools := []ai.Tool{&searchKnowledgeTool{m: m, citationsEnabled: a.CitationsEnabled, collect: func(rs []aimodels.SearchResult) { hits = append(hits, rs...) }}}
+	var tools []ai.Tool
+	if !a.KnowledgeDisabled {
+		tools = append(tools, &searchKnowledgeTool{m: m, citationsEnabled: a.CitationsEnabled, collect: func(rs []aimodels.SearchResult) { hits = append(hits, rs...) }})
+	}
 	runCtx, cancel := context.WithTimeout(ctx, livechatRunTimeout)
 	defer cancel()
 	// Preview is search-only: no custom tools (empty allowed set), no built-in, no side effects.

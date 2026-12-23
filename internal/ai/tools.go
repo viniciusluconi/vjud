@@ -136,7 +136,10 @@ type ToolContext struct {
 	ContactExternalID string
 	ContactType       string
 	ConversationUUID  string
-	InboxID           int
+	// MessageUUID is the customer message being answered. A tool that needs the customer's confirmation
+	// compares it with the message that asked for the action.
+	MessageUUID string
+	InboxID     int
 	// ContactEmail is evaluated live per tool call (never snapshotted) so a contact whose email is
 	// set or corrected mid-turn is identified by the current address, not the one at run start.
 	ContactEmail func() string
@@ -278,6 +281,9 @@ func (t *httpTool) Execute(ctx context.Context, args string) (string, error) {
 	req.Header.Set("X-Libredesk-Contact-Verified", strconv.FormatBool(t.tctx.verified()))
 	if t.tctx.ConversationUUID != "" {
 		req.Header.Set("X-Libredesk-Conversation-UUID", t.tctx.ConversationUUID)
+	}
+	if t.tctx.MessageUUID != "" {
+		req.Header.Set("X-Libredesk-Message-UUID", t.tctx.MessageUUID)
 	}
 	if t.tctx.InboxID != 0 {
 		req.Header.Set("X-Libredesk-Inbox-Id", strconv.Itoa(t.tctx.InboxID))

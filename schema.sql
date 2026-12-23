@@ -870,6 +870,8 @@ CREATE TABLE ai_assistants (
 	fallback_team_id INTEGER NULL REFERENCES teams(id) ON DELETE SET NULL,
 	handoff_enabled BOOLEAN NOT NULL DEFAULT true,
 	citations_enabled BOOLEAN NOT NULL DEFAULT false,
+	-- Answers only from its own instructions and tools, without the shared knowledge base.
+	knowledge_disabled BOOLEAN NOT NULL DEFAULT false,
 	languages TEXT[] NOT NULL DEFAULT '{}',
 	enabled BOOLEAN NOT NULL DEFAULT true,
 	-- Human-paced mode (WhatsApp): business hours, reply delay, pause after an office message.
