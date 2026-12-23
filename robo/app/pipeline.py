@@ -479,6 +479,13 @@ def _executar_no_processo(nav, sistema, processo, comando, opcoes, timeout=2400,
         return nav.executar(comando, processo, opcoes, timeout=timeout, progresso=progresso), processo
 
 
+def _exportacao_vencida(pacote, faltantes, recurso):
+    """A exportação que já estava na lista do Projudi é anterior a algum documento do processo? O que falta no meio dela é
+    erro do tribunal, lido depois um a um; do recurso, que não tem essa leitura, nada pode faltar."""
+    ultimo = max(d["evento"] for d in pacote["documentos"])
+    return any(recurso or int(f.split(".")[0]) > ultimo for f in faltantes)
+
+
 def _coletar_exportacao(nav, sistema, processo, opcoes, pasta, job=None, progresso=None):
     """Autos inteiros pela exportação do próprio sistema; o que ela não trouxer é lido documento a documento."""
     destino = pasta / "exportacao"
@@ -488,8 +495,17 @@ def _coletar_exportacao(nav, sistema, processo, opcoes, pasta, job=None, progres
     intervalo = (db.cfg_ler("exportacao_intervalo_ms", "") or "").strip()     # interno (testes); padrão no coletor
     if intervalo.isdigit():
         opcoes_exp["intervaloExportacaoMs"] = int(intervalo)
-    r, processo = _executar_no_processo(nav, sistema, processo, "exportar", opcoes_exp, timeout=3600, progresso=progresso)
-    pacote, faltantes = exportacao.montar(sistema, r["pacote"], r["arquivos"])
+    for nova in (False, True):
+        r, processo = _executar_no_processo(nav, sistema, processo, "exportar", {**opcoes_exp, "nova": nova}, timeout=3600,
+                                            progresso=progresso)
+        try:
+            pacote, faltantes = exportacao.montar(sistema, r["pacote"], r["arquivos"])
+        except exportacao.ErroExportacao:
+            if not r.get("anterior"):
+                raise
+            continue                  # a que já estava na lista do Projudi não é do processo completo: pede outra
+        if not (r.get("anterior") and _exportacao_vencida(pacote, faltantes, processo.get("recurso"))):
+            break
     if faltantes and processo.get("recurso"):
         raise exportacao.ErroExportacao("A exportação do recurso não trouxe todos os documentos do índice. Nenhuma peça foi gerada.")
     if faltantes:

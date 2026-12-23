@@ -123,12 +123,23 @@ assert.ok(guardar(EXPORTAR_RECURSO+'?_tj=abc123',{recurso:true,exportacao:true})
     function pacoteBase(){return {};}
     function lerMovimentos(){return [];}
     function indiceDoProcesso(){return [];}
-    let taskCount=0;
-    async function tarefasAssincronas(){return taskCount++?[{id:1,fileName:num.slice(0,10)+'_1.pdf',status:1,url:'fixture'}]:[];}
+    const tarefa=(id,status)=>({id,fileName:num.slice(0,10)+'_1.pdf',status,url:'fixture'+id});
+    let consultas=0, lista=()=>consultas++?[tarefa(1,1)]:[];
+    async function tarefasAssincronas(){return lista();}
     (async()=>{
       const proc={numero:num,url:u(PAGINA_RECURSO),recurso:true};
       await exportar({processo:proc});
       assert.deepEqual(seen,[u(PAGINA_RECURSO),u(NAVEGAR_RECURSO),u(EXPORTAR_RECURSO)]);
+      // Exportação que já estava na lista de tarefas: aproveitada sem pedir outra. Ao recurso, a parcial (5) não serve.
+      seen.length=0; lista=()=>[tarefa(2,1)];
+      let r=await exportar({processo:proc});
+      assert.deepEqual([r.anterior,r.arquivos[0].url,seen.includes(u(EXPORTAR_RECURSO))],[true,'fixture2',false]);
+      seen.length=0; consultas=0; lista=()=>consultas++?[tarefa(3,5),tarefa(4,1)]:[tarefa(3,5)];
+      r=await exportar({processo:proc});
+      assert.deepEqual([r.anterior,r.arquivos[0].url,seen.includes(u(EXPORTAR_RECURSO))],[false,'fixture4',true]);
+      seen.length=0; consultas=0; lista=()=>consultas++?[tarefa(5,1),tarefa(6,1)]:[tarefa(5,1)];
+      r=await exportar({processo:proc,opcoes:{nova:true}});
+      assert.deepEqual([r.anterior,r.arquivos[0].url,seen.includes(u(EXPORTAR_RECURSO))],[false,'fixture6',true]);
       await assert.rejects(exportar({processo:{...proc,numero:'9999999-99.2026.8.16.0001'}}),/não abriu/);
       await assert.rejects(exportar({processo:{...proc,url:u('/projudi/intimacao.do')}}),/Bloqueado/);
       assert.ok(!seen.find(x=>x.includes('intimacao.do')));
