@@ -237,8 +237,8 @@
     // The conversation in WhatsApp's roles (wallpaper, received and sent bubbles), mixed from the palette.
     --chat-wallpaper: color-mix(in srgb, hsl(var(--canvas)) 40%, hsl(var(--card)));
     --chat-bubble-in: hsl(var(--card));
-    // Sent bubbles: a warm light grey (#eff0eb), chosen for the light theme.
-    --chat-bubble-out: #eff0eb;
+    // Sent bubbles: a light blue, the primary colour mixed into the received bubble's white.
+    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
     // WhatsApp Web's roles in the app's palette: a row under the pointer, the open conversation, scrollbars.
     --chat-hover: hsl(var(--muted));
     // Search fields: this fill, a little stronger under the pointer and while typing.
