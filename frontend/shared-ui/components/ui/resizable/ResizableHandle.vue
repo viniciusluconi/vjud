@@ -1,4 +1,5 @@
 <script setup>
+import { onMounted, ref } from "vue";
 import { reactiveOmit } from "@vueuse/core";
 import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import { SplitterResizeHandle, useForwardPropsEmits } from "reka-ui";
@@ -19,11 +20,20 @@ const emits = defineEmits(["dragging"]);
 const delegatedProps = reactiveOmit(props, "class");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
+
+// reka-ui looks for the handle's element once, when the handle is enabled, to listen for the
+// keyboard. A handle added to a group already on screen has no element yet at that point, so it
+// is only enabled after it is mounted.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 </script>
 
 <template>
   <SplitterResizeHandle
     v-bind="forwarded"
+    :disabled="props.disabled || !mounted"
     :class="
       cn(
         'relative flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 [&[data-orientation=vertical]]:h-px [&[data-orientation=vertical]]:w-full [&[data-orientation=vertical]]:after:left-0 [&[data-orientation=vertical]]:after:h-1 [&[data-orientation=vertical]]:after:w-full [&[data-orientation=vertical]]:after:-translate-y-1/2 [&[data-orientation=vertical]]:after:translate-x-0 [&[data-orientation=vertical]>div]:rotate-90',

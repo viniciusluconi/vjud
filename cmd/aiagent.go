@@ -11,6 +11,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/aiagent"
 	amodels "github.com/abhinavxd/libredesk/internal/aiagent/models"
 	authmodels "github.com/abhinavxd/libredesk/internal/auth/models"
+	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -203,12 +204,10 @@ func decodeAssistantForm(r *fastglue.Request) (amodels.Assistant, []*multipart.F
 	return req, form.File["files"], nil
 }
 
-// applyAssistantAvatar uploads a new avatar for the assistant's paired user, or clears it when remove is set.
+// applyAssistantAvatar uploads a new avatar for the assistant's paired user. Without a photo of its own, or when
+// remove is set, the assistant shows the picture of a fictitious user.
 func applyAssistantAvatar(r *fastglue.Request, userID int, files []*multipart.FileHeader, remove bool) error {
 	app := r.Context.(*App)
-	if len(files) == 0 && !remove {
-		return nil
-	}
 	user, err := app.user.GetAgentCachedOrLoad(userID)
 	if err != nil {
 		return err
@@ -216,14 +215,18 @@ func applyAssistantAvatar(r *fastglue.Request, userID int, files []*multipart.Fi
 	if len(files) > 0 {
 		return uploadUserAvatar(r, user, files)
 	}
-	if user.AvatarURL.String == "" {
+	current := user.AvatarURL.String
+	borrowed := cmodels.AssistantAvatar(userID)
+	if current == borrowed || (current != "" && !remove) {
 		return nil
 	}
-	if err := app.user.UpdateAvatar(userID, ""); err != nil {
+	if err := app.user.UpdateAvatar(userID, borrowed); err != nil {
 		return err
 	}
-	if err := app.media.Delete(filepath.Base(user.AvatarURL.String)); err != nil {
-		app.lo.Error("error deleting avatar media", "user_id", userID, "error", err)
+	if strings.HasPrefix(current, uploadsPath) {
+		if err := app.media.Delete(filepath.Base(current)); err != nil {
+			app.lo.Error("error deleting avatar media", "user_id", userID, "error", err)
+		}
 	}
 	app.user.InvalidateAgentCache(userID)
 	return nil

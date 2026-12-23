@@ -2,7 +2,7 @@
   <!-- A PDF's pages stacked on the viewer's grey, as WhatsApp's viewer shows them, with the page
        and zoom control floating at the bottom right. Pages are drawn as they come into view and
        let go far from it; their text can be selected and found with the browser's search. -->
-  <div class="relative size-full" v-on="besidePages">
+  <div class="relative size-full" v-on="besidePages" @wheel="onWheel">
     <div
       ref="scroller"
       class="pdf-document absolute inset-0 overflow-auto outline-none"
@@ -98,6 +98,9 @@ const { t } = useI18n()
 const MAX_FIT_WIDTH = 1090
 const SIDE_PADDING = 48
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
+// How far the wheel turns for a zoom step: less than a notch of any mouse.
+const WHEEL_STEP_PX = 40
+const WHEEL_LINE_PX = 16
 
 const scroller = ref(null)
 const pageField = ref(null)
@@ -123,9 +126,23 @@ const scale = computed(() => {
   return fitWidth.value > 0 ? (fitWidth.value * zoom.value) / widest : 1
 })
 
-// Resizing and zooming keep the reader at the same place on the same page.
-const keepPlace = async (change) => {
+// Resizing and zooming keep the reader at the same place on the same page. With a point of the
+// window, as in zooming with the wheel, what is under it stays under it.
+const keepPlace = async (change, point) => {
   const view = scroller.value
+  if (point) {
+    const els = pageEls.filter(Boolean)
+    const under = els.find((el) => el.getBoundingClientRect().bottom >= point.y) ?? els.at(-1)
+    const before = under.getBoundingClientRect()
+    const across = (point.x - before.left) / before.width
+    const down = (point.y - before.top) / before.height
+    change()
+    await nextTick()
+    const after = under.getBoundingClientRect()
+    view.scrollLeft += after.left + across * after.width - point.x
+    view.scrollTop += after.top + down * after.height - point.y
+    return
+  }
   const el = pageEls[current.value - 1]
   const within = el ? (view.scrollTop - el.offsetTop) / el.offsetHeight : 0
   change()
@@ -267,17 +284,37 @@ const besidePages = clickBeside(
     (!pageField.value || pageField.value.value === String(current.value))
 )
 
-const setZoom = async (next) => {
-  await keepPlace(() => (zoom.value = next))
+const setZoom = async (next, point) => {
+  await keepPlace(() => (zoom.value = next), point)
   renderVisible()
 }
-const zoomIn = () => {
+const zoomIn = (point) => {
   const next = ZOOM_STEPS.find((step) => step > zoom.value)
-  if (next) setZoom(next)
+  if (next) setZoom(next, point)
 }
-const zoomOut = () => {
+const zoomOut = (point) => {
   const next = [...ZOOM_STEPS].reverse().find((step) => step < zoom.value)
-  if (next) setZoom(next)
+  if (next) setZoom(next, point)
+}
+
+// Ctrl and the mouse wheel zoom the PDF, not the whole app, one step per notch. Pinching on a
+// touchpad arrives the same way in many small moves, which add up to a step.
+let wheelDelta = 0
+const onWheel = (event) => {
+  if (!event.ctrlKey) {
+    wheelDelta = 0
+    return
+  }
+  event.preventDefault()
+  if (!sizes.value.length || !event.deltaY) return
+  // Firefox can report lines instead of pixels.
+  const delta = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * WHEEL_LINE_PX
+  if (Math.sign(delta) !== Math.sign(wheelDelta)) wheelDelta = 0
+  wheelDelta += delta
+  if (Math.abs(wheelDelta) < WHEEL_STEP_PX) return
+  const zoomStep = wheelDelta < 0 ? zoomIn : zoomOut
+  wheelDelta = 0
+  zoomStep({ x: event.clientX, y: event.clientY })
 }
 
 const controls = computed(() => [
@@ -297,14 +334,14 @@ const controls = computed(() => [
     label: t('conversation.document.zoomIn'),
     icon: IconAdd,
     disabled: zoom.value >= ZOOM_STEPS[ZOOM_STEPS.length - 1],
-    run: zoomIn,
+    run: () => zoomIn(),
     gap: true
   },
   {
     label: t('conversation.document.zoomOut'),
     icon: IconRemove,
     disabled: zoom.value <= ZOOM_STEPS[0],
-    run: zoomOut
+    run: () => zoomOut()
   }
 ])
 

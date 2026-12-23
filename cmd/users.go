@@ -531,6 +531,9 @@ func validateAvatarFile(r *fastglue.Request, files []*multipart.FileHeader) erro
 	return nil
 }
 
+// uploadsPath is where uploaded files are served from.
+const uploadsPath = "/uploads/"
+
 // uploadUserAvatar uploads the user avatar.
 func uploadUserAvatar(r *fastglue.Request, user models.User, files []*multipart.FileHeader) error {
 	var app = r.Context.(*App)
@@ -570,15 +573,15 @@ func uploadUserAvatar(r *fastglue.Request, user models.User, files []*multipart.
 		return envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.errorUploadingFile"), nil)
 	}
 
-	// Delete current avatar.
-	if user.AvatarURL.Valid {
+	// Delete current avatar. A picture that ships with the app is not an upload.
+	if strings.HasPrefix(user.AvatarURL.String, uploadsPath) {
 		fileName := filepath.Base(user.AvatarURL.String)
 		if err := app.media.Delete(fileName); err != nil {
 			app.lo.Error("error deleting user avatar", "user_id", user.ID, "error", err)
 		}
 	}
 
-	if err := app.user.UpdateAvatar(user.ID, "/uploads/"+media.UUID); err != nil {
+	if err := app.user.UpdateAvatar(user.ID, uploadsPath+media.UUID); err != nil {
 		return sendErrorEnvelope(r, err)
 	}
 	app.user.InvalidateAgentCache(user.ID)

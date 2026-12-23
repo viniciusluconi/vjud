@@ -18,6 +18,15 @@ var personaPhotos = map[string]string{
 	"Priscila": "/static/public/avatars/priscila.jpg",
 }
 
+// AssistantAvatar returns the picture an AI assistant borrows from a persona while it has no photo of its own.
+// Migration v2.10.0-rc.14 follows the same rule.
+func AssistantAvatar(userID int) string {
+	if userID%2 == 1 {
+		return personaPhotos["Priscila"]
+	}
+	return personaPhotos["Leandro"]
+}
+
 // Persona is a made-up teammate that live chat customers see in place of the real one. LastName is the area they work in.
 type Persona struct {
 	ID        int    `db:"id"`

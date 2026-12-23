@@ -108,8 +108,8 @@ import { useStickyScroll } from '@shared-ui/composables'
 import { delayedLoading } from '@main/utils/delayed-loading'
 
 const MENTION_TOP_OFFSET_RATIO = 0.25
-const MENTION_SETTLE_FRAMES = 3
-const MENTION_MAX_ANCHOR_FRAMES = 90
+const SETTLE_FRAMES = 3
+const SETTLE_MAX_FRAMES = 90
 const HIGHLIGHT_MS = 2500
 const OLDER_MESSAGES_SCROLL_DISTANCE = 48
 // The floating date fades this long after the scrolling stops, as in WhatsApp.
@@ -254,6 +254,7 @@ const jumpToMessage = async (uuid) => {
   }
   hasUserScrolled.value = true
   scrollToOffset(Math.max(0, row.offsetTop - threadEl.value.clientHeight * MENTION_TOP_OFFSET_RATIO))
+  keepInPlace(row)
   row.classList.remove('highlight-quoted')
   // Restart the flash when the same message is opened twice.
   void row.offsetWidth
@@ -282,7 +283,7 @@ const applyOpenScroll = () => {
       scrollToOffset(Math.max(0, offset - threadEl.value.clientHeight * MENTION_TOP_OFFSET_RATIO))
       stableFrames = offset === lastOffset ? stableFrames + 1 : 0
       lastOffset = offset
-      if (stableFrames < MENTION_SETTLE_FRAMES && ++frames < MENTION_MAX_ANCHOR_FRAMES) requestAnimationFrame(anchorToTarget)
+      if (stableFrames < SETTLE_FRAMES && ++frames < SETTLE_MAX_FRAMES) requestAnimationFrame(anchorToTarget)
       else readReady.value = true
     }
     anchorToTarget()
@@ -372,6 +373,47 @@ const getSpacingClass = (index, groupWithPrev) => {
   return groupWithPrev ? 'mt-0.5' : 'mt-3'
 }
 
+// A bubble moves its time onto the last line of text right after it is mounted, which makes it shorter.
+// keepInPlace takes that change out of the scroll position until the rows stop moving, so element stays
+// where the agent sees it. Only the element's place in the thread counts: scrolling meanwhile is kept.
+let settleToken = 0
+const keepInPlace = (element) => {
+  const token = ++settleToken
+  const thread = threadEl.value
+  if (!thread || !element) return
+  const conversationUUID = conversationStore.current?.uuid
+  const placeInThread = () =>
+    element.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop
+  let lastPlace = placeInThread()
+  let lastTop = thread.scrollTop
+  let stableFrames = 0
+  let frames = 0
+  const settle = () => {
+    if (
+      token !== settleToken ||
+      !element.isConnected ||
+      thread !== threadEl.value ||
+      !hasUserScrolled.value ||
+      conversationUUID !== conversationStore.current?.uuid
+    ) return
+    const place = placeInThread()
+    const moved = place - lastPlace
+    lastPlace = place
+    if (Math.abs(moved) >= 1) {
+      // Rows that shrink can leave the thread shorter than the scroll position, and the browser
+      // then cuts it to the new end: that cut is not the agent scrolling.
+      const atEnd = thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 1
+      scrollToOffset((atEnd ? Math.max(thread.scrollTop, lastTop) : thread.scrollTop) + moved)
+      stableFrames = 0
+    } else {
+      stableFrames++
+    }
+    lastTop = thread.scrollTop
+    if (stableFrames < SETTLE_FRAMES && ++frames < SETTLE_MAX_FRAMES) requestAnimationFrame(settle)
+  }
+  requestAnimationFrame(settle)
+}
+
 const loadMore = async () => {
   if (
     loadingOlder.value ||
@@ -398,6 +440,7 @@ const loadMore = async () => {
     if (conversationUUID !== conversationStore.current?.uuid || thread !== threadEl.value) return
     if (anchor?.isConnected) {
       scrollToOffset(thread.scrollTop + anchor.getBoundingClientRect().top - anchorTop)
+      keepInPlace(anchor)
     } else {
       scrollToOffset(thread.scrollHeight - prevHeight + prevTop)
     }

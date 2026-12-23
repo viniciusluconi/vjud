@@ -179,8 +179,9 @@ watch(
 const handleSelect = (ev) => {
   if (typeof ev.detail.value === 'string') {
     try {
+      // The row's value only carries label and value: hand callers the whole item, as VirtualCommand does.
       const selected = JSON.parse(ev.detail.value)
-      selectItem(selected)
+      selectItem(visibleItems.value.find((item) => item.value === selected.value) ?? selected)
     } catch (e) {
       console.error('Invalid selection value')
     }

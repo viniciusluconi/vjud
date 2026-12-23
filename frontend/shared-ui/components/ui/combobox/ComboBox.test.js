@@ -66,4 +66,35 @@ describe('combobox trigger', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('selects the whole item, not only its label and value', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    const items = [
+      { value: 1, label: 'Baixa', name: 'Low' },
+      { value: 3, label: 'Alta', name: 'High' }
+    ]
+    const onSelect = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createApp({ render: () => h(ComboBox, { items, onSelect }) })
+    app.config.globalProperties.$t = (key) => key
+    try {
+      app.mount(container)
+      container.querySelector('button[role="combobox"]').click()
+      await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(2))
+      document.querySelectorAll('[role="option"]')[1].click()
+      await vi.waitFor(() => expect(onSelect).toHaveBeenCalledExactlyOnceWith(items[1]))
+    } finally {
+      app.unmount()
+      container.remove()
+      vi.unstubAllGlobals()
+    }
+  })
 })

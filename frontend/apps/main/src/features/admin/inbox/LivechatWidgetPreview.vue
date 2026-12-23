@@ -28,13 +28,18 @@
               </button>
               <div class="flex min-w-0 items-center gap-2">
                 <div
-                  class="size-8 rounded-[16.7%] bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
+                  class="size-8 bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
+                  :class="openedExisting && samplePersona ? 'rounded-full' : 'rounded-[16.7%]'"
                 >
-                  <img :src="launcherLogo" alt="" class="w-full h-full object-cover" />
+                  <img
+                    :src="openedExisting ? sampleAgent.avatar : launcherLogo"
+                    alt=""
+                    class="w-full h-full object-cover"
+                  />
                 </div>
                 <div class="flex min-w-0 flex-col">
                   <h3 class="truncate text-sm font-semibold leading-[18px]">
-                    {{ config.brand_name || $t('globals.terms.name') }}
+                    {{ openedExisting ? sampleAgent.name : brandName }}
                   </h3>
                   <p class="text-[13px] leading-[18px] text-muted-foreground flex items-center gap-1">
                     <template v-if="replyExpectation">{{ replyExpectation }}</template>
@@ -161,7 +166,7 @@
                       {{ m.content }}
                     </div>
                     <div v-if="m.type === 'agent'" class="text-xs text-muted-foreground mt-1.5">
-                      {{ config.brand_name || $t('globals.terms.name') }}
+                      {{ sampleAgent.name }}
                     </div>
                   </div>
                 </template>
@@ -242,9 +247,15 @@
                           <span
                             v-for="n in 3"
                             :key="n"
-                            class="flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground"
+                            class="flex size-10 items-center justify-center overflow-hidden rounded-full bg-secondary text-muted-foreground"
                           >
-                            <IconPerson class="size-6" aria-hidden="true" />
+                            <img
+                              v-if="usesPersonas && SAMPLE_PERSONAS[n - 1]"
+                              :src="SAMPLE_PERSONAS[n - 1].avatar"
+                              alt=""
+                              class="size-full object-cover"
+                            />
+                            <IconPerson v-else class="size-6" aria-hidden="true" />
                           </span>
                         </div>
                       </div>
@@ -395,12 +406,12 @@
                     <div
                       class="size-10 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center overflow-hidden shrink-0"
                     >
-                      <img :src="launcherLogo" alt="" class="w-full h-full object-cover" />
+                      <img :src="sampleAgent.avatar" alt="" class="w-full h-full object-cover" />
                     </div>
                     <div class="min-w-0 flex-1 border-b border-border py-4">
                       <div class="flex items-center justify-between gap-2 text-sm leading-[21px]">
                         <span class="truncate text-foreground">
-                          {{ config.brand_name || $t('globals.terms.name') }}
+                          {{ sampleAgent.name }}
                         </span>
                         <span class="shrink-0 text-muted-foreground">2min</span>
                       </div>
@@ -596,6 +607,11 @@ import { hexToHSL, getContrastingHSL } from '@shared-ui/utils/color'
 import { renderTemplate } from '@shared-ui/utils/string'
 
 const DEFAULT_LAUNCHER_LOGO = '/static/public/launcher-logo.png'
+// The fictitious users that have a picture, as in internal/conversation/models/persona.go.
+const SAMPLE_PERSONAS = [
+  { name: 'Priscila', avatar: '/static/public/avatars/priscila.jpg' },
+  { name: 'Leandro', avatar: '/static/public/avatars/leandro.jpg' }
+]
 const HEX_COLOR = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i
 const LAUNCHER_SIZE = 48
 // Same stacks as the widget's font setting.
@@ -681,6 +697,14 @@ const parsedIntroduction = computed(() =>
 )
 
 const launcherLogo = computed(() => props.config.launcher?.logo_url || DEFAULT_LAUNCHER_LOGO)
+const brandName = computed(() => props.config.brand_name || t('globals.terms.name'))
+
+// With fictitious users on, one of them answers the sample conversation, as in the real chat.
+const usesPersonas = computed(() => Boolean(props.config.fictitious_agents?.enabled))
+const samplePersona = computed(() => (usesPersonas.value ? SAMPLE_PERSONAS[0] : null))
+const sampleAgent = computed(
+  () => samplePersona.value || { name: brandName.value, avatar: launcherLogo.value }
+)
 
 const replyExpectation = computed(() =>
   props.config.show_office_hours_in_chat ? props.config.chat_reply_expectation_message : ''
