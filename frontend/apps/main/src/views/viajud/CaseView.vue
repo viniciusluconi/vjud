@@ -31,7 +31,13 @@
       <Tabs :model-value="active" class="space-y-4" @update:model-value="changeTab">
         <div ref="tabBar" class="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
           <TabsList :aria-label="t('viajud.case.sections')">
-            <TabsTrigger v-for="name in available" :key="name" :value="name" class="gap-1.5">
+            <TabsTrigger
+              v-for="name in available"
+              :key="name"
+              :value="name"
+              class="gap-1.5"
+              @click="expandPetition(name)"
+            >
               {{ t(`viajud.case.tab.${name}`) }}
               <span v-if="counts[name]" class="tabular-nums text-muted-foreground">{{
                 counts[name]
@@ -49,7 +55,7 @@
           force-mount
           class="data-[state=inactive]:hidden"
         >
-          <PetitionTab :item="item" />
+          <PetitionTab v-model:expanded="petitionExpanded" :item="item" />
         </TabsContent>
         <TabsContent v-if="available.includes('peticoes')" value="peticoes">
           <PetitionsTab :item="item" />
@@ -133,6 +139,12 @@ const active = computed(() =>
       ? 'analise'
       : 'intimacoes'
 )
+// The petition covers the window whenever its tab is opened, also by a click on the tab already open, until
+// the agent folds it back into the page.
+const petitionExpanded = ref(false)
+const expandPetition = (name) => (petitionExpanded.value = name === 'peca')
+watch([active, () => props.id], ([name]) => expandPetition(name), { immediate: true })
+
 const tabBar = ref(null)
 watch(
   [active, tabBar],

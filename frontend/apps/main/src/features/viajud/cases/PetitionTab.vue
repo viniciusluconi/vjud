@@ -1,10 +1,10 @@
 <template>
   <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
     <div class="min-w-0">
-      <FilePane
+      <PetitionViewer
         v-if="pdf"
         :key="`${pdf.caminho}|${item.versao}`"
-        class="h-[75dvh] overflow-hidden rounded-lg border border-border lg:h-[calc(100dvh-17rem)] lg:min-h-[32rem]"
+        v-model:expanded="expanded"
         :file="viewerFile(pdf)"
       />
       <div
@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import IconPetition from '~icons/material-symbols/edit-document-outline-rounded'
@@ -48,21 +48,27 @@ import { Button } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'
 import EmptyState from '../components/EmptyState.vue'
 import FileList from '../components/FileList.vue'
-import FilePane from '../components/FilePane.vue'
 import SectionCard from '../components/SectionCard.vue'
 import { useViajudActions } from '../composables/useViajudActions'
 import { IN_PROGRESS, isSelectable } from '../lib/cases'
 import { petitionDocx, petitionPdf, viewerFile } from '../lib/files'
 import AdjustPetition from './AdjustPetition.vue'
 import CaseOrientation from './CaseOrientation.vue'
+import PetitionViewer from './PetitionViewer.vue'
 import SuggestedRule from './SuggestedRule.vue'
 
 const props = defineProps({ item: { type: Object, required: true } })
+// The petition over the whole window.
+const expanded = defineModel('expanded', { type: Boolean, default: false })
 const { t } = useI18n()
 const store = useViajudStore()
 const actions = useViajudActions()
 
 const pdf = computed(() => petitionPdf(props.item.arquivos))
+// A petition that gets ready with the tab open shows in the page: the agent may be typing beside it.
+watchEffect(() => {
+  if (expanded.value && !pdf.value) expanded.value = false
+})
 const editable = computed(
   () => store.agent.canWrite && isSelectable(props.item, store.agent.userId)
 )

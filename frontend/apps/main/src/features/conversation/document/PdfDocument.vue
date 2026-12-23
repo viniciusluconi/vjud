@@ -119,9 +119,22 @@ const scale = computed(() => {
   return fitWidth.value > 0 ? (fitWidth.value * zoom.value) / widest : 1
 })
 
+// Resizing and zooming keep the reader at the same place on the same page.
+const keepPlace = async (change) => {
+  const view = scroller.value
+  const el = pageEls[current.value - 1]
+  const within = el ? (view.scrollTop - el.offsetTop) / el.offsetHeight : 0
+  change()
+  await nextTick()
+  if (el) view.scrollTop = el.offsetTop + within * el.offsetHeight
+}
+
 const measure = () => {
-  const width = scroller.value?.clientWidth || 0
-  fitWidth.value = Math.max(Math.min(width - SIDE_PADDING, MAX_FIT_WIDTH), 120)
+  const width = scroller.value?.clientWidth
+  // Without a width it is in a tab that was left, and comes back as it was.
+  if (!width) return
+  const fit = Math.max(Math.min(width - SIDE_PADDING, MAX_FIT_WIDTH), 120)
+  if (fit !== fitWidth.value) keepPlace(() => (fitWidth.value = fit))
 }
 
 // A zero-sized canvas hands its memory back.
@@ -242,14 +255,8 @@ const goToTyped = (event) => {
   event.target.value = current.value
 }
 
-// Zooming keeps the reader at the same place on the same page.
 const setZoom = async (next) => {
-  const view = scroller.value
-  const el = pageEls[current.value - 1]
-  const within = el ? (view.scrollTop - el.offsetTop) / el.offsetHeight : 0
-  zoom.value = next
-  await nextTick()
-  if (el) view.scrollTop = el.offsetTop + within * el.offsetHeight
+  await keepPlace(() => (zoom.value = next))
   renderVisible()
 }
 const zoomIn = () => {
