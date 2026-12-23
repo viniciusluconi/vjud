@@ -106,12 +106,13 @@
           :class="{ 'line-clamp-4': !expanded }"
         >{{ transcript }}</p>
         <button
-          v-if="clamped && !expanded"
+          v-if="clamped"
           type="button"
           class="text-link hover:underline"
-          @click="expanded = true"
+          :aria-expanded="expanded"
+          @click="toggleTranscript"
         >
-          {{ t('conversation.audio.readMore') }}
+          {{ expanded ? t('conversation.audio.readLess') : t('conversation.audio.readMore') }}
         </button>
       </template>
       <p v-else-if="transcriptState === 'empty'" class="italic text-muted-foreground">
@@ -342,16 +343,27 @@ const transcriptState = computed(() =>
   })
 )
 
-// "Ler mais" shows only when the clamp actually hides lines.
+// "Ler mais" shows only when the clamp actually hides lines, so it is measured while clamped.
 const measureTranscript = () => {
   const el = transcriptEl.value
   clamped.value = !!el && el.scrollHeight > el.clientHeight + 1
 }
 watch(
   () => [transcriptState.value, transcript.value],
-  () => nextTick(measureTranscript),
+  () => {
+    expanded.value = false
+    nextTick(measureTranscript)
+  },
   { immediate: true }
 )
+
+// Back to the first lines, the message must not end up out of sight above.
+const toggleTranscript = async () => {
+  expanded.value = !expanded.value
+  if (expanded.value) return
+  await nextTick()
+  rootEl.value?.scrollIntoView({ block: 'nearest' })
+}
 
 const transcribe = async () => {
   if (requesting.value || !props.message?.uuid) return

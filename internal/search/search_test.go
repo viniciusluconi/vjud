@@ -422,3 +422,67 @@ func TestConversationSearchFiltersBeforePagination(t *testing.T) {
 		t.Fatalf("results without permission = %+v more=%t cursor=%s err=%v", rows, more, cursor, err)
 	}
 }
+
+func TestWhatsAppContacts(t *testing.T) {
+	db := testutil.NewDB(t, "search_whatsapp_contacts")
+	lo := logf.New(logf.Opts{})
+	manager, err := New(Opts{DB: db, Lo: &lo, I18n: testutil.NewI18n(t), FilterLocation: func() string { return "UTC" }})
+	if err != nil {
+		t.Fatalf("creating search manager: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO users (type, email, first_name, last_name, phone_number, phone_number_country_code, deleted_at) VALUES
+		('contact', NULL, 'Zuleica', NULL, NULL, NULL, NULL),
+		('contact', NULL, 'Ângela', 'Conceição', NULL, NULL, NULL),
+		('contact', NULL, 'bruno', NULL, '41988887777', 'BR', NULL),
+		('contact', NULL, '+55 41 7777 6666', NULL, NULL, NULL, NULL),
+		('contact', 'sem@example.com', 'Sem Telefone', NULL, NULL, NULL, NULL),
+		('contact', NULL, 'Apagada', NULL, '554100000000', NULL, now()),
+		('visitor', 'v@example.com', 'Visitante', NULL, '554100000001', NULL, NULL)`); err != nil {
+		t.Fatalf("inserting contacts: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO contact_channel_identities (contact_id, channel, identifier)
+		SELECT id, 'whatsapp', CASE first_name WHEN 'Zuleica' THEN '554199990000' WHEN 'Ângela' THEN '554188880000' ELSE '554177776666' END
+		FROM users WHERE first_name IN ('Zuleica', 'Ângela', '+55 41 7777 6666')`); err != nil {
+		t.Fatalf("inserting identities: %v", err)
+	}
+	names := func(term string, limit, offset int) ([]string, bool) {
+		t.Helper()
+		rows, more, err := manager.WhatsAppContacts(term, limit, offset)
+		if err != nil {
+			t.Fatalf("contacts for %q: %v", term, err)
+		}
+		out := []string{}
+		for _, r := range rows {
+			out = append(out, r.FirstName)
+		}
+		return out, more
+	}
+
+	all, more := names("", 10, 0)
+	if len(all) != 4 || more || all[3] != "+55 41 7777 6666" {
+		t.Fatalf("everyone = %v, more %v", all, more)
+	}
+	if page, more := names("", 3, 0); len(page) != 3 || !more {
+		t.Fatalf("first page = %v, more %v", page, more)
+	}
+	if page, more := names("", 3, 3); len(page) != 1 || more {
+		t.Fatalf("second page = %v, more %v", page, more)
+	}
+	for term, want := range map[string]string{
+		"angela conc":        "Ângela",
+		"BRUNO":              "bruno",
+		"(41) 99999-0000":    "Zuleica", // typed with the ninth digit, stored without it
+		"+55 41 9 9999-0000": "Zuleica",
+		"4188887777":         "bruno", // and the other way around
+		"99990000":           "Zuleica",
+		"%":                  "",
+		"sem telefone":       "",
+	} {
+		got, _ := names(term, 10, 0)
+		if (want == "" && len(got) != 0) || (want != "" && (len(got) != 1 || got[0] != want)) {
+			t.Errorf("contacts for %q = %v, want %q", term, got, want)
+		}
+	}
+}

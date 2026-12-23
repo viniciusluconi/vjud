@@ -138,6 +138,34 @@ AND (email ILIKE $1 ESCAPE '\' OR phone_number ILIKE $1 ESCAPE '\'
      OR (first_name || ' ' || COALESCE(last_name, '')) ILIKE $1 ESCAPE '\')
 LIMIT $2;
 
+-- name: whatsapp-contacts
+-- Contacts reachable on WhatsApp, by name; the ones named by a number or symbol come last. $1 is the name pattern, '' for everyone.
+-- $2 and $3 are the term's digits, the second with the ninth digit of a Brazilian mobile added or removed.
+SELECT
+    users.id,
+    users.first_name,
+    COALESCE(users.last_name, '') AS last_name,
+    users.avatar_url,
+    COALESCE(wa.identifier, users.phone_number) AS phone_number,
+    CASE WHEN wa.identifier IS NULL THEN COALESCE(users.phone_number_country_code, '') ELSE '' END AS phone_number_country_code
+FROM users
+LEFT JOIN LATERAL (
+    SELECT identifier FROM contact_channel_identities
+    WHERE contact_id = users.id AND channel = 'whatsapp' ORDER BY id LIMIT 1
+) wa ON TRUE
+WHERE users.type = 'contact'
+  AND users.deleted_at IS NULL
+  AND COALESCE(wa.identifier, users.phone_number, '') != ''
+  AND (
+       $1 = ''
+    OR translate(lower(users.first_name || ' ' || COALESCE(users.last_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+       LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+    OR ($2 != '' AND regexp_replace(COALESCE(wa.identifier, users.phone_number), '\D', '', 'g') LIKE '%' || $2 || '%')
+    OR ($3 != '' AND regexp_replace(COALESCE(wa.identifier, users.phone_number), '\D', '', 'g') LIKE '%' || $3 || '%')
+  )
+ORDER BY (users.first_name !~ '^[[:alpha:]]'), lower(users.first_name || ' ' || COALESCE(users.last_name, '')), users.id
+LIMIT $4 OFFSET $5;
+
 -- name: forward-targets
 -- Conversations an agent can read, newest first, matched by contact name or number. $11 holds the term's digits, for numbers typed with spaces or dashes.
 SELECT

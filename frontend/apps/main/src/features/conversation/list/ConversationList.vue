@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="relative flex h-full min-h-0 flex-col overflow-hidden">
     <!-- Header, laid out as WhatsApp's chat list: title, then new conversation and menu. -->
     <div class="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2 max-lg:pl-1">
       <SidebarTrigger v-if="isMobile" class="cursor-pointer" />
@@ -147,7 +147,7 @@
           v-for="conversation in visibleConversations"
           :key="conversation.uuid"
           :conversation="conversation"
-          :currentConversation="onAIThread ? null : conversationStore.current"
+          :currentConversation="noneOpen ? null : conversationStore.current"
           :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
           :selectable="!isSearching"
         />
@@ -195,6 +195,8 @@
         </p>
       </div>
     </div>
+
+    <NewChatPanel />
   </div>
 </template>
 
@@ -236,6 +238,7 @@ import ConversationBulkActionToolbar from '@/features/conversation/list/Conversa
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
+import NewChatPanel from '@/features/conversation/newChat/NewChatPanel.vue'
 import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
 
 const HEADER_BUTTON_CLASS =
@@ -262,8 +265,10 @@ const inboxStore = useInboxStore()
 const teamStore = useTeamStore()
 const router = useRouter()
 const route = useRoute()
-// With an AI assistant's conversation open, no conversation row is the current one.
-const onAIThread = computed(() => route.name === 'inbox-ai-conversation')
+// With an AI assistant's conversation or a chat not started yet open, no row is the current one.
+const noneOpen = computed(() =>
+  ['inbox-ai-conversation', 'inbox-new-conversation'].includes(route.name)
+)
 const emitter = useEmitter()
 const isMobile = useIsMobile()
 const shortcutsDialog = useKeyboardShortcutsDialog()

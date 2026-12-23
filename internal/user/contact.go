@@ -8,6 +8,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/user/models"
+	"github.com/lib/pq"
 	"github.com/volatiletech/null/v9"
 )
 
@@ -358,12 +359,12 @@ func (u *Manager) SetContactName(id int, firstName, lastName string) error {
 	return nil
 }
 
-// UpdateContactNameIfDefault replaces the name only while it still equals defaultName, never over agent edits.
-func (u *Manager) UpdateContactNameIfDefault(id int, firstName, lastName, defaultName string) error {
+// UpdateContactNameIfDefault replaces the name only while it is still one of defaultNames, never over agent edits.
+func (u *Manager) UpdateContactNameIfDefault(id int, firstName, lastName string, defaultNames ...string) error {
 	if id == 0 || firstName == "" {
 		return nil
 	}
-	if _, err := u.q.UpdateContactNameIfDefault.Exec(id, firstName, lastName, defaultName); err != nil {
+	if _, err := u.q.UpdateContactNameIfDefault.Exec(id, firstName, lastName, pq.Array(defaultNames)); err != nil {
 		u.lo.Error("error updating contact name", "id", id, "error", err)
 		return fmt.Errorf("updating contact name: %w", err)
 	}

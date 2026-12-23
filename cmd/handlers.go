@@ -427,6 +427,8 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/api/v1/whatsapp/contacts/{contact_id}/open-conversation", perm(handleGetWhatsAppOpenConversation, "conversations:read"))
 
 	// WhatsApp templates.
+	g.GET("/api/v1/whatsapp/contacts", perm(handleGetWhatsAppContacts, "contacts:read"))
+	g.POST("/api/v1/whatsapp/linked-device/{inbox_id}/lookup", perm(handleLookupWhatsAppNumber, "contacts:read"))
 	g.GET("/api/v1/whatsapp/linked-device/{inbox_id}/ready", perm(handleWhatsAppLinkedReady, "conversations:read"))
 	g.GET("/api/v1/inboxes/{id}/whatsapp-linked-device", perm(handleGetWhatsAppLinkedDevice, "inboxes:manage"))
 	g.POST("/api/v1/inboxes/{id}/whatsapp-linked-device", perm(handleLinkWhatsAppDevice, "inboxes:manage"))

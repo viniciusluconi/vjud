@@ -19,6 +19,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	wtmodels "github.com/abhinavxd/libredesk/internal/whatsapp/template/models"
@@ -487,6 +488,13 @@ func upsertWhatsAppContact(app *App, m whatsapp.ParsedMessage) (int, error) {
 		FirstName: first,
 		LastName:  last,
 	}
+	// The office may have written first to a Brazilian mobile with (or without) the ninth digit the
+	// account is registered under: the reply belongs to that contact, not to a new one.
+	if variant := stringutil.BrazilMobileVariant(m.From); variant != "" {
+		if _, err := app.user.UpdateChannelIdentity(whatsappChannel.ChannelWhatsApp, variant, m.From); err != nil {
+			return 0, err
+		}
+	}
 	id, err := app.user.UpsertContactByChannelIdentity(whatsappChannel.ChannelWhatsApp, m.From, &contact)
 	if err != nil {
 		return 0, err
@@ -494,9 +502,9 @@ func upsertWhatsAppContact(app *App, m whatsapp.ParsedMessage) (int, error) {
 	if err := app.user.SetContactPhoneIfMissing(id, m.From, ""); err != nil {
 		app.lo.Error("error setting whatsapp contact phone", "user_id", id, "error", err)
 	}
-	// A contact created from a message without a profile name picks the real name up later.
+	// A contact created without a name, by a message or by an agent writing first, picks the real name up later.
 	if m.ContactName != "" {
-		if err := app.user.UpdateContactNameIfDefault(id, first, last, whatsAppDefaultContactName); err != nil {
+		if err := app.user.UpdateContactNameIfDefault(id, first, last, whatsAppDefaultContactName, stringutil.FormatWhatsAppNumber(m.From)); err != nil {
 			app.lo.Error("error updating whatsapp contact name", "user_id", id, "error", err)
 		}
 	}

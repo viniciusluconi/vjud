@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	models "github.com/abhinavxd/libredesk/internal/search/models"
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
 	"github.com/lib/pq"
@@ -74,6 +76,7 @@ type queries struct {
 	SearchConversationsPage string     `query:"search-conversations-page"`
 	SearchMessages          string     `query:"search-messages"`
 	SearchContacts          *sqlx.Stmt `query:"search-contacts"`
+	WhatsAppContacts        *sqlx.Stmt `query:"whatsapp-contacts"`
 	ForwardTargets          *sqlx.Stmt `query:"forward-targets"`
 }
 
@@ -157,6 +160,46 @@ func (s *Manager) Contacts(query string, limit int) ([]models.ContactResult, err
 		return nil, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return results, nil
+}
+
+// WhatsAppContacts returns the contacts with a WhatsApp number in name order, filtered by name or
+// number when there is a term, and whether there are more after them.
+func (s *Manager) WhatsAppContacts(term string, limit, offset int) ([]models.WhatsAppContact, bool, error) {
+	term = strings.TrimSpace(term)
+	pattern := ""
+	if term != "" {
+		pattern = dbutil.ContainsPattern(term)
+	}
+	digits, variant := phoneTerm(term)
+	results := make([]models.WhatsAppContact, 0)
+	if err := s.q.WhatsAppContacts.Select(&results, pattern, digits, variant, limit+1, offset); err != nil {
+		s.lo.Error("error fetching whatsapp contacts", "error", err)
+		return nil, false, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	if len(results) > limit {
+		return results[:limit], true, nil
+	}
+	return results, false, nil
+}
+
+// phoneTerm returns the digits a typed number is searched by, and the same Brazilian mobile written
+// with or without its ninth digit. Terms with letters return none.
+func phoneTerm(term string) (string, string) {
+	if strings.IndexFunc(term, unicode.IsLetter) >= 0 {
+		return "", ""
+	}
+	digits := stringutil.NormalizeWhatsAppPhone(term)
+	national := strings.TrimLeft(digits, "0")
+	if strings.HasPrefix(national, "55") && len(national) >= 12 {
+		national = national[2:]
+	} else if strings.HasPrefix(strings.TrimSpace(term), "+") {
+		return digits, ""
+	}
+	variant := stringutil.BrazilMobileVariant("55" + national)
+	if variant == "" {
+		return digits, ""
+	}
+	return national, variant[2:]
 }
 
 func NormalizeQuery(query models.Query) models.Query {

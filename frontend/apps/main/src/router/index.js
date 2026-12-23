@@ -199,6 +199,13 @@ const routes = [
                 }
               },
               {
+                // The empty chat with someone picked in the "new conversation" panel.
+                path: 'new',
+                name: 'inbox-new-conversation',
+                component: () => import('@main/features/conversation/newChat/NewChatView.vue'),
+                meta: { titleKey: 'conversation.newConversation', hidePageHeader: true }
+              },
+              {
                 // An AI assistant's conversation with the team, pinned atop the list.
                 path: 'ai/:assistantID(\\d+)',
                 name: 'inbox-ai-conversation',

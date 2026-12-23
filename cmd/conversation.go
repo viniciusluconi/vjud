@@ -66,6 +66,7 @@ type createConversationRequest struct {
 	Subject                string            `json:"subject"`
 	Content                string            `json:"content"`
 	SendFrom               string            `json:"send_from"`
+	WhatsAppText           string            `json:"whatsapp_text"` // The first WhatsApp message as typed, marks included. Goes out through the linked device, in place of a template.
 	Attachments            []int             `json:"attachments"`
 	Initiator              string            `json:"initiator"` // "contact" | "agent"
 	SourceID               string            `json:"source_id"` // RFC 5322 Message-ID of the inbound message. Stored on the created contact message so replies thread on it. Contact-initiated only.
@@ -910,7 +911,11 @@ func handleCreateConversation(r *fastglue.Request) error {
 				return sendErrorEnvelope(r, envelope.NewError(envelope.PermissionError, app.i18n.T("status.deniedPermission"), nil))
 			}
 		}
-		contactID, err = resolveWhatsAppContact(app, req)
+		if req.WhatsAppTemplateID > 0 {
+			contactID, err = resolveWhatsAppContact(app, req)
+		} else {
+			contactID, err = resolveLinkedContact(r.RequestCtx, app, app.whatsappLinked, req)
+		}
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}
@@ -995,10 +1000,13 @@ func handleCreateConversation(r *fastglue.Request) error {
 		app.conversation.UpdateConversationUserAssignee(conversationUUID, req.AssignedAgentID, user)
 	}
 
-	// WhatsApp is always an agent-initiated template. Email follows the initiator.
+	// WhatsApp is always agent-initiated: a template, or a message through the linked device. Email follows the initiator.
 	agentInitiated := true
 	var sendErr error
 	switch {
+	case channel == whatsappChannel.ChannelWhatsApp && req.WhatsAppTemplateID <= 0:
+		content := app.conversation.RenderStaffTemplate(conversationUUID, auser.ID, stringutil.WhatsApp2HTML(req.WhatsAppText))
+		_, sendErr = app.conversation.QueueReply(media, req.InboxID, auser.ID, contactID, conversationUUID, content, nil /** to **/, nil /** cc **/, nil /** bcc **/, "" /** sendFrom **/, map[string]any{} /** meta **/)
 	case channel == whatsappChannel.ChannelWhatsApp:
 		meta := map[string]any{"whatsapp_template_id": req.WhatsAppTemplateID}
 		if len(req.WhatsAppTemplateParams) > 0 {
@@ -1085,7 +1093,7 @@ func validateCreateConversationRequest(req createConversationRequest, app *App) 
 
 	switch inbox.Channel {
 	case whatsappChannel.ChannelWhatsApp:
-		if req.WhatsAppTemplateID <= 0 {
+		if req.WhatsAppTemplateID <= 0 && strings.TrimSpace(req.WhatsAppText) == "" {
 			return "", envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.required", "name", "`whatsapp_template_id`"), nil)
 		}
 		if req.ContactID <= 0 {
@@ -1095,7 +1103,8 @@ func validateCreateConversationRequest(req createConversationRequest, app *App) 
 			if req.PhoneNumberCountryCode == "" {
 				return "", envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.required", "name", "`phone_number_country_code`"), nil)
 			}
-			if req.FirstName == "" {
+			// Writing to a bare number is fine without a template: the contact goes by it, as in WhatsApp.
+			if req.FirstName == "" && req.WhatsAppTemplateID > 0 {
 				return "", envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.required", "name", "`first_name`"), nil)
 			}
 		}

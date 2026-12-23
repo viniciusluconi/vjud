@@ -83,13 +83,6 @@
       :unread-count="unReadMessages"
       @scroll-to-bottom="handleScrollToBottom"
     />
-
-    <!-- Nudge to self-assign after replying to an unassigned conversation -->
-    <AssignSelfNudge
-      :show="showAssignNudge"
-      @assign="assignToSelf"
-      @dismiss="showAssignNudge = false"
-    />
   </div>
 </template>
 
@@ -107,10 +100,8 @@ import IconProgressActivity from '~icons/material-symbols/progress-activity-outl
 import ScrollToBottomButton from '@shared-ui/components/ScrollToBottomButton'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import { isSameDay } from 'date-fns'
-import AssignSelfNudge from './AssignSelfNudge.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
-import { useBulkActionPermissions } from '@main/composables/useBulkActionPermissions'
 import MessagesSkeleton from './MessagesSkeleton.vue'
 import { TypingIndicator } from '@shared-ui/components/TypingIndicator'
 import { useStickyScroll } from '@shared-ui/composables'
@@ -139,7 +130,6 @@ const readMarkerEl = ref(null)
 const readReady = ref(false)
 const emitter = useEmitter()
 const unReadMessages = ref(0)
-const showAssignNudge = ref(false)
 const loadingOlder = ref(false)
 const olderSpinner = ref(false)
 
@@ -154,7 +144,6 @@ watch(
     onCleanup(guard.cancel)
   }
 )
-const { canAssignAgent } = useBulkActionPermissions()
 let currentConversationUUID = ''
 let openScrollDone = false
 
@@ -166,10 +155,6 @@ useConversationRead({
   loading: computed(() => !readReady.value || conversationStore.conversation.loading || conversationStore.messages.loading || conversationStore.messages.fetching || conversationStore.messages.fetchingLatest || conversationStore.hasPendingMessages),
   acknowledge: (uuid, messageUUID) => conversationStore.updateAssigneeLastSeen(uuid, messageUUID)
 })
-
-const assignToSelf = () => {
-  conversationStore.updateAssignee('user', { assignee_id: userStore.userID })
-}
 
 const { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll: handleStickyScroll, isAutoScrolling } =
   useStickyScroll(threadEl, contentEl, {
@@ -315,14 +300,6 @@ const newMessageHandler = (data) => {
   const message = data.message
   if (message?.sender_id === userStore.userID) {
     hasUserScrolled.value = false
-    if (
-      message.type === 'outgoing' &&
-      !message.private &&
-      !conversationStore.current.assigned_user_id &&
-      canAssignAgent.value
-    ) {
-      showAssignNudge.value = true
-    }
     return
   }
   if (hasUserScrolled.value) unReadMessages.value++
@@ -348,15 +325,7 @@ watch(
     unReadMessages.value = 0
     openScrollDone = false
     readReady.value = false
-    showAssignNudge.value = false
     hideFloatingDate()
-  }
-)
-
-watch(
-  () => conversationStore.current?.assigned_user_id,
-  (assignedUserId) => {
-    if (assignedUserId) showAssignNudge.value = false
   }
 )
 

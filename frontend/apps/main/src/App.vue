@@ -86,9 +86,15 @@ import { toast as sooner } from 'vue-sonner'
 import Sidebar from '@main/components/sidebar/Sidebar.vue'
 import Command from '@/features/command/CommandBox.vue'
 import CreateConversation from '@/features/conversation/CreateConversation.vue'
+import {
+  fetchLinkedInboxes,
+  useNewWhatsAppChat
+} from '@/features/conversation/newChat/useNewWhatsAppChat.js'
+import { useStartChat } from '@/features/conversation/newChat/useStartChat.js'
+import { permissions as perms } from './constants/permissions.js'
 import { hasNewConversationDraft } from '@/features/conversation/useNewConversationDraft.js'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import NavRail from '@main/components/sidebar/NavRail.vue'
 import { useIsMobile } from '@shared-ui/composables'
 import api from '@main/api'
@@ -96,6 +102,7 @@ import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useNewNoticesToast } from '@/features/viajud/composables/useNewNoticesToast'
 
 const route = useRoute()
+const router = useRouter()
 const emitter = useEmitter()
 const isMobile = useIsMobile()
 
@@ -173,11 +180,36 @@ onMounted(() => {
   initStores()
 })
 
-const openCreateConversation = ({ contact = null } = {}) => {
+// With a WhatsApp number connected by QR code, conversations start as in WhatsApp Web. Everyone
+// else, and whoever asks for a template, gets the form.
+const openCreateConversation = async ({ contact = null, template = false } = {}) => {
+  if (!template && (await openWhatsAppChat(contact))) return
   createConversationContact.value = contact
   createConversationMinimized.value = false
   createConversationRef.value?.restore()
   openCreateConversationDialog.value = true
+}
+
+const newChat = useNewWhatsAppChat()
+const { startWithContact } = useStartChat()
+
+const openWhatsAppChat = async (contact) => {
+  if (!userStore.can(perms.CONTACTS_READ) || (contact && !contact.phone_number)) return false
+  await inboxStore.fetchInboxes()
+  const linked = await fetchLinkedInboxes(inboxStore.inboxes)
+  if (!linked.length) return false
+  newChat.setInboxes(linked)
+  if (contact) {
+    await startWithContact(contact, newChat.inboxId.value)
+    return true
+  }
+  // The panel lives over the chat list, which a phone hides while a chat is open.
+  const onInbox = route.path.startsWith('/inboxes') && route.name !== 'search'
+  if (!onInbox || (isMobile.value && String(route.name).endsWith('-conversation'))) {
+    await router.push({ name: 'inbox', params: { type: 'all' } })
+  }
+  newChat.openPanel()
+  return true
 }
 
 // Initialize data stores

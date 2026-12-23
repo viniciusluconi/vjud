@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 )
@@ -32,6 +33,14 @@ func (m *Manager) WhatsAppLinkedStatus(inboxID int) linked.Verdict {
 // WhatsAppLinkedReady reports whether the inbox sends outside the 24h window through a linked device.
 func (m *Manager) WhatsAppLinkedReady(inboxID int) bool {
 	return m.WhatsAppLinkedStatus(inboxID).Allowed
+}
+
+// WhatsAppLinkedBlockedError is what the agent sees when the linked device cannot start a conversation.
+func (m *Manager) WhatsAppLinkedBlockedError(v linked.Verdict) error {
+	if v.Code == linked.BlockUnlinked {
+		return envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.windowClosed"), nil)
+	}
+	return envelope.NewError(envelope.InputError, m.whatsAppLinkedBlockedMessage(v), nil)
 }
 
 // whatsAppLinkedBlockedMessage tells the agent why the linked device does not send,

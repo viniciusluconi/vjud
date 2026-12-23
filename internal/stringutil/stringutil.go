@@ -82,6 +82,33 @@ func WhatsAppPhoneForDialCode(phone, dialCode string) (string, bool) {
 	return dialCode + national, true
 }
 
+// BrazilMobileVariant returns the other way WhatsApp may write a Brazilian mobile: with the ninth
+// digit when waID has none, without it when it has. Other numbers, landlines included, return "".
+func BrazilMobileVariant(waID string) string {
+	if !strings.HasPrefix(waID, "55") {
+		return ""
+	}
+	switch {
+	case len(waID) == 13 && waID[4] == '9' && waID[5] >= '6':
+		return waID[:4] + waID[5:]
+	case len(waID) == 12 && waID[4] >= '6':
+		return waID[:4] + "9" + waID[4:]
+	}
+	return ""
+}
+
+// FormatWhatsAppNumber writes a wa_id as "+55 11 91234 5678", as formatPhoneNumber does in the web
+// app. Numbers from other countries are not grouped.
+func FormatWhatsAppNumber(waID string) string {
+	if waID == "" {
+		return ""
+	}
+	if strings.HasPrefix(waID, "55") && (len(waID) == 12 || len(waID) == 13) {
+		return "+55 " + waID[2:4] + " " + waID[4:len(waID)-4] + " " + waID[len(waID)-4:]
+	}
+	return "+" + waID
+}
+
 // SanitizeUTF8 removes NUL bytes and replaces invalid UTF-8 byte sequences with the Unicode replacement character.
 func SanitizeUTF8(s string) string {
 	if s == "" {

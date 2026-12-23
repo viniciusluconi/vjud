@@ -53,6 +53,9 @@ const healthCheckInterval = 5 * time.Minute
 
 var ErrNotReady = errors.New("the WhatsApp linked device is not connected")
 
+// ErrNotOnWhatsApp means no WhatsApp account has the number.
+var ErrNotOnWhatsApp = errors.New("is not on WhatsApp")
+
 // Status describes an inbox's linked device.
 type Status struct {
 	State string `json:"state"`
@@ -86,6 +89,8 @@ type session struct {
 	cancel context.CancelFunc
 	// Recipients resolved to their WhatsApp user ID, by phone number.
 	jids map[string]types.JID
+	// The number each of those accounts is registered under: Brazilian ones may lack the ninth digit.
+	numbers map[string]string
 	// Numbers found not to be on WhatsApp, and when, so retries do not look them up again.
 	missing map[string]time.Time
 
@@ -213,7 +218,7 @@ func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
 	cli.EnableAutoReconnect = true
 	// Messages reach Libredesk through Meta's webhooks; the device only sends.
 	cli.ManualHistorySyncDownload = true
-	s := &session{client: cli, jids: map[string]types.JID{}, missing: map[string]time.Time{}}
+	s := &session{client: cli, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
 	cli.AddEventHandler(func(evt any) { m.handleEvent(inboxID, s, evt) })
 	return s
 }
@@ -510,7 +515,7 @@ func (m *Manager) recipient(ctx context.Context, s *session, phone string) (type
 		return jid, nil
 	}
 	if missing && time.Since(missingAt) < missingRecipientTTL {
-		return types.JID{}, fmt.Errorf("the number %s is not on WhatsApp", phone)
+		return types.JID{}, fmt.Errorf("the number %s %w", phone, ErrNotOnWhatsApp)
 	}
 	res, err := s.client.IsOnWhatsApp(ctx, []string{"+" + phone})
 	if err != nil {
@@ -520,6 +525,7 @@ func (m *Manager) recipient(ctx context.Context, s *session, phone string) (type
 		if r.IsIn {
 			m.mu.Lock()
 			s.jids[phone] = r.JID
+			s.numbers[phone] = registeredNumber(r, phone)
 			m.mu.Unlock()
 			return r.JID, nil
 		}
@@ -527,7 +533,33 @@ func (m *Manager) recipient(ctx context.Context, s *session, phone string) (type
 	m.mu.Lock()
 	s.missing[phone] = time.Now()
 	m.mu.Unlock()
-	return types.JID{}, fmt.Errorf("the number %s is not on WhatsApp", phone)
+	return types.JID{}, fmt.Errorf("the number %s %w", phone, ErrNotOnWhatsApp)
+}
+
+// registeredNumber is the phone number the account found for phone is registered under.
+func registeredNumber(r types.IsOnWhatsAppResponse, phone string) string {
+	for _, jid := range []types.JID{r.PhoneNumber, r.JID} {
+		if jid.Server == types.DefaultUserServer && jid.User != "" {
+			return jid.User
+		}
+	}
+	return phone
+}
+
+// RegisteredNumber looks phone up on WhatsApp and returns the number its account is registered
+// under, which is the one Meta's webhook will name. The error is ErrNotOnWhatsApp when nobody has it.
+func (m *Manager) RegisteredNumber(ctx context.Context, inboxID int, phone string) (string, error) {
+	s, err := m.readySession(inboxID)
+	if err != nil {
+		return "", err
+	}
+	phone = normalizePhone(phone)
+	if _, err := m.recipient(ctx, s, phone); err != nil {
+		return "", err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return s.numbers[phone], nil
 }
 
 func (m *Manager) recordSend(id string, inboxID int, messageUUID, toPhone, text string) error {

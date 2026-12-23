@@ -110,6 +110,17 @@ type ContactResult struct {
 	ExternalUserID         null.String `db:"external_user_id" json:"external_user_id"`
 }
 
+// WhatsAppContact is a contact a WhatsApp conversation can start with. The number is
+// international, unless it comes with a country.
+type WhatsAppContact struct {
+	ID                     int         `db:"id" json:"id"`
+	FirstName              string      `db:"first_name" json:"first_name"`
+	LastName               string      `db:"last_name" json:"last_name"`
+	AvatarURL              null.String `db:"avatar_url" json:"avatar_url"`
+	PhoneNumber            string      `db:"phone_number" json:"phone_number"`
+	PhoneNumberCountryCode string      `db:"phone_number_country_code" json:"phone_number_country_code"`
+}
+
 // ForwardTarget is a conversation a message can be forwarded to.
 type ForwardTarget struct {
 	UUID                 string         `db:"uuid" json:"uuid"`

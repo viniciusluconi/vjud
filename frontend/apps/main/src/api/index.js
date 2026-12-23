@@ -491,6 +491,13 @@ const unlinkWhatsAppDevice = (inboxId) =>
 const getWhatsAppLinkedReady = (inboxId) => http.get(`/api/v1/whatsapp/linked-device/${inboxId}/ready`)
 const resumeWhatsAppLinkedDevice = (inboxId) =>
   http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device/resume`, {})
+const getWhatsAppContacts = (params) => http.get('/api/v1/whatsapp/contacts', { params })
+// Asks WhatsApp who has the number, which can take a while.
+const lookupWhatsAppNumber = (inboxId, data) =>
+  http.post(`/api/v1/whatsapp/linked-device/${inboxId}/lookup`, data, {
+    headers: { 'Content-Type': 'application/json' },
+    timeout: 30000
+  })
 const getWhatsAppOpenConversation = (contactId, inboxId) =>
   http.get(`/api/v1/whatsapp/contacts/${contactId}/open-conversation`, {
     params: { inbox_id: inboxId }
@@ -833,6 +840,8 @@ export default {
   getWhatsAppEmbeddedSignupSettings,
   updateWhatsAppEmbeddedSignupSettings,
   getWhatsAppOpenConversation,
+  getWhatsAppContacts,
+  lookupWhatsAppNumber,
   createTeam,
   updateTeam,
   getSettings,

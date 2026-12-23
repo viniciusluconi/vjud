@@ -260,7 +260,7 @@ UPDATE users SET first_name = $2, last_name = $3, updated_at = now()
 WHERE id = $1
   AND type = 'contact'
   AND deleted_at IS NULL
-  AND first_name = $4
+  AND first_name = ANY($4)
   AND COALESCE(last_name, '') = '';
 
 -- name: set-contact-name
