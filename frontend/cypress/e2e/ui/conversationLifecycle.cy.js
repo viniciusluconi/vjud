@@ -890,7 +890,7 @@ describe('Conversation lifecycle', () => {
         else expect(thread.scrollHeight).to.eq(thread.clientHeight)
         expect(requestedPages).to.deep.eq([1, 2])
       })
-      if (scenario.height === 4000) cy.get('.absolute.bottom-5.right-6').should('not.be.visible')
+      if (scenario.height === 4000) cy.get('button[aria-label="Scroll to the latest message"]').should('not.be.visible')
     })
   }
 
