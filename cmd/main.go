@@ -132,6 +132,7 @@ type App struct {
 	view               *view.Manager
 	ai                 *ai.Manager
 	aiAgent            *aiagent.Manager
+	juno               *junoService
 	helpcenter         *helpcenter.Manager
 	search             *search.Manager
 	activityLog        *activitylog.Manager
@@ -409,6 +410,7 @@ func main() {
 	g := fastglue.NewGlue()
 	g.SetContext(app)
 	initHandlers(g, wsHub)
+	app.juno = newJunoService(app, initJuno(db, i18n), g.Handler())
 	g.Router.NotFound = helpCenterHostNotFound(app, g)
 
 	// Buffers above this are dropped rather than reused, and the ones we keep stay with the connection until it closes.

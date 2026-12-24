@@ -4,14 +4,15 @@ import { WebSocketClient } from './websocket'
 import { WS_EVENT } from '@main/constants/websocket'
 import { viajudEvents } from '@main/features/viajud/lib/events'
 
-const { conversationStore, connectionStore, aiThreadStore } = vi.hoisted(() => ({
+const { conversationStore, connectionStore, aiThreadStore, junoStore } = vi.hoisted(() => ({
   conversationStore: {
     conversations: { data: [{ uuid: 'conversation-a' }] },
     conversation: { data: { uuid: 'conversation-a' } },
     refreshMessagesAfterReconnect: vi.fn()
   },
   connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() },
-  aiThreadStore: { viewing: 0, fetchThreads: vi.fn(), fetchMessages: vi.fn() }
+  aiThreadStore: { viewing: 0, fetchThreads: vi.fn(), fetchMessages: vi.fn() },
+  junoStore: { load: vi.fn(), onMessage: vi.fn(), onText: vi.fn(), onDeleted: vi.fn() }
 }))
 
 vi.mock('@main/stores/conversation', () => ({ useConversationStore: () => conversationStore }))
@@ -20,6 +21,7 @@ vi.mock('@main/stores/notification', () => ({ useNotificationStore: () => ({}) }
 vi.mock('@main/stores/users', () => ({ useUsersStore: () => ({}) }))
 vi.mock('@main/stores/user', () => ({ useUserStore: () => ({}) }))
 vi.mock('@main/stores/aiThread', () => ({ useAIThreadStore: () => aiThreadStore }))
+vi.mock('@main/stores/juno', () => ({ useJunoStore: () => junoStore }))
 vi.mock('@shared-ui/composables/useNotificationSound', () => ({ playNotificationSound: vi.fn() }))
 
 let sockets
@@ -78,6 +80,7 @@ describe('websocket reconnect timers', () => {
     ])
     expect(conversationStore.refreshMessagesAfterReconnect).toHaveBeenCalledOnce()
     expect(aiThreadStore.fetchThreads).toHaveBeenCalledOnce()
+    expect(junoStore.load).toHaveBeenCalledOnce()
   })
 
   it('lets focus restart retries after reaching the attempt limit', () => {
@@ -131,6 +134,21 @@ describe('websocket reconnect timers', () => {
     expect(conversationStore.refreshMessagesAfterReconnect).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1000)
     expect(sockets).toHaveLength(3)
+  })
+})
+
+describe('Juno events', () => {
+  it('brings its messages, its answers while they are written, and what was deleted elsewhere', () => {
+    const client = new WebSocketClient()
+    client.connect()
+    const receive = (type, data) =>
+      client.handleMessage({ target: sockets[0], data: JSON.stringify({ type, data }) })
+    receive('juno_message', { uuid: 'a', status: 'running' })
+    receive('juno_text', { uuid: 'a', html: '<p>Oi</p>' })
+    expect(junoStore.onMessage).toHaveBeenCalledWith({ uuid: 'a', status: 'running' })
+    expect(junoStore.onText).toHaveBeenCalledWith({ uuid: 'a', html: '<p>Oi</p>' })
+    receive('juno_deleted', { ids: [1, 2] })
+    expect(junoStore.onDeleted).toHaveBeenCalledWith({ ids: [1, 2] })
   })
 })
 

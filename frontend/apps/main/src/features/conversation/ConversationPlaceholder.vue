@@ -102,6 +102,7 @@ import { useUserStore } from '@/stores/user'
 import { useEmitter } from '@/composables/useEmitter'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import HomeIllustration from './HomeIllustration.vue'
+import JunoIcon from './sidebar/JunoIcon.vue'
 
 const router = useRouter()
 const emitter = useEmitter()
@@ -128,6 +129,13 @@ const shortcuts = computed(() => {
   const canReadCases = userStore.can('viajud:read')
   return [
     { key: 'search', icon: IconSearch, label: t('globals.terms.search'), to: { name: 'search' }, show: true },
+    {
+      key: 'juno',
+      icon: JunoIcon,
+      label: t('juno.ask'),
+      to: { name: 'inbox-juno-conversation', params: { type: 'all' } },
+      show: true
+    },
     {
       key: 'contacts',
       icon: IconGroup,

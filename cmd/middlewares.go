@@ -36,6 +36,11 @@ const (
 func authenticateUser(r *fastglue.Request, app *App) (models.User, error) {
 	var user models.User
 
+	// Juno's own requests, made inside this process for the agent it helps.
+	if user, ok, err := junoAgent(r, app); ok {
+		return user, err
+	}
+
 	// Check for Authorization header first (API key authentication)
 	apiKey, apiSecret, err := r.ParseAuthHeader(fastglue.AuthBasic | fastglue.AuthToken)
 	if err == nil && len(apiKey) > 0 && len(apiSecret) > 0 {

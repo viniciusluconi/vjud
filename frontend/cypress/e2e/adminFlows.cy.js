@@ -61,8 +61,8 @@ describe('Admin setup and outgoing conversation', () => {
     cy.visit('/admin/teams/teams/new')
 
     cy.contains('label', 'Emoji').click()
-    cy.get('.v3-emoji-picker .v3-emojis button').first().click()
-    cy.get('.v3-emoji-picker').should('not.exist')
+    cy.get('[data-emoji]').first().click()
+    cy.get('[data-emoji]').should('not.exist')
 
     cy.get('input[name="name"]').type(teamName)
     cy.selectOption('Select an assignment type', 'Round robin')

@@ -78,7 +78,7 @@ Keep icon and value pairs together, with larger gaps between separate groups.
 Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `border` lines, with no gutters.
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
 As in WhatsApp, the current item's icon is filled (the Material Symbol's filled version); the others stay outlines.
-Notifications, admin, and the agent's menu sit at the bottom.
+Juno comes after a divider, where WhatsApp has Meta AI. Mídia, notifications, admin, and the agent's menu sit at the bottom.
 Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
 The list, conversation, contact panel and search headers use the `icon` button: 40px round with 24px icons, the same as the rail.
 A conversation's tags show in its row as WhatsApp Business shows labels: a filled `primary` tag, two stacked for more than one, with the names on hover.
@@ -163,8 +163,8 @@ A missing photo shows WhatsApp Web's placeholder, never initials: `AvatarFallbac
 one of WhatsApp's eleven colours from it, the same for that name everywhere.
 The circle takes the colour's `--avatar-<colour>-surface` and its icon `--avatar-<colour>-content`, inside a
 1px `--avatar-outline` ring. The light and dark values are WhatsApp's.
-Contacts and users always show Material Symbols' filled `person`, never a letter, at 66.7% of the width (32px on 48px).
-Pass `group` for a team: it shows the filled `group` icon instead.
+Contacts and users always show WhatsApp's person, never a letter: Material Symbols' `person-rounded` at 45% of the
+width, in whole pixels (18px on 40px, 22px on 48px, 54px on 120px). Pass `group` for a team: it shows `group-rounded`.
 
 ## Fields and interaction states
 
@@ -255,6 +255,49 @@ Each document and link shows the sender in `primary` above it, the date under it
 Pictures and videos open in the media viewer, PDFs and Word files in the document viewer, and other files download.
 On narrow screens the panel is a drawer, and it closes before a file opens.
 The lists include no private notes, voice messages, audio files or stickers, and no inline email images.
+
+## Mídia window
+
+The rail's Mídia opens the photos, videos, documents and links of every conversation the agent can read, as WhatsApp Web's does.
+The window takes 80% of the width and height with 18px corners, over a blurred page; on phones it fills the screen.
+Its 64px header has the title and what is listed, three 133px tabs with a 2px `primary` underline, and the `icon` buttons search, sort, select and close.
+The search takes the tabs' place as a 40px pill with a 2px `primary` ring.
+
+Photos are square tiles about 242px wide, 2px apart in a row and 4px between rows, with the sender in white over a dark fade.
+Documents and links are 72px rows in three columns, 1.5 to 1 to 1: the file, its caption, and who sent it and when.
+Items are grouped by date, newest first, with a 16px title over the dates in 14px muted text. Today's group has no title.
+Selecting shows 18px boxes on the items and a 64px bar with the total size, the count, download and the round `primary` forward.
+
+## Juno
+
+The conversation with Juno follows WhatsApp Web's Meta AI. Its texts, colours and marks are VJud's.
+
+It is a row of the conversation list from its first message until "Apagar conversa", under the pinned ones and by the time of its last message.
+It belongs to no inbox, so an inbox chip leaves it out. The rail's button is always there, with a dot while an answer was not seen.
+
+The header is 64px: a 40px avatar, the name in 16px text and a 14px `primary` badge, with search and the menu on the right.
+Bubbles are the conversation's, 12px apart and up to 65% of the column or 480px wide, whichever is more, but never over 92%.
+There is no composer bar: a 52px pill floats over the wallpaper.
+An empty conversation shows the notice and, over the composer, 37px suggestion chips with 14px corners.
+
+While Juno works, its bubble shows three dots and, after half a second, what it is doing, with a light passing over the words. New words fade in over 250ms.
+Blocks of an answer are 16px apart and paragraphs 8px. Tables and code have a hairline and 8px corners, and scroll sideways instead of wrapping.
+What Juno sent or changed is listed above its text with a `success`, `destructive` or muted mark. "Mostrar detalhes" opens every step in a drawer.
+What needs a yes shows a card inside the bubble with exactly what will be sent or changed, a `default` or `destructive` button, and "Não fazer".
+
+The details, the contact page, the search and the files open in a drawer beside the conversation, at most 461px wide, or over it when the column is under 800px.
+Choosing messages puts an 18px box at the left of each row, shades the chosen rows from edge to edge, and replaces the composer with a 64px bar.
+
+## Emoji
+
+Use `EmojiButton` in composers and `ReactionEmojiPicker` for reactions. Both show `EmojiPanel`, which follows WhatsApp Web.
+The composer's panel is 560 by 450px, with twelve emoji in a row; the reactions' is 390 by 324px, with eight.
+Tabs are 44px high with a 24 by 4px `primary` mark, and the recent ones come first. The search finds emoji by their Portuguese names.
+A right-click or a long press on a hand or a person offers the skin tones, and the choice is remembered.
+
+Emoji are drawn with Google's Noto Color Emoji, served by the panel, so they look the same on Windows, Linux and Android.
+Apple devices draw their own. Text gets this from `font-sans`; use `font-emoji` where there are only emoji.
+The website's chat widget keeps its own picker.
 
 ## Shared utilities
 

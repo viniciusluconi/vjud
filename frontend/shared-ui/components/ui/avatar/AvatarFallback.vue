@@ -1,8 +1,8 @@
 <script setup>
 import { computed, useSlots } from 'vue'
 import { AvatarFallback } from 'radix-vue'
-import IconGroupFilled from '~icons/material-symbols/group'
-import IconPersonFilled from '~icons/material-symbols/person'
+import IconGroupFilled from '~icons/material-symbols/group-rounded'
+import IconPersonFilled from '~icons/material-symbols/person-rounded'
 import { avatarColor } from '../../../utils/avatar'
 
 const props = defineProps({
@@ -68,10 +68,10 @@ const forwarded = computed(() => ({ delayMs: props.delayMs, asChild: props.asChi
   box-shadow: inset 0 0 0 1px var(--avatar-outline);
 }
 
-/* Material Symbols' filled person (or group), 32px on a 48px avatar. */
+/* As in WhatsApp Web: 18px on a 40px avatar, 22px on 48px and 54px on 120px. */
 .avatar-placeholder-icon {
-  width: 66.7cqw;
-  height: 66.7cqw;
+  width: round(45cqw, 1px);
+  height: round(45cqw, 1px);
 }
 
 .avatar-placeholder-text {

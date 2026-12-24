@@ -212,6 +212,13 @@ const routes = [
                 component: () => import('@main/features/aiThread/AIThreadView.vue'),
                 props: true,
                 meta: { titleKey: 'aiThread.pageTitle', hidePageHeader: true }
+              },
+              {
+                // The agent's own conversation with Juno, opened from the rail.
+                path: 'juno',
+                name: 'inbox-juno-conversation',
+                component: () => import('@main/features/juno/JunoView.vue'),
+                meta: { titleKey: 'juno.name', hidePageHeader: true }
               }
             ]
           }

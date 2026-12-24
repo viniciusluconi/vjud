@@ -24,6 +24,18 @@ export function downloadUrl (url) {
     return `/uploads/${match[0]}?download=1`
 }
 
+// startDownload saves a stored file under its own name.
+export function startDownload (file) {
+    if (!file?.url) return
+    const link = document.createElement('a')
+    link.href = downloadUrl(file.url)
+    link.download = file.name || ''
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+}
+
 export function downloadBlobResponse (response, filename) {
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')

@@ -255,7 +255,7 @@
                               alt=""
                               class="size-full object-cover"
                             />
-                            <IconPerson v-else class="size-6" aria-hidden="true" />
+                            <IconPerson v-else class="size-[18px]" aria-hidden="true" />
                           </span>
                         </div>
                       </div>
@@ -597,7 +597,7 @@ import IconHelpFilled from '~icons/material-symbols/help'
 import IconHome from '~icons/material-symbols/home-outline'
 import IconHomeFilled from '~icons/material-symbols/home'
 import IconMoreHoriz from '~icons/material-symbols/more-horiz'
-import IconPerson from '~icons/material-symbols/person'
+import IconPerson from '~icons/material-symbols/person-rounded'
 import IconSend from '~icons/material-symbols/send'
 import IconMood from '~icons/material-symbols/mood-outline'
 import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'

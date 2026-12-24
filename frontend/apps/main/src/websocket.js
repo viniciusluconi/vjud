@@ -4,6 +4,7 @@ import { useUsersStore } from './stores/users'
 import { useUserStore } from './stores/user'
 import { useConnectionStore } from './stores/connection'
 import { useAIThreadStore } from './stores/aiThread'
+import { useJunoStore } from './stores/juno'
 import { WS_EVENT, WS_EPHEMERAL_TYPES } from './constants/websocket'
 import { viajudEvents } from '@main/features/viajud/lib/events'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound'
@@ -26,6 +27,7 @@ export class WebSocketClient {
     this.userStore = useUserStore()
     this.connectionStore = useConnectionStore()
     this.aiThreadStore = useAIThreadStore()
+    this.junoStore = useJunoStore()
     this.messageQueue = []
     this.maxQueueSize = 50
     this.queueTimeoutMs = 30000
@@ -79,6 +81,7 @@ export class WebSocketClient {
       // Thread messages sent while disconnected.
       this.aiThreadStore.fetchThreads()
       if (this.aiThreadStore.viewing) this.aiThreadStore.fetchMessages(this.aiThreadStore.viewing)
+      this.junoStore.load()
       viajudEvents.emit('reconnect')
     }
   }
@@ -162,6 +165,10 @@ export class WebSocketClient {
           if (document.hidden && msg?.author === 'ai' && msg.status === 'pending') playNotificationSound()
         },
         [WS_EVENT.AI_THREAD_MESSAGE_UPDATE]: () => this.aiThreadStore.onMessageUpdate(data.data),
+        // The agent's own conversation with Juno.
+        [WS_EVENT.JUNO_MESSAGE]: () => this.junoStore.onMessage(data.data),
+        [WS_EVENT.JUNO_TEXT]: () => this.junoStore.onText(data.data),
+        [WS_EVENT.JUNO_DELETED]: () => this.junoStore.onDeleted(data.data),
         [WS_EVENT.AGENT_AVAILABILITY_UPDATE]: () =>
           this.usersStore.setAvailability(data.data.agent_id, data.data.availability_status),
         // Court cases and lists: the open screen asks for what changed.

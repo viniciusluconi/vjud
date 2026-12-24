@@ -101,7 +101,7 @@ func (m *Manager) executeToolCall(ctx context.Context, registry map[string]Tool,
 		m.lo.Warn("model called unknown tool", "tool", tc.Function.Name)
 		return "error: unknown tool " + tc.Function.Name
 	}
-	out, err := tool.Execute(ctx, tc.Function.Arguments)
+	out, err := tool.Execute(context.WithValue(ctx, toolCallKey{}, tc.ID), tc.Function.Arguments)
 	if err != nil {
 		m.lo.Error("error executing tool", "tool", tc.Function.Name, "error", err)
 		return "the tool call failed"

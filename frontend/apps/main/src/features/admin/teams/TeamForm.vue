@@ -1,21 +1,15 @@
 <template>
   <form @submit="onSubmit" novalidate class="team-form space-y-6">
     <FormField name="emoji" v-slot="{ componentField }">
-      <FormItem ref="emojiPickerContainer" class="relative w-20">
+      <FormItem class="w-20">
         <FormLabel>{{ $t('admin.team.emoji') }}</FormLabel>
-        <FormControl>
-          <Button
-            type="button"
-            variant="outline"
-            class="w-full font-normal"
-            @click="toggleEmojiPicker"
-          >
-            {{ componentField.modelValue }}
-          </Button>
-          <div v-if="isEmojiPickerVisible" class="absolute z-10 mt-2">
-            <EmojiPicker :native="true" @select="onSelectEmoji" class="w-[300px]" />
-          </div>
-        </FormControl>
+        <EmojiButton v-model:open="isEmojiPickerVisible" @select="onSelectEmoji">
+          <FormControl>
+            <Button type="button" variant="outline" class="w-full font-normal">
+              {{ componentField.modelValue }}
+            </Button>
+          </FormControl>
+        </EmojiButton>
         <FormMessage />
       </FormItem>
     </FormField>
@@ -150,8 +144,7 @@
 <script setup>
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
-import { ref, watch, onMounted, computed, defineAsyncComponent } from 'vue'
-import { onClickOutside } from '@vueuse/core'
+import { ref, watch, onMounted, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
@@ -180,12 +173,8 @@ import { useSlaStore } from '@main/stores/sla.js'
 import { timeZoneOptions } from '@main/constants/timezones.js'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
 import api from '@main/api/index.js'
+import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import { useI18n } from 'vue-i18n'
-
-const EmojiPicker = defineAsyncComponent(async () => {
-  const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])
-  return mod.default
-})
 
 const { t } = useI18n()
 const emitter = useEmitter()
@@ -219,14 +208,8 @@ const form = useForm({
 })
 
 const isEmojiPickerVisible = ref(false)
-const emojiPickerContainer = ref(null)
 
-onMounted(() => {
-  fetchBusinessHours()
-  onClickOutside(emojiPickerContainer, () => {
-    isEmojiPickerVisible.value = false
-  })
-})
+onMounted(fetchBusinessHours)
 
 const fetchBusinessHours = async () => {
   try {
@@ -266,12 +249,8 @@ watch(
   { immediate: true }
 )
 
-function toggleEmojiPicker() {
-  isEmojiPickerVisible.value = !isEmojiPickerVisible.value
-}
-
 function onSelectEmoji(emoji) {
-  form.setFieldValue('emoji', emoji.i || emoji)
+  form.setFieldValue('emoji', emoji)
   isEmojiPickerVisible.value = false
 }
 </script>

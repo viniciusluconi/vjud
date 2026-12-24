@@ -49,6 +49,9 @@ type pendingAgentRun struct {
 	// answers it sent back.
 	CheckAnswer func(answer string) string
 	Corrections int
+	// Hooks follow and steer a live run (see RunLive); refused holds the results of the calls they refused.
+	Hooks   *LiveHooks
+	refused map[string]string
 }
 
 // maxAnswerCorrections bounds how many times a rejected final answer is sent back to the model.
@@ -156,7 +159,7 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 	}
 	for run.Step < run.MaxSteps {
 		m.lo.Debug("ai run step", "step", run.Step, "messages", len(run.Messages))
-		res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages, Tools: run.Definitions})
+		res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages, Tools: run.Definitions, OnText: run.onText()})
 		if err != nil {
 			return models.AgentRunResult{}, err
 		}
@@ -172,6 +175,11 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 		run.ToolCalls = res.ToolCalls
 		run.NextToolCall = 0
 		run.Step++
+		if run.Hooks != nil && run.Hooks.BeforeCalls != nil {
+			if run.refused, err = run.Hooks.BeforeCalls(ctx, res.Content, res.ToolCalls); err != nil {
+				return models.AgentRunResult{}, err
+			}
+		}
 		result, err := m.processAgentToolCalls(ctx, run)
 		if err != nil {
 			return models.AgentRunResult{}, err
@@ -179,9 +187,12 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 		if result != nil {
 			return *result, nil
 		}
+		if run.Hooks != nil && run.Hooks.AfterCalls != nil {
+			run.Messages = append(run.Messages, run.Hooks.AfterCalls()...)
+		}
 	}
 
-	res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages})
+	res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages, OnText: run.onText()})
 	if err != nil {
 		return models.AgentRunResult{}, err
 	}
@@ -213,6 +224,15 @@ func (m *Manager) processAgentToolCalls(ctx context.Context, run *pendingAgentRu
 				}
 				return &models.AgentRunResult{Status: models.AgentRunApprovalRequired, Approval: agentRunApproval(run)}, nil
 			}
+		}
+		if refusal, ok := run.refused[toolCall.ID]; ok {
+			m.appendToolResult(run, toolCall, refusal)
+			run.NextToolCall++
+			continue
+		}
+		// A run stopped by its user takes no further step.
+		if err := ctx.Err(); err != nil && run.Hooks != nil {
+			return nil, err
 		}
 		m.appendToolResult(run, toolCall, m.executeToolCall(ctx, run.Registry, toolCall))
 		run.NextToolCall++

@@ -1,5 +1,5 @@
 // WhatsApp Web's placeholder for a missing photo: a coloured circle with a person, or a group for groups.
-// The icons are Material Symbols' filled person and group, drawn by AvatarFallback.
+// WhatsApp's icons are Material Symbols' filled, rounded person and group, drawn by AvatarFallback.
 
 // WhatsApp's eleven placeholder colours; the theme defines --avatar-<colour>-surface and -content.
 export const AVATAR_COLORS = [

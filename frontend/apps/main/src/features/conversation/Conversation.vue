@@ -104,10 +104,6 @@
       <ReplyBox v-else-if="canCompose" />
       <FileDropMask v-if="fileDrop.isDragging.value" />
     </div>
-
-    <ForwardMessageDialog />
-    <DocumentViewer />
-    <MediaViewer />
   </div>
 </template>
 
@@ -139,10 +135,7 @@ import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 import MessageList from '@/features/conversation/message/MessageList.vue'
 import ReplyBox from './ReplyBox.vue'
 import WhatsAppComposer from './WhatsAppComposer.vue'
-import ForwardMessageDialog from './ForwardMessageDialog.vue'
 import FileDropMask from './FileDropMask.vue'
-import DocumentViewer from './document/DocumentViewer.vue'
-import MediaViewer from './media/MediaViewer.vue'
 import { useFileDrop } from './useFileDrop'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents.js'

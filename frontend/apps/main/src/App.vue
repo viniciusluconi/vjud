@@ -50,10 +50,16 @@
   />
 
   <KeyboardShortcutsDialog v-model:open="showShortcuts" />
+
+  <!-- Files open over any page: a conversation, "Media" and Juno. -->
+  <MediaHub v-if="mediaHub.isOpen" />
+  <DocumentViewer />
+  <MediaViewer />
+  <ForwardMessageDialog />
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { RouterView } from 'vue-router'
 import { useUserStore } from './stores/user'
@@ -72,6 +78,10 @@ import { useTagStore } from './stores/tag'
 import { useCustomAttributeStore } from './stores/customAttributes'
 import { useIdleDetection } from './composables/useIdleDetection'
 import { useNotificationStore } from './stores/notification'
+import { useDocumentViewerStore } from './stores/documentViewer'
+import { useMediaHubStore } from './stores/mediaHub'
+import { useMediaViewerStore } from './stores/mediaViewer'
+import { useMessageActionsStore } from './stores/messageActions'
 import { useAiPromptStore } from '@main/stores/aiPrompt'
 import { useViewStore } from './stores/view'
 import { useKeyboardShortcutsDialog } from './composables/useKeyboardShortcutsDialog'
@@ -101,10 +111,30 @@ import api from '@main/api'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useNewNoticesToast } from '@/features/viajud/composables/useNewNoticesToast'
 
+const MediaHub = defineAsyncComponent(() => import('@/features/mediaHub/MediaHub.vue'))
+const DocumentViewer = defineAsyncComponent(() => import('@/features/conversation/document/DocumentViewer.vue'))
+const MediaViewer = defineAsyncComponent(() => import('@/features/conversation/media/MediaViewer.vue'))
+const ForwardMessageDialog = defineAsyncComponent(() => import('@/features/conversation/ForwardMessageDialog.vue'))
+
 const route = useRoute()
 const router = useRouter()
 const emitter = useEmitter()
 const isMobile = useIsMobile()
+const mediaHub = useMediaHubStore()
+const mediaViewer = useMediaViewerStore()
+const documentViewer = useDocumentViewerStore()
+const messageActions = useMessageActionsStore()
+
+// Another page takes the place of what was open over this one.
+watch(
+  () => route.path,
+  () => {
+    mediaHub.close()
+    mediaViewer.close()
+    documentViewer.close()
+    messageActions.closeForward()
+  }
+)
 
 // Remember last inbox path so navigating back from admin/contacts/reports restores it
 const lastInboxPath = useStorage('lastInboxPath', '')
@@ -113,7 +143,7 @@ const conversationStore = useConversationStore()
 watch(
   () => route.path,
   (path) => {
-    if (path.startsWith('/inboxes') && path !== '/inboxes/search') {
+    if (path.startsWith('/inboxes') && path !== '/inboxes/search' && route.name !== 'inbox-juno-conversation') {
       lastInboxPath.value = path
     }
   },

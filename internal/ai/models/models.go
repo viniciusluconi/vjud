@@ -189,12 +189,22 @@ type ChatMessage struct {
 
 	// Images are folded into the OpenAI multimodal content array by MarshalJSON; empty keeps the plain string content.
 	Images []ChatImage `json:"-"`
+	// Documents are PDFs the model reads whole. Only Claude's API takes them; other providers leave them out.
+	Documents []ChatDocument `json:"-"`
 }
 
 // ChatImage is one image part sent to vision-capable models.
 type ChatImage struct {
 	MediaType string // e.g. image/png, image/jpeg
 	Data      string // base64-encoded image bytes
+}
+
+// ChatDocument is one PDF sent to the model.
+type ChatDocument struct {
+	Name string
+	Data string // base64-encoded PDF bytes
+	// Pages is how many it has, or 0 when that is not known.
+	Pages int
 }
 
 // CopilotMessage is one persisted turn of an agent's copilot chat on a conversation.
@@ -273,6 +283,9 @@ type PromptPayload struct {
 type ChatCompletionPayload struct {
 	Messages []ChatMessage `json:"messages"`
 	Tools    []ToolDef     `json:"tools,omitempty"`
+	// OnText, when set, receives the reply's text so far each time it grows. Only Claude's API streams;
+	// with other providers it is never called.
+	OnText func(text string) `json:"-"`
 }
 
 // ChatCompletionResult is the parsed assistant turn: either text or tool calls.

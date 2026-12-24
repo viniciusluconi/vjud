@@ -112,6 +112,46 @@ type ContactResult struct {
 	ExternalUserID         null.String `db:"external_user_id" json:"external_user_id"`
 }
 
+// ConversationQuery finds conversations by the conditions set. The zero value matches all.
+type ConversationQuery struct {
+	// Term is a reference number, or part of the contact's name, number or e-mail, or of the subject.
+	Term string
+	// AssignedTo is "me", "nobody" or an agent's ID.
+	AssignedTo string
+	Team       string
+	Tag        string
+	ContactID  int
+	// Unanswered keeps the conversations where the contact waits for a reply.
+	Unanswered bool
+	// Sort is "newest" (the default), "oldest" or "waiting", the longest wait first.
+	Sort   string
+	Limit  int
+	Offset int
+}
+
+type FoundConversation struct {
+	ID                   int            `db:"id"`
+	UUID                 string         `db:"uuid"`
+	ReferenceNumber      string         `db:"reference_number"`
+	CreatedAt            time.Time      `db:"created_at"`
+	LastMessageAt        null.Time      `db:"last_message_at"`
+	WaitingSince         null.Time      `db:"waiting_since"`
+	Subject              string         `db:"subject"`
+	LastSender           string         `db:"last_sender"`
+	ContactLastInboundAt null.Time      `db:"contact_last_inbound_at"`
+	Priority             string         `db:"priority"`
+	InboxName            string         `db:"inbox_name"`
+	InboxChannel         string         `db:"inbox_channel"`
+	ContactID            int            `db:"contact_id"`
+	ContactName          string         `db:"contact_name"`
+	ContactEmail         string         `db:"contact_email"`
+	ContactPhone         string         `db:"contact_phone"`
+	AssigneeName         string         `db:"assignee_name"`
+	TeamName             string         `db:"team_name"`
+	Tags                 pq.StringArray `db:"tags"`
+	Total                int            `db:"total"`
+}
+
 // WhatsAppContact is a contact a WhatsApp conversation can start with. The number is
 // international, unless it comes with a country.
 type WhatsAppContact struct {

@@ -240,6 +240,11 @@ func handleServeMedia(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 
+	// What an agent sent to Juno is theirs alone.
+	if media.Model.String == mmodels.ModelJuno && !media.UploadedByUser(auser.ID) {
+		return r.SendErrorEnvelope(http.StatusForbidden, app.i18n.T("status.deniedPermission"), nil, envelope.PermissionError)
+	}
+
 	// For messages, check access to the conversation this message is part of.
 	// Skip if model_id is not set (media uploaded but not yet attached to a message).
 	if media.Model.String == mmodels.ModelMessages && media.ModelID.Int > 0 {

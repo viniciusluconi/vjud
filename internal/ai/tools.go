@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	toolSearchArticles = "search_articles"
+	ToolSearchArticles = "search_articles"
 
 	maxToolResponseBytes = 1 << 20
 
@@ -40,7 +40,7 @@ var (
 	// internal/aiagent/tools.go) custom tools may not use: a colliding custom tool would be
 	// silently replaced by the built-in in the agent loop's registry.
 	reservedToolNames = map[string]bool{
-		toolSearchArticles:           true,
+		ToolSearchArticles:           true,
 		"search_knowledge_base":      true,
 		"hand_off_to_human":          true,
 		"resolve":                    true,
@@ -48,6 +48,21 @@ var (
 		"send_email_verification":    true,
 		"check_email_verification":   true,
 		"set_contact_email":          true,
+		// Juno's own conversation (cmd/juno_tools.go).
+		"find_conversations":  true,
+		"read_conversation":   true,
+		"search_messages":     true,
+		"find_contacts":       true,
+		"list_files":          true,
+		"open_file":           true,
+		"list_templates":      true,
+		"send_message":        true,
+		"send_template":       true,
+		"write_note":          true,
+		"update_conversation": true,
+		"act_on_message":      true,
+		"find_panel_actions":  true,
+		"run_panel_action":    true,
 	}
 
 	// allowedToolMethods are the HTTP methods a custom tool may use: GET reads, POST writes.
@@ -95,7 +110,7 @@ type searchArticlesTool struct {
 	m *Manager
 }
 
-func (t *searchArticlesTool) Name() string { return toolSearchArticles }
+func (t *searchArticlesTool) Name() string { return ToolSearchArticles }
 
 func (t *searchArticlesTool) Description() string {
 	return "Search the knowledge base snippets and help center articles for information relevant to the customer's question. Returns the most relevant content chunks."

@@ -45,8 +45,10 @@ var ErrNoEmbeddings = errors.New("claude does not offer embeddings; configure an
 var serverFallbackModels = map[string]bool{
 	"claude-fable-5-2":  true,
 	"claude-fable-5-1":  true,
+	"claude-opus-5-6":   true,
 	"claude-opus-5-5":   true,
 	"claude-opus-5":     true,
+	"claude-sonnet-5-6": true,
 	"claude-sonnet-5-5": true,
 }
 
@@ -139,23 +141,37 @@ func (a *AnthropicClient) SendChatCompletion(ctx context.Context, payload models
 	}
 	a.lo.Debug("claude request", "model", params.Model, "messages", len(params.Messages), "tools", len(params.Tools), "system_blocks", len(params.System))
 
-	resp, err := a.send(ctx, params)
+	resp, err := a.send(ctx, params, payload.OnText)
 	if err != nil {
 		return models.ChatCompletionResult{}, err
 	}
 	return a.parseResponse(resp, now)
 }
 
-func (a *AnthropicClient) send(ctx context.Context, params anthropic.BetaMessageNewParams) (*anthropic.BetaMessage, error) {
-	if !a.stream {
+func (a *AnthropicClient) send(ctx context.Context, params anthropic.BetaMessageNewParams, onText func(string)) (*anthropic.BetaMessage, error) {
+	if !a.stream && onText == nil {
 		return a.client.Beta.Messages.New(ctx, params)
 	}
 	stream := a.client.Beta.Messages.NewStreaming(ctx, params)
 	defer stream.Close()
-	var msg anthropic.BetaMessage
+	var (
+		msg  anthropic.BetaMessage
+		text strings.Builder
+	)
 	for stream.Next() {
-		if err := msg.Accumulate(stream.Current()); err != nil {
+		event := stream.Current()
+		if err := msg.Accumulate(event); err != nil {
 			return nil, fmt.Errorf("reading claude reply: %w", err)
+		}
+		if onText == nil {
+			continue
+		}
+		switch {
+		case event.Type == "content_block_start" && event.ContentBlock.Type == "text" && text.Len() > 0:
+			text.WriteString("\n\n")
+		case event.Type == "content_block_delta" && event.Delta.Type == "text_delta" && event.Delta.Text != "":
+			text.WriteString(event.Delta.Text)
+			onText(text.String())
 		}
 	}
 	if err := stream.Err(); err != nil {
@@ -354,6 +370,18 @@ func convertMessages(turns []models.ChatMessage) ([]anthropic.BetaMessageParam, 
 					userBlocks = append(userBlocks, anthropic.BetaContentBlockParamUnion{OfImage: &anthropic.BetaImageBlockParam{
 						Source: anthropic.BetaImageBlockParamSourceUnion{OfBase64: &anthropic.BetaBase64ImageSourceParam{Data: img.Data, MediaType: mt}},
 					}})
+				}
+				for _, doc := range msg.Documents {
+					if doc.Data == "" {
+						continue
+					}
+					block := &anthropic.BetaRequestDocumentBlockParam{
+						Source: anthropic.BetaRequestDocumentBlockSourceUnionParam{OfBase64: &anthropic.BetaBase64PDFSourceParam{Data: doc.Data}},
+					}
+					if doc.Name != "" {
+						block.Title = anthropic.String(doc.Name)
+					}
+					userBlocks = append(userBlocks, anthropic.BetaContentBlockParamUnion{OfDocument: block})
 				}
 			}
 			lastRole = models.RoleUser

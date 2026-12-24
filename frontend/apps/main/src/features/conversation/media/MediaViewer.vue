@@ -2,9 +2,9 @@
   <!-- WhatsApp Web's media viewer: the whole window, a header naming the sender and the date with
        the message's actions on the right, the photo or video in the middle between round arrows,
        its caption under it, and every photo and video of the conversation in a strip at the bottom. -->
-  <Teleport to="body">
+  <!-- Teleported when it opens, so it covers the "Media" dialog it may have been opened from. -->
+  <Teleport v-if="entry" to="body">
     <div
-      v-if="entry"
       ref="rootEl"
       class="fixed inset-0 z-50 flex flex-col bg-background text-foreground outline-none"
       role="dialog"
@@ -23,7 +23,7 @@
         </div>
         <div class="flex shrink-0 items-center gap-1 sm:gap-2">
           <!-- On phones the name keeps the room; pinching zooms there. -->
-          <Tooltip v-if="entry.message?.uuid">
+          <Tooltip v-if="entry.message?.uuid && entryConversation">
             <TooltipTrigger as-child>
               <button
                 type="button"
@@ -52,6 +52,19 @@
             </TooltipTrigger>
             <TooltipContent>{{ zoomLabel }}</TooltipContent>
           </Tooltip>
+          <Tooltip v-if="capabilities.reply">
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                :class="HEADER_BUTTON_CLASS"
+                :aria-label="t('conversation.message.reply')"
+                @click="reply"
+              >
+                <IconReply aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('conversation.message.reply') }}</TooltipContent>
+          </Tooltip>
           <Popover v-if="capabilities.react" v-model:open="reactOpen">
             <Tooltip>
               <TooltipTrigger as-child>
@@ -70,8 +83,7 @@
             <PopoverContent
               align="end"
               :side-offset="8"
-              class="w-auto rounded-full border-0 bg-transparent p-0 shadow-none"
-              :class="{ '!rounded-[18px] !bg-popover !p-0 !shadow-lg': reactPicker }"
+              class="w-auto overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none"
               @close-auto-focus="reactPicker = false"
             >
               <ReactionEmojiPicker v-if="reactPicker" @select="react" />
@@ -263,6 +275,7 @@ import IconClose from '~icons/material-symbols/close-outline'
 import IconDownload from '~icons/material-symbols/download-outline'
 import IconForward from '~icons/material-symbols/forward-outline'
 import IconHideImage from '~icons/material-symbols/hide-image-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
 import IconReplyAll from '~icons/material-symbols/reply-all-outline'
 import IconZoomIn from '~icons/material-symbols/zoom-in-outline'
 import IconZoomOut from '~icons/material-symbols/zoom-out-outline'
@@ -273,8 +286,7 @@ import { cn } from '@shared-ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { downloadUrl } from '@shared-ui/utils/file'
-import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
-import { useEmitter } from '@main/composables/useEmitter'
+import { useMessageNavigation } from '@main/composables/useMessageNavigation'
 import { useConversationStore } from '@main/stores/conversation'
 import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import { useMessageActionsStore } from '@main/stores/messageActions'
@@ -290,7 +302,7 @@ import {
 } from '@main/features/conversation/message/messageActions.js'
 
 const { t, locale } = useI18n()
-const emitter = useEmitter()
+const navigation = useMessageNavigation()
 const conversationStore = useConversationStore()
 const messageActions = useMessageActionsStore()
 const viewer = useMediaViewerStore()
@@ -330,12 +342,14 @@ const sentAt = computed(() => {
   })
 })
 
-// Only the conversation the message is in can act on it.
-const capabilities = computed(() =>
-  message.value && conversationUUID.value && conversationUUID.value === conversationStore.current?.uuid
+// The media of several conversations says which one each is in, and what its message takes.
+const entryConversation = computed(() => entry.value?.conversationUUID || conversationUUID.value)
+const capabilities = computed(() => {
+  if (entry.value?.capabilities) return entry.value.capabilities
+  return message.value && entryConversation.value && entryConversation.value === conversationStore.current?.uuid
     ? messageCapabilities(message.value, conversationStore.current)
-    : { react: false, forward: false }
-)
+    : { reply: false, react: false, forward: false }
+})
 const currentReaction = computed(() => agentReaction(message.value?.meta?.reactions))
 
 // Clicking the photo zooms in where it was clicked: to its own size, or twice what fits on screen
@@ -385,21 +399,29 @@ const besidePhoto = clickBeside(
 )
 
 const goToMessage = () => {
+  const conversation = entryConversation.value
   const uuid = message.value?.uuid
   close()
-  if (uuid) emitter.emit(EMITTER_EVENTS.SCROLL_TO_MESSAGE, { uuid })
+  navigation.goToMessage(conversation, uuid)
+}
+
+const reply = () => {
+  const conversation = entryConversation.value
+  const quoted = message.value
+  close()
+  navigation.replyTo(conversation, quoted)
 }
 
 const react = (emoji) => {
   reactOpen.value = false
   if (!capabilities.value.react || !message.value) return
-  messageActions.react(conversationUUID.value, message.value, emoji)
+  messageActions.react(entryConversation.value, message.value, emoji)
 }
 
 // The forward dialog opens over the thread, so the viewer closes first, as WhatsApp's does.
 const forward = () => {
   if (!capabilities.value.forward || !message.value) return
-  const uuid = conversationUUID.value
+  const uuid = entryConversation.value
   const forwarded = message.value
   close()
   setTimeout(() => messageActions.startForward(uuid, forwarded), 0)

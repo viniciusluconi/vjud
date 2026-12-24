@@ -81,24 +81,16 @@
         >
           <!-- The composer's own editor moves in here, with its text and draft. -->
           <div :id="captionTarget" class="media-caption min-w-0 flex-1 self-center py-1.5" />
-          <button
-            ref="emojiTriggerRef"
-            type="button"
-            class="flex size-9 shrink-0 items-center justify-center self-end rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            :class="{ 'text-primary': emojiOpen }"
-            :aria-label="t('globals.messages.addEmoji')"
-            :aria-pressed="emojiOpen"
-            @click="emojiOpen = !emojiOpen"
-          >
-            <IconMood class="size-6" aria-hidden="true" />
-          </button>
-          <EmojiPicker
-            v-if="emojiOpen"
-            ref="emojiPickerRef"
-            :native="true"
-            class="absolute bottom-full right-0 z-20 mb-2"
-            @select="(emoji) => emit('emojiSelect', emoji.i)"
-          />
+          <EmojiButton v-model:open="emojiOpen" @select="(emoji) => emit('emojiSelect', emoji)">
+            <button
+              type="button"
+              class="flex size-9 shrink-0 items-center justify-center self-end rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              :class="{ 'text-primary': emojiOpen }"
+              :aria-label="t('globals.messages.addEmoji')"
+            >
+              <IconMood class="size-6" aria-hidden="true" />
+            </button>
+          </EmojiButton>
         </div>
       </div>
     </div>
@@ -244,8 +236,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { onClickOutside } from '@vueuse/core'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconAdd from '~icons/material-symbols/add-outline'
 import IconClose from '~icons/material-symbols/close-outline'
@@ -262,15 +253,11 @@ import {
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
 import { closedSuggestionList } from '@main/components/editor/suggestionRenderer'
+import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import DocumentIcon from './message/attachment/DocumentIcon.vue'
 import DocumentUnavailable from './document/DocumentUnavailable.vue'
 import PdfFirstPage from './document/PdfFirstPage.vue'
 import { previewKind } from './mediaItems'
-
-const EmojiPicker = defineAsyncComponent(async () => {
-  const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])
-  return mod.default
-})
 
 const props = defineProps({
   // The screen stays mounted while hidden, so it only answers keys while open.
@@ -293,11 +280,7 @@ const { t } = useI18n()
 const selectedKey = ref(null)
 const discardOpen = ref(false)
 const emojiOpen = ref(false)
-const emojiPickerRef = ref(null)
-const emojiTriggerRef = ref(null)
 const fileInput = ref(null)
-
-onClickOutside(emojiPickerRef, () => (emojiOpen.value = false), { ignore: [emojiTriggerRef] })
 
 // A new file comes up selected, as in WhatsApp; taking the selected one out selects its neighbour.
 watch(
@@ -372,15 +355,11 @@ const discard = () => {
   emit('discard')
 }
 
-// Escape asks before throwing the files away, unless it only closed a list or the emoji picker.
+// Escape asks before throwing the files away, unless it only closed a list.
 const onEscape = (event) => {
   if (closedSuggestionList(event)) return
   event.preventDefault()
   event.stopPropagation()
-  if (emojiOpen.value) {
-    emojiOpen.value = false
-    return
-  }
   askDiscard()
 }
 

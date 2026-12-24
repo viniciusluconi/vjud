@@ -1,27 +1,6 @@
 <template>
   <!-- WhatsApp Web style: one rounded bar with the add menu, emoji, the editor and a round send button. -->
-  <div
-    v-if="variant === 'chat'"
-    class="relative flex items-end"
-    @keydown.capture="emojiPickerPointerOpened = false"
-  >
-    <Transition
-      :css="emojiPickerPointerOpened"
-      enter-active-class="transition-[opacity,transform] [transition-duration:125ms] ease-out motion-reduce:duration-100"
-      enter-from-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
-      enter-to-class="opacity-100 scale-100"
-      leave-active-class="transition-[opacity,transform] duration-100 ease-out"
-      leave-from-class="opacity-100 scale-100"
-      leave-to-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
-    >
-      <EmojiPicker
-        ref="emojiPickerRef"
-        :native="true"
-        @select="onSelectEmoji"
-        class="origin-bottom-left absolute bottom-full mb-2 left-0 z-20"
-        v-if="isEmojiPickerVisible"
-      />
-    </Transition>
+  <div v-if="variant === 'chat'" class="relative flex items-end">
     <input
       type="file"
       class="hidden"
@@ -105,23 +84,7 @@
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            ref="emojiTriggerRef"
-            type="button"
-            variant="ghost"
-            size="icon"
-            :class="[CHAT_ICON_BUTTON_CLASS, { 'text-primary': isEmojiPickerVisible }]"
-            :aria-label="$t('globals.messages.addEmoji')"
-            :aria-pressed="isEmojiPickerVisible"
-            @click="toggleEmojiPicker"
-          >
-            <IconMood />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
-      </Tooltip>
+      <EmojiButton @select="(emoji) => emit('emojiSelect', emoji)" />
       <div class="min-w-0 flex-1 self-center px-1.5 py-1.5">
         <slot />
       </div>
@@ -166,26 +129,8 @@
   <div
     v-else
     class="relative flex min-h-14 shrink-0 flex-wrap justify-between gap-y-2"
-    @keydown.capture="emojiPickerPointerOpened = false"
     :class="{ 'items-end': isFullscreen, 'items-center': !isFullscreen }"
   >
-    <Transition
-      :css="emojiPickerPointerOpened"
-      enter-active-class="transition-[opacity,transform] [transition-duration:125ms] ease-out motion-reduce:duration-100"
-      enter-from-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
-      enter-to-class="opacity-100 scale-100"
-      leave-active-class="transition-[opacity,transform] duration-100 ease-out"
-      leave-from-class="opacity-100 scale-100"
-      leave-to-class="opacity-0 scale-[0.98] motion-reduce:scale-100"
-    >
-      <EmojiPicker
-        ref="emojiPickerRef"
-        :native="true"
-        @select="onSelectEmoji"
-        class="origin-bottom-left absolute bottom-14 left-0 md:left-14 z-20"
-        v-if="isEmojiPickerVisible"
-      />
-    </Transition>
     <div class="flex items-center gap-1">
       <input
         type="file"
@@ -218,22 +163,17 @@
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.attachFile') }}</TooltipContent>
       </Tooltip>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Toggle
-            :class="ICON_BUTTON_CLASS"
-            variant="outline"
-            size="icon-sm"
-            :aria-label="$t('globals.messages.addEmoji')"
-            ref="emojiTriggerRef"
-            @click="toggleEmojiPicker"
-            :pressed="isEmojiPickerVisible"
-          >
-            <IconMood />
-          </Toggle>
-        </TooltipTrigger>
-        <TooltipContent>{{ $t('globals.messages.addEmoji') }}</TooltipContent>
-      </Tooltip>
+      <EmojiButton v-slot="{ open }" @select="(emoji) => emit('emojiSelect', emoji)">
+        <Toggle
+          :class="ICON_BUTTON_CLASS"
+          variant="outline"
+          size="icon-sm"
+          :aria-label="$t('globals.messages.addEmoji')"
+          :pressed="open"
+        >
+          <IconMood />
+        </Toggle>
+      </EmojiButton>
       <Tooltip>
         <TooltipTrigger as-child>
           <Toggle
@@ -302,8 +242,7 @@ const ICON_BUTTON_CLASS =
 const CHAT_ICON_BUTTON_CLASS =
   'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
 
-import { ref, computed, defineAsyncComponent } from 'vue'
-import { onClickOutside } from '@vueuse/core'
+import { ref, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { Toggle } from '@shared-ui/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -333,18 +272,10 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { ATTACH_KINDS, WHATSAPP_MEDIA_ACCEPT } from '@main/features/conversation/whatsappMedia'
 import { MACROS_COMMAND, useCommandPalette } from '@main/features/command/useCommandPalette'
+import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import VoiceRecorder from '@main/features/conversation/voice/VoiceRecorder.vue'
 
-const EmojiPicker = defineAsyncComponent(async () => {
-  const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])
-  return mod.default
-})
-
 const attachmentInput = ref(null)
-const isEmojiPickerVisible = ref(false)
-const emojiPickerPointerOpened = ref(false)
-const emojiPickerRef = ref(null)
-const emojiTriggerRef = ref(null)
 const emit = defineEmits(['emojiSelect', 'generateReply', 'toggleMessageType', 'toggleFullscreen'])
 
 const props = defineProps({
@@ -388,14 +319,6 @@ const showMic = computed(
   () => props.canRecordVoice && !!props.sendVoice && props.isEmpty && !props.isSending && !props.isGenerating
 )
 
-onClickOutside(
-  emojiPickerRef,
-  () => {
-    isEmojiPickerVisible.value = false
-  },
-  { ignore: [emojiTriggerRef] }
-)
-
 // The chat bar's menu picks the kind of file; the other buttons take any file the channel allows.
 const pickKind = ref('')
 
@@ -418,11 +341,6 @@ const triggerFileUpload = (kind) => {
   input.click()
 }
 
-const toggleEmojiPicker = (event) => {
-  emojiPickerPointerOpened.value = event.detail > 0
-  isEmojiPickerVisible.value = !isEmojiPickerVisible.value
-}
-
 const emitter = useEmitter()
 const palette = useCommandPalette()
 
@@ -434,9 +352,5 @@ const openMacroPicker = () => {
 
 const openTemplatePicker = () => {
   emitter.emit(EMITTER_EVENTS.WHATSAPP_TEMPLATE_PICKER_OPEN)
-}
-
-function onSelectEmoji(emoji) {
-  emit('emojiSelect', emoji.i)
 }
 </script>

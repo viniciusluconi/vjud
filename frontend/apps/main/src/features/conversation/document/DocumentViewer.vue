@@ -1,9 +1,9 @@
 <template>
   <!-- WhatsApp Web's document viewer: the whole window, a header naming the sender, file and date,
        the message's actions on the right, and the document's pages below. -->
-  <Teleport to="body">
+  <!-- Teleported when it opens, so it covers the "Media" dialog it may have been opened from. -->
+  <Teleport v-if="current" to="body">
     <div
-      v-if="current"
       ref="rootEl"
       class="fixed inset-0 z-50 flex flex-col bg-background text-foreground outline-none"
       role="dialog"
@@ -25,7 +25,7 @@
           </p>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <Tooltip v-if="current.message?.uuid">
+          <Tooltip v-if="current.message?.uuid && current.conversationUUID">
             <TooltipTrigger as-child>
               <button
                 type="button"
@@ -37,6 +37,19 @@
               </button>
             </TooltipTrigger>
             <TooltipContent>{{ t('conversation.document.goToMessage') }}</TooltipContent>
+          </Tooltip>
+          <Tooltip v-if="capabilities.reply">
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                :class="HEADER_BUTTON_CLASS"
+                :aria-label="t('conversation.message.reply')"
+                @click="reply"
+              >
+                <IconReply aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('conversation.message.reply') }}</TooltipContent>
           </Tooltip>
           <Popover v-if="capabilities.react" v-model:open="reactOpen">
             <Tooltip>
@@ -56,8 +69,7 @@
             <PopoverContent
               align="end"
               :side-offset="8"
-              class="w-auto rounded-full border-0 bg-transparent p-0 shadow-none"
-              :class="{ '!rounded-[18px] !bg-popover !p-0 !shadow-lg': reactPicker }"
+              class="w-auto overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none"
               @close-auto-focus="reactPicker = false"
             >
               <ReactionEmojiPicker v-if="reactPicker" @select="react" />
@@ -154,6 +166,7 @@ import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
 import IconClose from '~icons/material-symbols/close-outline'
 import IconDownload from '~icons/material-symbols/download-outline'
 import IconForward from '~icons/material-symbols/forward-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
 import IconReplyAll from '~icons/material-symbols/reply-all-outline'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
@@ -161,8 +174,7 @@ import { cn } from '@shared-ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { downloadUrl } from '@shared-ui/utils/file'
-import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
-import { useEmitter } from '@main/composables/useEmitter'
+import { useMessageNavigation } from '@main/composables/useMessageNavigation'
 import { useConversationStore } from '@main/stores/conversation'
 import { useDocumentViewerStore } from '@main/stores/documentViewer'
 import { useMessageActionsStore } from '@main/stores/messageActions'
@@ -180,7 +192,7 @@ import DocxDocument from './DocxDocument.vue'
 import PdfDocument from './PdfDocument.vue'
 
 const { t, locale } = useI18n()
-const emitter = useEmitter()
+const navigation = useMessageNavigation()
 const conversationStore = useConversationStore()
 const messageActions = useMessageActionsStore()
 const viewer = useDocumentViewerStore()
@@ -215,11 +227,13 @@ const caption = computed(() => (message.value ? messagePlainText(message.value).
 const inOpenConversation = computed(
   () => !!current.value?.conversationUUID && current.value.conversationUUID === conversationStore.current?.uuid
 )
-const capabilities = computed(() =>
-  message.value && inOpenConversation.value
+const capabilities = computed(() => {
+  // A document opened from a list of several conversations says what its message takes.
+  if (current.value?.capabilities) return current.value.capabilities
+  return message.value && inOpenConversation.value
     ? messageCapabilities(message.value, conversationStore.current)
-    : { react: false, forward: false }
-)
+    : { reply: false, react: false, forward: false }
+})
 const currentReaction = computed(() => agentReaction(message.value?.meta?.reactions))
 
 let returnFocus = null
@@ -243,9 +257,17 @@ const onOutside = () => {
 const besideCard = clickBeside(onOutside)
 
 const goToMessage = () => {
+  const { conversationUUID } = current.value
   const uuid = message.value?.uuid
   close()
-  if (uuid) emitter.emit(EMITTER_EVENTS.SCROLL_TO_MESSAGE, { uuid })
+  navigation.goToMessage(conversationUUID, uuid)
+}
+
+const reply = () => {
+  const { conversationUUID } = current.value
+  const quoted = message.value
+  close()
+  navigation.replyTo(conversationUUID, quoted)
 }
 
 const react = (emoji) => {

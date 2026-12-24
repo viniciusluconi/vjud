@@ -16,7 +16,7 @@ export const useMessageActionsStore = defineStore('messageActions', () => {
 
   // The message the composer quotes, per conversation, so switching chats keeps each reply.
   const replyTo = reactive({})
-  // The message being forwarded, with the conversation it is in.
+  // The messages being forwarded, each with the conversation it is in.
   const forwarding = ref(null)
 
   function startReply (conversationUUID, message) {
@@ -36,7 +36,13 @@ export const useMessageActionsStore = defineStore('messageActions', () => {
   const getReplyTo = (conversationUUID) => replyTo[conversationUUID] || null
 
   function startForward (conversationUUID, message) {
-    forwarding.value = { conversationUUID, message }
+    startForwardMany([{ conversationUUID, message }])
+  }
+
+  // A message chosen by more than one of its files goes out once. onSent runs once they have gone out.
+  function startForwardMany (messages, onSent = null) {
+    const once = new Map(messages.map((entry) => [entry.message.uuid, entry]))
+    forwarding.value = { messages: [...once.values()], onSent }
   }
 
   function closeForward () {
@@ -47,8 +53,11 @@ export const useMessageActionsStore = defineStore('messageActions', () => {
   async function react (conversationUUID, message, emoji) {
     const before = message.meta || {}
     const user = { id: userStore.userID, first_name: userStore.firstName, last_name: userStore.lastName }
-    const apply = (meta) =>
-      conversationStore.mergeMessageUpdate({ conversation_uuid: conversationUUID, uuid: message.uuid, meta })
+    const apply = (meta) => {
+      const loaded = conversationStore.mergeMessageUpdate({ conversation_uuid: conversationUUID, uuid: message.uuid, meta })
+      // A message opened from outside its conversation is a copy of its own.
+      if (!loaded) message.meta = meta
+    }
     apply({ ...before, reactions: withAgentReaction(before.reactions, emoji, user) })
     try {
       await api.reactToMessage(conversationUUID, message.uuid, emoji)
@@ -69,6 +78,7 @@ export const useMessageActionsStore = defineStore('messageActions', () => {
     restoreReply,
     getReplyTo,
     startForward,
+    startForwardMany,
     closeForward,
     react
   }

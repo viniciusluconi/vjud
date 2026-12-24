@@ -1,0 +1,202 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { createPinia } from 'pinia'
+import { createApp, nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import texts from '../../../../../../i18n/pt-BR.json'
+
+const api = vi.hoisted(() => ({
+  getJunoMessages: vi.fn(),
+  searchJunoMessages: vi.fn(),
+  sendJunoMessage: vi.fn(),
+  markJunoMessage: vi.fn(),
+  deleteJunoMessages: vi.fn(),
+  decideJunoApproval: vi.fn(),
+  getJunoFiles: vi.fn(),
+  stopJuno: vi.fn()
+}))
+vi.mock('@main/api', () => ({ default: api }))
+import { TooltipProvider } from '@shared-ui/components/ui/tooltip'
+import { useJunoStore } from '@main/stores/juno'
+import JunoView from './JunoView.vue'
+
+const message = (id, fields = {}) => ({
+  id,
+  uuid: `m${id}`,
+  created_at: '2026-12-24T12:00:00Z',
+  role: 'assistant',
+  status: 'done',
+  content: '',
+  html: '',
+  error: '',
+  steps: [],
+  approval: null,
+  reaction: '',
+  feedback: '',
+  starred: false,
+  reply_to: null,
+  attachments: [],
+  ...fields
+})
+const page = (messages) => ({ data: { data: { messages, has_more: false } } })
+const t = (key) => texts[key].split(' | ').at(-1)
+
+let app
+let store
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await nextTick()
+  await new Promise((resolve) => setTimeout(resolve))
+  await nextTick()
+}
+const open = async (messages) => {
+  api.getJunoMessages.mockResolvedValue(page(messages))
+  const pinia = createPinia()
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:type', name: 'inbox', component: { render: () => null } }, {
+      path: '/:type/:uuid', name: 'inbox-conversation', component: { render: () => null }
+    }]
+  })
+  await router.push('/all')
+  app = createApp({ components: { TooltipProvider, JunoView }, template: '<TooltipProvider><JunoView /></TooltipProvider>' })
+  app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'pt-BR', messages: { 'pt-BR': texts } }))
+  store = useJunoStore(pinia)
+  app.mount(document.body.appendChild(document.createElement('div')))
+  await settle()
+}
+const page$ = (selector) => document.querySelector(selector)
+const button = (name) =>
+  [...document.querySelectorAll('button')].find((el) => [el.textContent.trim(), el.getAttribute('aria-label')].includes(name))
+const click = async (el) => {
+  el.click()
+  await settle()
+}
+const row = (id) => page$(`[data-juno-uuid="m${id}"]`)
+const suggestions = () => page$(`[aria-label="${t('juno.suggestions')}"]`)
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  Element.prototype.scrollIntoView = vi.fn()
+})
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'warn')
+})
+afterEach(() => {
+  app.unmount()
+  document.body.innerHTML = ''
+  // A missing text, property or component is reported as a warning.
+  expect(console.warn).not.toHaveBeenCalled()
+  vi.restoreAllMocks()
+})
+
+it('starts with the notice and suggestions, and sends the one that is picked', async () => {
+  await open([])
+  expect(document.body.textContent).toContain(t('juno.notice'))
+  const suggestion = suggestions().querySelector('button')
+  const text = texts['juno.suggestion.abilities.ask']
+  api.sendJunoMessage.mockResolvedValue({
+    data: { data: [message(1, { role: 'user', content: text }), message(2, { status: 'queued' })] }
+  })
+  await click(suggestion)
+  expect(api.sendJunoMessage.mock.calls[0][0].content).toBe(text)
+  expect(row(1).textContent).toContain(text)
+  expect(suggestions()).toBeNull()
+  expect(row(2).textContent).toContain(t('juno.thinking'))
+})
+
+it('shows a question as WhatsApp does and an answer with what it did', async () => {
+  await open([
+    message(1, { role: 'user', content: 'Veja <b> em https://exemplo.com e *avise*' }),
+    message(2, {
+      html: '<p>Pronto.</p>',
+      steps: [
+        { id: 's1', tool: 'find', label: 'Procurou conversas', status: 'done', action: false },
+        { id: 's2', tool: 'send', label: 'Mensagem enviada para Ana', status: 'done', action: true, conversation_uuid: 'c1' }
+      ]
+    })
+  ])
+  expect(row(1).querySelector('p').textContent).toBe('Veja <b> em https://exemplo.com e avise')
+  expect(row(1).querySelector('p a').getAttribute('href')).toBe('https://exemplo.com')
+  expect(row(1).querySelector('p strong').textContent).toBe('avise')
+  expect(row(2).querySelector('ul a').getAttribute('href')).toBe('/all/c1')
+  expect(row(2).textContent).not.toContain('Procurou conversas')
+
+  await click(button(t('juno.showDetails')))
+  expect(page$('aside').textContent).toContain('Procurou conversas')
+  expect(document.activeElement).toBe(button(texts['globals.messages.close']))
+})
+
+it('asks before what needs a yes, and sends the answer', async () => {
+  await open([
+    message(1, { role: 'user', content: 'Apague' }),
+    message(2, {
+      status: 'waiting',
+      approval: { id: 'a1', reason: 'delete', items: [{ title: 'Apagar a etiqueta', fields: [{ label: 'Nome', value: 'VIP' }] }] }
+    })
+  ])
+  expect(row(2).textContent).toContain('Apagar a etiqueta')
+  expect(row(2).textContent).toContain('Nome: VIP')
+  api.decideJunoApproval.mockResolvedValue({})
+  await click(button(t('juno.approval.confirmDelete')))
+  expect(api.decideJunoApproval).toHaveBeenCalledWith({ id: 'a1', approved: true })
+
+  store.onMessage(message(2, { status: 'done', html: '<p>Apagada.</p>' }))
+  await settle()
+  expect(row(2).textContent).toContain('Apagada.')
+  expect(row(2).textContent).not.toContain('Nome: VIP')
+})
+
+it('searches with the cursor already in the box and goes to the message found', async () => {
+  const found = message(1, { role: 'user', content: 'Quanto falta receber?' })
+  await open([found, message(2, { html: '<p>Nada.</p>' })])
+  await click(button(texts['globals.terms.search']))
+  const box = page$('aside input')
+  expect(document.activeElement).toBe(box)
+
+  api.searchJunoMessages.mockResolvedValue({ data: { data: [found] } })
+  box.value = 'receber'
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 320))
+  await settle()
+  expect(api.searchJunoMessages).toHaveBeenCalledWith('receber')
+  await click(page$('aside li button'))
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  expect(row(1).querySelector('.message-bubble').className).toContain('ring-primary')
+})
+
+it('stars and deletes several messages at once', async () => {
+  await open([message(1, { role: 'user', content: 'Um' }), message(2, { html: '<p>Dois</p>' })])
+  await click(button(texts['globals.terms.more']))
+  await click([...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent.trim() === t('juno.selectMessages')))
+  const boxes = () => [...document.querySelectorAll('[data-juno-uuid] [role="checkbox"]')]
+  await click(boxes()[0])
+  await click(boxes()[1])
+  expect(boxes().map((el) => el.getAttribute('aria-checked'))).toEqual(['true', 'true'])
+
+  api.deleteJunoMessages.mockResolvedValue({ data: { data: { ids: [1, 2] } } })
+  await click(button(texts['globals.messages.delete']))
+  await click([...document.querySelectorAll('[role="alertdialog"] button')].at(-1))
+  expect(api.deleteJunoMessages).toHaveBeenCalledWith({ uuids: ['m1', 'm2'] })
+  expect(boxes()).toEqual([])
+  expect(row(1)).toBeNull()
+})
+
+it('deletes the conversation from its menu', async () => {
+  await open([message(1, { role: 'user', content: 'Um' }), message(2, { html: '<p>Dois</p>' })])
+  const deleteItem = async () => {
+    await click(button(texts['globals.terms.more']))
+    return [...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent.trim() === t('conversation.deleteChat'))
+  }
+  await click(await deleteItem())
+  expect(page$('[role="alertdialog"]').textContent).toContain(t('juno.deleteChatDescription'))
+  api.deleteJunoMessages.mockResolvedValue({ data: { data: { ids: [1, 2] } } })
+  await click([...document.querySelectorAll('[role="alertdialog"] button')].at(-1))
+  expect(api.deleteJunoMessages).toHaveBeenCalledWith({ all: true, keep_starred: false })
+  expect(page$('[role="alertdialog"]')).toBeNull()
+  expect(suggestions()).not.toBeNull()
+  expect((await deleteItem()).hasAttribute('data-disabled')).toBe(true)
+})

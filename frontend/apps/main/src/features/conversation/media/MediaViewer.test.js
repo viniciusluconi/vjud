@@ -4,7 +4,7 @@ import { createApp, h, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key, locale: { value: 'pt-BR' } }) }))
-vi.mock('@main/composables/useEmitter', () => ({ useEmitter: () => ({ emit: vi.fn() }) }))
+vi.mock('@main/composables/useMessageNavigation', () => ({ useMessageNavigation: () => ({}) }))
 vi.mock('@main/stores/conversation', () => ({
   useConversationStore: () => ({ current: { uuid: 'conversation' } })
 }))

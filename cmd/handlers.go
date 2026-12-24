@@ -80,6 +80,8 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/api/v1/conversations/{cuuid}/messages/{uuid}", perm(handleGetMessage, "messages:read"))
 	g.GET("/api/v1/conversations/{uuid}/messages", perm(handleGetMessages, "messages:read"))
 	g.GET("/api/v1/conversations/{uuid}/shared-media", perm(handleGetConversationSharedMedia, "messages:read"))
+	// The "Media" screen: the files and links of every conversation the agent can read.
+	g.GET("/api/v1/shared-files", perm(handleListSharedFiles, "messages:read"))
 	g.GET("/api/v1/conversations/{uuid}/transcript", perm(handleDownloadConversationTranscript, "messages:read"))
 	g.POST("/api/v1/conversations/{cuuid}/messages", auth(handleSendMessage))
 	g.PUT("/api/v1/conversations/{cuuid}/messages/{uuid}/retry", perm(handleRetryMessage, "messages:write"))
@@ -310,6 +312,16 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/ai/tool-runs/{id}/decline", auth(handleDeclineAIToolRun))
 	g.GET("/api/v1/ai/copilot/messages", auth(handleGetCopilotMessages))
 	g.DELETE("/api/v1/ai/copilot/messages", auth(handleClearCopilotMessages))
+
+	// Each agent's own conversation with Juno.
+	g.GET("/api/v1/juno/messages", auth(handleGetJunoMessages))
+	g.POST("/api/v1/juno/messages", auth(handlePostJunoMessage))
+	g.DELETE("/api/v1/juno/messages", auth(handleDeleteJunoMessages))
+	g.GET("/api/v1/juno/messages/search", auth(handleSearchJunoMessages))
+	g.PUT("/api/v1/juno/messages/{uuid}/mark", auth(handleMarkJunoMessage))
+	g.GET("/api/v1/juno/files", auth(handleGetJunoFiles))
+	g.POST("/api/v1/juno/stop", auth(handleStopJuno))
+	g.POST("/api/v1/juno/approval", auth(handleDecideJunoApproval))
 
 	// Autonomous AI agents (assistants).
 	g.GET("/api/v1/ai/assistants/compact", auth(handleGetAIAssistantsCompact))

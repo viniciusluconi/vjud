@@ -166,6 +166,71 @@ WHERE users.type = 'contact'
 ORDER BY (users.first_name !~ '^[[:alpha:]]'), lower(users.first_name || ' ' || COALESCE(users.last_name, '')), users.id
 LIMIT $4 OFFSET $5;
 
+-- name: find-conversations
+-- Conversations an agent can read, by any of: reference, contact name, number, e-mail or subject ($1, digits in $10 and $11),
+-- assignee, team, tag and who spoke last.
+SELECT
+    conversations.id,
+    conversations.uuid,
+    conversations.reference_number,
+    conversations.created_at,
+    conversations.last_message_at,
+    conversations.waiting_since,
+    COALESCE(conversations.subject, '') AS subject,
+    COALESCE(conversations.last_interaction_sender::TEXT, '') AS last_sender,
+    (SELECT MAX(c2.last_inbound_at) FROM conversations c2 WHERE c2.contact_id = conversations.contact_id AND c2.inbox_id = conversations.inbox_id) AS contact_last_inbound_at,
+    COALESCE(priorities.name, '') AS priority,
+    inboxes.name AS inbox_name,
+    inboxes.channel AS inbox_channel,
+    contact.id AS contact_id,
+    TRIM(contact.first_name || ' ' || COALESCE(contact.last_name, '')) AS contact_name,
+    COALESCE(contact.email, '') AS contact_email,
+    COALESCE((SELECT identifier FROM contact_channel_identities WHERE contact_id = contact.id AND channel = 'whatsapp' ORDER BY id LIMIT 1), contact.phone_number, '') AS contact_phone,
+    TRIM(COALESCE(assignee.first_name, '') || ' ' || COALESCE(assignee.last_name, '')) AS assignee_name,
+    COALESCE(teams.name, '') AS team_name,
+    COALESCE((SELECT ARRAY_AGG(tags.name ORDER BY tags.name) FROM conversation_tags JOIN tags ON tags.id = conversation_tags.tag_id WHERE conversation_tags.conversation_id = conversations.id), '{}') AS tags,
+    COUNT(*) OVER () AS total
+FROM conversations
+JOIN users contact ON contact.id = conversations.contact_id
+JOIN inboxes ON inboxes.id = conversations.inbox_id
+LEFT JOIN users assignee ON assignee.id = conversations.assigned_user_id
+LEFT JOIN teams ON teams.id = conversations.assigned_team_id
+LEFT JOIN conversation_priorities priorities ON priorities.id = conversations.priority_id
+WHERE contact.deleted_at IS NULL
+  AND $3
+  AND (
+       $4
+    OR ($5 AND conversations.assigned_user_id = $2)
+    OR ($6 AND conversations.assigned_team_id = ANY($9::int[]))
+    OR ($7 AND conversations.assigned_team_id = ANY($9::int[]) AND conversations.assigned_user_id IS NULL)
+    OR ($8 AND conversations.assigned_user_id IS NULL AND conversations.assigned_team_id IS NULL)
+  )
+  AND (
+       $1 = ''
+    OR conversations.reference_number = LTRIM($1, '#')
+    OR contact.email ILIKE $12 ESCAPE '\'
+    OR translate(lower(contact.first_name || ' ' || COALESCE(contact.last_name, '') || ' ' || COALESCE(conversations.subject, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+       LIKE translate(lower($12), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+    OR ($10 != '' AND (
+           regexp_replace(COALESCE(contact.phone_number, ''), '\D', '', 'g') LIKE '%' || $10 || '%'
+        OR EXISTS (SELECT 1 FROM contact_channel_identities cci WHERE cci.contact_id = contact.id AND cci.identifier LIKE '%' || $10 || '%')))
+    OR ($11 != '' AND (
+           regexp_replace(COALESCE(contact.phone_number, ''), '\D', '', 'g') LIKE '%' || $11 || '%'
+        OR EXISTS (SELECT 1 FROM contact_channel_identities cci WHERE cci.contact_id = contact.id AND cci.identifier LIKE '%' || $11 || '%')))
+  )
+  AND ($13 = '' OR ($13 = 'me' AND conversations.assigned_user_id = $2) OR ($13 = 'nobody' AND conversations.assigned_user_id IS NULL)
+       OR conversations.assigned_user_id::TEXT = $13)
+  AND ($14 = '' OR lower(teams.name) = lower($14))
+  AND ($15 = '' OR EXISTS (SELECT 1 FROM conversation_tags JOIN tags ON tags.id = conversation_tags.tag_id WHERE conversation_tags.conversation_id = conversations.id AND lower(tags.name) = lower($15)))
+  AND ($16 = 0 OR conversations.contact_id = $16)
+  AND (NOT $17 OR conversations.waiting_since IS NOT NULL)
+ORDER BY
+    CASE WHEN $18 = 'oldest' THEN COALESCE(conversations.last_message_at, conversations.created_at) END ASC,
+    CASE WHEN $18 = 'waiting' THEN conversations.waiting_since END ASC NULLS LAST,
+    COALESCE(conversations.last_message_at, conversations.created_at) DESC,
+    conversations.id DESC
+LIMIT $19 OFFSET $20;
+
 -- name: forward-targets
 -- Conversations an agent can read, newest first, matched by contact name or number. $11 holds the term's digits, for numbers typed with spaces or dashes.
 SELECT

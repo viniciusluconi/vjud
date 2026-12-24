@@ -3,6 +3,11 @@ const typography = require("@tailwindcss/typography")
 const plugin = require("tailwindcss/plugin")
 const defaultTheme = require("tailwindcss/defaultTheme")
 
+// Apple's emoji where the system has them, as on WhatsApp, and Google's everywhere else: the system's or the
+// ones that come with the app (static/public/static/fonts.css). They go before the system's text fonts, which
+// draw some emoji as plain symbols.
+const EMOJI_FONTS = ['"Apple Color Emoji"', '"Noto Color Emoji"', '"Noto Color Emoji Web"', '"Segoe UI Emoji"']
+
 const canHover = plugin(({ addVariant }) => addVariant("can-hover", "@media (hover: hover) and (pointer: fine)"))
 
 /** @type {import('tailwindcss').Config} */
@@ -28,7 +33,8 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Roboto Variable', 'Roboto', ...defaultTheme.fontFamily.sans]
+        sans: ['Roboto Variable', 'Roboto', ...EMOJI_FONTS, ...defaultTheme.fontFamily.sans],
+        emoji: [...EMOJI_FONTS, 'sans-serif']
       },
       height: {
         screen: '100dvh'

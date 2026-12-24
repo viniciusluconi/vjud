@@ -99,6 +99,8 @@ type queries struct {
 	GetByModel                  *sqlx.Stmt `query:"get-model-media"`
 	GetUnlinkedMessageMedia     *sqlx.Stmt `query:"get-unlinked-message-media"`
 	GetUnlinkedHelpArticleMedia *sqlx.Stmt `query:"get-unlinked-help-article-media"`
+	GetUnlinkedJunoMedia        *sqlx.Stmt `query:"get-unlinked-juno-media"`
+	LinkJunoMedia               *sqlx.Stmt `query:"link-juno-media"`
 	LinkHelpArticleMedia        *sqlx.Stmt `query:"link-help-article-media"`
 	UnlinkHelpArticleMedia      *sqlx.Stmt `query:"unlink-help-article-media"`
 	ContentIDExists             *sqlx.Stmt `query:"content-id-exists"`
@@ -206,6 +208,15 @@ func (m *Manager) LinkHelpArticleMedia(articleID int, content string) error {
 	if _, err := m.queries.UnlinkHelpArticleMedia.Exec(articleID, pq.Array(uuids)); err != nil {
 		m.lo.Error("error unlinking help article media", "article_id", articleID, "error", err)
 		return fmt.Errorf("unlinking help article media: %w", err)
+	}
+	return nil
+}
+
+// LinkJunoMedia attaches the agent's own uploads to a message they sent to Juno.
+func (m *Manager) LinkJunoMedia(messageID int, ids []int, userID int) error {
+	if _, err := m.queries.LinkJunoMedia.Exec(messageID, pq.Array(ids), userID); err != nil {
+		m.lo.Error("error linking juno media", "message_id", messageID, "error", err)
+		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return nil
 }
@@ -347,7 +358,7 @@ func (m *Manager) Delete(name string) error {
 	return nil
 }
 
-// DeleteUnlinkedMedia is a blocking function that periodically deletes media files that are not linked to any conversation message or help article.
+// DeleteUnlinkedMedia is a blocking function that periodically deletes media files that are not linked to any conversation message, help article or message to Juno.
 func (m *Manager) DeleteUnlinkedMedia(ctx context.Context) {
 	select {
 	case <-ctx.Done():
@@ -368,7 +379,7 @@ func (m *Manager) DeleteUnlinkedMedia(ctx context.Context) {
 
 // deleteUnlinked runs all unlinked-media sweeps.
 func (m *Manager) deleteUnlinked() {
-	for _, stmt := range []*sqlx.Stmt{m.queries.GetUnlinkedMessageMedia, m.queries.GetUnlinkedHelpArticleMedia} {
+	for _, stmt := range []*sqlx.Stmt{m.queries.GetUnlinkedMessageMedia, m.queries.GetUnlinkedHelpArticleMedia, m.queries.GetUnlinkedJunoMedia} {
 		if err := m.deleteUnlinkedRows(stmt); err != nil {
 			m.lo.Error("error deleting unlinked media", "error", err)
 		}

@@ -17,6 +17,8 @@ const (
 	ModelHelpArticles = "help_articles"
 	// Logos, favicons, banners and other pictures set by URL in the admin: public, never swept as unlinked.
 	ModelBranding = "branding"
+	// Files an agent sent to Juno. Only that agent opens them.
+	ModelJuno = "juno"
 
 	DispositionInline     = "inline"
 	DispositionAttachment = "attachment"

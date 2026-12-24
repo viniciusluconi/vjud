@@ -37,29 +37,10 @@
 
       <!-- WhatsApp Web's bar: emoji, the message and send. -->
       <div class="relative shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5">
-        <EmojiPicker
-          v-if="emojiOpen"
-          ref="emojiEl"
-          :native="true"
-          class="absolute bottom-full left-2 z-20 mb-1 md:left-3"
-          @select="insertEmoji"
-        />
         <div
           class="flex min-h-[52px] min-w-0 items-end rounded-[26px] bg-card p-1.5 shadow-[0_0_3px_rgba(0,0,0,0.06),0_2px_6px_rgba(0,0,0,0.05)]"
         >
-          <Button
-            ref="emojiButtonEl"
-            type="button"
-            variant="ghost"
-            size="icon"
-            class="shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground"
-            :class="{ 'text-primary': emojiOpen }"
-            :aria-label="t('globals.messages.addEmoji')"
-            :aria-pressed="emojiOpen"
-            @click="emojiOpen = !emojiOpen"
-          >
-            <IconMood />
-          </Button>
+          <EmojiButton v-model:open="emojiOpen" @select="insertEmoji" />
           <textarea
             ref="inputEl"
             v-model="draftText"
@@ -70,7 +51,6 @@
             :disabled="sending"
             @input="autosize"
             @keydown.enter.exact="onEnter"
-            @keydown.esc="emojiOpen = false"
           />
           <Button
             type="button"
@@ -90,12 +70,10 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { onClickOutside } from '@vueuse/core'
 import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconMood from '~icons/material-symbols/mood-outline'
 import IconSendFilled from '~icons/material-symbols/send'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
@@ -108,6 +86,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import api from '@main/api'
+import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import { useClearBlockedSelfAssignee } from '../useClearBlockedSelfAssignee.js'
 import { resetWhatsAppLinkedReady, useWhatsAppLinkedStatus } from '../useWhatsAppLinkedReady.js'
 import { linkedBlockLines } from '../whatsappLinkedBlock.js'
@@ -116,11 +95,6 @@ import { useNewWhatsAppChat } from './useNewWhatsAppChat.js'
 import { useStartChat } from './useStartChat.js'
 
 const MAX_INPUT_HEIGHT = 160
-
-const EmojiPicker = defineAsyncComponent(async () => {
-  const [mod] = await Promise.all([import('vue3-emoji-picker'), import('vue3-emoji-picker/css')])
-  return mod.default
-})
 
 const { t } = useI18n()
 const router = useRouter()
@@ -132,11 +106,8 @@ const { draft, draftText, inboxes } = useNewWhatsAppChat()
 const { openConversation, showError } = useStartChat()
 
 const inputEl = ref(null)
-const emojiEl = ref(null)
-const emojiButtonEl = ref(null)
 const emojiOpen = ref(false)
 const sending = ref(false)
-onClickOutside(emojiEl, () => (emojiOpen.value = false), { ignore: [emojiButtonEl] })
 
 // Who starts the conversation takes it, as in the template form.
 const agentId = ref(userStore.userID || null)
@@ -168,10 +139,9 @@ const insertEmoji = (emoji) => {
   const el = inputEl.value
   const start = el?.selectionStart ?? draftText.value.length
   const end = el?.selectionEnd ?? start
-  draftText.value = draftText.value.slice(0, start) + emoji.i + draftText.value.slice(end)
+  draftText.value = draftText.value.slice(0, start) + emoji + draftText.value.slice(end)
   nextTick(() => {
-    el?.focus()
-    el?.setSelectionRange(start + emoji.i.length, start + emoji.i.length)
+    el?.setSelectionRange(start + emoji.length, start + emoji.length)
     autosize()
   })
 }

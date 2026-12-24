@@ -20,6 +20,9 @@ const (
 	MessageTypeViajudCases           = "viajud_processos"
 	MessageTypeViajudLists           = "viajud_listas"
 	MessageTypeViajudNew             = "viajud_novas"
+	MessageTypeJunoMessage           = "juno_message"
+	MessageTypeJunoText              = "juno_text"
+	MessageTypeJunoDeleted           = "juno_deleted"
 )
 
 // WSMessage represents a WS message.

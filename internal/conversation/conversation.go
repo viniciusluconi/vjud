@@ -344,6 +344,7 @@ type queries struct {
 	AssignProactiveTeam      *sqlx.Stmt `query:"assign-proactive-team"`
 	// Conversation queries.
 	GetConversationUUID                 *sqlx.Stmt `query:"get-conversation-uuid"`
+	GetUUIDsByReferenceNumber           *sqlx.Stmt `query:"get-conversation-uuids-by-reference-number"`
 	GetConversationInboxContact         *sqlx.Stmt `query:"get-conversation-inbox-contact"`
 	GetConversation                     *sqlx.Stmt `query:"get-conversation"`
 	GetConversationListItem             *sqlx.Stmt `query:"get-conversation-list-item"`
@@ -402,6 +403,8 @@ type queries struct {
 	GetMessages                        string     `query:"get-messages"`
 	GetConversationSharedFiles         *sqlx.Stmt `query:"get-conversation-shared-files"`
 	GetConversationLinkMessages        *sqlx.Stmt `query:"get-conversation-link-messages"`
+	ListSharedFiles                    string     `query:"list-shared-files"`
+	ListSharedLinkMessages             string     `query:"list-shared-link-messages"`
 	GetLastMessages                    *sqlx.Stmt `query:"get-last-messages"`
 	GetContactUnreadPreviewMessages    *sqlx.Stmt `query:"get-contact-unread-preview-messages"`
 	GetOutgoingPendingMessages         *sqlx.Stmt `query:"get-outgoing-pending-messages"`
@@ -755,6 +758,24 @@ func (c *Manager) GetConversationUUID(id int) (string, error) {
 		return uuid, err
 	}
 	return uuid, nil
+}
+
+// GetUUIDsByReferenceNumber returns the UUIDs of conversations by the number people know them by. A number of
+// no conversation is left out.
+func (c *Manager) GetUUIDsByReferenceNumber(numbers []string) (map[string]string, error) {
+	var rows []struct {
+		ReferenceNumber string `db:"reference_number"`
+		UUID            string `db:"uuid"`
+	}
+	if err := c.q.GetUUIDsByReferenceNumber.Select(&rows, pq.Array(numbers)); err != nil {
+		c.lo.Error("error fetching conversation UUIDs by reference number", "error", err)
+		return nil, envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.ReferenceNumber] = row.UUID
+	}
+	return out, nil
 }
 
 // GetAllConversationsList retrieves all conversations with optional filtering, ordering, and pagination.

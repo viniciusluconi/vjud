@@ -294,6 +294,8 @@ const applyOpenScroll = () => {
     hasUserScrolled.value = false
     scrollToBottom()
     readReady.value = true
+    // An older message is not on the first page: find it as a click on its quote does.
+    if (targetUUID) jumpToMessage(String(targetUUID))
   }
 }
 

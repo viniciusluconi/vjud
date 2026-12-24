@@ -87,6 +87,9 @@
       <div v-if="previewRef" class="border-t border-border px-4 py-3">
         <QuotedMessage :quote="previewRef" :interactive="false" compact />
       </div>
+      <p v-else class="border-t border-border px-6 py-3 text-sm leading-5 text-muted-foreground">
+        {{ t('conversation.forward.messages', messages.length) }}
+      </p>
       <div
         v-if="selected.length > 0"
         class="flex items-center gap-3 bg-[var(--chat-hover)] py-3 pl-6 pr-4"
@@ -147,7 +150,8 @@ const loading = ref(false)
 const sending = ref(false)
 let requestSeq = 0
 
-const previewRef = computed(() => (forwarding.value ? buildReplyRef(forwarding.value.message) : null))
+const messages = computed(() => forwarding.value?.messages || [])
+const previewRef = computed(() => (messages.value.length === 1 ? buildReplyRef(messages.value[0].message) : null))
 
 const nameOf = (target) =>
   `${target.contact?.first_name || ''} ${target.contact?.last_name || ''}`.trim() ||
@@ -202,16 +206,18 @@ const close = () => {
 }
 
 const send = async () => {
-  const current = forwarding.value
-  if (!current || selected.value.length === 0) return
+  if (messages.value.length === 0 || selected.value.length === 0) return
   sending.value = true
   try {
-    const response = await api.forwardMessage(
-      current.conversationUUID,
-      current.message.uuid,
-      selected.value.map((s) => s.uuid)
-    )
-    const results = response.data.data || []
+    // One message after the other, so each chat gets them in order. A chat counts when all arrived.
+    let results = []
+    for (const { conversationUUID, message } of messages.value) {
+      const response = await api.forwardMessage(conversationUUID, message.uuid, selected.value.map((s) => s.uuid))
+      const round = response.data.data || []
+      results = results.length
+        ? results.map((before) => (before.ok ? round.find((r) => r.conversation_uuid === before.conversation_uuid) || before : before))
+        : round
+    }
     const sent = results.filter((r) => r.ok).length
     const firstError = results.find((r) => !r.ok)?.error
     if (sent === 0) {
@@ -229,6 +235,7 @@ const send = async () => {
           : t('conversation.forward.sent', sent)
     })
     sending.value = false
+    forwarding.value?.onSent?.()
     messageActions.closeForward()
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { variant: 'destructive', description: handleHTTPError(error).message })

@@ -574,6 +574,9 @@ LIMIT 200;
 -- name: get-conversation-uuid
 SELECT uuid from conversations where id = $1;
 
+-- name: get-conversation-uuids-by-reference-number
+SELECT reference_number, uuid::TEXT FROM conversations WHERE reference_number = ANY($1::text[]);
+
 -- name: get-conversation-inbox-contact
 SELECT inbox_id, contact_id FROM conversations WHERE uuid = $1;
 
@@ -1625,6 +1628,106 @@ AND m.text_content ~* '(https?://|www\.)[^[:space:]]'
 AND m.meta->>'deleted_at' IS NULL
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $2;
+
+-- name: list-shared-files
+-- The photos, videos and documents of every conversation the agent can read, for the "Media" screen.
+-- $1 to $8 are the agent's read permissions, $9 the kind ('media' or 'docs'), $10 the term ('' for everything),
+-- $11 its pattern and $12 who sent it ('me', 'others' or ''). The page's cursor, order and size are added in code.
+SELECT
+   md.id AS position,
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   COALESCE(u.avatar_url, '') AS sender_avatar_url,
+   COALESCE(m.text_content, '') AS text_content,
+   conversations.uuid AS conversation_uuid,
+   TRIM(CONCAT_WS(' ', ct.first_name, ct.last_name)) AS contact_name,
+   (inboxes.channel = 'whatsapp' AND COALESCE(m.source_id, '') LIKE 'wamid.%%' AND COALESCE((
+      SELECT MAX(c2.last_inbound_at) FROM conversations c2
+      WHERE c2.contact_id = conversations.contact_id AND c2.inbox_id = conversations.inbox_id
+   ) > NOW() - INTERVAL '24 hours', FALSE)) AS can_reply,
+   CASE WHEN jsonb_typeof(m.meta->'reactions') = 'array' THEN m.meta->'reactions' ELSE '[]'::jsonb END AS reactions,
+   md.filename AS name,
+   md.content_type,
+   md.uuid,
+   COALESCE(md.size, 0) AS size,
+   COALESCE(md.disposition::text, '') AS disposition
+FROM conversation_messages m
+JOIN conversations ON conversations.id = m.conversation_id
+JOIN inboxes ON inboxes.id = conversations.inbox_id
+JOIN users u ON u.id = m.sender_id
+JOIN users ct ON ct.id = conversations.contact_id
+JOIN media md ON md.model_type = 'messages' AND md.model_id = m.id
+WHERE NOT m.private
+  AND m.type IN ('incoming', 'outgoing')
+  AND m.meta->>'deleted_at' IS NULL
+  AND md.disposition IS DISTINCT FROM 'inline'
+  -- Stickers, voice messages and audio are left out, as WhatsApp leaves them out.
+  AND md.content_type NOT ILIKE 'audio/%%'
+  AND md.content_type NOT ILIKE 'image/webp%%'
+  AND ($9 = 'media') = (md.content_type ~* '^(video/|image/(jpe?g|png|gif|avif|bmp|svg\+xml)\y)')
+  AND (
+       $10 = ''
+    OR translate(lower(CONCAT_WS(' ', u.first_name, u.last_name, ct.first_name, ct.last_name)), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+       LIKE translate(lower($11), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+    OR translate(lower(CONCAT_WS(' ', m.text_content, md.filename)), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+       LIKE translate(lower($11), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+  )
+  AND ($12 = '' OR ($12 = 'me') = (m.type = 'outgoing' AND m.sender_id = $1))
+  AND $2
+  AND (
+       $3
+    OR ($4 AND conversations.assigned_user_id = $1)
+    OR ($5 AND conversations.assigned_team_id = ANY($8::int[]))
+    OR ($6 AND conversations.assigned_team_id = ANY($8::int[]) AND conversations.assigned_user_id IS NULL)
+    OR ($7 AND conversations.assigned_user_id IS NULL AND conversations.assigned_team_id IS NULL)
+  )
+  %s;
+
+-- name: list-shared-link-messages
+-- The messages with a web address of every conversation the agent can read, for the same screen.
+-- The parameters are those of list-shared-files, without the kind.
+SELECT
+   m.id AS position,
+   m.uuid AS message_uuid,
+   m.created_at,
+   m.type,
+   m.sender_id,
+   TRIM(CONCAT_WS(' ', u.first_name, u.last_name)) AS sender_name,
+   COALESCE(u.avatar_url, '') AS sender_avatar_url,
+   m.text_content,
+   conversations.uuid AS conversation_uuid,
+   TRIM(CONCAT_WS(' ', ct.first_name, ct.last_name)) AS contact_name,
+   (inboxes.channel = 'whatsapp' AND COALESCE(m.source_id, '') LIKE 'wamid.%%' AND COALESCE((
+      SELECT MAX(c2.last_inbound_at) FROM conversations c2
+      WHERE c2.contact_id = conversations.contact_id AND c2.inbox_id = conversations.inbox_id
+   ) > NOW() - INTERVAL '24 hours', FALSE)) AS can_reply
+FROM conversation_messages m
+JOIN conversations ON conversations.id = m.conversation_id
+JOIN inboxes ON inboxes.id = conversations.inbox_id
+JOIN users u ON u.id = m.sender_id
+JOIN users ct ON ct.id = conversations.contact_id
+WHERE NOT m.private
+  AND m.type IN ('incoming', 'outgoing')
+  AND m.meta->>'deleted_at' IS NULL
+  AND m.text_content ~* '(https?://|www\.)[^[:space:]]'
+  AND (
+       $9 = ''
+    OR translate(lower(CONCAT_WS(' ', u.first_name, u.last_name, ct.first_name, ct.last_name, m.text_content)), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+       LIKE translate(lower($10), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+  )
+  AND ($11 = '' OR ($11 = 'me') = (m.type = 'outgoing' AND m.sender_id = $1))
+  AND $2
+  AND (
+       $3
+    OR ($4 AND conversations.assigned_user_id = $1)
+    OR ($5 AND conversations.assigned_team_id = ANY($8::int[]))
+    OR ($6 AND conversations.assigned_team_id = ANY($8::int[]) AND conversations.assigned_user_id IS NULL)
+    OR ($7 AND conversations.assigned_user_id IS NULL AND conversations.assigned_team_id IS NULL)
+  )
+  %s;
 
 -- name: get-last-messages
 -- The message each conversation's last_message came from, with its first file, for the app's list.

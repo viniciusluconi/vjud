@@ -72,6 +72,23 @@ WHERE model_type = 'help_articles'
   AND NOT EXISTS (SELECT 1 FROM help_articles ha WHERE POSITION(media.uuid::TEXT IN ha.content) > 0)
   AND updated_at < NOW() - INTERVAL '7 days';
 
+-- name: get-unlinked-juno-media
+SELECT id, created_at, updated_at, "uuid", store, filename, content_type, content_id, model_id, model_type, disposition, "size", meta, private, uploaded_by
+FROM media
+WHERE model_type = 'juno'
+  AND (
+    ((model_id IS NULL OR model_id = 0) AND created_at < NOW() - INTERVAL '7 days')
+    OR (model_id > 0 AND NOT EXISTS (SELECT 1 FROM juno_messages jm WHERE jm.id = media.model_id))
+  );
+
+-- name: link-juno-media
+UPDATE media
+SET model_id = $1, updated_at = NOW()
+WHERE model_type = 'juno'
+  AND id = ANY($2::int[])
+  AND uploaded_by = $3
+  AND (model_id IS NULL OR model_id = 0);
+
 -- name: link-help-article-media
 UPDATE media
 SET model_id = $1, updated_at = NOW()

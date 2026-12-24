@@ -145,14 +145,16 @@
 
       <!-- 4px between the rounded cards, as in WhatsApp. -->
       <div v-if="!hasErrored && !conversationStore.conversations.loading" class="flex flex-col gap-1">
-        <ConversationListItem
-          v-for="conversation in visibleConversations"
-          :key="conversation.uuid"
-          :conversation="conversation"
-          :currentConversation="noneOpen ? null : conversationStore.current"
-          :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
-          :selectable="!isSearching"
-        />
+        <template v-for="conversation in rows" :key="conversation.uuid">
+          <JunoListItem v-if="conversation === junoRow" :message="junoStore.last" />
+          <ConversationListItem
+            v-else
+            :conversation="conversation"
+            :currentConversation="noneOpen ? null : conversationStore.current"
+            :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
+            :selectable="!isSearching"
+          />
+        </template>
       </div>
 
       <!-- A whole number typed in the search: write to it without going through "new conversation". -->
@@ -241,6 +243,7 @@ import { useIsMobile } from '@shared-ui/composables'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
 import { useInboxStore } from '@/stores/inbox'
+import { useJunoStore } from '@/stores/juno'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
 import { useEmitter } from '@/composables/useEmitter'
@@ -256,6 +259,8 @@ import NewChatPanel from '@/features/conversation/newChat/NewChatPanel.vue'
 import TypedNumberResults from '@/features/conversation/newChat/TypedNumberResults.vue'
 import { useTypedNumberChat } from '@/features/conversation/newChat/useTypedNumberChat.js'
 import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
+import JunoListItem from '@/features/juno/JunoListItem.vue'
+import { previewText, withJunoRow } from '@/features/juno/junoMessages'
 
 const HEADER_BUTTON_CLASS =
   'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground max-lg:size-11'
@@ -279,11 +284,12 @@ const chipIcon = (channel) => CHIP_ICONS[channel] || CHIP_ICONS.email
 const conversationStore = useConversationStore()
 const inboxStore = useInboxStore()
 const teamStore = useTeamStore()
+const junoStore = useJunoStore()
 const router = useRouter()
 const route = useRoute()
-// With an AI assistant's conversation or a chat not started yet open, no row is the current one.
+// With Juno's or an AI assistant's conversation, or a chat not started yet, open, no customer's row is the current one.
 const noneOpen = computed(() =>
-  ['inbox-ai-conversation', 'inbox-new-conversation'].includes(route.name)
+  ['inbox-ai-conversation', 'inbox-juno-conversation', 'inbox-new-conversation'].includes(route.name)
 )
 const emitter = useEmitter()
 const isMobile = useIsMobile()
@@ -333,6 +339,22 @@ const visibleConversations = computed(() => {
   if (!isSearching.value) return list
   return list.filter((conversation) => conversationMatchesSearch(conversation, trimmedSearchTerm.value))
 })
+
+// The conversation with Juno is a row from its first message until it is deleted. It belongs to no inbox.
+junoStore.ensureLoaded()
+const junoRow = computed(() => {
+  if (!junoStore.last || selectedInboxID.value) return null
+  const row = {
+    uuid: 'juno',
+    contact: { first_name: t('juno.name') },
+    last_message: previewText(junoStore.last, t),
+    last_message_at: junoStore.last.created_at
+  }
+  return conversationMatchesSearch(row, trimmedSearchTerm.value) ? row : null
+})
+const rows = computed(() =>
+  junoRow.value ? withJunoRow(visibleConversations.value, junoRow.value) : visibleConversations.value
+)
 const canSearchEverywhere = computed(
   () => trimmedSearchTerm.value.length >= MIN_FULL_SEARCH_LENGTH && !hasErrored.value
 )
@@ -361,7 +383,7 @@ const hasErrored = computed(() => !!conversationStore.conversations.errorMessage
 const showEmpty = computed(
   () =>
     !isSearching.value &&
-    !hasConversations.value &&
+    !rows.value.length &&
     !hasErrored.value &&
     !conversationStore.conversations.loading &&
     conversationStore.conversations.initialized
@@ -369,7 +391,7 @@ const showEmpty = computed(
 const showNoMatches = computed(
   () =>
     isSearching.value &&
-    visibleConversations.value.length === 0 &&
+    rows.value.length === 0 &&
     !typedNumber.loading &&
     !typedNumber.hasResults &&
     !hasErrored.value &&

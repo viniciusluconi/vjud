@@ -144,7 +144,7 @@ func TruncateRunes(s string, limit int) string {
 
 // GenerateSlug generates a URL-friendly slug from a title; a script with no ASCII form falls back to a random slug.
 func GenerateSlug(title string) string {
-	slug := strings.ToLower(strings.TrimSpace(foldAccents(title)))
+	slug := strings.ToLower(strings.TrimSpace(FoldAccents(title)))
 	slug = regexpSpaces.ReplaceAllString(slug, "-")
 	slug = regexpSlugChars.ReplaceAllString(slug, "")
 	slug = regexpHyphens.ReplaceAllString(slug, "-")
@@ -410,7 +410,8 @@ func htmlToText(html string, opts html2text.Options) string {
 	return strings.TrimSpace(out)
 }
 
-func foldAccents(s string) string {
+// FoldAccents removes the accents of a text, to compare it with one typed without them.
+func FoldAccents(s string) string {
 	var b strings.Builder
 	for _, r := range norm.NFD.String(s) {
 		if unicode.Is(unicode.Mn, r) {

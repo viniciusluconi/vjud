@@ -79,6 +79,7 @@ type queries struct {
 	SearchContacts          *sqlx.Stmt `query:"search-contacts"`
 	WhatsAppContacts        *sqlx.Stmt `query:"whatsapp-contacts"`
 	ForwardTargets          *sqlx.Stmt `query:"forward-targets"`
+	FindConversations       *sqlx.Stmt `query:"find-conversations"`
 }
 
 // New creates a new search manager
@@ -116,6 +117,8 @@ func (s *Manager) MessageFirstPage(term string, scope models.ReadScope, limit in
 	return results, err
 }
 
+const defaultFoundConversations = 20
+
 // maxForwardTargets caps the conversations the forward dialog lists.
 const maxForwardTargets = 50
 
@@ -133,6 +136,31 @@ func (s *Manager) ForwardTargets(term string, scope models.ReadScope, limit int)
 		return nil, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return results, nil
+}
+
+// FindConversations returns the conversations an agent can read that match every condition given, and how many there are.
+func (s *Manager) FindConversations(q models.ConversationQuery, scope models.ReadScope) ([]models.FoundConversation, int, error) {
+	term := strings.TrimSpace(q.Term)
+	digits, variant := phoneTerm(term)
+	if len(digits) < 4 {
+		digits, variant = "", ""
+	}
+	limit := q.Limit
+	if limit < 1 || limit > maxPageSize {
+		limit = defaultFoundConversations
+	}
+	args := append([]any{term}, scopeArgs(scope)...)
+	args = append(args, digits, variant, dbutil.ContainsPattern(strings.TrimPrefix(term, "#")), q.AssignedTo, q.Team, q.Tag, q.ContactID, q.Unanswered, q.Sort, limit, max(q.Offset, 0))
+	found := make([]models.FoundConversation, 0)
+	if err := s.q.FindConversations.Select(&found, args...); err != nil {
+		s.lo.Error("error finding conversations", "error", err)
+		return nil, 0, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	total := 0
+	if len(found) > 0 {
+		total = found[0].Total
+	}
+	return found, total, nil
 }
 
 // digitsOf returns the digits of a term that looks like a phone number, so "45 9999-0000" finds 4599990000. Other terms give none.

@@ -39,6 +39,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
+	"github.com/abhinavxd/libredesk/internal/juno"
 	"github.com/abhinavxd/libredesk/internal/macro"
 	"github.com/abhinavxd/libredesk/internal/media"
 	fs "github.com/abhinavxd/libredesk/internal/media/stores/localfs"
@@ -1148,6 +1149,15 @@ func initAI(ctx context.Context, db *sqlx.DB, i18n *i18n.I18n, dialControl ssrf.
 	})
 	if err != nil {
 		log.Fatalf("error initializing AI manager: %v", err)
+	}
+	return m
+}
+
+// initJuno inits the store of the agents' conversations with Juno.
+func initJuno(db *sqlx.DB, i18n *i18n.I18n) *juno.Manager {
+	m, err := juno.New(juno.Opts{DB: db, Lo: initLogger("juno"), I18n: i18n})
+	if err != nil {
+		log.Fatalf("error initializing juno manager: %v", err)
 	}
 	return m
 }

@@ -1242,9 +1242,10 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function mergeMessageUpdate (data) {
     const { conversation_uuid, uuid, ...fields } = data
-    if (!messages.data.hasMessage(conversation_uuid, uuid)) return
+    if (!messages.data.hasMessage(conversation_uuid, uuid)) return false
     messages.data.updateMessage(conversation_uuid, uuid, fields)
     incrementMessageVersion()
+    return true
   }
 
   function canPushInsert (conv) {

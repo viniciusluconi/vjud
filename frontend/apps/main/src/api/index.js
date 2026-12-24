@@ -378,6 +378,8 @@ const getConversationMessages = (uuid, params) =>
 // The files and links shared in a conversation, for the contact panel's "Media, links and docs".
 const getConversationSharedMedia = (uuid) =>
   http.get(`/api/v1/conversations/${uuid}/shared-media`, { abortOnRoute: true })
+// The photos and videos, documents or links of every conversation the agent can read, for "Media".
+const getSharedFiles = (params) => http.get('/api/v1/shared-files', { params })
 const sendMessage = (uuid, data) =>
   http.post(`/api/v1/conversations/${uuid}/messages`, data, {
     headers: {
@@ -602,6 +604,16 @@ const approveAIToolRun = (id) =>
   http.post(`/api/v1/ai/tool-runs/${id}/approve`, {}, { timeout: AI_TIMEOUT })
 const declineAIToolRun = (id) =>
   http.post(`/api/v1/ai/tool-runs/${id}/decline`, {}, { timeout: AI_TIMEOUT })
+// Juno's conversation with the signed-in agent.
+const getJunoMessages = (params) => http.get('/api/v1/juno/messages', { params })
+const searchJunoMessages = (q) => http.get('/api/v1/juno/messages/search', { params: { q } })
+const sendJunoMessage = (data) => http.post('/api/v1/juno/messages', data)
+const markJunoMessage = (uuid, data) => http.put(`/api/v1/juno/messages/${uuid}/mark`, data)
+const deleteJunoMessages = (data) =>
+  http.delete('/api/v1/juno/messages', { data, headers: { 'Content-Type': 'application/json' } })
+const getJunoFiles = () => http.get('/api/v1/juno/files')
+const stopJuno = () => http.post('/api/v1/juno/stop')
+const decideJunoApproval = (data) => http.post('/api/v1/juno/approval', data)
 const getCopilotMessages = (conversationUUID) =>
   http.get('/api/v1/ai/copilot/messages', { params: { conversation_uuid: conversationUUID } })
 const clearCopilotMessages = (conversationUUID) =>
@@ -777,6 +789,7 @@ export default {
   getConversationMessage,
   getConversationMessages,
   getConversationSharedMedia,
+  getSharedFiles,
   getConversationTranscript,
   getTranscriptTemplate,
   getCurrentUser,
@@ -947,6 +960,14 @@ export default {
   aiCopilot,
   approveAIToolRun,
   declineAIToolRun,
+  getJunoMessages,
+  searchJunoMessages,
+  sendJunoMessage,
+  markJunoMessage,
+  deleteJunoMessages,
+  getJunoFiles,
+  stopJuno,
+  decideJunoApproval,
   getCopilotMessages,
   clearCopilotMessages,
   searchConversations,
