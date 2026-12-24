@@ -174,6 +174,7 @@ describe('Live chat widget config applied end to end', () => {
     cy.then(() => cy.openWidget(inbox))
     cy.widgetBody().contains(startText).click()
     const message = `Message before close ${Date.now()}`
+    cy.intercept('POST', '**/api/v1/widget/chat/conversations/init').as('init')
     cy.widgetSend(message)
     // The server keeps every conversation open, so the widget is handed a closed one.
     cy.intercept('GET', '**/api/v1/widget/chat/conversations/*', (req) => {
@@ -183,8 +184,13 @@ describe('Live chat widget config applied end to end', () => {
       })
     }).as('closedConversation')
     // A conversation that is already open is not fetched again when it is reopened, so the visitor comes
-    // back on a new page load, which always fetches it. Their session is in a cookie of the site.
-    cy.then(() => cy.waitForWidgetCookie(inbox))
+    // back on a new page load, which always fetches it. The widget keeps their session in a cookie of the
+    // site, but not under Cypress: it rewrites `window.parent === window`, so the widget takes itself for
+    // the top page and never asks the site to store it.
+    cy.wait('@init')
+      .its('response.body.data.session_token')
+      .should('be.a', 'string')
+      .then((token) => cy.setCookie(`libredesk-session-${inbox.uuid}`, token))
     cy.then(() => cy.openWidget(inbox))
     cy.wait('@closedConversation')
     cy.widgetBody().contains(message, { timeout: 20000 }).click()
