@@ -168,6 +168,13 @@ def testar_documentos_projudi(pid):
     doc = telas.detalhe(pid)["coleta"]["documentos"][0]
     assert doc["arquivo"], doc
     assert "Texto da petição." in (pasta / "documentos" / doc["arquivo"]).read_text(encoding="utf-8")
+    # Vídeo juntado aos autos: não é gravado como se fosse texto, e vai marcado como sem texto.
+    salvo = analise.salvar_pacote({"sistema": "projudi", "numero": NUM, "intimacoes": [], "eventos": [], "documentos": [
+        {"ref": "mov. 1.4", "rotulo": "Vídeo", "mime": "video/mp4", "texto": "\x00\x00\x00 ftypisom\x00lixo"}]}, pasta)
+    video = salvo["documentos"][0]
+    assert video["sem_texto"] and video["caracteres"] == 0, video
+    assert (pasta / "documentos" / video["txt"]).read_text(encoding="utf-8") == ""
+    assert "ftypisom" not in (pasta / "pacote.md").read_text(encoding="utf-8")
     # Uma nova coleta começa apagando o pacote antigo: um estado parcial não parece coleta válida.
     (pasta / "documentos" / "extra.txt").write_text("x", encoding="utf-8")
     try:

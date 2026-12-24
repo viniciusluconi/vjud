@@ -64,6 +64,8 @@ def salvar_pacote(pac, pasta: Path, progresso=None, cancelado=None):
                     texto = (texto + "\n\n" + "\n".join(f"[{c}]" for c in carimbos[:3])).strip()
         else:
             texto = d.get("texto") or ""
+            if "\x00" in texto[:4096]:                      # vídeo, foto ou outro arquivo que o tribunal entregou no lugar do texto
+                texto = ""
             sem_texto = not texto.strip()
         (pasta / "documentos" / f"{base_nome}.txt").write_text(texto, encoding="utf-8")
         meta = {k: v for k, v in d.items() if k not in ("b64", "texto", "pdf")}
