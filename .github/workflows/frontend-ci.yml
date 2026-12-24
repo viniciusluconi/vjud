@@ -76,6 +76,15 @@ jobs:
       - name: Build binary and frontend
         run: make build
 
+      # The production server is too small to build the dashboard: it takes the finished binary from here.
+      - name: Keep the binary for publishing
+        if: matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: libredesk-linux-amd64
+          path: libredesk
+          retention-days: 3
+
       - name: Configure app
         run: |
           cp config.sample.toml config.toml
