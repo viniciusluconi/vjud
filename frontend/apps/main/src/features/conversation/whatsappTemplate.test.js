@@ -17,6 +17,7 @@ describe('supported WhatsApp template content', () => {
     ['unknown legacy template', { component_types: null }, false],
     ['empty component list', { component_types: [] }, false],
     ['repeated supported types', { component_types: ['BODY', 'BODY'] }, true],
+    ['document header', { header_type: 'DOCUMENT' }, true],
     ['media header', { header_type: 'IMAGE' }, false],
     ['authentication', { category: 'AUTHENTICATION' }, false],
     ['flow button', { buttons: [{ type: 'FLOW' }] }, false],

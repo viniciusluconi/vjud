@@ -160,10 +160,13 @@
           :placeholders="placeholders"
           :url-button-params="urlButtonParams"
           :rendered-preview="renderedPreview"
+          :needs-document="needsDocument"
+          :document="templateDocument"
           :is-fetching="isFetchingTemplates"
           @pick="pickTemplate"
           @back="selectedTemplate = null"
           @update:param="(key, v) => (templateParams[key] = v)"
+          @update:document="(v) => (templateDocument = v)"
         />
       </template>
     </div>
@@ -234,6 +237,9 @@ const userStore = useUserStore()
 const {
   selectedTemplate,
   templateParams,
+  templateDocument,
+  needsDocument,
+  templateAttachments,
   approvedTemplates,
   placeholders,
   urlButtonParams,
@@ -384,7 +390,8 @@ const createConversation = async () => {
       team_id: teamId.value && teamId.value !== 'none' ? Number(teamId.value) : null,
       agent_id: agentId.value && agentId.value !== 'none' ? Number(agentId.value) : null,
       whatsapp_template_id: selectedTemplate.value.id,
-      whatsapp_template_params: { ...templateParams }
+      whatsapp_template_params: { ...templateParams },
+      attachments: templateAttachments.value
     }
     if (selectedContact.value) {
       payload.contact_id = selectedContact.value.id

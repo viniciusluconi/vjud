@@ -217,14 +217,7 @@ func (w *WhatsApp) send(message models.OutboundMessage) error {
 
 	switch {
 	case meta.TemplateName != "":
-		components := whatsapp.BuildSendComponents(whatsapp.TemplateSendParts{
-			HeaderType:    meta.TemplateHeaderType,
-			HeaderContent: meta.TemplateHeaderContent,
-			BodyContent:   meta.TemplateBodyContent,
-			Buttons:       meta.TemplateButtons,
-			Params:        meta.TemplateParams,
-		})
-		sourceID, err = w.client.SendTemplate(ctx, acc, meta.ToPhone, meta.TemplateName, meta.TemplateLanguage, components)
+		sourceID, err = w.sendTemplate(ctx, acc, meta, message)
 
 	case len(message.Attachments) > 0:
 		sourceID, err = w.sendAttachment(ctx, acc, meta, message)
@@ -288,6 +281,29 @@ func (w *WhatsApp) sendLinked(ctx context.Context, meta SendMeta, message models
 		media.Waveform = voice.Waveform
 	}
 	return w.linked.SendMedia(ctx, w.id, id, message.UUID, meta.ToPhone, media)
+}
+
+// sendTemplate sends an approved template. A document header takes the message's PDF.
+func (w *WhatsApp) sendTemplate(ctx context.Context, acc whatsapp.Account, meta SendMeta, message models.OutboundMessage) (string, error) {
+	parts := whatsapp.TemplateSendParts{
+		HeaderType:    meta.TemplateHeaderType,
+		HeaderContent: meta.TemplateHeaderContent,
+		BodyContent:   meta.TemplateBodyContent,
+		Buttons:       meta.TemplateButtons,
+		Params:        meta.TemplateParams,
+	}
+	if strings.EqualFold(meta.TemplateHeaderType, "DOCUMENT") {
+		if len(message.Attachments) != 1 {
+			return "", fmt.Errorf("a template with a document header takes one PDF, got %d files", len(message.Attachments))
+		}
+		att := message.Attachments[0]
+		mediaID, err := w.client.UploadMedia(ctx, acc, att.Content, att.ContentType, att.Name)
+		if err != nil {
+			return "", fmt.Errorf("uploading template document to meta: %w", err)
+		}
+		parts.HeaderMediaID, parts.HeaderFilename = mediaID, att.Name
+	}
+	return w.client.SendTemplate(ctx, acc, meta.ToPhone, meta.TemplateName, meta.TemplateLanguage, whatsapp.BuildSendComponents(parts))
 }
 
 // sendAttachment uploads and sends one attachment. Meta accepts only one media per message.

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -312,6 +313,75 @@ func (c *Client) UploadMedia(ctx context.Context, acc Account, content []byte, c
 		return "", fmt.Errorf("decoding upload response: %w", err)
 	}
 	return out.ID, nil
+}
+
+// UploadTemplateSample uploads the sample file of a template's media header and returns the handle Meta's review reads it by.
+// Unlike a message's media, it goes through the resumable upload of the app that owns the token.
+func (c *Client) UploadTemplateSample(ctx context.Context, acc Account, content []byte, contentType, filename string) (string, error) {
+	body, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("%s/%s/app?fields=id", c.baseURL, acc.Version()), nil, acc)
+	if err != nil {
+		return "", fmt.Errorf("looking up the meta app: %w", err)
+	}
+	var app struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &app); err != nil {
+		return "", fmt.Errorf("decoding meta app: %w", err)
+	}
+	if app.ID == "" {
+		return "", errors.New("meta returned no app id for the access token")
+	}
+
+	params := url.Values{}
+	params.Set("file_name", filename)
+	params.Set("file_length", strconv.Itoa(len(content)))
+	params.Set("file_type", contentType)
+	body, err = c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s/uploads?%s", c.baseURL, acc.Version(), url.PathEscape(app.ID), params.Encode()), nil, acc)
+	if err != nil {
+		return "", fmt.Errorf("starting the sample upload: %w", err)
+	}
+	var session struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &session); err != nil {
+		return "", fmt.Errorf("decoding upload session: %w", err)
+	}
+	if !strings.HasPrefix(session.ID, "upload:") {
+		return "", fmt.Errorf("unexpected upload session id %q", session.ID)
+	}
+
+	// The session ID carries its own signature as a query string, so it is used as it came.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), session.ID), bytes.NewReader(content))
+	if err != nil {
+		return "", fmt.Errorf("building sample upload: %w", err)
+	}
+	req.Header.Set("Authorization", "OAuth "+acc.AccessToken)
+	req.Header.Set("file_offset", "0")
+	req.Header.Set("Content-Type", contentType)
+	resp, err := c.mediaClient().Do(req)
+	if err != nil {
+		return "", fmt.Errorf("uploading sample: %w", err)
+	}
+	defer resp.Body.Close()
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("reading sample upload response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		metaErr := parseMetaError(resp.StatusCode, respBody)
+		c.notifyAuthError(acc, metaErr)
+		return "", metaErr
+	}
+	var out struct {
+		Handle string `json:"h"`
+	}
+	if err := json.Unmarshal(respBody, &out); err != nil {
+		return "", fmt.Errorf("decoding sample upload response: %w", err)
+	}
+	if out.Handle == "" {
+		return "", errors.New("meta returned no handle for the sample file")
+	}
+	return out.Handle, nil
 }
 
 // FetchTemplates lists templates from a WABA, walking pagination until exhausted.

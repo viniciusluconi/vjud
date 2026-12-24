@@ -33,6 +33,8 @@ const (
 	CategoryAuthentication = "AUTHENTICATION"
 )
 
+const HeaderTypeDocument = "DOCUMENT"
+
 // Template mirrors Meta's record plus libredesk-side scoping (inbox_id) and submission state.
 type Template struct {
 	ID              int             `db:"id" json:"id"`
@@ -52,9 +54,24 @@ type Template struct {
 	SampleValues    json.RawMessage `db:"sample_values" json:"sample_values"`
 	RejectionReason null.String     `db:"rejection_reason" json:"rejection_reason"`
 	ComponentTypes  pq.StringArray  `db:"component_types" json:"component_types"`
+
+	// HeaderSample is the file Meta reviews a document header with. It is only uploaded to Meta, never stored.
+	HeaderSample *HeaderSample `db:"-" json:"-"`
 }
 
-func (t Template) SupportsTextContent() bool {
+type HeaderSample struct {
+	Filename    string
+	ContentType string
+	Content     []byte
+}
+
+// HasDocumentHeader reports whether every send of the template carries a PDF.
+func (t Template) HasDocumentHeader() bool {
+	return strings.EqualFold(t.HeaderType.String, HeaderTypeDocument)
+}
+
+// SupportsContent reports whether the template can be edited and sent here.
+func (t Template) SupportsContent() bool {
 	if !slices.Contains(t.ComponentTypes, "BODY") || strings.EqualFold(t.Category, CategoryAuthentication) {
 		return false
 	}
@@ -66,7 +83,7 @@ func (t Template) SupportsTextContent() bool {
 		}
 	}
 	switch strings.ToUpper(t.HeaderType.String) {
-	case "", "NONE", "TEXT":
+	case "", "NONE", "TEXT", HeaderTypeDocument:
 	default:
 		return false
 	}

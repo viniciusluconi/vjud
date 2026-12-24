@@ -622,3 +622,36 @@ func textMessage(body string) models.OutboundMessage {
 		Meta:        json.RawMessage(`{"whatsapp":{"to_phone":"919876543210"}}`),
 	}
 }
+
+func TestSendTemplateWithDocument(t *testing.T) {
+	var sent map[string]any
+	uploads := 0
+	inb := testInbox(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/media") {
+			uploads++
+			writeJSONBody(w, map[string]string{"id": "MEDIAUP1"})
+			return
+		}
+		decodeBody(t, r, &sent)
+		writeSendResponse(w, "wamid.DOC1")
+	}, nil)
+	raw, _ := json.Marshal(map[string]any{"whatsapp": SendMeta{
+		ToPhone: "91", TemplateName: "invoice", TemplateLanguage: "pt_BR", TemplateHeaderType: "DOCUMENT", TemplateBodyContent: "Your invoice",
+	}})
+
+	if err := inb.Send(models.OutboundMessage{UUID: "u", Meta: raw}); err == nil || sent != nil || uploads != 0 {
+		t.Fatalf("a document template without its PDF must not be sent, got %v %v", err, sent)
+	}
+
+	if err := inb.Send(models.OutboundMessage{
+		UUID: "u", Meta: raw,
+		Attachments: attachment.Attachments{{Name: "boleto.pdf", ContentType: "application/pdf", Content: []byte("pdfbytes"), Size: 8}},
+	}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	header := sent["template"].(map[string]any)["components"].([]any)[0].(map[string]any)
+	document := header["parameters"].([]any)[0].(map[string]any)["document"].(map[string]any)
+	if sent["type"] != "template" || uploads != 1 || document["id"] != "MEDIAUP1" || document["filename"] != "boleto.pdf" {
+		t.Fatalf("unexpected send payload: %v", sent)
+	}
+}

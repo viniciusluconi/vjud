@@ -138,6 +138,41 @@ func TestQueueWhatsAppReplyVariables(t *testing.T) {
 		})
 	}
 
+	t.Run("document template takes exactly one PDF", func(t *testing.T) {
+		templates := m.whatsappTemplate
+		defer func() { m.whatsappTemplate = templates }()
+		m.whatsappTemplate = whatsAppReplyTemplates{template: wtmodels.Template{
+			ID: 8, InboxID: inboxID, Name: "invoice", Language: "pt_BR", Status: wtmodels.StatusApproved,
+			HeaderType: null.StringFrom("DOCUMENT"), BodyContent: "Your invoice", ComponentTypes: []string{"HEADER", "BODY"},
+		}}
+		queue := func(media ...mmodels.Media) (models.Message, error) {
+			return m.QueueReply(media, inboxID, senderID, contactID, conv.UUID, "", nil, /** to **/
+				nil, /** cc **/
+				nil, /** bcc **/
+				"",  /** sendFrom **/
+				map[string]any{"whatsapp_template_id": 8})
+		}
+		if _, err := queue(); err == nil {
+			t.Fatal("expected a document template without a file to be refused")
+		}
+		if _, err := queue(mmodels.Media{Filename: "photo.png", ContentType: "image/png", Size: 8}); err == nil {
+			t.Fatal("expected a document template with an image to be refused")
+		}
+		message, err := queue(mmodels.Media{Filename: "boleto.pdf", ContentType: "application/pdf", Size: 8})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var meta struct {
+			WhatsApp whatsappChannel.SendMeta `json:"whatsapp"`
+		}
+		if err := json.Unmarshal(message.Meta, &meta); err != nil {
+			t.Fatal(err)
+		}
+		if meta.WhatsApp.TemplateHeaderType != "DOCUMENT" || message.Content != "Your invoice" {
+			t.Fatalf("unexpected queued message: %+v", message)
+		}
+	})
+
 	t.Run("literal content is never expanded by the queue", func(t *testing.T) {
 		const content = "{{ .Contact.FirstName }} {{ range 3 }}A{{ end }}"
 		message, err := m.QueueReply(nil, /** media **/

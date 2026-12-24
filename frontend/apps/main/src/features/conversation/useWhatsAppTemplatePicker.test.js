@@ -28,6 +28,27 @@ beforeEach(() => {
 })
 afterEach(() => scope.stop())
 
+describe('a template with a document header', () => {
+  const invoice = { ...template, header_type: 'DOCUMENT', header_content: null, body_content: 'Invoice', buttons: [] }
+
+  it('is ready to send only with its PDF, which another template does not inherit', async () => {
+    picker.pickTemplate(invoice)
+    await nextTick()
+    expect(picker.needsDocument.value).toBe(true)
+    expect(picker.allParamsFilled.value).toBe(false)
+    expect(picker.templateAttachments.value).toEqual([])
+
+    picker.templateDocument.value = { id: 31, filename: 'boleto.pdf' }
+    expect(picker.allParamsFilled.value).toBe(true)
+    expect(picker.templateAttachments.value).toEqual([31])
+
+    picker.pickTemplate({ ...invoice, id: 8 })
+    await nextTick()
+    expect(picker.templateDocument.value).toBeNull()
+    expect(picker.allParamsFilled.value).toBe(false)
+  })
+})
+
 describe('restoring a WhatsApp template draft', () => {
   it('restores body, header and URL parameters after fetching templates', async () => {
     await picker.fetchTemplates('1', { templateId: 7, params })

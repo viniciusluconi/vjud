@@ -18,6 +18,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
+	mmodels "github.com/abhinavxd/libredesk/internal/media/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
@@ -41,8 +42,8 @@ const (
 	WhatsAppStatusFailed    = "failed"
 )
 
-// A media header needs a media ID the sender can't supply, so only text (or no) headers can go out.
-var sendableTemplateHeaderTypes = []string{"", "NONE", "TEXT"}
+// A document header takes the PDF attached to the message. The other media headers have no way to get their file.
+var sendableTemplateHeaderTypes = []string{"", "NONE", "TEXT", wtmodels.HeaderTypeDocument}
 
 var templatePlaceholderPattern = regexp.MustCompile(`\{\{[A-Za-z0-9_]+\}\}`)
 
@@ -228,7 +229,7 @@ func (m *Manager) whatsAppWindowOpen(contactID, inboxID int) bool {
 }
 
 // prepareWhatsAppOutbound writes channel fields into metaMap and returns the rendered template body, or free-form content unchanged.
-func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversationUUID string, content string, hasAttachments bool, metaMap map[string]any) (string, error) {
+func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversationUUID string, content string, media []mmodels.Media, metaMap map[string]any) (string, error) {
 	var conv struct {
 		InboxID   int `db:"inbox_id"`
 		ContactID int `db:"contact_id"`
@@ -302,8 +303,11 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		if t.HeaderType.Valid && !slices.Contains(sendableTemplateHeaderTypes, strings.ToUpper(t.HeaderType.String)) {
 			return content, envelope.NewError(envelope.InputError, m.i18n.Ts("conversation.whatsapp.error.templateHeaderUnsupported", "type", strings.ToUpper(t.HeaderType.String)), nil)
 		}
-		if !t.SupportsTextContent() {
+		if !t.SupportsContent() {
 			return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.templateUnsupported"), nil)
+		}
+		if t.HasDocumentHeader() && (len(media) != 1 || !strings.EqualFold(media[0].ContentType, mmodels.ContentTypePDF)) {
+			return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.templateDocumentRequired"), nil)
 		}
 		send.TemplateName = t.Name
 		send.TemplateLanguage = t.Language
@@ -342,7 +346,7 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 			}
 			send.ViaLinkedDevice = true
 		}
-		if err := m.validateWhatsAppContent(content, hasAttachments); err != nil {
+		if err := m.validateWhatsAppContent(content, len(media) > 0); err != nil {
 			return content, err
 		}
 		// WhatsApp shows the quote only for a message it issued the ID of. The linked device sends no quote.

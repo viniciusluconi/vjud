@@ -8,7 +8,7 @@ import (
 	"github.com/volatiletech/null/v9"
 )
 
-func TestSupportsTextContent(t *testing.T) {
+func TestSupportsContent(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		types    pq.StringArray
@@ -24,6 +24,7 @@ func TestSupportsTextContent(t *testing.T) {
 		{"unknown component", pq.StringArray{"BODY", "FUTURE_COMPONENT"}, "", "UTILITY", `[]`, false},
 		{"legacy unknown", nil, "", "UTILITY", `[]`, false},
 		{"empty", pq.StringArray{}, "", "UTILITY", `[]`, false},
+		{"document header", pq.StringArray{"HEADER", "BODY"}, "DOCUMENT", "UTILITY", `[]`, true},
 		{"media", pq.StringArray{"HEADER", "BODY"}, "IMAGE", "UTILITY", `[]`, false},
 		{"authentication", pq.StringArray{"BODY", "BUTTONS"}, "", "AUTHENTICATION", `[]`, false},
 		{"flow button", pq.StringArray{"BODY", "BUTTONS"}, "", "UTILITY", `[{"type":"FLOW"}]`, false},
@@ -31,7 +32,7 @@ func TestSupportsTextContent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			value := Template{ComponentTypes: tc.types, HeaderType: null.StringFrom(tc.header), Category: tc.category, Buttons: json.RawMessage(tc.buttons)}
-			if got := value.SupportsTextContent(); got != tc.want {
+			if got := value.SupportsContent(); got != tc.want {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
 		})

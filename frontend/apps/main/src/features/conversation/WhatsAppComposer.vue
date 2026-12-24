@@ -63,11 +63,14 @@
           :placeholders="placeholders"
           :url-button-params="urlButtonParams"
           :rendered-preview="renderedPreview"
+          :needs-document="needsDocument"
+          :document="templateDocument"
           :is-fetching="isFetchingTemplates"
           autofocus
           @pick="pickTemplate"
           @back="selectedTemplate = null"
           @update:param="(key, v) => (templateParams[key] = v)"
+          @update:document="(v) => (templateDocument = v)"
         />
 
         <DialogFooter v-if="selectedTemplate">
@@ -163,6 +166,9 @@ const windowExpiresIn = computed(() => {
 const {
   selectedTemplate,
   templateParams,
+  templateDocument,
+  needsDocument,
+  templateAttachments,
   approvedTemplates,
   placeholders,
   urlButtonParams,
@@ -213,7 +219,8 @@ const sendTemplate = async () => {
       private: false,
       message: '',
       whatsapp_template_id: selectedTemplate.value.id,
-      whatsapp_template_params: { ...templateParams }
+      whatsapp_template_params: { ...templateParams },
+      attachments: templateAttachments.value
     })
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       description: t('conversation.whatsapp.templateSent')

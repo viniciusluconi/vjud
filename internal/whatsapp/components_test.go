@@ -236,3 +236,15 @@ func TestBuildSendComponents_ButtonIndexMatchesPosition(t *testing.T) {
 		t.Fatalf("unexpected button component: %+v", comps)
 	}
 }
+
+func TestBuildSendComponents_DocumentHeader(t *testing.T) {
+	comps := BuildSendComponents(TemplateSendParts{HeaderType: "DOCUMENT", BodyContent: "Hi", HeaderMediaID: "MEDIA1", HeaderFilename: "boleto.pdf"})
+	if len(comps) != 1 || comps[0]["type"] != "header" {
+		t.Fatalf("expected the header component, got %+v", comps)
+	}
+	param := comps[0]["parameters"].([]map[string]any)[0]
+	document := param["document"].(map[string]any)
+	if param["type"] != "document" || document["id"] != "MEDIA1" || document["filename"] != "boleto.pdf" {
+		t.Fatalf("unexpected document parameter: %+v", param)
+	}
+}

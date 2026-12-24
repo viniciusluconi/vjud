@@ -48,7 +48,7 @@ func TestUpdateTemplate(t *testing.T) {
 			if updated.ID != original.ID || updated.MetaTemplateID.String != "EDIT1" || updated.Status != models.StatusPending || updated.BodyContent != desired.BodyContent {
 				t.Fatalf("unexpected update: %+v", updated)
 			}
-			if len(edit.Components) != 4 || edit.Category != "" || !updated.SupportsTextContent() {
+			if len(edit.Components) != 4 || edit.Category != "" || !updated.SupportsContent() {
 				t.Fatalf("unexpected components or category: %+v", edit)
 			}
 			stored, err := m.GetByID(original.ID)
@@ -69,6 +69,7 @@ func TestUpdateTemplateRejectsInvalidChanges(t *testing.T) {
 		{"language", func(v *models.Template) { v.Language = "mr" }},
 		{"approved category", func(v *models.Template) { v.Category = models.CategoryMarketing }},
 		{"media header", func(v *models.Template) { v.HeaderType = null.StringFrom("IMAGE") }},
+		{"document header without its sample", func(v *models.Template) { v.HeaderType = null.StringFrom("DOCUMENT") }},
 		{"missing sample", func(v *models.Template) { v.BodyContent = "Hi {{name}}" }},
 	}
 	for _, tc := range tests {
@@ -141,10 +142,95 @@ func TestSyncPreservesUnsupportedComponentTypes(t *testing.T) {
 		t.Fatalf("sync: count=%d, error=%v", count, err)
 	}
 	stored, err := m.GetByName(inboxID, "arbitrary_name")
-	if err != nil || len(stored.ComponentTypes) != 2 || stored.ComponentTypes[1] != "CAROUSEL" || stored.SupportsTextContent() {
+	if err != nil || len(stored.ComponentTypes) != 2 || stored.ComponentTypes[1] != "CAROUSEL" || stored.SupportsContent() {
 		t.Fatalf("carousel requirements were lost: %+v, %v", stored, err)
 	}
 	if _, err := m.Update(t.Context(), stored.ID, stored); err == nil {
 		t.Fatal("carousel must not be editable as text")
+	}
+}
+
+// documentMeta answers the sample upload and records what is submitted and edited.
+func documentMeta(t *testing.T, submissions *[]map[string]any, uploadStatus *int) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/app"):
+			writeJSON(w, map[string]string{"id": "APP1"})
+		case strings.HasSuffix(r.URL.Path, "/uploads"):
+			writeJSON(w, map[string]string{"id": "upload:SESSION?sig=abc"})
+		case strings.Contains(r.URL.Path, "/upload:"):
+			if *uploadStatus != http.StatusOK {
+				w.WriteHeader(*uploadStatus)
+				w.Write([]byte(`{"error":{"message":"bad file","code":100,"error_user_msg":"File refused"}}`))
+				return
+			}
+			writeJSON(w, map[string]string{"h": "HANDLE1"})
+		default:
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			*submissions = append(*submissions, body)
+			metaOK("DOC1")(w, r)
+		}
+	}
+}
+
+func headerHandle(t *testing.T, submission map[string]any) any {
+	t.Helper()
+	header := submission["components"].([]any)[0].(map[string]any)
+	if header["type"] != "HEADER" || header["format"] != "DOCUMENT" {
+		t.Fatalf("expected a document header first, got %v", header)
+	}
+	return header["example"].(map[string]any)["header_handle"].([]any)[0]
+}
+
+func TestDocumentHeaderTemplate(t *testing.T) {
+	var submissions []map[string]any
+	uploadStatus := http.StatusOK
+	m, db := testManager(t, documentMeta(t, &submissions, &uploadStatus))
+	base := models.Template{
+		InboxID: seedInbox(t, db), Name: "invoice", Language: "pt_BR", Category: models.CategoryUtility,
+		HeaderType: null.StringFrom("DOCUMENT"), BodyContent: "Your invoice",
+	}
+
+	if _, err := m.Create(t.Context(), base); err == nil {
+		t.Fatal("a document header without a sample must be refused")
+	}
+	if list, _ := m.GetByInbox(base.InboxID); len(list) != 0 || len(submissions) != 0 {
+		t.Fatalf("a refused template must not be stored or submitted: %v %v", list, submissions)
+	}
+
+	base.HeaderSample = &models.HeaderSample{Filename: "sample.pdf", ContentType: "application/pdf", Content: []byte("%PDF-1.4")}
+	created, err := m.Create(t.Context(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Status != models.StatusPending || created.MetaTemplateID.String != "DOC1" || !created.SupportsContent() {
+		t.Fatalf("unexpected template: %+v", created)
+	}
+	if got := headerHandle(t, submissions[0]); got != "HANDLE1" {
+		t.Fatalf("unexpected header handle %v", got)
+	}
+
+	if err := m.HandleStatusUpdate(base.InboxID, "DOC1", base.Name, base.Language, models.StatusApproved, ""); err != nil {
+		t.Fatal(err)
+	}
+	base.BodyContent = "Your new invoice"
+	if _, err := m.Update(t.Context(), created.ID, base); err != nil {
+		t.Fatal(err)
+	}
+	if got := headerHandle(t, submissions[1]); got != "HANDLE1" {
+		t.Fatalf("unexpected header handle on edit %v", got)
+	}
+
+	uploadStatus = http.StatusBadRequest
+	base.Name = "refused_sample"
+	refused, err := m.Create(t.Context(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.Status != models.StatusRejected || refused.RejectionReason.String != "File refused" || len(submissions) != 2 {
+		t.Fatalf("a refused sample must reject the template before it is submitted: %+v", refused)
 	}
 }

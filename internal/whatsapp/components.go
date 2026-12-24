@@ -17,6 +17,9 @@ type TemplateSendParts struct {
 	BodyContent   string
 	Buttons       []TemplateButton
 	Params        map[string]string
+	// The uploaded file of a document header.
+	HeaderMediaID  string
+	HeaderFilename string
 }
 
 // BuildSendComponents returns the components array for a template send. Components without parameters are omitted so Meta uses the approved text.
@@ -87,6 +90,18 @@ func buildHeaderComponent(p TemplateSendParts) map[string]any {
 		return map[string]any{
 			"type":       "header",
 			"parameters": params,
+		}
+	case "DOCUMENT":
+		if p.HeaderMediaID == "" {
+			return nil
+		}
+		document := map[string]any{"id": p.HeaderMediaID}
+		if p.HeaderFilename != "" {
+			document["filename"] = p.HeaderFilename
+		}
+		return map[string]any{
+			"type":       "header",
+			"parameters": []map[string]any{{"type": "document", "document": document}},
 		}
 	}
 	return nil

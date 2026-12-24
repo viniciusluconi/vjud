@@ -6,6 +6,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import api from '@main/api'
 import {
   extractPlaceholders,
+  hasDocumentHeader,
   placeholderLabel,
   supportsWhatsAppTemplateContent
 } from './whatsappTemplate.js'
@@ -18,6 +19,9 @@ export function useWhatsAppTemplatePicker() {
   const templates = ref([])
   const selectedTemplate = ref(null)
   const templateParams = reactive({})
+  // The uploaded PDF of a template with a document header.
+  const templateDocument = ref(null)
+  const needsDocument = computed(() => hasDocumentHeader(selectedTemplate.value))
 
   const approvedTemplates = computed(() =>
     templates.value.filter(
@@ -65,8 +69,14 @@ export function useWhatsAppTemplatePicker() {
     ...urlButtonParams.value.map((btn) => btn.key)
   ])
 
-  const allParamsFilled = computed(() =>
-    allParamKeys.value.every((key) => (templateParams[key] || '').trim() !== '')
+  const allParamsFilled = computed(
+    () =>
+      allParamKeys.value.every((key) => (templateParams[key] || '').trim() !== '') &&
+      (!needsDocument.value || !!templateDocument.value)
+  )
+
+  const templateAttachments = computed(() =>
+    needsDocument.value && templateDocument.value ? [templateDocument.value.id] : []
   )
 
   const renderedPreview = computed(() => {
@@ -126,6 +136,7 @@ export function useWhatsAppTemplatePicker() {
   }
 
   watch(selectedTemplate, () => {
+    templateDocument.value = null
     const valid = new Set(allParamKeys.value)
     for (const k of Object.keys(templateParams)) {
       if (!valid.has(k)) delete templateParams[k]
@@ -136,6 +147,9 @@ export function useWhatsAppTemplatePicker() {
     templates,
     selectedTemplate,
     templateParams,
+    templateDocument,
+    needsDocument,
+    templateAttachments,
     approvedTemplates,
     placeholders,
     urlButtonParams,

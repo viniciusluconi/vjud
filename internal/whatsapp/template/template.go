@@ -129,6 +129,9 @@ func (m *Manager) GetApproved(inboxID int, name, language string) (models.Templa
 
 // Create stores a template locally, submits it to Meta and records the returned template id.
 func (m *Manager) Create(ctx context.Context, t models.Template) (models.Template, error) {
+	if err := m.requireHeaderSample(t); err != nil {
+		return models.Template{}, err
+	}
 	t.Status = cmp.Or(t.Status, models.StatusPending)
 	if t.Buttons == nil {
 		t.Buttons = json.RawMessage(`[]`)
@@ -150,6 +153,7 @@ func (m *Manager) Create(ctx context.Context, t models.Template) (models.Templat
 		return models.Template{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 
+	stored.HeaderSample = t.HeaderSample
 	return m.submitNewToMeta(ctx, stored), nil
 }
 
@@ -190,7 +194,7 @@ func (m *Manager) Update(ctx context.Context, id int, desired models.Template) (
 	}
 	var buttons []whatsapp.TemplateButton
 	if strings.HasPrefix(existing.Name, models.CSATTemplateNamePrefix) ||
-		!existing.SupportsTextContent() ||
+		!existing.SupportsContent() ||
 		!slices.Contains([]string{models.StatusApproved, models.StatusRejected, models.StatusPaused}, existing.Status) ||
 		json.Unmarshal(existing.Buttons, &buttons) != nil || len(buttons) > 3 {
 		return models.Template{}, envelope.NewError(envelope.InputError, m.i18n.T("admin.whatsappTemplates.error.editUnavailable"), nil)
@@ -199,8 +203,11 @@ func (m *Manager) Update(ctx context.Context, id int, desired models.Template) (
 		return models.Template{}, envelope.NewError(envelope.InputError, m.i18n.T("admin.whatsappTemplates.error.categoryLocked"), nil)
 	}
 	desired.ComponentTypes = contentComponentTypes(desired)
-	if !desired.SupportsTextContent() {
+	if !desired.SupportsContent() {
 		return models.Template{}, envelope.NewError(envelope.InputError, m.i18n.T("admin.whatsappTemplates.error.editUnavailable"), nil)
+	}
+	if err := m.requireHeaderSample(desired); err != nil {
+		return models.Template{}, err
 	}
 	return m.editTemplate(ctx, existing, desired)
 }
@@ -220,6 +227,10 @@ func (m *Manager) submitNewToMeta(ctx context.Context, stored models.Template) m
 		m.lo.Error("error building template submission", "id", stored.ID, "error", err)
 		return m.markRejected(stored, "could not build template submission: "+err.Error())
 	}
+	if err := m.uploadHeaderSample(ctx, acc, &submission, stored); err != nil {
+		m.lo.Error("error uploading template sample to meta", "id", stored.ID, "error", err)
+		return m.markRejected(stored, submitErrReason(err))
+	}
 	metaID, submitErr := m.client.SubmitTemplate(ctx, acc, submission)
 	if submitErr != nil {
 		m.lo.Error("error submitting template to meta", "id", stored.ID, "error", submitErr)
@@ -231,6 +242,31 @@ func (m *Manager) submitNewToMeta(ctx context.Context, stored models.Template) m
 	stored.MetaTemplateID = null.StringFrom(metaID)
 	stored.Status = models.StatusPending
 	return stored
+}
+
+// requireHeaderSample rejects a document header without its sample, which Meta requires on every submission and edit.
+func (m *Manager) requireHeaderSample(t models.Template) error {
+	if t.HasDocumentHeader() && t.HeaderSample == nil {
+		return envelope.NewError(envelope.InputError, m.i18n.T("admin.whatsappTemplates.error.documentRequired"), nil)
+	}
+	return nil
+}
+
+// uploadHeaderSample uploads a document header's sample and points the submission at it.
+func (m *Manager) uploadHeaderSample(ctx context.Context, acc whatsapp.Account, sub *whatsapp.TemplateSubmission, t models.Template) error {
+	if !t.HasDocumentHeader() || t.HeaderSample == nil {
+		return nil
+	}
+	handle, err := m.client.UploadTemplateSample(ctx, acc, t.HeaderSample.Content, t.HeaderSample.ContentType, t.HeaderSample.Filename)
+	if err != nil {
+		return err
+	}
+	for i := range sub.Components {
+		if sub.Components[i].Type == "HEADER" {
+			sub.Components[i].Example = map[string]any{"header_handle": []string{handle}}
+		}
+	}
+	return nil
 }
 
 func (m *Manager) editTemplate(ctx context.Context, existing, desired models.Template) (models.Template, error) {
@@ -245,6 +281,10 @@ func (m *Manager) editTemplate(ctx context.Context, existing, desired models.Tem
 	submission, err := buildSubmission(desired)
 	if err != nil {
 		return models.Template{}, envelope.NewError(envelope.InputError, err.Error(), nil)
+	}
+	if err := m.uploadHeaderSample(ctx, acc, &submission, desired); err != nil {
+		m.lo.Error("error uploading template sample to meta", "id", existing.ID, "error", err)
+		return models.Template{}, envelope.NewError(envelope.InputError, submitErrReason(err), nil)
 	}
 	desired.MetaTemplateID = existing.MetaTemplateID
 	if !existing.MetaTemplateID.Valid || existing.MetaTemplateID.String == "" {

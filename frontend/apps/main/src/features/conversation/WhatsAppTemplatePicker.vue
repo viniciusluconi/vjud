@@ -62,6 +62,12 @@
         <div class="text-sm whitespace-pre-wrap text-muted-foreground">{{ renderedPreview }}</div>
       </div>
 
+      <PdfFileInput
+        v-if="needsDocument"
+        :model-value="document"
+        @update:model-value="(v) => $emit('update:document', v)"
+      />
+
       <div v-for="ph in placeholders" :key="ph.key" class="grid grid-cols-3 gap-3 items-center">
         <label class="text-sm font-mono flex items-center gap-2">
           {{ placeholderLabel(ph.name) }}
@@ -94,6 +100,7 @@ import IconSearch from '~icons/material-symbols/search-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Input } from '@shared-ui/components/ui/input'
+import PdfFileInput from '@main/components/PdfFileInput.vue'
 import { placeholderLabel } from './whatsappTemplate.js'
 
 const props = defineProps({
@@ -103,12 +110,14 @@ const props = defineProps({
   placeholders: { type: Array, default: () => [] },
   urlButtonParams: { type: Array, default: () => [] },
   renderedPreview: { type: String, default: '' },
+  needsDocument: { type: Boolean, default: false },
+  document: { type: Object, default: null },
   isFetching: { type: Boolean, default: false },
   fill: { type: Boolean, default: false },
   autofocus: { type: Boolean, default: false }
 })
 
-defineEmits(['pick', 'back', 'update:param'])
+defineEmits(['pick', 'back', 'update:param', 'update:document'])
 
 const search = ref('')
 const searchInputRef = ref(null)

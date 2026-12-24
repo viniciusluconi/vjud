@@ -1074,3 +1074,63 @@ func TestMediaExceedsCap(t *testing.T) {
 		t.Fatal("an unset cap must not reject everything")
 	}
 }
+
+func TestUploadTemplateSample(t *testing.T) {
+	var content, auth, offset string
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v26.0/app":
+			writeJSON(w, 200, map[string]string{"id": "APP1"})
+		case "/v26.0/APP1/uploads":
+			q := r.URL.Query()
+			if r.Method != http.MethodPost || q.Get("file_name") != "boleto exemplo.pdf" || q.Get("file_length") != "8" || q.Get("file_type") != "application/pdf" {
+				t.Errorf("unexpected upload session request %s %s", r.Method, r.URL)
+			}
+			if q.Has("access_token") {
+				t.Error("the token must not travel in the URL")
+			}
+			writeJSON(w, 200, map[string]string{"id": "upload:SESSION1?sig=xyz"})
+		case "/v26.0/upload:SESSION1":
+			if r.URL.Query().Get("sig") != "xyz" {
+				t.Errorf("the session signature was lost: %s", r.URL)
+			}
+			raw, _ := io.ReadAll(r.Body)
+			content, auth, offset = string(raw), r.Header.Get("Authorization"), r.Header.Get("file_offset")
+			writeJSON(w, 200, map[string]string{"h": "4::HANDLE"})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	})
+
+	handle, err := c.UploadTemplateSample(context.Background(), testAccount(), []byte("%PDF-1.4"), "application/pdf", "boleto exemplo.pdf")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if handle != "4::HANDLE" || content != "%PDF-1.4" || auth != "OAuth "+testToken || offset != "0" {
+		t.Fatalf("unexpected upload: handle=%q content=%q offset=%q", handle, content, offset)
+	}
+}
+
+func TestUploadTemplateSampleErrors(t *testing.T) {
+	for _, tc := range []struct{ name, app, session, upload string }{
+		{"no app", `{}`, `{"id":"upload:S"}`, `{"h":"H"}`},
+		{"foreign session id", `{"id":"APP1"}`, `{"id":"../other"}`, `{"h":"H"}`},
+		{"no handle", `{"id":"APP1"}`, `{"id":"upload:S"}`, `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/app"):
+					io.WriteString(w, tc.app)
+				case strings.HasSuffix(r.URL.Path, "/uploads"):
+					io.WriteString(w, tc.session)
+				default:
+					io.WriteString(w, tc.upload)
+				}
+			})
+			if handle, err := c.UploadTemplateSample(context.Background(), testAccount(), []byte("x"), "application/pdf", "a.pdf"); err == nil {
+				t.Fatalf("expected an error, got handle %q", handle)
+			}
+		})
+	}
+}

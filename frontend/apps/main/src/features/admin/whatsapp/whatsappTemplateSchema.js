@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 export const TEMPLATE_CATEGORIES = ['MARKETING', 'UTILITY']
-export const HEADER_TYPES = ['NONE', 'TEXT']
+export const HEADER_TYPES = ['NONE', 'TEXT', 'DOCUMENT']
 export const BUTTON_TYPES = ['URL', 'PHONE_NUMBER', 'QUICK_REPLY']
 
 export const createFormSchema = (t) =>

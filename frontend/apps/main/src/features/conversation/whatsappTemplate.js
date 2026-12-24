@@ -8,10 +8,14 @@ export const supportsWhatsAppTemplateContent = (template) =>
     ['HEADER', 'BODY', 'FOOTER', 'BUTTONS'].includes(type)
   ) &&
   template.category?.toUpperCase() !== 'AUTHENTICATION' &&
-  ['', 'NONE', 'TEXT'].includes((template.header_type || '').toUpperCase()) &&
+  ['', 'NONE', 'TEXT', 'DOCUMENT'].includes((template.header_type || '').toUpperCase()) &&
   (template.buttons || []).every((button) =>
     ['URL', 'PHONE_NUMBER', 'QUICK_REPLY'].includes((button.type || '').toUpperCase())
   )
+
+// Each send of such a template carries a PDF.
+export const hasDocumentHeader = (template) =>
+  (template?.header_type || '').toUpperCase() === 'DOCUMENT'
 
 export const canEditWhatsAppTemplate = (template) =>
   !template.name.startsWith('libredesk_csat_') &&

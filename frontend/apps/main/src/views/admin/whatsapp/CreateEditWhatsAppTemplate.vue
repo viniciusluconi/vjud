@@ -150,6 +150,17 @@
                 <FormMessage />
               </FormItem>
             </FormField>
+
+            <div v-if="form.values.header_type === 'DOCUMENT'" class="space-y-2">
+              <p class="text-sm font-medium">{{ $t('admin.whatsappTemplates.headerDocument') }}</p>
+              <PdfFileInput v-model="headerDocument" />
+              <p class="ui-description">
+                {{ $t('admin.whatsappTemplates.headerDocument.description') }}
+              </p>
+              <p v-if="headerDocumentMissing && !headerDocument" class="text-sm text-destructive">
+                {{ $t('admin.whatsappTemplates.error.documentRequired') }}
+              </p>
+            </div>
           </div>
 
           <div :class="SECTION_CLASS">
@@ -344,6 +355,7 @@ import {
 } from '@shared-ui/components/ui/select'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb/index.js'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
+import PdfFileInput from '@main/components/PdfFileInput.vue'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import {
   createFormSchema,
@@ -381,6 +393,9 @@ const editUnavailable = computed(
 const isLoading = ref(false)
 const sampleValues = reactive({})
 const buttons = ref([])
+// The PDF Meta reviews a document header with. Meta asks for it again on every edit.
+const headerDocument = ref(null)
+const headerDocumentMissing = ref(false)
 
 const breadcrumbLinks = computed(() => [
   { path: 'whatsapp-templates', label: t('admin.whatsappTemplates.title') },
@@ -483,13 +498,15 @@ watch(sampleValues, () => {
 
 const onSubmit = form.handleSubmit(async (values) => {
   if (isLoading.value || isFetching.value || editUnavailable.value) return
-  if (!validateSampleValues() || !validateButtons()) return
+  headerDocumentMissing.value = values.header_type === 'DOCUMENT' && !headerDocument.value
+  if (!validateSampleValues() || !validateButtons() || headerDocumentMissing.value) return
   try {
     isLoading.value = true
     const payload = {
       ...values,
       header_type: values.header_type === 'NONE' ? null : values.header_type,
       header_content: values.header_type === 'TEXT' ? values.header_content : null,
+      header_media_id: values.header_type === 'DOCUMENT' ? headerDocument.value.id : undefined,
       footer_content: values.footer_content || null,
       sample_values: { ...sampleValues },
       buttons: buttons.value
