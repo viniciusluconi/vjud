@@ -60,9 +60,8 @@
                 role="img"
                 :aria-label="t('globals.terms.privateNote')"
               />
-              <span v-if="message.type === 'outgoing' && message.sender?.first_name" class="shrink-0">
-                {{ message.sender.first_name }}:
-              </span>
+              <!-- Sent by the team: the same arrow as on the conversation list. -->
+              <IconReply v-else-if="message.type === 'outgoing'" class="size-3.5 shrink-0" aria-hidden="true" />
               <HighlightedText
                 class="min-w-0 truncate"
                 :text="matchPreview(message.snippet || message.text_content, searchedTerm)"
@@ -86,6 +85,7 @@ import { useI18n } from 'vue-i18n'
 import { useIntersectionObserver, useNow, watchDebounced } from '@vueuse/core'
 import IconClose from '~icons/material-symbols/close-outline'
 import IconLock from '~icons/material-symbols/lock-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
