@@ -155,6 +155,17 @@
         />
       </div>
 
+      <!-- A whole number typed in the search: write to it without going through "new conversation". -->
+      <TypedNumberResults
+        v-if="typedNumber.hasResults"
+        :contacts="typedNumber.contacts"
+        :new-number="typedNumber.newNumber"
+        :inbox-name="typedNumber.inboxes.length > 1 ? typedNumber.inbox?.name : ''"
+        :busy="typedNumber.busy"
+        @pick-contact="(contact) => openTyped(typedNumber.pickContact(contact))"
+        @pick-number="openTyped(typedNumber.pickNumber())"
+      />
+
       <div v-if="conversationStore.conversations.loading" class="flex flex-col gap-1">
         <ConversationListItemSkeleton v-for="i in 12" :key="i" :index="i - 1" />
       </div>
@@ -203,7 +214,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import IconAdd from '~icons/material-symbols/add-outline'
@@ -242,6 +253,8 @@ import ConversationListItemSkeleton from '@/features/conversation/list/Conversat
 import PushNotificationsBanner from '@/features/conversation/list/PushNotificationsBanner.vue'
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
 import NewChatPanel from '@/features/conversation/newChat/NewChatPanel.vue'
+import TypedNumberResults from '@/features/conversation/newChat/TypedNumberResults.vue'
+import { useTypedNumberChat } from '@/features/conversation/newChat/useTypedNumberChat.js'
 import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
 
 const HEADER_BUTTON_CLASS =
@@ -328,6 +341,12 @@ const searchRoute = computed(() => ({
   query: isSearching.value ? { q: trimmedSearchTerm.value } : {}
 }))
 
+const typedNumber = reactive(useTypedNumberChat(trimmedSearchTerm))
+// The search ends once the chat opens, as the list has to show it.
+const openTyped = async (opening) => {
+  if (await opening) searchTerm.value = ''
+}
+
 // Bulk actions apply to every selected conversation, hidden ones included: start searching with none.
 watch(isSearching, (searching) => {
   if (searching) conversationStore.clearSelection()
@@ -351,6 +370,8 @@ const showNoMatches = computed(
   () =>
     isSearching.value &&
     visibleConversations.value.length === 0 &&
+    !typedNumber.loading &&
+    !typedNumber.hasResults &&
     !hasErrored.value &&
     !conversationStore.conversations.loading
 )
