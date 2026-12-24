@@ -13,6 +13,8 @@ export const createPushNotifications = (apiClient = api, browser = defaultBrowse
   const supported = ref(Boolean(browser.Notification && browser.navigator?.serviceWorker && browser.PushManager))
   const permission = ref(browser.Notification?.permission || 'unsupported')
   const enabled = ref(false)
+  // The server's key, known once this browser's subscription has been checked against it.
+  const vapidKey = ref('')
   let registration = null
 
   const registerWorker = async () => {
@@ -39,10 +41,16 @@ export const createPushNotifications = (apiClient = api, browser = defaultBrowse
     const worker = await registerWorker()
     const subscription = await worker.pushManager.getSubscription()
     enabled.value = Boolean(subscription) && savedEndpoints.includes(subscription.endpoint)
+    vapidKey.value = vapidPublicKey
     if (enabled.value) await save(subscription)
   }
 
-  const enable = async (vapidPublicKey) => {
+  // The permission can change in the browser's own settings while the app is open.
+  const syncPermission = () => {
+    permission.value = browser.Notification?.permission || 'unsupported'
+  }
+
+  const enable = async (vapidPublicKey = vapidKey.value) => {
     if (!supported.value || !vapidPublicKey) return false
     permission.value = await browser.Notification.requestPermission()
     if (permission.value !== 'granted') return false
@@ -74,7 +82,7 @@ export const createPushNotifications = (apiClient = api, browser = defaultBrowse
     }
   }
 
-  return { supported, permission, enabled, refresh, enable, disable }
+  return { supported, permission, enabled, vapidKey, refresh, syncPermission, enable, disable }
 }
 
 const pushNotifications = createPushNotifications()

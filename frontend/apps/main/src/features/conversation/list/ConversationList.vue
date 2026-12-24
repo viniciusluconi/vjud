@@ -89,6 +89,8 @@
       </button>
     </div>
 
+    <PushNotificationsBanner v-if="!isSearching" />
+
     <!-- Bulk Action Toolbar (when items selected). Selection is off while searching. -->
     <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct && !isSearching" />
 
@@ -237,6 +239,7 @@ import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
 import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
+import PushNotificationsBanner from '@/features/conversation/list/PushNotificationsBanner.vue'
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
 import NewChatPanel from '@/features/conversation/newChat/NewChatPanel.vue'
 import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'

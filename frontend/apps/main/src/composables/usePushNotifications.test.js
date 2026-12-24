@@ -87,6 +87,26 @@ describe('createPushNotifications', () => {
     expect(state.enabled.value).toBe(true)
   })
 
+  it('turns on with the key kept from the last check, and follows the browser permission', async () => {
+    const { browser, pushManager } = makeBrowser({ permission: 'denied' })
+    const api = { createPushSubscription: vi.fn().mockResolvedValue({}) }
+    const state = createPushNotifications(api, browser)
+    expect(state.vapidKey.value).toBe('')
+
+    await state.refresh('AQID', [])
+    expect(state.vapidKey.value).toBe('AQID')
+    expect(state.enabled.value).toBe(false)
+
+    browser.Notification.permission = 'granted'
+    state.syncPermission()
+    expect(state.permission.value).toBe('granted')
+
+    browser.Notification.requestPermission.mockResolvedValue('granted')
+    pushManager.subscribe.mockResolvedValue(subscription)
+    await expect(state.enable()).resolves.toBe(true)
+    expect(state.enabled.value).toBe(true)
+  })
+
   it('does not subscribe when permission is denied', async () => {
     const { browser, pushManager } = makeBrowser({ permission: 'default' })
     browser.Notification.requestPermission.mockResolvedValue('denied')
