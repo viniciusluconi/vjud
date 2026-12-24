@@ -184,7 +184,7 @@ describe('Live chat widget config applied end to end', () => {
     }).as('closedConversation')
     // A conversation that is already open is not fetched again when it is reopened, so the visitor comes
     // back on a new page load, which always fetches it. Their session is in a cookie of the site.
-    cy.then(() => cy.getCookie(`libredesk-session-${inbox.uuid}`).should('exist'))
+    cy.then(() => cy.waitForWidgetCookie(inbox))
     cy.then(() => cy.openWidget(inbox))
     cy.wait('@closedConversation')
     cy.widgetBody().contains(message, { timeout: 20000 }).click()
