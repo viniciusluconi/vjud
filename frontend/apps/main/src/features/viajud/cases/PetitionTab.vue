@@ -42,8 +42,8 @@
 <script setup>
 import { computed, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconPetition from '~icons/material-symbols/edit-document-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconPetition from '~icons/material-symbols/edit-document-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'
 import EmptyState from '../components/EmptyState.vue'

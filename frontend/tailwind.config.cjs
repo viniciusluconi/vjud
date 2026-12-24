@@ -28,7 +28,7 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', ...defaultTheme.fontFamily.sans]
+        sans: ['Roboto Variable', 'Roboto', ...defaultTheme.fontFamily.sans]
       },
       height: {
         screen: '100dvh'

@@ -26,8 +26,8 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
     :class="
       cn(
-        'cursor-pointer relative flex select-none items-center min-h-8 gap-2.5 rounded-2xl px-2.5 py-1.5 text-[13px] [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:mr-0 outline-none transition-colors focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        inset && 'pl-9',
+        'cursor-pointer relative flex select-none items-center min-h-9 gap-[11px] rounded-xl pl-[11px] pr-3 py-1.5 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:mr-0 outline-none transition-colors focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        inset && 'pl-10',
         props.class
       )
     "

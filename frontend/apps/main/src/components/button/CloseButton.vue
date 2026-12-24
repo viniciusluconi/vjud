@@ -15,7 +15,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 
 defineProps({
   onClose: {

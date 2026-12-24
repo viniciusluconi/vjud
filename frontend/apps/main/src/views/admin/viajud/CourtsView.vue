@@ -29,8 +29,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconChevron from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconCourt from '~icons/material-symbols/account-balance-outline-rounded'
+import IconChevron from '~icons/material-symbols/chevron-right-outline'
+import IconCourt from '~icons/material-symbols/account-balance-outline'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import { useViajudStore } from '@main/stores/viajud'
 import AccessState from '@main/features/viajud/admin/AccessState.vue'

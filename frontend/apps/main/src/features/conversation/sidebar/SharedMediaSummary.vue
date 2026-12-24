@@ -1,7 +1,7 @@
 <template>
   <!-- WhatsApp's "Media, links and docs": the row opens the full list, and the newest files show
        underneath as a strip of tiles. -->
-  <section ref="sectionEl" class="px-2 py-2">
+  <section ref="sectionEl" class="px-2.5 py-2">
     <button type="button" :class="PANEL_ROW_CLASS" @click="emit('open')">
       <IconPhotoLibrary :class="PANEL_ICON_CLASS" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">{{ t('conversation.sidebar.sharedMedia') }}</span>
@@ -13,7 +13,7 @@
     </button>
     <div
       v-if="preview.length > 0"
-      class="grid gap-2 px-4 pb-2 pt-1"
+      class="grid gap-2 px-[18px] pb-2 pt-1"
       :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }"
     >
       <SharedMediaThumb
@@ -30,9 +30,9 @@
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { useSharedMediaStore } from '@main/stores/sharedMedia'
 import SharedMediaThumb from './SharedMediaThumb.vue'
 import { isListedFile } from './sharedMedia'
@@ -51,8 +51,8 @@ const TILE_GAP = 8
 const sectionEl = ref(null)
 const { width } = useElementSize(sectionEl)
 const columns = computed(() => {
-  // The section's content box, less the strip's 16px on each side.
-  const inner = Math.max(width.value - 32, 0)
+  // The section's content box, less the strip's 18px on each side.
+  const inner = Math.max(width.value - 36, 0)
   return Math.min(6, Math.max(3, Math.floor((inner + TILE_GAP) / (TILE_MIN + TILE_GAP))))
 })
 const preview = computed(() => sharedMedia.files.filter(isListedFile).slice(0, columns.value))

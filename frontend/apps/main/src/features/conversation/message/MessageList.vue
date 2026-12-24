@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col relative h-full">
     <div ref="threadEl" class="flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]" @scroll="handleScroll">
-      <div ref="contentEl" class="min-h-full px-4 pb-10 relative lg:px-[4%]">
+      <div ref="contentEl" class="min-h-full px-4 pb-10 relative lg:pl-[62px] lg:pr-[57px]">
         <MessagesSkeleton :count="10" v-if="conversationStore.messages.loading" />
 
         <TransitionGroup
@@ -47,7 +47,7 @@
       </div>
 
       <!-- Typing indicator, in a received bubble -->
-      <div v-if="conversationStore.conversation.isTyping" class="px-4 pb-4 lg:px-[4%]">
+      <div v-if="conversationStore.conversation.isTyping" class="px-4 pb-4 lg:pl-[62px] lg:pr-[57px]">
         <TypingIndicator class="chat-bubble-in message-bubble" />
       </div>
     </div>
@@ -79,6 +79,7 @@
 
     <!-- Sticky container for the scroll arrow -->
     <ScrollToBottomButton
+      variant="chat"
       :is-at-bottom="!hasUserScrolled"
       :unread-count="unReadMessages"
       @scroll-to-bottom="handleScrollToBottom"
@@ -96,7 +97,7 @@ import MessageBubble from './MessageBubble.vue'
 import ActivityMessageBubble from './ActivityMessageBubble.vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import ScrollToBottomButton from '@shared-ui/components/ScrollToBottomButton'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import { isSameDay } from 'date-fns'

@@ -135,8 +135,8 @@ import { useI18n } from 'vue-i18n'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useAppSettingsStore } from '@main/stores/appSettings'
 import AuthLayout from '@/layouts/auth/AuthLayout.vue'
-import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
-import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
+import IconVisibility from '~icons/material-symbols/visibility-outline'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline'
 
 const emitter = useEmitter()
 const { t } = useI18n()

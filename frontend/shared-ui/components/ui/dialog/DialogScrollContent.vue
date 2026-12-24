@@ -9,7 +9,7 @@ import {
 } from 'radix-vue'
 import { cn } from '@shared-ui/lib/utils'
 import { buttonVariants } from '@shared-ui/components/ui/button'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 
 const props = defineProps({
   forceMount: { type: Boolean, required: false },

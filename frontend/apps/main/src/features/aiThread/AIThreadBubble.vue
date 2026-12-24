@@ -49,7 +49,7 @@
             <AIThreadQuote
               v-if="meta.reply_to"
               :quote="meta.reply_to"
-              class="-mx-[7px] mb-1.5 w-[calc(100%+14px)]"
+              class="-ml-[6px] -mr-[4px] mb-1.5 w-[calc(100%+10px)]"
               :class="{ '-mt-[3px]': !authorLine }"
               @open="emit('jump', $event)"
             />
@@ -221,15 +221,15 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconInfo from '~icons/material-symbols/info-outline-rounded'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
-import IconReply from '~icons/material-symbols/reply-outline-rounded'
-import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline'
+import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconInfo from '~icons/material-symbols/info-outline'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
+import IconSchedule from '~icons/material-symbols/schedule-outline'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import {

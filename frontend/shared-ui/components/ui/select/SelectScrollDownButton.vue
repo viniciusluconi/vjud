@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectScrollDownButton, useForwardProps } from 'radix-vue'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({

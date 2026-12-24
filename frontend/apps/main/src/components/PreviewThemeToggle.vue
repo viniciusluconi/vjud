@@ -23,8 +23,8 @@
 
 <script setup>
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
-import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
+import IconLightMode from '~icons/material-symbols/light-mode-outline'
 
 const theme = defineModel({ type: String, default: 'light' })
 </script>

@@ -22,9 +22,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAscending from '~icons/material-symbols/arrow-upward-rounded'
-import IconDescending from '~icons/material-symbols/arrow-downward-rounded'
-import IconUnsorted from '~icons/material-symbols/swap-vert-rounded'
+import IconAscending from '~icons/material-symbols/arrow-upward'
+import IconDescending from '~icons/material-symbols/arrow-downward'
+import IconUnsorted from '~icons/material-symbols/swap-vert'
 
 const props = defineProps({
   label: { type: String, required: true },

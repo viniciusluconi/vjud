@@ -20,7 +20,7 @@
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
-import IconHelp from '~icons/material-symbols/help-outline-rounded'
+import IconHelp from '~icons/material-symbols/help-outline'
 
 defineProps({
   text: {

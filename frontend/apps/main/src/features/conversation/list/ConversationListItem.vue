@@ -5,7 +5,7 @@
       <router-link
         :to="conversationRoute"
         :aria-current="isCurrent ? 'page' : undefined"
-        class="group relative flex h-[72px] cursor-pointer items-center gap-[15px] rounded-lg pl-[13px] pr-4 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        class="group relative flex h-[72px] cursor-pointer items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         :class="rowClass"
       >
         <div class="relative size-12 flex-shrink-0">
@@ -34,7 +34,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline justify-between gap-2">
             <h3
-              class="min-w-0 truncate text-base font-normal leading-[22px] text-foreground"
+              class="min-w-0 truncate text-base font-normal leading-6 text-foreground"
               :title="contactFullName"
             >
               {{ contactFullName }}
@@ -42,7 +42,7 @@
             <span
               v-if="conversation.last_message_at"
               class="shrink-0 whitespace-nowrap text-xs tabular-nums"
-              :class="isUnread ? 'font-medium text-success' : 'text-muted-foreground'"
+              :class="isUnread ? 'font-semibold text-success' : 'text-muted-foreground'"
               :title="formatFullTimestamp(conversation.last_message_at)"
             >
               {{ lastMessageTime }}
@@ -56,13 +56,13 @@
             {{ conversation.subject }}
           </p>
 
-          <div class="flex items-center gap-1">
+          <div class="mt-0.5 flex h-5 items-center gap-1">
             <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
               <template v-if="isTyping">
                 <span class="text-success">{{ $t('globals.terms.typing') }}</span>
               </template>
               <template v-else-if="hasDraftForConversation && !isCurrent">
-                <span class="text-success">{{ $t('globals.terms.draft') }}:</span>
+                <span class="font-semibold text-success">{{ $t('globals.terms.draft') }}:</span>
                 {{ draftPreview }}
               </template>
               <template v-else>
@@ -134,15 +134,15 @@
               <TooltipContent>{{ ownerLabel }}</TooltipContent>
             </Tooltip>
             <!-- WhatsApp's pin sits at the end of the row, beside the unread count. -->
-            <IconKeepFilled
+            <IconKeep
               v-if="conversation.pinned"
-              class="size-4 shrink-0 rotate-45 text-muted-foreground"
+              class="size-5 shrink-0 text-muted-foreground"
               role="img"
               :aria-label="t('conversation.pinned')"
             />
             <span
               v-if="isUnread"
-              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-white"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1 text-xs font-semibold text-white"
             >
               {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
             </span>
@@ -215,13 +215,13 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconGroup from '~icons/material-symbols/group-outline-rounded'
-import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
-import IconKeepFilled from '~icons/material-symbols/keep-rounded'
-import IconMail from '~icons/material-symbols/mail-outline-rounded'
-import IconReply from '~icons/material-symbols/reply-outline-rounded'
-import IconSellFilled from '~icons/material-symbols/sell-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconGroup from '~icons/material-symbols/group-outline'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline'
+import IconKeep from '~icons/material-symbols/keep-outline'
+import IconMail from '~icons/material-symbols/mail-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
+import IconSellFilled from '~icons/material-symbols/sell'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {

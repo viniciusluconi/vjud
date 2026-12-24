@@ -61,8 +61,8 @@
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
 import {

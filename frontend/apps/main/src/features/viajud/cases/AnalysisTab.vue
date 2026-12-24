@@ -92,7 +92,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconCopy from '~icons/material-symbols/content-copy-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import NoteBox from '../components/NoteBox.vue'
 import SectionCard from '../components/SectionCard.vue'

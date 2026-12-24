@@ -40,8 +40,8 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconEdit from '~icons/material-symbols/edit-outline'
 import {
   DropdownMenu,
   DropdownMenuContent,

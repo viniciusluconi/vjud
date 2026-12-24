@@ -102,9 +102,9 @@
 import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconLanguage from '~icons/material-symbols/language-outline-rounded'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconLanguage from '~icons/material-symbols/language-outline'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
 import {
   Select,

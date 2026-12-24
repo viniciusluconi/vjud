@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more'
 
 defineProps({
   title: {

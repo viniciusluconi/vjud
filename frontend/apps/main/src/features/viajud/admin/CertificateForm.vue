@@ -48,7 +48,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCertificate from '~icons/material-symbols/workspace-premium-outline-rounded'
+import IconCertificate from '~icons/material-symbols/workspace-premium-outline'
 import api from '@main/api/viajud'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { Button } from '@shared-ui/components/ui/button'

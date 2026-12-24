@@ -45,8 +45,8 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
-import IconNotificationsFilled from '~icons/material-symbols/notifications-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline'
+import IconNotificationsFilled from '~icons/material-symbols/notifications'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { SidebarMenuButton } from '@shared-ui/components/ui/sidebar'
 import { useNotificationStore } from '@main/stores/notification'

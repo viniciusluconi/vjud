@@ -322,8 +322,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconClose from '~icons/material-symbols/close-outline'
 import {
   FormControl,
   FormField,

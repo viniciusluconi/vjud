@@ -250,6 +250,35 @@ func TestConversationSearchFieldsAndRanking(t *testing.T) {
 	if len(messages) != 1 || hasMore || nextCursor != "" || messages[0].TextContent != "ordinary message 10" {
 		t.Fatalf("next oldest message page returned results %+v, has_more %t, cursor %q", messages, hasMore, nextCursor)
 	}
+	var conversationUUID, otherUUID string
+	if err := db.Get(&conversationUUID, `SELECT uuid FROM conversations WHERE id = $1`, conversationID); err != nil {
+		t.Fatalf("fetching conversation uuid: %v", err)
+	}
+	if err := db.Get(&otherUUID, `SELECT uuid FROM conversations WHERE id != $1 LIMIT 1`, conversationID); err != nil {
+		t.Fatalf("fetching another conversation uuid: %v", err)
+	}
+	messages, hasMore, cursor, err = manager.Messages(models.Query{Term: "ordinary", ConversationUUID: conversationUUID, PageSize: 10}, scope)
+	if err != nil {
+		t.Fatalf("searching one conversation: %v", err)
+	}
+	if len(messages) != 10 || !hasMore || messages[0].ConversationUUID != conversationUUID {
+		t.Fatalf("one-conversation search returned results %+v, has_more %t", messages, hasMore)
+	}
+	messages, hasMore, _, err = manager.Messages(models.Query{Term: "ordinary", ConversationUUID: conversationUUID, Cursor: cursor, PageSize: 10}, scope)
+	if err != nil || len(messages) != 1 || hasMore {
+		t.Fatalf("next one-conversation page returned %d results, has_more %t, error %v", len(messages), hasMore, err)
+	}
+	messages, _, _, err = manager.Messages(models.Query{Term: "ordinary", ConversationUUID: otherUUID, PageSize: 10}, scope)
+	if err != nil || len(messages) != 0 {
+		t.Fatalf("another conversation returned %d results, error %v", len(messages), err)
+	}
+	messages, _, _, err = manager.Messages(models.Query{Term: "ordinary", ConversationUUID: conversationUUID, PageSize: 10}, models.ReadScope{})
+	if err != nil || len(messages) != 0 {
+		t.Fatalf("one-conversation search without access returned %d results, error %v", len(messages), err)
+	}
+	if _, _, _, err := manager.Messages(models.Query{Term: "ordinary", ConversationUUID: "' OR 1=1", PageSize: 10}, scope); err == nil {
+		t.Fatal("invalid conversation uuid was accepted")
+	}
 	if _, _, _, err := manager.Messages(models.Query{Term: "ordinary", Cursor: "invalid", PageSize: 10}, scope); err == nil {
 		t.Fatal("invalid message cursor was accepted")
 	}

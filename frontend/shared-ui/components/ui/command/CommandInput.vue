@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline'
 import { ComboboxInput, useForwardProps } from 'radix-vue'
 import { cn } from '../../../lib/utils'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'

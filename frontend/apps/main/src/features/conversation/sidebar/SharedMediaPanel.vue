@@ -124,8 +124,8 @@
 <script setup>
 import { computed, h, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconLink from '~icons/material-symbols/link-outline-rounded'
-import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'

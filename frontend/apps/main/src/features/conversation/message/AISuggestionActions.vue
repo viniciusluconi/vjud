@@ -29,8 +29,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconCancel from '~icons/material-symbols/cancel-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useConversationStore } from '@main/stores/conversation'

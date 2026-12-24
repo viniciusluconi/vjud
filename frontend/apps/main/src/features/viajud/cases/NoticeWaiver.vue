@@ -29,7 +29,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconWaive from '~icons/material-symbols/event-busy-outline-rounded'
+import IconWaive from '~icons/material-symbols/event-busy-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'
 import CaseStateBadge from '../components/CaseStateBadge.vue'

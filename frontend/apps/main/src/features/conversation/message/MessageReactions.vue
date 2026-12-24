@@ -90,7 +90,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { useConversationStore } from '@main/stores/conversation'

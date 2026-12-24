@@ -211,7 +211,7 @@
                  over a picture without caption, as in WhatsApp. -->
             <div
               ref="statusEl"
-              class="flex items-center gap-1 mt-1 self-end whitespace-nowrap text-[11px] leading-4"
+              class="flex items-center gap-[3px] mt-1 self-end whitespace-nowrap text-xs leading-4"
               :class="statusClasses"
               :style="statusStyle"
             >
@@ -227,12 +227,12 @@
               </Tooltip>
               <Tooltip v-if="deliveryStatus">
                 <TooltipTrigger :aria-label="deliveryStatusLabel">
-                  <IconDoneAll class="size-[15px]"
+                  <IconDoneAll class="size-4"
                     v-if="deliveryStatus === 'delivered' || deliveryStatus === 'read'"
                     :class="{ [readTickClass]: deliveryStatus === 'read' }"
                     aria-hidden="true"
                   />
-                  <IconCheck class="size-[15px]" v-else aria-hidden="true" />
+                  <IconCheck class="size-4" v-else aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{{ deliveryStatusLabel }}</p>
@@ -357,18 +357,18 @@ import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch, inject } fr
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
-import IconBlock from '~icons/material-symbols/block-outline-rounded'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
-import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
-import IconError from '~icons/material-symbols/error-outline-rounded'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconForward from '~icons/material-symbols/forward-outline-rounded'
-import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
-import IconLock from '~icons/material-symbols/lock-outline-rounded'
-import IconMail from '~icons/material-symbols/mail-outline-rounded'
-import IconMood from '~icons/material-symbols/mood-outline-rounded'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
-import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconBlock from '~icons/material-symbols/block-outline'
+import IconCheck from '~icons/material-symbols/check-outline'
+import IconDoneAll from '~icons/material-symbols/done-all-outline'
+import IconError from '~icons/material-symbols/error-outline'
+import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconForward from '~icons/material-symbols/forward-outline'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline'
+import IconLock from '~icons/material-symbols/lock-outline'
+import IconMail from '~icons/material-symbols/mail-outline'
+import IconMood from '~icons/material-symbols/mood-outline'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
+import IconReplay from '~icons/material-symbols/replay-outline'
 import IconSmartphone from '~icons/material-symbols/smartphone-outline'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import {
@@ -647,7 +647,7 @@ const statusClasses = computed(() => {
     return ['absolute bottom-1 right-1 mt-0 rounded-full px-1.5 py-0.5 text-muted-foreground shadow-sm', bubbleColorClass.value]
   }
   if (statusOnMedia.value) return 'chat-media-meta absolute bottom-[7px] right-[9px] mt-0 text-white'
-  return ['text-muted-foreground', { 'mb-0.5 mr-1': hasMedia.value }]
+  return ['text-muted-foreground', hasMedia.value ? 'mb-0.5 mr-1' : '-mb-[5px]']
 })
 const readTickClass = computed(() => (statusOnMedia.value ? 'chat-tick-read-on-media' : 'text-primary'))
 const isDeleted = computed(() => !!props.message.meta?.deleted_at)
@@ -713,7 +713,7 @@ const chevronBackdrop = computed(() => ({
 // it takes the media's width rather than widening the bubble, as in WhatsApp.
 const quoteClass = computed(() => {
   if (hasMedia.value || isSticker.value) return 'mb-[3px] w-0 !min-w-full'
-  return ['-mx-[7px] mb-1.5', !showAuthor.value && !isForwarded.value ? '-mt-[3px]' : '']
+  return ['-ml-[6px] -mr-[4px] mb-1.5', !showAuthor.value && !isForwarded.value ? '-mt-[3px]' : '']
 })
 
 // The chevron opens the same menu as a right-click, just below itself.
@@ -844,14 +844,16 @@ const showEnvelope = computed(() => {
 
 // The time and status icons sit on the last text line, right aligned, when there is room
 // for them there (as in WhatsApp). Otherwise they keep their own line below the text.
-const STATUS_GAP_PX = 8
+const STATUS_GAP_PX = 6
 // Something other than text (an image, a table) below the last text line.
 const STATUS_LAST_LINE_TOLERANCE_PX = 16
 // Sub-pixel slack: layout widths are fractional, so an exact fit can measure a hair short.
 const STATUS_FIT_SLACK_PX = 1
 const STATUS_SPACER_CLASS = 'status-spacer'
 // On the last line, the time and ticks sit a little below the text, towards the bubble's corner.
-const STATUS_DROP_PX = 4
+// In a text bubble that leaves WhatsApp's 3px under them, in a 34px bubble; captions sit closer.
+const STATUS_DROP_PX = 6.5
+const STATUS_DROP_MEDIA_PX = 4
 
 const columnEl = ref(null)
 const bubbleEl = ref(null)
@@ -999,7 +1001,8 @@ const layoutStatus = async () => {
 
   const statusBox = status.getBoundingClientRect()
   const marginTop = parseFloat(getComputedStyle(status).marginTop) || 0
-  statusMarginTop.value = marginTop - (statusBox.bottom - fit.line.bottom) + STATUS_DROP_PX
+  statusMarginTop.value = marginTop - (statusBox.bottom - fit.line.bottom) +
+    (hasMedia.value ? STATUS_DROP_MEDIA_PX : STATUS_DROP_PX)
 }
 
 let resizeObserver = null

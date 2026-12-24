@@ -59,7 +59,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Table,

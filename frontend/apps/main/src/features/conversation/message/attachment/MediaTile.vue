@@ -68,9 +68,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
-import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
-import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
+import IconHideImage from '~icons/material-symbols/hide-image-outline'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow'
+import IconVideocam from '~icons/material-symbols/videocam-outline'
 import { formatDuration, isVideo } from './attachmentKinds'
 
 const props = defineProps({

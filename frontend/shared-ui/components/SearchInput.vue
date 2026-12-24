@@ -6,11 +6,11 @@
       variant="muted"
       :absolute="false"
       :center="false"
-      class="absolute left-3 top-1/2 size-5 -translate-y-1/2 pointer-events-none"
+      :class="['absolute top-1/2 size-5 -translate-y-1/2 pointer-events-none', iconClass]"
     />
     <IconSearch
       v-else
-      class="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground pointer-events-none"
+      :class="['absolute top-1/2 size-5 -translate-y-1/2 text-muted-foreground pointer-events-none', iconClass]"
       aria-hidden="true"
     />
     <!-- No border: a filled field that only gets a little darker under the pointer and while typing. -->
@@ -39,8 +39,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconSearch from '~icons/material-symbols/search-outline'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
@@ -51,6 +51,8 @@ defineProps({
   ariaLabel: { type: String, default: '' },
   clearLabel: { type: String, default: '' },
   inputClass: { type: [String, Array, Object], default: '' },
+  // Where the magnifier sits; the text starts after it through inputClass.
+  iconClass: { type: String, default: 'left-3' },
   loading: { type: Boolean, default: false }
 })
 

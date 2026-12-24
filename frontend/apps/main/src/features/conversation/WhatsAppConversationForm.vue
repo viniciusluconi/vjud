@@ -179,7 +179,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline'
 import { useRouter } from 'vue-router'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert'
 import { Button } from '@shared-ui/components/ui/button'

@@ -17,7 +17,7 @@
         />
       </div>
       <div
-        class="flex w-[217px] flex-col gap-0.5 rounded-2xl border border-black/10 bg-popover p-1.5 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
+        class="flex w-max min-w-[183px] max-w-[260px] flex-col rounded-2xl border border-black/10 bg-popover p-1 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
       >
         <ContextMenuItem
           v-if="showWhatsAppActions"
@@ -46,7 +46,7 @@
           {{ t('conversation.message.forward') }}
         </ContextMenuItem>
         <template v-if="canDeleteNote">
-          <ContextMenuSeparator class="mx-2 my-0" />
+          <ContextMenuSeparator class="mx-2 my-1" />
           <ContextMenuItem
             :class="[ITEM_CLASS, 'text-destructive focus:text-destructive']"
             @select="emit('deleteNote')"
@@ -69,11 +69,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline-rounded'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconForward from '~icons/material-symbols/forward-outline-rounded'
-import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconForward from '~icons/material-symbols/forward-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
 import { ContextMenuItem as ContextMenuItemPrimitive } from 'reka-ui'
 import {
   ContextMenu,
@@ -85,7 +85,7 @@ import {
 import MessageReactionBar from './MessageReactionBar.vue'
 
 // WhatsApp's message menu: 36px rows with 12px corners inside a 16px-cornered panel, 18px icons.
-const ITEM_CLASS = 'min-h-9 gap-3 rounded-xl px-2.5 text-sm [&>svg]:size-[18px] cursor-pointer'
+const ITEM_CLASS = 'cursor-pointer'
 
 const props = defineProps({
   capabilities: { type: Object, required: true },

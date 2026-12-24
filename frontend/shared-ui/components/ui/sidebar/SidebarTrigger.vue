@@ -1,5 +1,5 @@
 <script setup>
-import IconLeftPanelOpen from '~icons/material-symbols/left-panel-open-outline-rounded'
+import IconLeftPanelOpen from '~icons/material-symbols/left-panel-open-outline'
 import { cn } from '../../../lib/utils';
 import { Button } from '../button';
 import { useSidebar } from './utils';

@@ -19,7 +19,7 @@
 import { computed } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 

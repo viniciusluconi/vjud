@@ -352,7 +352,8 @@
 
 .message-bubble {
   // WhatsApp's bubble corner, kept apart from the --radius scale.
-  @apply flex flex-col px-2.5 py-1.5 w-fit max-w-full overflow-x-auto rounded-[7.5px];
+  @apply flex flex-col w-fit max-w-full overflow-x-auto rounded-[7.5px];
+  padding: 6px 7px 8px 9px;
   box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
 
   @media (max-width: 767px) {
@@ -361,8 +362,8 @@
 
   // WhatsApp Web's text size on desktop; phones keep the larger base size.
   @media (min-width: 1024px) {
-    font-size: 0.90625rem;
-    line-height: 1.4;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 
   // The first bubble of a run has a square corner where its tail joins.

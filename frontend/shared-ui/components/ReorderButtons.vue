@@ -1,7 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline-rounded'
-import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
+import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({

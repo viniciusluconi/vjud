@@ -37,12 +37,12 @@
 </template>
 
 <script setup>
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconFlag from '~icons/material-symbols/flag-outline-rounded'
-import IconGroup from '~icons/material-symbols/group-outline-rounded'
-import IconPerson from '~icons/material-symbols/person-outline-rounded'
-import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconFlag from '~icons/material-symbols/flag-outline'
+import IconGroup from '~icons/material-symbols/group-outline'
+import IconPerson from '~icons/material-symbols/person-outline'
+import IconSell from '~icons/material-symbols/sell-outline'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useI18n } from 'vue-i18n'
 

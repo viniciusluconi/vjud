@@ -108,10 +108,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline-rounded'
-import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline'
 import { useI18n } from 'vue-i18n'
 import { getVisiblePages } from '@main/utils/pagination'
 

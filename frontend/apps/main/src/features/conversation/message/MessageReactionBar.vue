@@ -34,7 +34,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
 import { QUICK_REACTIONS } from './messageActions.js'
 
 const props = defineProps({

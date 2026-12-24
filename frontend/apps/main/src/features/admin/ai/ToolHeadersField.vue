@@ -37,8 +37,8 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconClose from '~icons/material-symbols/close-outline'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { Input } from '@shared-ui/components/ui/input/index.js'

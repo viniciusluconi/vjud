@@ -72,7 +72,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconTask from '~icons/material-symbols/task-outline-rounded'
+import IconTask from '~icons/material-symbols/task-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { BarChart } from '@shared-ui/components/ui/chart-bar'
 import {

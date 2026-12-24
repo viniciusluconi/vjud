@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {

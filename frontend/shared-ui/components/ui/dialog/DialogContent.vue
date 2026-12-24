@@ -7,7 +7,7 @@ import {
   DialogPortal,
   useForwardPropsEmits
 } from 'radix-vue'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import { cn } from '@shared-ui/lib/utils'
 import { buttonVariants } from '@shared-ui/components/ui/button'
 

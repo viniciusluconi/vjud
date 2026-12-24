@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import {
   Breadcrumb,
   BreadcrumbItem,

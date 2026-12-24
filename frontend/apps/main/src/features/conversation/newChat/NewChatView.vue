@@ -1,7 +1,7 @@
 <template>
   <!-- The empty chat with someone picked in the panel. The first message creates the conversation. -->
   <div v-if="draft" class="flex h-full min-h-0 flex-col bg-card" data-testid="new-chat-view">
-    <div class="flex h-14 shrink-0 items-center gap-1 border-b border-border px-3">
+    <div class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
       <Button
         v-if="isMobile"
         variant="ghost"
@@ -16,9 +16,9 @@
         <AvatarImage :src="draft.contact?.avatar_url || ''" class="object-cover" />
         <AvatarFallback :name="name" />
       </Avatar>
-      <span class="flex min-w-0 flex-col pl-2">
-        <h2 class="truncate text-base font-semibold leading-5">{{ name }}</h2>
-        <span v-if="phone !== name" class="truncate text-xs leading-4 text-muted-foreground">{{ phone }}</span>
+      <span class="flex min-w-0 flex-col pl-[11px]">
+        <h2 class="truncate text-base font-normal leading-[21px]">{{ name }}</h2>
+        <span v-if="phone !== name" class="truncate text-[13px] leading-5 text-muted-foreground">{{ phone }}</span>
       </span>
     </div>
 
@@ -94,9 +94,9 @@ import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { onClickOutside } from '@vueuse/core'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconMood from '~icons/material-symbols/mood-outline-rounded'
-import IconSendFilled from '~icons/material-symbols/send-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconMood from '~icons/material-symbols/mood-outline'
+import IconSendFilled from '~icons/material-symbols/send'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'

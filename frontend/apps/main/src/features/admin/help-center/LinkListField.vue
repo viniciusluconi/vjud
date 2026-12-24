@@ -39,7 +39,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { useFieldArray } from 'vee-validate'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import { Label } from '@shared-ui/components/ui/label'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'

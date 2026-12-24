@@ -77,10 +77,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
-import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
-import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconEdit from '~icons/material-symbols/edit-outline'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline'
 import { useRouter } from 'vue-router'
 import { Badge } from '@shared-ui/components/ui/badge'
 

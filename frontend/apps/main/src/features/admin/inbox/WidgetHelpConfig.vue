@@ -13,9 +13,9 @@ import {
 } from '@shared-ui/components/ui/select'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconDescription from '~icons/material-symbols/description-outline-rounded'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconDescription from '~icons/material-symbols/description-outline'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
 import Draggable from 'vuedraggable'
 
 const reducedMotion = usePreferredReducedMotion()

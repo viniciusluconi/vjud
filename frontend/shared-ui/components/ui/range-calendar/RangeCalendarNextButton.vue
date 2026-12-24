@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import { RangeCalendarNext, useForwardProps } from "reka-ui";
 import { cn } from '@shared-ui/lib/utils';
 import { buttonVariants } from '@shared-ui/components/ui/button';

@@ -31,7 +31,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconBookmark from '~icons/material-symbols/bookmark-add-outline-rounded'
+import IconBookmark from '~icons/material-symbols/bookmark-add-outline'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import { Textarea } from '@shared-ui/components/ui/textarea'

@@ -78,9 +78,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconBookmark from '~icons/material-symbols/bookmark-add-outline-rounded'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconSchool from '~icons/material-symbols/school-outline-rounded'
+import IconBookmark from '~icons/material-symbols/bookmark-add-outline'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconSchool from '~icons/material-symbols/school-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Skeleton } from '@shared-ui/components/ui/skeleton'
 import { Textarea } from '@shared-ui/components/ui/textarea'

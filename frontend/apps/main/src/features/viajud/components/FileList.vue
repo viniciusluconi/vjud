@@ -39,8 +39,8 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconView from '~icons/material-symbols/visibility-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconView from '~icons/material-symbols/visibility-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { fileUrl } from '@main/api/viajud'
 import { useViajudActions } from '../composables/useViajudActions'

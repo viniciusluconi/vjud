@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col bg-card" data-testid="ai-thread-view">
     <!-- Header, as a conversation's: the assistant's photo, name and what waits. -->
-    <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
       <div class="flex min-w-0 items-center gap-1">
         <Button
           v-if="isMobile"
@@ -13,11 +13,11 @@
         >
           <IconChevronLeft />
         </Button>
-        <div class="flex min-w-0 items-center gap-3 py-1 pr-2">
+        <div class="flex min-w-0 items-center gap-[15px] py-1 pr-2">
           <AIThreadAvatar :url="thread?.avatar_url || ''" :name="thread?.name || ''" size="md" />
           <span class="flex min-w-0 flex-col">
-            <h2 class="truncate text-base font-semibold leading-5">{{ thread?.name || t('aiThread.pageTitle') }}</h2>
-            <span class="truncate text-xs leading-4 text-muted-foreground">{{ subtitle }}</span>
+            <h2 class="truncate text-base font-normal leading-[21px]">{{ thread?.name || t('aiThread.pageTitle') }}</h2>
+            <span class="truncate text-[13px] leading-5 text-muted-foreground">{{ subtitle }}</span>
           </span>
         </div>
       </div>
@@ -30,7 +30,7 @@
         class="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
         @scroll="onScroll"
       >
-        <div class="min-h-full px-4 pb-6 pt-3 lg:px-[4%]">
+        <div class="min-h-full px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
           <div v-if="page.loading" class="flex justify-center py-16">
             <Spinner />
           </div>
@@ -110,10 +110,10 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDocumentVisibility } from '@vueuse/core'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconInfo from '~icons/material-symbols/info-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconInfo from '~icons/material-symbols/info-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import DaySeparator from '@shared-ui/components/DaySeparator'

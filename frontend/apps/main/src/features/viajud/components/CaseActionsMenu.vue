@@ -26,7 +26,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

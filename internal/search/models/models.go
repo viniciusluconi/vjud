@@ -34,6 +34,8 @@ type Query struct {
 	Cursor   string
 	Sort     Sort
 	PageSize int
+	// ConversationUUID limits a message search to one conversation.
+	ConversationUUID string
 }
 
 type Contact struct {

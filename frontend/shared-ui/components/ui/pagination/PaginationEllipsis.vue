@@ -1,6 +1,6 @@
 <script setup>
 import { cn } from '../../../lib/utils';
-import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline'
 import { PaginationEllipsis } from 'reka-ui';
 import { computed } from 'vue';
 

@@ -4,10 +4,10 @@
     class="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar pb-3 pt-2.5"
     :aria-label="t('globals.terms.menu')"
   >
-    <ul class="flex flex-col items-center gap-1.5">
+    <ul class="flex flex-col items-center gap-1">
       <PrimaryNavItems variant="rail" :only="TOP_ITEMS" />
     </ul>
-    <ul class="mt-auto flex flex-col items-center gap-1.5">
+    <ul class="mt-auto flex flex-col items-center gap-1">
       <li>
         <Tooltip>
           <TooltipTrigger as-child>

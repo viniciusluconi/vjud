@@ -47,8 +47,8 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconDownload from '~icons/material-symbols/download-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,

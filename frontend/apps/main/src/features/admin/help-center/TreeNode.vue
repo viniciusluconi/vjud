@@ -205,10 +205,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@shared-ui/components/ui/collapsible'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconDescription from '~icons/material-symbols/description-outline-rounded'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
-import IconFolder from '~icons/material-symbols/folder-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconDescription from '~icons/material-symbols/description-outline'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
+import IconFolder from '~icons/material-symbols/folder-outline'
 import TreeDropdown from './TreeDropdown.vue'
 import { moveWithin } from './treeReorder.js'
 

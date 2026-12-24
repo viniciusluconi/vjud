@@ -1,8 +1,8 @@
 <script setup>
 import { computed, useSlots } from 'vue'
 import { AvatarFallback } from 'radix-vue'
-import IconGroupFilled from '~icons/material-symbols/group-rounded'
-import IconPersonFilled from '~icons/material-symbols/person-rounded'
+import IconGroupFilled from '~icons/material-symbols/group'
+import IconPersonFilled from '~icons/material-symbols/person'
 import { avatarColor } from '../../../utils/avatar'
 
 const props = defineProps({

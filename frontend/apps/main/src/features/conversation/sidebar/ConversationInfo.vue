@@ -118,7 +118,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { format } from 'date-fns'
-import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import SlaBadge from '@/features/sla/SlaBadge.vue'
 import { useConversationStore } from '@main/stores/conversation'

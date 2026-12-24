@@ -25,7 +25,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconProgress from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgress from '~icons/material-symbols/progress-activity-outline'
 import { useViajudStore } from '@main/stores/viajud'
 import { useViajudFormat } from '../composables/useViajudFormat'
 import { listState } from '../lib/courts'

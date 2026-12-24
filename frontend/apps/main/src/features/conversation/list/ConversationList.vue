@@ -1,26 +1,11 @@
 <template>
   <div class="relative flex h-full min-h-0 flex-col overflow-hidden">
-    <!-- Header, laid out as WhatsApp's chat list: title, then new conversation and menu. -->
-    <div class="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2 max-lg:pl-1">
+    <!-- Header, laid out as WhatsApp's chat list: title, then menu and new conversation. -->
+    <div class="flex h-16 shrink-0 items-center gap-2 px-5 max-lg:pl-1 max-lg:pr-3">
       <SidebarTrigger v-if="isMobile" class="cursor-pointer" />
       <h1 class="min-w-0 flex-1 truncate text-xl font-bold text-foreground" :title="title">
         {{ title }}
       </h1>
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            :class="HEADER_BUTTON_CLASS"
-            :aria-label="t('conversation.newConversation')"
-            @click="openNewConversation"
-          >
-            <IconAddComment aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{{ t('conversation.newConversation') }}</TooltipContent>
-      </Tooltip>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <Button
@@ -44,15 +29,30 @@
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            type="button"
+            size="icon"
+            class="shrink-0 shadow-none max-lg:size-11"
+            :aria-label="t('conversation.newConversation')"
+            @click="openNewConversation"
+          >
+            <IconAdd aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('conversation.newConversation') }}</TooltipContent>
+      </Tooltip>
     </div>
 
     <!-- Search: filters the conversations already loaded, as you type. -->
-    <div class="shrink-0 px-3 pb-2">
+    <div class="shrink-0 px-5 pb-2.5 pt-0.5">
       <SearchInput
         v-model="searchTerm"
         :placeholder="t('conversation.search')"
         :clear-label="t('globals.messages.clearSearch')"
-        input-class="h-10 rounded-full max-lg:h-11"
+        input-class="h-10 rounded-full pl-12 max-lg:h-11"
+        icon-class="left-4"
         @keydown.esc="searchTerm = ''"
       />
     </div>
@@ -62,7 +62,7 @@
       v-if="inboxChips.length > 1"
       role="group"
       :aria-label="t('globals.terms.inbox', 2)"
-      class="flex shrink-0 gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      class="flex shrink-0 gap-2 overflow-x-auto px-5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <button
         type="button"
@@ -95,7 +95,7 @@
     <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct && !isSearching" />
 
     <!-- Content -->
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2 pt-[7px]">
       <!-- The AI assistants' conversations with the team stay pinned first. -->
       <AIThreadRows v-if="!isSearching" />
 
@@ -103,7 +103,7 @@
       <router-link
         v-if="canSearchEverywhere"
         :to="searchRoute"
-        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-4 text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
+        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
       >
         <span
           class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
@@ -143,8 +143,8 @@
         :icon="IconFeedback"
       />
 
-      <!-- 1px between the rounded cards, so neighbours (and a grey hovered or selected one) don't touch. -->
-      <div v-if="!hasErrored && !conversationStore.conversations.loading" class="flex flex-col gap-px">
+      <!-- 4px between the rounded cards, as in WhatsApp. -->
+      <div v-if="!hasErrored && !conversationStore.conversations.loading" class="flex flex-col gap-1">
         <ConversationListItem
           v-for="conversation in visibleConversations"
           :key="conversation.uuid"
@@ -155,7 +155,7 @@
         />
       </div>
 
-      <div v-if="conversationStore.conversations.loading" class="flex flex-col gap-px">
+      <div v-if="conversationStore.conversations.loading" class="flex flex-col gap-1">
         <ConversationListItemSkeleton v-for="i in 12" :key="i" :index="i - 1" />
       </div>
 
@@ -206,16 +206,16 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
-import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
-import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
-import IconMail from '~icons/material-symbols/mail-outline-rounded'
-import IconWebsite from '~icons/material-symbols/language-rounded'
-import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSearch from '~icons/material-symbols/search-outline-rounded'
-import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconFeedback from '~icons/material-symbols/feedback-outline'
+import IconInbox from '~icons/material-symbols/inbox-outline'
+import IconMail from '~icons/material-symbols/mail-outline'
+import IconWebsite from '~icons/material-symbols/language'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSearch from '~icons/material-symbols/search-outline'
+import IconSearchOff from '~icons/material-symbols/search-off-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,
@@ -250,10 +250,10 @@ const HEADER_BUTTON_CLASS =
 const MIN_FULL_SEARCH_LENGTH = 3
 
 const CHIP_CLASS =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-9'
+  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-9'
 const CHIP_IDLE_CLASS =
-  'bg-[var(--chat-hover)] text-muted-foreground can-hover:hover:bg-[var(--chat-hover-strong)] can-hover:hover:text-foreground'
-const CHIP_ACTIVE_CLASS = 'bg-primary font-medium text-primary-foreground'
+  'border-input text-muted-foreground can-hover:hover:bg-[var(--chat-hover)]'
+const CHIP_ACTIVE_CLASS = 'border-primary/30 bg-accent text-primary'
 
 // Each chip shows where its inbox's conversations come from: the website's chat, WhatsApp or e-mail.
 const CHIP_ICONS = {

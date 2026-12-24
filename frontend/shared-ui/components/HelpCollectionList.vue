@@ -1,6 +1,6 @@
 <script setup>
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconDescription from '~icons/material-symbols/description-outline'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({

@@ -9,14 +9,16 @@
   >
     <div
       v-show="!isAtBottom"
-      class="absolute bottom-5 right-6 z-10"
+      class="absolute z-10"
+      :class="variant === 'chat' ? 'bottom-[17px] right-[15px]' : 'bottom-5 right-6'"
       :style="bottomOffset ? { bottom: `calc(1.25rem + ${bottomOffset}px)` } : null"
     >
       <Button
         type="button"
         variant="outline"
         size="icon"
-        class="bg-background text-primary shadow-lg"
+        class="bg-background text-primary"
+        :class="variant === 'chat' ? CHAT_BUTTON_CLASS : 'shadow-lg'"
         :aria-label="$t('globals.messages.scrollToBottom')"
         @click="$emit('scroll-to-bottom')"
       >
@@ -33,10 +35,16 @@
 </template>
 
 <script setup>
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more'
 import { Button } from '@shared-ui/components/ui/button'
 
+// WhatsApp Web's button: 44px, without a border, over a short shadow.
+const CHAT_BUTTON_CLASS =
+  'size-11 border-0 shadow-[0_1px_1px_rgb(10_10_10/0.06),0_2px_5px_rgb(10_10_10/0.2)]'
+
 defineProps({
+  // 'chat' is the agent's conversation, measured from WhatsApp Web.
+  variant: { type: String, default: 'default' },
   isAtBottom: {
     type: Boolean,
     required: true

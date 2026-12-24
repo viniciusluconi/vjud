@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <!-- Header -->
-    <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
       <div class="flex items-center gap-1 min-w-0">
         <Button
           v-if="isMobile"
@@ -17,7 +17,7 @@
              close from their own header. -->
         <button
           type="button"
-          class="flex min-w-0 items-center gap-3 rounded-md py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex min-w-0 items-center gap-[15px] rounded-md py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           :title="conversationStore.currentContactName"
           :aria-expanded="detailsOpen"
           @click="openDetails"
@@ -27,12 +27,12 @@
             <AvatarFallback :name="conversationStore.currentContactName" />
           </Avatar>
           <span class="flex min-w-0 flex-col">
-            <span class="truncate text-base font-semibold leading-5">
+            <span class="truncate text-base font-normal leading-[21px]">
               {{ conversationStore.currentContactName }}
             </span>
             <span
               v-if="contactSubtitle"
-              class="truncate text-xs leading-4"
+              class="truncate text-[13px] leading-5"
               :class="isTyping ? 'text-primary' : 'text-muted-foreground'"
             >
               {{ contactSubtitle }}
@@ -41,6 +41,21 @@
         </button>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <Tooltip v-if="userStore.can(perms.MESSAGES_READ)">
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="icon"
+              :class="MOBILE_ICON_BUTTON_CLASS"
+              :aria-label="t('conversation.messageSearch.title')"
+              :disabled="!conversationStore.current"
+              @click="emit('open-search')"
+            >
+              <IconSearch aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('conversation.messageSearch.title') }}</TooltipContent>
+        </Tooltip>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button
@@ -49,7 +64,7 @@
               :class="MOBILE_ICON_BUTTON_CLASS"
               :aria-label="t('globals.messages.moreActions')"
             >
-              <IconMoreHoriz />
+              <IconMoreVert />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="min-w-56">
@@ -103,8 +118,9 @@ const MOBILE_ICON_BUTTON_CLASS =
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconSearch from '~icons/material-symbols/search-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@shared-ui/composables'
 import {
@@ -117,6 +133,7 @@ import {
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
 import { Button } from '@shared-ui/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
 import MessageList from '@/features/conversation/message/MessageList.vue'
@@ -137,6 +154,7 @@ import { printTranscript } from '@main/features/conversation/print-transcript'
 import api from '@main/api'
 import { permissions as perms } from '@main/constants/permissions.js'
 const props = defineProps({ detailsOpen: { type: Boolean, default: false } })
+const emit = defineEmits(['open-details', 'open-search'])
 const conversationStore = useConversationStore()
 const userStore = useUserStore()
 const emitter = useEmitter()
@@ -165,7 +183,7 @@ const contactSubtitle = computed(() => {
   return contact.value?.email || ''
 })
 const openDetails = () => {
-  if (!props.detailsOpen) emitter.emit(EMITTER_EVENTS.CONVERSATION_SIDEBAR_TOGGLE)
+  if (!props.detailsOpen) emit('open-details')
 }
 
 const goBackToList = () => {

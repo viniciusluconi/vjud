@@ -50,9 +50,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconChevron from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconProgress from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconChevron from '~icons/material-symbols/chevron-right-outline'
+import IconProgress from '~icons/material-symbols/progress-activity-outline'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import {
   Collapsible,
   CollapsibleContent,

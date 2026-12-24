@@ -1,6 +1,6 @@
 <script setup>
 import { DateFormatter, getLocalTimeZone } from '@internationalized/date'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {

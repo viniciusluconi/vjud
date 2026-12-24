@@ -117,7 +117,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
 import {
   Select,
   SelectContent,

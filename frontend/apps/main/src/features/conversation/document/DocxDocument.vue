@@ -17,7 +17,7 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { clickBeside } from './clickBeside'
 
 const props = defineProps({

@@ -120,17 +120,17 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
-import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconGroup from '~icons/material-symbols/group-outline-rounded'
-import IconKeep from '~icons/material-symbols/keep-outline-rounded'
-import IconKeepOff from '~icons/material-symbols/keep-off-outline-rounded'
-import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline-rounded'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
-import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
-import IconSell from '~icons/material-symbols/sell-outline-rounded'
-import IconSellFilled from '~icons/material-symbols/sell-rounded'
+import IconCheck from '~icons/material-symbols/check-outline'
+import IconCheckBox from '~icons/material-symbols/check-box-outline'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconGroup from '~icons/material-symbols/group-outline'
+import IconKeep from '~icons/material-symbols/keep-outline'
+import IconKeepOff from '~icons/material-symbols/keep-off-outline'
+import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline'
+import IconSell from '~icons/material-symbols/sell-outline'
+import IconSellFilled from '~icons/material-symbols/sell'
 import {
   ContextMenuItem,
   ContextMenuSeparator,

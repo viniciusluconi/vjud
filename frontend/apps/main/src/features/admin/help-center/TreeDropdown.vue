@@ -79,15 +79,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
-import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline-rounded'
-import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
-import IconCreateNewFolder from '~icons/material-symbols/create-new-folder-outline-rounded'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
-import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
-import IconNoteAdd from '~icons/material-symbols/note-add-outline-rounded'
-import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
-import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
+import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline'
+import IconCreateNewFolder from '~icons/material-symbols/create-new-folder-outline'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconEdit from '~icons/material-symbols/edit-outline'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline'
+import IconNoteAdd from '~icons/material-symbols/note-add-outline'
+import IconVisibility from '~icons/material-symbols/visibility-outline'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

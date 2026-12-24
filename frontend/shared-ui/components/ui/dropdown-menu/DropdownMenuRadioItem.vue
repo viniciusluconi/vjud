@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { DropdownMenuItemIndicator, DropdownMenuRadioItem, useForwardPropsEmits } from 'radix-vue'
-import IconCircleFilled from '~icons/material-symbols/circle-rounded'
+import IconCircleFilled from '~icons/material-symbols/circle'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -29,7 +29,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     v-bind="forwarded"
     :class="
       cn(
-        'relative flex cursor-default select-none items-center min-h-8 gap-2.5 rounded-2xl py-1.5 pl-9 pr-2.5 text-[13px] [&>svg]:size-4 [&>svg]:shrink-0 outline-none transition-colors focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex cursor-default select-none items-center min-h-9 gap-[11px] rounded-xl py-1.5 pl-10 pr-3 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 outline-none transition-colors focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         props.class
       )
     "

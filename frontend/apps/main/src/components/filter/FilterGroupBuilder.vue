@@ -35,7 +35,7 @@
 <script setup>
 import { watch } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
 import { useI18n } from 'vue-i18n'
 import FilterGroupCard from '@/components/filter/FilterGroupCard.vue'
 import ConnectorToggle from '@/components/filter/ConnectorToggle.vue'

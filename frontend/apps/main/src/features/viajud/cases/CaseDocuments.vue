@@ -29,7 +29,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconDocument from '~icons/material-symbols/description-outline-rounded'
+import IconDocument from '~icons/material-symbols/description-outline'
 import { documentUrl } from '@main/api/viajud'
 import ToneBadge from '../components/ToneBadge.vue'
 import { useViajudActions } from '../composables/useViajudActions'

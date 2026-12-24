@@ -19,7 +19,7 @@
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { drawPage, openPdf, scaleForWidth } from './pdf'
 
 // The classes size the canvas, not the spinner.

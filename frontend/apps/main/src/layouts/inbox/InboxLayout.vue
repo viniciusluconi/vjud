@@ -75,7 +75,7 @@ const listMinSize = computed(() =>
 const isListRoute = computed(() => !String(route.name).endsWith('-conversation'))
 
 // [conversationList, conversationDetail]
-const panelSizes = useStorage('inboxPanelSizes', [25, 75])
+const panelSizes = useStorage('inboxPanelSizes', [30, 70])
 
 const onLayoutChange = (sizes) => {
   if (sizes.length === 2) panelSizes.value = sizes

@@ -29,10 +29,10 @@
 <script setup>
 import { toRef, watch } from 'vue'
 import { useSla } from '@main/composables/useSla'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
-import IconError from '~icons/material-symbols/error-outline-rounded'
-import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
-import IconTimer from '~icons/material-symbols/timer-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
+import IconError from '~icons/material-symbols/error-outline'
+import IconSchedule from '~icons/material-symbols/schedule-outline'
+import IconTimer from '~icons/material-symbols/timer-outline'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@shared-ui/components/ui/tooltip'
 const props = defineProps({
   dueAt: String,

@@ -57,7 +57,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
 import { parseDate } from '@internationalized/date'
 import { format, parseISO } from 'date-fns'
 import { useI18n } from 'vue-i18n'

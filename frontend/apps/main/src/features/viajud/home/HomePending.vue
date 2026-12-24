@@ -46,7 +46,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import { buttonVariants } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'
 import SectionCard from '../components/SectionCard.vue'

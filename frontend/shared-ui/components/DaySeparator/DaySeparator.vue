@@ -1,7 +1,7 @@
 <template>
   <!-- A chip centred over the conversation, as in WhatsApp. -->
   <div v-if="variant === 'pill'" class="flex justify-center">
-    <span class="chat-chip rounded-[7.5px] px-3 py-1 text-xs font-medium text-muted-foreground">
+    <span class="chat-chip rounded-[6px] px-3 py-1 text-xs font-semibold text-muted-foreground">
       {{ pillLabel }}
     </span>
   </div>

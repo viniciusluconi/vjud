@@ -1,6 +1,6 @@
 import { useRouter } from 'vue-router'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
-import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
+import IconContactPage from '~icons/material-symbols/contact-page-outline'
 import { useUserStore } from '@main/stores/user'
 import { permissions as perms } from '@main/constants/permissions'
 import api from '@main/api'

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'radix-vue'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({

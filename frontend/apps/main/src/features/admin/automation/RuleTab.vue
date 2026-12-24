@@ -87,7 +87,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconSettings from '~icons/material-symbols/settings-outline-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline'
 import draggable from 'vuedraggable'
 import api from '@/api'
 import { useEmitter } from '@/composables/useEmitter'

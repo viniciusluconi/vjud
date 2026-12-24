@@ -18,7 +18,11 @@
         :min-size="55"
         class="min-w-0 overflow-hidden bg-card"
       >
-        <Conversation :details-open="useDetailsDrawer ? sheetSidebarOpen : sidebarOpen" />
+        <Conversation
+          :details-open="panelVisible && !searchOpen"
+          @open-details="openDetails"
+          @open-search="openSearch"
+        />
       </ResizablePanel>
 
       <!-- Resizable Handle -->
@@ -47,7 +51,7 @@
         @collapse="onSidebarCollapse"
         @expand="onSidebarExpand"
       >
-        <ConversationSideBar />
+        <ConversationSideBar :search-open="searchOpen" @close-search="closeSearch" />
       </ResizablePanel>
     </ResizablePanelGroup>
 
@@ -62,7 +66,7 @@
         :aria-describedby="undefined"
       >
         <SheetTitle class="sr-only">{{ $t('globals.terms.contact') }}</SheetTitle>
-        <ConversationSideBar drawer />
+        <ConversationSideBar drawer :search-open="searchOpen" @close-search="closeSearch" />
       </SheetContent>
     </Sheet>
   </div>
@@ -101,6 +105,7 @@ const sheetSidebarOpen = ref(false)
 
 watch(useDetailsDrawer, () => {
   sheetSidebarOpen.value = false
+  searchOpen.value = false
 })
 
 const showContent = computed(
@@ -112,6 +117,35 @@ const isLoading = computed(
 )
 
 const isDimmed = computed(() => conversationStore.conversation.loading)
+
+// The panel shows the contact, or the search in the conversation's messages. Closing a search that
+// opened the panel closes it too; over the contact's details, it goes back to them.
+const panelVisible = computed(() =>
+  useDetailsDrawer.value ? sheetSidebarOpen.value : sidebarOpen.value
+)
+const searchOpen = ref(false)
+let searchOpenedPanel = false
+
+const openSearch = () => {
+  if (panelVisible.value && searchOpen.value) return
+  searchOpenedPanel = !panelVisible.value
+  if (searchOpenedPanel) toggleSidebar()
+  searchOpen.value = true
+}
+
+const closeSearch = () => {
+  if (searchOpenedPanel && panelVisible.value) {
+    toggleSidebar()
+    // The drawer slides out with the search still in it.
+    if (useDetailsDrawer.value) return
+  }
+  searchOpen.value = false
+}
+
+const openDetails = () => {
+  searchOpen.value = false
+  if (!panelVisible.value) toggleSidebar()
+}
 
 const toggleSidebar = () => {
   if (useDetailsDrawer.value) {
@@ -126,6 +160,7 @@ const toggleSidebar = () => {
 }
 
 const onSidebarCollapse = () => {
+  searchOpen.value = false
   sidebarOpen.value = false
 }
 
@@ -179,6 +214,7 @@ onMounted(() => {
 watch(
   () => props.uuid,
   (newUUID, oldUUID) => {
+    if (searchOpen.value) closeSearch()
     sheetSidebarOpen.value = false
     if (!newUUID || newUUID === oldUUID) return
     fetchConversation(newUUID)

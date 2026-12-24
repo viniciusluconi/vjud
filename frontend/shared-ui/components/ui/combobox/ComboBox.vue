@@ -68,8 +68,8 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
 import { cn } from '@shared-ui/lib/utils'
 import { useRemoteSearch } from '@shared-ui/composables/useRemoteSearch'
 import { Button } from '@shared-ui/components/ui/button'

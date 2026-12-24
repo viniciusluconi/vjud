@@ -16,10 +16,10 @@
 </template>
 
 <script setup>
-import IconError from '~icons/material-symbols/error-outline-rounded'
-import IconInfo from '~icons/material-symbols/info-outline-rounded'
-import IconProgress from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline'
+import IconInfo from '~icons/material-symbols/info-outline'
+import IconProgress from '~icons/material-symbols/progress-activity-outline'
+import IconWarning from '~icons/material-symbols/warning-outline'
 
 const LOOKS = {
   info: {

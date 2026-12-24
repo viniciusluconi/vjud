@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { CalendarNext, useForwardProps } from 'radix-vue'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import { cn } from '../../../lib/utils'
 import { buttonVariants } from '../button'
 

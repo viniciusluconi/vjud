@@ -86,10 +86,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
 import IconSmartphone from '~icons/material-symbols/smartphone-outline'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,

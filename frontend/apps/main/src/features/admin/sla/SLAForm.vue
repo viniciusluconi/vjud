@@ -261,11 +261,11 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema'
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconError from '~icons/material-symbols/error-outline-rounded'
-import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
-import IconTimer from '~icons/material-symbols/timer-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconError from '~icons/material-symbols/error-outline'
+import IconNotifications from '~icons/material-symbols/notifications-outline'
+import IconTimer from '~icons/material-symbols/timer-outline'
 import {
   FormControl,
   FormField,

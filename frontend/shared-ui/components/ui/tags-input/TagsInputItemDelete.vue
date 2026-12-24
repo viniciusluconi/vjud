@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { TagsInputItemDelete, useForwardProps } from 'radix-vue'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({

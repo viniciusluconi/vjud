@@ -71,7 +71,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarImage, AvatarFallback } from '.'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import VuePictureCropper, { cropper } from 'vue-picture-cropper'
 import { Button } from '../button'
 import {

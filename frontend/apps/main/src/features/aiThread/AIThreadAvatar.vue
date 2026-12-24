@@ -17,7 +17,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 
 const props = defineProps({

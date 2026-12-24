@@ -4,7 +4,7 @@
   <router-link
     :to="threadRoute"
     :aria-current="isCurrent ? 'page' : undefined"
-    class="group relative flex h-[72px] cursor-pointer items-center gap-[15px] rounded-lg pl-[13px] pr-4 transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    class="group relative flex h-[72px] cursor-pointer items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     :class="isCurrent ? 'bg-[var(--chat-selected)]' : 'can-hover:hover:bg-[var(--chat-hover)]'"
     data-testid="ai-thread-row"
   >
@@ -12,18 +12,18 @@
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline justify-between gap-2">
-        <h3 class="min-w-0 truncate text-base font-normal leading-[22px] text-foreground" :title="thread.name">
+        <h3 class="min-w-0 truncate text-base font-normal leading-6 text-foreground" :title="thread.name">
           {{ thread.name }}
         </h3>
         <span
           v-if="thread.last"
           class="shrink-0 whitespace-nowrap text-xs tabular-nums"
-          :class="isUnread ? 'font-medium text-success' : 'text-muted-foreground'"
+          :class="isUnread ? 'font-semibold text-success' : 'text-muted-foreground'"
         >
           {{ time }}
         </span>
       </div>
-      <div class="flex items-center gap-1">
+      <div class="mt-0.5 flex h-5 items-center gap-1">
         <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
           <template v-if="thread.last">
             <IconReply
@@ -43,13 +43,13 @@
         </span>
         <span
           v-if="isUnread"
-          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-semibold text-white"
+          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1 text-xs font-semibold text-white"
           :aria-label="t('aiThread.unreadCount', thread.unread)"
         >
           {{ thread.unread > 99 ? '99+' : thread.unread }}
         </span>
         <IconKeep
-          class="size-4 shrink-0 rotate-45 text-muted-foreground"
+          class="size-5 shrink-0 text-muted-foreground"
           role="img"
           :aria-label="t('aiThread.pinned')"
         />
@@ -62,8 +62,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconKeep from '~icons/material-symbols/keep-outline-rounded'
-import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline'
+import IconReply from '~icons/material-symbols/reply-outline'
 import AIThreadAvatar from './AIThreadAvatar.vue'
 import { listTime, quoteText } from './aiThread.js'
 

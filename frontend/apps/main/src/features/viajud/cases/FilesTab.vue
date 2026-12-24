@@ -36,7 +36,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconView from '~icons/material-symbols/visibility-outline-rounded'
+import IconView from '~icons/material-symbols/visibility-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import NoteBox from '../components/NoteBox.vue'
 import SectionCard from '../components/SectionCard.vue'

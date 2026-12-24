@@ -90,7 +90,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconChart from '~icons/material-symbols/bar-chart-outline-rounded'
+import IconChart from '~icons/material-symbols/bar-chart-outline'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'

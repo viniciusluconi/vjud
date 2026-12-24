@@ -14,7 +14,9 @@ export const buttonVariants = cva(
           'border border-input bg-transparent can-hover:hover:bg-[var(--chat-hover)] can-hover:hover:text-foreground',
         secondary:
           'bg-secondary text-secondary-foreground can-hover:hover:bg-secondary/80',
-        ghost: 'can-hover:hover:bg-[var(--chat-hover)] can-hover:hover:text-foreground',
+        // The circle stays while the button's menu is open, as in WhatsApp.
+        ghost:
+          'can-hover:hover:bg-[var(--chat-hover)] can-hover:hover:text-foreground data-[state=open]:bg-[var(--chat-hover)]',
         link: 'text-muted-foreground underline underline-offset-4 can-hover:hover:text-foreground active:scale-100'
       },
       size: {

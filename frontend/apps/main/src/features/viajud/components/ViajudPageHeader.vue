@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Separator } from '@shared-ui/components/ui/separator'
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'

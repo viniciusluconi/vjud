@@ -146,11 +146,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
-import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import {
   AlertDialog,

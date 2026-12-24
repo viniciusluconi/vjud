@@ -20,10 +20,23 @@ vi.mock('@main/stores/conversation', () => ({
   })
 }))
 vi.mock('@main/features/conversation/Conversation.vue', () => ({
-  default: { props: ['detailsOpen'], setup: () => () => h('div') }
+  default: {
+    props: ['detailsOpen'],
+    emits: ['open-details', 'open-search'],
+    setup: (props, { emit }) => () => h('div', { 'data-details-open': String(props.detailsOpen) }, [
+      h('button', { 'data-test': 'open-search', onClick: () => emit('open-search') }),
+      h('button', { 'data-test': 'open-details', onClick: () => emit('open-details') })
+    ])
+  }
 }))
 vi.mock('@main/features/conversation/sidebar/ConversationSideBar.vue', () => ({
-  default: { setup: () => () => h('div') }
+  default: {
+    props: ['searchOpen'],
+    emits: ['close-search'],
+    setup: (props, { emit }) => () => h('div', { 'data-search-open': String(props.searchOpen) }, [
+      h('button', { 'data-test': 'close-search', onClick: () => emit('close-search') })
+    ])
+  }
 }))
 
 import ConversationDetailView from './ConversationDetailView.vue'
@@ -203,5 +216,50 @@ describe('conversation sidebar preferences', () => {
     await settle()
     expect(sidebar().getAttribute('data-state')).toBe('expanded')
     expect(localStorage.getItem('conversationSidebarOpen')).toBe('true')
+  })
+})
+
+describe('search in the conversation', () => {
+  const click = async (name) => {
+    host.querySelector(`[data-test="${name}"]`).click()
+    await settle()
+  }
+  const searchOpen = () => host.querySelector('[data-search-open]').getAttribute('data-search-open')
+  const detailsOpen = () => host.querySelector('[data-details-open]').getAttribute('data-details-open')
+
+  it('opens a closed panel, and closes it again', async () => {
+    localStorage.setItem('conversationSidebarOpen', 'false')
+    containerWidth.value = 1000
+    await mount()
+    await click('open-search')
+    expect(sidebar().getAttribute('data-state')).toBe('expanded')
+    expect(searchOpen()).toBe('true')
+    expect(detailsOpen()).toBe('false')
+    await click('close-search')
+    expect(sidebar().getAttribute('data-state')).toBe('collapsed')
+    expect(searchOpen()).toBe('false')
+  })
+
+  it('goes back to the contact details it was opened over', async () => {
+    localStorage.setItem('conversationSidebarOpen', 'true')
+    containerWidth.value = 1000
+    await mount()
+    await click('open-search')
+    expect(searchOpen()).toBe('true')
+    await click('close-search')
+    expect(sidebar().getAttribute('data-state')).toBe('expanded')
+    expect(searchOpen()).toBe('false')
+    expect(detailsOpen()).toBe('true')
+  })
+
+  it('gives way to the contact details when the contact is clicked', async () => {
+    localStorage.setItem('conversationSidebarOpen', 'false')
+    containerWidth.value = 1000
+    await mount()
+    await click('open-search')
+    await click('open-details')
+    expect(sidebar().getAttribute('data-state')).toBe('expanded')
+    expect(searchOpen()).toBe('false')
+    expect(detailsOpen()).toBe('true')
   })
 })

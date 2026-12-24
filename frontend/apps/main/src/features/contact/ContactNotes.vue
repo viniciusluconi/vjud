@@ -204,10 +204,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
-import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconSchedule from '~icons/material-symbols/schedule-outline'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { useEmitter } from '@main/composables/useEmitter'

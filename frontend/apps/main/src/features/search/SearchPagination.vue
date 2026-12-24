@@ -45,8 +45,8 @@
 <script setup>
 const STEP_BUTTON_CLASS = 'max-sm:size-10'
 
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Select,

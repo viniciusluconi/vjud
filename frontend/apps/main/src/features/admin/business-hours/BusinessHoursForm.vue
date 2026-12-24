@@ -197,7 +197,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/u
 import { cn } from '@shared-ui/lib/utils.js'
 import { format } from 'date-fns'
 import { WEEKDAYS } from '@main/constants/date.js'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
 import { useI18n } from 'vue-i18n'
 import SimpleTable from '@main/components/table/SimpleTable.vue'
 import {

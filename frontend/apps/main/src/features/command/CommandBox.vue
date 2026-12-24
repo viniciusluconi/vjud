@@ -119,8 +119,8 @@ const ASYNC_SEARCH_DEBOUNCE = 250
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import {
   CommandDialog,
   CommandEmpty,

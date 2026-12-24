@@ -11,7 +11,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import IconProgress from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgress from '~icons/material-symbols/progress-activity-outline'
 import { Badge } from '@shared-ui/components/ui/badge'
 
 const LOOKS = {

@@ -2,7 +2,7 @@
   <!-- WhatsApp Web's notice above the chat list, while this browser gets no push notifications. -->
   <section
     v-if="visible"
-    class="mx-3 mb-2 flex shrink-0 items-center gap-4 rounded-xl bg-[var(--chat-bubble-out)] py-3 pl-4 pr-3"
+    class="mx-5 mb-2 mt-1 flex shrink-0 items-center gap-4 rounded-xl bg-[var(--chat-bubble-out)] py-3 pl-4 pr-3"
     :aria-label="t('notification.banner.title')"
   >
     <IconNotificationsOff class="size-8 shrink-0 text-primary" aria-hidden="true" />
@@ -39,8 +39,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEventListener, useStorage } from '@vueuse/core'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { usePushNotifications } from '@/composables/usePushNotifications'

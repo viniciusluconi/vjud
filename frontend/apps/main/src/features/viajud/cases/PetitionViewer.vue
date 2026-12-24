@@ -56,9 +56,9 @@
 import { onMounted, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconCollapse from '~icons/material-symbols/close-fullscreen-outline-rounded'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconExpand from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconCollapse from '~icons/material-symbols/close-fullscreen-outline'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconExpand from '~icons/material-symbols/open-in-full-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import FilePane from '../components/FilePane.vue'
 

@@ -5,6 +5,7 @@
       <QuotedMessage
         :quote="quote"
         compact
+        :thumbnail="false"
         class="flex-1 !rounded-none !bg-transparent"
         @open="openQuoted"
       />
@@ -21,7 +22,7 @@
 </template>
 
 <script setup>
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import QuotedMessage from '@main/features/conversation/message/QuotedMessage.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'

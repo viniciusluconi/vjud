@@ -1,6 +1,6 @@
 <template>
   <!-- Each AI assistant's conversation with the team, always first in the list. -->
-  <div v-if="store.canSee && store.threads.length" :aria-label="t('aiThread.listLabel')" role="group">
+  <div v-if="store.canSee && store.threads.length" :aria-label="t('aiThread.listLabel')" role="group" class="mb-1 flex flex-col gap-1">
     <AIThreadListItem v-for="thread in store.threads" :key="thread.assistant_id" :thread="thread" />
   </div>
 </template>

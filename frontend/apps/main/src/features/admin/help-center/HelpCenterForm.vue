@@ -788,10 +788,10 @@ import {
   FormMessage,
   FormDescription
 } from '@shared-ui/components/ui/form/index.js'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
-import IconInfo from '~icons/material-symbols/info-outline-rounded'
-import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
+import IconInfo from '~icons/material-symbols/info-outline'
+import IconLightMode from '~icons/material-symbols/light-mode-outline'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert/index.js'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'

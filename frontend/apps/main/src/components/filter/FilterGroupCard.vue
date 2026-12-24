@@ -38,8 +38,8 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconDelete from '~icons/material-symbols/delete-outline'
 import { useI18n } from 'vue-i18n'
 import CloseButton from '@/components/button/CloseButton.vue'
 import FilterRow from '@/components/filter/FilterRow.vue'

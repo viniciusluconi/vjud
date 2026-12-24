@@ -2,7 +2,7 @@
 import { Primitive } from 'reka-ui'
 import { cn } from '@shared-ui/lib/utils'
 import { buttonVariants } from '.'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 const props = defineProps({
   variant: { type: null, required: false },
   size: { type: null, required: false },

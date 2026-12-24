@@ -52,12 +52,12 @@ import WidgetConditions from './WidgetConditions.vue'
 import { createCampaignSchema, defaultCampaign, newCampaignId } from './livechatFormSchema.js'
 import { handleHTTPError } from '@shared-ui/utils/http'
 import { isGoDuration } from '@shared-ui/utils/string'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconBlock from '~icons/material-symbols/block-outline-rounded'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconBlock from '~icons/material-symbols/block-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
+import IconExpandMore from '~icons/material-symbols/expand-more'
 
 const MAX_CAMPAIGNS = 50
 const STAT_KEYS = ['displayed', 'opened', 'dismissed', 'replied']

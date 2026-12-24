@@ -18,8 +18,8 @@ const delegatedProps = reactiveOmit(props, "class");
     v-bind="delegatedProps"
     :class="
       cn(
-        'px-2.5 py-1.5 text-[13px] font-semibold text-foreground',
-        inset && 'pl-9',
+        'px-[11px] py-1.5 text-sm font-semibold text-foreground',
+        inset && 'pl-10',
         props.class,
       )
     "

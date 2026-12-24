@@ -247,12 +247,12 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
-import IconMood from '~icons/material-symbols/mood-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSendFilled from '~icons/material-symbols/send-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconHeadphones from '~icons/material-symbols/headphones-outline'
+import IconMood from '~icons/material-symbols/mood-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSendFilled from '~icons/material-symbols/send'
 import {
   AlertDialog,
   AlertDialogAction,

@@ -1,8 +1,15 @@
 <template>
   <!-- WhatsApp Web's contact info drawer: a header with close (or back from a list) and the title,
        then the contact, "Media, links and docs" and the conversation's own sections, without tabs. -->
-  <div class="flex h-full min-h-0 flex-col bg-card">
-    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-border px-2">
+  <ConversationSearchPanel
+    v-if="searchOpen && conversationStore.current?.uuid"
+    :key="conversationStore.current.uuid"
+    :conversation-uuid="conversationStore.current.uuid"
+    :drawer="drawer"
+    @close="emit('close-search')"
+  />
+  <div v-else class="flex h-full min-h-0 flex-col bg-card">
+    <header class="flex h-16 shrink-0 items-center gap-2 px-2.5">
       <Button
         v-if="view === 'details'"
         type="button"
@@ -71,7 +78,7 @@
           <div :class="PANEL_DIVIDER_CLASS" />
 
           <!-- Assignment as WhatsApp's setting rows: the setting, and its value underneath. -->
-          <div v-if="section.id === 'actions'" class="space-y-0.5 px-2 py-2">
+          <div v-if="section.id === 'actions'" class="px-2.5 py-2">
             <SelectAgentCombobox
               v-model="conversationStore.current.assigned_user_id"
               include-none
@@ -129,8 +136,8 @@
               </template>
             </SelectComboBox>
 
-            <div v-if="conversationStore.current" class="flex items-start gap-4 rounded-xl px-4 py-2">
-              <IconSell :class="[PANEL_ICON_CLASS, 'mt-2']" aria-hidden="true" />
+            <div v-if="conversationStore.current" class="flex items-start gap-[22px] rounded-xl py-2 pl-7 pr-5">
+              <IconSell :class="[PANEL_ICON_CLASS, 'mt-1.5']" aria-hidden="true" />
               <div class="min-w-0 flex-1">
                 <SelectTagCombobox
                   multiple
@@ -178,13 +185,13 @@
           </div>
 
           <!-- The notes carry their own heading, next to "New note". -->
-          <div v-else-if="section.id === 'contact_notes'" class="px-6 pb-4 pt-2">
+          <div v-else-if="section.id === 'contact_notes'" class="px-5 pb-4 pt-2">
             <ContactNotes :contact-id="conversationStore.current.contact.id" compact />
           </div>
 
           <template v-else>
             <h3 :class="PANEL_HEADING_CLASS">{{ section.label }}</h3>
-            <div class="px-6 pb-4 pt-1">
+            <div class="px-5 pb-4 pt-1">
               <ConversationInfo v-if="section.id === 'information'" />
               <CustomAttributes
                 v-else-if="section.id === 'contact_attributes'"
@@ -213,17 +220,17 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
-import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconFlag from '~icons/material-symbols/flag-outline-rounded'
-import IconGroup from '~icons/material-symbols/group-outline-rounded'
-import IconPerson from '~icons/material-symbols/person-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconEdit from '~icons/material-symbols/edit-outline'
+import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconFlag from '~icons/material-symbols/flag-outline'
+import IconGroup from '~icons/material-symbols/group-outline'
+import IconPerson from '~icons/material-symbols/person-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSell from '~icons/material-symbols/sell-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useConversationStore } from '@/stores/conversation'
@@ -233,6 +240,7 @@ import { COPILOT_NAME } from '@/constants/copilot'
 import ConversationInfo from './ConversationInfo.vue'
 import ConversationSideBarContact from '@/features/conversation/sidebar/ConversationSideBarContact.vue'
 import CopilotPanel from '@/features/conversation/sidebar/CopilotPanel.vue'
+import ConversationSearchPanel from './ConversationSearchPanel.vue'
 import SharedMediaPanel from './SharedMediaPanel.vue'
 import SharedMediaSummary from './SharedMediaSummary.vue'
 import { useSharedFileOpener } from './useSharedFileOpener'
@@ -266,8 +274,11 @@ const ROW_CHEVRON_CLASS = 'size-4 shrink-0 text-muted-foreground'
 
 const props = defineProps({
   // Shown as a drawer over the conversation (narrow screens) rather than beside it.
-  drawer: { type: Boolean, default: false }
+  drawer: { type: Boolean, default: false },
+  // The search in the conversation's messages takes the panel's place.
+  searchOpen: { type: Boolean, default: false }
 })
+const emit = defineEmits(['close-search'])
 
 const customAttributeStore = useCustomAttributeStore()
 const emitter = useEmitter()

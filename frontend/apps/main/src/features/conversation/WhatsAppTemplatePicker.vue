@@ -89,8 +89,8 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconSearch from '~icons/material-symbols/search-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Input } from '@shared-ui/components/ui/input'

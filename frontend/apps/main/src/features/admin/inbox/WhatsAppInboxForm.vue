@@ -235,8 +235,8 @@ import { Textarea } from '@shared-ui/components/ui/textarea/index.js'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import CopyButton from '@/components/button/CopyButton.vue'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({

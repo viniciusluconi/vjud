@@ -31,7 +31,7 @@ import InboxDataTableDropDown from '@main/features/admin/inbox/InboxDataTableDro
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline'
 import { Badge } from '@shared-ui/components/ui/badge/index.js'
 import DataTable from '@main/components/datatable/DataTable.vue'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'

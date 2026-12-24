@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { DropdownMenuSubTrigger, useForwardProps } from 'radix-vue'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -26,7 +26,7 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
     :class="
       cn(
-        'flex cursor-default select-none items-center min-h-8 gap-2.5 rounded-2xl px-2.5 py-1.5 text-[13px] [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:mr-0 outline-none focus:bg-[var(--chat-hover)] data-[state=open]:bg-[var(--chat-hover)]',
+        'flex cursor-default select-none items-center min-h-9 gap-[11px] rounded-xl pl-[11px] pr-3 py-1.5 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:mr-0 outline-none focus:bg-[var(--chat-hover)] data-[state=open]:bg-[var(--chat-hover)]',
         props.class
       )
     "

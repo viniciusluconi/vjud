@@ -73,7 +73,7 @@ func handleSearchContacts(r *fastglue.Request) error {
 }
 
 func handlePaginatedSearchConversations(r *fastglue.Request) error {
-	app, user, q, err := searchInputs(r)
+	app, user, q, err := searchInputs(r, minSearchQueryLength)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -93,11 +93,19 @@ func handlePaginatedSearchConversations(r *fastglue.Request) error {
 	})
 }
 
+// handlePaginatedSearchMessages searches the messages of every conversation the agent can read, or of
+// one of them with conversation_uuid, where a single character is enough.
 func handlePaginatedSearchMessages(r *fastglue.Request) error {
-	app, user, q, err := searchInputs(r)
+	conversationUUID := string(r.RequestCtx.QueryArgs().Peek("conversation_uuid"))
+	minLength := minSearchQueryLength
+	if conversationUUID != "" {
+		minLength = 1
+	}
+	app, user, q, err := searchInputs(r, minLength)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
+	q.ConversationUUID = conversationUUID
 	scope, err := readScope(app, user.ID)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
@@ -114,8 +122,8 @@ func handlePaginatedSearchMessages(r *fastglue.Request) error {
 	})
 }
 
-func searchInputs(r *fastglue.Request) (*App, amodels.User, smodels.Query, error) {
-	app, user, term, err := searchTerm(r)
+func searchInputs(r *fastglue.Request, minLength int) (*App, amodels.User, smodels.Query, error) {
+	app, user, term, err := searchTermOf(r, minLength)
 	if err != nil {
 		return app, user, smodels.Query{}, err
 	}
@@ -131,11 +139,15 @@ func searchInputs(r *fastglue.Request) (*App, amodels.User, smodels.Query, error
 }
 
 func searchTerm(r *fastglue.Request) (*App, amodels.User, string, error) {
+	return searchTermOf(r, minSearchQueryLength)
+}
+
+func searchTermOf(r *fastglue.Request, minLength int) (*App, amodels.User, string, error) {
 	app := r.Context.(*App)
 	user, _ := r.RequestCtx.UserValue("user").(amodels.User)
 	term := string(r.RequestCtx.QueryArgs().Peek("query"))
-	if len(term) < minSearchQueryLength {
-		return app, user, "", envelope.NewError(envelope.InputError, app.i18n.Ts("search.minQueryLength", "length", fmt.Sprintf("%d", minSearchQueryLength)), nil)
+	if len(term) < minLength {
+		return app, user, "", envelope.NewError(envelope.InputError, app.i18n.Ts("search.minQueryLength", "length", fmt.Sprintf("%d", minLength)), nil)
 	}
 	return app, user, term, nil
 }

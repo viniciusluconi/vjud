@@ -32,7 +32,7 @@
     />
     <!-- Replying, the pill opens into a rounded box with the quoted message above the input, as in WhatsApp. -->
     <div
-      class="relative flex min-h-[52px] min-w-0 flex-1 flex-col bg-card p-1.5 shadow-[0_0_3px_rgba(0,0,0,0.06),0_2px_6px_rgba(0,0,0,0.05)]"
+      class="relative flex min-h-[52px] min-w-0 flex-1 flex-col bg-card p-1.5 shadow-[0_1px_6px_rgb(0_0_0/0.12)]"
       :class="[$slots.header ? 'rounded-[20px]' : 'rounded-[26px]', pillClass]"
     >
       <div v-if="$slots.header" class="pb-1">
@@ -59,7 +59,7 @@
           </TooltipTrigger>
           <TooltipContent>{{ $t('globals.terms.more') }}</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent side="top" align="start" :side-offset="10" class="min-w-56">
+        <DropdownMenuContent side="top" align="start" :side-offset="10">
           <!-- WhatsApp Web's attach entries, each opening the picker on its own kind of file. -->
           <DropdownMenuItem @click="triggerFileUpload('document')">
             <IconDescription />
@@ -307,20 +307,20 @@ import { onClickOutside } from '@vueuse/core'
 import { Button } from '@shared-ui/components/ui/button'
 import { Toggle } from '@shared-ui/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
-import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
-import IconBolt from '~icons/material-symbols/bolt-outline-rounded'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
-import IconDescription from '~icons/material-symbols/description-outline-rounded'
-import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
-import IconMic from '~icons/material-symbols/mic-outline-rounded'
-import IconMood from '~icons/material-symbols/mood-outline-rounded'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSendFilled from '~icons/material-symbols/send-rounded'
-import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline'
+import IconBolt from '~icons/material-symbols/bolt-outline'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
+import IconDescription from '~icons/material-symbols/description-outline'
+import IconHeadphones from '~icons/material-symbols/headphones-outline'
+import IconMic from '~icons/material-symbols/mic-outline'
+import IconMood from '~icons/material-symbols/mood-outline'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSendFilled from '~icons/material-symbols/send'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline'
 import {
   DropdownMenu,
   DropdownMenuTrigger,

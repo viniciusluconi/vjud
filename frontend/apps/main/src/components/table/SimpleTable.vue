@@ -69,7 +69,7 @@
 </template>
 
 <script setup>
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Skeleton } from '@shared-ui/components/ui/skeleton'
 

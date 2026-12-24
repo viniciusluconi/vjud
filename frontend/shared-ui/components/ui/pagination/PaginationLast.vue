@@ -1,6 +1,6 @@
 <script setup>
 import { Button } from '../button';
-import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline'
 import { PaginationLast } from 'reka-ui';
 import { computed } from 'vue';
 

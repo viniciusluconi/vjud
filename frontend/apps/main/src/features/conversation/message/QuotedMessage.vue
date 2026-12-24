@@ -12,7 +12,10 @@
     <!-- WhatsApp's padding around a name line and up to three lines of text (82px). -->
     <span
       class="flex min-w-0 flex-1 flex-col justify-center pr-3"
-      :class="compact ? 'min-h-[59px] pb-2.5 pl-[11px] pt-[7px]' : 'pb-2 pl-2 pt-1'"
+      :class="[
+        compact ? 'pb-2.5 pl-[11px] pt-[7px]' : 'pb-2 pl-2 pt-1',
+        compact && (isVisual && !thumbnail ? 'min-h-[83px]' : 'min-h-[59px]')
+      ]"
     >
       <span
         v-if="name"
@@ -33,7 +36,7 @@
         />
       </span>
     </span>
-    <!-- Above the composer WhatsApp crops the picture to an 83px square, whatever its shape. -->
+    <!-- In the compact card the picture is cropped to an 83px square, whatever its shape. -->
     <img
       v-if="thumbnailURL"
       :src="thumbnailURL"
@@ -48,11 +51,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDescription from '~icons/material-symbols/description-outline-rounded'
-import IconMic from '~icons/material-symbols/mic-outline-rounded'
-import IconPhotoCamera from '~icons/material-symbols/photo-camera-outline-rounded'
-import IconSticker from '~icons/material-symbols/sticker-outline-rounded'
-import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline'
+import IconMic from '~icons/material-symbols/mic-outline'
+import IconImage from '~icons/material-symbols/image-outline'
+import IconSticker from '~icons/material-symbols/sticker-outline'
+import IconVideocam from '~icons/material-symbols/videocam-outline'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { formatWhatsAppText } from './whatsappFormat.js'
@@ -64,7 +67,9 @@ const props = defineProps({
   // Clicking the quote opens the quoted message in the chat.
   interactive: { type: Boolean, default: true },
   // Above the composer, two lines as in WhatsApp.
-  compact: { type: Boolean, default: false }
+  compact: { type: Boolean, default: false },
+  // Without it, the compact card of a picture or video keeps its 83px height, as in WhatsApp's composer.
+  thumbnail: { type: Boolean, default: true }
 })
 const emit = defineEmits(['open'])
 
@@ -85,7 +90,7 @@ const name = computed(() => {
   return ''
 })
 
-const MEDIA_ICONS = { image: IconPhotoCamera, video: IconVideocam, audio: IconMic, sticker: IconSticker, document: IconDescription }
+const MEDIA_ICONS = { image: IconImage, video: IconVideocam, audio: IconMic, sticker: IconSticker, document: IconDescription }
 const mediaIcon = computed(() => (props.quote.missing ? null : MEDIA_ICONS[props.quote.media] || null))
 
 const label = computed(() => {
@@ -101,9 +106,11 @@ const body = computed(() => (props.quote.text && !props.quote.missing ? formatWh
 const escapeHTML = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
+const isVisual = computed(() => ['image', 'video', 'sticker'].includes(props.quote.media))
+
 // A picture or video shows a small square of itself on the right, while it is in the loaded chat.
 const thumbnailURL = computed(() => {
-  if (!['image', 'video', 'sticker'].includes(props.quote.media) || !props.quote.uuid) return ''
+  if (!props.thumbnail || !isVisual.value || !props.quote.uuid) return ''
   const original = conversationStore.conversationMessages?.find((m) => m.uuid === props.quote.uuid)
   const file = nonInlineAttachments(original).find((a) => isPicture(a) || isVideo(a))
   if (!file) return ''

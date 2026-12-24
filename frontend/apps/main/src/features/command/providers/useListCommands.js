@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconCheckBox from '~icons/material-symbols/check-box-outline'
 import { useConversationStore } from '@main/stores/conversation'
 import { useBulkActionPermissions } from '@main/composables/useBulkActionPermissions'
 import { SECTIONS } from '../sections'

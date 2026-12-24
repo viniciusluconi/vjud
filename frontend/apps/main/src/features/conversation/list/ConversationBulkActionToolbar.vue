@@ -93,11 +93,11 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconGroup from '~icons/material-symbols/group-outline-rounded'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
-import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconGroup from '~icons/material-symbols/group-outline'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconSell from '~icons/material-symbols/sell-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'

@@ -1,4 +1,4 @@
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 
 export const CHANNEL_ICONS = {

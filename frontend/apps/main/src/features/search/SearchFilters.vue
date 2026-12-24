@@ -97,9 +97,9 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
-import IconTune from '~icons/material-symbols/tune-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconTune from '~icons/material-symbols/tune-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import {

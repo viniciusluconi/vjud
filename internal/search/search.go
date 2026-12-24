@@ -14,6 +14,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	models "github.com/abhinavxd/libredesk/internal/search/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
 	"github.com/lib/pq"
@@ -249,7 +250,16 @@ func (s *Manager) searchMessages(query models.Query, scope models.ReadScope, pag
 	for model, f := range s.filterFields {
 		fields[model] = f
 	}
-	sql, args, err := s.buildQuery(s.q.SearchMessages, query, scope, orderBy, fields, messageCursorCondition)
+	base := s.q.SearchMessages
+	if query.ConversationUUID != "" {
+		// Parsed to a canonical UUID, so it is safe to put in the query; the filters and cursor number their own arguments.
+		id, err := uuid.Parse(query.ConversationUUID)
+		if err != nil {
+			return nil, false, "", envelope.NewError(envelope.InputError, s.i18n.T("globals.messages.invalidFilters"), nil)
+		}
+		base += fmt.Sprintf(" AND conversations.uuid = '%s'::uuid", id.String())
+	}
+	sql, args, err := s.buildQuery(base, query, scope, orderBy, fields, messageCursorCondition)
 	if err != nil {
 		return nil, false, "", err
 	}

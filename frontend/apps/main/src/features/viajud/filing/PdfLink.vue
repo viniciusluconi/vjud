@@ -12,7 +12,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconPdf from '~icons/material-symbols/picture-as-pdf-outline-rounded'
+import IconPdf from '~icons/material-symbols/picture-as-pdf-outline'
 
 defineProps({ name: { type: String, required: true } })
 defineEmits(['open'])

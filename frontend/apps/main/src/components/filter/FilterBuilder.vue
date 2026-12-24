@@ -137,7 +137,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAdd from '~icons/material-symbols/add-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { useI18n } from 'vue-i18n'

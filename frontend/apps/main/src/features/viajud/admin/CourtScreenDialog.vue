@@ -111,9 +111,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDown from '~icons/material-symbols/arrow-downward-rounded'
-import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
-import IconUp from '~icons/material-symbols/arrow-upward-rounded'
+import IconDown from '~icons/material-symbols/arrow-downward'
+import IconRefresh from '~icons/material-symbols/refresh-outline'
+import IconUp from '~icons/material-symbols/arrow-upward'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import {

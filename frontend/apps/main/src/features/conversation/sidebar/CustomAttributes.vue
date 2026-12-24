@@ -136,7 +136,7 @@
 
 <script setup>
 import { ref, useId } from 'vue'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline'
 import * as z from 'zod'
 import { Input } from '@shared-ui/components/ui/input'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'

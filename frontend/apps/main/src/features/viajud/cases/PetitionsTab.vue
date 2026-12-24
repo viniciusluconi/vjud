@@ -93,9 +93,9 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
-import IconView from '~icons/material-symbols/visibility-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconView from '~icons/material-symbols/visibility-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

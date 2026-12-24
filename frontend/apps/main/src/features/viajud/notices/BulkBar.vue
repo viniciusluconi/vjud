@@ -65,10 +65,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconFile from '~icons/material-symbols/draw-outline-rounded'
-import IconGenerate from '~icons/material-symbols/edit-document-outline-rounded'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconFile from '~icons/material-symbols/draw-outline'
+import IconGenerate from '~icons/material-symbols/edit-document-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

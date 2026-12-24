@@ -316,8 +316,8 @@ import Editor from '@/components/editor/ConversationEditor.vue'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
 import { UserTypeAgent } from '@/constants/user'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconIdCard from '~icons/material-symbols/id-card-outline'
 import { validateEmail } from '@shared-ui/utils/string'
 import {
   ROW_CLASS,

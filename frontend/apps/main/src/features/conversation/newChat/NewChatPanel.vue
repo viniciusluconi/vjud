@@ -14,7 +14,7 @@
       data-testid="new-chat-panel"
       @keydown.esc.stop="onEscape"
     >
-      <header class="flex h-14 shrink-0 items-center gap-3 pl-2 pr-4">
+      <header class="flex h-16 shrink-0 items-center gap-2 px-2.5">
         <Button
           type="button"
           variant="ghost"
@@ -25,7 +25,7 @@
         >
           <IconArrowBack aria-hidden="true" />
         </Button>
-        <h2 class="min-w-0 flex-1 truncate text-base font-medium">{{ title }}</h2>
+        <h2 class="min-w-0 flex-1 truncate text-base font-normal">{{ title }}</h2>
       </header>
 
       <!-- With more than one connected number, which one the message leaves from. -->
@@ -157,9 +157,9 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline'
+import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
 import SearchInput from '@shared-ui/components/SearchInput.vue'

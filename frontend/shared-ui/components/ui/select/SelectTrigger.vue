@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectIcon, SelectTrigger, useForwardProps } from 'radix-vue'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
 import { cn } from '@shared-ui/lib/utils'
 
 const props = defineProps({

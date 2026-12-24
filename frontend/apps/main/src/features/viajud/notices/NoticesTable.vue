@@ -153,8 +153,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAll from '~icons/material-symbols/check-outline-rounded'
-import IconSome from '~icons/material-symbols/remove-outline-rounded'
+import IconAll from '~icons/material-symbols/check-outline'
+import IconSome from '~icons/material-symbols/remove-outline'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useViajudStore } from '@main/stores/viajud'
 import CaseOwner from '../components/CaseOwner.vue'

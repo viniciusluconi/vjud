@@ -57,8 +57,8 @@
 </template>
 
 <script setup>
-import IconDownload from '~icons/material-symbols/download-outline-rounded'
-import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline'
+import IconInfo from '~icons/material-symbols/info-outline'
 import { useAppSettingsStore } from '@/stores/appSettings'
 const appSettingsStore = useAppSettingsStore()
 </script>

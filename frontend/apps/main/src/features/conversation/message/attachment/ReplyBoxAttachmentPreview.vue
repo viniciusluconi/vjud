@@ -44,8 +44,8 @@
 <script setup>
 import { computed } from 'vue'
 import { formatBytes } from '@shared-ui/utils/file'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline'
+import IconClose from '~icons/material-symbols/close-outline'
 import { DotLoader } from '@shared-ui/components/ui/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 

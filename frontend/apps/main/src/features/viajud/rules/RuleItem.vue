@@ -57,9 +57,9 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconEdit from '~icons/material-symbols/edit-outline-rounded'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline'
+import IconEdit from '~icons/material-symbols/edit-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import {

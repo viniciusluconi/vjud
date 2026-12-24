@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from '@vueuse/core'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
 import {
   DialogClose,
   DialogContent,

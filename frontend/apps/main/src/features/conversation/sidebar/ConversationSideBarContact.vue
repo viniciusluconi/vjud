@@ -1,9 +1,9 @@
 <template>
   <div class="min-w-0">
     <!-- WhatsApp's contact info: the photo, name and number in the middle, then round actions. -->
-    <div class="flex flex-col items-center px-6 pb-5 pt-7 text-center">
+    <div class="flex flex-col items-center p-5 text-center">
       <div class="relative">
-        <Avatar class="size-24">
+        <Avatar class="size-[120px]">
           <AvatarImage :src="contact?.avatar_url || ''" class="object-cover" />
           <AvatarFallback :name="conversationStore.currentContactName" />
         </Avatar>
@@ -11,19 +11,19 @@
           v-if="isLivechat"
           :status="contactStatus"
           size="lg"
-          class="absolute bottom-1.5 right-1.5"
+          class="absolute bottom-2 right-2"
         />
       </div>
-      <h3 class="mt-4 max-w-full text-xl font-medium leading-7 [overflow-wrap:anywhere]">
+      <h3 class="mt-2.5 max-w-full text-2xl font-normal leading-8 [overflow-wrap:anywhere]">
         {{ conversationStore.currentContactName }}
       </h3>
       <p
         v-if="subtitle"
-        class="mt-0.5 max-w-full text-[15px] leading-5 text-muted-foreground [overflow-wrap:anywhere]"
+        class="mt-2.5 max-w-full text-base leading-6 text-muted-foreground [overflow-wrap:anywhere]"
       >
         {{ subtitle }}
       </p>
-      <div class="mt-5 flex justify-center gap-3">
+      <div class="mt-2 flex justify-center">
         <button type="button" :class="ACTION_CLASS" @click="emit('open-copilot')">
           <span :class="ACTION_CIRCLE_CLASS"><JunoIcon class="text-primary" /></span>
           {{ COPILOT_NAME }}
@@ -42,7 +42,7 @@
     <!-- The rest of what is known about them, one row each with its icon. -->
     <template v-if="hasDetails">
       <div :class="PANEL_DIVIDER_CLASS" />
-      <ul class="px-2 py-2">
+      <ul class="px-2.5 py-2">
         <li v-if="(email && phoneNumber) || isLivechat" :class="DETAIL_ROW_CLASS">
           <IconMail :class="PANEL_ICON_CLASS" aria-hidden="true" />
           <span v-if="email" class="min-w-0 flex-1 truncate" :title="email">{{ email }}</span>
@@ -120,15 +120,15 @@ import { computed, ref, onMounted } from 'vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import StatusDot from '@shared-ui/components/StatusDot.vue'
 import CopyButton from '@/components/button/CopyButton.vue'
-import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline-rounded'
-import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
-import IconLanguage from '~icons/material-symbols/language-outline-rounded'
-import IconMail from '~icons/material-symbols/mail-outline-rounded'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
-import IconPerson from '~icons/material-symbols/person-outline-rounded'
-import IconShieldQuestion from '~icons/material-symbols/shield-question-outline-rounded'
+import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline'
+import IconIdCard from '~icons/material-symbols/id-card-outline'
+import IconLanguage from '~icons/material-symbols/language-outline'
+import IconMail from '~icons/material-symbols/mail-outline'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
+import IconPerson from '~icons/material-symbols/person-outline'
+import IconShieldQuestion from '~icons/material-symbols/shield-question-outline'
 import IconSmartphone from '~icons/material-symbols/smartphone-outline'
-import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { COPILOT_NAME } from '@main/constants/copilot'
@@ -141,13 +141,13 @@ import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
 
-// WhatsApp's actions under the name: a round button over its label.
+// WhatsApp's actions under the name: a pill over its label.
 const ACTION_CLASS =
-  'group/action flex w-16 flex-col items-center gap-1.5 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'group/action flex w-[76px] flex-col items-center gap-2 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const ACTION_CIRCLE_CLASS =
-  'flex size-12 items-center justify-center rounded-full border border-border bg-card transition-colors can-hover:group-hover/action:bg-[var(--chat-hover)] [&_svg]:size-6'
+  'flex h-12 w-[60px] items-center justify-center rounded-full bg-[var(--chat-hover)] transition-colors can-hover:group-hover/action:bg-[var(--chat-hover-strong)] [&_svg]:size-6'
 const DETAIL_ROW_CLASS =
-  'group/detail flex min-h-12 items-center gap-4 rounded-xl px-4 py-2 text-[15px] leading-5'
+  'group/detail flex min-h-[58px] items-center gap-[22px] rounded-xl py-2 pl-7 pr-5 text-base leading-6'
 
 const emit = defineEmits(['open-copilot'])
 const conversationStore = useConversationStore()

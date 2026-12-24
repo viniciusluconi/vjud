@@ -29,7 +29,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconEvent from '~icons/material-symbols/event-outline-rounded'
+import IconEvent from '~icons/material-symbols/event-outline'
 import { useViajudStore } from '@main/stores/viajud'
 import EmptyState from '../components/EmptyState.vue'
 import SectionCard from '../components/SectionCard.vue'

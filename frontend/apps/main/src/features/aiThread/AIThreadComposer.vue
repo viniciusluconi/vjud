@@ -47,8 +47,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline-rounded'
-import IconSendFilled from '~icons/material-symbols/send-rounded'
+import IconClose from '~icons/material-symbols/close-outline'
+import IconSendFilled from '~icons/material-symbols/send'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
