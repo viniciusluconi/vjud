@@ -2,6 +2,7 @@ package viajud
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -292,11 +293,15 @@ func (m *Manager) indexCase(r caseIndexRow) error {
 	}
 	if !sameFiles && folder != "" {
 		for _, d := range m.readPackage(r.Folder).objects("documentos") {
-			b, err := os.ReadFile(filepath.Join(folder, packageDocs, filepath.Base(d.str("txt"))))
-			if err != nil || d.str("txt") == "" {
+			if d.str("txt") == "" {
 				continue
 			}
-			if err := add("documento", d.str("ref"), d.str("ref")+" "+d.str("rotulo"), strings.ToValidUTF8(string(b), " ")); err != nil {
+			// A video or a photo filed in the case is still found by its name.
+			text, err := readDocumentText(filepath.Join(folder, packageDocs, filepath.Base(d.str("txt"))))
+			if err != nil && !errors.Is(err, errNotText) {
+				continue
+			}
+			if err := add("documento", d.str("ref"), d.str("ref")+" "+d.str("rotulo"), text); err != nil {
 				return err
 			}
 		}

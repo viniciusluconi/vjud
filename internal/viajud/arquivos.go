@@ -3,8 +3,10 @@ package viajud
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 )
 
 // The data directory is shared with the robot (robo/app/config.py).
@@ -22,6 +26,9 @@ const (
 	packageJSON = "pacote.json"
 	packageDocs = "documentos"
 )
+
+// errNotText marks a document whose .txt holds the bytes of a video, a photo or another binary file.
+var errNotText = errors.New("document is not text")
 
 var (
 	forbiddenNameRe = regexp.MustCompile(`[\\/:*?"<>|\r\n\t]+`)
@@ -217,4 +224,28 @@ func (m *Manager) writeOutput(folder, name, ext, text string) (File, error) {
 		}
 		return File{Name: full, Path: filepath.ToSlash(filepath.Join(rel, full))}, werr
 	}
+}
+
+// readDocumentText reads the text of a collected document, without the bytes Postgres refuses.
+// Packages collected before the robot checked for it keep videos under a .txt name.
+func readDocumentText(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	head := make([]byte, 512)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", err
+	}
+	// Text with a stray control character is reported as octet-stream, and is still text.
+	if kind := http.DetectContentType(head[:n]); !strings.HasPrefix(kind, "text/") && kind != "application/octet-stream" {
+		return "", errNotText
+	}
+	rest, err := io.ReadAll(f)
+	if err != nil {
+		return "", err
+	}
+	return stringutil.SanitizeUTF8(string(head[:n]) + string(rest)), nil
 }

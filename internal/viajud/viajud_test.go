@@ -502,6 +502,29 @@ func TestSearchCases(t *testing.T) {
 	assert.Equal(t, 1, p.Page)
 }
 
+// The robot used to keep videos filed in a case as if they were text, and Postgres refuses their NUL bytes.
+func TestSearchCasesWithVideo(t *testing.T) {
+	e := newEnv(t, "search_video")
+	id := e.addCase(t, "projudi", testNumber)
+	e.addPackage(t, id)
+	dir := filepath.Join(e.dataDir, dirWork, "caso")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, packageJSON), []byte(`{"cabecalho": "Exequente:\nCondomínio Azul", "documentos": [
+		{"ref": "mov. 1.4", "rotulo": "Filmagem", "txt": "02 video.txt"}, {"ref": "mov. 2.1", "rotulo": "Despacho", "txt": "01 despacho.txt"}, {"ref": "mov. 3.1", "rotulo": "Certidão", "txt": "03 certidao.txt"}]}`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, packageDocs, "02 video.txt"), []byte("\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41 palavraperdida"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, packageDocs, "03 certidao.txt"), []byte("Certifico o decurso\x00 do prazo."), 0o644))
+	for query, want := range map[string]int{"azul": 1, "filmagem": 1, "procuracao": 1, "decurso": 1, "palavraperdida": 0} {
+		p, err := e.ListCases(query, "todos", 1)
+		require.NoError(t, err, query)
+		assert.Equal(t, want, p.Total, "query %q", query)
+	}
+
+	_, err := readDocument(dir, "02 video.txt", 0)
+	require.ErrorContains(t, err, "sem texto")
+	text, err := readDocument(dir, "03 certidao.txt", 0)
+	require.NoError(t, err)
+	assert.Equal(t, "Certifico o decurso do prazo.", text)
+}
+
 func TestFilesStayInsideTheDataDirectory(t *testing.T) {
 	e := newEnv(t, "files")
 	id := e.addCase(t, "projudi", testNumber)

@@ -39,7 +39,7 @@ func eventTitle(event string) string {
 func plain(s string) string {
 	var b strings.Builder
 	for _, r := range norm.NFKD.String(s) {
-		if r < 0x80 {
+		if r > 0 && r < 0x80 {
 			b.WriteRune(r)
 		}
 	}

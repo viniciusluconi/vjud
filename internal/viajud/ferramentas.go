@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -88,11 +87,14 @@ func readDocument(folder, name string, start int) (string, error) {
 	if path.Ext(name) != ".txt" {
 		return "", errors.New("informe o arquivo .txt do documento")
 	}
-	b, err := os.ReadFile(filepath.Join(folder, packageDocs, name))
+	content, err := readDocumentText(filepath.Join(folder, packageDocs, name))
+	if errors.Is(err, errNotText) {
+		return "", errors.New("esse documento é um vídeo, uma imagem ou outro arquivo sem texto; não há o que ler")
+	}
 	if err != nil {
 		return "", errors.New("documento não encontrado; confira o nome no pacote")
 	}
-	text := []rune(string(b))
+	text := []rune(content)
 	if start < 0 || start >= len(text) {
 		start = 0
 	}
