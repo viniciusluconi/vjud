@@ -215,7 +215,7 @@ func forwardContent(msg cmodels.Message) string {
 		return strings.TrimSpace(msg.Content)
 	}
 	text := strings.TrimSpace(msg.Content)
-	if whatsAppPlaceholder.MatchString(text) {
+	if whatsAppPlaceholder.MatchString(text) || strings.Contains(string(msg.Meta), `"wa_unsupported"`) {
 		return ""
 	}
 	return stringutil.WhatsApp2HTML(text)

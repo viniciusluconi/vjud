@@ -194,6 +194,13 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		return applyWhatsAppContactReaction(app, m)
 	case "system":
 		return applyWhatsAppSystemEvent(app, m)
+	case "revoke":
+		return applyWhatsAppRevoke(app, m)
+	case "edit":
+		// An edit of a message that never arrived is kept as a message of its own, so its text is not lost.
+		if found, err := applyWhatsAppEdit(app, m); err != nil || found || m.Text == "" {
+			return err
+		}
 	}
 
 	if ing := app.ingester(); ing != nil {
@@ -253,14 +260,14 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		conversationID, conversationUUID, err = app.conversation.CreateConversation(
 			contactID,
 			inboxID,
-			textPreview(m), /** last_message **/
-			time.Now(),     /** last_message_at **/
-			"",             /** subject **/
-			false,          /** append_ref_num_to_subject **/
-			nil,            /** meta **/
-			nil,            /** custom_attributes **/
-			0,              /** max_conversations **/
-			0,              /** rate_limit_window **/
+			whatsAppContent(app, m), /** last_message **/
+			time.Now(),              /** last_message_at **/
+			"",                      /** subject **/
+			false,                   /** append_ref_num_to_subject **/
+			nil,                     /** meta **/
+			nil,                     /** custom_attributes **/
+			0,                       /** max_conversations **/
+			0,                       /** rate_limit_window **/
 		)
 		if err != nil {
 			return fmt.Errorf("creating conversation: %w", err)
@@ -270,7 +277,7 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		return fmt.Errorf("looking up conversation: %w", err)
 	}
 
-	content, contentType := textPreview(m), cmodels.ContentTypeText
+	content, contentType := whatsAppContent(app, m), cmodels.ContentTypeText
 
 	// The "[image]"-style placeholder only stays when the media download failed.
 	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
@@ -323,9 +330,6 @@ func applyWhatsAppSystemEvent(app *App, m whatsapp.ParsedMessage) error {
 func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 	patch := map[string]any{}
 
-	if m.Type == "unsupported" {
-		patch["wa_unsupported"] = true
-	}
 	addWhatsAppContextMeta(app, m, patch)
 
 	if len(patch) == 0 {
@@ -339,8 +343,14 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 	return raw
 }
 
-// addWhatsAppContextMeta keeps what WhatsApp shows above a message: the message it quotes, or the forwarded label.
+// addWhatsAppContextMeta keeps what WhatsApp shows around a message: the message it quotes, the forwarded or edited label, or that its content cannot be shown.
 func addWhatsAppContextMeta(app *App, m whatsapp.ParsedMessage, patch map[string]any) {
+	if textPreview(m) == "" {
+		patch["wa_unsupported"] = true
+	}
+	if m.Type == "edit" {
+		patch["edited_at"] = m.Timestamp.UTC().Format(time.RFC3339)
+	}
 	if m.ContextID != "" && app.conversation != nil {
 		patch["reply_to"] = app.conversation.ReplyRefForSourceID(m.ContextID)
 	}
@@ -361,6 +371,34 @@ func applyWhatsAppContactReaction(app *App, m whatsapp.ParsedMessage) error {
 		defer ing.lockSender(m.From)()
 	}
 	return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, cmodels.ParticipantContact, m.ReactionEmoji, m.Timestamp)
+}
+
+// whatsAppMessageType is the type of the messages the event's sender can delete or edit: their own.
+func whatsAppMessageType(m whatsapp.ParsedMessage) string {
+	if m.Outgoing {
+		return cmodels.MessageOutgoing
+	}
+	return cmodels.MessageIncoming
+}
+
+// applyWhatsAppRevoke shows the message its sender deleted for everyone as deleted.
+func applyWhatsAppRevoke(app *App, m whatsapp.ParsedMessage) error {
+	if ing := app.ingester(); ing != nil {
+		defer ing.lockSender(m.From)()
+	}
+	return app.conversation.RevokeWhatsAppMessage(m.RevokeOfID, whatsAppMessageType(m), m.Timestamp)
+}
+
+// applyWhatsAppEdit puts the edited text on the message it names, and reports whether Libredesk has that message.
+func applyWhatsAppEdit(app *App, m whatsapp.ParsedMessage) (bool, error) {
+	if m.Text == "" {
+		app.lo.Warn("skipping whatsapp edit without text", "wa_message_id", m.ID, "edit_of", m.EditOfID)
+		return false, nil
+	}
+	if ing := app.ingester(); ing != nil {
+		defer ing.lockSender(m.From)()
+	}
+	return app.conversation.EditWhatsAppMessage(m.EditOfID, whatsAppMessageType(m), m.Text, m.Timestamp)
 }
 
 // fetchWhatsAppAttachments returns (nil, nil) on a permanent (4xx) failure so a placeholder is stored. Any other error propagates for a queue retry.
@@ -519,6 +557,18 @@ func splitName(name string) (string, string) {
 	return first, last
 }
 
+// whatsAppContent is the text kept for a message: its own, or a notice when WhatsApp sent nothing to show.
+func whatsAppContent(app *App, m whatsapp.ParsedMessage) string {
+	if text := textPreview(m); text != "" {
+		return text
+	}
+	// The type is logged because nothing else tells what the contact sent.
+	app.lo.Warn("whatsapp message without content to show", "wa_message_id", m.ID, "type", m.Type)
+	return app.i18n.T("conversation.whatsapp.unsupportedPreview")
+}
+
+// textPreview returns the message's text, or a placeholder naming its file. It is empty for what cannot be shown: types
+// Meta does not deliver to the Cloud API (e.g. polls) and types Libredesk does not read.
 func textPreview(m whatsapp.ParsedMessage) string {
 	if m.Text != "" {
 		return m.Text
@@ -537,11 +587,8 @@ func textPreview(m whatsapp.ParsedMessage) string {
 		return "[document]"
 	case "sticker":
 		return "[sticker]"
-	case "unsupported":
-		// Meta refuses to deliver some message types (e.g. animated stickers) to the Cloud API.
-		return "[unsupported message: not delivered by WhatsApp]"
 	}
-	return "[whatsapp message]"
+	return ""
 }
 
 func inboxIDFromPath(r *fastglue.Request) (int, error) {

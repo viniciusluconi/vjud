@@ -180,6 +180,8 @@ const props = defineProps({
   // The message the recording came in; its meta holds the transcript.
   message: { type: Object, default: null }
 })
+// The transcript took more or less room, so the bubble has to place its time again.
+const emit = defineEmits(['resize'])
 
 const { t } = useI18n()
 
@@ -356,6 +358,7 @@ watch(
   },
   { immediate: true }
 )
+watch([transcriptState, transcript, clamped, expanded], () => emit('resize'), { flush: 'post' })
 
 // Back to the first lines, the message must not end up out of sight above.
 const toggleTranscript = async () => {

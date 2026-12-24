@@ -253,6 +253,23 @@ func TestExtractMessages_ReactionRemoved(t *testing.T) {
 	}
 }
 
+func TestExtractMessages_EditAndRevoke(t *testing.T) {
+	p := wrapValue(t, `{"messages":[
+		{"from":"1","id":"e1","timestamp":"1716000000","type":"edit","edit":{"original_message_id":"wamid.A","message":{"type":"text","text":{"body":"new text"}}}},
+		{"from":"1","id":"e2","timestamp":"1716000000","type":"edit","edit":{"original_message_id":"wamid.B","message":{"type":"image","image":{"id":"M","caption":"new caption"}}}},
+		{"from":"1","id":"r1","timestamp":"1716000000","type":"revoke","revoke":{"original_message_id":"wamid.C"}}]}`)
+	got := p.ExtractMessages()
+	if got[0].EditOfID != "wamid.A" || got[0].Text != "new text" {
+		t.Fatalf("text edit not extracted: %+v", got[0])
+	}
+	if got[1].EditOfID != "wamid.B" || got[1].Text != "new caption" || got[1].MediaID != "" {
+		t.Fatalf("caption edit not extracted: %+v", got[1])
+	}
+	if got[2].RevokeOfID != "wamid.C" {
+		t.Fatalf("revoke not extracted: %+v", got[2])
+	}
+}
+
 func TestExtractMessages_Forwarded(t *testing.T) {
 	cases := []struct {
 		name       string

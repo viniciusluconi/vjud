@@ -163,7 +163,9 @@ func TestLockSenderReleasesEntries(t *testing.T) {
 func TestBuildInboundMeta(t *testing.T) {
 	app, _ := testIngesterApp(t)
 
-	if got := buildInboundMeta(app, parsedMessage("text")); got != nil {
+	ordinary := parsedMessage("text")
+	ordinary.Text = "Hello"
+	if got := buildInboundMeta(app, ordinary); got != nil {
 		t.Fatalf("expected no meta for an ordinary message, got %s", got)
 	}
 	got := buildInboundMeta(app, parsedMessage("unsupported"))

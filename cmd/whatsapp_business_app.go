@@ -412,8 +412,13 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return nil
 	}
 	switch m.Type {
-	case "ephemeral", "request_welcome", "system", "edit", "revoke":
+	case "ephemeral", "request_welcome", "system":
 		return nil
+	case "revoke":
+		return applyWhatsAppRevoke(app, m)
+	case "edit":
+		_, err := applyWhatsAppEdit(app, m)
+		return err
 	case "reaction":
 		// A reaction sent from the WhatsApp Business app is the business's own; a synced one may be the contact's.
 		if m.ReactionToID == "" {
@@ -465,7 +470,7 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 
 	defer lockWhatsAppConversation(contactID, inboxID)()
 
-	content := textPreview(m)
+	content := whatsAppContent(app, m)
 	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
 		content = ""
 	}

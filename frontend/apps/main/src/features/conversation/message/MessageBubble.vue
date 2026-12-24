@@ -92,8 +92,8 @@
               @open="openQuotedMessage"
             />
 
-            <div v-if="isDeleted" class="text-sm italic text-muted-foreground">
-              {{ message.content }}
+            <div v-if="isDeleted" ref="deletedEl" class="text-sm italic text-muted-foreground">
+              <IconBlock class="mr-1 inline size-4 align-text-bottom" aria-hidden="true" />{{ message.content }}
             </div>
             <template v-else>
               <!-- Message Envelope -->
@@ -121,7 +121,7 @@
                 v-if="message.meta?.wa_unsupported"
                 class="mb-1 text-muted-foreground italic text-sm"
               >
-                {{ t('conversation.whatsapp.unsupportedMessage') }}
+                {{ isOutgoing ? message.content : t('conversation.whatsapp.unsupportedMessage') }}
               </div>
               <div
                 v-else
@@ -216,6 +216,7 @@
               :style="statusStyle"
             >
               <IconLock class="size-[11px]" v-if="isPrivateMessage" aria-hidden="true" />
+              <span v-if="isEdited">{{ t('conversation.message.edited') }}</span>
               <Tooltip>
                 <TooltipTrigger as-child>
                   <time :datetime="message.created_at" class="tabular-nums">{{ messageTime }}</time>
@@ -356,6 +357,7 @@ import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch, inject } fr
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
 import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
 import IconError from '~icons/material-symbols/error-outline-rounded'
@@ -675,9 +677,12 @@ const retryMessage = (msg) => {
 
 // What WhatsApp lets the agent do with this message: reply quoting it, react, forward, copy.
 const capabilities = computed(() => messageCapabilities(props.message, convStore.current))
-const reactions = computed(() => (props.message.meta?.reactions || []).filter((r) => r?.emoji))
+const reactions = computed(() =>
+  isDeleted.value ? [] : (props.message.meta?.reactions || []).filter((r) => r?.emoji)
+)
 const currentReaction = computed(() => agentReaction(props.message.meta?.reactions))
 const replyRef = computed(() => props.message.meta?.reply_to || null)
+const isEdited = computed(() => !!props.message.meta?.edited_at && !isDeleted.value)
 const isForwarded = computed(() => !!props.message.meta?.forwarded && !isDeleted.value)
 
 const frameEl = ref(null)
@@ -865,12 +870,12 @@ const bubbleStyle = computed(() => ({
 }))
 
 const attachmentsEl = ref(null)
+const deletedEl = ref(null)
 
 // The icons follow the caption's last line, or, without a caption, the size of a document
 // or the length of a voice message.
 const canInlineStatus = computed(
   () =>
-    !isDeleted.value &&
     !props.message.meta?.is_csat &&
     !isSticker.value &&
     !statusOnMedia.value &&
@@ -878,11 +883,15 @@ const canInlineStatus = computed(
     !(isExpandable.value && !isExpanded.value) &&
     // The suggestion buttons sit between the text and the time.
     !showAISuggestion.value &&
-    (hasText.value
-      ? nonInlineAttachments.value.length === 0 || attachmentsFirst.value
-      : attachmentsFirst.value && nonInlineAttachments.value.length > 0)
+    (isDeleted.value ||
+      (hasText.value
+        ? nonInlineAttachments.value.length === 0 || attachmentsFirst.value
+        : attachmentsFirst.value && nonInlineAttachments.value.length > 0))
 )
-const statusLineRoot = () => (hasText.value ? contentWrapperEl.value : attachmentsEl.value?.$el)
+const statusLineRoot = () => {
+  if (isDeleted.value) return deletedEl.value
+  return hasText.value ? contentWrapperEl.value : attachmentsEl.value?.$el
+}
 
 // Text a player or picture shows for itself (initials, speed, video length) is not a line to follow.
 const isStatusLineText = (node) =>
@@ -910,7 +919,8 @@ const roomOnLastLine = (content) => {
   const line = lastLineRect(content)
   if (!line) return null
   const box = content.getBoundingClientRect()
-  if (box.bottom - line.bottom > STATUS_LAST_LINE_TOLERANCE_PX) return null
+  // A clamped text still measures the lines it hides, which end past the bottom of the content.
+  if (Math.abs(box.bottom - line.bottom) > STATUS_LAST_LINE_TOLERANCE_PX) return null
   return { line, room: box.right - line.right }
 }
 
@@ -1029,7 +1039,9 @@ watch(
     sendFailureReason.value,
     showRetry.value,
     replyRef.value?.uuid,
-    isForwarded.value
+    isForwarded.value,
+    isEdited.value,
+    isDeleted.value
   ],
   layoutStatus,
   { flush: 'post' }

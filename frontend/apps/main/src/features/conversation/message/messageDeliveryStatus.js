@@ -1,5 +1,5 @@
 export const getMessageDeliveryStatus = (message, direction, conversation) => {
-  if (direction !== 'outgoing' || message?.status !== 'sent' || message?.private) return null
+  if (direction !== 'outgoing' || message?.status !== 'sent' || message?.private || message?.meta?.deleted_at) return null
 
   if (conversation?.inbox_channel === 'whatsapp') {
     const providerStatus = message.meta?.provider_status

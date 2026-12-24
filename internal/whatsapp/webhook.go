@@ -478,8 +478,9 @@ func parseWebhookMessage(m WebhookMessage, contactName, phoneNumberID string) Pa
 	case "edit":
 		if m.Edit != nil {
 			pm.EditOfID = m.Edit.OriginalMessageID
-			if m.Edit.Message != nil && m.Edit.Message.Text != nil {
-				pm.Text = m.Edit.Message.Text.Body
+			if m.Edit.Message != nil {
+				edited := parseWebhookMessage(*m.Edit.Message, contactName, phoneNumberID)
+				pm.Text = firstNonEmptyStr(edited.Text, edited.Caption)
 			}
 		}
 	case "revoke":

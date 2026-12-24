@@ -933,6 +933,42 @@ preview AS (
 SELECT EXISTS (SELECT 1 FROM preview) AS preview_updated
 FROM deleted d;
 
+-- name: revise-whatsapp-message
+-- WhatsApp deleted or edited a message of this type: $3 is its text from now on and $4 the meta that says so
+-- (deleted_at or edited_at). The first version stays in meta.wa_original. A deleted message changes no more, and
+-- an edit older than the one shown is left out.
+WITH revised AS (
+    UPDATE conversation_messages m
+    SET content = $3, text_content = $3, content_type = 'text', updated_at = NOW(),
+        meta = (jsonb_build_object('wa_original', jsonb_strip_nulls(jsonb_build_object(
+                    'content', m.content, 'content_type', m.content_type, 'transcript', m.meta->'transcript')))
+                || COALESCE(m.meta, '{}'::jsonb) || $4::jsonb)
+            - CASE WHEN $4::jsonb->>'deleted_at' IS NULL THEN '{}'::text[]
+                   ELSE ARRAY['transcript', 'transcript_status', 'reactions'] END
+    WHERE m.id = (SELECT id FROM conversation_messages WHERE source_id = $1 AND type = $2::message_type AND private = false ORDER BY id LIMIT 1)
+      AND m.meta->>'deleted_at' IS NULL
+      AND ($4::jsonb->>'edited_at' IS NULL OR COALESCE(m.meta->>'edited_at', '') <= $4::jsonb->>'edited_at')
+    RETURNING m.id, m.uuid, m.conversation_id, m.created_at, m.meta
+),
+later AS (
+    SELECT COUNT(*) > 0 AS any_message,
+           COUNT(*) FILTER (WHERE m2.type != 'activity' AND m2.private = false) > 0 AS any_interaction
+    FROM revised r
+    JOIN conversation_messages m2 ON m2.conversation_id = r.conversation_id AND (m2.created_at, m2.id) > (r.created_at, r.id)
+),
+preview AS (
+    UPDATE conversations c
+    SET last_message = CASE WHEN l.any_message THEN c.last_message ELSE $3 END,
+        last_interaction = $3,
+        updated_at = NOW()
+    FROM revised r, later l
+    WHERE c.id = r.conversation_id AND NOT l.any_interaction
+)
+SELECT r.uuid, c.uuid AS conversation_uuid, r.meta, NOT l.any_message AS preview_updated
+FROM revised r
+JOIN conversations c ON c.id = r.conversation_id
+CROSS JOIN later l;
+
 -- name: get-message-source-ids
 SELECT 
     source_id

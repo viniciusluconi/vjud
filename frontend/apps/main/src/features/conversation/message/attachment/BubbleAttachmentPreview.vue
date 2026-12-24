@@ -16,6 +16,7 @@
       :avatar-url="avatarUrl"
       :avatar-name="avatarName"
       :message="message"
+      @resize="emit('resize')"
     />
     <DocumentAttachment
       v-for="attachment in groups.documents"

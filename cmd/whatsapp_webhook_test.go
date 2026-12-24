@@ -163,8 +163,8 @@ func TestTextPreview(t *testing.T) {
 		{"voice note placeholder", whatsapp.ParsedMessage{Type: "voice"}, "[audio]"},
 		{"document placeholder", whatsapp.ParsedMessage{Type: "document"}, "[document]"},
 		{"sticker placeholder", whatsapp.ParsedMessage{Type: "sticker"}, "[sticker]"},
-		{"unsupported explains itself", whatsapp.ParsedMessage{Type: "unsupported"}, "[unsupported message: not delivered by WhatsApp]"},
-		{"unknown type falls back", whatsapp.ParsedMessage{Type: "order"}, "[whatsapp message]"},
+		{"unsupported has nothing to show", whatsapp.ParsedMessage{Type: "unsupported"}, ""},
+		{"unknown type has nothing to show", whatsapp.ParsedMessage{Type: "order"}, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
