@@ -309,7 +309,8 @@ watch(
       if (returnFocus?.isConnected) returnFocus.focus()
       returnFocus = null
     }
-  }
+  },
+  { immediate: true }
 )
 
 // Another conversation's document has no place over this one.

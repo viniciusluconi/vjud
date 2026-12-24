@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key, locale: { value: 'pt-BR' } }) }))
 vi.mock('@main/composables/useMessageNavigation', () => ({ useMessageNavigation: () => ({}) }))
@@ -71,6 +71,18 @@ beforeEach(async () => {
   app.use(pinia).mount(document.createElement('div'))
 })
 afterEach(() => app.unmount())
+
+// The app loads it with the first document opened.
+it('takes the focus and the keys when it comes already open', async () => {
+  app.unmount()
+  app = createApp(DocumentViewer)
+  await open()
+  app.use(getActivePinia()).mount(document.createElement('div'))
+  await settle()
+  expect(document.querySelector('[role=dialog]').contains(document.activeElement)).toBe(true)
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  expect(viewer.current).toBeNull()
+})
 
 it('closes on a click on the grey around the pages', async () => {
   await open()

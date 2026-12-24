@@ -53,13 +53,13 @@
 
   <!-- Files open over any page: a conversation, "Media" and Juno. -->
   <MediaHub v-if="mediaHub.isOpen" />
-  <DocumentViewer />
-  <MediaViewer />
-  <ForwardMessageDialog />
+  <DocumentViewer v-if="used.document" />
+  <MediaViewer v-if="used.media" />
+  <ForwardMessageDialog v-if="used.forward" />
 </template>
 
 <script setup>
-import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { RouterView } from 'vue-router'
 import { useUserStore } from './stores/user'
@@ -124,6 +124,14 @@ const mediaHub = useMediaHubStore()
 const mediaViewer = useMediaViewerStore()
 const documentViewer = useDocumentViewerStore()
 const messageActions = useMessageActionsStore()
+
+// Loaded with the first file opened, so the page's start does not wait for them, and kept from then on.
+const used = reactive({ document: false, media: false, forward: false })
+watchEffect(() => {
+  if (documentViewer.current) used.document = true
+  if (mediaViewer.items.length) used.media = true
+  if (messageActions.forwarding) used.forward = true
+})
 
 // Another page takes the place of what was open over this one.
 watch(

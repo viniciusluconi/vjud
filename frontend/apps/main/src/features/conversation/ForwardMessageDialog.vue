@@ -193,13 +193,17 @@ const fetchTargetsDebounced = useDebounceFn(fetchTargets, SEARCH_DEBOUNCE_MS)
 
 watch(term, () => forwarding.value && fetchTargetsDebounced())
 
-watch(forwarding, (value) => {
-  if (!value) return
-  term.value = ''
-  selected.value = []
-  targets.value = []
-  fetchTargets()
-})
+watch(
+  forwarding,
+  (value) => {
+    if (!value) return
+    term.value = ''
+    selected.value = []
+    targets.value = []
+    fetchTargets()
+  },
+  { immediate: true }
+)
 
 const close = () => {
   if (!sending.value) messageActions.closeForward()

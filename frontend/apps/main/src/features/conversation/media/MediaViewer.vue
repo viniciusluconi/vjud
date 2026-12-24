@@ -476,7 +476,8 @@ watch(
     zoomed.value = false
     reactOpen.value = false
     if (entry.value) centerThumb()
-  }
+  },
+  { immediate: true }
 )
 
 watch(
@@ -494,7 +495,8 @@ watch(
       if (returnFocus?.isConnected) returnFocus.focus()
       returnFocus = null
     }
-  }
+  },
+  { immediate: true }
 )
 
 // Another conversation's media has no place over this one.

@@ -209,8 +209,6 @@ const form = useForm({
 
 const isEmojiPickerVisible = ref(false)
 
-onMounted(fetchBusinessHours)
-
 const fetchBusinessHours = async () => {
   try {
     const response = await api.getAllBusinessHours()
@@ -231,6 +229,7 @@ const fetchBusinessHours = async () => {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, toastPayload)
   }
 }
+onMounted(fetchBusinessHours)
 
 const onSubmit = form.handleSubmit((values) => {
   props.submitForm({

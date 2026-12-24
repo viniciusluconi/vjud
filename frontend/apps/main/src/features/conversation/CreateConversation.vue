@@ -55,31 +55,26 @@
     </header>
 
     <div v-show="!minimized" class="flex flex-col flex-1 min-h-0">
-      <Tabs v-if="showChannelTabs" v-model="channel" class="flex flex-col flex-1 min-h-0">
-        <TabsList class="w-max mx-3 mt-3 mb-2">
+      <Tabs v-model="channel" class="flex flex-col flex-1 min-h-0">
+        <TabsList v-if="showChannelTabs" class="w-max mx-3 mt-3 mb-2">
           <TabsTrigger value="email">{{ $t('globals.terms.email') }}</TabsTrigger>
           <TabsTrigger value="whatsapp">{{ $t('globals.terms.whatsapp') }}</TabsTrigger>
         </TabsList>
+        <!-- The tabs come once the inboxes are known. The form stays the same one, with what was already attached. -->
         <EmailConversationForm
           ref="emailFormRef"
-          v-show="channel === 'email'"
+          v-show="!showChannelTabs || channel === 'email'"
           :initial-contact="props.initialContact"
           @close="dialogOpen = false"
         />
         <WhatsAppConversationForm
+          v-if="showChannelTabs"
           ref="whatsappFormRef"
           v-show="channel === 'whatsapp'"
           :initial-contact="props.initialContact"
           @close="dialogOpen = false"
         />
       </Tabs>
-
-      <EmailConversationForm
-        ref="emailFormRef"
-        v-else
-        :initial-contact="props.initialContact"
-        @close="dialogOpen = false"
-      />
     </div>
   </section>
 </template>

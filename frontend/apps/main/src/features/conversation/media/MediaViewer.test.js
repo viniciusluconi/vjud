@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key, locale: { value: 'pt-BR' } }) }))
 vi.mock('@main/composables/useMessageNavigation', () => ({ useMessageNavigation: () => ({}) }))
@@ -69,6 +69,20 @@ beforeEach(async () => {
   await settle()
 })
 afterEach(() => app.unmount())
+
+// The app loads it with the first photo opened.
+it('takes the focus and the keys when it comes already open', async () => {
+  app.unmount()
+  viewer.open([photo('a'), photo('b')], 0, 'conversation')
+  app = createApp(MediaViewer)
+  app.use(getActivePinia()).mount(document.createElement('div'))
+  await settle()
+  expect(document.activeElement).toBe(document.querySelector('[role=dialog]'))
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  expect(viewer.index).toBe(1)
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  expect(isOpen()).toBe(false)
+})
 
 it('closes on a click beside the photo', async () => {
   await press(stage())

@@ -231,6 +231,8 @@ describe('Composer drafts', () => {
       cy.contains('[role="option"]', 'Draft test macro').click()
     }
     expand()
+    // The conversation's own composer, once it has loaded.
+    cy.get('.tiptap:visible').should('be.visible')
     applyMacro('replying')
     cy.get('.tiptap:visible').should('contain.text', 'Macro target text')
     checkSaved('Email', (draft) => expect(draft.values.content).to.eq('<p>Draft message</p>'))
