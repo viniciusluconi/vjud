@@ -1,15 +1,22 @@
 <template>
-  <!-- The message being answered, above the input, with WhatsApp's close button beside it. -->
-  <div class="flex items-center gap-1 pl-0.5 pt-0.5">
-    <QuotedMessage :quote="quote" compact class="flex-1" @open="openQuoted" />
-    <button
-      type="button"
-      class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      :aria-label="$t('conversation.reply.cancel')"
-      @click="emit('cancel')"
-    >
-      <IconClose class="size-5" aria-hidden="true" />
-    </button>
+  <!-- The message being answered, above the input: WhatsApp's card, with the close button in its corner. -->
+  <div class="px-0.5 pt-0.5">
+    <div class="chat-quote flex overflow-hidden rounded-lg">
+      <QuotedMessage
+        :quote="quote"
+        compact
+        class="flex-1 !rounded-none !bg-transparent"
+        @open="openQuoted"
+      />
+      <button
+        type="button"
+        class="m-2 ml-4 flex size-10 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        :aria-label="$t('conversation.reply.cancel')"
+        @click="emit('cancel')"
+      >
+        <IconClose class="size-6" aria-hidden="true" />
+      </button>
+    </div>
   </div>
 </template>
 

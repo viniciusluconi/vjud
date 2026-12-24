@@ -11,8 +11,8 @@
     <span class="w-1 shrink-0" :class="isBusiness ? 'bg-primary' : 'bg-success'" aria-hidden="true" />
     <!-- WhatsApp's padding around a name line and up to three lines of text (82px). -->
     <span
-      class="flex min-w-0 flex-1 flex-col justify-center pb-2 pl-2 pr-3 pt-1"
-      :class="{ 'min-h-[52px]': compact }"
+      class="flex min-w-0 flex-1 flex-col justify-center pr-3"
+      :class="compact ? 'min-h-[59px] pb-2.5 pl-[11px] pt-[7px]' : 'pb-2 pl-2 pt-1'"
     >
       <span
         v-if="name"
@@ -33,12 +33,13 @@
         />
       </span>
     </span>
+    <!-- Above the composer WhatsApp crops the picture to an 83px square, whatever its shape. -->
     <img
       v-if="thumbnailURL"
       :src="thumbnailURL"
       alt=""
-      class="w-[54px] shrink-0 self-stretch object-cover"
-      :class="compact ? 'min-h-[52px]' : 'max-h-[94px]'"
+      class="shrink-0 object-cover"
+      :class="compact ? 'size-[83px]' : 'max-h-[94px] w-[54px] self-stretch'"
       loading="lazy"
     />
   </component>
