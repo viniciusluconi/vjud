@@ -1,6 +1,7 @@
 <template>
-  <!-- Messages found by a search, or the ones with a star: each with its time over a line of its text. -->
-  <div v-if="search" class="px-5 pb-1">
+  <!-- Messages found by a search, or the ones with a star: each with its time over a line of its text.
+       The box stays above what scrolls, which would cut its outline. -->
+  <div v-if="search" class="shrink-0 px-5 pb-1">
     <SearchInput
       ref="searchEl"
       v-model="term"
@@ -11,26 +12,28 @@
       icon-class="left-4"
     />
   </div>
-  <p v-if="notice" class="px-8 pt-16 text-center text-sm leading-5 text-muted-foreground" aria-live="polite">{{ notice }}</p>
-  <ul v-else class="px-2.5 pt-1">
-    <li v-for="message in found" :key="message.uuid">
-      <button
-        type="button"
-        class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-xl px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        @click="emit('open', message.uuid)"
-      >
-        <span class="text-xs leading-4 text-muted-foreground">
-          {{ isMine(message) ? t('globals.terms.you') : t('juno.name') }} • {{ listTime(message.created_at, { locale, t }) }}
-        </span>
-        <HighlightedText
-          class="w-full truncate text-sm leading-5 text-muted-foreground"
-          :text="matchPreview(message.content, searched)"
-          :term="searched"
-          mark-class="bg-transparent font-bold text-primary"
-        />
-      </button>
-    </li>
-  </ul>
+  <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+    <p v-if="notice" class="px-8 pt-16 text-center text-sm leading-5 text-muted-foreground" aria-live="polite">{{ notice }}</p>
+    <ul v-else class="px-2.5 pt-1">
+      <li v-for="message in found" :key="message.uuid">
+        <button
+          type="button"
+          class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-xl px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          @click="emit('open', message.uuid)"
+        >
+          <span class="text-xs leading-4 text-muted-foreground">
+            {{ isMine(message) ? t('globals.terms.you') : t('juno.name') }} • {{ listTime(message.created_at, { locale, t }) }}
+          </span>
+          <HighlightedText
+            class="w-full truncate text-sm leading-5 text-muted-foreground"
+            :text="matchPreview(message.content, searched)"
+            :term="searched"
+            mark-class="bg-transparent font-bold text-primary"
+          />
+        </button>
+      </li>
+    </ul>
+  </div>
 </template>
 
 <script setup>

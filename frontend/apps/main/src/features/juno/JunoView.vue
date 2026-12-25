@@ -1,166 +1,172 @@
 <template>
-  <div ref="rootEl" class="relative flex h-full min-h-0 bg-card" data-testid="juno-view">
-    <section class="flex min-w-0 flex-1 flex-col">
-      <header class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
-        <Button
-          v-if="isMobile"
-          variant="ghost"
-          size="icon"
-          class="-ml-2 shrink-0 max-lg:size-11"
-          :aria-label="t('globals.messages.back')"
-          @click="closeConversation"
-        >
-          <IconChevronLeft aria-hidden="true" />
-        </Button>
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-[15px] rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          :aria-label="t('juno.info')"
-          @click="openPanel('info')"
-        >
-          <JunoAvatar />
-          <span class="flex min-w-0 items-center gap-1">
-            <h1 class="truncate text-base font-normal leading-[21px]">{{ t('juno.name') }}</h1>
-            <IconVerifiedFilled class="size-3.5 shrink-0 text-primary" role="img" :aria-label="t('juno.badge')" />
-          </span>
-        </button>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button variant="ghost" size="icon" class="shrink-0" :aria-label="t('globals.terms.search')" @click="openPanel('search')">
-              <IconSearch aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('globals.terms.search') }}</TooltipContent>
-        </Tooltip>
-        <DropdownMenu>
-          <DropdownMenuTrigger as-child>
-            <Button variant="ghost" size="icon" class="ml-4 shrink-0 max-md:ml-0" :aria-label="t('globals.terms.more')">
-              <IconMoreVert aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem @select="openPanel('info')">
-              <IconInfo aria-hidden="true" />
-              {{ t('juno.info') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem @select="openPanel('search')">
-              <IconSearch aria-hidden="true" />
-              {{ t('globals.terms.search') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem :disabled="empty" @select="startSelecting()">
-              <IconCheckBox aria-hidden="true" />
-              {{ t('juno.selectMessages') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem :disabled="empty" @select="exportConversation">
-              <IconDownload aria-hidden="true" />
-              {{ t('juno.export') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem @select="closeConversation">
-              <IconCancel aria-hidden="true" />
-              {{ t('juno.close') }}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="clearing = true">
-              <IconDoNotDisturbOn aria-hidden="true" />
-              {{ t('juno.clear') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="deletingChat = true">
-              <IconDelete aria-hidden="true" />
-              {{ t('conversation.deleteChat') }}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      <div class="chat-wallpaper relative flex min-h-0 flex-1 flex-col overflow-hidden" v-on="fileDrop.handlers">
-        <div class="relative min-h-0 flex-1">
-          <div
-            ref="scrollEl"
-            class="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
-            @scroll.passive="onScroll"
-          >
-            <div ref="contentEl" class="flex min-h-full flex-col px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
-              <Spinner v-if="!store.loaded && store.loading" class="py-16" />
-              <div v-else-if="!store.loaded && store.failed" class="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
-                <p>{{ t('globals.messages.somethingWentWrong') }}</p>
-                <Button variant="outline" size="sm" @click="store.load">{{ t('globals.terms.tryAgain') }}</Button>
-              </div>
-              <template v-else>
-                <div v-if="store.hasMore" class="flex h-10 items-center justify-center">
-                  <Spinner v-if="store.loadingOlder" />
-                </div>
-                <!-- A new conversation begins with today's date and the notice, as Meta AI's. -->
-                <DaySeparator v-if="empty" :date="new Date()" variant="pill" class="mb-3" />
-                <p v-if="!store.hasMore && empty" :class="NOTICE_CLASS">{{ t('juno.notice') }}</p>
-
-                <section v-for="(day, index) in days" :key="day.key" class="pt-3 first:pt-0">
-                  <DaySeparator :date="day.date" variant="pill" class="pointer-events-none sticky top-2 z-[5] mb-3" />
-                  <p v-if="index === 0 && !store.hasMore" :class="[NOTICE_CLASS, 'mb-3']">{{ t('juno.notice') }}</p>
-                  <JunoMessage
-                    v-for="row in day.rows"
-                    :key="row.message.uuid"
-                    :message="row.message"
-                    :tail="row.tail"
-                    :class="row.day ? '' : row.spacing"
-                    :highlighted="highlighted === row.message.uuid"
-                    :selecting="selecting"
-                    :selected="selected.has(row.message.uuid)"
-                    @reply="replyTo = row.message"
-                    @jump="jumpTo"
-                    @details="openDetails(row.message)"
-                    @select="startSelecting(row.message)"
-                    @toggle="toggle(row.message)"
-                    @delete="askToDelete([row.message.uuid])"
-                  />
-                </section>
-              </template>
-            </div>
-          </div>
-          <ScrollToBottomButton variant="chat" :is-at-bottom="!hasUserScrolled" @scroll-to-bottom="backToEnd" />
-        </div>
-
-        <JunoSuggestions v-if="empty && !selecting" @pick="ask" />
-
-        <div v-if="selecting" class="flex h-16 shrink-0 items-center gap-2 border-t border-border bg-card px-4">
-          <Button variant="ghost" size="icon" :aria-label="t('globals.messages.cancel')" @click="stopSelecting">
-            <IconClose aria-hidden="true" />
-          </Button>
-          <span class="flex-1 text-base" aria-live="polite">{{ t('juno.selected', selected.size) }}</span>
-          <Button variant="ghost" size="icon" :disabled="!selected.size" :aria-label="t('juno.star')" @click="starSelected">
-            <IconStar aria-hidden="true" />
-          </Button>
-          <Button variant="ghost" size="icon" :disabled="!selected.size" :aria-label="t('globals.terms.copy')" @click="copySelected">
-            <IconContentCopy aria-hidden="true" />
-          </Button>
+  <div ref="rootEl" class="relative h-full min-h-0 bg-card" data-testid="juno-view">
+    <ConversationWithPanel v-model:open="panelBeside">
+      <section class="flex h-full flex-col">
+        <header class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
           <Button
+            v-if="isMobile"
             variant="ghost"
             size="icon"
-            class="text-destructive hover:text-destructive"
-            :disabled="!selected.size"
-            :aria-label="t('globals.messages.delete')"
-            @click="askToDelete([...selected])"
+            class="-ml-2 shrink-0 max-lg:size-11"
+            :aria-label="t('globals.messages.back')"
+            @click="closeConversation"
           >
-            <IconDelete aria-hidden="true" />
+            <IconChevronLeft aria-hidden="true" />
           </Button>
-        </div>
-        <JunoComposer
-          v-show="!selecting"
-          ref="composerEl"
-          :reply-to="replyTo"
-          @cancel-reply="replyTo = null"
-          @sent="onSent"
-          @jump="jumpTo"
-        />
-        <FileDropMask v-if="fileDrop.isDragging.value" />
-      </div>
-    </section>
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 items-center gap-[15px] rounded-lg py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :aria-label="t('juno.info')"
+            @click="openPanel('info')"
+          >
+            <JunoAvatar />
+            <span class="flex min-w-0 items-center gap-1">
+              <h1 class="truncate text-base font-normal leading-[21px]">{{ t('juno.name') }}</h1>
+              <IconVerifiedFilled class="size-3.5 shrink-0 text-primary" role="img" :aria-label="t('juno.badge')" />
+            </span>
+          </button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button variant="ghost" size="icon" class="shrink-0" :aria-label="t('globals.terms.search')" @click="openPanel('search')">
+                <IconSearch aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('globals.terms.search') }}</TooltipContent>
+          </Tooltip>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" size="icon" class="ml-4 shrink-0 max-md:ml-0" :aria-label="t('globals.terms.more')">
+                <IconMoreVert aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem @select="openPanel('info')">
+                <IconInfo aria-hidden="true" />
+                {{ t('juno.info') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="openPanel('search')">
+                <IconSearch aria-hidden="true" />
+                {{ t('globals.terms.search') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem :disabled="empty" @select="startSelecting()">
+                <IconCheckBox aria-hidden="true" />
+                {{ t('juno.selectMessages') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem :disabled="empty" @select="exportConversation">
+                <IconDownload aria-hidden="true" />
+                {{ t('juno.export') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="closeConversation">
+                <IconCancel aria-hidden="true" />
+                {{ t('juno.close') }}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="clearing = true">
+                <IconDoNotDisturbOn aria-hidden="true" />
+                {{ t('juno.clear') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="deletingChat = true">
+                <IconDelete aria-hidden="true" />
+                {{ t('conversation.deleteChat') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
 
-    <JunoPanel v-if="panel" :key="panel" :title="t(PANELS[panel].title)" :back="fromInfo" :over="narrow" @close="closePanel" @back="openPanel('info')">
-      <JunoInfo v-if="panel === 'info'" :empty="empty" @open="(name) => openPanel(name, true)" @export="exportConversation" @clear="clearing = true" @delete="deletingChat = true" />
-      <JunoFiles v-else-if="panel === 'files'" />
-      <JunoDetails v-else-if="panel === 'details'" :message="detailed" />
-      <JunoFoundMessages v-else :search="panel === 'search'" @open="openFound" />
-    </JunoPanel>
+        <div class="chat-wallpaper relative flex min-h-0 flex-1 flex-col overflow-hidden" v-on="fileDrop.handlers">
+          <div class="relative min-h-0 flex-1">
+            <div
+              ref="scrollEl"
+              class="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
+              @scroll.passive="onScroll"
+            >
+              <div ref="contentEl" class="flex min-h-full flex-col px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
+                <Spinner v-if="!store.loaded && store.loading" class="py-16" />
+                <div v-else-if="!store.loaded && store.failed" class="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
+                  <p>{{ t('globals.messages.somethingWentWrong') }}</p>
+                  <Button variant="outline" size="sm" @click="store.load">{{ t('globals.terms.tryAgain') }}</Button>
+                </div>
+                <template v-else>
+                  <div v-if="store.hasMore" class="flex h-10 items-center justify-center">
+                    <Spinner v-if="store.loadingOlder" />
+                  </div>
+                  <!-- A new conversation begins with today's date and the notice, as Meta AI's. -->
+                  <DaySeparator v-if="empty" :date="new Date()" variant="pill" class="mb-3" />
+                  <p v-if="!store.hasMore && empty" :class="NOTICE_CLASS">{{ t('juno.notice') }}</p>
+
+                  <section v-for="(day, index) in days" :key="day.key" class="pt-3 first:pt-0">
+                    <DaySeparator :date="day.date" variant="pill" class="pointer-events-none sticky top-2 z-[5] mb-3" />
+                    <p v-if="index === 0 && !store.hasMore" :class="[NOTICE_CLASS, 'mb-3']">{{ t('juno.notice') }}</p>
+                    <JunoMessage
+                      v-for="row in day.rows"
+                      :key="row.message.uuid"
+                      :message="row.message"
+                      :tail="row.tail"
+                      :class="row.day ? '' : row.spacing"
+                      :highlighted="highlighted === row.message.uuid"
+                      :selecting="selecting"
+                      :selected="selected.has(row.message.uuid)"
+                      @reply="replyTo = row.message"
+                      @jump="jumpTo"
+                      @details="openDetails(row.message)"
+                      @select="startSelecting(row.message)"
+                      @toggle="toggle(row.message)"
+                      @delete="askToDelete([row.message.uuid])"
+                    />
+                  </section>
+                </template>
+              </div>
+            </div>
+            <ScrollToBottomButton variant="chat" :is-at-bottom="!hasUserScrolled" @scroll-to-bottom="backToEnd" />
+          </div>
+
+          <JunoSuggestions v-if="empty && !selecting" @pick="ask" />
+
+          <div v-if="selecting" class="flex h-16 shrink-0 items-center gap-2 border-t border-border bg-card px-4">
+            <Button variant="ghost" size="icon" :aria-label="t('globals.messages.cancel')" @click="stopSelecting">
+              <IconClose aria-hidden="true" />
+            </Button>
+            <span class="flex-1 text-base" aria-live="polite">{{ t('juno.selected', selected.size) }}</span>
+            <Button variant="ghost" size="icon" :disabled="!selected.size" :aria-label="t('juno.star')" @click="starSelected">
+              <IconStar aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="icon" :disabled="!selected.size" :aria-label="t('globals.terms.copy')" @click="copySelected">
+              <IconContentCopy aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="text-destructive hover:text-destructive"
+              :disabled="!selected.size"
+              :aria-label="t('globals.messages.delete')"
+              @click="askToDelete([...selected])"
+            >
+              <IconDelete aria-hidden="true" />
+            </Button>
+          </div>
+          <JunoComposer
+            v-show="!selecting"
+            ref="composerEl"
+            :reply-to="replyTo"
+            @cancel-reply="replyTo = null"
+            @sent="onSent"
+            @jump="jumpTo"
+          />
+          <FileDropMask v-if="fileDrop.isDragging.value" />
+        </div>
+      </section>
+
+      <template #panel>
+        <JunoPanel v-if="panel" :key="panel" :title="t(PANELS[panel].title)" :back="fromInfo" :over="narrow" @close="closePanel" @back="openPanel('info')">
+          <JunoFoundMessages v-if="panel === 'search' || panel === 'starred'" :search="panel === 'search'" @open="openFound" />
+          <div v-else class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <JunoInfo v-if="panel === 'info'" :empty="empty" @open="(name) => openPanel(name, true)" @export="exportConversation" @clear="clearing = true" @delete="deletingChat = true" />
+            <JunoFiles v-else-if="panel === 'files'" />
+            <JunoDetails v-else :message="detailed" />
+          </div>
+        </JunoPanel>
+      </template>
+    </ConversationWithPanel>
 
     <AlertDialog v-model:open="confirmingDelete">
       <AlertDialogContent>
@@ -245,6 +251,7 @@ import { useIsMobile, useStickyScroll } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
+import ConversationWithPanel from '@main/features/conversation/ConversationWithPanel.vue'
 import FileDropMask from '@main/features/conversation/FileDropMask.vue'
 import { useFileDrop } from '@main/features/conversation/useFileDrop'
 import { copyText } from '@main/features/viajud/lib/clipboard'
@@ -388,6 +395,15 @@ const openPanel = (name, back = false) => {
   fromInfo.value = back
 }
 const closePanel = () => openPanel('')
+// Closed by dragging its border, the drawer comes back with the same page while the mouse is held.
+let draggedShut = ''
+const panelBeside = computed({
+  get: () => !!panel.value && !narrow.value,
+  set: (open) => {
+    if (!open) draggedShut = panel.value
+    panel.value = open ? draggedShut : ''
+  }
+})
 const openDetails = (message) => {
   detailedUUID.value = message.uuid
   openPanel('details')

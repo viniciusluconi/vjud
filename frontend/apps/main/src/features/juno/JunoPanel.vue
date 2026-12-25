@@ -1,9 +1,9 @@
 <template>
-  <!-- WhatsApp Web's drawer beside a conversation, or over it: close and a title over what it holds. -->
+  <!-- WhatsApp Web's drawer: close and a title over what it holds, which scrolls by itself. -->
   <aside
     ref="rootEl"
     class="flex h-full flex-col bg-card"
-    :class="over ? 'absolute inset-0 z-20' : 'w-[min(461px,45%)] shrink-0 border-l border-border'"
+    :class="{ 'absolute inset-0 z-20': over }"
     :aria-label="title"
     @keydown.esc.stop="emit('close')"
   >
@@ -22,9 +22,7 @@
       </Button>
       <h2 class="min-w-0 flex-1 truncate text-base leading-6">{{ title }}</h2>
     </header>
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <slot />
-    </div>
+    <slot />
   </aside>
 </template>
 
@@ -38,7 +36,7 @@ import { PANEL_HEADER_BUTTON_CLASS } from '@main/features/conversation/sidebar/p
 
 defineProps({
   title: { type: String, required: true },
-  // Covers the conversation, where both do not fit.
+  // Leaves its place beside the conversation to cover it, where both do not fit.
   over: { type: Boolean, default: false },
   // Opened from another page of the drawer, where the button goes back to.
   back: { type: Boolean, default: false }

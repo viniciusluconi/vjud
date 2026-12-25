@@ -108,6 +108,7 @@
 <script setup>
 import { computed, nextTick, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
 import IconAdd from '~icons/material-symbols/add-outline'
 import IconClose from '~icons/material-symbols/close-outline'
 import IconDescription from '~icons/material-symbols/description-outline'
@@ -177,7 +178,9 @@ const autosize = async () => {
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, MAX_INPUT_PX)}px`
 }
-watch(() => store.draft, autosize)
+// A narrower conversation breaks the text into more lines.
+const { width: inputWidth } = useElementSize(inputEl)
+watch([() => store.draft, inputWidth], autosize)
 
 const focus = () => !isMobile.value && inputEl.value?.focus()
 onMounted(() => {

@@ -62,7 +62,7 @@
       v-if="inboxChips.length > 1"
       role="group"
       :aria-label="t('globals.terms.inbox', 2)"
-      class="flex shrink-0 gap-2 overflow-x-auto px-5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      class="-mt-0.5 flex shrink-0 gap-2 overflow-x-auto px-5 pb-1.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <button
         type="button"

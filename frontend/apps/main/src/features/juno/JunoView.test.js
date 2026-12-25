@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
 import { createApp, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -156,6 +156,8 @@ it('searches with the cursor already in the box and goes to the message found', 
   await click(button(texts['globals.terms.search']))
   const box = page$('aside input')
   expect(document.activeElement).toBe(box)
+  // What scrolls would cut the outline of a box at its top.
+  expect(box.closest('.overflow-y-auto')).toBeNull()
 
   api.searchJunoMessages.mockResolvedValue({ data: { data: [found] } })
   box.value = 'receber'
@@ -199,4 +201,56 @@ it('deletes the conversation from its menu', async () => {
   expect(page$('[role="alertdialog"]')).toBeNull()
   expect(suggestions()).not.toBeNull()
   expect((await deleteItem()).hasAttribute('data-disabled')).toBe(true)
+})
+
+describe('the drawer', () => {
+  const show = async (width) => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) {
+        this.callback = callback
+      }
+      observe(target) {
+        this.callback([{ target, contentRect: { width, height: 600 } }], this)
+      }
+      unobserve() {}
+      disconnect() {}
+    })
+    const border = () => page$('[role="separator"]')
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const left = this === border() ? width - (width * drawerPercent()) / 100 : 0
+      return { x: left, y: 0, left, right: this === border() ? left + 1 : width, top: 0, bottom: 600, width, height: 600 }
+    })
+    localStorage.setItem('conversationSidebarWidthV2', '300')
+    await open([message(1, { role: 'user', content: 'Um' })])
+    await click(button(texts['globals.terms.search']))
+  }
+  const drawerPercent = () => Number(page$('[data-panel-collapsible]').getAttribute('data-panel-size'))
+  const mouse = async (type, clientX) => {
+    document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY: 300 }))
+    await settle()
+  }
+  afterEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  })
+
+  it('is dragged as the contact panel, and comes back with the same page', async () => {
+    await show(1000)
+    expect(drawerPercent()).toBe(30)
+    await mouse('mousedown', 700)
+    await mouse('mousemove', 600)
+    expect(drawerPercent()).toBe(40)
+    await mouse('mousemove', 950)
+    expect(page$('aside')).toBeNull()
+    await mouse('mousemove', 650)
+    await mouse('mouseup', 650)
+    expect(drawerPercent()).toBe(35)
+    expect(page$('aside').getAttribute('aria-label')).toBe(texts['conversation.messageSearch.title'])
+  })
+
+  it('covers the conversation where both do not fit', async () => {
+    await show(700)
+    expect(drawerPercent()).toBe(0)
+    expect(page$('aside').className).toContain('absolute inset-0')
+  })
 })

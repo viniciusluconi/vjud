@@ -5,7 +5,7 @@
     {{ t(failed ? 'globals.messages.somethingWentWrong' : 'juno.noFiles') }}
   </p>
   <template v-else>
-    <div v-if="media.length" class="grid grid-cols-3 gap-1 px-2.5">
+    <div v-if="media.length" class="grid grid-cols-3 gap-1 px-2.5 pt-1">
       <SharedMediaThumb v-for="(file, index) in media" :key="file.uuid" :file="{ attachment: file }" @open="openMedia(index)" />
     </div>
     <h3 v-if="media.length && docs.length" :class="PANEL_HEADING_CLASS">{{ t('conversation.sidebar.docsTab') }}</h3>
