@@ -34,6 +34,7 @@
   "app.push.failed": "O iPhone não conseguiu ativar as notificações agora. Tente de novo em instantes.",
   "app.push.inviteTitle": "Receba as notificações neste iPhone",
   "app.push.later": "Agora não",
+  "app.push.off": "As notificações estão desativadas neste iPhone.",
   "app.push.title": "Notificações neste iPhone",
   "app.push.twice": "Se o site do Vjud está na Tela de Início deste iPhone e também avisa, desligue as notificações dele para não receber tudo em dobro.",
   "app.push.unavailable": "O Vjud do escritório ainda não envia notificações para o iPhone. Peça ao administrador para ativar. Enquanto isso, elas aparecem aqui no app."

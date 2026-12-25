@@ -6,6 +6,7 @@ import type { ConversationListItem, Inbox } from '@/api/types/atendimento'
 import { routes } from '@/navigation/routes'
 import { useToasts } from '@/ui/toast'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
+import { answer, question } from '../../../../testes/juno'
 import { openOptions, renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
@@ -152,6 +153,64 @@ test("an assistant's row says who wrote last, and tells to touch instead of clic
   expect(
     screen.getByRole('button', { name: /^Lia, .*, Agente: Pode enviar, Fixada$/ })
   ).toBeOnTheScreen()
+})
+
+const JUNO = '/api/v1/juno/messages'
+/** The names of the rows, from the top. */
+const names = () =>
+  screen
+    .getAllByRole('button', { name: /^(Ana|Marcos|Maria|Juno), / })
+    .map(({ props }) => props.accessibilityLabel.split(',')[0])
+
+test('the conversation with Juno is a row like the others, until it is deleted', async () => {
+  const asked = await open({
+    [ALL]: conversationPage([
+      person('a', 'Ana', { pinned: true, last_message_at: '2026-12-01T12:00:00Z' }),
+      person('b', 'Marcos', { last_message_at: '2026-12-22T12:00:00Z' }),
+      person('c', 'Maria', { last_message_at: '2026-12-10T12:00:00Z' })
+    ]),
+    [`GET ${JUNO}`]: {
+      messages: [question(901), answer(902, { html: '<p>São <strong>duas</strong></p>' })],
+      has_more: false
+    },
+    [`DELETE ${JUNO}`]: { ids: [901, 902] }
+  })
+  const row = await screen.findByRole('button', { name: /^Juno, Assistente do VJud, .*São duas$/ })
+  // The pinned ones stay on top, and it is in its place by time.
+  expect(names()).toEqual(['Ana', 'Marcos', 'Juno', 'Maria'])
+  await fireEvent.press(row)
+  expect(router.navigate).toHaveBeenLastCalledWith('/juno')
+
+  await holdRow('Juno')
+  expect(openOptions()).toEqual(['Apagar conversa'])
+  await choose('Apagar conversa')
+  expect(await screen.findByText('Apagar esta conversa?')).toBeOnTheScreen()
+  await userEvent.press(screen.getAllByRole('button', { name: 'Apagar conversa' }).at(-1)!)
+  await waitFor(() => expect(names()).toEqual(['Ana', 'Marcos', 'Maria']))
+  expect(asked.at(-1)).toMatchObject({ what: `DELETE ${JUNO}`, body: { all: true } })
+  // The way back to it stays.
+  expect(screen.getByRole('button', { name: 'Perguntar ao Juno' })).toBeOnTheScreen()
+})
+
+test('the conversation with Juno is of no inbox, and has no row before its first message', async () => {
+  await open({
+    [ALL]: conversationPage([person('a', 'Marcos')]),
+    [`GET ${JUNO}`]: { messages: [question(911)], has_more: false }
+  })
+  await screen.findByRole('button', { name: /^Juno, / })
+  await chooseInMenu('Caixa de entrada: Todas', 'E-mail')
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Juno, / })).toBeNull())
+  await screen.unmount()
+
+  useListChoice.setState({ list: null, inbox: null, ready: true })
+  await open({
+    [ALL]: conversationPage([person('a', 'Marcos')]),
+    [`GET ${JUNO}`]: { messages: [], has_more: false }
+  })
+  await screen.findByRole('button', { name: /^Marcos/ })
+  expect(screen.queryByRole('button', { name: /^Juno, / })).toBeNull()
+  await userEvent.press(screen.getByRole('button', { name: 'Perguntar ao Juno' }))
+  expect(router.navigate).toHaveBeenLastCalledWith('/juno')
 })
 
 test('says what is happening there now before the last message', async () => {

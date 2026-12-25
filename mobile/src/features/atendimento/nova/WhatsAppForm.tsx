@@ -10,7 +10,7 @@ import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Card, NoteBox } from '@/ui/Card'
 import { Text } from '@/ui/Text'
-import { isTemplateReady, templatesQuery } from '../compositor/whatsapp'
+import { isTemplateReady, templatesQuery, UNFILLED } from '../compositor/whatsapp'
 import { AssignmentRows, useAssignee } from './AssignmentRows'
 import { findWhatsApp, openConversationQuery, whatsAppBody } from './create'
 import {
@@ -41,7 +41,7 @@ interface Props {
 export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: Props) {
   const styles = useStyles()
   const draft = useNewConversation((state) => state.whatsapp)
-  const { contact, values } = draft
+  const { contact } = draft
   const agent = useAssignee(draft.agent)
   const inbox = inboxOf(inboxes, draft.inbox)
 
@@ -73,7 +73,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
   })
 
   const isNamed = [draft.firstName, draft.number, draft.country].every((text) => text.trim())
-  const ready = template && isTemplateReady(template, values) && (contact || isNamed)
+  const ready = template && isTemplateReady(template, draft) && (contact || isNamed)
 
   return (
     <>
@@ -116,7 +116,7 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
           last
           inboxes={inboxes}
           inbox={inbox}
-          onChange={(id) => editWhatsApp({ inbox: id, template: null, values: {} })}
+          onChange={(id) => editWhatsApp({ inbox: id, template: null, ...UNFILLED })}
         />
       </Card>
       {open?.exists ? (
@@ -143,9 +143,9 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
             <TemplateSection
               query={templates}
               template={template}
-              values={values}
-              onChoose={(chosen) => editWhatsApp({ template: chosen?.id ?? null, values: {} })}
-              onValue={(key, value) => editWhatsApp({ values: { ...values, [key]: value } })}
+              fill={draft}
+              onChoose={(chosen) => editWhatsApp({ template: chosen?.id ?? null, ...UNFILLED })}
+              onFill={editWhatsApp}
             />
           ) : null}
           <AssignmentRows team={draft.team} agent={agent} onChange={editWhatsApp} />

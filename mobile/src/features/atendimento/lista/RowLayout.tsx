@@ -26,6 +26,8 @@ interface Props {
   /** Without one, the text begins at the edge. */
   photo?: ReactNode
   name: string
+  /** Right after the name, such as the badge of who is not a person. */
+  mark?: ReactNode
   time?: string
   unread?: boolean
   /** What an e-mail is about, in a line of its own before the preview. */
@@ -51,6 +53,7 @@ interface Props {
 export function RowLayout({
   photo,
   name,
+  mark,
   time,
   unread,
   subject,
@@ -88,9 +91,12 @@ export function RowLayout({
         {photo ? <View style={[styles.photo, { marginTop: 13 + grown }]}>{photo}</View> : null}
         <View style={styles.text}>
           <View style={styles.first}>
-            <Text size="base" weight="semibold" numberOfLines={1} style={styles.name}>
-              {name}
-            </Text>
+            <View style={styles.name}>
+              <Text size="base" weight="semibold" numberOfLines={1} style={styles.shrink}>
+                {name}
+              </Text>
+              {mark}
+            </View>
             {time ? (
               <Text tabular color={unread ? 'success' : 'mutedForeground'}>
                 {time}
@@ -174,7 +180,8 @@ const useStyles = createStyles((colors) => ({
     gap: space(2),
     paddingRight: space(4)
   },
-  name: { flex: 1 },
+  name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(1) },
+  shrink: { flexShrink: 1 },
   second: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -65,6 +65,20 @@ export const conversationSearch = inConversations<ConversationResult>(
 )
 export const messageSearch = inConversations<MessageResult>('messages')
 
+/** searchInConversation finds messages of a single conversation, where one letter is enough. */
+export const searchInConversation = (uuid: string, term: string) =>
+  search<MessageResult>(['conversation', term, 'newest', uuid], term !== '', (cursor, signal) =>
+    api.get('/api/v1/search/messages', {
+      query: {
+        query: term,
+        conversation_uuid: uuid,
+        page_size: PAGE_SIZE,
+        cursor: cursor || undefined
+      },
+      signal
+    })
+  )
+
 /** contactSearch finds contacts by name, e-mail or phone. */
 export const contactSearch = (term: string, allowed: boolean) =>
   search<ContactSearchResult>(

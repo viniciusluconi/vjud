@@ -1,12 +1,14 @@
 import * as Application from 'expo-application'
 import { router, useFocusEffect, useScrollToTop, type Href } from 'expo-router'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type ComponentProps } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { tellFailure } from '@/api/failure'
 import type { Availability } from '@/api/types/account'
+import { JunoIcon } from '@/features/atendimento/detalhes/juno/JunoIcon'
 import { onFirstScreen } from '@/features/avisos/push'
 import { useUnreadCount } from '@/features/avisos/unread'
+import { useUnreadAnswers } from '@/features/juno/chat'
 import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { Icon } from '@/icons/Icon'
@@ -34,6 +36,9 @@ export function MoreScreen() {
   const styles = useStyles()
   const viajud = useCan('viajud:read')
   const contacts = useCan('contacts:read_all')
+  const messages = useCan('messages:read')
+  const answers = useUnreadAnswers()
+  const notifications = useUnreadCount()
   // Only the app's own session is on the list of phones; the web's cookies are not.
   const hasDevices = useSession(({ credential }) => credential?.kind === 'app')
   const refreshControl = usePullToRefresh(refreshAgent)
@@ -49,6 +54,21 @@ export function MoreScreen() {
           <Person />
         </Group>
         <Presence />
+        <Group icons>
+          <CountedRow
+            icon={<JunoIcon size={26} />}
+            title={t('juno.name')}
+            count={answers}
+            to={routes.junoChat()}
+          />
+          {messages ? (
+            <Link
+              icon="perm-media-outline-rounded"
+              title={t('mediaHub.title')}
+              to={routes.mediaHub()}
+            />
+          ) : null}
+        </Group>
         {viajud || contacts ? (
           <Group icons>
             {viajud ? (
@@ -75,7 +95,12 @@ export function MoreScreen() {
           </Group>
         ) : null}
         <Group icons>
-          <Notifications />
+          <CountedRow
+            icon="notifications-outline-rounded"
+            title={t('globals.terms.notification', 2)}
+            count={notifications}
+            to={routes.notifications()}
+          />
           <Link
             icon="settings-outline-rounded"
             title={t('notification.settings')}
@@ -190,13 +215,17 @@ function Theme() {
   )
 }
 
-function Notifications() {
+/** CountedRow leads to what has things still to be read, and says how many. */
+function CountedRow({
+  icon,
+  title,
+  count,
+  to
+}: Pick<ComponentProps<typeof Row>, 'icon'> & { title: string; count: number; to: Href }) {
   const styles = useStyles()
-  const count = useUnreadCount()
-  const title = t('globals.terms.notification', 2)
   return (
     <Row
-      icon="notifications-outline-rounded"
+      icon={icon}
       title={title}
       accessibilityLabel={count ? `${title}: ${count}` : title}
       trailing={
@@ -209,7 +238,7 @@ function Notifications() {
         ) : null
       }
       chevron
-      onPress={() => router.navigate(routes.notifications())}
+      onPress={() => router.navigate(to)}
     />
   )
 }

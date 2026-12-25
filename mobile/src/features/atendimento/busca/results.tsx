@@ -9,6 +9,7 @@ import { formatPhone } from '@/lib/phone'
 import { fullName, oneLine } from '@/lib/text'
 import { Avatar } from '@/ui/Avatar'
 import { Text } from '@/ui/Text'
+import { officeName } from '../conversa/messageActions'
 import { PHOTO, RowLayout } from '../lista/RowLayout'
 import { aroundMatch, Highlighted } from './Highlighted'
 
@@ -32,7 +33,8 @@ export function MessageRow({
   const time = listTime(item.created_at, today)
   const text = aroundMatch(oneLine(item.snippet), term)
   // The contact's own name is already over it.
-  const author = item.type === 'incoming' ? undefined : fullName(item.sender)
+  const author =
+    item.type === 'incoming' ? undefined : officeName({ name: fullName(item.sender) }, undefined)
   return (
     <ResultRow
       label={[

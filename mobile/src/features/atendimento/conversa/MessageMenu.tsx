@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { KeyboardController } from 'react-native-keyboard-controller'
 import Animated, {
@@ -27,33 +27,91 @@ import type { Frame, Lifted } from './context'
 import { setLifted } from './lifted'
 import { QUICK_REACTIONS, type Capabilities } from './messageActions'
 
-type MessageAction = 'reply' | 'forward' | 'copy' | 'react' | 'delete'
-
 /** What was chosen: something to do, or one of the quick reactions. */
-type Choice = { action: MessageAction } | { emoji: string }
+type Choice<A extends string> = { action: A | 'react' } | { emoji: string }
 
-interface Options {
+export interface MenuRow<A extends string> {
+  action: A
+  label: string
+  icon: IconName
+  disabled?: boolean
+  destructive?: boolean
+  /** A line sets it apart from the ones over it. */
+  apart?: boolean
+}
+
+interface BubbleMenu<A extends string> {
   /** The bubble, which comes forward. */
   lifted: Lifted
   /** The bubble is at the right. */
   sent: boolean
-  capabilities: Capabilities
-  /** The office's reaction, taken back when it is chosen again. */
+  rows: MenuRow<A>[]
+  /** Under the rows, why some of them cannot be used. */
+  note?: string
+  /** The quick reactions are over the bubble. */
+  reacts: boolean
+  /** The reaction it has, taken back when it is chosen again. */
   current?: string
+  /** What leaves the person where they were: the keyboard comes back after it. */
+  staying: A[]
 }
 
-/** showMessageMenu opens the menu of a message over the thread, with the quick reactions. */
-export async function showMessageMenu(options: Options) {
+/** showBubbleMenu opens the menu of a bubble over the thread, with the quick reactions. */
+export async function showBubbleMenu<A extends string>(options: BubbleMenu<A>) {
   const typing = KeyboardController.isVisible()
   // The keyboard goes when the menu opens, and the thread comes down with it: only then the bubble is in its place.
   if (typing) await KeyboardController.dismiss()
   const frame = await options.lifted.measure()
-  const choice = await present<Choice>((overlay) => (
-    <MessageMenu {...overlay} {...options} frame={frame} />
+  const choice = await present<Choice<A>>((overlay) => (
+    <Menu {...overlay} {...options} frame={frame} />
   ))
-  const staysHere = !choice || 'emoji' in choice || choice.action === 'copy'
-  if (typing && staysHere) KeyboardController.setFocusTo('current')
+  const stays =
+    !choice || 'emoji' in choice || options.staying.some((action) => action === choice.action)
+  if (typing && stays) KeyboardController.setFocusTo('current')
   return choice
+}
+
+type MessageAction = 'reply' | 'forward' | 'copy' | 'delete'
+
+interface Options extends Pick<BubbleMenu<MessageAction>, 'lifted' | 'sent' | 'current'> {
+  capabilities: Capabilities
+}
+
+/** showMessageMenu opens the menu of a message of a conversation. */
+export function showMessageMenu({ capabilities, ...bubble }: Options) {
+  const { replyAndReact, blocked, forward, copy, deleteNote } = capabilities
+  const rows: (MenuRow<MessageAction> | false | undefined)[] = [
+    replyAndReact !== 'hidden' && {
+      action: 'reply',
+      label: t('conversation.message.reply'),
+      icon: 'reply-rounded',
+      disabled: replyAndReact === 'off'
+    },
+    forward && {
+      action: 'forward',
+      label: t('conversation.message.forward'),
+      icon: 'forward-rounded'
+    },
+    copy && {
+      action: 'copy',
+      label: t('globals.terms.copy'),
+      icon: 'content-copy-outline-rounded'
+    },
+    deleteNote && {
+      action: 'delete',
+      label: t('conversation.deletePrivateNote'),
+      icon: 'delete-outline-rounded',
+      destructive: true,
+      apart: true
+    }
+  ]
+  return showBubbleMenu<MessageAction>({
+    ...bubble,
+    rows: rows.filter((row) => Boolean(row)) as MenuRow<MessageAction>[],
+    note: blocked ? t(blocked) : undefined,
+    reacts: replyAndReact === 'on',
+    staying: ['copy']
+  })
 }
 
 const WIDTH = 248
@@ -91,16 +149,18 @@ export function placeMenu(
 /** grownBy is how much larger a bubble gets as it comes forward: a wide one less, to stay on the screen. */
 const grownBy = ({ width, height }: Frame) => Math.min(0.04, 10 / Math.max(width, height))
 
-function MessageMenu({
+function Menu<A extends string>({
   visible,
   close,
   onClosed,
   frame,
   lifted,
   sent,
-  capabilities,
+  rows,
+  note,
+  reacts,
   current
-}: OverlayProps<Choice> & Options & { frame: Frame }) {
+}: OverlayProps<Choice<A>> & BubbleMenu<A> & { frame: Frame }) {
   const styles = useStyles()
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -112,7 +172,6 @@ function MessageMenu({
   const [gone, setGone] = useState(false)
   const shown = useSharedValue(0)
   const drawn = useSharedValue(0)
-  const reacts = capabilities.replyAndReact === 'on'
   // For what runs on the iPhone's own thread, where what is drawn cannot go.
   const copied = copy !== null
   const ready = menuHeight > 0 && (!copied || copyHeight > 0)
@@ -177,38 +236,10 @@ function MessageMenu({
   // Out of sight until everything has its measure.
   const y = (place: number) => ({ top: ready ? place : height })
 
-  const pick = (choice: Choice) => {
+  const pick = (choice: Choice<A>) => {
     haptics.selection()
     close(choice)
   }
-  const row = (
-    action: MessageAction,
-    label: string,
-    icon: IconName,
-    { disabled, destructive }: { disabled?: boolean; destructive?: boolean } = {}
-  ) => (
-    <Pressable
-      onPress={() => pick({ action })}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={[styles.entry, disabled && styles.disabled]}>
-        <Icon name={icon} size={22} color={destructive ? 'destructive' : 'popoverForeground'} />
-        <Text
-          size="base"
-          color={destructive ? 'destructive' : 'popoverForeground'}
-          style={styles.label}
-        >
-          {label}
-        </Text>
-      </View>
-    </Pressable>
-  )
-  const { replyAndReact, blocked, forward, deleteNote } = capabilities
-
   return (
     <Modal
       visible={!gone}
@@ -293,28 +324,39 @@ function MessageMenu({
         onLayout={({ nativeEvent }) => setMenuHeight(nativeEvent.layout.height)}
       >
         <Glass testID="menu-da-mensagem" style={styles.menu}>
-          {replyAndReact === 'hidden'
-            ? null
-            : row('reply', t('conversation.message.reply'), 'reply-rounded', {
-                disabled: replyAndReact === 'off'
-              })}
-          {forward ? row('forward', t('conversation.message.forward'), 'forward-rounded') : null}
-          {capabilities.copy
-            ? row('copy', t('globals.terms.copy'), 'content-copy-outline-rounded')
-            : null}
-          {deleteNote ? (
-            <>
-              <View style={styles.separator} />
-              {row('delete', t('conversation.deletePrivateNote'), 'delete-outline-rounded', {
-                destructive: true
-              })}
-            </>
-          ) : null}
-          {blocked ? (
+          {rows.map(({ action, label, icon, disabled, destructive, apart }) => (
+            <Fragment key={action}>
+              {apart ? <View style={styles.separator} /> : null}
+              <Pressable
+                onPress={() => pick({ action })}
+                disabled={disabled}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ disabled }}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <View style={[styles.entry, disabled && styles.disabled]}>
+                  <Icon
+                    name={icon}
+                    size={22}
+                    color={destructive ? 'destructive' : 'popoverForeground'}
+                  />
+                  <Text
+                    size="base"
+                    color={destructive ? 'destructive' : 'popoverForeground'}
+                    style={styles.label}
+                  >
+                    {label}
+                  </Text>
+                </View>
+              </Pressable>
+            </Fragment>
+          ))}
+          {note ? (
             <>
               <View style={styles.separator} />
               <Text size="xs" color="mutedForeground" style={styles.blocked}>
-                {t(blocked)}
+                {note}
               </Text>
             </>
           ) : null}

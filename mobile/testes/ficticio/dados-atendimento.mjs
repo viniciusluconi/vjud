@@ -489,6 +489,7 @@ const LONG_CHAT = [
 
   ['-95m', 'c', 'Oi, doutora! Assinado ✍️'],
   ['-94m', 'c', '', { file: 'assinado' }],
+  ['-93m', 'c', '', { deleted: true }],
   ['-80m', 'helena', 'Recebi, obrigada. Vou protocolar o pedido de homologação hoje.'],
   ['-79m', 'helena', STUCK_TEXT, { pending: true, key: 'pendente' }],
   [
@@ -497,7 +498,7 @@ const LONG_CHAT = [
     'O pedido de homologação está pronto no Viajud. Só falta a sua conferência antes do protocolo.',
     { note: true, mention: 'helena' }
   ],
-  ['-37m', 'c', 'Show. E os honorários, como ficam?'],
+  ['-37m', 'c', 'Show. E os honorários, como ficam?', { edited: true }],
   ['-36m', 'c', 'posso pagar junto com a primeira parcela?'],
   ['-35m', 'c', 'me avisa 😊']
 ]
@@ -1218,6 +1219,51 @@ export const THREAD = [
         { texto: 'Enviar o termo de acordo por aqui para assinatura' }
       ]
     }
+  }
+]
+
+// ----------------------------------------------------------------------------------------------- Juno
+
+/**
+ * What Helena and Juno wrote to each other. A step has the name the server gives it, and says of whom it was when Juno
+ * changed or sent something.
+ */
+export const JUNO = [
+  {
+    when: '-1 16:02',
+    from: 'user',
+    content: 'O cliente não escreve há dois dias. Ainda posso mandar mensagem?'
+  },
+  {
+    when: '-1 16:02',
+    steps: [{ step: 'searchArticles' }],
+    content:
+      'Só com um **modelo aprovado**. Depois de 24 horas sem mensagem do cliente, o WhatsApp não aceita texto livre.\n\n- Quando o cliente responder ao modelo, a conversa volta ao normal.\n- Se for urgente, ligue: a ligação não tem essa regra.\n\nSe quiser, envio o modelo por você.',
+    starred: true
+  },
+  {
+    when: '-41m',
+    from: 'user',
+    content:
+      'Avise o Marcos de que os honorários entram na segunda parcela e deixe uma nota para o Rafael na conversa.'
+  },
+  {
+    when: '-40m',
+    steps: [
+      { step: 'readConversation', of: 'whatsapp-longa' },
+      {
+        action: 'sendMessage',
+        of: 'whatsapp-longa',
+        detail: 'Marcos, os honorários entram na segunda parcela, que vence no dia 10.'
+      },
+      {
+        action: 'writeNote',
+        of: 'whatsapp-longa',
+        detail: 'Rafael, já avisei o Marcos sobre os honorários.'
+      }
+    ],
+    content: 'Pronto. O Marcos já foi avisado, e a nota para o Rafael está na conversa.',
+    reaction: '👍'
   }
 ]
 

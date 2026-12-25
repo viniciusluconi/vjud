@@ -41,7 +41,7 @@ export function MediaSummary({ uuid }: { uuid: string }) {
             {newest.map((file) => (
               <SharedTile
                 key={file.attachment.uuid}
-                file={file}
+                file={file.attachment}
                 size={size}
                 round
                 onPress={() => openShared(file, shared.media)}

@@ -9,8 +9,10 @@ const WEB_RULES = [
   `${MAIN}/features/conversation/list/conversationSearch`,
   `${MAIN}/features/conversation/message/{aiSuggestion,messageDeliveryStatus}`,
   `${MAIN}/features/conversation/message/attachment/{attachmentKinds,documentKinds,transcript}`,
+  `${MAIN}/features/conversation/newChat/newChat`,
   `${MAIN}/features/conversation/sidebar/sharedMedia`,
   `${MAIN}/features/conversation/voice/levels`,
+  `${MAIN}/features/mediaHub/{hubItems,sentDates}`,
   `${MAIN}/utils/{email-recipients,email-sender}`,
   `${SHARED_UI}/utils/avatar`
 ]
@@ -53,6 +55,7 @@ module.exports = {
     '^@main/api/viajud$': '<rootDir>/src/shared/webApi.ts',
     '^@main/(.*)$': `${MAIN}/$1`,
     '^@shared-ui/(.*)$': `${SHARED_UI}/$1`,
+    '^@countries$': '<rootDir>/../internal/countries/countries.json',
     '^vitest$': '<rootDir>/testes/vitest.ts'
   }
 }

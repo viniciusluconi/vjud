@@ -53,6 +53,18 @@ appId: com.viniciusluconi.vjud
     env: { NOME: 54-busca, ENDERECO: busca }
 - runFlow:
     file: abrir.yaml
+    env: { NOME: 63-busca-na-conversa, ENDERECO: 'conversa/busca?uuid=${WHATSAPP}' }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 64-midias, ENDERECO: midias }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 65-juno, ENDERECO: juno }
+- runFlow:
+    file: abrir.yaml
+    env: { NOME: 66-juno-dados, ENDERECO: juno/dados }
+- runFlow:
+    file: abrir.yaml
     env: { NOME: 60-contatos, ENDERECO: contatos }
 - runFlow:
     file: abrir.yaml

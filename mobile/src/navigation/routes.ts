@@ -59,16 +59,30 @@ export const routes = {
   }),
   /** The photos, documents and links of a conversation, by month. */
   sharedMedia: (uuid: string): Href => ({ pathname: '/conversa/midia', params: { uuid } }),
+  /** The search in the messages of a conversation. */
+  conversationSearch: (uuid: string): Href => ({ pathname: '/conversa/busca', params: { uuid } }),
+  /** The photos, documents and links of every conversation. */
+  mediaHub: (): Href => '/midias',
   /** The private chat with the AI about a conversation. */
   juno: (uuid: string): Href => ({ pathname: '/conversa/juno', params: { uuid } }),
+  /** The person's own conversation with Juno. */
+  junoChat: (): Href => '/juno',
+  junoInfo: (): Href => '/juno/dados',
+  /** What the person sent to Juno. */
+  junoFiles: (): Href => '/juno/arquivos',
+  junoSearch: (): Href => '/juno/busca',
+  junoStarred: (): Href => '/juno/favoritas',
   /** A chat with the AI about the cases and conversations. */
   assistant: (id: string): Href => ({ pathname: '/assistente/[id]', params: { id } }),
   /** The search in every conversation, already with a term when there is one. */
   search: (term?: string): Href => ({ pathname: '/busca', params: { termo: term || undefined } }),
-  newConversation: (contact?: number): Href => ({
+  /** Writes to someone first, or already to a contact. `template` skips who is in the linked phone's WhatsApp. */
+  newConversation: (contact?: number, template?: 'modelo'): Href => ({
     pathname: '/nova-conversa',
-    params: { contato: contact === undefined ? undefined : String(contact) }
+    params: { contato: contact === undefined ? undefined : String(contact), por: template }
   }),
+  /** The empty chat with who was just chosen. Use `chatWith`. */
+  newChat: (): Href => '/conversa/nova',
   /** Creates a saved view, or changes one. */
   view: (id?: number): Href => ({
     pathname: '/visualizacao',
@@ -110,6 +124,7 @@ export function routeOfWebPath(path: string): Href | null {
     return routes.home()
   }
   if (parts[0] === 'inboxes') {
+    if (parts.at(-1) === 'juno') return routes.junoChat()
     const uuid = parts[parts.indexOf('conversation') + 1]
     return parts.includes('conversation') && uuid
       ? routes.conversation(uuid, query.scrollTo)

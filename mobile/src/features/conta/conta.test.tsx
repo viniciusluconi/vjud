@@ -88,6 +88,18 @@ test('each person sees only the ways to what they may open', async () => {
   expect(screen.queryByRole('button', { name: 'Cálculo' })).toBeNull()
 })
 
+test('Juno is there for everyone, and the media of all conversations for who reads messages', async () => {
+  await openMore()
+  await fireEvent.press(button('Juno'))
+  expect(router.navigate).toHaveBeenLastCalledWith('/juno')
+  expect(screen.queryByRole('button', { name: 'Mídia' })).toBeNull()
+  await screen.unmount()
+
+  await openMore(['messages:read'])
+  await fireEvent.press(button('Mídia'))
+  expect(router.navigate).toHaveBeenLastCalledWith('/midias')
+})
+
 test('a notification touched to open the app can open from this tab too', async () => {
   await openMore()
   expect(onFirstScreen).toHaveBeenCalled()

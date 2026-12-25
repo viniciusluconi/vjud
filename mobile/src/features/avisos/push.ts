@@ -26,17 +26,26 @@ interface PushState {
   muted: boolean
   /** The invitation to turn them on was already answered. */
   answered: boolean
+  /** The iPhone already said what it allows, since the app was opened. */
+  asked: boolean
+  /** The notice over the conversations was closed, not long ago. */
+  closed: boolean
 }
 
 const INITIAL: PushState = {
   permission: 'undetermined',
   registered: false,
   muted: false,
-  answered: false
+  answered: false,
+  asked: false,
+  closed: false
 }
 
 const MUTED_KEY = 'vjud.avisos.desligados'
 const ANSWERED_KEY = 'vjud.avisos.convite'
+const CLOSED_KEY = 'vjud.avisos.lembrete'
+/** Closed, the notice over the conversations stays away for a week, as in the web. */
+const CLOSED_FOR = 7 * 24 * 60 * 60_000
 const DEVICES = '/api/v1/notifications/devices'
 
 export const usePush = create<PushState>(() => INITIAL)
@@ -66,6 +75,16 @@ export function usePushInvitation() {
   const status = usePushStatus()
   const { permission, answered } = usePush()
   return status === 'off' && permission === 'undetermined' && !answered
+}
+
+/**
+ * useMissingPush tells whether to say, over the conversations, that nothing arrives with the app closed. A phone the
+ * server could not be told about right now is not one of these: it is tried again by itself.
+ */
+export function useMissingPush() {
+  const available = useSession(isAvailable)
+  const { asked, permission, muted, closed } = usePush()
+  return available && asked && !closed && (permission !== 'granted' || muted)
 }
 
 // ---------------------------------------------------------------- this phone's address
@@ -109,7 +128,7 @@ let syncing: Promise<void> | null = null
 const sync = () =>
   (syncing ??= (async () => {
     const { status } = await Notifications.getPermissionsAsync()
-    usePush.setState({ permission: status })
+    usePush.setState({ permission: status, asked: true })
     const { muted, registered } = usePush.getState()
     if (status !== 'granted' || muted || registered || !isAvailable(useSession.getState())) return
     await register()
@@ -136,6 +155,13 @@ export async function silencePush() {
   await AsyncStorage.setItem(MUTED_KEY, '1')
   known = ''
   usePush.setState({ registered: false, muted: true })
+  closeMissingPush()
+}
+
+/** closeMissingPush puts the notice over the conversations away for some time. */
+export function closeMissingPush() {
+  usePush.setState({ closed: true })
+  void AsyncStorage.setItem(CLOSED_KEY, String(Date.now()))
 }
 
 export function answerInvitation() {
@@ -226,10 +252,16 @@ export function watchPush() {
   ]
   const opened = Notifications.getLastNotificationResponse()
   if (opened) touch(opened)
-  void AsyncStorage.multiGet([MUTED_KEY, ANSWERED_KEY]).then(([muted, answered]) => {
-    usePush.setState({ muted: Boolean(muted?.[1]), answered: Boolean(answered?.[1]) })
-    return sync()
-  })
+  void AsyncStorage.multiGet([MUTED_KEY, ANSWERED_KEY, CLOSED_KEY]).then(
+    ([muted, answered, closed]) => {
+      usePush.setState({
+        muted: Boolean(muted?.[1]),
+        answered: Boolean(answered?.[1]),
+        closed: Date.now() - Number(closed?.[1] ?? 0) < CLOSED_FOR
+      })
+      return sync()
+    }
+  )
   return () => {
     subscriptions.forEach((subscription) => subscription.remove())
     stops.forEach((stop) => stop())

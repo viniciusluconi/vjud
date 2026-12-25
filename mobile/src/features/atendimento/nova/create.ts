@@ -17,7 +17,7 @@ import { digitsOf, isEmail } from '@/lib/text'
 import { sendableAddresses } from '@/shared/atendimento'
 import { htmlOf } from '../compositor/content'
 import { invalidRecipients, split } from '../compositor/recipients'
-import { templateFields } from '../compositor/whatsapp'
+import { templateRequest } from '../compositor/whatsapp'
 import type { EmailDraft, WhatsAppDraft } from './draft'
 
 // Creating a conversation: what is asked of the server, and finding out what became of it when the answer is lost.
@@ -64,29 +64,50 @@ export function emailBody(draft: EmailDraft, inbox: Inbox) {
   }
 }
 
-/** whatsAppBody is the request for a WhatsApp conversation, which always begins with a template. */
-export function whatsAppBody(draft: WhatsAppDraft, inbox: Inbox, template: WhatsAppTemplate) {
-  const { contact, values } = draft
-  return {
-    inbox_id: inbox.id,
-    team_id: draft.team,
-    agent_id: draft.agent,
-    whatsapp_template_id: template.id,
-    whatsapp_template_params: Object.fromEntries(
-      templateFields(template).map(({ key }) => [key, values[key] ?? ''])
-    ),
-    ...(contact
-      ? { contact_id: contact.id }
-      : {
-          first_name: draft.firstName.trim(),
-          last_name: draft.lastName.trim(),
-          phone_number: draft.number.trim(),
-          phone_number_country_code: draft.country
-        })
-  }
+/** Who a WhatsApp conversation is with: a contact, or somebody who becomes one. */
+export interface Person {
+  contact: { id: number } | null
+  number: string
+  /** ISO code. */
+  country: string
+  firstName: string
+  lastName: string
 }
 
-export type NewConversationBody = ReturnType<typeof emailBody> | ReturnType<typeof whatsAppBody>
+const personOf = ({ contact, number, country, firstName, lastName }: Person) =>
+  contact
+    ? { contact_id: contact.id }
+    : {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        phone_number: number.trim(),
+        phone_number_country_code: country
+      }
+
+/** chatBody is the request for a conversation that begins with a text of one's own, by the linked phone. */
+export const chatBody = (
+  target: Person & { inbox: number },
+  text: string,
+  agent: number | null
+) => ({
+  inbox_id: target.inbox,
+  agent_id: agent,
+  whatsapp_text: text,
+  ...personOf(target)
+})
+
+/** whatsAppBody is the request for a WhatsApp conversation that begins with a template. */
+export const whatsAppBody = (draft: WhatsAppDraft, inbox: Inbox, template: WhatsAppTemplate) => ({
+  inbox_id: inbox.id,
+  team_id: draft.team,
+  agent_id: draft.agent,
+  ...templateRequest(template, draft),
+  ...personOf(draft)
+})
+
+export type NewConversationBody = ReturnType<
+  typeof emailBody | typeof whatsAppBody | typeof chatBody
+>
 
 // ---------------------------------------------------------------- asking
 

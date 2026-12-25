@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { router, useIsFocused } from 'expo-router'
 import { useState } from 'react'
-import { Keyboard, Pressable, View } from 'react-native'
+import { Keyboard, View } from 'react-native'
 
 import { queryClient } from '@/api/queries'
 import { t } from '@/i18n'
@@ -9,10 +9,9 @@ import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
-import { createStyles, greyFill, space } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
-import { Skeleton } from '@/ui/Card'
 import { Header, HeaderAction } from '@/ui/Header'
 import { SearchField } from '@/ui/Input'
 import { showMenu } from '@/ui/menus'
@@ -21,6 +20,7 @@ import { Screen } from '@/ui/Screen'
 import { SectionList } from '@/ui/scroll'
 import { EmptyState, ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { Text } from '@/ui/Text'
+import { LoadingPeople, PersonLine, PersonRow, PHOTO } from './people'
 import { contactsQuery, MIN_TERM, type ContactListItem, type ContactOrder } from './queries'
 import { sectionsOf } from './sections'
 
@@ -92,7 +92,7 @@ export function ContactsScreen() {
             {section.title}
           </Text>
         )}
-        ItemSeparatorComponent={Line}
+        ItemSeparatorComponent={PersonLine}
         refreshControl={refreshControl}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage()
@@ -125,7 +125,7 @@ export function ContactsScreen() {
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={retry} />
           ) : (
-            <LoadingList />
+            <LoadingPeople />
           )
         }
         ListFooterComponent={<ListEnd query={query} />}
@@ -164,105 +164,47 @@ function chooseOrder(order: ContactOrder, onChange: (order: ContactOrder) => voi
 }
 
 function ContactRow({ contact, canOpen }: { contact: ContactListItem; canOpen: boolean }) {
-  const styles = useStyles()
   const name = fullName(contact)
+  const open = () => {
+    // Found by a search, the page would open under the keyboard.
+    Keyboard.dismiss()
+    router.navigate(routes.contact(contact.id))
+  }
   return (
-    <Pressable
-      disabled={!canOpen}
-      onPress={() => {
-        // Found by a search, the page would open under the keyboard.
-        Keyboard.dismiss()
-        router.navigate(routes.contact(contact.id))
-      }}
-      accessibilityRole={canOpen ? 'button' : undefined}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <Avatar name={name} uri={contact.avatar_url} size={PHOTO} />
-      <View style={styles.texts}>
-        <Text size="base" weight="semibold" numberOfLines={1}>
-          {name}
-        </Text>
-        {contact.email ? (
-          <Text color="mutedForeground" numberOfLines={1}>
-            {contact.email}
-          </Text>
-        ) : null}
-        {contact.external_user_id ? (
-          <Text
-            color="mutedForeground"
-            numberOfLines={1}
-            accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
-          >
-            {contact.external_user_id}
-          </Text>
-        ) : null}
-      </View>
-      {contact.enabled ? (
-        contact.type === 'visitor' ? (
+    <PersonRow
+      photo={<Avatar name={name} uri={contact.avatar_url} size={PHOTO} />}
+      name={name}
+      end={
+        !contact.enabled ? (
+          <Text color="destructive">{t('globals.terms.blocked')}</Text>
+        ) : contact.type === 'visitor' ? (
           <Text color="mutedForeground">{t('contact.type.visitor')}</Text>
         ) : null
-      ) : (
-        <Text color="destructive">{t('globals.terms.blocked')}</Text>
-      )}
-    </Pressable>
-  )
-}
-
-function Line() {
-  const styles = useStyles()
-  return <View style={styles.line} />
-}
-
-const PLACEHOLDERS = 10
-
-function LoadingList() {
-  const styles = useStyles()
-  return (
-    <View
-      style={styles.loading}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t('globals.terms.loading')}
+      }
+      onPress={canOpen ? open : undefined}
     >
-      {Array.from({ length: PLACEHOLDERS }, (_, index) => (
-        <View key={index} style={styles.row}>
-          <Skeleton style={styles.photoSkeleton} />
-          <View style={styles.lines}>
-            <Skeleton style={{ height: 14, width: 150 }} />
-            <Skeleton style={{ height: 12, width: 200 }} />
-          </View>
-        </View>
-      ))}
-    </View>
+      {contact.email ? (
+        <Text color="mutedForeground" numberOfLines={1}>
+          {contact.email}
+        </Text>
+      ) : null}
+      {contact.external_user_id ? (
+        <Text
+          color="mutedForeground"
+          numberOfLines={1}
+          accessibilityLabel={`${t('globals.terms.contactExternalId')}: ${contact.external_user_id}`}
+        >
+          {contact.external_user_id}
+        </Text>
+      ) : null}
+    </PersonRow>
   )
 }
 
-const PHOTO = 44
-const AFTER_PHOTO = space(3)
-
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   list: { paddingBottom: space(6) },
   top: { gap: space(2), paddingHorizontal: space(4), paddingTop: space(1) },
   hint: { paddingHorizontal: space(3.5) },
   section: { paddingHorizontal: space(4), paddingTop: space(5), paddingBottom: space(1) },
-  old: { opacity: 0.5 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: AFTER_PHOTO,
-    minHeight: 64,
-    paddingHorizontal: space(4),
-    paddingVertical: space(2.5)
-  },
-  pressed: { backgroundColor: greyFill(colors) },
-  texts: { flex: 1, minWidth: 0 },
-  line: {
-    height: 0.5,
-    marginLeft: space(4) + PHOTO + AFTER_PHOTO,
-    marginRight: space(4),
-    backgroundColor: colors.input
-  },
-  loading: { paddingTop: space(3) },
-  photoSkeleton: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2 },
-  lines: { gap: space(2) }
+  old: { opacity: 0.5 }
 }))

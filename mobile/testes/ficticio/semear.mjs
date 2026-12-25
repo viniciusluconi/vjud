@@ -29,6 +29,7 @@ import {
   CONTACTS,
   CONVERSATIONS,
   EMAIL_DOMAIN,
+  JUNO,
   MACROS,
   MAIL,
   NOTIFICATIONS,
@@ -113,6 +114,7 @@ export async function seed({ base, db, data, robot, log = () => {} }) {
   log('conversas')
   await conversations(ctx)
   await assistant(ctx)
+  await juno(ctx)
   await notifications(ctx)
   log('Viajud')
   const viajud = await courtCases(ctx)
@@ -826,10 +828,13 @@ function fillContent(ctx, { item, index, message, who, body, contact, contactNam
     row.text_content = `@${name} ${row.text_content}`
   }
   if (options.deleted) {
-    row.content = text('conversation.privateNoteDeleted')
+    row.content = text(
+      options.note ? 'conversation.privateNoteDeleted' : 'conversation.message.deleted'
+    )
     row.text_content = row.content
     row.meta.deleted_at = stamp
   }
+  if (options.edited) row.meta.edited_at = stamp
   if (options.suggestion) {
     const { suggestion } = options
     const list = suggestion
@@ -1102,6 +1107,47 @@ async function assistant(ctx) {
     VALUES (${assistantId}, ${lit(lesson.content)}, ${lesson.id}, ${agents.helena.id});
     UPDATE ai_thread_messages SET meta = meta || jsonb_build_object('lesson_id', (SELECT max(id) FROM ai_assistant_lessons)) WHERE id = ${lesson.id};
     INSERT INTO ai_thread_reads (assistant_id, user_id, last_read_id) VALUES (${assistantId}, ${agents.helena.id}, ${lesson.id});`)
+}
+
+/** juno writes the conversation Helena has with Juno. */
+async function juno(ctx) {
+  const { db, agents, contactNames, conversationIds } = ctx
+  const nameIn = (key) => contactNames[CONVERSATIONS.find((item) => item.key === key).contact]
+  await db.insert(
+    'juno_messages',
+    JUNO.map(({ when, from = 'assistant', content, steps = [], ...marks }, index) => {
+      const date = whenOf(when).toISOString()
+      return {
+        uuid: uuidOf(`juno:${index}`),
+        created_at: date,
+        updated_at: date,
+        user_id: agents.helena.id,
+        role: from,
+        status: 'done',
+        content,
+        error: '',
+        reaction: marks.reaction || '',
+        feedback: '',
+        starred: Boolean(marks.starred),
+        steps: steps.map(({ step, action, of, detail }, place) => {
+          const conversation = of && conversationIds[of]
+          return {
+            id: String(place + 1),
+            tool: step || action,
+            label: step
+              ? text(`juno.step.${step}.done`)
+              : text(`juno.action.${action}.done`, { name: nameIn(of) }),
+            detail,
+            status: 'done',
+            action: Boolean(action),
+            conversation_uuid: conversation?.uuid,
+            conversation_number: conversation?.referencia,
+            at: date
+          }
+        })
+      }
+    })
+  )
 }
 
 async function notifications(ctx) {

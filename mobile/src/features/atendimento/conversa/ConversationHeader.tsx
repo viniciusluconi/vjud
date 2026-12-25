@@ -37,6 +37,7 @@ interface Props {
 export function ConversationHeader({ known, detail, loading, typing, onLeaveUnread }: Props) {
   const styles = useStyles()
   const maySummarize = useCan('messages:write_private')
+  const maySearch = useCan('messages:read')
   const name = fullName(known?.contact)
   const address = addressOf(detail)
   // Who has no name is already called by their number or e-mail.
@@ -47,6 +48,11 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
   const openMenu = (conversation: OpenConversation) =>
     showMenu({
       items: [
+        maySearch && {
+          label: t('conversation.messageSearch.title'),
+          icon: 'search-rounded',
+          onPress: () => router.navigate(routes.conversationSearch(conversation.uuid))
+        },
         {
           label: t('conversation.downloadTranscript'),
           icon: 'download-rounded',

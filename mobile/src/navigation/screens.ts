@@ -41,8 +41,17 @@ export const screens: Record<string, ScreenSpec> = {
   'conversa/[uuid]': { needs: CONVERSATIONS, options: pulled },
   'conversa/detalhes': { needs: CONVERSATIONS },
   'conversa/midia': { needs: CONVERSATIONS },
+  'conversa/busca': { needs: 'messages:read' },
+  'conversa/nova': { needs: 'conversations:write' },
   'conversa/juno': { needs: CONVERSATIONS },
   'assistente/[id]': { needs: 'conversations:read_all', options: pulled },
+  // Juno only sees and does what the person may: it is there for everyone.
+  'juno/index': { options: pulled },
+  'juno/dados': {},
+  'juno/arquivos': {},
+  'juno/busca': {},
+  'juno/favoritas': {},
+  midias: { needs: 'messages:read' },
   // It only offers the kinds of result the person may read.
   busca: {},
   'nova-conversa': { needs: 'conversations:write', options: sheet },

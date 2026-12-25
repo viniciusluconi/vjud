@@ -13,8 +13,17 @@
       "@web/textos": ["../i18n/pt-BR.json"],
       "@main/*": ["../frontend/apps/main/src/*"],
       "@main/api/viajud": ["./src/shared/webApi.ts"],
-      "@shared-ui/*": ["../frontend/shared-ui/*"]
+      "@shared-ui/*": ["../frontend/shared-ui/*"],
+      "@countries": ["../internal/countries/countries.json"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "modules/**/*.ts", "modules/**/*.tsx", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "modules/**/*.ts",
+    "modules/**/*.tsx",
+    "app.config.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }

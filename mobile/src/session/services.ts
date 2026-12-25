@@ -8,6 +8,7 @@ import { watchThreads } from '@/features/atendimento/assistente/threads'
 import { watchConversations } from '@/features/atendimento/lista/live'
 import { watchPush } from '@/features/avisos/push'
 import { setAppBadge, watchUnread } from '@/features/avisos/unread'
+import { watchJuno } from '@/features/juno/chat'
 import { resetCourts } from '@/features/viajud/courts'
 import { showUnanswered } from '@/features/viajud/filing/order'
 import { watchViajud } from '@/features/viajud/live'
@@ -48,6 +49,7 @@ export function startServices() {
     watchUnread(),
     watchConversations(),
     watchThreads(),
+    watchJuno(),
     watchViajud(),
     watchLock(),
     // After the lock, which decides first when the app comes back.

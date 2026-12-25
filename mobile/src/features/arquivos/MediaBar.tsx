@@ -1,6 +1,6 @@
 import { differenceInCalendarDays } from 'date-fns'
 import { useEffect, useRef, useState } from 'react'
-import { Linking, View } from 'react-native'
+import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { t } from '@/i18n'
@@ -9,9 +9,9 @@ import { createStyles, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
 import { Glass } from '@/ui/Glass'
 import { toast } from '@/ui/toast'
-import { saveToPhotos } from '../../../modules/visualizador'
 import { downloadFile, shareLocalFile } from './files'
 import type { MediaItem } from './media'
+import { savePhotos } from './photos'
 import { ViewerTitle } from './ViewerTitle'
 
 /** sentAt writes a date as WhatsApp does over a photo: "hoje às 14:50", "02/12/2026 às 14:50". */
@@ -40,28 +40,20 @@ export function MediaBar({ item, onClose }: { item: MediaItem | undefined; onClo
   // The share sheet must not open over another screen, after the viewer is closed.
   useEffect(() => () => download.current?.abort(), [])
 
-  const bring = async (what: 'save' | 'share', then: (file: string) => Promise<void>) => {
+  const bring = async (
+    what: 'save' | 'share',
+    take: (item: MediaItem, options: { signal: AbortSignal }) => Promise<unknown>
+  ) => {
     if (!item) return
     const controller = new AbortController()
     download.current = controller
     setBusy(what)
     try {
-      await then(await downloadFile(item, { signal: controller.signal }))
+      await take(item, { signal: controller.signal })
     } catch (error) {
       toast.error(error)
     } finally {
       setBusy(undefined)
-    }
-  }
-  const save = async (file: string) => {
-    const isVideo = item?.kind === 'video'
-    if (await saveToPhotos(file, isVideo)) {
-      toast.success(t(isVideo ? 'app.media.videoSaved' : 'app.media.photoSaved'))
-    } else {
-      toast.warning(t('app.media.notAllowed'), {
-        label: t('app.action.openSettings'),
-        onPress: () => void Linking.openSettings()
-      })
     }
   }
 
@@ -89,7 +81,7 @@ export function MediaBar({ item, onClose }: { item: MediaItem | undefined; onClo
               label={t('app.media.save')}
               loading={busy === 'save'}
               disabled={busy !== undefined}
-              onPress={() => void bring('save', save)}
+              onPress={() => void bring('save', (photo, options) => savePhotos([photo], options))}
             />
             <IconButton
               header
@@ -97,7 +89,11 @@ export function MediaBar({ item, onClose }: { item: MediaItem | undefined; onClo
               label={t('app.file.share')}
               loading={busy === 'share'}
               disabled={busy !== undefined}
-              onPress={() => void bring('share', shareLocalFile)}
+              onPress={() =>
+                void bring('share', async (photo, options) =>
+                  shareLocalFile(await downloadFile(photo, options))
+                )
+              }
             />
           </Glass>
         </>

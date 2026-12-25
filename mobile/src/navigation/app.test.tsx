@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import * as files from '@/features/arquivos/files'
+import { useNewChat } from '@/features/atendimento/nova/newChat'
 import { showUnanswered } from '@/features/viajud/filing/order'
 import { endSession } from '@/session'
 import * as keychain from '@/session/keychain'
@@ -82,6 +83,7 @@ const EVERYTHING = [
   'contacts:read_all',
   'contacts:read',
   'contacts:write',
+  'messages:read',
   'view:manage'
 ]
 
@@ -176,6 +178,17 @@ test('no address opens a screen for who did not sign in', async () => {
 test('no screen breaks when the server answers nothing it asked for', async () => {
   const app = await open('/', EVERYTHING)
   await isAt('/inicio')
+  // The empty chat is with somebody. Without them, its address leads to where they are chosen.
+  useNewChat.setState({
+    target: {
+      inbox: 1,
+      contact: null,
+      number: '+5511988887777',
+      country: 'BR',
+      firstName: 'Tereza',
+      lastName: ''
+    }
+  })
   const broken: string[] = []
   for (const address of addresses) {
     await act(async () => router.push(address as Href))

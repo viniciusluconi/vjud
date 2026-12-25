@@ -1,5 +1,13 @@
 import * as Clipboard from 'expo-clipboard'
-import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from 'react'
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode
+} from 'react'
 import {
   AccessibilityInfo,
   Pressable,
@@ -42,7 +50,8 @@ export const SwitchRow = ({
 
 interface RowProps {
   title: string
-  icon?: IconName
+  /** One of the set, or something drawn as big as them. */
+  icon?: IconName | ReactElement
   /** Under the title, in muted text. */
   value?: string
   /** At the end of the line, or under the title when it does not fit there, in muted text: what is chosen. */
@@ -89,7 +98,7 @@ export function Row({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      {icon ? <Icon name={icon} size={26} color={color} /> : null}
+      {typeof icon === 'string' ? <Icon name={icon} size={26} color={color} /> : icon}
       <View style={styles.rowText}>
         <View style={styles.sides}>
           <Text size="base" color={color} style={styles.title}>

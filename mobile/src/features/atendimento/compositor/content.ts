@@ -40,14 +40,20 @@ export interface Content {
 
 export const EMPTY: Content = { text: '', tokens: [], files: [] }
 
+/** Where the files of a message wait for it. */
+export interface FilePlace {
+  read: () => Content
+  change: (update: (content: Content) => Content) => void
+  /** What the server is told they are for, when not for a conversation. */
+  linkedModel?: 'juno'
+}
+
 /** Where a message is written. */
-export interface Place {
+export interface Place extends FilePlace {
   /** Lists, pictures and tables are kept: everywhere but in an answer by WhatsApp. */
   rich: boolean
   /** Which macros are for it. */
   macros: MacroView
-  read: () => Content
-  change: (update: (content: Content) => Content) => void
 }
 
 /** isBlank tells whether there is nothing to send. */

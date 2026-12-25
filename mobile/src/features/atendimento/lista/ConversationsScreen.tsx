@@ -5,6 +5,10 @@ import { useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { Bell } from '@/features/avisos/Bell'
+import { ASK_ROOM, AskButton } from '@/features/juno/AskButton'
+import { chatQuery } from '@/features/juno/chat'
+import { JunoRow } from '@/features/juno/JunoRow'
+import { withJunoRow } from '@/features/juno/messages'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
@@ -109,6 +113,10 @@ function ConversationList({ open }: { open: OpenList }) {
   }, [selecting, aside])
 
   const hasMore = !query.isPlaceholderData && rows.length < totalOf(query.data)
+  // It is of no inbox, and nobody takes care of it: only the list of everything has it.
+  const juno = useScreenQuery(chatQuery).data?.messages.at(-1)
+  const isEverything = list.kind === 'all' && inbox === null && query.data !== undefined
+  const withJuno = juno && isEverything ? withJunoRow(rows, juno, hasMore) : rows
 
   const scroller = useRef<NativeFlatList>(null)
   useScrollToTop(scroller)
@@ -242,21 +250,25 @@ function ConversationList({ open }: { open: OpenList }) {
       <FlatList
         ref={scroller}
         testID="conversas"
-        data={rows}
+        data={withJuno}
         keyExtractor={(row) => row.uuid}
-        renderItem={({ item }) => (
-          <ConversationRow
-            row={item}
-            {...extras.of(item)}
-            ofTeam={list.kind === 'team'}
-            open={opened === item.uuid}
-            selecting={selecting}
-            selected={selected?.has(item.uuid)}
-            aside={aside}
-            onPress={press}
-            onSelect={toggle}
-          />
-        )}
+        renderItem={({ item }) =>
+          'role' in item ? (
+            <JunoRow message={item} today={extras.today} disabled={selecting} aside={aside} />
+          ) : (
+            <ConversationRow
+              row={item}
+              {...extras.of(item)}
+              ofTeam={list.kind === 'team'}
+              open={opened === item.uuid}
+              selecting={selecting}
+              selected={selected?.has(item.uuid)}
+              aside={aside}
+              onPress={press}
+              onSelect={toggle}
+            />
+          )
+        }
         initialNumToRender={10}
         windowSize={11}
         contentContainerStyle={styles.list}
@@ -322,6 +334,7 @@ function ConversationList({ open }: { open: OpenList }) {
           ) : undefined
         }
       />
+      {selecting ? null : <AskButton />}
     </Screen>
   )
 }
@@ -346,6 +359,6 @@ function useMore(open: OpenList) {
 }
 
 const useStyles = createStyles(() => ({
-  list: { flexGrow: 1, paddingBottom: space(2) },
+  list: { flexGrow: 1, paddingBottom: ASK_ROOM },
   note: { paddingHorizontal: space(4), paddingBottom: space(3) }
 }))

@@ -3,15 +3,18 @@ import { useState, type ReactNode } from 'react'
 import { Keyboard, Pressable, ScrollView, View } from 'react-native'
 
 import type { SearchSort } from '@/api/types/atendimento'
+import { useScreenQuery } from '@/api/useScreenQuery'
+import { chatQuery } from '@/features/juno/chat'
+import { JunoRow } from '@/features/juno/JunoRow'
+import { isFoundBy } from '@/features/juno/messages'
 import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Chip } from '@/ui/controls'
-import { Glass, useGlass } from '@/ui/Glass'
 import { Header } from '@/ui/Header'
-import { SearchField } from '@/ui/Input'
+import { HeaderSearch } from '@/ui/HeaderSearch'
 import { usePullToRefresh } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
 import { SectionList } from '@/ui/scroll'
@@ -30,6 +33,7 @@ import { chooseFilters } from './FilterSheet'
 import { MAX_CONTACTS, MIN_LENGTH } from './queries'
 import { RecentConversations } from './RecentConversations'
 import { ContactRow, MessageRow } from './results'
+import { TypedNumberRows, useTypedNumber } from './TypedNumber'
 import { useKinds, useSearch, type Kind, type Results } from './useSearch'
 
 const NAMES: Record<Kind, string> = {
@@ -85,13 +89,27 @@ function Search({ kinds }: { kinds: Kind[] }) {
   const shown = only
     ? [only]
     : kinds.filter((kind) => kind !== 'contacts' || !filtersParam(filters))
+  const number = useTypedNumber(typed, shown.includes('contacts'))
+  // The one with Juno is only here in the phone: the server's search does not know it, and no filter is about it.
+  const juno = useScreenQuery(chatQuery).data?.messages.at(-1)
+  const hasJuno = juno && !filtersParam(filters) && isFoundBy(typed, juno)
   const items: Record<Kind, Item[]> = {
-    conversations: results.conversations.items.map((row) => ({
-      key: row.uuid,
-      node: (
-        <ConversationRow row={row} {...extras.of(row)} term={typed} onPress={openConversation} />
-      )
-    })),
+    conversations: [
+      ...(hasJuno
+        ? [
+            {
+              key: juno.uuid,
+              node: <JunoRow message={juno} today={extras.today} term={typed} />
+            }
+          ]
+        : []),
+      ...results.conversations.items.map((row) => ({
+        key: row.uuid,
+        node: (
+          <ConversationRow row={row} {...extras.of(row)} term={typed} onPress={openConversation} />
+        )
+      }))
+    ],
     contacts: results.contacts.items.map((item) => ({
       key: `contact ${item.id}`,
       node: <ContactRow item={item} term={typed} onPress={() => open(routes.contact(item.id))} />
@@ -137,10 +155,10 @@ function Search({ kinds }: { kinds: Kind[] }) {
         <Header
           leave="back"
           title={
-            <Field
+            <HeaderSearch
               value={text}
               onChangeText={setText}
-              loading={isReading}
+              loading={isReading || number.isReading}
               // Already with something to look for, the results come first.
               autoFocus={!termo}
             />
@@ -189,15 +207,18 @@ function Search({ kinds }: { kinds: Kind[] }) {
             void last.query.fetchNextPage()
         }}
         ListHeaderComponent={
-          <Kinds
-            kinds={kinds}
-            only={only}
-            isLong={isLong}
-            results={results}
-            onChoose={setChosen}
-            filters={filters}
-            onFilters={setFilters}
-          />
+          <>
+            <Kinds
+              kinds={kinds}
+              only={only}
+              isLong={isLong}
+              results={results}
+              onChoose={setChosen}
+              filters={filters}
+              onFilters={setFilters}
+            />
+            {number.found ? <TypedNumberRows found={number.found} onGo={open} /> : null}
+          </>
         }
         ListEmptyComponent={
           !typed ? (
@@ -211,9 +232,9 @@ function Search({ kinds }: { kinds: Kind[] }) {
             </View>
           ) : failure ? (
             <ErrorState error={failure} onRetry={() => void refresh()} />
-          ) : isReading ? (
+          ) : isReading || number.isReading ? (
             <Loading />
-          ) : (
+          ) : number.found ? undefined : (
             <View style={styles.message}>
               <ListMessage
                 text={t('globals.messages.noResultsFor', { query: typed })}
@@ -253,20 +274,6 @@ function Search({ kinds }: { kinds: Kind[] }) {
       />
     </Screen>
   )
-}
-
-/** Field is in the bar, in the place of the title: from iOS 26 on a piece of glass, as what is beside it. */
-function Field(props: Omit<Parameters<typeof SearchField>[0], 'style'>) {
-  const styles = useStyles()
-  const isGlass = useGlass()
-  const field = (
-    <SearchField
-      placeholder={t('globals.terms.search')}
-      {...props}
-      style={isGlass ? styles.onGlass : undefined}
-    />
-  )
-  return <View style={styles.field}>{isGlass ? <Glass>{field}</Glass> : field}</View>
 }
 
 /** Hint says what can be looked for, while nothing was typed. */
@@ -349,9 +356,6 @@ function Kinds({
 }
 
 const useStyles = createStyles(() => ({
-  // The bar leaves room for the buttons at its end, and here there is none.
-  field: { flex: 1, marginRight: -space(2) },
-  onGlass: { backgroundColor: 'transparent' },
   list: { flexGrow: 1, paddingBottom: space(2) },
   top: { paddingTop: 6, paddingBottom: space(1) },
   chips: { minHeight: 32, gap: space(2), paddingHorizontal: space(4) },

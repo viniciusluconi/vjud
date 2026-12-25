@@ -20,7 +20,7 @@ export interface TrayActions {
   onExpand?: () => void
 }
 
-interface Item {
+export interface TrayItem {
   icon: IconName
   color: ColorName
   /** Short, to fit under the icon. */
@@ -31,45 +31,53 @@ interface Item {
   onPress: () => void
 }
 
-function itemsOf(
+/** fileItems are the ways to put a file in a message. */
+export const fileItems = (onChoose: TrayActions['onChoose']): TrayItem[] => [
+  {
+    icon: 'photo-library-rounded',
+    color: 'primary',
+    label: t('app.composer.photos'),
+    name: t('conversation.attach.media'),
+    onPress: () => onChoose('media')
+  },
+  {
+    icon: 'photo-camera-rounded',
+    color: 'foreground',
+    label: t('app.composer.camera'),
+    onPress: () => onChoose('camera')
+  },
+  {
+    icon: 'draft-rounded',
+    color: 'avatarSkyBlueContent',
+    label: t('conversation.attach.document'),
+    onPress: () => onChoose('document')
+  },
+  {
+    icon: 'headphones-rounded',
+    color: 'avatarOrangeContent',
+    label: t('conversation.attach.audio'),
+    onPress: () => onChoose('audio')
+  }
+]
+
+/** templateItem sends a template approved by Meta, which goes when nothing else does. */
+export const templateItem = (onTemplate: () => void): TrayItem => ({
+  icon: 'chat-rounded',
+  color: 'avatarGreenContent',
+  label: t('globals.terms.template', 1),
+  name: t('globals.messages.sendTemplate'),
+  onPress: onTemplate
+})
+
+/** itemsOf is everything a message to a contact may carry, and what else can be done from its field. */
+export function itemsOf(
   { kind, canReply, canNote, isWhatsAppReply, generating, ...composer }: Composer,
   { onChoose, onTemplate, onExpand }: TrayActions
-): (Item | false)[] {
+): TrayItem[] {
   const isNote = kind === 'private_note'
-  return [
-    {
-      icon: 'photo-library-rounded',
-      color: 'primary',
-      label: t('app.composer.photos'),
-      name: t('conversation.attach.media'),
-      onPress: () => onChoose('media')
-    },
-    {
-      icon: 'photo-camera-rounded',
-      color: 'foreground',
-      label: t('app.composer.camera'),
-      onPress: () => onChoose('camera')
-    },
-    {
-      icon: 'draft-rounded',
-      color: 'avatarSkyBlueContent',
-      label: t('conversation.attach.document'),
-      onPress: () => onChoose('document')
-    },
-    {
-      icon: 'headphones-rounded',
-      color: 'avatarOrangeContent',
-      label: t('conversation.attach.audio'),
-      onPress: () => onChoose('audio')
-    },
-    isWhatsAppReply &&
-      onTemplate !== undefined && {
-        icon: 'chat-rounded',
-        color: 'avatarGreenContent',
-        label: t('globals.terms.template', 1),
-        name: t('globals.messages.sendTemplate'),
-        onPress: onTemplate
-      },
+  const items: (TrayItem | false)[] = [
+    ...fileItems(onChoose),
+    isWhatsAppReply && onTemplate !== undefined && templateItem(onTemplate),
     {
       icon: 'bolt-rounded',
       color: 'avatarYellowContent',
@@ -100,6 +108,7 @@ function itemsOf(
       onPress: onExpand
     }
   ]
+  return items.filter((item) => item !== false)
 }
 
 const rise = { duration: 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77) }
@@ -144,15 +153,13 @@ export function useTray() {
 const WORD = 76
 const CIRCLE = 60
 
-/** Tray is everything a message may carry, and what else can be done from the field, as WhatsApp's "+" shows. */
+/** Tray is what the "+" beside the field shows, as WhatsApp's. */
 export function Tray({
-  composer,
-  actions,
+  items,
   leaving,
   onClose
 }: {
-  composer: Composer
-  actions: TrayActions
+  items: TrayItem[]
   /** It is on its way out: nothing in it can be used. */
   leaving: boolean
   onClose: () => void
@@ -171,34 +178,32 @@ export function Tray({
       accessibilityElementsHidden={leaving}
     >
       <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: bottom + space(4) }]}>
-        {itemsOf(composer, actions)
-          .filter((item) => item !== false)
-          .map(({ icon, color, label, name = label, disabled, onPress }) => (
-            <Pressable
-              key={label}
-              onPress={() => {
-                onClose()
-                onPress()
-              }}
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={name}
-              accessibilityState={{ disabled }}
-              style={({ pressed }) => [
-                styles.item,
-                { width: itemWidth },
-                pressed && styles.pressed,
-                disabled && styles.disabled
-              ]}
-            >
-              <View style={styles.circle}>
-                <Icon name={icon} size={34} color={color} />
-              </View>
-              <Text size="xs" align="center" numberOfLines={2}>
-                {label}
-              </Text>
-            </Pressable>
-          ))}
+        {items.map(({ icon, color, label, name = label, disabled, onPress }) => (
+          <Pressable
+            key={label}
+            onPress={() => {
+              onClose()
+              onPress()
+            }}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel={name}
+            accessibilityState={{ disabled }}
+            style={({ pressed }) => [
+              styles.item,
+              { width: itemWidth },
+              pressed && styles.pressed,
+              disabled && styles.disabled
+            ]}
+          >
+            <View style={styles.circle}>
+              <Icon name={icon} size={34} color={color} />
+            </View>
+            <Text size="xs" align="center" numberOfLines={2}>
+              {label}
+            </Text>
+          </Pressable>
+        ))}
       </ScrollView>
     </View>
   )

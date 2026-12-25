@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 import type { ContactNote } from '@/api/types/atendimento'
 import { shareFile } from '@/features/arquivos/files'
+import { routes } from '@/navigation/routes'
 import { useToasts } from '@/ui/toast'
 import { CONTACT_ID, contactRecord, fieldsOf } from '../../../testes/contatos'
 import { openOptions, renderUi, signInAs } from '../../../testes/render'
@@ -89,6 +90,31 @@ test('a change whose answer did not arrive is said, and the contact is read agai
   await waitFor(() => expect(notices()[0]).toMatch(/^error: Sem resposta do Vjud/))
   await waitFor(() => expect(asked.at(-1)?.what).toBe(`GET ${PATH}`))
   expect(asked.filter(({ what }) => what.startsWith('PUT'))).toHaveLength(1)
+})
+
+describe('writing to them', () => {
+  const linked = (ready: object) => ({
+    'GET /api/v1/inboxes': [{ id: 1, name: 'Escritório', channel: 'whatsapp', enabled: true }],
+    'GET /api/v1/whatsapp/linked-device/1/ready': ready
+  })
+  const OPEN = `GET /api/v1/whatsapp/contacts/${CONTACT_ID}/open-conversation`
+
+  test('goes straight to the conversation they have by the linked phone', async () => {
+    await open(['conversations:write'], {
+      ...linked({ ready: true, allowed: true }),
+      [OPEN]: { exists: true, uuid: 'antiga' }
+    })
+    await press('Conversar')
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(routes.conversation('antiga')))
+  })
+
+  test('without a linked phone opens the form, already for them', async () => {
+    await open(['conversations:write'], linked({ ready: false, code: 'unlinked' }))
+    await press('Conversar')
+    await waitFor(() =>
+      expect(router.navigate).toHaveBeenCalledWith(routes.newConversation(CONTACT_ID))
+    )
+  })
 })
 
 describe('deleting', () => {

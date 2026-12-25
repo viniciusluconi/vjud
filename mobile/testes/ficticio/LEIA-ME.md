@@ -129,6 +129,7 @@ node mobile/testes/ficticio/verificar.mjs --pasta /tmp/vjud-ficticio --cenarios 
 
 - Uma mensagem da conversa longa fica sempre "enviando": a Graph API de mentira demora e recusa, e um gatilho
   do banco impede que ela vire falha. As outras mensagens da conversa saem normalmente.
+- A Helena já tem uma conversa com o Juno. Ele não responde ao que se escreve aqui: não há provedor de IA configurado.
 - A conversa `email-hostil` tenta rodar script, cobrir a tela e pedir senha. Se um script rodar, o título da
   página vira "SCRIPT EXECUTADO".
 - `nota-de-voz.ogg` é voz sintética, sem gravação de ninguém. Foi feita com o ffmpeg, a partir de um texto

@@ -124,3 +124,34 @@ test('the reactions are read together, and open who reacted', async () => {
   await press('2 reações: 👍 ❤️')
   expect(actions.openReactions).toHaveBeenCalledWith(reacted)
 })
+
+test('one WhatsApp did not deliver whole says so, and the office’s own says what it was', async () => {
+  const meta = { wa_unsupported: true as const }
+  await show(message({ content: '[poll]', meta }))
+  expect(screen.queryByText('[poll]')).toBeNull()
+  await screen.unmount()
+  await show(answer({ content: 'Enquete enviada pelo celular', meta }))
+  expect(screen.getByText('Enquete enviada pelo celular')).toBeOnTheScreen()
+})
+
+describe('one that whoever sent it changed afterwards', () => {
+  const EDITED = '2026-12-22T17:00:00Z'
+  const reactions = [{ emoji: '👍', from: 'contact' as const, name: 'Marcos Antunes', at: EDITED }]
+
+  test('says that it was edited', async () => {
+    await show(message({ meta: { edited_at: EDITED } }))
+    expect(screen.getByText(/Editada/)).toBeOnTheScreen()
+    await screen.unmount()
+    await show(message())
+    expect(screen.queryByText(/Editada/)).toBeNull()
+  })
+
+  test('deleted, it keeps neither that nor what others put on it', async () => {
+    await show(message({ meta: { edited_at: EDITED, reactions } }))
+    expect(screen.getByRole('button', { name: /👍/ })).toBeOnTheScreen()
+    await screen.unmount()
+    await show(message({ meta: { edited_at: EDITED, deleted_at: EDITED, reactions } }))
+    expect(screen.queryByRole('button', { name: /👍/ })).toBeNull()
+    expect(screen.queryByText(/Editada/)).toBeNull()
+  })
+})

@@ -1,7 +1,8 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { act, renderHook, screen, userEvent, waitFor } from '@testing-library/react-native'
 import * as Application from 'expo-application'
 import * as Notifications from 'expo-notifications'
-import { AppState } from 'react-native'
+import { AppState, Linking } from 'react-native'
 
 import { followConversation, useConnection } from '@/realtime/socket'
 import { endSession, signOut, useSession } from '@/session'
@@ -10,6 +11,7 @@ import { renderUi, signInAs } from '../../../testes/render'
 import { openWith, router } from '../../../testes/router'
 import { Refusal, serve, type Asked } from '../../../testes/server'
 import { Bell } from './Bell'
+import { MissingPush } from './PhoneNotices'
 import {
   allowPush,
   onFirstScreen,
@@ -76,6 +78,7 @@ const statusNow = () => read(usePushStatus)
 beforeEach(async () => {
   stop()
   await endSession()
+  await AsyncStorage.removeItem('vjud.avisos.lembrete')
   openWith()
   Object.assign(AppState, { currentState: 'active' })
   native.getDevicePushTokenAsync.mockResolvedValue({ type: 'ios', data: 'aa11' })
@@ -171,6 +174,68 @@ test('turned off here, they stay off the next time the app opens', async () => {
   await start()
   expect(requests()).toHaveLength(2)
   expect(await statusNow()).toBe('off')
+})
+
+describe('the notice over the conversations', () => {
+  const TITLE = 'Não está recebendo notificações?'
+  const button = (name: string) => screen.getByRole('button', { name })
+  const DAY = 24 * 60 * 60_000
+
+  /** notice opens the app again, as it is some days later, and tells whether the notice is there. */
+  async function notice(status: string, days = 0) {
+    stop()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + days * DAY)
+    await start({ status })
+    now.mockRestore()
+    await renderUi(<MissingPush />)
+    return screen.queryByText(TITLE)
+  }
+
+  test('is not there while they arrive, nor while the server could not be told about the phone', async () => {
+    expect(await notice('granted')).toBeNull()
+    await screen.unmount()
+    await endSession()
+    asked = serve({
+      [`PUT ${DEVICES}`]: () => {
+        throw new Refusal(500, '')
+      }
+    })
+    expect(await notice('granted')).toBeNull()
+    expect(await statusNow()).toBe('off')
+  })
+
+  test('turns them on, and leaves', async () => {
+    expect(await notice('undetermined')).toBeOnTheScreen()
+    native.requestPermissionsAsync.mockResolvedValue(permission('granted'))
+    await userEvent.press(button('Ativar notificações'))
+    await waitFor(() => expect(screen.queryByText(TITLE)).toBeNull())
+    expect(await statusNow()).toBe('on')
+  })
+
+  test('refused in the iPhone, leads to its settings', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue()
+    expect(await notice('denied')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Ativar notificações' })).toBeNull()
+    await userEvent.press(button('Abrir Ajustes'))
+    expect(openSettings).toHaveBeenCalled()
+  })
+
+  test('closed, stays away for a week', async () => {
+    await notice('undetermined')
+    await userEvent.press(button('Fechar'))
+    expect(screen.queryByText(TITLE)).toBeNull()
+    await screen.unmount()
+    expect(await notice('undetermined', 6)).toBeNull()
+    await screen.unmount()
+    expect(await notice('undetermined', 8)).toBeOnTheScreen()
+  })
+
+  test('does not insist with who has just turned them off', async () => {
+    await start()
+    await silencePush()
+    await renderUi(<MissingPush />)
+    expect(screen.queryByText(TITLE)).toBeNull()
+  })
 })
 
 test('a failure to turn them on is told', async () => {

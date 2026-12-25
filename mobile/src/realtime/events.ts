@@ -1,5 +1,7 @@
 import mitt from 'mitt'
 
+import type { JunoMessage } from '@/api/types/juno'
+
 // What the server says by itself, from the WebSocket to the screens. The names are the server's
 // (internal/ws/models), and so are the bodies.
 export type ServerEvents = {
@@ -16,6 +18,9 @@ export type ServerEvents = {
   agent_availability_update: { agent_id: number; availability_status: string }
   ai_thread_message: Record<string, unknown>
   ai_thread_message_update: Record<string, unknown>
+  juno_message: JunoMessage
+  juno_text: { uuid: string; html: string }
+  juno_deleted: { ids: number[] }
   viajud_processos: { ids: number[] }
   viajud_listas: { sistemas: string[] }
   viajud_novas: { sistema: string; nome: string; quantidade: number }

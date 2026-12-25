@@ -16,6 +16,7 @@ import { CardAction } from '@/ui/CardAction'
 import { CopyButton, Group } from '@/ui/rows'
 import { Loading } from '@/ui/Spinner'
 import { channelLabel } from '../atendimento/labels'
+import { useOpening, writeTo } from '../atendimento/nova/newChat'
 import { openContactMenu, useHasContactMenu } from './actions'
 import { ContactNotes } from './ContactNotes'
 import { ContactPage } from './ContactPage'
@@ -37,6 +38,7 @@ export function ContactScreen() {
   const canStart = useCan('conversations:write')
   const hasMenu = useHasContactMenu()
   const [busy, setBusy] = useState(false)
+  const { opening, open } = useOpening((route) => router.navigate(route))
   const query = useScreenQuery(contactQuery(id))
   const { data: contact, isError } = query
   // The list already told their name and photo: the page opens with them.
@@ -82,8 +84,9 @@ export function ContactScreen() {
             <CardAction
               icon="chat-bubble-outline-rounded"
               label={t('conversation.newChat.message')}
+              loading={opening !== undefined}
               disabled={!contact}
-              onPress={() => router.navigate(routes.newConversation(id))}
+              onPress={() => contact && void open(id, () => writeTo(contact))}
             />
           ) : null}
           <CardAction

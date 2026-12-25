@@ -28,6 +28,14 @@ describe('groupByPeriod', () => {
       ['2026-10', 'novembro', expect.stringMatching(/^1 ?[–-] ?30 de novembro de 2026$/), 1]
     ])
   })
+
+  it('writes both dates of a period where the engine has no ranges', () => {
+    const { formatRange } = Intl.DateTimeFormat.prototype
+    Intl.DateTimeFormat.prototype.formatRange = undefined
+    const [group] = groupByPeriod([at(2026, 10, 3)], labels)
+    Intl.DateTimeFormat.prototype.formatRange = formatRange
+    expect(group.range).toBe('1 de novembro de 2026 – 30 de novembro de 2026')
+  })
 })
 
 describe('sentAt', () => {

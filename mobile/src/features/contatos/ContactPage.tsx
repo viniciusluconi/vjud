@@ -48,6 +48,8 @@ interface Props {
     | undefined
   /** Under the name: the number or, without one, the e-mail. */
   address?: string | null
+  /** Beside the name, such as the badge of who is not a person. */
+  mark?: ReactNode
   /** In the place of the photo, when it is more than a photo. */
   photo?: ReactElement
   presence?: Availability
@@ -67,6 +69,7 @@ export function ContactPage({
   actions = [],
   contact,
   address,
+  mark,
   photo,
   presence,
   buttons,
@@ -134,9 +137,16 @@ export function ContactPage({
               onLayout={({ nativeEvent }) => nameHeight.set(nativeEvent.layout.height)}
               style={[styles.name, large]}
             >
-              <Text size="2xl" weight="bold" align="center" accessibilityRole="header">
+              <Text
+                size="2xl"
+                weight="bold"
+                align="center"
+                accessibilityRole="header"
+                style={styles.shrink}
+              >
                 {name}
               </Text>
+              {mark}
             </Animated.View>
             {address ? (
               <Text size="base" color="mutedForeground" align="center" selectable>
@@ -245,7 +255,13 @@ const useStyles = createStyles(() => ({
   head: { alignItems: 'center', paddingTop: BEFORE_PHOTO },
   // The web's larger dot, a little inside the photo.
   presence: { position: 'absolute', right: 11, bottom: 11, transform: [{ scale: 1.4 }] },
-  name: { marginTop: BEFORE_NAME, marginBottom: 2 },
+  name: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1),
+    marginTop: BEFORE_NAME,
+    marginBottom: 2
+  },
   blocked: { marginTop: space(2) },
   buttons: { flexDirection: 'row', alignSelf: 'stretch', gap: 9, paddingTop: space(6) },
   bar: { flex: 1 },

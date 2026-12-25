@@ -4,7 +4,7 @@ import { View } from 'react-native'
 import type { ContactFull } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
-import { countryOf, flagOf } from '@/lib/phone'
+import { countryOf, flagOf, HOME_COUNTRY } from '@/lib/phone'
 import { createStyles, space } from '@/theme'
 import { Header, HeaderAction } from '@/ui/Header'
 import type { InputHandle, InputProps } from '@/ui/Input'
@@ -32,7 +32,7 @@ function startOf(stored?: ContactFull): ContactRecord {
   const record = stored ? recordOf(stored) : BLANK
   return record.phone_number || record.phone_number_country_code
     ? record
-    : { ...record, phone_number_country_code: 'BR' }
+    : { ...record, phone_number_country_code: HOME_COUNTRY }
 }
 
 // The iPhone would suggest the data of who is holding it, not the contact's.

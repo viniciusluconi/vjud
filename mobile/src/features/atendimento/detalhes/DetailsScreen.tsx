@@ -76,6 +76,13 @@ export function DetailsScreen() {
               onPress={() => router.navigate(routes.sharedMedia(uuid))}
             />
           ) : null}
+          {canReadMessages ? (
+            <CardAction
+              icon="search-rounded"
+              label={t('globals.terms.search')}
+              onPress={() => router.navigate(routes.conversationSearch(uuid))}
+            />
+          ) : null}
         </>
       }
       query={query}

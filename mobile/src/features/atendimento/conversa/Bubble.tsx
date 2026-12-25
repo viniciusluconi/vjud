@@ -102,6 +102,15 @@ export function Chip({ children }: { children: ReactNode }) {
   )
 }
 
+/** Notice is a chip that only says something, such as what a conversation is for. */
+export const Notice = ({ text }: { text: string }) => (
+  <Chip>
+    <Text size="xs" align="center">
+      {text}
+    </Text>
+  </Chip>
+)
+
 /** DayChip names a day over its first message. `round` is the line over what was not read, from side to side. */
 export function DayChip({ label, round }: { label: string; round?: boolean }) {
   const styles = useStyles()

@@ -10,6 +10,7 @@ import {
   CONTACTS,
   CONVERSATIONS,
   EMAIL_DOMAIN,
+  JUNO,
   MACROS,
   NOTIFICATIONS,
   THREAD
@@ -294,6 +295,11 @@ async function longChat() {
   check(
     'apagadas',
     count(results, (row) => row.meta.deleted_at),
+    2
+  )
+  check(
+    'editadas',
+    count(results, (row) => row.meta.edited_at),
     1
   )
   check(
@@ -369,6 +375,14 @@ async function shortcutsAndContacts() {
   check('conversa com a IA', [thread.name, thread.pending], ['Íris', 1])
   const messages = await helena.get(`/api/v1/ai/threads/${ids.assistente}/messages`)
   check('mensagens com a IA', messages.length, THREAD.length)
+
+  const { messages: juno } = await helena.get('/api/v1/juno/messages')
+  check('mensagens com o Juno', juno.length, JUNO.length)
+  check(
+    'o que o Juno fez',
+    juno.at(-1).steps.map(({ action, conversation_uuid: uuid }) => [action, uuid]),
+    [false, true, true].map((action) => [action, ids.conversas['whatsapp-longa'].uuid])
+  )
 }
 
 const settled = (item) =>

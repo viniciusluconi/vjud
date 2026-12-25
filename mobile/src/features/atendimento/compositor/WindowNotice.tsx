@@ -41,14 +41,14 @@ export function WindowNotice({
 
   if (left) {
     const time = windowNotice(left)
-    return time ? <Notice title={t('conversation.whatsapp.windowClosing', { time })} /> : null
+    return time ? <BarNotice title={t('conversation.whatsapp.windowClosing', { time })} /> : null
   }
   if (isPending) return null
 
   const blocked = linkedBlock(linked)
   if (blocked.length) {
     return (
-      <Notice
+      <BarNotice
         wrong="gpp-maybe-outline-rounded"
         title={t('conversation.whatsapp.linkedBlocked.title')}
         lines={blocked}
@@ -58,14 +58,14 @@ export function WindowNotice({
   }
   if (linked?.ready) {
     return (
-      <Notice
+      <BarNotice
         title={t('conversation.whatsapp.windowClosed.linkedDevice')}
         onTemplate={onTemplate}
       />
     )
   }
   return (
-    <Notice
+    <BarNotice
       wrong="warning-outline-rounded"
       title={t('conversation.whatsapp.windowClosed.title')}
       onTemplate={onTemplate}
@@ -73,8 +73,8 @@ export function WindowNotice({
   )
 }
 
-/** Notice is WhatsApp's own: a small box in the middle, with what can be done at its end. */
-function Notice({
+/** BarNotice is WhatsApp's own, over the field: a small box in the middle, with what can be done at its end. */
+export function BarNotice({
   wrong,
   title,
   lines,

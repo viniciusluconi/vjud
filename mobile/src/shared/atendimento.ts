@@ -12,6 +12,7 @@ import type {
   MacroCompact,
   Message,
   SharedFile,
+  SharedItem,
   UUID,
   WhatsAppTemplate
 } from '@/api/types/atendimento'
@@ -23,11 +24,14 @@ import * as files from '@main/features/conversation/message/attachment/attachmen
 import * as documents from '@main/features/conversation/message/attachment/documentKinds'
 import * as transcript from '@main/features/conversation/message/attachment/transcript'
 import * as delivery from '@main/features/conversation/message/messageDeliveryStatus'
+import * as newChat from '@main/features/conversation/newChat/newChat'
 import * as quickReplies from '@main/features/conversation/quickReplies'
 import * as sharedMedia from '@main/features/conversation/sidebar/sharedMedia'
 import * as levels from '@main/features/conversation/voice/levels'
 import * as linkedBlock from '@main/features/conversation/whatsappLinkedBlock'
 import * as template from '@main/features/conversation/whatsappTemplate'
+import * as hub from '@main/features/mediaHub/hubItems'
+import * as sentDates from '@main/features/mediaHub/sentDates'
 import * as recipients from '@main/utils/email-recipients'
 import * as sender from '@main/utils/email-sender'
 import * as avatar from '@shared-ui/utils/avatar'
@@ -39,7 +43,10 @@ type Locale = 'pt-BR'
 
 /** Looks for what was typed in what the list knows about a conversation. */
 export const conversationMatchesSearch = search.conversationMatchesSearch as (
-  conversation: ConversationListItem,
+  conversation:
+    | ConversationListItem
+    // Juno's, which is no conversation of the office, has only what its row says.
+    | { contact: Pick<ConversationListItem['contact'], 'first_name'>; last_message: string },
   term: string
 ) => boolean
 
@@ -98,8 +105,29 @@ export const linkedBlockLines = linkedBlock.linkedBlockLines as (
   formatTime: (date: Date) => string
 ) => string[]
 
+/** Whether the phone linked to an inbox is stopped for now. Without one there is nothing to say of it. */
+export const isLinkedBlocked = linkedBlock.isLinkedBlocked as (
+  status: LinkedReady | undefined
+) => boolean
+
+/** What was typed, international and with its country, when it is a whole phone number. */
+export const parseTypedNumber = newChat.parseTypedNumber as (
+  text: string,
+  defaultCountry: string
+) => { country: string; number: string } | null
+/** Lists people by the first letter of their names, with "#" at the end for what is not a letter. */
+export const groupByInitial = newChat.groupByInitial as <
+  T extends { first_name: string; last_name: string }
+>(
+  contacts: T[]
+) => { letter: string; items: T[] }[]
+
 /** Whether the server can fill everything a template has. */
 export const supportsWhatsAppTemplateContent = template.supportsWhatsAppTemplateContent as (
+  template: WhatsAppTemplate
+) => boolean
+/** Whether each message of it carries a PDF, over the text. */
+export const hasDocumentHeader = template.hasDocumentHeader as (
   template: WhatsAppTemplate
 ) => boolean
 export const PLACEHOLDER_PATTERN = template.PLACEHOLDER_PATTERN as RegExp
@@ -178,6 +206,28 @@ export const groupByMonth = sharedMedia.groupByMonth as <T extends { created_at:
 ) => { key: string; label: string; items: T[] }[]
 /** The site a link goes to, without "www.". */
 export const linkHost = sharedMedia.linkHost as (url: string) => string
+
+/** What a file or a link of the list of all conversations is known by. */
+export const sharedItemKey = hub.itemKey as (item: SharedItem) => string
+/** The message it came in, with what the list knows of it. */
+export const messageOfItem = hub.messageOf as (item: SharedItem) => Message
+/** What the message takes now from somebody who may, or may not, write. */
+export const capabilitiesOf = hub.capabilitiesOf as (
+  item: SharedItem,
+  canWrite: boolean
+) => { reply: boolean; react: boolean; forward: boolean }
+/** An address as a title: without the protocol and the last slash. */
+export const linkTitle = hub.linkTitle as (url: string) => string
+/** Groups by period: today without a title, yesterday, last week and each month, with the days of each one. */
+export const groupByPeriod = sentDates.groupByPeriod as <T extends { created_at: ISODate }>(
+  items: T[],
+  labels: { now?: Date; locale: Locale; yesterday: string; lastWeek: string }
+) => { key: string; title: string; range: string; items: T[] }[]
+/** The day and the time of a message: "Hoje" and "15:05". */
+export const sentAt = sentDates.sentAt as (
+  value: ISODate,
+  labels: { now?: Date; locale: Locale; today: string; yesterday: string }
+) => { date: string; time: string } | null
 
 /** How often a recording is measured, as WhatsApp's waveform moves. */
 export const LEVEL_INTERVAL_MS = levels.LEVEL_INTERVAL_MS as number

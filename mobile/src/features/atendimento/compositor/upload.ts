@@ -14,6 +14,8 @@ export interface UploadOptions {
   signal?: AbortSignal
   /** From 0 to 1. */
   onProgress?: (fraction: number) => void
+  /** What it goes in: a message of a conversation, unless it is said. */
+  linkedModel?: string
 }
 
 let nextFolder = Date.now()
@@ -48,7 +50,10 @@ export function clearRecordings() {
 export const uploadFile = (file: UploadFile, options?: UploadOptions) =>
   untilSignOut(upload(file, options))
 
-async function upload(file: UploadFile, { signal, onProgress }: UploadOptions = {}) {
+async function upload(
+  file: UploadFile,
+  { signal, onProgress, linkedModel = 'messages' }: UploadOptions = {}
+) {
   if (!isOnline()) throw new ApiError('offline', t('app.error.offline'))
   const { server, headers } = currentConnection()
   let answer
@@ -57,7 +62,7 @@ async function upload(file: UploadFile, { signal, onProgress }: UploadOptions = 
       uploadType: UploadType.MULTIPART,
       fieldName: 'files',
       mimeType: file.type,
-      parameters: { linked_model: 'messages' },
+      parameters: { linked_model: linkedModel },
       headers: { Accept: 'application/json', ...headers },
       sessionType: 'foreground',
       signal,

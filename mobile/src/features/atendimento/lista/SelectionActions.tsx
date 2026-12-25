@@ -1,16 +1,8 @@
-import { Pressable, View } from 'react-native'
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-
 import { queryClient } from '@/api/queries'
 import type { ConversationListItem } from '@/api/types/atendimento'
 import { t } from '@/i18n'
-import { Icon, type IconName } from '@/icons/Icon'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
-import { Glass } from '@/ui/Glass'
-import { Spinner } from '@/ui/Spinner'
-import { Text } from '@/ui/Text'
+import { ActionBar, BarAction } from '@/ui/ActionBar'
 import { toast } from '@/ui/toast'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
 import { conversationKeys } from '../queries'
@@ -29,8 +21,6 @@ interface Props {
 
 /** SelectionActions takes the place of the tabs while conversations are selected, with what is done to all of them. */
 export function SelectionActions({ selected, running, onRunning, onDone }: Props) {
-  const styles = useStyles()
-  const { bottom } = useSafeAreaInsets()
   const canAssignAgent = useCan('conversations:update_user_assignee')
   const canAssignTeam = useCan('conversations:update_team_assignee')
   const canTag = useCan('conversations:update_tags')
@@ -54,100 +44,56 @@ export function SelectionActions({ selected, running, onRunning, onDone }: Props
 
   const state = { disabled: !selected.length || running !== null }
   return (
-    <Animated.View
-      entering={SlideInDown.duration(300)}
-      exiting={SlideOutDown.duration(200)}
-      pointerEvents="box-none"
-      style={[styles.place, { paddingBottom: Math.max(bottom, space(4)) }]}
-    >
-      <Glass style={styles.bar}>
-        {canAssignAgent ? (
-          <Action
-            {...state}
-            icon="person-add-outline-rounded"
-            word={t('globals.terms.agent')}
-            label={t('actions.assignAgent')}
-            busy={running === 'agent'}
-            onPress={() =>
-              change(
-                'agent',
-                () => chooseAgent(undefined),
-                (row, agent) => assignAgent(row.uuid, agent)
-              )
-            }
-          />
-        ) : null}
-        {canAssignTeam ? (
-          <Action
-            {...state}
-            icon="group-outline-rounded"
-            word={t('globals.terms.team')}
-            label={t('actions.assignTeam')}
-            busy={running === 'team'}
-            onPress={() =>
-              change(
-                'team',
-                () => chooseTeam(undefined),
-                (row, team) => assignTeam(row.uuid, team)
-              )
-            }
-          />
-        ) : null}
-        {canTag ? (
-          <Action
-            {...state}
-            icon="sell-outline-rounded"
-            word={t('globals.terms.tag', 2)}
-            label={t('actions.addTags')}
-            busy={running === 'tags'}
-            onPress={() =>
-              change(
-                'tags',
-                () => chooseTags([]).then((tags) => (tags?.length ? tags : undefined)),
-                (row, tags) => setTags(row.uuid, tags, { action: 'add_tags', before: row.tags })
-              )
-            }
-          />
-        ) : null}
-      </Glass>
-    </Animated.View>
-  )
-}
-
-function Action({
-  icon,
-  word,
-  label,
-  disabled,
-  busy,
-  onPress
-}: {
-  icon: IconName
-  /** What is changed, beside the icon. */
-  word: string
-  label: string
-  disabled: boolean
-  busy: boolean
-  onPress: () => void
-}) {
-  const styles = useStyles()
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled, busy }}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-    >
-      {/* Glass, around it, may not fade: only what is on it. */}
-      <View style={[styles.content, disabled && !busy && styles.disabled]}>
-        {busy ? <Spinner size={20} color="foreground" /> : <Icon name={icon} size={20} />}
-        <Text weight="medium" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-          {word}
-        </Text>
-      </View>
-    </Pressable>
+    <ActionBar>
+      {canAssignAgent ? (
+        <BarAction
+          {...state}
+          icon="person-add-outline-rounded"
+          word={t('globals.terms.agent')}
+          label={t('actions.assignAgent')}
+          busy={running === 'agent'}
+          onPress={() =>
+            change(
+              'agent',
+              () => chooseAgent(undefined),
+              (row, agent) => assignAgent(row.uuid, agent)
+            )
+          }
+        />
+      ) : null}
+      {canAssignTeam ? (
+        <BarAction
+          {...state}
+          icon="group-outline-rounded"
+          word={t('globals.terms.team')}
+          label={t('actions.assignTeam')}
+          busy={running === 'team'}
+          onPress={() =>
+            change(
+              'team',
+              () => chooseTeam(undefined),
+              (row, team) => assignTeam(row.uuid, team)
+            )
+          }
+        />
+      ) : null}
+      {canTag ? (
+        <BarAction
+          {...state}
+          icon="sell-outline-rounded"
+          word={t('globals.terms.tag', 2)}
+          label={t('actions.addTags')}
+          busy={running === 'tags'}
+          onPress={() =>
+            change(
+              'tags',
+              () => chooseTags([]).then((tags) => (tags?.length ? tags : undefined)),
+              (row, tags) => setTags(row.uuid, tags, { action: 'add_tags', before: row.tags })
+            )
+          }
+        />
+      ) : null}
+    </ActionBar>
   )
 }
 
@@ -168,18 +114,3 @@ async function changeAll(
   if (failed) toast.error(t('conversation.bulkActions.failedToast'))
   else toast.success(t('conversation.bulkActions.successToast'))
 }
-
-const useStyles = createStyles(() => ({
-  // As wide as the tabs.
-  place: { paddingHorizontal: 21 },
-  bar: { flexDirection: 'row', minHeight: 52, paddingHorizontal: space(1) },
-  action: { flex: 1, minHeight: 44, justifyContent: 'center' },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space(1.5)
-  },
-  pressed: { opacity: 0.5 },
-  disabled: { opacity: 0.4 }
-}))

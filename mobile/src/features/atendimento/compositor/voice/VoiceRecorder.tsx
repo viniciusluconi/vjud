@@ -44,7 +44,7 @@ export interface RecorderHandle {
 
 interface Props {
   ref: Ref<RecorderHandle>
-  composer: Composer
+  composer: Pick<Composer, 'sendVoice'>
   /** The finger is still on the microphone. */
   held: boolean
   /** How far to the left it went. */

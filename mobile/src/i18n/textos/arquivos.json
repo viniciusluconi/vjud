@@ -11,5 +11,6 @@
   "app.media.notAllowed": "O app não tem permissão para salvar em Fotos.",
   "app.media.photoSaved": "Foto salva em Fotos",
   "app.media.save": "Salvar em Fotos",
+  "app.media.saved": "{count} item salvo em Fotos | {count} itens salvos em Fotos",
   "app.media.videoSaved": "Vídeo salvo em Fotos"
 }

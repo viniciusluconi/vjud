@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 
+import { MissingPush } from '@/features/avisos/PhoneNotices'
 import { useNetwork } from '@/realtime/network'
 import { createStyles, space } from '@/theme'
 import { ErrorNote } from '@/ui/states'
@@ -8,7 +9,7 @@ import { InboxFilter, useInboxes } from './InboxFilter'
 import { ListChips } from './ListChips'
 import type { OpenList } from './lists'
 
-/** ListTop is over the rows and goes away with them: the lists and the inboxes. */
+/** ListTop is over the rows and goes away with them: the lists, the inboxes and what has to be told. */
 export function ListTop({
   open,
   views,
@@ -47,6 +48,7 @@ export function ListTop({
           />
         </View>
       ) : null}
+      <MissingPush />
     </View>
   )
 }

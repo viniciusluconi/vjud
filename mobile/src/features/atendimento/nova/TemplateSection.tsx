@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native'
 
 import type { WhatsAppTemplate } from '@/api/types/atendimento'
 import { t } from '@/i18n'
+import { hasDocumentHeader } from '@/shared/atendimento'
 import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Card, Separator } from '@/ui/Card'
@@ -11,20 +12,21 @@ import { SearchField } from '@/ui/Input'
 import { SectionLabel } from '@/ui/rows'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { templateFields } from '../compositor/whatsapp'
+import { templateFields, type TemplateFill } from '../compositor/whatsapp'
 import { FormRow, RowInput } from './rows'
+import { TemplateDocument } from './TemplateDocument'
 import { TemplatePreview } from './TemplatePreview'
 
 interface Props {
   query: UseQueryResult<WhatsAppTemplate[]>
   template: WhatsAppTemplate | undefined
-  values: Record<string, string>
+  fill: TemplateFill
   onChoose: (template: WhatsAppTemplate | null) => void
-  onValue: (key: string, value: string) => void
+  onFill: (change: Partial<TemplateFill>) => void
 }
 
 /** TemplateSection chooses the template that begins a WhatsApp conversation, and fills in its blanks. */
-export function TemplateSection({ query, template, values, onChoose, onValue }: Props) {
+export function TemplateSection({ query, template, fill, onChoose, onFill }: Props) {
   const styles = useStyles()
   const { data: templates, isError, error, refetch } = query
   return (
@@ -32,7 +34,7 @@ export function TemplateSection({ query, template, values, onChoose, onValue }: 
       <SectionLabel>{t('globals.terms.template')}</SectionLabel>
       <View style={styles.content}>
         {template ? (
-          <Chosen template={template} values={values} onChoose={onChoose} onValue={onValue} />
+          <Chosen template={template} fill={fill} onChoose={onChoose} onFill={onFill} />
         ) : templates?.length ? (
           <TemplateList templates={templates} onChoose={onChoose} />
         ) : isError ? (
@@ -96,11 +98,12 @@ function TemplateList({
 
 function Chosen({
   template,
-  values,
+  fill,
   onChoose,
-  onValue
+  onFill
 }: Omit<Props, 'query' | 'template'> & { template: WhatsAppTemplate }) {
   const styles = useStyles()
+  const { values, document } = fill
   const fields = templateFields(template)
   return (
     <>
@@ -116,8 +119,16 @@ function Chosen({
             onPress={() => onChoose(null)}
           />
         </View>
-        <TemplatePreview template={template} values={values} />
+        <TemplatePreview template={template} fill={fill} />
       </Card>
+      {hasDocumentHeader(template) ? (
+        <TemplateDocument
+          // One still going up is not for the template chosen after it.
+          key={template.id}
+          document={document}
+          onChange={(chosen) => onFill({ document: chosen })}
+        />
+      ) : null}
       {fields.length ? (
         <Card flush>
           {fields.map(({ key, label, part, placeholder }, index) => {
@@ -128,7 +139,7 @@ function Chosen({
                   label={name}
                   value={values[key] ?? ''}
                   placeholder={placeholder}
-                  onChangeText={(value) => onValue(key, value)}
+                  onChangeText={(value) => onFill({ values: { ...values, [key]: value } })}
                 />
               </FormRow>
             )

@@ -10,7 +10,9 @@ const config = getDefaultConfig(__dirname)
 config.watchFolders = [
   path.join(ROOT, 'i18n'),
   path.join(WEB, 'apps/main/src'),
-  path.join(WEB, 'shared-ui/utils')
+  path.join(WEB, 'shared-ui/constants'),
+  path.join(WEB, 'shared-ui/utils'),
+  path.join(ROOT, 'internal/countries')
 ]
 
 // The aliases are those of tsconfig.json.

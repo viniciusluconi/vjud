@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router'
+import { useLocalSearchParams, usePreventRemove, useRouter, type Href } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
@@ -7,7 +7,6 @@ import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controlle
 import type { Inbox, UUID } from '@/api/types/atendimento'
 import { contactQuery } from '@/features/contatos/queries'
 import { t } from '@/i18n'
-import { routes } from '@/navigation/routes'
 import { can, useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
 import { Tabs } from '@/ui/controls'
@@ -17,7 +16,6 @@ import { KeyboardAwareScrollView } from '@/ui/scroll'
 import { Loading } from '@/ui/Spinner'
 import { Centered, EmptyState, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { toast } from '@/ui/toast'
 import { discardFiles } from '../compositor/files'
 import { inboxesQuery } from '../queries'
 import { begin } from './begin'
@@ -36,15 +34,21 @@ import {
 } from './draft'
 import { EmailForm } from './EmailForm'
 import { FormPage } from './FormPage'
+import { linkedInboxesQuery, type LinkedInbox } from './linked'
+import { PeopleList } from './PeopleList'
 import { RecipientSearch } from './RecipientSearch'
+import { useOpenCreated } from './useOpenCreated'
 import { WhatsAppForm } from './WhatsAppForm'
 
 /** NewConversationScreen writes to someone first, by e-mail or by WhatsApp. */
 export function NewConversationScreen() {
   const router = useRouter()
-  const { contato } = useLocalSearchParams<{ contato?: string }>()
+  const { contato, por } = useLocalSearchParams<{ contato?: string; por?: string }>()
+  const mayFind = useCan('contacts:read')
   const inboxes = useQuery(inboxesQuery)
   const contact = useQuery({ ...contactQuery(Number(contato)), enabled: Boolean(contato) })
+  // Without an answer the form is there, which goes without a linked phone.
+  const linked = useQuery({ ...linkedInboxesQuery, enabled: mayFind })
   const [restored, setRestored] = useState(false)
 
   const written = useNewConversation((state) => isStarted.email(state) || isStarted.whatsapp(state))
@@ -75,27 +79,12 @@ export function NewConversationScreen() {
       ]
     })
   })
-  const here = useRef(true)
-  useEffect(
-    () => () => {
-      here.current = false
-    },
-    []
-  )
-  const open = (conversation: UUID) => {
-    const route = routes.conversation(conversation)
-    if (here.current) {
-      setLeaving(true)
-      release()
-      router.replace(route)
-    } else {
-      // The person closed the form while it was being sent, and is somewhere else now.
-      toast.success(t('app.newConversation.created'), {
-        label: t('globals.messages.openConversation'),
-        onPress: () => router.navigate(route)
-      })
-    }
+  const leaveTo = (route: Href) => {
+    setLeaving(true)
+    release()
+    router.replace(route)
   }
+  const open = useOpenCreated(leaveTo)
 
   const failed = [inboxes, contact].find((query) => query.isError && !query.data)
   return (
@@ -111,11 +100,14 @@ export function NewConversationScreen() {
         <Centered>
           <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
         </Centered>
-      ) : inboxes.data && (contact.data || !contato) ? (
+      ) : inboxes.data && (contact.data || !contato) && !(mayFind && linked.isPending) ? (
         <Forms
           inboxes={inboxes.data}
+          linked={linked.data ?? []}
           contact={contact.data ?? null}
+          template={por === 'modelo'}
           onRestored={setRestored}
+          onGo={leaveTo}
           onOpen={open}
         />
       ) : (
@@ -164,13 +156,22 @@ function inboxesFor(inboxes: Inbox[]): Record<NewChannel, Inbox[]> {
 
 function Forms({
   inboxes,
+  linked,
   contact,
+  template,
   onRestored,
+  onGo,
   onOpen
 }: {
   inboxes: Inbox[]
+  /** The ones whose phone writes first without a template. */
+  linked: LinkedInbox[]
   contact: Contact | null
+  /** It was asked for: the form comes before who is in the phone's WhatsApp. */
+  template: boolean
   onRestored: (restored: boolean) => void
+  /** Goes to a chat in the place of this screen. */
+  onGo: (route: Href) => void
   onOpen: (conversation: UUID) => void
 }) {
   const styles = useStyles()
@@ -181,14 +182,23 @@ function Forms({
   const [sending, setSending] = useState(false)
   const [start] = useState(() => ({
     contact,
-    channels: (['email', 'whatsapp'] as const).filter((item) => byChannel[item].length > 0)
+    template,
+    // With a linked phone WhatsApp comes first, as in the web.
+    channels: (linked.length
+      ? (['whatsapp', 'email'] as const)
+      : (['email', 'whatsapp'] as const)
+    ).filter((item) => byChannel[item].length > 0)
   }))
+  /** By a template: what was already begun this way goes on, and so does what is for a contact. */
+  const [asForm, setAsForm] = useState(!linked.length || template || contact !== null)
 
   useEffect(() => {
     let gone = false
     void begin(start.contact, start.channels).then((restored) => {
       if (gone) return
-      onRestored(restored)
+      // What was asked for a moment ago, in the empty chat, is not something kept from before.
+      onRestored(restored && !start.template)
+      if (isStarted.whatsapp(useNewConversation.getState())) setAsForm(true)
       setReady(true)
     })
     return () => {
@@ -203,6 +213,20 @@ function Forms({
       </Centered>
     )
   if (!ready) return <Loading />
+  const kinds =
+    start.channels.length > 1 ? (
+      <Tabs
+        fill
+        items={start.channels.map((value) => ({ value, label: LABELS[value] }))}
+        value={channel}
+        // The form goes away with the other kind, and what is being sent with it.
+        onChange={(value) => !sending && useNewConversation.setState({ channel: value })}
+        style={styles.tabs}
+      />
+    ) : null
+  if (channel === 'whatsapp' && !asForm) {
+    return <PeopleList linked={linked} top={kinds} onGo={onGo} onTemplate={() => setAsForm(true)} />
+  }
   return (
     <KeyboardAwareScrollView
       ref={page}
@@ -210,16 +234,7 @@ function Forms({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      {start.channels.length > 1 ? (
-        <Tabs
-          fill
-          items={start.channels.map((value) => ({ value, label: LABELS[value] }))}
-          value={channel}
-          // The form goes away with the other kind, and what is being sent with it.
-          onChange={(value) => !sending && useNewConversation.setState({ channel: value })}
-          style={styles.tabs}
-        />
-      ) : null}
+      {kinds}
       <Conversation
         key={channel}
         channel={channel}

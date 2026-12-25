@@ -11,14 +11,16 @@ export const senderOf = ({
   type,
   sender_id: sender,
   sender_name: name
-}: SharedFile | SharedLink) =>
+}: Pick<SharedFile | SharedLink, 'type' | 'sender_id' | 'sender_name'>) =>
   type === 'outgoing' && sender === useSession.getState().agent?.id ? t('globals.terms.you') : name
 
-const mediaItem = (file: SharedFile): MediaItem => ({
+/** mediaItem is a photo or a video as the viewer takes it. */
+export const mediaItem = (file: SharedFile & { text?: string }): MediaItem => ({
   path: filePath(file.attachment),
   kind: isVideo(file.attachment) ? 'video' : 'image',
   name: file.attachment.name,
   thumbnail: isVideo(file.attachment) ? undefined : thumbnailPath(file.attachment),
+  caption: file.text || undefined,
   author: senderOf(file),
   date: file.created_at
 })

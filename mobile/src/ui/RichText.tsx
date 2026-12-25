@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { Fragment, useState, type ReactNode } from 'react'
+import { createContext, Fragment, use, useState, type ReactNode } from 'react'
 import {
   Platform,
   Pressable,
@@ -12,10 +12,12 @@ import {
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { openLink } from '@/navigation/links'
-import { createStyles, radius, space, useTheme, type Colors } from '@/theme'
+import { createStyles, radius, space, useTheme, withAlpha, type Colors } from '@/theme'
 import { fonts, type, type TextSize } from '@/theme/typography'
+import { IconButton } from './Button'
 import { readHtml, type Block, type Cell, type Picture, type Run } from './html'
 import { openPictures, pictureSource } from './pictures'
+import { copyText } from './rows'
 import { Text, type TextProps } from './Text'
 
 export { htmlToText } from './html'
@@ -25,18 +27,25 @@ type Look = Pick<TextProps, 'size' | 'color' | 'weight' | 'selectable'>
 interface Props extends Omit<Look, 'weight'> {
   /** HTML written in the web's editor, or by the server: paragraphs, lists, bold, links, quotes, tables. */
   html: string
+  /** It is what an AI answers in a conversation, with the look WhatsApp gives to its own. */
+  answer?: boolean
 }
 
+/** Its titles are as large as the text, what is copied from it is in a box, and the pages of the app stand out. */
+const Answer = createContext(false)
+
 /** RichText draws the HTML of a note, of an agent's answer or of the AI with native text. */
-export function RichText({ html, ...look }: Props) {
+export function RichText({ html, answer = false, ...look }: Props) {
   const blocks = readHtml(html)
   const pictures = picturesIn(blocks)
   return (
-    <Blocks
-      blocks={blocks}
-      look={look}
-      onOpenPicture={(picture) => openPictures(pictures, pictures.indexOf(picture))}
-    />
+    <Answer value={answer}>
+      <Blocks
+        blocks={blocks}
+        look={look}
+        onOpenPicture={(picture) => openPictures(pictures, pictures.indexOf(picture))}
+      />
+    </Answer>
   )
 }
 
@@ -57,8 +66,12 @@ interface BlocksProps {
   onOpenPicture: (picture: Picture) => void
 }
 
+/** What has more room around it in an answer. */
+const APART: Block['kind'][] = ['code', 'quote', 'list', 'table']
+
 function Blocks({ blocks, look, onOpenPicture }: BlocksProps) {
   const styles = useStyles()
+  const answer = use(Answer)
 
   const inside = (nested: Block[], change?: Look) => (
     <Blocks blocks={nested} look={{ ...look, ...change }} onOpenPicture={onOpenPicture} />
@@ -72,18 +85,33 @@ function Blocks({ blocks, look, onOpenPicture }: BlocksProps) {
             <Runs runs={block.runs} size={look.size} />
           </Text>
         )
-      case 'heading':
+      case 'heading': {
+        const size = answer ? look.size : 'xl'
         return (
-          <Text {...look} size="xl" weight="bold" accessibilityRole="header">
-            <Runs runs={block.runs} size="xl" />
+          <Text
+            {...look}
+            size={size}
+            weight={answer ? 'semibold' : 'bold'}
+            accessibilityRole="header"
+          >
+            <Runs runs={block.runs} size={size} />
           </Text>
         )
-      case 'code':
-        return (
+      }
+      case 'code': {
+        const code = (
           <Text {...look} style={monospace(look.size)}>
             {block.text}
           </Text>
         )
+        return answer ? (
+          <CodeBox text={block.text} language={block.language}>
+            {code}
+          </CodeBox>
+        ) : (
+          code
+        )
+      }
       case 'image':
         return <TextPicture picture={block.picture} onPress={() => onOpenPicture(block.picture)} />
       case 'quote':
@@ -114,9 +142,55 @@ function Blocks({ blocks, look, onOpenPicture }: BlocksProps) {
   if (blocks.length === 1 && blocks[0]!.kind === 'text') return draw(blocks[0]!)
   return (
     <View style={styles.blocks}>
-      {blocks.map((block, index) => (
-        <Fragment key={index}>{draw(block)}</Fragment>
-      ))}
+      {blocks.map((block, index) =>
+        answer && APART.includes(block.kind) ? (
+          <View
+            key={index}
+            style={[index > 0 && styles.apart, index < blocks.length - 1 && styles.apartBelow]}
+          >
+            {draw(block)}
+          </View>
+        ) : (
+          <Fragment key={index}>{draw(block)}</Fragment>
+        )
+      )}
+    </View>
+  )
+}
+
+/** CodeBox is a piece of code to be copied, under a bar that says what it is written in. Its lines slide sideways. */
+function CodeBox({
+  text,
+  language = '',
+  children
+}: {
+  text: string
+  language?: string
+  children: ReactNode
+}) {
+  const styles = useStyles()
+  return (
+    <View style={styles.code}>
+      <View style={styles.codeBar}>
+        <Text size="xs" color="mutedForeground" numberOfLines={1} style={styles.shrink}>
+          {language.toUpperCase()}
+        </Text>
+        <IconButton
+          icon="content-copy-outline-rounded"
+          size="icon-sm"
+          color="mutedForeground"
+          label={t('globals.terms.copy')}
+          onPress={() => void copyText(text, t('globals.messages.copied'))}
+        />
+      </View>
+      <ScrollView
+        horizontal
+        scrollsToTop={false}
+        alwaysBounceHorizontal={false}
+        contentContainerStyle={styles.codeText}
+      >
+        {children}
+      </ScrollView>
     </View>
   )
 }
@@ -131,6 +205,16 @@ const sizeOf = (size: TextSize = 'sm') => type(size).fontSize!
 const monospace = (size?: TextSize): TextStyle => ({
   fontFamily: MONOSPACE,
   fontSize: sizeOf(size) * 0.9
+})
+
+/** A page of the app, in an answer: a chip, as WhatsApp shows where its AI looked. */
+const isChip = (run: Run, answer: boolean) => answer && Boolean(run.link?.startsWith('/'))
+
+const chipStyle = (size: TextSize | undefined, colors: Colors): TextStyle => ({
+  ...fonts.semibold,
+  fontSize: sizeOf(size) * 0.8,
+  color: colors.mutedForeground,
+  backgroundColor: withAlpha(colors.foreground, 0.06)
 })
 
 function styleOf(run: Run, size: TextSize | undefined, colors: Colors): TextStyle {
@@ -160,16 +244,20 @@ function styleOf(run: Run, size: TextSize | undefined, colors: Colors): TextStyl
 
 function Runs({ runs, size }: { runs: Run[]; size?: TextSize }) {
   const { colors } = useTheme()
-  return runs.map((run, index) => (
-    <NativeText
-      key={index}
-      style={styleOf(run, size, colors)}
-      onPress={run.link ? () => void openLink(run.link!) : undefined}
-      accessibilityRole={run.link ? 'link' : undefined}
-    >
-      {run.text}
-    </NativeText>
-  ))
+  const answer = use(Answer)
+  return runs.map((run, index) => {
+    const chip = isChip(run, answer)
+    return (
+      <NativeText
+        key={index}
+        style={chip ? chipStyle(size, colors) : styleOf(run, size, colors)}
+        onPress={run.link ? () => void openLink(run.link!) : undefined}
+        accessibilityRole={run.link ? 'link' : undefined}
+      >
+        {chip ? `\u2009${run.text}\u2009` : run.text}
+      </NativeText>
+    )
+  })
 }
 
 // ---------------------------------------------------------------- pictures
@@ -270,6 +358,24 @@ function Table({
 
 const useStyles = createStyles((colors) => ({
   blocks: { gap: space(2) },
+  apart: { marginTop: space(2) },
+  apartBelow: { marginBottom: space(2) },
+  code: {
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.input,
+    borderRadius: 8,
+    borderCurve: 'continuous'
+  },
+  codeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: space(3),
+    borderBottomWidth: 1,
+    borderBottomColor: colors.input
+  },
+  codeText: { paddingHorizontal: space(3), paddingVertical: space(2.5) },
   quote: { borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: space(3) },
   item: { flexDirection: 'row' },
   marker: { minWidth: space(5), marginRight: space(2) },

@@ -9,6 +9,7 @@ import { IconButton } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { QuotedMessage } from '../conversa/QuotedMessage'
+import type { Content, FilePlace } from './content'
 import { removeFile, sendAhead } from './files'
 import { describeAction } from './macros'
 import type { Composer } from './useComposer'
@@ -135,8 +136,14 @@ export function ActionChips({ writing, style }: ChipsProps) {
   )
 }
 
-/** FileChips lists the files of an e-mail. One that did not get there is sent again at a touch. */
-export function FileChips({ writing, style }: ChipsProps) {
+/** FileChips lists the files of what is written. One that did not get there is sent again at a touch. */
+export function FileChips({
+  writing,
+  style
+}: {
+  writing: { place: FilePlace; content: Content }
+  style?: StyleProp<ViewStyle>
+}) {
   const styles = useStyles()
   const { place, content } = writing
   if (!content.files.length) return null

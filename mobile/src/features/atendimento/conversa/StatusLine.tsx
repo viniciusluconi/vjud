@@ -10,6 +10,7 @@ import { createStyles, space, useTheme, type ColorName, withAlpha } from '@/them
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { bubble, BUBBLE_COLORS, type BubbleTone } from './Bubble'
+import { isEdited } from './messageActions'
 
 type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: string | null }
 
@@ -19,21 +20,31 @@ const TICKS: Record<DeliveryStatus, { icon: IconName; label: string }> = {
   read: { icon: 'done-all-rounded', label: t('globals.terms.read') }
 }
 
-interface Mark {
+/** An icon beside the time. */
+export interface Mark {
   icon: IconName
   size: number
   label: string
   color?: ColorName
 }
 
+/** The ones before the time, and after it. */
+export interface Marks {
+  before: Mark[]
+  after: Mark[]
+  /** Right before the time. */
+  word?: string
+}
+
 const GAP = 4
 const TIME_WIDTH = 34
+/** Of the widest letters, at the size of the time. */
+const LETTER_WIDTH = 7
 
 /** On its way out of the phone, or of the server. */
 export const isSending = ({ type, status }: Message) => type === 'outgoing' && status === 'pending'
 
-/** marksOf lists the icons beside the time: before it, and after it. */
-function marksOf(message: Message, conversation: Channel) {
+function marksOf(message: Message, conversation: Channel): Marks {
   const { meta } = message
   const tick = getMessageDeliveryStatus(message, message.type, conversation)
   const after: (Mark | false | undefined)[] = [
@@ -57,7 +68,11 @@ function marksOf(message: Message, conversation: Channel) {
   const before: Mark[] = message.private
     ? [{ icon: 'lock-rounded', size: 12, label: t('globals.terms.privateNote') }]
     : []
-  return { before, after: after.filter((mark) => Boolean(mark)) as Mark[] }
+  return {
+    before,
+    after: after.filter((mark) => Boolean(mark)) as Mark[],
+    word: isEdited(message) ? t('conversation.message.edited') : undefined
+  }
 }
 
 // A space of the text's font, and the least room between the last word and the time.
@@ -65,20 +80,26 @@ const SPACE_WIDTH = 0.28125
 const ROOM = 14
 
 /**
- * statusTail is what goes after a text's last word so the time fits over the last line: spaces that never leave each
+ * tailFor is what goes after a text's last word so the time fits over the last line: spaces that never leave each
  * other, so when they do not fit the time gets a line of its own, as in WhatsApp.
  */
-export function statusTail(message: Message, conversation: Channel, fontSize: number) {
-  const { before, after } = marksOf(message, conversation)
-  const width = [...before, ...after].reduce((sum, { size }) => sum + size + GAP, TIME_WIDTH + ROOM)
+export function tailFor({ before, after, word = '' }: Marks, fontSize: number) {
+  const width = [...before, ...after].reduce(
+    (sum, { size }) => sum + size + GAP,
+    TIME_WIDTH + ROOM + (word ? word.length * LETTER_WIDTH + GAP : 0)
+  )
   return ` ${'\u00a0'.repeat(Math.ceil(width / (fontSize * SPACE_WIDTH)) - 1)}`
 }
 
+export const statusTail = (message: Message, conversation: Channel, fontSize: number) =>
+  tailFor(marksOf(message, conversation), fontSize)
+
 const MENU_ACTION = [{ name: 'menu', label: t('conversation.message.options') }]
 
-interface Props {
-  message: Message
-  conversation: Channel
+interface LineProps {
+  /** When it was written. */
+  date: string
+  marks: Marks
   tone: BubbleTone
   /** Whose it is, for who does not see the side and the colour of the bubble. */
   author?: string
@@ -89,11 +110,21 @@ interface Props {
   style?: StyleProp<ViewStyle>
 }
 
+interface Props extends Omit<LineProps, 'date' | 'marks'> {
+  message: Message
+  conversation: Channel
+}
+
 /** StatusLine is the time of a message and how far it got. */
-export function StatusLine({ message, conversation, tone, author, over, onMenu, style }: Props) {
+export const StatusLine = ({ message, conversation, ...line }: Props) => (
+  <TimeLine date={message.created_at} marks={marksOf(message, conversation)} {...line} />
+)
+
+/** TimeLine is the time of a message, between what is said of it. */
+export function TimeLine({ date, marks, tone, author, over, onMenu, style }: LineProps) {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
-  const { before, after } = marksOf(message, conversation)
+  const { before, after, word } = marks
   // On the blue of one's own the grey of the others could not be read in dark.
   const tint =
     over === 'photo'
@@ -101,7 +132,7 @@ export function StatusLine({ message, conversation, tone, author, over, onMenu, 
       : tone === 'out'
         ? withAlpha(colors.foreground, 0.7)
         : undefined
-  const time = clockTime(message.created_at)
+  const time = clockTime(date)
 
   const draw = (mark: Mark) => {
     // Over a dark picture the read ticks are lighter.
@@ -126,6 +157,7 @@ export function StatusLine({ message, conversation, tone, author, over, onMenu, 
       accessibilityLabel={[
         author,
         ...before.map(({ label }) => label),
+        word,
         time,
         ...after.map(({ label }) => label)
       ]
@@ -142,14 +174,19 @@ export function StatusLine({ message, conversation, tone, author, over, onMenu, 
       ]}
     >
       {before.map(draw)}
-      <Text
-        size="12"
-        color="mutedForeground"
-        tabular
-        style={[tint !== undefined && { color: tint }, over === 'photo' && styles.white]}
-      >
-        {time}
-      </Text>
+      {[word, time].map((text) =>
+        text ? (
+          <Text
+            key={text}
+            size="12"
+            color="mutedForeground"
+            tabular
+            style={[tint !== undefined && { color: tint }, over === 'photo' && styles.white]}
+          >
+            {text}
+          </Text>
+        ) : null
+      )}
       {after.map(draw)}
     </View>
   )

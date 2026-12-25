@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
   type ReactElement,
+  type ReactNode,
   type Ref
 } from 'react'
 import {
@@ -14,7 +15,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent
 } from 'react-native'
-import { KeyboardStickyView } from 'react-native-keyboard-controller'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { UUID } from '@/api/types/atendimento'
@@ -24,15 +25,16 @@ import { dayName } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
 import { useArea } from '@/ui/area'
 import { Button } from '@/ui/Button'
+import { useSize } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
 import { ErrorNote } from '@/ui/states'
-import { Text } from '@/ui/Text'
-import { Chip, DayChip, GAPS } from '../conversa/Bubble'
+import { Raised, useLift } from '../compositor/raised'
+import { DayChip, GAPS } from '../conversa/Bubble'
 import { ChatScrollView } from '../conversa/ChatScrollView'
 import { Cell, FloatingDate, PlacesContext, ToEnd, type Places } from '../conversa/Thread'
 import { FlashLight } from '../conversa/ThreadRow'
 import { useJump } from '../conversa/useJump'
-import type { ThreadRow } from './thread'
+import type { Listed, ThreadRow } from './thread'
 
 // This close to the end, what arrives keeps it in sight.
 const NEAR_END = 100
@@ -52,44 +54,69 @@ export interface ThreadHandle {
 }
 
 /** A message or, over it, the line of what was not read and the day it begins. */
-interface Line {
+interface Line<M extends Listed> {
   key: string
   kind: 'message' | 'unread' | 'day'
-  row: ThreadRow
+  row: ThreadRow<M>
 }
 
-const linesOf = (rows: ThreadRow[]) =>
-  rows.flatMap((row): Line[] => [
+const linesOf = <M extends Listed>(rows: ThreadRow<M>[]) =>
+  rows.flatMap((row): Line<M>[] => [
     { key: row.key, kind: 'message', row },
     ...(row.unread ? [{ key: 'unread', kind: 'unread' as const, row }] : []),
     ...(row.day ? [{ key: `day ${row.key}`, kind: 'day' as const, row }] : [])
   ])
 
-interface Props {
+interface Older {
+  has: boolean
+  loading: boolean
+  error: Error | null
+  load: () => void
+}
+
+interface Props<M extends Listed> {
   ref: Ref<ThreadHandle>
   /** The newest first: the list grows from the bottom of the screen up. */
-  rows: ThreadRow[]
+  rows: ThreadRow<M>[]
   /** How many messages were not read when the thread was opened. */
-  unread: number
-  renderBubble: (row: ThreadRow) => ReactElement
-  older: { has: boolean; loading: boolean; error: Error | null; load: () => void }
+  unread?: number
+  renderBubble: (row: ThreadRow<M>) => ReactElement
+  older: Older
+  /** What is over the very first message, such as what the thread is for. */
+  beginning: ReactNode
+  /** A bar that floats over the end of the messages and rises with what takes the keyboard's place. */
+  footer?: ReactNode
 }
 
 /**
  * AssistantThread is the list of messages, which goes behind the bar and the field. It opens at the first one that was
  * not read, or at the end.
  */
-export function AssistantThread({ ref, rows, unread, renderBubble, older }: Props) {
+export function AssistantThread<M extends Listed>({
+  ref,
+  rows,
+  unread = 0,
+  renderBubble,
+  older,
+  beginning,
+  footer
+}: Props<M>) {
   const styles = useStyles()
   const today = useToday()
   const insets = useSafeAreaInsets()
   const { height: screen } = useWindowDimensions()
-  const { top, bottom, footer } = useArea()
-  const list = useRef<FlatList<Line>>(null)
+  const area = useArea()
+  const foot = useSize()
+  const lift = useLift()
+  const { top } = area
+  // The bar is the thread's, or the screen's.
+  const bar = footer ? foot.height : area.footer
+  const bottom = footer ? foot.height : area.bottom
+  const list = useRef<FlatList<Line<M>>>(null)
   // What the keyboard covers of the list.
   const covered = useRef(0)
   const [places] = useState<Places>(() => new Map())
-  const visible = useRef<Line[]>([])
+  const visible = useRef<Line<M>[]>([])
   const lines = linesOf(rows)
   const jump = useJump(
     list,
@@ -140,9 +167,12 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
   }, [firstUnread])
 
   // The list does not take another function after it is drawn.
-  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { item: Line }[] }) => {
-    visible.current = viewableItems.map(({ item }) => item)
-  })
+  const [onViewable] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: { item: Line<M> }[] }) => {
+        visible.current = viewableItems.map(({ item }) => item)
+      }
+  )
 
   /** The day of what is where the day floats. Nothing when the day's own chip is there. */
   const dayAt = (offset: number) => {
@@ -185,7 +215,8 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
         renderScrollComponent={(props) => (
           <ChatScrollView
             {...props}
-            offset={(footer ? insets.bottom : 0) + blank}
+            offset={(bar ? insets.bottom : 0) + blank}
+            extraContentPadding={lift.extra}
             onContentInsetChange={({ top: height }) => {
               covered.current = height
             }}
@@ -206,7 +237,7 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
             />
           </View>
         }
-        ListFooterComponent={<Start older={older} empty={!rows.length} />}
+        ListFooterComponent={<Start older={older}>{beginning}</Start>}
         onEndReached={() => {
           if (!older.error) older.load()
         }}
@@ -214,6 +245,7 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
         onScrollBeginDrag={() => {
           moved.current = true
           jump.cancel()
+          lift.close()
           setDragging(true)
         }}
         onScrollEndDrag={() => setDragging(false)}
@@ -228,14 +260,17 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
         accessibilityRole="list"
       />
       <FloatingDate day={older.loading ? '' : day} moving={dragging} top={top + DATE_TOP} />
-      {/* As tall as the field, which it is over, and it rises with it. */}
-      <KeyboardStickyView
-        offset={{ opened: insets.bottom }}
-        style={[styles.over, { height: bottom }]}
-        pointerEvents="box-none"
-      >
+      <Animated.View style={[styles.over, lift.style]} pointerEvents="box-none">
         {atEnd ? null : <ToEnd count={arrived} onPress={scrollToEnd} />}
-      </KeyboardStickyView>
+        {footer ? (
+          <View {...foot.view} style={[styles.bar, { paddingBottom: insets.bottom }]}>
+            <Raised value={lift.raised}>{footer}</Raised>
+          </View>
+        ) : (
+          // As tall as the screen's own bar, which the button is over.
+          <View style={{ height: bottom }} pointerEvents="none" />
+        )}
+      </Animated.View>
     </PlacesContext>
   )
 }
@@ -243,8 +278,8 @@ export function AssistantThread({ ref, rows, unread, renderBubble, older }: Prop
 const STAY = { minIndexForVisible: 0 }
 const VIEWABLE = { itemVisiblePercentThreshold: 1 }
 
-/** Start is over the first message known: older ones on their way or, at the very beginning, what this is for. */
-function Start({ older, empty }: { older: Props['older']; empty: boolean }) {
+/** Start is over the first message known: older ones on their way or, at the very beginning, what is there. */
+function Start({ older, children }: { older: Older; children: ReactNode }) {
   const styles = useStyles()
   if (older.loading) {
     return (
@@ -280,26 +315,22 @@ function Start({ older, empty }: { older: Props['older']; empty: boolean }) {
       </View>
     )
   }
+  return <View style={styles.start}>{children}</View>
+}
+
+/** NoteUnderHeader says it right under the bar, over the messages. */
+export function NoteUnderHeader(props: ComponentProps<typeof ErrorNote>) {
+  const styles = useStyles()
+  const { top } = useArea()
   return (
-    <View style={styles.start}>
-      <Chip>
-        <Text size="xs" align="center">
-          {t('app.assistant.intro')}
-        </Text>
-      </Chip>
-      {empty ? (
-        <Chip>
-          <Text size="xs" align="center">
-            {t('aiThread.emptyThread')}
-          </Text>
-        </Chip>
-      ) : null}
+    <View style={[styles.under, { top: top + space(2) }]}>
+      <ThreadNote {...props} />
     </View>
   )
 }
 
 /** ThreadNote says what went wrong, over a fill of its own: the messages and the drawing would be seen through it. */
-export function ThreadNote(props: ComponentProps<typeof ErrorNote>) {
+function ThreadNote(props: ComponentProps<typeof ErrorNote>) {
   const styles = useStyles()
   return (
     <View style={styles.note}>
@@ -316,9 +347,11 @@ const useStyles = createStyles((colors) => ({
   same: { marginTop: GAPS.same },
   day: { marginTop: 36, marginBottom: 1 },
   over: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  bar: { backgroundColor: colors.chatWallpaper },
   start: { alignItems: 'center', gap: GAPS.other, paddingTop: GAPS.other },
   spinner: { padding: space(2), borderRadius: 999, backgroundColor: colors.chatBubbleIn },
   more: { backgroundColor: colors.chatBubbleIn },
   failed: { paddingTop: GAPS.other },
+  under: { position: 'absolute', left: space(4), right: space(4) },
   note: { borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.card }
 }))

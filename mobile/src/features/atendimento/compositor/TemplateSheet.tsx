@@ -12,7 +12,7 @@ import { mergeMessage, refreshThread } from '../conversa/messages'
 import { TemplateSection } from '../nova/TemplateSection'
 import { SendAction } from './Pieces'
 import { SheetPage, useGrouped } from './SheetPage'
-import { isTemplateReady, templatesQuery } from './whatsapp'
+import { isTemplateReady, templateRequest, templatesQuery, UNFILLED } from './whatsapp'
 
 /** sendTemplate lets the person choose a template Meta approved, fill it in and send it. */
 export const sendTemplate = (conversation: Conversation) =>
@@ -26,19 +26,19 @@ function TemplateSheet({
 }: OverlayProps<void> & { conversation: Conversation }) {
   const query = useQuery(templatesQuery(inbox))
   const [template, setTemplate] = useState<WhatsAppTemplate>()
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [fill, setFill] = useState(UNFILLED)
   const [sending, setSending] = useState(false)
-  const complete = template && isTemplateReady(template, values)
+  const complete = template && isTemplateReady(template, fill)
 
   const send = async () => {
+    if (!template) return
     setSending(true)
     try {
       const message = await api.post<Message>(`/api/v1/conversations/${uuid}/messages`, {
         sender_type: 'agent',
         private: false,
         message: '',
-        whatsapp_template_id: template?.id,
-        whatsapp_template_params: values
+        ...templateRequest(template, fill)
       })
       mergeMessage(uuid, message)
       toast.success(t('conversation.whatsapp.templateSent'))
@@ -74,12 +74,12 @@ function TemplateSheet({
         <TemplateSection
           query={query}
           template={template}
-          values={values}
+          fill={fill}
           onChoose={(chosen) => {
             setTemplate(chosen ?? undefined)
-            setValues({})
+            setFill(UNFILLED)
           }}
-          onValue={(key, value) => setValues((before) => ({ ...before, [key]: value }))}
+          onFill={(change) => setFill((before) => ({ ...before, ...change }))}
         />
       </SheetPage>
     </Sheet>

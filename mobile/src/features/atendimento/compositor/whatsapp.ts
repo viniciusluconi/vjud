@@ -6,6 +6,7 @@ import { t, tAny } from '@/i18n'
 import { formatDay } from '@/lib/dates'
 import {
   extractPlaceholders,
+  hasDocumentHeader,
   linkedBlockLines,
   PLACEHOLDER_PATTERN,
   placeholderLabel,
@@ -13,6 +14,7 @@ import {
   WHATSAPP_WINDOW_MS,
   whatsAppWindowInboundAt
 } from '@/shared/atendimento'
+import type { StagedMedia } from './content'
 
 // WhatsApp only lets the office write freely for 24 hours after the contact's last message. Later on, only a
 // template approved by Meta goes out, or a message by the phone where the WhatsApp Business app is.
@@ -113,9 +115,29 @@ export function templateFields({
   ]
 }
 
-/** isTemplateReady tells whether every blank of the template was filled in. */
-export const isTemplateReady = (template: WhatsAppTemplate, values: Record<string, string>) =>
-  templateFields(template).every(({ key }) => values[key]?.trim())
+/** What a person fills a template with: its blanks, by their names, and the PDF some carry. */
+export interface TemplateFill {
+  values: Record<string, string>
+  document: StagedMedia | null
+}
+export const UNFILLED: TemplateFill = { values: {}, document: null }
+
+/** isTemplateReady tells whether nothing is missing in a template. */
+export const isTemplateReady = (template: WhatsAppTemplate, { values, document }: TemplateFill) =>
+  templateFields(template).every(({ key }) => values[key]?.trim()) &&
+  (!hasDocumentHeader(template) || Boolean(document))
+
+/** templateRequest is how a template goes to the server, in a conversation or in a new one. */
+export const templateRequest = (
+  template: WhatsAppTemplate,
+  { values, document }: TemplateFill
+) => ({
+  whatsapp_template_id: template.id,
+  whatsapp_template_params: Object.fromEntries(
+    templateFields(template).map(({ key }) => [key, values[key] ?? ''])
+  ),
+  attachments: hasDocumentHeader(template) && document ? [document.id] : []
+})
 
 /** templatePreview is the text of a template, or its header, with what was already filled in. */
 export const templatePreview = (

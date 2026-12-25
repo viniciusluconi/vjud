@@ -3,10 +3,12 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import type { ContactSearchResult, UUID } from '@/api/types/atendimento'
+import { HOME_COUNTRY } from '@/lib/phone'
 import { onSignOut } from '@/session'
 import { useSession } from '@/session/store'
 import { EMPTY, type Content, type Place } from '../compositor/content'
 import type { Copies } from '../compositor/recipients'
+import { UNFILLED, type TemplateFill } from '../compositor/whatsapp'
 
 // What was written in "Nova conversa" and not sent yet, one draft for each channel. As in the web, it stays on
 // this device until it is sent or thrown away, and it goes with the session.
@@ -46,13 +48,11 @@ export interface EmailDraft extends Common, Copies, Content {
   doubt: { at: number; inbox: string; to: string; subject: string; known: UUID[] } | null
 }
 
-export interface WhatsAppDraft extends Common {
+export interface WhatsAppDraft extends Common, TemplateFill {
   /** ISO code. */
   country: string
   number: string
   template: number | null
-  /** What goes in the template's blanks, by their names. */
-  values: Record<string, string>
   doubt: { inbox: number; contact: number | null; number: string } | null
 }
 
@@ -84,10 +84,10 @@ export const blankEmail = (): EmailDraft => ({
 
 export const blankWhatsApp = (): WhatsAppDraft => ({
   ...common(),
-  country: 'BR',
+  country: HOME_COUNTRY,
   number: '',
   template: null,
-  values: {},
+  ...UNFILLED,
   doubt: null
 })
 

@@ -35,16 +35,30 @@ import { QuotedMessage } from './QuotedMessage'
 const MAX_TARGETS = 5
 const TIMEOUT = 60_000
 
-interface Options {
+/** A message and the conversation it is in. */
+export interface Forwarded {
   message: Message
-  conversation: OpenConversation
+  conversation: Pick<OpenConversation, 'uuid' | 'contact'>
 }
 
-/** forwardMessage opens the list of conversations a message can be sent to. */
-export const forwardMessage = (options: Options) =>
-  present((overlay) => <ForwardSheet {...overlay} {...options} />)
+/** forwardMessages opens the list of conversations messages can be sent to. True when they went out. */
+export function forwardMessages(messages: Forwarded[]) {
+  // One that was chosen by more than one of its files goes out once.
+  const once = [...new Map(messages.map((item) => [item.message.uuid, item])).values()]
+  return present<true>((overlay) => <ForwardSheet {...overlay} messages={once} />)
+}
+
+export const forwardMessage = (message: Forwarded) => forwardMessages([message])
 
 const nameOf = ({ contact }: ForwardTarget) => fullName(contact) || contact.phone_number || ''
+
+/** joinResults has a conversation as reached only when every message until now got there. */
+const joinResults = (before: ForwardResult[], now: ForwardResult[]) =>
+  before.map((result) =>
+    result.ok
+      ? (now.find((item) => item.conversation_uuid === result.conversation_uuid) ?? result)
+      : result
+  )
 
 /** forwardOutcome says how sending to several conversations ended. */
 function forwardOutcome(results: ForwardResult[]): { done: boolean; text: string } {
@@ -62,9 +76,8 @@ function ForwardSheet({
   visible,
   close,
   onClosed,
-  message,
-  conversation
-}: OverlayProps<void> & Options) {
+  messages
+}: OverlayProps<true> & { messages: Forwarded[] }) {
   const styles = useStyles()
   /** What the sheet leaves free at its end, which the bar fills. */
   const end = Math.max(useSafeAreaInsets().bottom, space(4))
@@ -94,20 +107,25 @@ function ForwardSheet({
 
   const send = async () => {
     setSending(true)
+    let results: ForwardResult[] | undefined
     try {
-      const results = await api.post<ForwardResult[]>(
-        `/api/v1/conversations/${conversation.uuid}/messages/${message.uuid}/forward`,
-        { conversation_uuids: chosen.map(({ uuid }) => uuid) },
-        { timeout: TIMEOUT }
-      )
-      const { done, text } = forwardOutcome(results)
+      // One after the other, for each conversation to get them in order.
+      for (const { message, conversation } of messages) {
+        const now = await api.post<ForwardResult[]>(
+          `/api/v1/conversations/${conversation.uuid}/messages/${message.uuid}/forward`,
+          { conversation_uuids: chosen.map(({ uuid }) => uuid) },
+          { timeout: TIMEOUT }
+        )
+        results = results ? joinResults(results, now) : now
+      }
+      const { done, text } = forwardOutcome(results ?? [])
       if (done) toast.success(text)
       else toast.error(text)
-      if (results.some(({ ok }) => ok)) close()
+      if (results?.some(({ ok }) => ok)) close(true)
     } catch (error) {
       toast.error(error)
-      // It may have gone to some of them: they are better looked at than chosen again.
-      if (isUncertain(error)) close()
+      // Some may have gone out: they are better looked at than chosen again.
+      if (results || isUncertain(error)) close()
     } finally {
       setSending(false)
     }
@@ -173,12 +191,18 @@ function ForwardSheet({
         <KeyboardStickyView offset={{ opened: end }} style={[styles.foot, { bottom: -end }]}>
           <View {...bar.view} style={[styles.bar, { paddingBottom: space(3) + end }]}>
             <View style={styles.sent}>
-              <QuotedMessage
-                compact
-                quote={quoteOf(message)}
-                original={message}
-                conversation={conversation}
-              />
+              {messages.length === 1 ? (
+                <QuotedMessage
+                  compact
+                  quote={quoteOf(messages[0]!.message)}
+                  original={messages[0]!.message}
+                  conversation={messages[0]!.conversation}
+                />
+              ) : (
+                <Text weight="medium" style={styles.names}>
+                  {t('conversation.forward.messages', { count: messages.length }, messages.length)}
+                </Text>
+              )}
               {chosen.length ? (
                 <Text size="xs" numberOfLines={1} style={styles.names}>
                   {chosen.map(nameOf).join(', ')}

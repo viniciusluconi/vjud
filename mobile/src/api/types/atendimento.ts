@@ -105,8 +105,10 @@ export interface MessageMeta {
   submitted_feedback?: string
   is_automated?: true // sent by a rule, the survey…
   proactive_sender?: string // live chat campaign
+  // ---- changed after it was sent
+  deleted_at?: ISODate // a note, or a WhatsApp message its sender deleted; content says so
+  edited_at?: ISODate // a WhatsApp message whose sender changed its text
   // ---- private notes
-  deleted_at?: ISODate // the note was deleted; content = conversation.privateNoteDeleted
   ai_suggestion?: AISuggestion // note of an AI assistant that asks for a decision
   // ---- AI
   ai_assistant_id?: number // written by an AI assistant
@@ -332,6 +334,22 @@ export interface SharedFile {
   sender_name: string
   attachment: Attachment
 }
+/** A file or a link of any conversation the person reads: GET /shared-files. */
+export type SharedItem = {
+  message_uuid: UUID
+  conversation_uuid: UUID
+  contact_name: string
+  created_at: ISODate
+  type: 'incoming' | 'outgoing'
+  sender_id: number
+  sender_name: string
+  sender_avatar_url: string
+  /** What was written with the file, or the message around the link. */
+  text: string
+  /** WhatsApp would take an answer that quotes the message now. */
+  can_reply: boolean
+  reactions?: Reaction[]
+} & ({ attachment: Attachment; url?: undefined } | { attachment?: undefined; url: string })
 export interface SharedLink {
   message_uuid: UUID
   created_at: ISODate
@@ -743,6 +761,22 @@ export interface MessageResult {
   inbox_name: string | null
   inbox_channel: Channel | null
   contact: SearchContact
+}
+
+/** Somebody a WhatsApp conversation can begin with. The number is international, unless it has a country. */
+export interface WhatsAppContact {
+  id: number
+  first_name: string
+  last_name: string
+  avatar_url: string | null
+  phone_number: string | null
+  phone_number_country_code: string | null
+}
+
+/** What WhatsApp says of a number: how it is registered there, without "+", and who has it in the office. */
+export interface WhatsAppLookup {
+  phone_number: string
+  contact: WhatsAppContact | null
 }
 
 export interface WhatsAppOpenConversation {

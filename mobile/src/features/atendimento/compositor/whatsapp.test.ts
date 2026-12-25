@@ -1,11 +1,13 @@
 import type { WhatsAppTemplate } from '@/api/types/atendimento'
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
+import type { StagedMedia } from './content'
 import {
   isTemplateReady,
   linkedBlock,
   templateFields,
   templatePreview,
+  templateRequest,
   templatesQuery,
   windowLeft,
   windowNotice
@@ -87,8 +89,26 @@ describe('templates', () => {
       'header:numero': '7',
       button_url_1: 'x'
     }
-    expect(isTemplateReady(template({}), values)).toBe(true)
-    expect(isTemplateReady(template({}), { ...values, 'body:1': ' ' })).toBe(false)
+    const isReady = (filled: Record<string, string>) =>
+      isTemplateReady(template({}), { values: filled, document: null })
+    expect(isReady(values)).toBe(true)
+    expect(isReady({ ...values, 'body:1': ' ' })).toBe(false)
+  })
+
+  test('one with a document over the text only goes with it, and the others never take one', () => {
+    const invoice = template({ header_type: 'DOCUMENT', header_content: '', buttons: [] })
+    const values = { 'body:nome': 'Ana', 'body:1': '10/01' }
+    const document = { id: 41, filename: 'fatura.pdf' } as StagedMedia
+    expect(isTemplateReady(invoice, { values, document: null })).toBe(false)
+    expect(isTemplateReady(invoice, { values, document })).toBe(true)
+    expect(templateRequest(invoice, { values, document })).toEqual({
+      whatsapp_template_id: invoice.id,
+      whatsapp_template_params: values,
+      attachments: [41]
+    })
+    // Chosen for the template before this one.
+    const plain = template({ header_type: 'NONE', buttons: [] })
+    expect(templateRequest(plain, { values, document }).attachments).toEqual([])
   })
 
   test('the preview shows what was filled in, and the blanks still open', () => {

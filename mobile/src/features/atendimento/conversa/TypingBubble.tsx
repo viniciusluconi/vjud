@@ -31,16 +31,18 @@ export function TypingBubble() {
     >
       <Bubble tail tone="in">
         <View style={styles.dots}>
-          {DELAYS.map((delay) => (
-            <Dot key={delay} delay={delay} />
-          ))}
+          <Dots size={8} />
         </View>
       </Bubble>
     </View>
   )
 }
 
-function Dot({ delay }: { delay: number }) {
+/** Dots are the three that jump while something is written. */
+export const Dots = ({ size }: { size: number }) =>
+  DELAYS.map((delay) => <Dot key={delay} delay={delay} size={size} />)
+
+function Dot({ delay, size }: { delay: number; size: number }) {
   const styles = useStyles()
   const still = useReducedMotion()
   const height = useSharedValue(0)
@@ -54,12 +56,12 @@ function Dot({ delay }: { delay: number }) {
     return () => cancelAnimation(height)
   }, [delay, still, height])
   const bounce = useAnimatedStyle(() => ({ transform: [{ translateY: height.get() }] }))
-  return <Animated.View style={[styles.dot, bounce]} />
+  return <Animated.View style={[styles.dot, { width: size, height: size }, bounce]} />
 }
 
 const useStyles = createStyles((colors) => ({
   row: { alignItems: 'flex-start', marginTop: GAPS.other },
   // As tall as a line of text with what is around it.
   dots: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 25, paddingHorizontal: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mutedForeground }
+  dot: { borderRadius: 999, backgroundColor: colors.mutedForeground }
 }))

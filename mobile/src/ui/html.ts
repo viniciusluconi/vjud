@@ -36,7 +36,7 @@ export interface Cell {
 export type Block =
   | { kind: 'text'; runs: Run[] }
   | { kind: 'heading'; runs: Run[] }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; language?: string }
   | { kind: 'image'; picture: Picture }
   | { kind: 'quote'; blocks: Block[] }
   | { kind: 'list'; items: { marker: string; blocks: Block[] }[] }
@@ -133,6 +133,13 @@ function plainText(nodes: Node[]) {
   return text
 }
 
+/** languageOf is what a piece of code was written in, when who wrote it says so. */
+const languageOf = ({ children }: Element) =>
+  children
+    .filter(isElement)
+    .map(({ attribs }) => /(?:^|\s)language-([\w+#.-]+)/.exec(attribs.class ?? '')?.[1])
+    .find(Boolean)
+
 /** readHtml splits an HTML into blocks to be drawn one under the other. */
 export function readHtml(html: string): Block[] {
   // What was typed without any formatting keeps its lines, which HTML would join.
@@ -186,7 +193,7 @@ function readBlocks(nodes: Node[], outer: Style, depth: number, nesting: number)
       const text = plainText(children)
         .replace(/\r\n?/g, '\n')
         .replace(/^\n|(?<!\n)\n+$/g, '')
-      if (text) blocks.push({ kind: 'code', text })
+      if (text) blocks.push({ kind: 'code', text, language: languageOf(node) })
     } else if (/^h[1-6]$/.test(name)) {
       endText()
       visit(children, style, level)

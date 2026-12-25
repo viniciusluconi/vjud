@@ -19,6 +19,9 @@ export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'
 
 export const isDeleted = (message: Message) => Boolean(message.meta.deleted_at)
 
+/** isEdited tells whether whoever sent it changed the text afterwards. */
+export const isEdited = (message: Message) => Boolean(message.meta.edited_at) && !isDeleted(message)
+
 const isChat = (message: Message) =>
   !message.private && message.type !== 'activity' && !isDeleted(message) && message.id > 0
 
@@ -141,8 +144,9 @@ export function groupReactions(reactions: Reaction[]): ReactionGroup[] {
   return [...groups].map(([emoji, count]) => ({ emoji, count }))
 }
 
+/** reactionsOf lists what is on a message. One that was deleted keeps none. */
 export const reactionsOf = (message: Message) =>
-  (message.meta.reactions ?? []).filter((reaction) => reaction.emoji)
+  isDeleted(message) ? [] : (message.meta.reactions ?? []).filter((reaction) => reaction.emoji)
 
 /** ownReaction is the office's: everyone who answers shares one. */
 export const ownReaction = (message: Message) =>

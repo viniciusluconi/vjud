@@ -46,7 +46,8 @@ const TRANSCRIPT_LINES = 4
 
 interface Props {
   file: FileLike
-  message: Message
+  /** Of a conversation, whose recordings can be read by the server. */
+  message?: Message
   outgoing: boolean
   /** Whose photo a voice message has. */
   sender: { name: string; avatar: string | null }
@@ -73,13 +74,15 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   const canAsk = useCan('messages:write')
   const [asking, setAsking] = useState(false)
   const enabled = useTranscription()
-  const transcript = transcriptState({
-    message,
-    requesting: asking,
-    // What is still leaving the phone cannot be read on the server.
-    enabled: canAsk && enabled && message.id > 0,
-    conversationUUID: message.conversation_uuid
-  })
+  const transcript =
+    message &&
+    transcriptState({
+      message,
+      requesting: asking,
+      // What is still leaving the phone cannot be read on the server.
+      enabled: canAsk && enabled && message.id > 0,
+      conversationUUID: message.conversation_uuid
+    })
 
   const photo = (
     <View style={[styles.photo, outgoing ? styles.photoFirst : styles.photoLast]}>
@@ -153,7 +156,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
         </View>
         {outgoing ? null : photo}
       </View>
-      {transcript ? (
+      {message && transcript ? (
         <Transcript
           state={transcript}
           text={transcriptText(message)}

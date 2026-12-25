@@ -12,14 +12,13 @@ import { fonts } from '@/theme/typography'
 import { touched } from '@/ui/anchor'
 import { Text } from '@/ui/Text'
 import type { OutgoingMessage } from '../compositor/outbox'
-import { fileKey, groupFiles, listedFiles } from './attachments'
+import { groupFiles, listedFiles } from './attachments'
 import { bubble, Bubble, columnWidth, type BubbleTone } from './Bubble'
 import { BubbleGestures, type BubbleGesturesRef } from './BubbleGestures'
 import { ThreadContext, useThread } from './context'
-import { DocumentCard } from './DocumentCard'
 import { Envelope, hasEnvelope } from './Envelope'
 import { useIsLifted } from './lifted'
-import { MediaGrid, PhotoTail, Sticker, useMediaBox } from './MediaGrid'
+import { PhotoTail, Sticker, useMediaBox } from './MediaGrid'
 import {
   authorName,
   canForward,
@@ -30,19 +29,18 @@ import {
   reactionsOf
 } from './messageActions'
 import { hasText } from './messageContent'
+import { MessageFiles } from './MessageFiles'
 import { findMessage } from './messages'
 import { isPage, MessageText, QuietText } from './MessageText'
 import { QuotedMessage } from './QuotedMessage'
+import { CAPSULE_ROOM, ReactionCapsule } from './ReactionCapsule'
 import { SideCircle } from './SideCircle'
 import { isSending, StatusBelow, StatusLine, statusTail } from './StatusLine'
 import { Suggestion, suggestionOf } from './Suggestion'
 import { Survey } from './Survey'
-import { VoiceMessage } from './VoiceMessage'
 
 const TEXT_SIZE = 17
 const TRANSCRIPT_SIZE = 15
-/** The widest a recording is, with the room around it. */
-const VOICE_WIDTH = 302
 
 interface Props {
   message: Message
@@ -216,48 +214,24 @@ function MessageContent({
   const openFile = (file: { uuid: string; url: string }) =>
     actions.openFile(message, file as (typeof files)[number])
 
-  const attachments = files.length ? (
-    <View style={!framed && styles.files}>
-      {sticker ? (
-        <Sticker file={media[0]!} onOpen={openFile} />
-      ) : media.length ? (
-        <View style={!framed && styles.card}>
-          <MediaGrid
-            files={media}
-            box={box}
-            onRatio={onRatio}
-            shade={overPhoto}
-            sending={sending}
-            onOpen={openFile}
-          />
-        </View>
-      ) : null}
-      {audio.map((file, index) => (
-        <View
-          key={fileKey(file)}
-          style={framed ? styles.padded : documents.length > 0 && styles.overDocument}
-        >
-          <VoiceMessage
-            file={file}
-            message={message}
-            outgoing={sent}
-            sender={sender}
-            room={Math.min(VOICE_WIDTH - 2 * bubble.paddingHorizontal, inside)}
-            status={statusOnVoice && index === audio.length - 1 ? status : undefined}
-            tail={tail(TRANSCRIPT_SIZE)}
-          />
-        </View>
-      ))}
-      {documents.map((file) => (
-        <View key={fileKey(file)} style={framed && styles.inset}>
-          <DocumentCard
-            file={file}
-            room={framed ? column - 2 * bubble.inset : inside}
-            onOpen={openFile}
-          />
-        </View>
-      ))}
-    </View>
+  const attachments = sticker ? (
+    <Sticker file={media[0]!} onOpen={openFile} />
+  ) : files.length ? (
+    <MessageFiles
+      files={{ media, audio, documents }}
+      framed={framed}
+      column={column}
+      box={box}
+      onRatio={onRatio}
+      shade={overPhoto}
+      sending={sending}
+      message={message}
+      outgoing={sent}
+      sender={sender}
+      status={statusOnVoice ? status : undefined}
+      tail={tail(TRANSCRIPT_SIZE)}
+      onOpen={openFile}
+    />
   ) : null
 
   return (
@@ -311,7 +285,7 @@ function MessageContent({
 
         {quiet ? (
           <QuietText deleted={deleted} status={status} tail={tail(TEXT_SIZE)}>
-            {deleted ? message.content : t('conversation.whatsapp.unsupportedMessage')}
+            {deleted || sent ? message.content : t('conversation.whatsapp.unsupportedMessage')}
           </QuietText>
         ) : (
           <>
@@ -368,44 +342,27 @@ function Quote({ message }: { message: Message }) {
   )
 }
 
-/** Reactions hang from the bottom of the bubble: each emoji once, and how many they are. */
+/** Reactions are each emoji once, and how many they are. */
 function Reactions({ message, onPress }: { message: Message; onPress: () => void }) {
-  const styles = useStyles()
   const groups = groupReactions(reactionsOf(message))
+  const emojis = groups.map(({ emoji }) => emoji)
   const total = groups.reduce((sum, { count }) => sum + count, 0)
   return (
-    <Pressable
+    <ReactionCapsule
+      emojis={emojis}
+      total={total}
+      label={`${t('conversation.reactions.title', { count: total }, total)}: ${emojis.join(' ')}`}
       onPress={onPress}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityLabel={`${t('conversation.reactions.title', { count: total }, total)}: ${groups
-        .map(({ emoji }) => emoji)
-        .join(' ')}`}
-      style={({ pressed }) => [styles.reactions, pressed && styles.pressed]}
-    >
-      {groups.slice(0, 3).map(({ emoji }) => (
-        <Text key={emoji} allowFontScaling={false} style={styles.emoji}>
-          {emoji}
-        </Text>
-      ))}
-      {total > 1 ? (
-        <Text size="xs" color="mutedForeground" tabular style={styles.total}>
-          {total}
-        </Text>
-      ) : null}
-    </Pressable>
+    />
   )
 }
 
 const { inset, paddingHorizontal, paddingVertical } = bubble
-/** How much of the capsule of reactions is over the bubble: no more than what is free under the time. */
-const OVER = 6
-const CAPSULE = 25
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   sent: { alignItems: 'flex-end' },
   received: { alignItems: 'flex-start' },
-  reacted: { marginBottom: CAPSULE - OVER },
+  reacted: { marginBottom: CAPSULE_ROOM },
   // Its copy is over the thread, with the menu.
   lifted: { opacity: 0 },
   pressed: { opacity: 0.6 },
@@ -419,29 +376,8 @@ const useStyles = createStyles((colors) => ({
   quote: { marginHorizontal: inset - paddingHorizontal, marginBottom: 6 },
   quoteOnTop: { marginTop: inset - paddingVertical },
   inset: { margin: inset, marginBottom: 0 },
-  files: { gap: space(1) },
-  // The length of a recording goes below its own place.
-  overDocument: { marginBottom: space(1) },
   underRecording: { marginTop: space(2) },
-  card: { overflow: 'hidden', borderRadius: bubble.cardRadius },
-  padded: { paddingHorizontal, paddingTop: paddingVertical },
   caption: { paddingHorizontal, paddingTop: 5, paddingBottom: paddingVertical },
   statusAlone: { marginTop: space(1) },
-  framedStatus: { paddingHorizontal, paddingBottom: paddingVertical },
-  reactions: {
-    position: 'absolute',
-    left: 10,
-    bottom: OVER - CAPSULE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    height: CAPSULE,
-    paddingHorizontal: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.chatWallpaper,
-    backgroundColor: colors.chatBubbleIn
-  },
-  emoji: { fontSize: 15, lineHeight: 20 },
-  total: { paddingHorizontal: 2 }
+  framedStatus: { paddingHorizontal, paddingBottom: paddingVertical }
 }))

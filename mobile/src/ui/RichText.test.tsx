@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native'
+import * as Clipboard from 'expo-clipboard'
 import { Linking } from 'react-native'
 
 import { configureClient } from '@/api/client'
@@ -12,6 +13,7 @@ const SERVER = 'https://vjud.exemplo.invalid'
 const SESSION = { Authorization: 'Bearer vja_teste' }
 
 jest.mock('expo-router', () => jest.requireActual('../../testes/router'))
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }))
 jest.mock('expo-image', () => {
   const { createElement } = jest.requireActual('react')
   const { View } = jest.requireActual('react-native')
@@ -92,4 +94,17 @@ test('a picture that does not load leaves its name', async () => {
   await renderUi(<RichText html={`<img src="${SERVER}/uploads/a1" alt="recibo.png">`} />)
   await fireEvent(screen.getByTestId('picture'), 'error', { error: '404' })
   expect(screen.getByText('recibo.png')).toBeOnTheScreen()
+})
+
+test("an AI's answer has its code in a box that copies it, and titles as large as the text", async () => {
+  const html =
+    '<h2>Resumo</h2><pre><code class="language-sql">select 1;</code></pre><p>Veja <a href="/contacts/4">Ana</a></p>'
+  await renderUi(<RichText answer size="base" html={html} />)
+  expect(screen.getByRole('header', { name: 'Resumo' })).toHaveStyle({ fontSize: 17 })
+  expect(screen.getByText('SQL')).toBeOnTheScreen()
+  await fireEvent.press(screen.getByRole('button', { name: 'Copiar' }))
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith('select 1;')
+  // Where it looked, with room around the name.
+  await fireEvent.press(screen.getByRole('link', { name: /Ana/ }))
+  expect(router.navigate).toHaveBeenCalledWith(routes.contact(4))
 })

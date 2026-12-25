@@ -15,7 +15,7 @@ import { cameraAllowed } from '@/ui/photo'
 import { toast } from '@/ui/toast'
 import type { FileLike } from '../conversa/attachments'
 import { settingsQuery, type GeneralSettings } from '../queries'
-import type { Content, Place, StagedFile, StagedMedia } from './content'
+import type { Content, FilePlace, StagedFile, StagedMedia } from './content'
 import { keepFile, uploadFile } from './upload'
 
 // The files of a message: choosing them, what each channel takes, and sending them ahead of the message.
@@ -122,13 +122,16 @@ export async function chooseFiles(source: FileSource, whatsApp: boolean): Promis
   const chosen =
     source === 'camera' || source === 'media'
       ? await choosePictures(source)
-      : await chooseDocuments((whatsApp && OF_WHATSAPP[source]) || ANY[source])
+      : await chooseDocuments((whatsApp && OF_WHATSAPP[source]) || ANY[source], true)
   if (chosen.length) await new Promise((resolve) => setTimeout(resolve, PICKER_LEAVES_MS))
   return chosen
 }
 
-async function chooseDocuments(type: string | string[] | undefined): Promise<ChosenFile[]> {
-  const { assets } = await DocumentPicker.getDocumentAsync({ type, multiple: true, base64: false })
+async function chooseDocuments(
+  type: string | string[] | undefined,
+  multiple: boolean
+): Promise<ChosenFile[]> {
+  const { assets } = await DocumentPicker.getDocumentAsync({ type, multiple, base64: false })
   return (assets ?? []).map(({ uri, name, size, mimeType }) => ({
     uri,
     name,
@@ -166,6 +169,39 @@ async function choosePictures(source: 'camera' | 'media'): Promise<ChosenFile[]>
 
 // ---------------------------------------------------------------- sending ahead
 
+const PDF = 'application/pdf'
+
+/**
+ * takePdf asks for a PDF and sends it to the server, to go in a message later. `onChosen` tells its name once there is
+ * one. Nothing comes back when the person gives up, or when it cannot go, which it says by itself.
+ */
+export async function takePdf(
+  onChosen: (name: string) => void,
+  signal: AbortSignal
+): Promise<StagedMedia | undefined> {
+  const [chosen] = await chooseDocuments(PDF, false)
+  if (!chosen || signal.aborted) return undefined
+  const settings = await queryClient.fetchQuery(settingsQuery).catch(() => undefined)
+  const refusal =
+    chosen.type === PDF
+      ? refusalOf(chosen, { whatsApp: true, settings })
+      : t('media.fileTypeNotAllowed')
+  if (refusal) {
+    toast.error(refusal)
+    return undefined
+  }
+  onChosen(chosen.name)
+  const file = await keepFile(chosen)
+  try {
+    return asStaged(await uploadFile(file, { signal }))
+  } catch (error) {
+    if (!isCanceled(error)) toast.error(error)
+    return undefined
+  } finally {
+    deleteFile(file.uri)
+  }
+}
+
 /** What is going up now. */
 const uploads = new Map<string, { controller: AbortController; done: Promise<boolean> }>()
 let nextKey = 1
@@ -175,10 +211,10 @@ const newKey = () => `${Date.now()}-${nextKey++}`
 /** How much of each file went up, from 0 to 1, while it goes. */
 export const useProgress = create<Record<string, number>>(() => ({}))
 
-const changeFiles = (place: Place, change: (files: StagedFile[]) => StagedFile[]) =>
+const changeFiles = (place: FilePlace, change: (files: StagedFile[]) => StagedFile[]) =>
   place.change((content) => ({ ...content, files: change(content.files) }))
 
-const changeFile = (place: Place, key: string, change: Partial<StagedFile>) =>
+const changeFile = (place: FilePlace, key: string, change: Partial<StagedFile>) =>
   changeFiles(place, (files) =>
     files.map((file) => (file.key === key ? { ...file, ...change } : file))
   )
@@ -195,15 +231,15 @@ const asStaged = ({ disposition, ...media }: Media): StagedMedia => ({
 })
 
 /** stageVoice sends a voice message to the server and puts it in the message. It rejects when it cannot. */
-export async function stageVoice(place: Place, file: UploadFile) {
+export async function stageVoice(place: FilePlace, file: UploadFile) {
   const { uri, name, type, size = 0 } = file
-  const media = asStaged(await uploadFile(file))
+  const media = asStaged(await uploadFile(file, { linkedModel: place.linkedModel }))
   const staged = { key: newKey(), uri, name, type, size, media }
   changeFiles(place, (files) => [...files, staged])
 }
 
 /** stageFiles puts in the message the files that can go, and begins to send them. It gives the first one's key. */
-export async function stageFiles(place: Place, chosen: ChosenFile[], whatsApp: boolean) {
+export async function stageFiles(place: FilePlace, chosen: ChosenFile[], whatsApp: boolean) {
   const settings = await queryClient.fetchQuery(settingsQuery).catch(() => undefined)
   const added: StagedFile[] = []
   for (const file of chosen) {
@@ -221,10 +257,11 @@ export async function stageFiles(place: Place, chosen: ChosenFile[], whatsApp: b
   return added[0]!.key
 }
 
-const fileOf = (place: Place, key: string) => place.read().files.find((file) => file.key === key)
+const fileOf = (place: FilePlace, key: string) =>
+  place.read().files.find((file) => file.key === key)
 
 /** sendAhead sends a file of the message to the server, where it waits for it. False when it did not get there. */
-export function sendAhead(place: Place, key: string): Promise<boolean> {
+export function sendAhead(place: FilePlace, key: string): Promise<boolean> {
   const running = uploads.get(key)
   if (running) return running.done
   const file = fileOf(place, key)
@@ -238,13 +275,17 @@ export function sendAhead(place: Place, key: string): Promise<boolean> {
   return done
 }
 
-async function send(place: Place, file: StagedFile & { uri: string }, signal: AbortSignal) {
+async function send(place: FilePlace, file: StagedFile & { uri: string }, signal: AbortSignal) {
   const { key, uri, name, type, size } = file
   changeFile(place, key, { failed: false })
   try {
     const media = await uploadFile(
       { uri, name, type, size },
-      { signal, onProgress: (progress) => useProgress.setState({ [key]: progress }) }
+      {
+        signal,
+        linkedModel: place.linkedModel,
+        onProgress: (progress) => useProgress.setState({ [key]: progress })
+      }
     )
     changeFile(place, key, { media: asStaged(media) })
     return true
@@ -261,7 +302,7 @@ async function send(place: Place, file: StagedFile & { uri: string }, signal: Ab
 }
 
 /** filesArrive waits until the server has every file of the message. False when it will not have one of them. */
-export async function filesArrive(place: Place) {
+export async function filesArrive(place: FilePlace) {
   const { files } = place.read()
   if (!files.length) return true
   const arrived = await Promise.all(files.map(({ key }) => sendAhead(place, key)))
@@ -271,7 +312,7 @@ export async function filesArrive(place: Place) {
 }
 
 /** removeFile takes a file out of the message, even while it is going up. */
-export function removeFile(place: Place, key: string) {
+export function removeFile(place: FilePlace, key: string) {
   uploads.get(key)?.controller.abort()
   const uri = fileOf(place, key)?.uri
   if (uri) deleteFile(uri)
@@ -279,7 +320,7 @@ export function removeFile(place: Place, key: string) {
 }
 
 /** discardFiles takes every file out. The text stays. */
-export const discardFiles = (place: Place) =>
+export const discardFiles = (place: FilePlace) =>
   place.read().files.forEach(({ key }) => removeFile(place, key))
 
 export const isUploading = ({ files }: Content) =>

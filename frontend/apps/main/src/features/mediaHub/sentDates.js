@@ -9,6 +9,10 @@ const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), da
 
 const FULL_DATE = { day: 'numeric', month: 'long', year: 'numeric' }
 
+// The engine of the phone's app does not write a range by itself.
+const rangeText = (format, from, to) =>
+  format.formatRange ? format.formatRange(from, to) : `${format.format(from)} – ${format.format(to)}`
+
 function periodOf (date, now) {
   const days = daysAgo(date, now)
   if (days <= 0) return { key: 'today' }
@@ -42,7 +46,7 @@ export function groupByPeriod (items, { now = new Date(), locale, yesterday, las
       group = {
         key: period.key,
         title: period.month ? month.format(period.from) : titles[period.key],
-        range: !period.from ? '' : period.to ? format.formatRange(period.from, period.to) : format.format(period.from),
+        range: !period.from ? '' : period.to ? rangeText(format, period.from, period.to) : format.format(period.from),
         items: []
       }
       groups.set(period.key, group)

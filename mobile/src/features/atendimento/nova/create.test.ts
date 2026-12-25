@@ -115,6 +115,7 @@ test('writes to a contact by their number on the server, and to someone new by w
     agent_id: 2,
     whatsapp_template_id: 11,
     whatsapp_template_params: values,
+    attachments: [],
     contact_id: 6
   })
   expect(whatsAppBody(draft, inbox, template)).toMatchObject({

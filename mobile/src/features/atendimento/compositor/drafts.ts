@@ -4,7 +4,7 @@ import { create } from 'zustand'
 
 import { api } from '@/api/client'
 import { queryClient } from '@/api/queries'
-import type { Conversation, Draft, DraftMeta, UUID } from '@/api/types/atendimento'
+import type { Conversation, Draft, DraftMeta, ReplyRef, UUID } from '@/api/types/atendimento'
 import { events } from '@/realtime/events'
 import { can, onSignOut } from '@/session'
 import { draftsQuery } from '../queries'
@@ -108,7 +108,10 @@ export function useContent(slot: Slot): Content {
 /** startingKind picks what to open: where something was already written, and then what was used last. */
 export function startingKind(conversation: Pick<Conversation, 'uuid' | 'inbox_channel'>): Kind {
   const last = useDrafts.getState().last[conversation.uuid]
-  const written = (kind: Kind) => !isBlank(contentOf(slotOf(conversation, kind)))
+  const written = (kind: Kind) => {
+    const content = contentOf(slotOf(conversation, kind))
+    return !isBlank(content) || content.replyTo !== undefined
+  }
   const kind = [last, 'reply' as const, 'private_note' as const].find(
     (option) => option && written(option)
   )
@@ -220,6 +223,17 @@ export function insertIntoReply(
   const slot = slotOf(conversation, 'reply')
   edit(slot, contentFromHtml(html, slot.rich))
   switchKind(conversation.uuid, 'reply')
+}
+
+/** quoteInReply leaves a message quoted in the answer of a conversation, which will open at it. */
+export async function quoteInReply(
+  conversation: Pick<Conversation, 'uuid' | 'inbox_channel'>,
+  quote: ReplyRef
+) {
+  // What was being written there stays, and may only be in the server.
+  await queryClient.ensureQueryData(draftsQuery).catch(() => undefined)
+  edit(slotOf(conversation, 'reply'), { replyTo: quote })
+  useDrafts.setState(({ last }) => ({ last: { ...last, [conversation.uuid]: 'reply' } }))
 }
 
 // ---------------------------------------------------------------- saving

@@ -3,6 +3,9 @@ import { digitsOf } from './text'
 
 export { countries }
 
+/** Where a number is from until another country is said: ISO code. */
+export const HOME_COUNTRY = 'BR'
+
 /** flagOf is a country's flag, from its ISO code. */
 export const flagOf = (iso: string) =>
   String.fromCodePoint(...[...iso].map((letter) => 0x1f1e6 - 65 + letter.charCodeAt(0)))

@@ -10,6 +10,7 @@ import type {
 import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
+import { answer } from '../../../../testes/juno'
 import { renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
@@ -226,6 +227,89 @@ test('a contact opens its own screen', async () => {
     })
   )
   expect(router.navigate).toHaveBeenCalledWith(routes.contact(6))
+})
+
+describe('a whole phone number', () => {
+  const WRITER = [...EVERYTHING, 'conversations:write', 'contacts:write']
+  const PEOPLE = 'GET /api/v1/whatsapp/contacts'
+  const LOOKUP = 'POST /api/v1/whatsapp/linked-device/1/lookup'
+  const TYPED = '(11) 98888-7777'
+  const inbox = (id: number, name: string) => ({ id, name, channel: 'whatsapp', enabled: true })
+  const nothing = { [CONVERSATIONS]: page([]), [MESSAGES]: page([]), [CONTACTS]: [] }
+  const linked = {
+    ...nothing,
+    'GET /api/v1/inboxes': [inbox(1, 'Escritório')],
+    'GET /api/v1/whatsapp/linked-device/1/ready': { ready: true, allowed: true },
+    [PEOPLE]: { results: [], has_more: false }
+  }
+
+  test('that is nobody’s can be written to from there', async () => {
+    const { asked } = await open(
+      WRITER,
+      { ...linked, [LOOKUP]: { phone_number: '5511988887777', contact: null } },
+      { typed: TYPED }
+    )
+    const row = await screen.findByRole('button', { name: /^\+55 11 98888 7777/ })
+    expect(titles()).toEqual(['Não está nos contatos'])
+    // There is somebody to write to: the search did find something.
+    expect(screen.queryByText(/^Nenhum resultado/)).toBeNull()
+    expect(asked.find(({ what }) => what === PEOPLE)?.query).toEqual({
+      query: '+5511988887777',
+      page: '1',
+      page_size: '5'
+    })
+    await userEvent.press(row)
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(routes.newChat()))
+  })
+
+  test('shows the contacts who have it, and opens the conversation there already is', async () => {
+    await open(
+      WRITER,
+      {
+        ...linked,
+        'GET /api/v1/inboxes': [inbox(1, 'Escritório'), inbox(2, 'Plantão')],
+        'GET /api/v1/whatsapp/linked-device/2/ready': { ready: true, allowed: true },
+        [PEOPLE]: { results: [person], has_more: false },
+        'GET /api/v1/whatsapp/contacts/6/open-conversation': { exists: true, uuid: 'antiga' }
+      },
+      { typed: TYPED }
+    )
+    // With more than one phone, says which one it would leave from.
+    expect(await screen.findByText('+55 11 90000 0101 · Enviar por Escritório')).toBeOnTheScreen()
+    expect(titles()).toEqual(['Contatos no WhatsApp'])
+    await userEvent.press(button(/^Marcos Antunes/))
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith(routes.conversation('antiga')))
+  })
+
+  test('is only a text to look for without a linked phone, or for who may not write', async () => {
+    const { asked } = await open(
+      WRITER,
+      {
+        ...linked,
+        'GET /api/v1/whatsapp/linked-device/1/ready': { ready: false, code: 'unlinked' }
+      },
+      { typed: TYPED }
+    )
+    expect(await screen.findByText(/^Nenhum resultado/)).toBeOnTheScreen()
+    expect(asked.map(({ what }) => what)).not.toContain(PEOPLE)
+    await screen.unmount()
+
+    const other = await open(EVERYTHING, linked, { typed: TYPED })
+    expect(await screen.findByText(/^Nenhum resultado/)).toBeOnTheScreen()
+    expect(other.asked.map(({ what }) => what)).not.toContain(PEOPLE)
+  })
+})
+
+test('what was answered on the office’s own phone does not go by the name of the system', async () => {
+  const answered = {
+    ...message,
+    type: 'outgoing' as const,
+    sender: { first_name: 'System', last_name: '' }
+  }
+  await open(['messages:read'], { [MESSAGES]: page([answered]) }, { typed: 'acordo' })
+  expect(
+    await screen.findByRole('button', { name: /WhatsApp Business: Quer fazer o acordo$/ })
+  ).toBeOnTheScreen()
 })
 
 test('one kind that fails does not take the others with it', async () => {
@@ -550,4 +634,47 @@ test('without permission for any of them, says so', async () => {
   const { asked } = await open(['viajud:read'], {}, { typed: 'marcos' })
   expect(screen.getByText('Permissão negada')).toBeOnTheScreen()
   expect(asked).toEqual([])
+})
+
+describe('the conversation with Juno', () => {
+  const found = () => screen.queryByRole('button', { name: /^Juno, / })
+  const answers = {
+    'GET /api/v1/juno/messages': {
+      messages: [answer(4, { html: '<p>O prazo da apelação vence amanhã</p>' })],
+      has_more: false
+    },
+    'GET /api/v1/inboxes': [{ id: 3, name: 'E-mail', channel: 'email', enabled: true }],
+    'GET /api/v1/agents/compact': [],
+    'GET /api/v1/priorities': [],
+    'GET /api/v1/tags': [],
+    [CONVERSATIONS]: page([]),
+    [MESSAGES]: page([]),
+    [CONTACTS]: []
+  }
+
+  test('is found by its name, already at the first letters', async () => {
+    await open(EVERYTHING, answers)
+    expect(found()).toBeNull()
+    await type('ju')
+    await waitFor(() => expect(found()).toBeOnTheScreen())
+    await userEvent.press(found()!)
+    expect(router.navigate).toHaveBeenLastCalledWith(routes.junoChat())
+  })
+
+  test('is found by what was last said in it, and by nothing else', async () => {
+    await open(EVERYTHING, answers, { typed: 'APELACAO' })
+    await waitFor(() => expect(found()).toHaveAccessibleName(/apelação/))
+    await userEvent.clear(screen.getByLabelText('Pesquisar'))
+    await type('honorários')
+    expect(await screen.findByText('Nenhum resultado para “honorários”')).toBeOnTheScreen()
+    expect(found()).toBeNull()
+  })
+
+  test('is not there with a filter on, as none is about it', async () => {
+    await open(EVERYTHING, answers, { typed: 'juno' })
+    await waitFor(() => expect(found()).toBeOnTheScreen())
+    await changeFilters({ 'Caixa de entrada': 'E-mail' })
+    expect(await screen.findByText('Nenhum resultado para “juno”')).toBeOnTheScreen()
+    expect(found()).toBeNull()
+  })
 })

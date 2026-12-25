@@ -310,7 +310,8 @@ describe('the 24 hours of WhatsApp', () => {
           private: false,
           message: '',
           whatsapp_template_id: 4,
-          whatsapp_template_params: { 'body:1': 'Beatriz' }
+          whatsapp_template_params: { 'body:1': 'Beatriz' },
+          attachments: []
         }
       ])
     )

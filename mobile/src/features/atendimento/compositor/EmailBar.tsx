@@ -8,7 +8,7 @@ import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { NoteLabel } from './Pieces'
 import { FIELD, Round } from './Round'
-import { Tray, useTray, type TrayActions } from './Tray'
+import { itemsOf, Tray, useTray, type TrayActions } from './Tray'
 import type { Composer } from './useComposer'
 import { Working } from './Working'
 
@@ -76,7 +76,7 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
         </Pressable>
       </View>
       {more.mounted ? (
-        <Tray composer={composer} actions={{ onChoose }} leaving={!more.open} onClose={more.hide} />
+        <Tray items={itemsOf(composer, { onChoose })} leaving={!more.open} onClose={more.hide} />
       ) : null}
     </View>
   )

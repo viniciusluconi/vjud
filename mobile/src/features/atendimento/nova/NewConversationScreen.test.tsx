@@ -457,7 +457,54 @@ test('writes by WhatsApp to a contact found by name, with the template filled in
     agent_id: 7,
     whatsapp_template_id: 11,
     whatsapp_template_params: { 'body:1': 'Marcos' },
+    attachments: [],
     contact_id: 6
+  })
+})
+
+test('a template with a PDF over the text asks for the file, and takes it along', async () => {
+  const invoice = { name: 'fatura.pdf', uri: 'file:///fatura.pdf', size: 1000 }
+  const pick = (asset: object | null) =>
+    jest
+      .mocked(DocumentPicker.getDocumentAsync)
+      .mockResolvedValue({ canceled: !asset, assets: asset && [asset] } as never)
+  const upload = jest.mocked(uploadFile)
+  upload.mockResolvedValue({ id: 52, filename: invoice.name, size: invoice.size } as Media)
+  const asked = serve({
+    ...common,
+    'GET /api/v1/whatsapp/templates': [{ ...template, header_type: 'DOCUMENT' }],
+    [CREATE]: { uuid: 'nova' }
+  })
+  await openScreen({ contato: '6' })
+  await userEvent.press(await screen.findByRole('button', { name: 'WhatsApp' }))
+  await userEvent.press(await screen.findByRole('button', { name: /retomar_atendimento/ }))
+  await type('{{1}} Corpo', 'Marcos')
+  expect(screen.getByRole('button', { name: 'Enviar modelo' })).toBeDisabled()
+
+  // Neither giving up nor something else puts a file there.
+  pick(null)
+  await press('Anexar arquivo (PDF)')
+  pick({ ...invoice, name: 'casa.jpg' })
+  await press('Anexar arquivo (PDF)')
+  await waitFor(() =>
+    expect(useToasts.getState().items.map((item) => item.text)).toEqual([
+      'Tipo de arquivo não permitido'
+    ])
+  )
+  expect(upload).not.toHaveBeenCalled()
+
+  pick(invoice)
+  await press('Anexar arquivo (PDF)')
+  await userEvent.press(await screen.findByRole('button', { name: 'Remover anexo: fatura.pdf' }))
+  expect(screen.getByRole('button', { name: 'Enviar modelo' })).toBeDisabled()
+  await press('Anexar arquivo (PDF)')
+  await screen.findByRole('button', { name: 'Remover anexo: fatura.pdf' })
+  await press('Enviar modelo')
+  await waitFor(() => expect(creations(asked)).toHaveLength(1))
+  expect(creations(asked)[0]!.body).toMatchObject({
+    whatsapp_template_id: 11,
+    whatsapp_template_params: { 'body:1': 'Marcos' },
+    attachments: [52]
   })
 })
 

@@ -71,9 +71,12 @@ export const forTouch = (text: string) =>
 
 // ---------------------------------------------------------------- the thread
 
-export interface ThreadRow {
+/** What a list has to know of each message. */
+export type Listed = Pick<AIThreadMessage, 'uuid' | 'created_at'>
+
+export interface ThreadRow<M extends Listed = AIThreadMessage> {
   key: string
-  message: AIThreadMessage
+  message: M
   /** It is the first of its day. */
   day: boolean
   /** It is the first the person had not read when the thread was opened. */
@@ -83,16 +86,26 @@ export interface ThreadRow {
   last: boolean
 }
 
-/** rowsOf lays the messages out, oldest first. */
-export function rowsOf(messages: AIThreadMessage[], unreadFrom: number | null): ThreadRow[] {
-  const from = unreadFrom === null ? -1 : messages.findIndex(({ id }) => id >= unreadFrom)
+/** layOut says where the days and the runs of each author begin, of messages that come oldest first. */
+export function layOut<M extends Listed>(
+  messages: M[],
+  isSameAuthor: (one: M, other: M) => boolean,
+  unreadFrom = -1
+): ThreadRow<M>[] {
   const rows = messages.map((message, index) => {
     const before = messages[index - 1]
     const day = !before || !isSameDay(new Date(before.created_at), new Date(message.created_at))
-    const unread = index === from
-    const sameAuthor =
-      before?.author === message.author && (before?.author_id ?? 0) === (message.author_id ?? 0)
-    return { key: message.uuid, message, day, unread, first: day || unread || !sameAuthor }
+    const unread = index === unreadFrom
+    const first = day || unread || !isSameAuthor(before, message)
+    return { key: message.uuid, message, day, unread, first }
   })
   return rows.map((row, index) => ({ ...row, last: rows[index + 1]?.first ?? true }))
 }
+
+/** rowsOf lays the messages out, oldest first. */
+export const rowsOf = (messages: AIThreadMessage[], unreadFrom: number | null) =>
+  layOut(
+    messages,
+    (one, other) => one.author === other.author && (one.author_id ?? 0) === (other.author_id ?? 0),
+    unreadFrom === null ? -1 : messages.findIndex(({ id }) => id >= unreadFrom)
+  )

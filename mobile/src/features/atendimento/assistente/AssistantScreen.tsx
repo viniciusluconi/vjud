@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
 
 import { isApiError } from '@/api/errors'
 import type { AIThread, AIThreadMessage, UUID } from '@/api/types/atendimento'
@@ -11,13 +10,13 @@ import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
 import { isAwaitingTeam } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
-import { useArea } from '@/ui/area'
 import { Card } from '@/ui/Card'
 import type { MenuItem } from '@/ui/menus'
 import { copyText } from '@/ui/rows'
 import { Screen } from '@/ui/Screen'
 import { Centered, EmptyState, ErrorState } from '@/ui/states'
 import { toast } from '@/ui/toast'
+import { Notice } from '../conversa/Bubble'
 import { useInSight } from '../conversa/live'
 import { flash } from '../conversa/ThreadRow'
 import { ThreadSkeleton } from '../conversa/ThreadSkeleton'
@@ -25,7 +24,7 @@ import { Wallpaper } from '../conversa/Wallpaper'
 import { AssistantBubble } from './AssistantBubble'
 import { AssistantComposer } from './AssistantComposer'
 import { AssistantHeader } from './AssistantHeader'
-import { AssistantThread, ThreadNote, type ThreadHandle } from './AssistantThread'
+import { AssistantThread, NoteUnderHeader, type ThreadHandle } from './AssistantThread'
 import { chooseOpenItem } from './OpenItemsSheet'
 import { forTouch, isMine, rowsOf } from './thread'
 import { markThreadRead, threadMessagesQuery, threadsQuery } from './threads'
@@ -163,7 +162,13 @@ function OpenThread({ assistant }: { assistant: number }) {
           <AssistantThread
             ref={list}
             rows={rows}
-            unread={opening?.count ?? 0}
+            unread={opening?.count}
+            beginning={
+              <>
+                <Notice text={t('app.assistant.intro')} />
+                {rows.length ? null : <Notice text={t('aiThread.emptyThread')} />}
+              </>
+            }
             older={{
               has: query.hasNextPage,
               loading: query.isFetchingNextPage,
@@ -185,11 +190,7 @@ function OpenThread({ assistant }: { assistant: number }) {
               />
             )}
           />
-          {failed ? (
-            <UnderHeader>
-              <ThreadNote error={failed} onRetry={retry} />
-            </UnderHeader>
-          ) : null}
+          {failed ? <NoteUnderHeader error={failed} onRetry={retry} /> : null}
         </>
       ) : query.isError ? (
         <Centered>
@@ -202,13 +203,6 @@ function OpenThread({ assistant }: { assistant: number }) {
       )}
     </Screen>
   )
-}
-
-/** UnderHeader puts something over the messages, right under the bar. */
-function UnderHeader({ children }: { children: ReactNode }) {
-  const styles = useStyles()
-  const { top } = useArea()
-  return <View style={[styles.under, { top: top + space(2) }]}>{children}</View>
 }
 
 /** useReading tells the server what was read while the person has the thread before their eyes. */
@@ -227,6 +221,5 @@ function useReading(
 }
 
 const useStyles = createStyles(() => ({
-  state: { marginHorizontal: space(4) },
-  under: { position: 'absolute', left: space(4), right: space(4) }
+  state: { marginHorizontal: space(4) }
 }))

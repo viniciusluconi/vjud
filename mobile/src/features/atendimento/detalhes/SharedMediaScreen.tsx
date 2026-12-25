@@ -1,14 +1,12 @@
 import { useLocalSearchParams } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { useWindowDimensions, View } from 'react-native'
+import { View } from 'react-native'
 
 import type { SharedFile } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { isVideo } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
-import { useArea } from '@/ui/area'
-import { Skeleton } from '@/ui/Card'
 import { Tabs } from '@/ui/controls'
 import { Glass } from '@/ui/Glass'
 import { Header } from '@/ui/Header'
@@ -23,6 +21,7 @@ import { useSharedMedia } from './queries'
 import { byMonth, inRows, splitShared, type Month } from './sharedMedia'
 import { SharedDocument, SharedLinkRow } from './SharedRows'
 import { SharedTile } from './SharedTile'
+import { LoadingTiles, TileRow, useTiles } from './Tiles'
 
 const TABS = {
   media: {
@@ -44,23 +43,16 @@ const TABS = {
 
 type Tab = keyof typeof TABS
 
-/** About as wide as a tile is. */
-const TILE = 100
-const GAP = 2
-
 /** SharedMediaScreen lists what was shared in a conversation: photos and videos, links and documents, by month. */
 export function SharedMediaScreen() {
   const styles = useStyles()
-  const { width } = useWindowDimensions()
+  const { columns, size } = useTiles()
   const { uuid } = useLocalSearchParams<{ uuid: string }>()
   const [tab, setTab] = useState<Tab>('media')
   const { data, error, isError, refetch } = useSharedMedia(uuid)
   const refreshControl = usePullToRefresh(refetch)
   const shared = data && splitShared(data)
   const retry = () => void refetch()
-
-  const columns = Math.round(width / TILE)
-  const size = (width - GAP * (columns - 1)) / columns
 
   const list = <T,>(
     months: Month<T>[],
@@ -132,7 +124,7 @@ export function SharedMediaScreen() {
             <ErrorState error={error} onRetry={retry} />
           </Centered>
         ) : tab === 'media' ? (
-          <LoadingTiles size={size} columns={columns} />
+          <LoadingTiles />
         ) : (
           <Loading />
         )
@@ -145,16 +137,16 @@ export function SharedMediaScreen() {
           mediaTotal(shared.media),
           ([first]) => first!.attachment.uuid,
           (files) => (
-            <View style={styles.tiles}>
+            <TileRow>
               {files.map((file) => (
                 <SharedTile
                   key={file.attachment.uuid}
-                  file={file}
+                  file={file.attachment}
                   size={size}
                   onPress={() => openShared(file, shared.media)}
                 />
               ))}
-            </View>
+            </TileRow>
           )
         )
       ) : tab === 'links' ? (
@@ -201,23 +193,6 @@ function Line() {
   return <View style={styles.line} />
 }
 
-function LoadingTiles({ size, columns }: { size: number; columns: number }) {
-  const styles = useStyles()
-  const { top } = useArea()
-  return (
-    <View
-      style={[styles.tiles, styles.loading, { paddingTop: top + space(12) }]}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t('globals.terms.loading')}
-    >
-      {Array.from({ length: columns * 4 }, (_, index) => (
-        <Skeleton key={index} style={{ width: size, height: size, borderRadius: 0 }} />
-      ))}
-    </View>
-  )
-}
-
 const useStyles = createStyles((colors) => ({
   // In the middle of the screen: there is nothing at the end of the bar to weigh as much as the button that leaves.
   tabs: {
@@ -232,8 +207,6 @@ const useStyles = createStyles((colors) => ({
   error: { paddingHorizontal: space(4), paddingTop: space(2) },
   empty: { flexGrow: 1, justifyContent: 'center' },
   month: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2) },
-  tiles: { flexDirection: 'row', gap: GAP, marginBottom: GAP },
-  loading: { flexWrap: 'wrap' },
   total: { paddingHorizontal: space(4), paddingVertical: space(5) },
   line: {
     height: 0.5,

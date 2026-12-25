@@ -15,6 +15,14 @@ test('the text leaves more room at its end when there is more beside the time', 
   expect(room(answer({ meta: { wa_business_app: true } }))).toBeGreaterThan(room(answer()))
 })
 
+test('what was edited says so beside the time, and a deleted one no longer does', () => {
+  const edited = { meta: { edited_at: '2026-12-22T17:00:00Z' } }
+  expect(room(message(edited))).toBeGreaterThan(room(message()))
+  expect(room(answer(edited))).toBeGreaterThan(room(answer()))
+  const deleted = { meta: { ...edited.meta, deleted_at: '2026-12-22T17:01:00Z' } }
+  expect(room(message(deleted))).toBe(room(message()))
+})
+
 test('what was not sent has its mark beside the bubble, and only the time in it', () => {
   expect(room(answer({ status: 'failed' }))).toBe(room(message()))
 })

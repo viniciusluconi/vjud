@@ -16,11 +16,14 @@ export const writeFile = async (bytes: Uint8Array, name: string, type: string) =
 
 export const clearRecordings = () => {}
 
-export const uploadFile = (file: UploadFile, { signal }: UploadOptions = {}) =>
+export const uploadFile = (
+  file: UploadFile,
+  { signal, linkedModel = 'messages' }: UploadOptions = {}
+) =>
   api.post<Media>('/api/v1/media', undefined, {
     form: [
       ['files', file],
-      ['linked_model', 'messages']
+      ['linked_model', linkedModel]
     ],
     timeout: 120_000,
     signal

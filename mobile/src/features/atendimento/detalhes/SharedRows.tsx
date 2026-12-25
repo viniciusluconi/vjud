@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
 import type { SharedFile, SharedLink } from '@/api/types/atendimento'
@@ -11,6 +11,7 @@ import { routes } from '@/navigation/routes'
 import { linkHost } from '@/shared/atendimento'
 import { createStyles, greyFill, space } from '@/theme'
 import { IconButton } from '@/ui/Button'
+import { Mark } from '@/ui/controls'
 import { Text } from '@/ui/Text'
 import { documentDetails } from '../conversa/attachments'
 import { DocumentIcon } from '../conversa/DocumentCard'
@@ -65,33 +66,57 @@ export function SharedLinkRow({ link, conversation }: { link: SharedLink; conver
 }
 
 /** SharedRow is a document or a link with who sent it, when, and the way to its message. */
-function SharedRow({
+const SharedRow = ({
   item,
   conversation,
+  ...row
+}: Omit<ComponentProps<typeof FileRow>, 'sent' | 'onShow'> & {
+  item: SharedFile | SharedLink
+  conversation: string
+}) => (
+  <FileRow
+    {...row}
+    sent={`${senderOf(item)} • ${shortDay(item.created_at)}`}
+    onShow={() => router.dismissTo(routes.conversation(conversation, item.message_uuid))}
+  />
+)
+
+/** FileRow is something that was sent, with the way to the message it came in. */
+export function FileRow({
   leading,
   title,
   detail,
   said,
+  sent,
+  selected,
   onPress,
+  onLongPress,
+  onShow,
   children
 }: {
-  item: SharedFile | SharedLink
-  conversation: string
   leading: ReactNode
   title: string
   detail: string
   /** What was written with it, which `children` draws. */
   said?: string
+  /** Who sent it, and when. */
+  sent: string
+  /** While several are being chosen: whether this one is. */
+  selected?: boolean
   onPress: () => void
+  onLongPress?: () => void
+  onShow: () => void
   children?: ReactNode
 }) {
   const styles = useStyles()
-  const sent = `${senderOf(item)} • ${shortDay(item.created_at)}`
+  const selecting = selected !== undefined
   return (
     <View>
       <Pressable
         onPress={onPress}
-        accessibilityRole="button"
+        onLongPress={onLongPress}
+        accessibilityRole={selecting ? 'checkbox' : 'button'}
+        accessibilityState={selecting ? { checked: selected } : undefined}
         accessibilityLabel={[title, detail, said, sent].filter(Boolean).join(', ')}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
@@ -109,14 +134,18 @@ function SharedRow({
           </Text>
         </View>
       </Pressable>
-      <View style={styles.button} pointerEvents="box-none">
-        <IconButton
-          icon="chat-bubble-outline-rounded"
-          size="icon-sm"
-          color="mutedForeground"
-          label={t('conversation.document.goToMessage')}
-          onPress={() => router.dismissTo(routes.conversation(conversation, item.message_uuid))}
-        />
+      <View style={styles.button} pointerEvents={selecting ? 'none' : 'box-none'}>
+        {selecting ? (
+          <Mark checked={selected} />
+        ) : (
+          <IconButton
+            icon="chat-bubble-outline-rounded"
+            size="icon-sm"
+            color="mutedForeground"
+            label={t('conversation.document.goToMessage')}
+            onPress={onShow}
+          />
+        )}
       </View>
     </View>
   )

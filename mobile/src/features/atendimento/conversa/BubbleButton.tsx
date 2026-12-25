@@ -9,6 +9,7 @@ import { bubble } from './Bubble'
 export function BubbleButton({
   label,
   strong,
+  destructive,
   last,
   loading,
   disabled,
@@ -17,6 +18,7 @@ export function BubbleButton({
   label: string
   /** The one that is expected. */
   strong?: boolean
+  destructive?: boolean
   /** Its corners are the bubble's. */
   last?: boolean
   loading?: boolean
@@ -39,7 +41,7 @@ export function BubbleButton({
         <Text
           size="base"
           weight={strong ? 'semibold' : 'normal'}
-          color="link"
+          color={destructive ? 'destructive' : 'link'}
           align="center"
           style={disabled && styles.disabled}
         >

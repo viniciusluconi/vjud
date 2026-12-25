@@ -1,14 +1,25 @@
+import { router } from 'expo-router'
 import { useState } from 'react'
-import { Linking, View } from 'react-native'
+import { Linking, Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import { routes } from '@/navigation/routes'
 import { createStyles, greyFill, space } from '@/theme'
-import { Button } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { BLOCK_RADIUS, NoteBox } from '@/ui/Card'
 import { Group, SwitchRow } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
-import { allowPush, answerInvitation, silencePush, usePushInvitation, usePushStatus } from './push'
+import {
+  allowPush,
+  answerInvitation,
+  closeMissingPush,
+  silencePush,
+  useMissingPush,
+  usePushInvitation,
+  usePushStatus
+} from './push'
 
 function useChange() {
   const [busy, setBusy] = useState(false)
@@ -84,12 +95,87 @@ export function PushInvitation() {
           variant="ghost"
           label={t('app.push.later')}
           disabled={busy}
-          onPress={answerInvitation}
+          onPress={() => {
+            answerInvitation()
+            closeMissingPush()
+          }}
         />
       </View>
     </View>
   )
 }
+
+/** MissingPush is WhatsApp's own notice over the conversations, while nothing arrives with the app closed. */
+export function MissingPush() {
+  const styles = useStyles()
+  const missing = useMissingPush()
+  const isBlocked = usePushStatus() === 'blocked'
+  const { busy, change } = useChange()
+  if (!missing) return null
+  return (
+    <View style={styles.missing}>
+      <View style={styles.bell}>
+        <Icon name="notifications-off-outline-rounded" size={28} color="primary" />
+      </View>
+      <View style={styles.told}>
+        <Text size="base" weight="semibold" accessibilityRole="header" style={styles.title}>
+          {t('notification.banner.title')}
+        </Text>
+        <Text>{t(isBlocked ? 'app.push.blocked' : 'app.push.off')}</Text>
+        <View style={styles.links}>
+          {isBlocked ? (
+            <Link
+              label={t('app.action.openSettings')}
+              onPress={() => void Linking.openSettings()}
+            />
+          ) : (
+            <>
+              <Link
+                label={t('notification.banner.turnOn')}
+                disabled={busy}
+                onPress={() => void change(allowPush)}
+              />
+              <Link
+                label={t('notification.banner.settings')}
+                onPress={() => router.navigate(routes.notificationSettings())}
+              />
+            </>
+          )}
+        </View>
+      </View>
+      <View style={styles.close}>
+        <IconButton
+          icon="close-rounded"
+          label={t('globals.messages.close')}
+          onPress={closeMissingPush}
+        />
+      </View>
+    </View>
+  )
+}
+
+const Link = ({
+  label,
+  disabled,
+  onPress
+}: {
+  label: string
+  disabled?: boolean
+  onPress: () => void
+}) => (
+  <Pressable
+    onPress={onPress}
+    disabled={disabled}
+    hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+    accessibilityRole="button"
+    accessibilityState={{ disabled: Boolean(disabled) }}
+    style={({ pressed }) => (pressed || disabled) && { opacity: 0.6 }}
+  >
+    <Text weight="semibold" color="link">
+      {label}
+    </Text>
+  </Pressable>
+)
 
 const useStyles = createStyles((colors) => ({
   invitation: {
@@ -103,5 +189,22 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: greyFill(colors)
   },
   text: { gap: space(1) },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  missing: {
+    flexDirection: 'row',
+    gap: space(3),
+    marginHorizontal: space(4),
+    marginTop: space(4),
+    paddingLeft: space(4),
+    paddingVertical: space(3),
+    borderRadius: BLOCK_RADIUS,
+    borderCurve: 'continuous',
+    backgroundColor: colors.chatBubbleOut
+  },
+  bell: { justifyContent: 'center' },
+  told: { flex: 1, minWidth: 0, gap: space(0.5), paddingRight: space(4) },
+  // It ends before the button that closes.
+  title: { paddingRight: space(7) },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space(4), paddingTop: space(1) },
+  close: { position: 'absolute', top: 0, right: 0 }
 }))
