@@ -251,7 +251,7 @@ import { useIsMobile, useStickyScroll } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
-import ConversationWithPanel from '@main/features/conversation/ConversationWithPanel.vue'
+import ConversationWithPanel, { PANEL_BESIDE_MIN_PX } from '@main/features/conversation/ConversationWithPanel.vue'
 import FileDropMask from '@main/features/conversation/FileDropMask.vue'
 import { useFileDrop } from '@main/features/conversation/useFileDrop'
 import { copyText } from '@main/features/viajud/lib/clipboard'
@@ -278,7 +278,6 @@ const PANELS = {
   details: { title: 'juno.details' }
 }
 const LOAD_OLDER_PX = 200
-const DRAWER_BESIDE_MIN_PX = 800
 const HIGHLIGHT_MS = 1600
 
 const { t, locale } = useI18n()
@@ -385,7 +384,7 @@ const fileDrop = useFileDrop({
 
 // The drawer goes beside the conversation, or over it when the conversation list leaves too little room.
 const { width } = useElementSize(rootEl)
-const narrow = computed(() => width.value > 0 && width.value < DRAWER_BESIDE_MIN_PX)
+const narrow = computed(() => width.value > 0 && width.value < PANEL_BESIDE_MIN_PX)
 const panel = ref('')
 const fromInfo = ref(false)
 const detailedUUID = ref('')

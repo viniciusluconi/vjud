@@ -46,7 +46,7 @@ import { useConversationStore } from '@main/stores/conversation'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import Conversation from '@main/features/conversation/Conversation.vue'
-import ConversationWithPanel from '@main/features/conversation/ConversationWithPanel.vue'
+import ConversationWithPanel, { PANEL_BESIDE_MIN_PX } from '@main/features/conversation/ConversationWithPanel.vue'
 import ConversationSideBar from '@main/features/conversation/sidebar/ConversationSideBar.vue'
 import { Sheet, SheetContent, SheetTitle } from '@shared-ui/components/ui/sheet'
 
@@ -60,7 +60,7 @@ const compactViewport = useMediaQuery('(max-width: 1279px)')
 const detailContainerRef = ref(null)
 const { width: panelGroupWidth } = useElementSize(detailContainerRef)
 const useDetailsDrawer = computed(
-  () => compactViewport.value || (panelGroupWidth.value > 0 && panelGroupWidth.value < 640)
+  () => compactViewport.value || (panelGroupWidth.value > 0 && panelGroupWidth.value < PANEL_BESIDE_MIN_PX)
 )
 const sidebarOpen = useStorage('conversationSidebarOpen', true)
 const sheetSidebarOpen = ref(false)

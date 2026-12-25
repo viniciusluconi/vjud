@@ -6,6 +6,7 @@ import {
   exportText,
   mergeMessages,
   messageRows,
+  plainAnswer,
   previewText,
   stepRoute,
   toolSteps,
@@ -74,6 +75,12 @@ describe('the row in the conversation list', () => {
     expect(place('2026-12-02T10:00:00Z')).toBe(3)
     expect(withJunoRow([], { uuid: 'juno' })).toEqual([{ uuid: 'juno' }])
   })
+})
+
+it('shows an answer without the marks of its Markdown', () => {
+  const answer = '## Prazos\n\nSó com um **modelo aprovado**, `hoje`:\n\n- [Ana](/inboxes/all/conversation/a1): 5 h\n- Bruno: 2 * 3 dias'
+  expect(plainAnswer(answer).split(/\n+/)).toEqual(['Prazos', 'Só com um modelo aprovado, hoje:', 'Ana: 5 h', 'Bruno: 2 * 3 dias'])
+  expect(plainAnswer()).toBe('')
 })
 
 describe('steps', () => {

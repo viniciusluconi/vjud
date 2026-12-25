@@ -26,7 +26,7 @@
           </span>
           <HighlightedText
             class="w-full truncate text-sm leading-5 text-muted-foreground"
-            :text="matchPreview(message.content, searched)"
+            :text="matchPreview(lineOf(message), searched)"
             :term="searched"
             mark-class="bg-transparent font-bold text-primary"
           />
@@ -45,7 +45,7 @@ import api from '@main/api'
 import { listTime } from '@main/features/aiThread/aiThread.js'
 import HighlightedText from '@main/features/search/HighlightedText.vue'
 import { matchPreview } from '@main/features/search/highlight'
-import { isMine } from './junoMessages'
+import { isMine, plainAnswer, previewText } from './junoMessages'
 
 const STARRED_SHOWN = 100
 
@@ -90,6 +90,8 @@ const fetchMessages = async () => {
 }
 watchDebounced(term, fetchMessages, { debounce: 300 })
 onMounted(() => (props.search ? searchEl.value?.input?.$el?.focus?.() : fetchMessages()))
+
+const lineOf = (message) => (isMine(message) ? previewText(message, t) : plainAnswer(message.content))
 
 const notice = computed(() => {
   if (failed.value) return t('globals.messages.somethingWentWrong')

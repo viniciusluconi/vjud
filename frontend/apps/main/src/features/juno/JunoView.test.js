@@ -170,6 +170,16 @@ it('searches with the cursor already in the box and goes to the message found', 
   expect(row(1).querySelector('.message-bubble').className).toContain('ring-primary')
 })
 
+it('lists the starred messages in plain text, or by the file they are', async () => {
+  const starred = [message(1, { role: 'user', attachments: [{ content_type: 'image/png' }] }), message(2, { content: 'Use um **modelo aprovado**.' })]
+  await open(starred)
+  await click(page$('header button'))
+  api.getJunoMessages.mockResolvedValue(page(starred))
+  await click([...document.querySelectorAll('aside button')].find((el) => el.textContent.trim() === t('juno.starredMessages')))
+  const lines = [...document.querySelectorAll('aside li button')].map((el) => el.lastElementChild.textContent.trim())
+  expect(lines).toEqual(['Use um modelo aprovado.', 'Imagem'])
+})
+
 it('stars and deletes several messages at once', async () => {
   await open([message(1, { role: 'user', content: 'Um' }), message(2, { html: '<p>Dois</p>' })])
   await click(button(texts['globals.terms.more']))
@@ -249,7 +259,7 @@ describe('the drawer', () => {
   })
 
   it('covers the conversation where both do not fit', async () => {
-    await show(700)
+    await show(639)
     expect(drawerPercent()).toBe(0)
     expect(page$('aside').className).toContain('absolute inset-0')
   })

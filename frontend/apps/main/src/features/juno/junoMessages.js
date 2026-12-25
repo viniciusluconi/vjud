@@ -52,6 +52,14 @@ export function previewText (message, t) {
   return getTextFromHTML((message.html || '').replace(BLOCK_END, ' <')) || t('juno.stopped')
 }
 
+/** An answer without the marks of the Markdown Juno writes in, for a quote or a line of a list. */
+export const plainAnswer = (text) =>
+  (text || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t]*(?:#{1,6}|>|[-*+]|```.*)(?:[ \t]+|$)/gm, '')
+    .replace(/\*\*|__|~~|`/g, '')
+    .trim()
+
 /** The conversation list with Juno's row in its place: under the pinned ones, newest first. */
 export function withJunoRow (conversations, row) {
   const at = Date.parse(row.last_message_at)

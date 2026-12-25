@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AIThreadQuote from '@main/features/aiThread/AIThreadQuote.vue'
 import { useUserStore } from '@main/stores/user'
+import { plainAnswer } from './junoMessages'
 
 const props = defineProps({
   // { uuid, role: 'user' | 'assistant', text }
@@ -26,7 +27,7 @@ const shown = computed(() => {
     from: mine ? 'agent' : 'ai',
     user_id: mine ? userStore.userID : 0,
     author: t('juno.name'),
-    text: props.quote.text || t('conversation.attach.document')
+    text: (mine ? props.quote.text : plainAnswer(props.quote.text)) || t('conversation.attach.document')
   }
 })
 </script>

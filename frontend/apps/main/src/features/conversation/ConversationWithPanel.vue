@@ -43,6 +43,11 @@
   </ResizablePanelGroup>
 </template>
 
+<script>
+// With less room than this, the conversation and its panel do not fit side by side.
+export const PANEL_BESIDE_MIN_PX = 640
+</script>
+
 <script setup>
 import { ref, watch } from 'vue'
 import { useElementSize, useStorage } from '@vueuse/core'
