@@ -2122,6 +2122,7 @@
   "juno.field.app.showConversationSubject": "Show subject in the conversation list",
   "juno.field.app.siteName": "Site name",
   "juno.field.app.timezone": "Timezone",
+  "juno.field.appSecretInvalid": "App secret does not match",
   "juno.field.appliesTo": "Applies to",
   "juno.field.authorId": "Author",
   "juno.field.availabilityStatus": "Availability",

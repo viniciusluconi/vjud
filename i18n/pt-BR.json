@@ -2170,6 +2170,7 @@
   "juno.field.app.showConversationSubject": "Mostrar assunto na lista de conversas",
   "juno.field.app.siteName": "Nome do site",
   "juno.field.app.timezone": "Fuso horário",
+  "juno.field.appSecretInvalid": "Segredo do aplicativo não confere",
   "juno.field.appliesTo": "Aplica-se a",
   "juno.field.authorId": "Autor",
   "juno.field.availabilityStatus": "Disponibilidade",
