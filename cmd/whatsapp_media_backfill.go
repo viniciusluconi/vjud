@@ -39,7 +39,7 @@ func between(low, high time.Duration) time.Duration {
 // mediaPhone is the linked devices as the backfill uses them. The tests fake the phone.
 type mediaPhone interface {
 	SendCheck(inboxID int, toPhone string) linked.Verdict
-	RequestHistory(ctx context.Context, inboxID int, phone string, useLID bool, anchorID string, fromMe bool, at time.Time) (linked.HistoryPage, error)
+	RequestHistory(ctx context.Context, inboxID int, phone string, anchorID string, fromMe bool, at time.Time) (linked.HistoryPage, error)
 	DownloadHistoryFile(ctx context.Context, inboxID int, f *linked.HistoryFile) ([]byte, error)
 
 	Backfills(ctx context.Context) ([]linked.Backfill, error)
@@ -139,10 +139,14 @@ func backfillPage(ctx context.Context, app *App, phone mediaPhone, inboxID int, 
 	if err != nil {
 		return err
 	}
-	answer, err := phone.RequestHistory(ctx, inboxID, page.Phone, page.ByLID, linked.MessageIDFromWAMID(page.AnchorSourceID), page.AnchorFromMe, page.AnchorAt)
+	answer, err := phone.RequestHistory(ctx, inboxID, page.Phone, linked.MessageIDFromWAMID(page.AnchorSourceID), page.AnchorFromMe, page.AnchorAt)
 	if errors.Is(err, linked.ErrPhoneSilent) {
-		app.lo.Warn("the phone did not answer a request for older whatsapp messages", "inbox_id", inboxID, "conversation_id", page.ConversationID, "by_lid", page.ByLID)
+		app.lo.Warn("the phone did not answer a request for older whatsapp messages", "inbox_id", inboxID, "conversation_id", page.ConversationID)
 		return nil
+	}
+	if errors.Is(err, linked.ErrNotOnWhatsApp) {
+		app.lo.Warn("no whatsapp account to ask older messages of", "inbox_id", inboxID, "conversation_id", page.ConversationID)
+		return phone.AnswerBackfillRequest(request, 0)
 	}
 	if err != nil {
 		return err
@@ -166,7 +170,7 @@ func backfillPage(ctx context.Context, app *App, phone mediaPhone, inboxID int, 
 		return err
 	}
 	app.lo.Info("the phone answered with older whatsapp messages", "inbox_id", inboxID, "conversation_id", page.ConversationID,
-		"by_lid", page.ByLID, "messages", len(answer.Messages), "found", found, "end", answer.End)
+		"messages", len(answer.Messages), "found", found, "end", answer.End)
 	// Nothing, or another chat: the conversation is asked for again later.
 	if found == 0 {
 		return nil

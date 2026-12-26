@@ -29,6 +29,16 @@ type fakePhone struct {
 	files   map[string][]byte // by path
 	upload  func(info *types.MessageInfo, key []byte)
 	uploads int
+	lookups int
+}
+
+func (p *fakePhone) GetUserInfo(_ context.Context, jids []types.JID) (map[types.JID]types.UserInfo, error) {
+	p.lookups++
+	if jids[0].User != testPhone {
+		return nil, nil
+	}
+	lid := types.NewJID("77001", types.HiddenUserServer)
+	return map[types.JID]types.UserInfo{jids[0]: {LID: lid}}, p.Store.LIDs.PutLIDMapping(context.Background(), lid, jids[0])
 }
 
 func (p *fakePhone) SendPeerMessage(_ context.Context, msg *waE2E.Message) (whatsmeow.SendResponse, error) {
@@ -121,6 +131,20 @@ func TestRequestHistory(t *testing.T) {
 	f := page.Messages[1].File
 	require.NotNil(t, f)
 	assert.Equal(t, []any{"document", "laudo.pdf", "application/pdf", "o laudo", int64(9)}, []any{f.Type, f.FileName, f.MIMEType, f.Caption, f.Size})
+}
+
+// The phone files chats under the contact's hidden ID, looked up once.
+func TestHiddenID(t *testing.T) {
+	m, s, p := newFakePhone(t)
+	s.client.Store.LIDs = m.container.LIDMap
+	for range 2 {
+		id, err := s.hiddenID(t.Context(), testPhone)
+		require.NoError(t, err)
+		assert.Equal(t, "77001@lid", id.String())
+	}
+	assert.Equal(t, 1, p.lookups)
+	_, err := s.hiddenID(t.Context(), "5545000000000")
+	require.ErrorIs(t, err, ErrNotOnWhatsApp)
 }
 
 func TestDownloadHistoryFile(t *testing.T) {

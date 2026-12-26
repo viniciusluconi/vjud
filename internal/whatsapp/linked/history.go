@@ -40,6 +40,7 @@ var (
 // phoneClient is the part of whatsmeow.Client that fetches history. The tests fake the network ones.
 type phoneClient interface {
 	BuildHistorySyncRequest(last *types.MessageInfo, count int) *waE2E.Message
+	GetUserInfo(ctx context.Context, jids []types.JID) (map[types.JID]types.UserInfo, error)
 	SendPeerMessage(ctx context.Context, message *waE2E.Message) (whatsmeow.SendResponse, error)
 	DownloadHistorySync(ctx context.Context, notif *waE2E.HistorySyncNotification, synchronousStorage bool) (*waHistorySync.HistorySync, error)
 	DeleteMedia(ctx context.Context, appInfo whatsmeow.MediaType, directPath string, encFileHash []byte, encHandle string) error
@@ -75,21 +76,15 @@ type HistoryFile struct {
 }
 
 // RequestHistory asks the phone for the messages right before anchorID in the chat with phone, and waits for them.
-// useLID names the chat by the contact's hidden ID, when the device knows it. One request at a time per inbox.
-func (m *Manager) RequestHistory(ctx context.Context, inboxID int, phone string, useLID bool, anchorID string, fromMe bool, at time.Time) (HistoryPage, error) {
+// The error is ErrNotOnWhatsApp when the number has no account. One request at a time per inbox.
+func (m *Manager) RequestHistory(ctx context.Context, inboxID int, phone string, anchorID string, fromMe bool, at time.Time) (HistoryPage, error) {
 	s, err := m.readySession(inboxID)
 	if err != nil {
 		return HistoryPage{}, err
 	}
-	chat := types.NewJID(normalizePhone(phone), types.DefaultUserServer)
-	if useLID {
-		lid, err := s.client.Store.LIDs.GetLIDForPN(ctx, chat)
-		if err != nil {
-			return HistoryPage{}, fmt.Errorf("looking up the hidden id of a contact: %w", err)
-		}
-		if !lid.IsEmpty() {
-			chat = lid
-		}
+	chat, err := s.hiddenID(ctx, normalizePhone(phone))
+	if err != nil {
+		return HistoryPage{}, m.slowDown(inboxID, err)
 	}
 	page, err := s.requestHistory(ctx, &types.MessageInfo{
 		MessageSource: types.MessageSource{Chat: chat, IsFromMe: fromMe}, ID: anchorID, Timestamp: at,
@@ -116,6 +111,27 @@ func (m *Manager) slowDown(inboxID int, err error) error {
 	}
 	m.health.report(inboxID, SignalRateLimited, err.Error(), time.Time{})
 	return fmt.Errorf("%w: %w", ErrSlowDown, err)
+}
+
+// hiddenID returns the ID the phone files a contact's chat under. It does not answer for a chat named by its number.
+// WhatsApp is asked for the ones the device does not know, one contact at a time, as before a message to them.
+func (s *session) hiddenID(ctx context.Context, phone string) (types.JID, error) {
+	number := types.NewJID(phone, types.DefaultUserServer)
+	id, err := s.client.Store.LIDs.GetLIDForPN(ctx, number)
+	if err != nil {
+		return id, fmt.Errorf("looking up a contact's hidden id: %w", err)
+	}
+	if !id.IsEmpty() {
+		return id, nil
+	}
+	info, err := s.phone.GetUserInfo(ctx, []types.JID{number})
+	if err != nil {
+		return id, fmt.Errorf("asking whatsapp for a contact's hidden id: %w", err)
+	}
+	if id = info[number].LID; id.IsEmpty() {
+		return id, fmt.Errorf("the number %s %w", phone, ErrNotOnWhatsApp)
+	}
+	return id, nil
 }
 
 func (s *session) requestHistory(ctx context.Context, last *types.MessageInfo) (HistoryPage, error) {

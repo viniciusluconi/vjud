@@ -25,7 +25,6 @@ CREATE TABLE IF NOT EXISTS whatsapp_media_backfill_requests (
 	id BIGSERIAL PRIMARY KEY,
 	inbox_id INT NOT NULL,
 	conversation_id BIGINT NOT NULL,
-	by_lid BOOLEAN NOT NULL,
 	answered BOOLEAN NOT NULL DEFAULT FALSE,
 	-- Messages of the conversation the phone handed over.
 	found INT NOT NULL DEFAULT 0,
@@ -69,7 +68,6 @@ type BackfillPage struct {
 	AnchorSourceID string    `db:"anchor_source_id"`
 	AnchorFromMe   bool      `db:"anchor_from_me"`
 	AnchorAt       time.Time `db:"anchor_at"`
-	ByLID          bool      `db:"by_lid"`
 }
 
 // BackfillMessage is a stored message of the conversation a page is from.
@@ -105,10 +103,7 @@ const backfillWaiting = `m.meta->'wa_media_missing'->>'type' = 'file' AND m.meta
 func (m *Manager) NextBackfillPage(ctx context.Context, b Backfill) (page BackfillPage, ok bool, err error) {
 	err = m.db.GetContext(ctx, &page, `
 		SELECT m.conversation_id, m.id AS target_id, i.identifier AS phone, a.source_id AS anchor_source_id,
-			a.type = 'outgoing' AS anchor_from_me, a.created_at AS anchor_at,
-			-- The way that last worked; until one does, each in turn.
-			COALESCE((SELECT by_lid FROM whatsapp_media_backfill_requests r WHERE r.inbox_id = $1 AND r.found > 0 ORDER BY id DESC LIMIT 1), false)
-				!= (fruitless.n % 2 = 1) AS by_lid
+			a.type = 'outgoing' AS anchor_from_me, a.created_at AS anchor_at
 		FROM conversation_messages m
 		JOIN conversations c ON c.id = m.conversation_id
 		JOIN LATERAL (SELECT identifier FROM contact_channel_identities i
@@ -155,8 +150,8 @@ func (m *Manager) BackfillUsage(ctx context.Context, inboxID int, since time.Tim
 // RecordBackfillRequest notes a request before it leaves, so a crash cannot repeat it unseen.
 func (m *Manager) RecordBackfillRequest(ctx context.Context, inboxID int, p BackfillPage) (int64, error) {
 	var id int64
-	err := m.db.GetContext(ctx, &id, `INSERT INTO whatsapp_media_backfill_requests (inbox_id, conversation_id, by_lid) VALUES ($1, $2, $3) RETURNING id`,
-		inboxID, p.ConversationID, p.ByLID)
+	err := m.db.GetContext(ctx, &id, `INSERT INTO whatsapp_media_backfill_requests (inbox_id, conversation_id) VALUES ($1, $2) RETURNING id`,
+		inboxID, p.ConversationID)
 	return id, err
 }
 
