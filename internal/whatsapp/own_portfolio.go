@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Connecting numbers of the portfolio that owns the Meta app. Embedded Signup only onboards other
@@ -158,22 +159,73 @@ func (c *Client) SystemUserToken(ctx context.Context, acc Account, appID, busine
 	}
 	// Fails when the app is installed already. When it is not, the token call below says why.
 	installErr := c.postGraph(ctx, acc, userID+"/applications", map[string]any{"business_app": appID}, nil)
-	var out struct {
-		AccessToken string `json:"access_token"`
-	}
-	// This is the one call Meta always refuses without the proof of the app secret.
-	path := userID + "/access_tokens?appsecret_proof=" + sign([]byte(acc.AccessToken), acc.AppSecret)
-	if err := c.postGraph(ctx, acc, path, map[string]any{"business_app": appID, "scope": strings.Join(LoginScopes, ",")}, &out); err != nil {
+	token, err := c.generateSystemUserToken(ctx, acc, appID, businessID, userID)
+	if err != nil {
 		return "", fmt.Errorf("generating system user token (installing the app before it: %v): %w", installErr, err)
 	}
-	if out.AccessToken == "" {
-		return "", errors.New("no access token in meta response")
+	return token, nil
+}
+
+// systemUserTokenPause is the wait before asking again for a token after a passing failure at Meta.
+var systemUserTokenPause = 3 * time.Second
+
+// generateSystemUserToken asks for the token on the system user and, if refused, on the portfolio: Meta documents
+// both, and does not take both for every app. The fields go in the address, as its guide sends them as form fields
+// and not as JSON. The error has every refusal, and unwraps to the system user's.
+func (c *Client) generateSystemUserToken(ctx context.Context, acc Account, appID, businessID, userID string) (string, error) {
+	proof, scope := sign([]byte(acc.AccessToken), acc.AppSecret), strings.Join(LoginScopes, ",")
+	routes := []struct {
+		edge   string
+		params url.Values
+	}{
+		{userID + "/access_tokens", url.Values{"business_app": {appID}, "scope": {scope}, "appsecret_proof": {proof}}},
+		{businessID + "/system_user_access_tokens", url.Values{"system_user_id": {userID}, "scope": {scope}, "appsecret_proof": {proof}}},
 	}
-	return out.AccessToken, nil
+	for try := 1; ; try++ {
+		var (
+			first   error
+			details []string
+			passing bool
+		)
+		for _, route := range routes {
+			var out struct {
+				AccessToken string `json:"access_token"`
+			}
+			err := c.postGraph(ctx, acc, route.edge+"?"+route.params.Encode(), nil, &out)
+			if err == nil && out.AccessToken != "" {
+				return out.AccessToken, nil
+			}
+			if err == nil {
+				err = errors.New("no access token in meta response")
+			}
+			detail := err.Error()
+			if refused, ok := errors.AsType[*MetaAPIError](err); ok {
+				detail = fmt.Sprintf("%s (code %d, subcode %d, trace %s)", refused.Message, refused.Code, refused.Subcode, refused.FBTraceID)
+				// 1 and 2 are Meta's codes for a failure of its own, to be tried again.
+				passing = passing || refused.Code == 1 || refused.Code == 2
+			}
+			details = append(details, route.edge+": "+detail)
+			if first == nil {
+				first = err
+			}
+		}
+		if !passing || try == 3 {
+			return "", fmt.Errorf("%s: %w", strings.Join(details, "; "), first)
+		}
+		select {
+		case <-ctx.Done():
+			return "", fmt.Errorf("%s: %w", strings.Join(details, "; "), first)
+		case <-time.After(systemUserTokenPause):
+		}
+	}
 }
 
 func (c *Client) postGraph(ctx context.Context, acc Account, path string, payload map[string]any, out any) error {
-	body, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), path), payload, acc)
+	var reqBody any
+	if payload != nil {
+		reqBody = payload
+	}
+	body, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), path), reqBody, acc)
 	if err != nil || out == nil {
 		return err
 	}

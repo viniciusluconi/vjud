@@ -85,6 +85,9 @@ func TestSystemUserToken(t *testing.T) {
 						metaError(w, 400, "(#100) This method must be called with appsecret_proof.", 100)
 						return
 					}
+					if q := r.URL.Query(); q.Get("business_app") != "APP" || q.Get("scope") != strings.Join(LoginScopes, ",") {
+						t.Errorf("unexpected fields %s", r.URL.RawQuery)
+					}
 					writeJSON(w, 200, map[string]string{"access_token": "permanent"})
 				default:
 					writeJSON(w, 200, map[string]bool{"success": true})
@@ -114,14 +117,51 @@ func TestSystemUserTokenRefused(t *testing.T) {
 			metaError(w, 400, "the app cannot be installed", 10)
 		case strings.HasSuffix(r.URL.Path, "/access_tokens"):
 			metaError(w, 400, "the app is not installed", 100)
+		case strings.HasSuffix(r.URL.Path, "/system_user_access_tokens"):
+			metaError(w, 400, "not a client", 200)
 		default:
 			writeJSON(w, 200, map[string]bool{"success": true})
 		}
 	})
 	_, err := c.SystemUserToken(context.Background(), testAccount(), "APP", "B1", "Atende")
 	refused, ok := errors.AsType[*MetaAPIError](err)
-	if !ok || refused.Error() != "the app is not installed" || !strings.Contains(err.Error(), "the app cannot be installed") {
-		t.Fatalf("expected both of Meta's refusals, got %v", err)
+	if !ok || refused.Error() != "the app is not installed" || !strings.Contains(err.Error(), "the app cannot be installed") || !strings.Contains(err.Error(), "not a client (code 200") {
+		t.Fatalf("expected all of Meta's refusals, got %v", err)
+	}
+}
+
+func TestSystemUserTokenOtherWays(t *testing.T) {
+	pause := systemUserTokenPause
+	systemUserTokenPause = 0
+	defer func() { systemUserTokenPause = pause }()
+	for name, tc := range map[string]struct {
+		portfolio bool
+		code      int
+		want      string
+	}{
+		"on the portfolio":        {true, 100, "/U1/access_tokens /B1/system_user_access_tokens"},
+		"after a passing failure": {false, 2, "/U1/access_tokens /B1/system_user_access_tokens /U1/access_tokens"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var posts []string
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				path := strings.TrimPrefix(r.URL.Path, "/v26.0")
+				posts = append(posts, path)
+				onPortfolio := path == "/B1/system_user_access_tokens"
+				if onPortfolio && r.URL.Query().Get("system_user_id") != "U1" {
+					t.Errorf("unexpected fields %s", r.URL.RawQuery)
+				}
+				if onPortfolio && tc.portfolio || len(posts) == 3 {
+					writeJSON(w, 200, map[string]string{"access_token": "permanent"})
+					return
+				}
+				metaError(w, 400, "refused", tc.code)
+			})
+			token, err := c.generateSystemUserToken(context.Background(), testAccount(), "APP", "B1", "U1")
+			if err != nil || token != "permanent" || strings.Join(posts, " ") != tc.want {
+				t.Fatalf("unexpected result %q %v, calls %q", token, err, posts)
+			}
+		})
 	}
 }
 
