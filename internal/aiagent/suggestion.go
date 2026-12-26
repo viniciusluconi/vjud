@@ -412,6 +412,7 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
+	tools = append(tools, m.pacedKnowledgeTools(a)...)
 	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()

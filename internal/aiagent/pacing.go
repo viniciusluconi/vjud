@@ -620,7 +620,7 @@ func pacedToolContext(conv cmodels.Conversation, msgs []cmodels.Message, outcome
 
 // handlePaced runs one human-paced reply for a conversation the sweeper found due.
 func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a models.Assistant) {
-	all, _, err := m.convo.GetConversationMessages(conv.UUID, 1, m.maxHistoryMessages*2, nil, []string{cmodels.MessageIncoming, cmodels.MessageOutgoing})
+	all, _, err := m.convo.GetConversationMessages(conv.UUID, 1, max(m.maxHistoryMessages*2, pacedHistoryMessages), nil, []string{cmodels.MessageIncoming, cmodels.MessageOutgoing})
 	if err != nil {
 		m.lo.Error("error fetching messages for paced ai agent", "conversation_uuid", conv.UUID, "error", err)
 		return
@@ -685,6 +685,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome},
 	}
 	tools = append(tools, m.orvyaTools(a, conv.ID, conv.Contact.PhoneNumber.String, outcome, m.pacedOrvyaHooks(conv, a))...)
+	tools = append(tools, m.pacedKnowledgeTools(a)...)
 	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()
@@ -1101,6 +1102,26 @@ REGRAS DE SAÍDA
 - Se não houver nada a responder, use nao_responder e não escreva <mensagem>.
 - O bloco DATA E HORA, no fim destas instruções, traz a data, a hora, se hoje é dia útil e o próximo dia útil.`
 
+// pacedHistoryMessages is how much of the conversation a paced assistant reads before each reply. It
+// is far above the chat default because what the office and the debtor already agreed on, sometimes
+// months ago, decides the answer.
+const pacedHistoryMessages = 400
+
+// pacedKnowledgeNote tells the paced assistant about the knowledge base, when it may use it.
+const pacedKnowledgeNote = `
+
+BASE DE CONHECIMENTO
+- search_knowledge_base: procura no manual do escritório como ele negocia, explica e responde. Antes de responder sobre proposta, parcelamento, bloqueio, assinatura, boleto, pagamento, atraso, audiência ou qualquer objeção, procure o assunto e siga o que encontrar. Para uma saudação ou um agradecimento, não precisa.
+- O manual diz como o escritório trabalha; não traz dados deste devedor. Valor, processo, parcela e data vêm só da conversa e das consultas. Se o manual e as instruções do escritório discordarem, valem as instruções. Nunca cite o manual ao devedor.`
+
+// pacedKnowledgeTools gives the paced assistant the knowledge base, unless it is kept away from it.
+func (m *Manager) pacedKnowledgeTools(a models.Assistant) []ai.Tool {
+	if a.KnowledgeDisabled {
+		return nil
+	}
+	return []ai.Tool{&searchKnowledgeTool{m: m}}
+}
+
 // classicPromptReplacer turns the quick-reply prompt back into the original one (single message,
 // no Orvya lookups, wait of minutes) for assistants that are not in quick-reply mode.
 var classicPromptReplacer = strings.NewReplacer(
@@ -1138,6 +1159,9 @@ func buildPacedSystemPromptWithLessons(a models.Assistant, now time.Time, cal ca
 		base = classicPromptReplacer.Replace(base)
 	}
 	b.WriteString(base)
+	if !a.KnowledgeDisabled {
+		b.WriteString(pacedKnowledgeNote)
+	}
 	if desc := strings.TrimSpace(a.Description); desc != "" {
 		b.WriteString("\n\nQUEM VOCÊ É\n")
 		b.WriteString(desc)
@@ -1179,6 +1203,7 @@ func (m *Manager) previewPaced(ctx context.Context, a models.Assistant, message 
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome, dryRun: true},
 	}
 	tools = append(tools, m.orvyaTools(a, 0, "", outcome, orvyaHooks{})...)
+	tools = append(tools, m.pacedKnowledgeTools(a)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), livechatRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)
@@ -1291,6 +1316,7 @@ func (m *Manager) PreviewConversationWithPhone(ctx context.Context, assistantID 
 		&scheduleReturnTool{m: m, a: a, cal: cal, now: now, outcome: outcome, dryRun: true},
 	}
 	tools = append(tools, m.orvyaTools(a, 0, contactPhone, outcome, orvyaHooks{})...)
+	tools = append(tools, m.pacedKnowledgeTools(a)...)
 	runCtx, cancel := context.WithTimeout(ai.WithNow(ctx, now), emailRunTimeout)
 	defer cancel()
 	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, ai.ToolContext{CheckAnswer: pacedAnswerCheck(outcome)}, []int{}, false, false, tools)

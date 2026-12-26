@@ -380,6 +380,7 @@ func (m *Manager) prepareReturn(ctx context.Context, conv cmodels.Conversation, 
 			tools = append(tools, t)
 		}
 	}
+	tools = append(tools, m.pacedKnowledgeTools(a)...)
 	tctx := pacedToolContext(conv, msgs, outcome)
 	runCtx, cancel := context.WithTimeout(ctx, emailRunTimeout)
 	defer cancel()

@@ -501,7 +501,7 @@ func (t *orvyaLawsuitsTool) Execute(ctx context.Context, _ string) (string, erro
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("O valor da causa é o valor pedido no início do processo, não um valor de acordo: não o apresente como proposta nem calcule valor atualizado.")
+	b.WriteString("O valor da causa é o valor pedido no início do processo, não um valor atualizado. Só o use numa proposta se as instruções do escritório autorizarem você a negociar, dentro dos limites delas; sem essa autorização, não o apresente como proposta. Nunca calcule valor atualizado.")
 	return b.String(), nil
 }
 
@@ -557,7 +557,7 @@ func (t *orvyaAgreementTool) Execute(ctx context.Context, args string) (string, 
 	t.m.lo.Info("orvya agreement lookup", "conversation_id", t.convID, "agreements", len(ags))
 	if len(ags) == 0 {
 		t.trace("buscar_acordo: sem acordo registrado")
-		return "Sem acordo registrado para este processo. Você não faz proposta, acordo nem renegociação: se ele quiser fazer acordo, diga que vai pedir para a equipe enviar a proposta e use acionar_equipe (execucao).", nil
+		return "Sem acordo registrado para este processo. Se ele quiser fazer acordo e as instruções do escritório autorizarem você a negociar, negocie dentro dos limites delas; sem essa autorização, diga que vai pedir para a equipe enviar a proposta e use acionar_equipe (execucao).", nil
 	}
 	return describeAgreements(ags, numberOf, t.now(ctx), t.trace), nil
 }
@@ -628,7 +628,7 @@ func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now t
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("Use estes dados só para informar. Parcela 'paga' é a registrada pela equipe; comprovante novo ainda não aparece aqui. Se o devedor só informar algo sobre o acordo (data em que vai pagar, mesmo depois do vencimento, ou pagamento que fez), use registrar_no_acordo. Pedido que precisa de resposta do escritório (desconto, novo parcelamento, mudar valor, 'pode ser?'): não negocie, diga que vai passar para a equipe e use acionar_equipe (decisao).")
+	b.WriteString("Use estes dados só para informar. Parcela 'paga' é a registrada pela equipe; comprovante novo ainda não aparece aqui. Se o devedor só informar algo sobre o acordo (data em que vai pagar, mesmo depois do vencimento, ou pagamento que fez), use registrar_no_acordo. Pedido que precisa de resposta do escritório (desconto, novo parcelamento, mudar valor, 'pode ser?'): o acordo já registrado você não negocia; diga que vai passar para a equipe e use acionar_equipe (decisao).")
 	if trace != nil {
 		if incomplete {
 			trace("buscar_acordo: dados incompletos")
