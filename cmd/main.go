@@ -161,7 +161,9 @@ type App struct {
 	whatsappIngesterMu sync.Mutex
 	// Inbox IDs whose provider credentials were recently rejected, keyed to the last error time.
 	inboxAuthErrors sync.Map
-	wsHub           *ws.Hub
+	// WhatsApp inbox IDs that refused a notice of their account for its signature, keyed to the last one.
+	inboxSecretErrors sync.Map
+	wsHub             *ws.Hub
 
 	// Global state that stores data on an available app update.
 	update *AppUpdate

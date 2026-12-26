@@ -60,6 +60,10 @@ const (
 // How long a send waits for a dropped connection to come back.
 const reconnectWait = 20 * time.Second
 
+// retireWait is how long the device of a deleted inbox gets to connect, as only then it can leave the phone's list.
+// It is shorter in the tests.
+var retireWait = time.Minute
+
 var ErrNotReady = errors.New("the WhatsApp linked device is not connected")
 
 // ErrUnconfirmed means the message left and WhatsApp did not answer: it may have arrived.
@@ -164,7 +168,8 @@ func New(stop context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 	if err := container.Upgrade(ctx); err != nil {
 		return nil, fmt.Errorf("upgrading whatsmeow store: %w", err)
 	}
-	store.SetOSInfo("Libredesk", [3]uint32{1, 0, 0})
+	// The name of the device in the phone's list.
+	store.SetOSInfo("VJud", [3]uint32{1, 0, 0})
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_CHROME.Enum()
 
 	m := &Manager{
@@ -179,13 +184,19 @@ func New(stop context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 	var rows []struct {
 		InboxID int    `db:"inbox_id"`
 		JID     string `db:"jid"`
+		Deleted bool   `db:"deleted"`
 	}
-	if err := db.SelectContext(ctx, &rows, `SELECT inbox_id, jid FROM whatsapp_linked_devices`); err != nil {
+	if err := db.SelectContext(ctx, &rows, `SELECT d.inbox_id, d.jid, i.deleted_at IS NOT NULL AS deleted
+		FROM whatsapp_linked_devices d JOIN inboxes i ON i.id = d.inbox_id`); err != nil {
 		return nil, fmt.Errorf("listing linked devices: %w", err)
 	}
 	for _, r := range rows {
 		if err := m.restore(r.InboxID, r.JID); err != nil {
 			lo.Error("error reconnecting whatsapp linked device", "inbox_id", r.InboxID, "error", err)
+			continue
+		}
+		if r.Deleted {
+			go m.Retire(r.InboxID)
 		}
 	}
 	go m.pruneSends(stop)
@@ -505,6 +516,19 @@ func (m *Manager) Unlink(inboxID int) error {
 	}
 	m.dropSession(inboxID, s, "unlinked by an agent")
 	return nil
+}
+
+// Retire logs out the device of a deleted inbox, which nobody can unlink from the panel any more.
+func (m *Manager) Retire(inboxID int) {
+	m.mu.Lock()
+	s := m.sessions[inboxID]
+	m.mu.Unlock()
+	if s != nil {
+		s.client.WaitForConnection(retireWait)
+	}
+	if err := m.Unlink(inboxID); err != nil {
+		m.lo.Error("error logging out the whatsapp device of a deleted inbox", "inbox_id", inboxID, "error", err)
+	}
 }
 
 // Close disconnects every device.

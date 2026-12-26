@@ -1,11 +1,12 @@
 <template>
   <form @submit="onSubmit" class="space-y-6 w-full">
     <div
-      v-if="initialValues?.token_invalid"
+      v-for="problem in problems"
+      :key="problem"
       class="flex items-start gap-3 rounded-lg bg-destructive-soft px-4 py-3 text-sm leading-5"
     >
       <IconWarning class="size-5 shrink-0 text-destructive" aria-hidden="true" />
-      <span>{{ $t('admin.inbox.whatsapp.tokenInvalid') }}</span>
+      <span>{{ problem }}</span>
     </div>
 
     <FormField v-slot="{ componentField }" name="name">
@@ -263,6 +264,13 @@ const { t, locale } = useI18n()
 const templateLanguages = computed(() => whatsappTemplateLanguages(locale.value))
 
 const webhookURL = computed(() => props.initialValues?.webhook_url || '')
+
+const problems = computed(() =>
+  [
+    props.initialValues?.token_invalid && t('admin.inbox.whatsapp.tokenInvalid'),
+    props.initialValues?.app_secret_invalid && t('admin.inbox.whatsapp.appSecretInvalid')
+  ].filter(Boolean)
+)
 
 const submitLabel = computed(() => {
   return (

@@ -65,9 +65,17 @@ func MediaExceedsCap(info MediaInfo, maxBytes int64) bool {
 
 func (c *Client) SetBaseURL(u string) { c.baseURL = strings.TrimRight(u, "/") }
 
+// ValidateCredentials checks the account with Meta. It refuses a proof made with the secret of another app than the
+// token's, which would otherwise only show when every message of the customers failed its signature.
 func (c *Client) ValidateCredentials(ctx context.Context, acc Account) error {
 	endpoint := fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), acc.PhoneNumberID)
+	if acc.AppSecret != "" {
+		endpoint += "?appsecret_proof=" + sign([]byte(acc.AccessToken), acc.AppSecret)
+	}
 	if _, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc); err != nil {
+		if refused, ok := errors.AsType[*MetaAPIError](err); ok && strings.Contains(refused.Message, "appsecret_proof") {
+			return ErrAppSecretMismatch
+		}
 		return err
 	}
 	return c.checkPhoneNumberInWABA(ctx, acc)

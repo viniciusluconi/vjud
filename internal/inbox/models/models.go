@@ -49,6 +49,8 @@ type Inbox struct {
 	WebhookURL string `db:"-" json:"webhook_url,omitempty"`
 	// Computed, not persisted. True when Meta recently rejected this inbox's access token.
 	TokenInvalid bool `db:"-" json:"token_invalid,omitempty"`
+	// Computed, not persisted. True when the app secret does not match the signature of Meta's notices.
+	AppSecretInvalid bool `db:"-" json:"app_secret_invalid,omitempty"`
 }
 
 // EmailAlias is an owned non-primary inbox address.

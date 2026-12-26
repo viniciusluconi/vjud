@@ -141,3 +141,26 @@ func TestConnectKeepsTrying(t *testing.T) {
 	t.Cleanup(s.client.Disconnect)
 	require.Eventually(t, func() bool { return network.tries.Load() > 1 }, 15*time.Second, 50*time.Millisecond)
 }
+
+// Nobody can unlink the phone of a deleted inbox from the panel.
+func TestRetire(t *testing.T) {
+	retireWait = time.Millisecond
+	t.Cleanup(func() { retireWait = time.Minute })
+	m, s := newTestManager(t)
+	var deleted, live int
+	for name, id := range map[string]*int{"deleted": &deleted, "live": &live} {
+		require.NoError(t, m.db.Get(id, `INSERT INTO inboxes (channel, config, "name", enabled, "from", deleted_at)
+			VALUES ('whatsapp', '{}', $1, true, '', CASE WHEN $1 = 'deleted' THEN NOW() END) RETURNING id`, name))
+		_, err := m.db.Exec(`INSERT INTO whatsapp_linked_devices (inbox_id, jid) VALUES ($1, '5545999990000:5@s.whatsapp.net')`, *id)
+		require.NoError(t, err)
+	}
+	m.sessions[deleted], m.sessions[live] = s, m.newSession(live, m.container.NewDevice())
+
+	m.Retire(deleted)
+
+	assert.Equal(t, StateUnlinked, m.Status(deleted).State)
+	assert.NotEqual(t, StateUnlinked, m.Status(live).State)
+	var left []int
+	require.NoError(t, m.db.Select(&left, `SELECT inbox_id FROM whatsapp_linked_devices`))
+	assert.Equal(t, []int{live}, left)
+}

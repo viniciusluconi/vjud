@@ -109,6 +109,7 @@ func setComputedInboxFieldsWithRoot(app *App, inb *imodels.Inbox, rootURL string
 	if inb.Channel != whatsappChannel.ChannelWhatsApp {
 		return
 	}
+	_, inb.AppSecretInvalid = app.inboxSecretErrors.Load(inb.ID)
 	url := whatsAppCallbackURLFromRoot(rootURL, inb.ID)
 	if url == "" {
 		return
@@ -176,6 +177,9 @@ func validateWhatsAppCredentials(r *fastglue.Request, app *App, inb imodels.Inbo
 func metaRefusal(app *App, key string, err error) string {
 	if errors.Is(err, whatsapp.ErrPhoneNumberNotInWABA) {
 		return app.i18n.T("admin.inbox.whatsapp.error.numberOfOtherAccount")
+	}
+	if errors.Is(err, whatsapp.ErrAppSecretMismatch) {
+		return app.i18n.T("admin.inbox.whatsapp.error.appSecretMismatch")
 	}
 	if refused, ok := errors.AsType[*whatsapp.MetaAPIError](err); ok {
 		return app.i18n.Ts(key, "error", refused.Error())
@@ -353,6 +357,9 @@ func handleDeleteInbox(r *fastglue.Request) error {
 	}
 	if recErr == nil && deleted.Channel == whatsappChannel.ChannelWhatsApp {
 		go repointWhatsAppWebhookAfterDelete(app, deleted)
+		if app.whatsappLinked != nil {
+			go app.whatsappLinked.Retire(id)
+		}
 	}
 	return r.SendEnvelope(true)
 }

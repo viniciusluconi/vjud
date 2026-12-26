@@ -1,4 +1,5 @@
 <script setup>
+import { useAttrs } from 'vue'
 import { useVModel } from '@vueuse/core'
 import { cn } from '@shared-ui/lib/utils'
 import { FIELD_FOCUS, FIELD_SURFACE } from '@shared-ui/lib/surfaces'
@@ -11,6 +12,10 @@ const props = defineProps({
 
 const emits = defineEmits(['update:modelValue'])
 
+// A password field holds a secret of the settings, unless its autocomplete says otherwise.
+// The browser would fill in the password of the site.
+const attrs = useAttrs()
+
 const modelValue = useVModel(props, 'modelValue', emits, {
   passive: true,
   defaultValue: props.defaultValue
@@ -20,6 +25,7 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 <template>
   <input
     v-model="modelValue"
+    :autocomplete="attrs.type === 'password' ? 'new-password' : undefined"
     :class="
       cn(
         FIELD_SURFACE,

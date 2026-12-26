@@ -113,8 +113,12 @@ func handleWhatsAppWebhookEvent(r *fastglue.Request) error {
 	signature := string(r.RequestCtx.Request.Header.Peek("X-Hub-Signature-256"))
 	if !whatsapp.VerifySignature(body, signature, appSecret) {
 		app.lo.Warn("whatsapp webhook signature verification failed", "inbox_id", inboxID)
+		if noticeOfAccount(body, cfg.WABAID) {
+			app.inboxSecretErrors.Store(inboxID, time.Now())
+		}
 		return r.SendErrorEnvelope(fasthttp.StatusForbidden, "invalid signature", nil, envelope.PermissionError)
 	}
+	app.inboxSecretErrors.Delete(inboxID)
 
 	ingester := app.ingester()
 	if ingester == nil {
@@ -134,6 +138,24 @@ func handleWhatsAppWebhookEvent(r *fastglue.Request) error {
 	}
 
 	return r.SendEnvelope(map[string]string{"status": "ok"})
+}
+
+// noticeOfAccount tells whether a notice names the WhatsApp Business account, which a stranger's request does not know.
+func noticeOfAccount(body []byte, wabaID string) bool {
+	var notice struct {
+		Entry []struct {
+			ID string `json:"id"`
+		} `json:"entry"`
+	}
+	if wabaID == "" || json.Unmarshal(body, &notice) != nil {
+		return false
+	}
+	for _, e := range notice.Entry {
+		if e.ID == wabaID {
+			return true
+		}
+	}
+	return false
 }
 
 // processWhatsAppPayload applies every message/status/template event in one delivery. Returning an error retries the whole delivery.

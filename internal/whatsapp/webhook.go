@@ -584,10 +584,14 @@ func VerifySignature(body []byte, signatureHeader, appSecret string) bool {
 	if len(parts) != 2 || parts[0] != "sha256" {
 		return false
 	}
+	return hmac.Equal([]byte(sign(body, appSecret)), []byte(parts[1]))
+}
+
+// sign is the HMAC-SHA256 that proves to know the app secret, in hex.
+func sign(text []byte, appSecret string) string {
 	mac := hmac.New(sha256.New, []byte(appSecret))
-	mac.Write(body)
-	expected := hex.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(expected), []byte(parts[1]))
+	mac.Write(text)
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func applyMedia(pm *ParsedMessage, m *WebhookMedia) {

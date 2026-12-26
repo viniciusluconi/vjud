@@ -31,6 +31,9 @@ var ErrUnconfirmed = errors.New("whatsapp did not confirm the message")
 // ErrPhoneNumberNotInWABA means the phone number is of another WhatsApp Business account.
 var ErrPhoneNumberNotInWABA = errors.New("the phone number does not belong to the WhatsApp Business account")
 
+// ErrAppSecretMismatch means the app secret is not of the app that created the access token.
+var ErrAppSecretMismatch = errors.New("the app secret does not belong to the app of the access token")
+
 type MetaAPIError struct {
 	StatusCode int    `json:"-"`
 	Message    string `json:"message"`

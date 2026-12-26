@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,6 +22,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/conversation"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/inbox"
+	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	"github.com/abhinavxd/libredesk/internal/user"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
@@ -24,6 +30,8 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
 	"github.com/redis/go-redis/v9"
+	"github.com/valyala/fasthttp"
+	"github.com/zerodha/fastglue"
 	"github.com/zerodha/logf"
 )
 
@@ -464,5 +472,50 @@ func TestWhatsAppIngesterStartsForAWhatsAppInbox(t *testing.T) {
 	}
 	if app.ingester() != started {
 		t.Fatal("a second call replaced the running ingester")
+	}
+}
+
+// With the secret of another app every message of the customers is refused: the inbox shows it until a notice matches.
+func TestWhatsAppInboxShowsAWrongAppSecret(t *testing.T) {
+	app, _, _ := testInboxAppWithRedis(t, "live")
+	created, err := app.inbox.Create(imodels.Inbox{Name: "wa", Channel: "whatsapp", Enabled: true,
+		Config: json.RawMessage(`{"phone_number_id":"PN-A","waba_id":"WABA-A","access_token":"token","app_secret":"right","webhook_verify_token":"v"}`)})
+	if err != nil {
+		t.Fatalf("creating the inbox: %v", err)
+	}
+	t.Cleanup(func() {
+		if ing := app.ingester(); ing != nil {
+			ing.Close()
+		}
+	})
+	for _, step := range []struct {
+		name, waba, secret string
+		status             int
+		flagged            bool
+	}{
+		{"a stranger's request", "WABA-B", "wrong", fasthttp.StatusForbidden, false},
+		{"another app's secret", "WABA-A", "wrong", fasthttp.StatusForbidden, true},
+		{"a stranger's request does not hide it", "WABA-B", "wrong", fasthttp.StatusForbidden, true},
+		{"the right secret", "WABA-A", "right", fasthttp.StatusOK, false},
+	} {
+		body := []byte(`{"object":"whatsapp_business_account","entry":[{"id":"` + step.waba + `","changes":[]}]}`)
+		mac := hmac.New(sha256.New, []byte(step.secret))
+		mac.Write(body)
+		ctx := &fasthttp.RequestCtx{}
+		ctx.Request.Header.SetMethod(fasthttp.MethodPost)
+		ctx.Request.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		ctx.Request.SetBody(body)
+		ctx.SetUserValue("inbox_id", strconv.Itoa(created.ID))
+		if err := handleWhatsAppWebhookEvent(&fastglue.Request{RequestCtx: ctx, Context: app}); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if got := ctx.Response.StatusCode(); got != step.status {
+			t.Fatalf("%s: expected status %d, got %d", step.name, step.status, got)
+		}
+		shown := imodels.Inbox{ID: created.ID, Channel: created.Channel}
+		setComputedInboxFieldsWithRoot(app, &shown, "https://desk.example.test")
+		if shown.AppSecretInvalid != step.flagged {
+			t.Fatalf("%s: expected the warning to be %v", step.name, step.flagged)
+		}
 	}
 }

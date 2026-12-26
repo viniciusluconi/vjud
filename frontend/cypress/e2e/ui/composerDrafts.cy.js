@@ -93,7 +93,9 @@ describe('Composer drafts', () => {
       expect($form[0].scrollHeight).to.be.greaterThan($form[0].clientHeight)
       expect(getComputedStyle($form[0]).overflowY).to.eq('auto')
     })
-    panel().find('button[type="submit"]:visible').scrollIntoView().should('be.visible').then(($button) => {
+    // The field with the error came into view, and Send is a scroll away.
+    panel().contains('Invalid email address').should('be.visible')
+    panel().find('form:visible').find('button[type="submit"]').scrollIntoView().should('be.visible').then(($button) => {
       const rect = $button[0].getBoundingClientRect()
       expect(rect.bottom).to.be.at.most(400)
       expect(rect.top).to.be.at.least(0)

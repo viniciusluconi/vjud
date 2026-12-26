@@ -2,6 +2,9 @@ package whatsapp
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,6 +79,32 @@ func TestValidateCredentialsRejectsForeignPhoneNumber(t *testing.T) {
 	err := c.ValidateCredentials(context.Background(), testAccount())
 	if err == nil || !strings.Contains(err.Error(), "does not belong") {
 		t.Fatalf("expected a membership error, got %v", err)
+	}
+}
+
+// Meta signs its notices with the secret of the token's app: another one would have every message refused.
+func TestValidateCredentialsRejectsAnotherAppsSecret(t *testing.T) {
+	mac := hmac.New(sha256.New, []byte("SECRET"))
+	mac.Write([]byte(testToken))
+	proof := hex.EncodeToString(mac.Sum(nil))
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/phone_numbers") {
+			writeJSON(w, 200, map[string]any{"data": []map[string]string{{"id": "PN1"}}})
+			return
+		}
+		if got := r.URL.Query().Get("appsecret_proof"); got != proof {
+			metaError(w, 400, "Invalid appsecret_proof provided in the API argument", 100)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"id": "PN1"})
+	})
+	if err := c.ValidateCredentials(context.Background(), testAccount()); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	other := testAccount()
+	other.AppSecret = "SECRET-OF-ANOTHER-APP"
+	if err := c.ValidateCredentials(context.Background(), other); !errors.Is(err, ErrAppSecretMismatch) {
+		t.Fatalf("expected the app secret to be refused, got %v", err)
 	}
 }
 

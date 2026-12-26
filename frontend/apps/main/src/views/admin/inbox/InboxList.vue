@@ -124,14 +124,21 @@ const columns = [
           () => row.getValue('name')
         )
       ]
-      if (row.original.token_invalid) {
+      const { token_invalid: tokenInvalid, app_secret_invalid: secretInvalid } = row.original
+      if (tokenInvalid || secretInvalid) {
         children.push(
           h(Tooltip, null, {
             default: () => [
               h(TooltipTrigger, { asChild: true }, () =>
                 h(IconWarning, { class: 'size-4 text-destructive shrink-0' })
               ),
-              h(TooltipContent, null, () => t('admin.inbox.authenticationFailed'))
+              h(TooltipContent, null, () =>
+                t(
+                  tokenInvalid
+                    ? 'admin.inbox.authenticationFailed'
+                    : 'admin.inbox.whatsapp.appSecretInvalid'
+                )
+              )
             ]
           })
         )
