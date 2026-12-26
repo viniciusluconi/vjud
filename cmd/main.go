@@ -409,9 +409,6 @@ func main() {
 	go conversation.Run(ctx, messageIncomingQWorkers, messageOutgoingQWorkers, messageOutgoingScanInterval)
 
 	go whatsappTemplateSyncWorker(ctx, app)
-	if waLinked != nil {
-		go whatsAppMediaBackfillWorker(ctx, app, waLinked)
-	}
 
 	g := fastglue.NewGlue()
 	g.SetContext(app)
