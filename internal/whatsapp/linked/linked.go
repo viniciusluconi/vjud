@@ -102,6 +102,11 @@ type session struct {
 	client *whatsmeow.Client
 	// deliver is the client's SendMessage, or a fake in the tests.
 	deliver func(ctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
+	// phone is the client too, or a fake in the tests.
+	phone phoneClient
+	// The phone's answers to requests for older messages and for files it uploads again.
+	history chan *waE2E.HistorySyncNotification
+	uploads chan *events.MediaRetry
 	state   string
 	qr      string
 	err     string
@@ -159,6 +164,9 @@ func New(stop context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 	}
 	if _, err := db.ExecContext(ctx, healthSchema); err != nil {
 		return nil, fmt.Errorf("creating whatsapp number health tables: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, backfillSchema); err != nil {
+		return nil, fmt.Errorf("creating whatsapp media backfill tables: %w", err)
 	}
 	h, err := newHealth(healthDB{ctx: ctx, db: db}, lo, time.Now)
 	if err != nil {
@@ -250,9 +258,9 @@ func (m *Manager) connect(inboxID int, s *session) {
 func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
 	cli := whatsmeow.NewClient(dev, waLogger{lo: m.lo})
 	cli.EnableAutoReconnect = true
-	// Messages reach Libredesk through Meta's webhooks; the device only sends.
+	// Messages reach Libredesk through Meta's webhooks; the device only sends, and fetches the older files asked for.
 	cli.ManualHistorySyncDownload = true
-	s := &session{client: cli, deliver: cli.SendMessage, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
+	s := &session{client: cli, deliver: cli.SendMessage, phone: cli, history: make(chan *waE2E.HistorySyncNotification, 4), uploads: make(chan *events.MediaRetry, 4), jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
 	cli.AddEventHandler(func(evt any) { m.handleEvent(inboxID, s, evt) })
 	return s
 }
@@ -312,6 +320,13 @@ func (m *Manager) handleEvent(inboxID int, s *session, evt any) {
 		m.stop(s, "auth token refresh failed")
 	case *events.Receipt:
 		m.handleReceipt(e)
+	case *events.Message:
+		s.takeHistory(e)
+	case *events.MediaRetry:
+		select {
+		case s.uploads <- e:
+		default:
+		}
 	}
 }
 
