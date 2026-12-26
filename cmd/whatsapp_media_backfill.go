@@ -12,15 +12,15 @@ import (
 )
 
 // The history sync brings the files of the last two weeks only. The linked device fetches the others from the phone, at
-// the pace of a person scrolling through old chats: by day, one request at a time, a few dozen a day, and none at all
+// the pace of a person scrolling through old chats: by day, one request at a time, some dozens a day, and none at all
 // while the number has a restriction or the phone does not answer.
 
 const (
 	backfillFromHour = 8
 	backfillToHour   = 20
-	// About two thousand files take two weeks.
-	backfillRequestsPerDay = 30
-	backfillFilesPerDay    = 150
+	// About two thousand files take a week.
+	backfillRequestsPerDay = 60
+	backfillFilesPerDay    = 300
 	// Requests or files in a row without an answer before the phone is left alone until the next day.
 	backfillMaxSilent = 3
 	backfillIdleWait  = 10 * time.Minute
@@ -28,8 +28,8 @@ const (
 
 // Random pauses. They are shorter in the tests.
 var (
-	backfillRequestGap = func() time.Duration { return between(2*time.Minute, 6*time.Minute) }
-	backfillFileGap    = func() time.Duration { return between(12*time.Second, 45*time.Second) }
+	backfillRequestGap = func() time.Duration { return between(time.Minute, 4*time.Minute) }
+	backfillFileGap    = func() time.Duration { return between(8*time.Second, 30*time.Second) }
 )
 
 func between(low, high time.Duration) time.Duration {
