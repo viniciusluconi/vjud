@@ -168,8 +168,9 @@ func neutralizeMarkers(s string) string {
 	return s
 }
 
-// buildSystemPrompt assembles the customer-facing prompt from the assistant's persona.
-func buildSystemPrompt(a models.Assistant) string {
+// buildSystemPrompt assembles the customer-facing prompt from the assistant's persona. memories are what the team
+// taught every AI, already written for the prompt.
+func buildSystemPrompt(a models.Assistant, memories string) string {
 	var b strings.Builder
 	name := a.Name
 	if name == "" {
@@ -200,6 +201,10 @@ func buildSystemPrompt(a models.Assistant) string {
 	if instr := strings.TrimSpace(a.Instructions); instr != "" {
 		b.WriteString("\n\nInstructions from the workspace admin (follow these):\n")
 		b.WriteString(instr)
+	}
+	if memories != "" {
+		b.WriteString("\n\n")
+		b.WriteString(memories)
 	}
 	if a.CitationsEnabled && !a.KnowledgeDisabled {
 		b.WriteString("\n\nCite help center articles from this turn's search results directly after the sentence they support, using [[cite:12]] where 12 is the article_id. Example: You can use JWT authentication.[[cite:12]] You can also log out.[[cite:34]] Cite each article at most once per paragraph or list item. When several sentences use the same article, put one marker after the last supported sentence. Cite only articles you actually used. Never cite snippets or articles from earlier turns, and never invent an article ID or URL. Do not put citation markers inside links, code, [[confirm]] or [[suggestions]]. Omit citations for greetings, clarifying questions, refusals and handoffs. The application replaces each marker with a numbered article link.")

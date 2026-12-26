@@ -149,6 +149,7 @@ type FoundConversation struct {
 	ContactName          string         `db:"contact_name"`
 	ContactEmail         string         `db:"contact_email"`
 	ContactPhone         string         `db:"contact_phone"`
+	ContactAvatarURL     null.String    `db:"contact_avatar_url"`
 	AssigneeName         string         `db:"assignee_name"`
 	TeamName             string         `db:"team_name"`
 	Tags                 pq.StringArray `db:"tags"`

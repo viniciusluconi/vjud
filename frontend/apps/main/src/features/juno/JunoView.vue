@@ -167,6 +167,7 @@
           <div v-else class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <JunoInfo v-if="panel === 'info'" :empty="empty" @open="(name) => openPanel(name, true)" @export="exportConversation" @clear="clearing = true" @delete="deletingChat = true" />
             <JunoFiles v-else-if="panel === 'files'" />
+            <JunoMemories v-else-if="panel === 'memories'" @teach="teach" />
             <JunoDetails v-else :message="detailed" />
           </div>
         </JunoPanel>
@@ -270,6 +271,7 @@ import JunoDetails from './JunoDetails.vue'
 import JunoFiles from './JunoFiles.vue'
 import JunoFoundMessages from './JunoFoundMessages.vue'
 import JunoInfo from './JunoInfo.vue'
+import JunoMemories from './JunoMemories.vue'
 import JunoMessage from './JunoMessage.vue'
 import JunoPanel from './JunoPanel.vue'
 import JunoSuggestions from './JunoSuggestions.vue'
@@ -282,6 +284,7 @@ const PANELS = {
   search: { title: 'conversation.messageSearch.title' },
   starred: { title: 'juno.starredMessages' },
   files: { title: 'juno.files' },
+  memories: { title: 'juno.memory.title' },
   details: { title: 'juno.details' }
 }
 const LOAD_OLDER_PX = 200
@@ -414,6 +417,12 @@ const openFound = async (uuid) => {
   if (narrow.value) closePanel()
   await nextTick()
   jumpTo(uuid)
+}
+
+const teach = () => {
+  stopSelecting()
+  if (narrow.value) closePanel()
+  composerEl.value?.startCommand('learn')
 }
 
 // Choosing several messages.

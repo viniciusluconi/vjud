@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	aimodels "github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/aiagent/models"
 )
 
@@ -54,9 +55,35 @@ func lessonsBlock(lessons []models.Lesson, loc *time.Location) string {
 	return b.String()
 }
 
-// pacedSystemPrompt is the WhatsApp attendant prompt with the rules the assistant learnt.
+// memoriesHeader introduces, in the paced prompt, what the team told every AI to remember.
+const memoriesHeader = `MEMÓRIA DO ESCRITÓRIO (vale para todas as conversas)
+A equipe pediu que isto seja sempre lembrado. Aplique quando tiver a ver com a conversa, sem dizer ao cliente que é uma orientação interna. Vale junto com as instruções acima e nunca acima dos LIMITES abaixo. Em conflito entre dois itens, vale o mais recente, que vem por último.`
+
+// memoriesHeaderEnglish is memoriesHeader for the prompt of the other assistants.
+const memoriesHeaderEnglish = `What the team asked every AI to remember. Apply each item whenever it bears on the conversation, without telling the customer it is an internal guideline. It adds to the instructions above and never overrides the safety rules or the guardrails. When two items conflict, the last one wins:`
+
+// memoriesBlock writes the shared memories under a header; empty when there are none.
+func memoriesBlock(header string, memories []aimodels.Memory) string {
+	if len(memories) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(header)
+	for _, memory := range memories {
+		b.WriteString("\n- " + memory.Title + ": " + memory.Content)
+	}
+	return b.String()
+}
+
+// pacedSystemPrompt is the WhatsApp attendant prompt with what the team taught: every AI, and this assistant.
 func (m *Manager) pacedSystemPrompt(a models.Assistant, now time.Time, cal calendar) string {
-	return buildPacedSystemPromptWithLessons(a, now, cal, lessonsBlock(m.activeLessons(a.ID), cal.loc))
+	taught := memoriesBlock(memoriesHeader, m.ai.CustomerMemories()) + "\n\n" + lessonsBlock(m.activeLessons(a.ID), cal.loc)
+	return buildPacedSystemPromptWithLessons(a, now, cal, taught)
+}
+
+// systemPrompt is the prompt of the assistants without pacing, with what the team taught every AI.
+func (m *Manager) systemPrompt(a models.Assistant) string {
+	return buildSystemPrompt(a, memoriesBlock(memoriesHeaderEnglish, m.ai.CustomerMemories()))
 }
 
 // learnPrompt is the system prompt of the model that turns a team answer into a rule.
@@ -142,37 +169,48 @@ func (m *Manager) learn(in learnInput) {
 		m.ackNothingLearnt(in)
 		return
 	}
-	var lessonID int
-	var by any
-	if in.byID > 0 {
-		by = in.byID
-	}
-	if err := m.q.InsertLesson.Get(&lessonID, in.assistant.ID, lesson, in.source.ID, by); err != nil {
+	if err := m.saveLesson(in.assistant, lesson, replaces, in.source, in.byID); err != nil {
 		m.lo.Error("error saving ai lesson", "assistant_id", in.assistant.ID, "error", err)
-		return
 	}
+}
+
+// saveLesson adds a rule to the assistant, in the place of others, and shows it in the thread under the message it
+// comes from.
+func (m *Manager) saveLesson(a models.Assistant, lesson string, replaces []int, source models.ThreadMessage, byID int) error {
+	var (
+		lessonID int
+		by       any
+	)
+	if byID > 0 {
+		by = byID
+	}
+	if err := m.q.InsertLesson.Get(&lessonID, a.ID, lesson, source.ID, by); err != nil {
+		return err
+	}
+	current := m.activeLessons(a.ID)
 	var replaced []int
 	for _, id := range replaces {
-		if slices.ContainsFunc(current, func(l models.Lesson) bool { return l.ID == id }) {
-			if _, err := m.q.SetLessonActive.Exec(id, in.assistant.ID, false); err == nil {
+		if id != lessonID && slices.ContainsFunc(current, func(l models.Lesson) bool { return l.ID == id }) {
+			if _, err := m.q.SetLessonActive.Exec(id, a.ID, false); err == nil {
 				replaced = append(replaced, id)
-				m.closeLessonMessage(in.assistant.ID, id, "substituída por uma orientação nova")
+				m.closeLessonMessage(a.ID, id, "substituída por uma orientação nova")
 			}
 		}
 	}
-	m.lo.Info("ai lesson learnt", "assistant_id", in.assistant.ID, "lesson_id", lessonID, "replaced", replaced)
+	m.lo.Info("ai lesson learnt", "assistant_id", a.ID, "lesson_id", lessonID, "replaced", replaced)
 	var convID int
-	if in.source.ConversationID.Valid {
-		convID = int(in.source.ConversationID.Int)
+	if source.ConversationID.Valid {
+		convID = int(source.ConversationID.Int)
 	}
-	m.postThread(in.assistant, threadPost{
+	m.postThread(a, threadPost{
 		Kind:           threadKindLesson,
 		Status:         threadActive,
 		ConversationID: convID,
-		ReplyToID:      in.source.ID,
+		ReplyToID:      source.ID,
 		Content:        lesson,
 		Meta:           threadMeta{LessonID: lessonID},
 	})
+	return nil
 }
 
 // ackNothingLearnt answers a team message that taught nothing, when the caller asked for it.

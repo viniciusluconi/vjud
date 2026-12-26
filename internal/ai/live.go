@@ -35,6 +35,8 @@ func (m *Manager) ReadsDocuments() bool {
 
 // LiveRun describes a run a person follows as it happens.
 type LiveRun struct {
+	// AgentID is the person, whose own memories go into the run.
+	AgentID int
 	System  string
 	History []models.ChatMessage
 	// Lighter is the history without what the provider may refuse, such as old files. When it refuses the first
@@ -47,7 +49,7 @@ type LiveRun struct {
 
 // RunLive runs the tool-calling loop, reporting to the run's hooks, and returns the answer in Markdown.
 func (m *Manager) RunLive(ctx context.Context, in LiveRun) (string, error) {
-	run, err := m.newAgentRun(in.System, in.History, in.MaxSteps, ToolContext{}, nil, true, true, in.Tools, AgentRunScope{}, false)
+	run, err := m.newAgentRun(in.System, in.History, in.MaxSteps, ToolContext{}, nil, true, true, in.Tools, AgentRunScope{AgentID: in.AgentID}, false)
 	if err != nil {
 		return "", err
 	}

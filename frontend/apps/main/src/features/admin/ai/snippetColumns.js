@@ -26,6 +26,11 @@ export const createSnippetColumns = (t, { onEdit } = {}) => [
           )
         )
       }
+      if (row.original.source === 'memory') {
+        children.push(
+          h(Badge, { variant: 'secondary', class: 'ml-2 align-middle' }, () => t('admin.ai.snippet.learnt'))
+        )
+      }
       if (row.original.source === 'url') {
         children.push(
           h(

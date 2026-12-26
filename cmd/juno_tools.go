@@ -171,6 +171,10 @@ func (t *junoTurn) tools() []ai.Tool {
 	tool := func(name, params string, run func(ctx context.Context, args json.RawMessage) (string, error), description string) ai.Tool {
 		return junoTool{turn: t, name: name, description: description, params: params, run: run}
 	}
+	learn, forget := learnParams, forgetParams
+	if t.thread != nil {
+		learn, forget = learnThreadParams, forgetThreadParams
+	}
 	return []ai.Tool{
 		tool("find_conversations", findConversationsParams, t.findConversations,
 			"Lists conversations by contact, number, person responsible, team, tag, or customers left waiting. It says who and when, not what was written: use read_conversation for that."),
@@ -200,6 +204,10 @@ func (t *junoTurn) tools() []ai.Tool {
 			"Lists what run_panel_action can read, create, change and delete in an area of the panel: contacts, tags, macros, agents, teams, automations, reports, settings, court cases (viajud) and others. Call it before run_panel_action."),
 		tool("run_panel_action", runPanelActionParams, t.runPanelAction,
 			"Does something listed by find_panel_actions."),
+		tool("learn", learn, t.act,
+			"Saves something the person taught, to be kept in mind in every conversation from now on. One subject in each memory: to change what you remember, replace it instead of adding another."),
+		tool("forget", forget, t.act,
+			"Forgets a memory, when the person asks."),
 	}
 }
 

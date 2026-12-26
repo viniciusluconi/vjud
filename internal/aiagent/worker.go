@@ -67,6 +67,7 @@ func (m *Manager) Run(ctx context.Context, workers int) {
 		workers = 1
 	}
 	m.closeInterruptedSends()
+	m.closeInterruptedAnswers()
 	for range workers {
 		m.wg.Add(1)
 		go func() {
@@ -305,7 +306,7 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	}
 
 	contactLines := contactFieldLines(conv.Contact)
-	systemPrompt := buildSystemPrompt(assistant)
+	systemPrompt := m.systemPrompt(assistant)
 	if msgs[0].Total > len(msgs) {
 		systemPrompt += "\n\nOnly the latest public messages are included. Earlier messages are omitted."
 	}
@@ -737,7 +738,7 @@ func (m *Manager) PreviewReply(ctx context.Context, assistantID int, message str
 	runCtx, cancel := context.WithTimeout(ctx, livechatRunTimeout)
 	defer cancel()
 	// Preview is search-only: no custom tools (empty allowed set), no built-in, no side effects.
-	answer, err := m.ai.RunAgentWithTools(runCtx, buildSystemPrompt(a), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
+	answer, err := m.ai.RunAgentWithTools(runCtx, m.systemPrompt(a), history, m.maxSteps, ai.ToolContext{}, []int{}, false, false, tools)
 	if err != nil {
 		return "", nil, err
 	}

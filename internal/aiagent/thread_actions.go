@@ -199,6 +199,18 @@ func (m *Manager) deliverConfirmed(a models.Assistant, conv cmodels.Conversation
 	}
 }
 
+// closeInterruptedAnswers ends the answers the app was writing when it stopped.
+func (m *Manager) closeInterruptedAnswers() {
+	var uuids []string
+	if err := m.db.Select(&uuids, `SELECT uuid FROM ai_thread_messages WHERE kind = 'note' AND status = 'working'`); err != nil {
+		m.lo.Error("error fetching interrupted ai answers", "error", err)
+		return
+	}
+	for _, uuid := range uuids {
+		_ = m.FinishThreadAnswer(uuid, m.i18n.T("aiThread.answer.interrupted"), "")
+	}
+}
+
 // closeInterruptedSends ends the confirmations the app was sending when it stopped. Part of the
 // message may have gone out, so it is not sent again.
 func (m *Manager) closeInterruptedSends() {
@@ -270,11 +282,7 @@ func (m *Manager) PostAgentThreadMessage(assistantID int, content, replyToUUID s
 		if t.ConversationID.Valid {
 			post.ConversationID = int(t.ConversationID.Int)
 		}
-		author := a.Name
-		if t.Author == threadAuthorAgent {
-			author = t.AuthorName
-		}
-		post.Meta.ReplyTo = &threadQuote{UUID: t.UUID, From: t.Author, Author: author, UserID: t.AuthorID.Int, Text: clip(quoteTextOf(t, tmeta), threadQuoteChars)}
+		// postThread quotes it.
 		post.Meta.Contact = tmeta.Contact
 	}
 	msg, ok := m.postThread(a, post)

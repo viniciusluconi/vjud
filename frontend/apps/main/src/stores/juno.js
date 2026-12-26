@@ -21,6 +21,10 @@ export const useJunoStore = defineStore('juno', () => {
   const unread = ref(new Set())
   // What is typed and not sent stays while the agent looks at other pages.
   const draft = ref('')
+  // The conversations picked with "@" for it: { name, uuid, number }.
+  const draftMentions = ref([])
+  // What "/" offers.
+  const commands = ref([])
 
   const working = computed(() => messages.value.some(isActive))
   const waiting = computed(() => messages.value.some((message) => message.status === 'waiting'))
@@ -94,9 +98,28 @@ export const useJunoStore = defineStore('juno', () => {
     }
   }
 
-  /** Asks Juno. With `voice`, the file is a recording made for it: what it says is the question. */
-  async function send ({ content, attachments = [], replyTo = '', voice = false }) {
-    const { data } = await api.sendJunoMessage({ content, attachments, reply_to: replyTo, voice })
+  let askedCommands = null
+  /** Fetches the commands once; after a failure, the next call tries again. */
+  function loadCommands () {
+    askedCommands ??= api.getJunoCommands().then(
+      ({ data }) => (commands.value = data.data || []),
+      () => (askedCommands = null)
+    )
+    return askedCommands
+  }
+
+  /**
+   * Asks Juno. With `voice`, the file is a recording made for it: what it says is the question. `mentions` are the
+   * conversations named in the text.
+   */
+  async function send ({ content, attachments = [], replyTo = '', voice = false, mentions = [] }) {
+    const { data } = await api.sendJunoMessage({
+      content,
+      attachments,
+      reply_to: replyTo,
+      voice,
+      ...(mentions.length && { mentions: mentions.map(({ uuid, name }) => ({ uuid, name })) })
+    })
     // The WebSocket may already have brought a newer version of them.
     messages.value = mergeMessages(messages.value, data.data || [], { keep: true })
     loaded.value = true
@@ -181,8 +204,8 @@ export const useJunoStore = defineStore('juno', () => {
   })
 
   return {
-    messages, last, hasMore, loaded, loading, failed, loadingOlder, working, waiting, unread, draft,
-    load, ensureLoaded, fetchOlder, reach, send, stop, decide, mark, remove, clear, everything,
+    messages, last, hasMore, loaded, loading, failed, loadingOlder, working, waiting, unread, draft, draftMentions,
+    commands, loadCommands, load, ensureLoaded, fetchOlder, reach, send, stop, decide, mark, remove, clear, everything,
     onMessage, onText, onDeleted, setViewing
   }
 })

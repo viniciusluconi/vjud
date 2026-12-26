@@ -24,6 +24,8 @@ export const useAIThreadStore = defineStore('aiThread', () => {
   const open = reactive({})
   // Per assistant: what the agent is writing to them.
   const drafts = reactive({})
+  // And the conversations picked with "@" for it: { name, uuid, number }.
+  const draftMentions = reactive({})
   // The assistant whose thread is on screen, so its messages count as read.
   const viewing = ref(0)
   let refreshTimer = null
@@ -194,8 +196,12 @@ export const useAIThreadStore = defineStore('aiThread', () => {
     viewing.value = Number(assistantID) || 0
   }
 
-  async function send (assistantID, content, replyTo) {
-    const resp = await api.sendAIThreadMessage(assistantID, { content, reply_to: replyTo || '' })
+  async function send (assistantID, content, replyTo, mentions = []) {
+    const resp = await api.sendAIThreadMessage(assistantID, {
+      content,
+      reply_to: replyTo || '',
+      ...(mentions.length && { mentions: mentions.map(({ uuid, name }) => ({ uuid, name })) })
+    })
     applyMessage(resp.data.data)
     return resp.data.data
   }
@@ -218,6 +224,7 @@ export const useAIThreadStore = defineStore('aiThread', () => {
     pages,
     open,
     drafts,
+    draftMentions,
     viewing,
     canSee,
     totalUnread,

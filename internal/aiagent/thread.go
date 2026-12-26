@@ -147,7 +147,11 @@ type threadMeta struct {
 	LessonID int `json:"lesson_id,omitempty"`
 
 	// Team message.
-	ReplyTo *threadQuote `json:"reply_to,omitempty"`
+	ReplyTo  *threadQuote    `json:"reply_to,omitempty"`
+	Mentions []ThreadMention `json:"mentions,omitempty"`
+
+	// HTML is the answer to a question the team asked (thread_ask.go), with its links and tables.
+	HTML string `json:"html,omitempty"`
 
 	// Decision and outcome.
 	DecidedBy   string `json:"decided_by,omitempty"`

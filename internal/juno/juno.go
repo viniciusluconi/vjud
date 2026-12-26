@@ -136,14 +136,14 @@ func (m *Manager) NextQueued(userID int) (msg models.Message, ok bool, err error
 }
 
 // Insert adds a message to the end of the agent's conversation.
-func (m *Manager) Insert(userID int, role, status, content, replyTo string) (models.Message, error) {
+func (m *Manager) Insert(userID int, role, status, content, replyTo string, mentions ...models.Mention) (models.Message, error) {
 	if replyTo != "" {
 		if _, err := uuid.Parse(replyTo); err != nil {
 			return models.Message{}, m.notFound()
 		}
 	}
 	var id string
-	if err := m.q.InsertMessage.Get(&id, userID, role, status, content, replyTo); err != nil {
+	if err := m.q.InsertMessage.Get(&id, userID, role, status, content, replyTo, models.Mentions(mentions)); err != nil {
 		return models.Message{}, m.fail("inserting juno message", err)
 	}
 	return m.GetMessage(userID, id)

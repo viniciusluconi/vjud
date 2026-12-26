@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	aimodels "github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/aiagent/models"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/volatiletech/null/v9"
@@ -55,7 +56,7 @@ func TestCustomerConversationContext(t *testing.T) {
 
 func TestOwnKnowledgePromptNeverMentionsTheSharedBase(t *testing.T) {
 	for _, handoff := range []bool{true, false} {
-		got := strings.ToLower(buildSystemPrompt(models.Assistant{Name: "Ana", KnowledgeDisabled: true, CitationsEnabled: true, HandoffEnabled: handoff, Instructions: "Só o ODSign."}))
+		got := strings.ToLower(buildSystemPrompt(models.Assistant{Name: "Ana", KnowledgeDisabled: true, CitationsEnabled: true, HandoffEnabled: handoff, Instructions: "Só o ODSign."}, ""))
 		for _, banned := range []string{"knowledge base", "search_", "[[cite", "%!"} {
 			if strings.Contains(got, banned) {
 				t.Errorf("handoff=%v: prompt still has %q", handoff, banned)
@@ -65,7 +66,24 @@ func TestOwnKnowledgePromptNeverMentionsTheSharedBase(t *testing.T) {
 			t.Error("the admin instructions are missing")
 		}
 	}
-	if !strings.Contains(buildSystemPrompt(models.Assistant{Name: "Ana"}), "search_knowledge_base") {
+	if !strings.Contains(buildSystemPrompt(models.Assistant{Name: "Ana"}, ""), "search_knowledge_base") {
 		t.Error("other assistants keep the knowledge base")
+	}
+}
+
+// What the team taught every AI reaches both kinds of assistant, below the instructions and above the limits.
+func TestMemoriesInPrompts(t *testing.T) {
+	memories := []aimodels.Memory{{Title: "Recesso", Content: "Fechado até 6/1."}}
+	assistant := models.Assistant{Instructions: "Seja gentil.", Guardrails: "Nada de política."}
+	classic := buildSystemPrompt(assistant, memoriesBlock(memoriesHeaderEnglish, memories))
+	paced := buildPacedSystemPromptWithLessons(assistant, time.Now(), testCalendar(t), memoriesBlock(memoriesHeader, memories))
+	for name, prompt := range map[string]string{"classic": classic, "paced": paced} {
+		instructions, memory := strings.Index(prompt, "Seja gentil."), strings.Index(prompt, "- Recesso: Fechado até 6/1.")
+		if instructions < 0 || memory < instructions {
+			t.Errorf("%s: instructions at %d, memory at %d", name, instructions, memory)
+		}
+	}
+	if memoriesBlock(memoriesHeader, nil) != "" {
+		t.Error("a header for nothing")
 	}
 }

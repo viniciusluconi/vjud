@@ -93,7 +93,11 @@ func (m *Manager) Copilot(ctx context.Context, conversationContext string, histo
 
 // Summarize produces a short handover summary of a conversation transcript.
 func (m *Manager) Summarize(ctx context.Context, transcript string) (string, error) {
-	resp, err := m.CompletionRaw(ctx, summarizeSystemPrompt+"\n\n"+historyTimestampPrompt, "Conversation:\n"+transcript)
+	system := summarizeSystemPrompt + "\n\n" + historyTimestampPrompt
+	if memory := m.teamMemoryPrompt(0); memory != "" {
+		system += "\n\n" + memory
+	}
+	resp, err := m.CompletionRaw(ctx, system, "Conversation:\n"+transcript)
 	if err != nil {
 		return "", err
 	}

@@ -93,6 +93,8 @@ type junoMessageReq struct {
 	ReplyTo     string `json:"reply_to"`
 	// Voice tells that the file is what the agent recorded in Juno's own box: it is the message itself.
 	Voice bool `json:"voice"`
+	// Mentions are the conversations picked with "@": the text has "@" and the name of each one.
+	Mentions []junoMentionReq `json:"mentions"`
 }
 
 type junoMarkReq struct {
@@ -216,7 +218,11 @@ func handlePostJunoMessage(r *fastglue.Request) error {
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
-	question, answer, err := app.juno.post(auser.ID, req, files)
+	mentions, err := app.juno.mentions(auser.ID, req.Content, req.Mentions)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	question, answer, err := app.juno.post(auser.ID, req, files, mentions)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -330,10 +336,10 @@ func handleDecideJunoApproval(r *fastglue.Request) error {
 }
 
 // post stores a question, with its files, and the answer that waits for its turn.
-func (s *junoService) post(userID int, req junoMessageReq, files []int) (question, answer jmodels.Message, err error) {
+func (s *junoService) post(userID int, req junoMessageReq, files []int, mentions []jmodels.Mention) (question, answer jmodels.Message, err error) {
 	s.posting.Lock()
 	defer s.posting.Unlock()
-	if question, err = s.store.Insert(userID, jmodels.RoleUser, jmodels.StatusDone, req.Content, req.ReplyTo); err != nil {
+	if question, err = s.store.Insert(userID, jmodels.RoleUser, jmodels.StatusDone, req.Content, req.ReplyTo, mentions...); err != nil {
 		return question, answer, err
 	}
 	if len(files) > 0 {
@@ -593,6 +599,8 @@ type junoTurn struct {
 	ip    net.IP
 	msg   jmodels.Message
 	limit *time.Timer
+	// thread is the chat with an assistant it answers in, or nil in Juno's own conversation.
+	thread *junoThread
 	// working is set while it holds one of the slots.
 	working bool
 
@@ -638,6 +646,7 @@ func (t *junoTurn) work(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return t.app.ai.RunLive(ctx, ai.LiveRun{
+		AgentID:  t.user.ID,
 		System:   t.instructions(),
 		History:  history,
 		Lighter:  withoutEarlierFiles(history),
@@ -649,6 +658,10 @@ func (t *junoTurn) work(ctx context.Context) (string, error) {
 
 // save stores the answer as it is and shows it to the agent, unless it is gone from the conversation.
 func (t *junoTurn) save() error {
+	if t.thread != nil {
+		t.showProgress()
+		return nil
+	}
 	t.pushedAt, t.savedAt = time.Now(), time.Now()
 	if err := t.store.UpdateAnswer(&t.msg); err != nil {
 		return err
@@ -725,6 +738,10 @@ func (t *junoTurn) beforeCalls(ctx context.Context, text string, calls []aimodel
 		actions = append(actions, action)
 	}
 	ask, reason := t.needConfirmation(actions)
+	if t.thread != nil {
+		t.refuseInThread(ask, refused)
+		ask = nil
+	}
 	if len(ask) > 0 {
 		approved, err := t.confirm(ctx, ask, reason)
 		if err != nil {

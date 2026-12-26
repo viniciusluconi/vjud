@@ -1,6 +1,6 @@
 -- name: get-messages
 -- The newest messages first. $2 is the message they come before, 0 for the last ones.
-SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred,
+SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred, m.mentions,
     q.uuid AS quote_uuid, q.role AS quote_role, LEFT(q.content, 300) AS quote_text, COUNT(*) OVER () AS total
 FROM juno_messages m
 LEFT JOIN juno_messages q ON q.id = m.reply_to_id
@@ -10,7 +10,7 @@ LIMIT $3;
 
 -- name: get-messages-from
 -- Everything from a message on, for a page that jumps to an old one.
-SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred,
+SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred, m.mentions,
     q.uuid AS quote_uuid, q.role AS quote_role, LEFT(q.content, 300) AS quote_text
 FROM juno_messages m
 LEFT JOIN juno_messages q ON q.id = m.reply_to_id
@@ -18,14 +18,14 @@ WHERE m.user_id = $1 AND m.id >= $2
 ORDER BY m.id DESC;
 
 -- name: get-message
-SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred,
+SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred, m.mentions,
     q.uuid AS quote_uuid, q.role AS quote_role, LEFT(q.content, 300) AS quote_text
 FROM juno_messages m
 LEFT JOIN juno_messages q ON q.id = m.reply_to_id
 WHERE m.user_id = $1 AND m.uuid = $2;
 
 -- name: search-messages
-SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred,
+SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred, m.mentions,
     NULL AS quote_uuid, NULL AS quote_role, NULL AS quote_text
 FROM juno_messages m
 WHERE m.user_id = $1
@@ -35,7 +35,7 @@ ORDER BY m.id DESC
 LIMIT $3;
 
 -- name: get-next-queued
-SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred,
+SELECT m.id, m.created_at, m.updated_at, m.uuid, m.user_id, m.role, m.status, m.content, m.error, m.reply_to_id, m.steps, m.approval, m.reaction, m.feedback, m.starred, m.mentions,
     NULL AS quote_uuid, NULL AS quote_role, NULL AS quote_text
 FROM juno_messages m
 WHERE m.user_id = $1 AND m.status = 'queued'
@@ -43,8 +43,8 @@ ORDER BY m.id
 LIMIT 1;
 
 -- name: insert-message
-INSERT INTO juno_messages (user_id, role, status, content, reply_to_id)
-VALUES ($1, $2, $3, $4, (SELECT id FROM juno_messages WHERE user_id = $1 AND uuid = NULLIF($5, '')::uuid))
+INSERT INTO juno_messages (user_id, role, status, content, reply_to_id, mentions)
+VALUES ($1, $2, $3, $4, (SELECT id FROM juno_messages WHERE user_id = $1 AND uuid = NULLIF($5, '')::uuid), $6)
 RETURNING uuid;
 
 -- name: update-answer

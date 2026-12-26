@@ -633,6 +633,10 @@ const markJunoMessage = (uuid, data) => http.put(`/api/v1/juno/messages/${uuid}/
 const deleteJunoMessages = (data) =>
   http.delete('/api/v1/juno/messages', { data, headers: { 'Content-Type': 'application/json' } })
 const getJunoFiles = () => http.get('/api/v1/juno/files')
+const getJunoCommands = () => http.get('/api/v1/juno/commands')
+const getJunoConversations = (q) => http.get('/api/v1/juno/conversations', { params: { q } })
+const getJunoMemories = () => http.get('/api/v1/juno/memories')
+const deleteJunoMemory = (id) => http.delete(`/api/v1/juno/memories/${id}`)
 const stopJuno = () => http.post('/api/v1/juno/stop')
 const decideJunoApproval = (data) => http.post('/api/v1/juno/approval', data)
 const getCopilotMessages = (conversationUUID) =>
@@ -988,6 +992,10 @@ export default {
   markJunoMessage,
   deleteJunoMessages,
   getJunoFiles,
+  getJunoCommands,
+  getJunoConversations,
+  getJunoMemories,
+  deleteJunoMemory,
   stopJuno,
   decideJunoApproval,
   getCopilotMessages,

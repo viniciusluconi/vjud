@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx/types"
+	"github.com/volatiletech/null/v9"
 )
 
 const (
@@ -33,6 +34,7 @@ const (
 	KnowledgeSourceManual       = "manual"
 	KnowledgeSourceConversation = "conversation"
 	KnowledgeSourceURL          = "url"
+	KnowledgeSourceMemory       = "memory"
 
 	ToolInvocationCopilot = "copilot"
 	ToolInvocationReply   = "generate_reply"
@@ -99,6 +101,33 @@ type KnowledgeBaseItem struct {
 	// EmbeddedFingerprint is the content+model+dimensions signature last successfully embedded; empty means it needs (re)embedding.
 	EmbeddedFingerprint string `db:"embedded_fingerprint" json:"-"`
 }
+
+// Who a memory is for.
+const (
+	// MemoryForEveryone reaches every AI chat, the ones that answer customers included.
+	MemoryForEveryone = "everyone"
+	// MemoryForTeam reaches only what the agents use: it may be internal.
+	MemoryForTeam = "team"
+	// MemoryForMe reaches only the agent who taught it.
+	MemoryForMe = "me"
+)
+
+// Memory is something the team told the AI to keep in mind in every conversation.
+type Memory struct {
+	ID        int       `db:"id" json:"id"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+	// UserID is who taught it.
+	UserID  null.Int `db:"user_id" json:"-"`
+	Scope   string   `db:"scope" json:"scope"`
+	Title   string   `db:"title" json:"title"`
+	Content string   `db:"content" json:"content"`
+	// KnowledgeBaseID is the item with the details, when they do not fit here.
+	KnowledgeBaseID null.Int `db:"knowledge_base_id" json:"knowledge_base_id"`
+}
+
+// Shared reports whether it reaches more than the agent who taught it.
+func (m Memory) Shared() bool { return m.Scope != MemoryForMe }
 
 // HelpArticleItem is the minimal help_articles projection the embedding reconciler needs.
 type HelpArticleItem struct {

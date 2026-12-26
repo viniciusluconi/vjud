@@ -52,6 +52,7 @@ type Message struct {
 	Reaction  string      `db:"reaction" json:"reaction"`
 	Feedback  string      `db:"feedback" json:"feedback"`
 	Starred   bool        `db:"starred" json:"starred"`
+	Mentions  Mentions    `db:"mentions" json:"mentions"`
 	QuoteUUID null.String `db:"quote_uuid" json:"-"`
 	QuoteRole null.String `db:"quote_role" json:"-"`
 	QuoteText null.String `db:"quote_text" json:"-"`
@@ -128,6 +129,32 @@ func (s *Steps) Scan(src any) error {
 		return err
 	}
 	return json.Unmarshal(b, (*[]Step)(s))
+}
+
+// Mention is a conversation the agent named in a message, where the text says "@" and Name.
+type Mention struct {
+	Name   string `json:"name"`
+	UUID   string `json:"uuid"`
+	Number string `json:"number"`
+}
+
+type Mentions []Mention
+
+func (m Mentions) Value() (driver.Value, error) {
+	if len(m) == 0 {
+		return "[]", nil
+	}
+	b, err := json.Marshal([]Mention(m))
+	return string(b), err
+}
+
+func (m *Mentions) Scan(src any) error {
+	*m = Mentions{}
+	b, err := jsonBytes(src)
+	if err != nil || len(b) == 0 {
+		return err
+	}
+	return json.Unmarshal(b, (*[]Mention)(m))
 }
 
 // Approval is what Juno will only do once the agent confirms.

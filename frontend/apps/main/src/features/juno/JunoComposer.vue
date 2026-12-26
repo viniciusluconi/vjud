@@ -6,6 +6,7 @@
       class="chat-composer relative flex min-h-[52px] min-w-0 flex-col rounded-b-[26px] p-1.5"
       :class="replyTo || hasFiles ? 'rounded-t-[14px]' : 'rounded-t-[26px]'"
     >
+      <JunoComposerMenu :id="menuId" :menu="menu" />
       <div v-if="replyTo" class="flex items-center gap-1 pb-1.5">
         <JunoQuote :quote="{ uuid: replyTo.uuid, role: replyTo.role, text: replyTo.content }" compact class="flex-1" @open="(uuid) => emit('jump', uuid)" />
         <Button
@@ -59,9 +60,18 @@
             v-model="store.draft"
             rows="1"
             class="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground lg:text-[15px]"
-            :placeholder="t('globals.terms.typeMessage')"
+            :placeholder="t(isMobile ? 'globals.terms.typeMessage' : 'juno.placeholder')"
             :aria-label="t('globals.terms.typeMessage')"
+            aria-autocomplete="list"
+            :aria-controls="menu.items.value.length ? menuId : undefined"
+            :aria-activedescendant="menu.items.value.length ? `${menuId}-${menu.selected.value}` : undefined"
+            @keydown="menu.onKeydown"
             @keydown.enter.exact="onEnter"
+            @input="menu.follow"
+            @keyup="menu.follow"
+            @click="menu.follow"
+            @focus="onFocus"
+            @blur="menu.focused.value = false"
             @paste="onPaste"
           />
           <Tooltip v-if="canStop">
@@ -106,8 +116,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onDeactivated, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { storeToRefs } from 'pinia'
 import { useElementSize } from '@vueuse/core'
 import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import IconClose from '~icons/material-symbols/close-outline-rounded'
@@ -134,8 +145,11 @@ import ReplyBoxAttachmentPreview from '@main/features/conversation/message/attac
 import VoiceRecorder from '@main/features/conversation/voice/VoiceRecorder.vue'
 import { canRecordVoice } from '@main/features/conversation/voice/useVoiceRecorder'
 import { useJunoStore } from '@main/stores/juno'
+import JunoComposerMenu from './JunoComposerMenu.vue'
 import JunoQuote from './JunoQuote.vue'
 import JunoSendIcon from './JunoSendIcon.vue'
+import { mentionsIn } from './composerMenu'
+import { useComposerMenu } from './useComposerMenu'
 
 const MAX_INPUT_PX = 160
 const ATTACH = [
@@ -160,6 +174,14 @@ const inputEl = ref(null)
 const fileInput = ref(null)
 const recording = ref(false)
 const sending = ref(false)
+
+const menuId = useId()
+const { draft, draftMentions } = storeToRefs(store)
+const menu = useComposerMenu({ inputEl, draft, mentions: draftMentions })
+const onFocus = () => {
+  menu.focused.value = true
+  menu.follow()
+}
 
 const canRecord = canRecordVoice()
 const hasFiles = computed(() => mediaFiles.value.length + uploadingFiles.value.length > 0)
@@ -196,6 +218,7 @@ const insert = async (text) => {
   store.draft = store.draft.slice(0, start) + text + store.draft.slice(end)
   await nextTick()
   el.setSelectionRange(start + text.length, start + text.length)
+  menu.follow()
 }
 
 const pickFiles = (accept) => {
@@ -231,13 +254,16 @@ const submit = async () => {
   if (isEmpty.value || isUploading.value || sending.value) return
   const content = store.draft.trim()
   const files = mediaFiles.value
+  const mentions = mentionsIn(content, store.draftMentions)
   // What is typed or attached from here on is the next message.
   store.draft = ''
+  store.draftMentions = []
   setMediaFiles([])
   sending.value = true
   focus()
-  if (!(await post({ content, attachments: files.map((file) => file.id) }))) {
+  if (!(await post({ content, mentions, attachments: files.map((file) => file.id) }))) {
     store.draft = [content, store.draft].filter(Boolean).join('\n')
+    store.draftMentions = [...mentions, ...store.draftMentions]
     setMediaFiles([...files, ...mediaFiles.value])
   }
   sending.value = false
@@ -245,7 +271,8 @@ const submit = async () => {
 
 // Enter sends on a computer; on a phone it starts a new line, as in WhatsApp.
 const onEnter = (event) => {
-  if (isMobile.value || event.isComposing) return
+  // The list open over the box took it.
+  if (isMobile.value || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
   submit()
 }
@@ -261,5 +288,15 @@ const sendVoice = async (recording) => {
 
 const stop = () => store.stop().catch(toastError)
 
-defineExpose({ focus, uploadFiles })
+/** Begins a message with a command, by its key, and leaves the cursor after it. */
+const startCommand = async (key) => {
+  await store.loadCommands()
+  const command = store.commands.find((one) => one.key === key)
+  if (!command) return
+  const text = `/${command.name} `
+  // What was being written becomes what the command is about.
+  await menu.write({ text: text + store.draft.replace(/^\s*\/\S*\s*/, ''), caret: text.length })
+}
+
+defineExpose({ focus, uploadFiles, startCommand })
 </script>

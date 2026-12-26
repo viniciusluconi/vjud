@@ -320,6 +320,10 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/api/v1/juno/messages/search", auth(handleSearchJunoMessages))
 	g.PUT("/api/v1/juno/messages/{uuid}/mark", auth(handleMarkJunoMessage))
 	g.GET("/api/v1/juno/files", auth(handleGetJunoFiles))
+	g.GET("/api/v1/juno/commands", auth(handleGetJunoCommands))
+	g.GET("/api/v1/juno/conversations", auth(handleGetJunoConversations))
+	g.GET("/api/v1/juno/memories", auth(handleGetJunoMemories))
+	g.DELETE("/api/v1/juno/memories/{id}", auth(handleDeleteJunoMemory))
 	g.POST("/api/v1/juno/stop", auth(handleStopJuno))
 	g.POST("/api/v1/juno/approval", auth(handleDecideJunoApproval))
 

@@ -138,6 +138,10 @@ type queries struct {
 	DeleteEmbeddingsBySourceType *sqlx.Stmt `query:"delete-embeddings-by-source-type"`
 	GetAllEmbeddings             *sqlx.Stmt `query:"get-all-embeddings"`
 	GetTags                      *sqlx.Stmt `query:"get-tags"`
+	GetMemories                  *sqlx.Stmt `query:"get-memories"`
+	InsertMemory                 *sqlx.Stmt `query:"insert-memory"`
+	UpdateMemory                 *sqlx.Stmt `query:"update-memory"`
+	DeleteMemory                 *sqlx.Stmt `query:"delete-memory"`
 	GetTools                     *sqlx.Stmt `query:"get-tools"`
 	GetTool                      *sqlx.Stmt `query:"get-tool"`
 	GetEnabledToolsByIDs         *sqlx.Stmt `query:"get-enabled-tools-by-ids"`

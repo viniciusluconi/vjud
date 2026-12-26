@@ -5,7 +5,7 @@ import { createApp, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import texts from '../../../../../../i18n/pt-BR.json'
 
-const api = vi.hoisted(() => ({ sendAIThreadMessage: vi.fn(), getAIThreads: vi.fn() }))
+const api = vi.hoisted(() => ({ sendAIThreadMessage: vi.fn(), getAIThreads: vi.fn(), getJunoCommands: vi.fn(), getJunoConversations: vi.fn() }))
 vi.mock('@main/api', () => ({ default: api }))
 import AIThreadComposer from './AIThreadComposer.vue'
 
@@ -88,4 +88,41 @@ it('keeps what is written with the assistant it is for', async () => {
   assistant.value = 8
   await settle()
   expect(box().value).toBe('Pode sim')
+})
+
+const press = async (key) => {
+  box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  await settle()
+}
+const options = () => [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent)
+
+it('has the commands and the conversations of Juno', async () => {
+  replyTo.value = null
+  api.getJunoCommands.mockResolvedValue({
+    data: {
+      data: [
+        { key: 'learn', name: 'aprender', description: 'Ensina', hint: 'o que lembrar', needs: 'text' },
+        { key: 'summarize', name: 'resumir', description: 'Resume', hint: '@conversa', needs: 'conversation' }
+      ]
+    }
+  })
+  api.getJunoConversations.mockResolvedValue({ data: { data: [{ uuid: 'c1', number: '901', name: 'João Souza', phone: '', inbox: '' }] } })
+  api.sendAIThreadMessage.mockResolvedValue({ data: { data: { id: 2, uuid: 'm2', assistant_id: 8 } } })
+  box().focus()
+  await type('/')
+  expect(options()).toHaveLength(2)
+  await press('ArrowDown')
+  await press('Enter')
+  expect(box().value).toBe('/resumir @')
+  await vi.waitFor(() => expect(options()[0]).toContain('João Souza'))
+  await press('Enter')
+  expect(box().value).toBe('/resumir @João Souza ')
+  expect(api.sendAIThreadMessage).not.toHaveBeenCalled()
+  await press('Enter')
+  expect(api.sendAIThreadMessage).toHaveBeenCalledWith(8, {
+    content: '/resumir @João Souza',
+    reply_to: '',
+    mentions: [{ uuid: 'c1', name: 'João Souza' }]
+  })
+  expect(box().value).toBe('')
 })

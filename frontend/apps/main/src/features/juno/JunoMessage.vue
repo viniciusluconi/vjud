@@ -91,7 +91,8 @@
             <p
               v-if="message.content"
               class="native-html whitespace-pre-wrap break-words [overflow-wrap:anywhere] after:inline-block after:h-px after:w-[var(--juno-meta)]"
-              v-html="formatWhatsAppText(message.content)"
+              @click="openMention"
+              v-html="linkMentions(formatWhatsAppText(message.content), message.mentions)"
             />
             <div v-else class="h-4" />
           </template>
@@ -201,7 +202,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import IconBlock from '~icons/material-symbols/block-outline-rounded'
 import IconCheck from '~icons/material-symbols/check-outline-rounded'
@@ -234,6 +235,7 @@ import JunoApproval from './JunoApproval.vue'
 import JunoMessageMenu from './JunoMessageMenu.vue'
 import JunoQuote from './JunoQuote.vue'
 import JunoThinking from './JunoThinking.vue'
+import { linkMentions, mentionOf } from './composerMenu'
 import { actionSteps, copiedText, currentStep, isActive, isMine, stepRoute, toolSteps } from './junoMessages'
 
 const STEP_MARKS = {
@@ -255,6 +257,7 @@ const emit = defineEmits(['reply', 'jump', 'details', 'select', 'toggle', 'delet
 const { t, locale } = useI18n()
 const emitter = useEmitter()
 const store = useJunoStore()
+const router = useRouter()
 const mediaViewer = useMediaViewerStore()
 const documentViewer = useDocumentViewerStore()
 
@@ -302,6 +305,11 @@ const mark = async (fields) => {
 
 const copy = async () => {
   if (await copyText(copiedText(props.message))) toast(t('globals.messages.copied'))
+}
+
+const openMention = (event) => {
+  const uuid = mentionOf(event)
+  if (uuid) router.push({ name: 'inbox-conversation', params: { type: 'all', uuid } })
 }
 
 const openAllReactions = () => {

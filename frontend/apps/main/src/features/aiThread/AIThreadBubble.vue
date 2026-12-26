@@ -114,6 +114,10 @@
                 </span>
               </p>
 
+              <!-- What the team asked, being answered or ready. -->
+              <JunoThinking v-else-if="message.status === 'working'" :label="message.content" />
+              <JunoAnswer v-else-if="meta.html" :html="meta.html" />
+
               <!-- A request or note laid out as the team note it replaces. -->
               <template v-else-if="structured">
                 <dl v-if="lines.length" class="space-y-0.5">
@@ -143,7 +147,12 @@
                 </template>
               </template>
 
-              <div v-else class="whitespace-pre-wrap" v-html="formatWhatsAppText(message.content)" />
+              <div
+                v-else
+                class="native-html whitespace-pre-wrap"
+                @click="openMention"
+                v-html="linkMentions(formatWhatsAppText(message.content), meta.mentions)"
+              />
 
               <!-- What the team said about a return or a message, used when the assistant writes it. -->
               <div v-if="meta.guidance?.length" class="mt-2 text-xs text-muted-foreground">
@@ -245,6 +254,9 @@ import { useAIThreadStore } from '@main/stores/aiThread'
 import { useUserStore } from '@main/stores/user'
 import { personColor } from '@shared-ui/utils/avatar'
 import { formatWhatsAppText } from '@main/features/conversation/message/whatsappFormat.js'
+import JunoAnswer from '@main/features/juno/JunoAnswer.vue'
+import JunoThinking from '@main/features/juno/JunoThinking.vue'
+import { linkMentions, mentionOf } from '@main/features/juno/composerMenu'
 import AIThreadQuote from './AIThreadQuote.vue'
 import {
   AUTHOR_AI,
@@ -361,6 +373,11 @@ const fullTime = computed(() => {
   const date = new Date(props.message.created_at)
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(locale.value)
 })
+
+function openMention (event) {
+  const uuid = mentionOf(event)
+  if (uuid) router.push({ name: 'inbox-conversation', params: { type: route.params.type || 'all', uuid } })
+}
 
 async function act (action) {
   if (busy.value) return

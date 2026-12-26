@@ -59,6 +59,11 @@ func (m *Manager) newAgentRun(systemPrompt string, history []models.ChatMessage,
 		}
 		systemPrompt += "Workspace admin instructions (follow these, they take precedence on tone and format):\n" + instructions
 	}
+	if appendWorkspaceInstructions {
+		if memory := m.teamMemoryPrompt(scope.AgentID); memory != "" {
+			systemPrompt += "\n\n" + memory
+		}
+	}
 
 	registry, defs, err := m.buildToolRegistry(tctx, allowedToolIDs, includeBuiltinSearch, extra)
 	if err != nil {

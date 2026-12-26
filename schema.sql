@@ -727,6 +727,22 @@ CREATE TABLE ai_knowledge_base (
 );
 CREATE INDEX index_ai_knowledge_base_on_type_enabled ON ai_knowledge_base(type, enabled);
 
+-- What the team told the AI to remember. 'everyone' goes into every AI chat, the ones that answer customers included; 'team' only into the ones
+-- the agents use, and 'me' only into those of the agent who taught it. Longer details are in a knowledge base item.
+DROP TABLE IF EXISTS ai_memories CASCADE;
+CREATE TABLE ai_memories (
+	id SERIAL PRIMARY KEY,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	user_id BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
+	scope TEXT NOT NULL,
+	title TEXT NOT NULL,
+	content TEXT NOT NULL,
+	knowledge_base_id INTEGER NULL REFERENCES ai_knowledge_base(id) ON DELETE SET NULL,
+	CONSTRAINT constraint_ai_memories_on_scope CHECK (scope IN ('everyone', 'team', 'me'))
+);
+CREATE INDEX index_ai_memories_on_scope_user_id ON ai_memories(scope, user_id);
+
 DROP TABLE IF EXISTS embeddings CASCADE;
 CREATE TABLE embeddings (
 	id BIGSERIAL PRIMARY KEY,
@@ -940,6 +956,7 @@ CREATE TABLE juno_messages (
 	reaction TEXT NOT NULL DEFAULT '',
 	feedback TEXT NOT NULL DEFAULT '',
 	starred BOOLEAN NOT NULL DEFAULT FALSE,
+	mentions JSONB NOT NULL DEFAULT '[]'::jsonb,
 	CONSTRAINT constraint_juno_messages_on_uuid UNIQUE ("uuid"),
 	CONSTRAINT constraint_juno_messages_on_role CHECK ("role" IN ('user', 'assistant')),
 	CONSTRAINT constraint_juno_messages_on_status CHECK (status IN ('done', 'queued', 'running', 'waiting', 'failed', 'stopped')),

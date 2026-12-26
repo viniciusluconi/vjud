@@ -63,6 +63,8 @@ var (
 		"act_on_message":      true,
 		"find_panel_actions":  true,
 		"run_panel_action":    true,
+		"learn":               true,
+		"forget":              true,
 	}
 
 	// allowedToolMethods are the HTTP methods a custom tool may use: GET reads, POST writes.

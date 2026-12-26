@@ -15,7 +15,11 @@ const api = vi.hoisted(() => ({
   decideJunoApproval: vi.fn(),
   getJunoFiles: vi.fn(),
   stopJuno: vi.fn(),
-  uploadMedia: vi.fn()
+  uploadMedia: vi.fn(),
+  getJunoCommands: vi.fn(),
+  getJunoConversations: vi.fn(),
+  getJunoMemories: vi.fn(),
+  deleteJunoMemory: vi.fn()
 }))
 vi.mock('@main/api', () => ({ default: api }))
 // There is no microphone here: the recorder hands over what it recorded at the click.
@@ -348,4 +352,81 @@ describe('the drawer', () => {
     expect(drawerPercent()).toBe(0)
     expect(page$('aside').className).toContain('absolute inset-0')
   })
+})
+
+describe('the lists over the box', () => {
+  const commands = [
+    { key: 'learn', name: 'aprender', description: 'Ensina algo para a IA lembrar em todos os chats', hint: 'o que lembrar ou como agir', needs: 'text' },
+    { key: 'today', name: 'hoje', description: 'Prazos, audiências e clientes esperando', hint: '', needs: '' },
+    { key: 'summarize', name: 'resumir', description: 'Resume uma conversa', hint: '@conversa', needs: 'conversation' }
+  ]
+  const conversations = [
+    { uuid: 'c1', number: '901', name: 'João Souza', phone: '+55 45 99990-0001', inbox: 'Escritório', last_message_at: '2026-12-24T12:00:00Z' },
+    { uuid: 'c2', number: '902', name: 'Joana Dias', phone: '+55 45 99990-0002', inbox: 'Escritório', last_message_at: null }
+  ]
+  const box = () => page$('textarea')
+  const type = async (text) => {
+    box().value = text
+    box().dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+  }
+  const press = async (key) => {
+    box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await settle()
+  }
+  const options = () => [...document.querySelectorAll('[role="option"]')]
+  beforeEach(async () => {
+    api.getJunoCommands.mockResolvedValue({ data: { data: commands } })
+    api.getJunoConversations.mockResolvedValue({ data: { data: conversations } })
+    await open([message(1, { html: '<p>Oi! Como posso ajudar?</p>', content: 'Oi! Como posso ajudar?' })])
+    box().focus()
+  })
+
+  it('has the commands', async () => {
+    await type('/')
+    expect(options().map((el) => el.querySelector('.font-semibold').textContent)).toEqual(['/aprender', '/hoje', '/resumir'])
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[0].id)
+    await press('Escape')
+    expect(options()).toEqual([])
+  })
+
+  it('has the conversations, which go with the message', async () => {
+    api.sendJunoMessage.mockReturnValue(new Promise(() => {}))
+    await type('/resumir @jo')
+    await vi.waitFor(() => expect(options()).toHaveLength(2))
+    await settle()
+    options()[1].click()
+    await settle()
+    expect(box().value).toBe('/resumir @Joana Dias ')
+    await press('Enter')
+    expect(api.sendJunoMessage).toHaveBeenCalledWith({
+      content: '/resumir @Joana Dias', attachments: [], reply_to: '', voice: false, mentions: [{ uuid: 'c2', name: 'Joana Dias' }]
+    })
+  })
+
+  it('says what to write after a command', async () => {
+    await type('/')
+    await press('Enter')
+    expect(box().value).toBe('/aprender ')
+    expect(options()).toEqual([])
+    expect(document.body.textContent).toContain('o que lembrar ou como agir')
+  })
+})
+
+it('shows what the AI remembers and forgets it', async () => {
+  const memory = (id, fields) => ({ id, content: 'Fechado de 20/12 a 6/1.', knowledge_base_id: null, can_delete: true, ...fields })
+  api.getJunoMemories.mockResolvedValue({
+    data: { data: [memory(1, { scope: 'everyone', title: 'Recesso', knowledge_base_id: 4 }), memory(2, { scope: 'me', title: 'Respostas curtas', content: 'Seja breve.' }), memory(3, { scope: 'team', title: 'Metas', can_delete: false })] }
+  })
+  api.deleteJunoMemory.mockResolvedValue({ data: { data: true } })
+  await open([message(1, { html: '<p>Oi</p>' })])
+  await click(button(t('juno.info')))
+  await click(button(t('juno.memory.title')))
+  const forget = (title) => button(t('juno.memory.forget').replace('{title}', title))
+  expect(forget('Metas')).toBeUndefined()
+  await click(forget('Recesso'))
+  await click(button(t('globals.messages.delete')))
+  expect(api.deleteJunoMemory).toHaveBeenCalledWith(1)
+  expect(forget('Recesso')).toBeUndefined()
+  expect(forget('Respostas curtas')).toBeTruthy()
 })

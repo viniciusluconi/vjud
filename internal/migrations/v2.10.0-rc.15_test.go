@@ -18,6 +18,8 @@ func TestV2_10_0_RC15(t *testing.T) {
 	// Twice, because an interrupted upgrade runs again.
 	require.NoError(t, V2_10_0_RC15(db, nil, nil))
 	require.NoError(t, V2_10_0_RC15(db, nil, nil))
+	// The conversations a message mentions came later.
+	require.NoError(t, V2_10_0_RC19(db, nil, nil))
 	require.Equal(t, want, describeTable(t, db, "juno_messages"))
 }
 

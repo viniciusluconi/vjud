@@ -210,6 +210,7 @@ SELECT
     TRIM(contact.first_name || ' ' || COALESCE(contact.last_name, '')) AS contact_name,
     COALESCE(contact.email, '') AS contact_email,
     COALESCE((SELECT identifier FROM contact_channel_identities WHERE contact_id = contact.id AND channel = 'whatsapp' AND identifier NOT LIKE '%.%' ORDER BY id LIMIT 1), contact.phone_number, '') AS contact_phone,
+    contact.avatar_url AS contact_avatar_url,
     TRIM(COALESCE(assignee.first_name, '') || ' ' || COALESCE(assignee.last_name, '')) AS assignee_name,
     COALESCE(teams.name, '') AS team_name,
     COALESCE((SELECT ARRAY_AGG(tags.name ORDER BY tags.name) FROM conversation_tags JOIN tags ON tags.id = conversation_tags.tag_id WHERE conversation_tags.conversation_id = conversations.id), '{}') AS tags,

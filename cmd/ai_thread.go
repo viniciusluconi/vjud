@@ -2,12 +2,14 @@ package main
 
 import (
 	"errors"
+	"net"
 	"slices"
 	"strconv"
 
 	"github.com/abhinavxd/libredesk/internal/aiagent"
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	"github.com/abhinavxd/libredesk/internal/httputil"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -20,6 +22,8 @@ import (
 type aiThreadPostReq struct {
 	Content string `json:"content"`
 	ReplyTo string `json:"reply_to"`
+	// Mentions are the conversations picked with "@": the text has "@" and the name of each one.
+	Mentions []junoMentionReq `json:"mentions"`
 }
 
 type aiThreadActionReq struct {
@@ -99,7 +103,8 @@ func handleGetAIThreadOpen(r *fastglue.Request) error {
 	return r.SendEnvelope(msgs)
 }
 
-// handlePostAIThreadMessage writes a team message in a thread, usually a reply to a request.
+// handlePostAIThreadMessage writes a team message in a thread, usually a reply to a request. A command, or a message about
+// conversations picked with "@", is answered there (juno_thread.go).
 func handlePostAIThreadMessage(r *fastglue.Request) error {
 	app := r.Context.(*App)
 	id, err := threadAssistantID(r)
@@ -113,6 +118,17 @@ func handlePostAIThreadMessage(r *fastglue.Request) error {
 	var req aiThreadPostReq
 	if err := r.Decode(&req, "json"); err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+	}
+	mentions, err := app.juno.mentions(user.ID, req.Content, req.Mentions)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	if app.juno.answersInThread(id, req.Content, req.ReplyTo, mentions) {
+		question, err := app.juno.askInThread(id, req.Content, req.ReplyTo, mentions, user, net.ParseIP(httputil.ClientIP(r.RequestCtx, app.clientIPHeader)))
+		if err != nil {
+			return sendThreadError(r, err)
+		}
+		return r.SendEnvelope(question)
 	}
 	msg, err := app.aiAgent.PostAgentThreadMessage(id, req.Content, req.ReplyTo, user.ID, user.FullName())
 	if err != nil {

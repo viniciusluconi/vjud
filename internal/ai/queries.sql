@@ -102,6 +102,22 @@ SELECT id, name FROM tags ORDER BY id;
 -- name: get-all-embeddings
 SELECT id, source_type, source_id, chunk_text, embedding, dimensions FROM embeddings;
 
+-- name: get-memories
+-- The shared ones and the agent's own ($1), oldest first.
+SELECT id, created_at, updated_at, user_id, scope, title, content, knowledge_base_id FROM ai_memories
+WHERE scope <> 'me' OR user_id = $1 ORDER BY updated_at, id;
+
+-- name: insert-memory
+INSERT INTO ai_memories (user_id, scope, title, content, knowledge_base_id)
+VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at, updated_at, user_id, scope, title, content, knowledge_base_id;
+
+-- name: update-memory
+UPDATE ai_memories SET user_id = $2, scope = $3, title = $4, content = $5, knowledge_base_id = $6, updated_at = now()
+WHERE id = $1 RETURNING id, created_at, updated_at, user_id, scope, title, content, knowledge_base_id;
+
+-- name: delete-memory
+DELETE FROM ai_memories WHERE id = $1;
+
 -- name: get-tools
 SELECT id, created_at, updated_at, name, display_name, description, url, method, auth, parameters, enabled, requires_verification, copilot_enabled, generate_reply_enabled, requires_agent_approval FROM ai_tools ORDER BY updated_at DESC;
 

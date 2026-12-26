@@ -17,6 +17,11 @@
   </p>
   <div :class="PANEL_DIVIDER_CLASS" />
   <div class="p-2.5">
+    <button type="button" :class="PANEL_ROW_CLASS" @click="emit('open', 'memories')">
+      <IconPsychology :class="PANEL_ICON_CLASS" aria-hidden="true" />
+      <span class="flex-1">{{ t('juno.memory.title') }}</span>
+      <IconChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
+    </button>
     <button type="button" :class="PANEL_ROW_CLASS" @click="emit('open', 'files')">
       <IconPermMedia :class="PANEL_ICON_CLASS" aria-hidden="true" />
       <span class="flex-1">{{ t('juno.files') }}</span>
@@ -63,6 +68,7 @@ import IconDoNotDisturbOn from '~icons/material-symbols/do-not-disturb-on-outlin
 import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import IconInfo from '~icons/material-symbols/info-outline-rounded'
 import IconPermMedia from '~icons/material-symbols/perm-media-outline-rounded'
+import IconPsychology from '~icons/material-symbols/psychology-outline-rounded'
 import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import IconStar from '~icons/material-symbols/star-outline-rounded'
 import IconVerifiedFilled from '~icons/material-symbols/verified-rounded'

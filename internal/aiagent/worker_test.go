@@ -87,10 +87,10 @@ func TestSplitArticleSources(t *testing.T) {
 }
 
 func TestArticleCitationPrompt(t *testing.T) {
-	if strings.Contains(buildSystemPrompt(models.Assistant{}), "[[cite:") {
+	if strings.Contains(buildSystemPrompt(models.Assistant{}, ""), "[[cite:") {
 		t.Fatal("disabled assistant requests article references")
 	}
-	if !strings.Contains(buildSystemPrompt(models.Assistant{CitationsEnabled: true}), "[[cite:") {
+	if !strings.Contains(buildSystemPrompt(models.Assistant{CitationsEnabled: true}, ""), "[[cite:") {
 		t.Fatal("enabled assistant does not request article references")
 	}
 }
