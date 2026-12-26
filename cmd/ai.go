@@ -364,23 +364,23 @@ func handleAIGenerateReply(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 	transcript := ""
+	tctx := ai.ToolContext{}
 	var conv *cmodels.Conversation
 	if req.ConversationUUID != "" {
 		conv, err = enforceAIConversationAccess(r, req.ConversationUUID)
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}
+		tctx = agentToolContext(app, conv)
 		transcript = conversationContext(app, conv)
 	}
 	toolIDs := []int(nil)
-	tctx := ai.ToolContext{}
 	scope := ai.AgentRunScope{AgentID: auser.ID, Surface: aimodels.ToolInvocationReply}
 	if conv != nil {
 		toolIDs, err = app.ai.GetEnabledGenerateReplyToolIDs()
 		if err != nil {
 			return sendErrorEnvelope(r, err)
 		}
-		tctx = agentToolContext(conv)
 		scope.ConversationID = conv.ID
 		scope.ConversationUUID = conv.UUID
 		app.ai.ClearPendingAgentRuns(scope)
@@ -515,8 +515,9 @@ func handleAICopilot(r *fastglue.Request) error {
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
+	tctx := agentToolContext(app, conv)
 	convoContext := conversationContext(app, conv)
-	resp, err := app.ai.Copilot(r.RequestCtx, convoContext, history, agentToolContext(conv), copilotTools(app, user, conv), persona, toolIDs, scope)
+	resp, err := app.ai.Copilot(r.RequestCtx, convoContext, history, tctx, copilotTools(app, user, conv), persona, toolIDs, scope)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -679,8 +680,16 @@ func decideAIToolRun(r *fastglue.Request, approved bool) (aimodels.AgentRunResul
 	return resp, nil
 }
 
-func agentToolContext(conv *cmodels.Conversation) ai.ToolContext {
+// agentToolContext tells the custom tools who the customer is and their last message: an action that needs the customer's
+// confirmation compares it with the message it was proposed in. Get it before the transcript, so that a message the AI
+// has not read never counts as the confirmation.
+func agentToolContext(app *App, conv *cmodels.Conversation) ai.ToolContext {
+	messageUUID, err := app.conversation.LastContactMessageUUID(conv.ID)
+	if err != nil {
+		app.lo.Error("error finding the customer's last message for the ai tools", "conversation_uuid", conv.UUID, "error", err)
+	}
 	return ai.ToolContext{
+		MessageUUID:       messageUUID,
 		ContactID:         conv.Contact.ID,
 		ContactExternalID: conv.Contact.ExternalUserID.String,
 		ContactType:       conv.Contact.Type,

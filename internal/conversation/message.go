@@ -507,6 +507,17 @@ func (m *Manager) UpdateMessageSourceID(messageUUID, sourceID string) error {
 	return nil
 }
 
+// LastContactMessageUUID returns the last message that the conversation's own contact sent, or "" when there is none.
+func (m *Manager) LastContactMessageUUID(conversationID int) (string, error) {
+	var uuid string
+	err := m.db.Get(&uuid, `SELECT m.uuid FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id AND c.contact_id = m.sender_id
+		WHERE m.conversation_id = $1 AND m.type = 'incoming' AND m.sender_type = 'contact' ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, conversationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return uuid, err
+}
+
 // UpdateConversationLastInboundAt advances the clock gating business-initiated messages (WhatsApp 24h window).
 func (m *Manager) UpdateConversationLastInboundAt(conversationID int, at time.Time) error {
 	if at.IsZero() {
