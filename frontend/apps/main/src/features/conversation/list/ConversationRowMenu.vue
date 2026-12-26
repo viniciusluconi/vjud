@@ -25,7 +25,7 @@
           role="menuitemcheckbox"
           @select.prevent="toggleTag(name)"
         >
-          <IconSellFilled class="text-primary" aria-hidden="true" />
+          <TagIcon v-bind="tagStore.lookOfName(name)" />
           <span class="min-w-0 flex-1 truncate">{{ name }}</span>
           <IconCheck v-if="hasTag(name)" class="ml-auto text-primary" aria-hidden="true" />
         </component>
@@ -130,7 +130,6 @@ import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline
 import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
 import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
 import IconSell from '~icons/material-symbols/sell-outline-rounded'
-import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -149,6 +148,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/av
 import { useConversationStore } from '@main/stores/conversation'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import { useTagStore } from '@main/stores/tag'
 import { useUserStore } from '@main/stores/user'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'

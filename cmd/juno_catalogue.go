@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	agentmodels "github.com/abhinavxd/libredesk/internal/aiagent/models"
 	automodels "github.com/abhinavxd/libredesk/internal/automation/models"
 	bhmodels "github.com/abhinavxd/libredesk/internal/business_hours/models"
@@ -12,7 +14,7 @@ import (
 	rmodels "github.com/abhinavxd/libredesk/internal/role/models"
 	setmodels "github.com/abhinavxd/libredesk/internal/setting/models"
 	slamodels "github.com/abhinavxd/libredesk/internal/sla/models"
-	tagmodels "github.com/abhinavxd/libredesk/internal/tag/models"
+	"github.com/abhinavxd/libredesk/internal/tag"
 	teammodels "github.com/abhinavxd/libredesk/internal/team/models"
 	tmplmodels "github.com/abhinavxd/libredesk/internal/template/models"
 	vmodels "github.com/abhinavxd/libredesk/internal/view/models"
@@ -26,6 +28,9 @@ const (
 	paged        = "page, page_size (up to 100)"
 	flips        = "Switches it on or off: read its current state first."
 )
+
+// tagLook tells how the color and the icon of a tag are written.
+var tagLook = "color is #rrggbb and icon is one of " + strings.Join(tag.Icons, ", ") + "; empty for the app's own."
 
 // The bodies the handlers read into a struct of their own, or into a form.
 type (
@@ -99,8 +104,8 @@ var panelActions = []panelAction{
 	{area: "contacts", method: "DELETE", path: "/contacts/{id}/notes/{note_id}", does: "deletes a note about a contact."},
 
 	{area: "tags", method: "GET", path: "/tags", does: "the tags.", query: "q, " + paged},
-	{area: "tags", method: "POST", path: "/tags", does: "creates a tag.", body: tagmodels.Tag{}},
-	{area: "tags", method: "PUT", path: "/tags/{id}", does: "renames a tag.", body: tagmodels.Tag{}},
+	{area: "tags", method: "POST", path: "/tags", does: "creates a tag. " + tagLook, body: tagReq{}},
+	{area: "tags", method: "PUT", path: "/tags/{id}", does: "changes the name, color or icon of a tag; the name is always sent. " + tagLook, body: tagReq{}},
 	{area: "tags", method: "DELETE", path: "/tags/{id}", does: "deletes a tag and takes it off every conversation."},
 
 	{area: "macros", method: "GET", path: "/macros", does: "the macros: ready messages with actions."},

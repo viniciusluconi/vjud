@@ -30,6 +30,8 @@ vi.mock('@/stores/tag', () => ({
   useTagStore: () => ({
     tagOptions: [],
     tagNames: [],
+    lookOfName: () => ({}),
+    lookOfID: () => ({}),
     fetchTags: vi.fn(),
     searchTagNames: vi.fn(),
     searchTagOptions: vi.fn(),

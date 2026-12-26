@@ -68,12 +68,12 @@
           <span class="truncate">{{ item.team_name }}</span>
         </span>
         <span v-if="item.tags?.length" class="inline-flex items-center gap-1.5 flex-wrap">
-          <IconSell :class="METADATA_ICON_CLASS" aria-hidden="true" />
           <span
             v-for="tag in item.tags"
             :key="tag"
-            class="rounded-full bg-[var(--chat-hover-strong)] px-2 py-0.5"
+            class="inline-flex items-center gap-1 rounded-full bg-[var(--chat-hover-strong)] px-2 py-0.5"
           >
+            <TagIcon v-bind="tagStore.lookOfName(tag)" class="size-3.5 shrink-0" />
             {{ tag }}
           </span>
         </span>
@@ -87,13 +87,14 @@ import { computed } from 'vue'
 import { priorityLabel } from '@main/utils/conversation-labels'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconPerson from '~icons/material-symbols/person-outline-rounded'
-import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { formatFullTimestamp, getRelativeTime } from '@shared-ui/utils/datetime.js'
 import PriorityMarker from '@main/features/conversation/PriorityMarker.vue'
 import { plainWhatsAppText } from '@main/features/conversation/message/whatsappFormat'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
+import TagIcon from '@main/components/tag/TagIcon.vue'
+import { useTagStore } from '@main/stores/tag'
 import HighlightedText from './HighlightedText.vue'
 
 const METADATA_ICON_CLASS = 'size-4 shrink-0'
@@ -105,6 +106,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const tagStore = useTagStore()
 
 const fullName = (person) => [person?.first_name, person?.last_name].filter(Boolean).join(' ')
 

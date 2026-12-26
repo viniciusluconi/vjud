@@ -96,8 +96,10 @@ import { useErrorToast } from '@main/composables/useErrorToast'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useI18n } from 'vue-i18n'
 import Importer from '@/components/importer/Importer.vue'
+import { useTagStore } from '@main/stores/tag'
 import api from '@/api/index.js'
 
+const tagStore = useTagStore()
 const searchTerm = ref('')
 const { t } = useI18n()
 const isLoading = ref(false)
@@ -129,7 +131,8 @@ onUnmounted(() => {
 })
 
 const form = useForm({
-  validationSchema: toTypedSchema(createFormSchema(t))
+  validationSchema: toTypedSchema(createFormSchema(t)),
+  initialValues: { color: '', icon: '' }
 })
 
 const editTag = (item) => {
@@ -161,11 +164,11 @@ const getTags = async () => {
 const onSubmit = form.handleSubmit(async (values) => {
   isLoading.value = true
   try {
-    if (isEditing.value) {
-      await api.updateTag(editingId.value, values)
-    } else {
-      await api.createTag(values)
-    }
+    const { data } = isEditing.value
+      ? await api.updateTag(editingId.value, values)
+      : await api.createTag(values)
+    // The conversations show the new color and icon without a reload.
+    tagStore.rememberTag(data.data)
     dialogOpen.value = false
     getTags()
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {

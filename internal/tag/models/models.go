@@ -7,4 +7,6 @@ type Tag struct {
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdateAt  time.Time `db:"updated_at" json:"updated_at"`
 	Name      string    `db:"name" json:"name"`
+	Color     string    `db:"color" json:"color"`
+	Icon      string    `db:"icon" json:"icon"`
 }

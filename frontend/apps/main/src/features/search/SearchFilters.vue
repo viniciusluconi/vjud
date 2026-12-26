@@ -87,6 +87,7 @@
         :aria-label="`${t('globals.terms.remove')} ${tag.label}`"
         @click="removeTag(tag.value)"
       >
+        <TagIcon v-bind="tagStore.lookOfID(tag.value)" />
         <span class="truncate">{{ tag.label }}</span>
         <IconClose aria-hidden="true" />
       </Button>
@@ -114,6 +115,7 @@ import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue
 import DateFilterValue from '@main/components/filter/DateFilterValue.vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useInboxStore } from '@main/stores/inbox'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import { useTagStore } from '@main/stores/tag'
 import SearchTagFilter from './SearchTagFilter.vue'
 import { UNASSIGNED, emptyFilters, hasActiveFilters, toggleFilter } from './searchFilters'

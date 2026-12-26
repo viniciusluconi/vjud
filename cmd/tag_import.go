@@ -60,7 +60,7 @@ func processTagImport(app *App, records [][]string) error {
 			continue
 		}
 
-		_, err := app.tag.Create(name)
+		_, err := app.tag.Create(name, "", "")
 		if err != nil {
 			app.importer.UpdateCounts(importNSTags, 0, 0, 1)
 			e, ok := err.(envelope.Error)

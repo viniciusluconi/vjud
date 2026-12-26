@@ -65,6 +65,23 @@ describe('API: tags', () => {
     })
   })
 
+  it('gives the tag a color and an icon, which a rename keeps', () => {
+    cy.api('PUT', `/api/v1/tags/${tagId}`, { name: renamed, color: '#ff8800', icon: 'gavel' }).its('status').should('eq', 200)
+    cy.api('PUT', `/api/v1/tags/${tagId}`, { name: renamed }).then(({ body }) => {
+      expect(body.data.color).to.eq('#ff8800')
+      expect(body.data.icon).to.eq('gavel')
+    })
+  })
+
+  it('rejects a color or an icon it does not know', () => {
+    for (const look of [{ color: 'red' }, { icon: 'made-up' }]) {
+      cy.api('PUT', `/api/v1/tags/${tagId}`, { name: renamed, ...look }, { failOnStatusCode: false }).then(({ status, body }) => {
+        expect(status).to.eq(400)
+        expect(body.error_type).to.eq('InputException')
+      })
+    }
+  })
+
   it('rejects an update with an empty name', () => {
     cy.api('PUT', `/api/v1/tags/${tagId}`, { name: '' }, { failOnStatusCode: false }).then(({ status, body }) => {
       expect(status).to.eq(400)

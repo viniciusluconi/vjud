@@ -13,6 +13,7 @@ import { MARGIN, createStyles, greyFill, space, useTheme } from '@/theme'
 import { Mark } from '@/ui/controls'
 import { Uncovered } from '@/ui/SwipeRow'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
+import { iconOf, textOver, useTagLooks } from '../tagLook'
 import type { Sign } from './preview'
 
 /** The size of the photo of a row. */
@@ -139,23 +140,38 @@ export function RowLayout({
 /** How many labels are written before how many more there are. */
 const SHOWN = 2
 
-/** Labels are the tags of a conversation, as WhatsApp's own: small blocks, each always of the same colour. */
+/**
+ * Labels are the tags of a conversation, as WhatsApp's own: small blocks with the colour and the icon chosen for each. One
+ * without a colour takes one from its name, always the same.
+ */
 function Labels({ names }: { names: string[] }) {
   const styles = useStyles()
   const { colors } = useTheme()
+  const looks = useTagLooks()
   const more = names.length - SHOWN
   return (
     <View style={styles.labels}>
-      {names.slice(0, SHOWN).map((name) => (
-        <View
-          key={name}
-          style={[styles.label, { backgroundColor: colors[avatarColor(name).content] }]}
-        >
-          <Text size="11" weight="semibold" color="card" uppercase numberOfLines={1}>
-            {name}
-          </Text>
-        </View>
-      ))}
+      {names.slice(0, SHOWN).map((name) => {
+        const { color, icon } = looks?.get(name) ?? {}
+        const text = color ? textOver(color, [colors.card, colors.foreground]) : colors.card
+        return (
+          <View
+            key={name}
+            style={[styles.label, { backgroundColor: color || colors[avatarColor(name).content] }]}
+          >
+            {icon ? <Icon name={iconOf(icon)} size={11} tint={text} /> : null}
+            <Text
+              size="11"
+              weight="semibold"
+              uppercase
+              numberOfLines={1}
+              style={[styles.shrink, { color: text }]}
+            >
+              {name}
+            </Text>
+          </View>
+        )
+      })}
       {more > 0 ? (
         <Text size="11" weight="semibold" color="mutedForeground">
           +{more}
@@ -193,8 +209,10 @@ const useStyles = createStyles((colors) => ({
   labels: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingTop: 2 },
   label: {
     flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     minHeight: 16,
-    justifyContent: 'center',
     paddingHorizontal: 5,
     borderRadius: 4,
     borderCurve: 'continuous'

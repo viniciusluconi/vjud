@@ -20,6 +20,7 @@ import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
+import { tagIcon } from '@main/components/tag/tagIcon'
 import { useTagStore } from '@main/stores/tag'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@main/constants/emitterEvents'
@@ -179,7 +180,7 @@ export function useConversationCommands() {
               id: `conv.add-tag.${tag.value}`,
               label: tag.label,
               parent: 'conv.add-tag',
-              icon: IconSell,
+              icon: tagIcon(tag),
               run: () =>
                 conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.ADD, [tag.value])
             }))
@@ -200,7 +201,7 @@ export function useConversationCommands() {
           id: `conv.remove-tag.${tag}`,
           label: tag,
           parent: 'conv.remove-tag',
-          icon: IconSell,
+          icon: tagIcon(tagStore.lookOfName(tag)),
           run: () => conversationStore.updateConversationTags(conv.uuid, TAG_ACTION.REMOVE, [tag])
         }))
       )

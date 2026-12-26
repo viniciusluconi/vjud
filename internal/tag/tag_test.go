@@ -2,6 +2,9 @@ package tag
 
 import (
 	"errors"
+	"os"
+	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
@@ -24,7 +27,7 @@ func TestSearchLiteralPunctuation(t *testing.T) {
 	names := []string{"support_ops", "supportXops", "rate%plan", "rateXplan", `path\team`, "pathteam", `trailing\`}
 	mgr := newTestManager(t)
 	for _, name := range names {
-		if _, err := mgr.Create(name); err != nil {
+		if _, err := mgr.Create(name, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,7 +47,7 @@ func TestSearchLiteralPunctuation(t *testing.T) {
 func TestGetAllPagination(t *testing.T) {
 	mgr := newTestManager(t)
 	for _, name := range []string{"alpha", "bravo", "charlie", "delta", "echo"} {
-		if _, err := mgr.Create(name); err != nil {
+		if _, err := mgr.Create(name, "", ""); err != nil {
 			t.Fatalf("creating tag %q: %v", name, err)
 		}
 	}
@@ -77,7 +80,7 @@ func TestGetAllPagination(t *testing.T) {
 func TestGetAllSearch(t *testing.T) {
 	mgr := newTestManager(t)
 	for _, name := range []string{"billing", "refund", "billing-dispute"} {
-		if _, err := mgr.Create(name); err != nil {
+		if _, err := mgr.Create(name, "", ""); err != nil {
 			t.Fatalf("creating tag %q: %v", name, err)
 		}
 	}
@@ -103,7 +106,7 @@ func TestGetByIDs(t *testing.T) {
 	mgr := newTestManager(t)
 	var ids []int
 	for _, name := range []string{"alpha", "bravo", "charlie"} {
-		tag, err := mgr.Create(name)
+		tag, err := mgr.Create(name, "", "")
 		if err != nil {
 			t.Fatalf("creating tag %q: %v", name, err)
 		}
@@ -129,11 +132,11 @@ func TestGetByIDs(t *testing.T) {
 
 func TestRenameRefusals(t *testing.T) {
 	mgr := newTestManager(t)
-	taken, err := mgr.Create("taken")
+	taken, err := mgr.Create("taken", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := mgr.Create("other")
+	other, err := mgr.Create("other", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,11 +148,58 @@ func TestRenameRefusals(t *testing.T) {
 		"tag that is gone":   {99999999, envelope.NotFoundError},
 	} {
 		var got envelope.Error
-		if _, err := mgr.Update(tc.id, taken.Name); tc.id == other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
+		if _, err := mgr.Update(tc.id, taken.Name, nil, nil); tc.id == other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
 			t.Errorf("%s: got %v", name, err)
 		}
-		if _, err := mgr.Update(tc.id, "free"); tc.id != other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
+		if _, err := mgr.Update(tc.id, "free", nil, nil); tc.id != other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
 			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestColorAndIcon(t *testing.T) {
+	mgr := newTestManager(t)
+	made, err := mgr.Create("urgent", "#FF8800", "gavel")
+	if err != nil || made.Color != "#FF8800" || made.Icon != "gavel" {
+		t.Fatalf("Create = %+v, %v", made, err)
+	}
+
+	renamed, err := mgr.Update(made.ID, "very urgent", nil, nil)
+	if err != nil || renamed.Name != "very urgent" || renamed.Color != "#FF8800" || renamed.Icon != "gavel" {
+		t.Fatalf("a rename took the color or the icon: %+v, %v", renamed, err)
+	}
+
+	none, star := "", "star"
+	if _, err := mgr.Update(made.ID, "urgent", &none, &star); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := mgr.GetByIDs([]int{made.ID}); err != nil || got[0].Color != "" || got[0].Icon != "star" {
+		t.Fatalf("GetByIDs = %+v, %v", got, err)
+	}
+
+	for _, look := range [][2]string{{"red", ""}, {"#fff", ""}, {"#12345g", ""}, {"", "no-such-icon"}} {
+		if _, err := mgr.Create("refused", look[0], look[1]); err == nil {
+			t.Errorf("color %q and icon %q were accepted", look[0], look[1])
+		}
+	}
+}
+
+// Every icon a tag can have is drawn in the panel and in the phone app.
+func TestIconsAreDrawn(t *testing.T) {
+	for _, file := range []string{
+		"../../frontend/apps/main/src/components/tag/tagIcons.js",
+		"../../mobile/src/features/atendimento/tagLook.ts",
+	} {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var drawn []string
+		for _, m := range regexp.MustCompile(`(?m)^\s+'?([a-z-]+)'?: (?:Icon|')`).FindAllSubmatch(source, -1) {
+			drawn = append(drawn, string(m[1]))
+		}
+		if !slices.Equal(drawn, Icons) {
+			t.Errorf("%s draws %v, want %v", file, drawn, Icons)
 		}
 	}
 }

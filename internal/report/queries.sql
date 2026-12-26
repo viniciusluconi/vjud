@@ -315,6 +315,8 @@ WITH tag_counts AS (
     SELECT
         t.id AS tag_id,
         t.name AS tag_name,
+        t.color AS tag_color,
+        t.icon AS tag_icon,
         COUNT(c.id) AS count
     FROM
         tags t

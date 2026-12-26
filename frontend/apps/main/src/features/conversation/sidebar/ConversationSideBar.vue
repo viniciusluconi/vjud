@@ -138,8 +138,20 @@
               <IconSell :class="PANEL_ICON_CLASS" aria-hidden="true" />
               <span class="flex min-w-0 flex-1 flex-col">
                 <span>{{ t('globals.terms.tag', 2) }}</span>
-                <span class="text-sm leading-5 text-muted-foreground">
-                  {{ conversationStore.current.tags?.join(', ') || t('globals.terms.none') }}
+                <span
+                  class="flex flex-wrap gap-x-3 text-sm leading-5 text-muted-foreground"
+                >
+                  <span
+                    v-for="tag in conversationStore.current.tags || []"
+                    :key="tag"
+                    class="inline-flex min-w-0 items-center gap-1"
+                  >
+                    <TagIcon v-bind="tagStore.lookOfName(tag)" class="size-4 shrink-0" />
+                    {{ tag }}
+                  </span>
+                  <template v-if="!conversationStore.current.tags?.length">
+                    {{ t('globals.terms.none') }}
+                  </template>
                 </span>
               </span>
             </div>
@@ -272,6 +284,8 @@ import ConversationSideBarPageVisits from '@/features/conversation/sidebar/Conve
 import SelectComboBox from '@main/components/combobox/SelectCombobox.vue'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
+import TagIcon from '@main/components/tag/TagIcon.vue'
+import { useTagStore } from '@main/stores/tag'
 import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
 import { TAG_ACTION } from '@/constants/conversation'
 import { permissions as perms } from '@/constants/permissions.js'
@@ -292,6 +306,7 @@ const customAttributeStore = useCustomAttributeStore()
 const emitter = useEmitter()
 const conversationStore = useConversationStore()
 const userStore = useUserStore()
+const tagStore = useTagStore()
 const sharedMedia = useSharedMediaStore()
 const { t } = useI18n()
 customAttributeStore.fetchCustomAttributes()

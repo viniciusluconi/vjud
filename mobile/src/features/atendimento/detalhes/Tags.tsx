@@ -13,6 +13,8 @@ import { toast } from '@/ui/toast'
 import { chooseTags, setTags } from '../actions'
 import { AI_TIMEOUT } from '../compositor/ai'
 import { conversationKeys } from '../queries'
+import { TagIcon } from '../TagIcon'
+import { useTagLooks } from '../tagLook'
 
 interface Props {
   uuid: string
@@ -23,6 +25,7 @@ interface Props {
 /** Tags are the conversation's tags under their row, with what the AI suggests after them. */
 export function Tags({ uuid, tags, canChange }: Props) {
   const styles = useStyles()
+  const looks = useTagLooks()
   const [suggested, setSuggested] = useState<string[]>([])
   const [thinking, setThinking] = useState(false)
 
@@ -88,6 +91,7 @@ export function Tags({ uuid, tags, canChange }: Props) {
         <View style={styles.tags}>
           {tags.map((tag) => (
             <View key={tag} style={[styles.tag, canChange && styles.withButton]}>
+              <TagIcon look={looks?.get(tag)} size={16} />
               <Text style={styles.name}>{tag}</Text>
               {canChange ? (
                 <Pressable
@@ -138,6 +142,7 @@ const useStyles = createStyles((colors) => ({
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space(1.5),
     maxWidth: '100%',
     minHeight: HEIGHT,
     paddingHorizontal: space(3.5),

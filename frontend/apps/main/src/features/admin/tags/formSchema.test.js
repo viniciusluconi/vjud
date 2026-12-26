@@ -37,6 +37,15 @@ describe('Tags Form Schema', () => {
         expect(() => schema.parse({ name: 123 })).toThrow()
     })
 
+    test('color and icon are optional', () => {
+        expect(schema.parse(validForm)).toEqual({ name: 'billing', color: '', icon: '' })
+        expect(schema.parse({ ...validForm, color: '#FF8800', icon: 'gavel' })).toMatchObject({ color: '#FF8800', icon: 'gavel' })
+    })
+
+    test.each(['red', '#fff', '#12345g'])('color %s refused', (color) => {
+        expect(() => schema.parse({ ...validForm, color })).toThrow()
+    })
+
     test('extra unknown fields ignored', () => {
         expect(() => schema.parse({ ...validForm, id: 1 })).not.toThrow()
     })

@@ -505,7 +505,12 @@ CREATE TABLE tags (
 	created_at TIMESTAMPTZ DEFAULT NOW(),
 	updated_at TIMESTAMPTZ DEFAULT NOW(),
 	"name" TEXT NOT NULL UNIQUE,
-	CONSTRAINT constraint_tags_on_name CHECK (length("name") <= 140)
+	-- Empty for the app's own.
+	color TEXT NOT NULL DEFAULT '',
+	icon TEXT NOT NULL DEFAULT '',
+	CONSTRAINT constraint_tags_on_name CHECK (length("name") <= 140),
+	CONSTRAINT constraint_tags_on_color CHECK (color ~ '^(#[0-9a-fA-F]{6})?$'),
+	CONSTRAINT constraint_tags_on_icon CHECK (length(icon) <= 40)
 );
 
 DROP TABLE IF EXISTS team_members CASCADE;

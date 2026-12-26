@@ -13,6 +13,9 @@
       class="min-w-0"
       :class="compact ? 'max-w-[calc(100%-4rem)]' : ''"
     >
+      <span v-if="$slots['item-icon']" class="flex shrink-0 pl-2 [&_svg]:size-4">
+        <slot name="item-icon" :value="tagValue" />
+      </span>
       <TagsInputItemText
         class="min-w-0"
         :class="compact ? 'truncate' : ''"
@@ -53,6 +56,7 @@
                 :value="item.value"
                 @select="handleSelect"
               >
+                <slot name="item-icon" :value="item.value" />
                 {{ item.label }}
               </CommandItem>
             </CommandGroup>
@@ -108,6 +112,7 @@
                 :value="item.value"
                 @select="handleSelect"
               >
+                <slot name="item-icon" :value="item.value" />
                 {{ item.label }}
               </CommandItem>
             </CommandGroup>

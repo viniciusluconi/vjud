@@ -7,6 +7,7 @@ import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
+import { tagIcon } from '@main/components/tag/tagIcon'
 import { useTagStore } from '@main/stores/tag'
 import { useBulkActions } from '@main/composables/useBulkActions'
 import { permissions as perms } from '@main/constants/permissions'
@@ -91,7 +92,7 @@ export function useBulkCommands() {
             id: `bulk.add-tag.${tag.value}`,
             label: tag.label,
             parent: 'bulk.add-tag',
-            icon: IconSell,
+            icon: tagIcon(tag),
             run: () => bulkAddTag(tag.value)
           }))
       },

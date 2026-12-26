@@ -123,7 +123,7 @@ func jsonFields(typ reflect.Type) []string {
 func TestBodyShape(t *testing.T) {
 	for _, a := range panelActions {
 		if a.path == "/tags" && a.method == "POST" {
-			assert.Equal(t, "POST /tags: creates a tag. Body: {name: string}.", a.describe())
+			assert.Equal(t, "POST /tags: creates a tag. "+tagLook+" Body: {name: string, color: string, icon: string}.", a.describe())
 		}
 	}
 	assert.Equal(t, `{"a":1,"d":{"e":"x"},"f":[{"g":false}]}`, compactJSON(json.RawMessage(`{"a":1,"b":null,"c":"","d":{"e":"x","h":{}},"f":[{"g":false,"i":[]}]}`)))

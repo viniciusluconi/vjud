@@ -10,6 +10,7 @@ import { choose, pickMany, type Option } from '@/ui/menus'
 import { ErrorNote } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import { tagsQuery } from './queries'
+import { TagIcon } from './TagIcon'
 
 // Lines of a group that choose something. A list of the office that could not be read says so in the line's place, with
 // a way to ask again, and is never taken for an empty one.
@@ -138,7 +139,11 @@ export function TagsChoice({
       onPress={async () => {
         const marked = await pickMany({
           title: t('placeholders.selectTags'),
-          options: (data ?? []).map(({ id, name }) => ({ value: id, label: name })),
+          options: (data ?? []).map((tag) => ({
+            value: tag.id,
+            label: tag.name,
+            leading: <TagIcon look={tag} />
+          })),
           selected: value,
           empty: t('conversation.noLabels')
         })

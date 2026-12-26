@@ -32,6 +32,7 @@
 
         <!-- Others -->
         <PriorityMarker v-else-if="type === 'priority'" :priority="item.name ?? item.label" :tooltip="false" />
+        <TagIcon v-else-if="type === 'tag'" :color="item.color" :icon="item.icon" class="size-4 shrink-0" />
         <span v-else-if="item.emoji">{{ item.emoji }}</span>
         <span>{{ item.label }}</span>
         <span v-if="isCurrentUser(item)" class="text-muted-foreground text-xs"
@@ -64,6 +65,12 @@
             :priority="selected.name ?? selected.label"
             :tooltip="false"
           />
+          <TagIcon
+            v-else-if="type === 'tag'"
+            :color="selected.color"
+            :icon="selected.icon"
+            class="size-4 shrink-0"
+          />
           <span v-else-if="selected.emoji" class="shrink-0">{{ selected.emoji }}</span>
           <span class="truncate">{{ selected.label }}</span>
           <span v-if="isCurrentUser(selected)" class="text-muted-foreground text-xs shrink-0"
@@ -81,6 +88,7 @@ import { computed } from 'vue'
 import { Avatar, AvatarImage, AvatarFallback } from '@shared-ui/components/ui/avatar'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
 import StatusDot from '@shared-ui/components/StatusDot.vue'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import PriorityMarker from '@main/features/conversation/PriorityMarker.vue'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'

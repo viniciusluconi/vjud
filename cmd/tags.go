@@ -4,10 +4,17 @@ import (
 	"strconv"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
-	tmodels "github.com/abhinavxd/libredesk/internal/tag/models"
 	"github.com/valyala/fasthttp"
+	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/fastglue"
 )
+
+// tagReq is what a tag is created and changed with. On a change, a color or icon left out stays as it is.
+type tagReq struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+	Icon  *string `json:"icon"`
+}
 
 // handleGetTags returns tags from the database, all of them without page params.
 func handleGetTags(r *fastglue.Request) error {
@@ -34,7 +41,7 @@ func handleGetTags(r *fastglue.Request) error {
 func handleCreateTag(r *fastglue.Request) error {
 	var (
 		app = r.Context.(*App)
-		tag = tmodels.Tag{}
+		tag = tagReq{}
 	)
 	if err := r.Decode(&tag, "json"); err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), err.Error(), envelope.InputError)
@@ -44,7 +51,7 @@ func handleCreateTag(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.empty", "name", "`name`"), nil, envelope.InputError)
 	}
 
-	createdTag, err := app.tag.Create(tag.Name)
+	createdTag, err := app.tag.Create(tag.Name, null.StringFromPtr(tag.Color).String, null.StringFromPtr(tag.Icon).String)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -73,7 +80,7 @@ func handleDeleteTag(r *fastglue.Request) error {
 func handleUpdateTag(r *fastglue.Request) error {
 	var (
 		app = r.Context.(*App)
-		tag = tmodels.Tag{}
+		tag = tagReq{}
 	)
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	if err != nil || id <= 0 {
@@ -88,7 +95,7 @@ func handleUpdateTag(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.empty", "name", "`name`"), nil, envelope.InputError)
 	}
 
-	updatedTag, err := app.tag.Update(id, tag.Name)
+	updatedTag, err := app.tag.Update(id, tag.Name, tag.Color, tag.Icon)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}

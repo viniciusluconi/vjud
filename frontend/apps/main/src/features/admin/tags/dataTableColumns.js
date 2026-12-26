@@ -1,4 +1,5 @@
 import { h } from 'vue'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import dropdown from './dataTableDropdown.vue'
 import TableDate from '@main/components/table/TableDate.vue'
 
@@ -9,14 +10,16 @@ export const createColumns = (t, { onEdit } = {}) => [
       return h('div', null, t('globals.terms.name'))
     },
     cell: function ({ row }) {
-      return h('div', null,
+      const { color, icon } = row.original
+      return h('div', { class: 'flex items-center gap-2' }, [
+        h(TagIcon, { color, icon, class: 'size-5 shrink-0' }),
         onEdit
           ? h('span', {
               class: 'text-foreground font-medium hover:underline cursor-pointer',
               onClick: () => onEdit(row.original)
             }, row.getValue('name'))
           : row.getValue('name')
-      )
+      ])
     }
   },
   {

@@ -422,6 +422,8 @@ export interface TeamCompact {
 export interface Tag {
   id: number
   name: string
+  color?: string // #rrggbb; '' or missing for the app's own
+  icon?: string // one of tagLook.ts; '' or missing for the label
   created_at: ISODate
   updated_at: ISODate
 }

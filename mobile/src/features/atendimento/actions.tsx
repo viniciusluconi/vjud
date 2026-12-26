@@ -18,6 +18,7 @@ import {
   tagsQuery
 } from './queries'
 import { agentLabel, priorityLabel, teamLabel } from './labels'
+import { TagIcon } from './TagIcon'
 
 // What can be done to a conversation from more than one screen: the list's menu, the selection of several and the
 // conversation's details. Each function asks the server once and then shows the result wherever the conversation
@@ -160,7 +161,11 @@ export async function chooseTags(current: string[]): Promise<string[] | undefine
   const names = [...new Set([...tags.map((tag) => tag.name), ...current])]
   return pickMany({
     title: t('placeholders.selectTags'),
-    options: names.map((name) => ({ value: name, label: name })),
+    options: names.map((name) => ({
+      value: name,
+      label: name,
+      leading: <TagIcon look={tags.find((tag) => tag.name === name)} />
+    })),
     selected: current,
     empty: names.length ? undefined : t('conversation.noLabels')
   })

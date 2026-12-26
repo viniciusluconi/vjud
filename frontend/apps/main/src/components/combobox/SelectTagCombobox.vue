@@ -7,12 +7,16 @@
     :placeholder="placeholderText"
     :search="searchTags"
   >
+    <template #item-icon="{ value }">
+      <TagIcon v-bind="lookOf(value)" />
+    </template>
     <template v-if="$slots.action" #action>
       <slot name="action" />
     </template>
   </SelectTag>
   <SelectComboBox
     v-else
+    type="tag"
     v-bind="$attrs"
     :model-value="modelValue"
     :items="items"
@@ -29,6 +33,7 @@
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTagStore } from '@/stores/tag'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import SelectComboBox from '@/components/combobox/SelectCombobox.vue'
 import { SelectTag } from '@shared-ui/components/ui/select'
 
@@ -63,8 +68,10 @@ const placeholderText = computed(() => props.placeholder || t('placeholders.sele
 const items = computed(() =>
   props.valueField === 'id'
     ? tagStore.tagOptions
-    : tagStore.tagNames.map((name) => ({ label: name, value: name }))
+    : tagStore.tagNames.map((name) => ({ label: name, value: name, ...tagStore.lookOfName(name) }))
 )
+const lookOf = (value) =>
+  props.valueField === 'id' ? tagStore.lookOfID(value) : tagStore.lookOfName(value)
 
 const searchTags = (query) =>
   props.valueField === 'id' ? tagStore.searchTagOptions(query) : tagStore.searchTagNames(query)

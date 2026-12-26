@@ -3,6 +3,8 @@ package tag
 
 import (
 	"embed"
+	"regexp"
+	"slices"
 
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
@@ -10,6 +12,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
 	"github.com/lib/pq"
+	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/logf"
 )
 
@@ -17,6 +20,16 @@ var (
 	//go:embed queries.sql
 	efs embed.FS
 )
+
+// Icons are the ones a tag can have, named as in Material Symbols. The panel and the phone app draw these same names.
+var Icons = []string{
+	"sell", "star", "favorite", "flag", "bookmark", "person", "group", "home", "work", "folder", "description", "gavel",
+	"balance", "payments", "receipt-long", "handshake", "call", "mail", "chat", "calendar-month", "schedule",
+	"notifications", "warning", "check-circle", "block", "lock", "key", "visibility", "thumb-up", "lightbulb", "bolt",
+	"directions-car", "medical-services", "school", "location-on", "pets",
+}
+
+var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type Manager struct {
 	q    queries
@@ -75,10 +88,13 @@ func (t *Manager) GetByIDs(ids []int) ([]models.Tag, error) {
 	return tags, nil
 }
 
-// Create creates a new tag.
-func (t *Manager) Create(name string) (models.Tag, error) {
+// Create creates a new tag. An empty color or icon leaves it with the app's own.
+func (t *Manager) Create(name, color, icon string) (models.Tag, error) {
 	var tag models.Tag
-	if err := t.q.InsertTag.Get(&tag, name); err != nil {
+	if err := t.validateLook(color, icon); err != nil {
+		return tag, err
+	}
+	if err := t.q.InsertTag.Get(&tag, name, color, icon); err != nil {
 		if dbutil.IsUniqueViolationError(err) {
 			return tag, envelope.NewError(envelope.ConflictError, t.i18n.T("errors.alreadyExistsTag"), nil)
 		}
@@ -97,10 +113,13 @@ func (t *Manager) Delete(id int) error {
 	return nil
 }
 
-// Update updates a tag by id.
-func (t *Manager) Update(id int, name string) (models.Tag, error) {
+// Update updates a tag by id. A nil color or icon keeps the one it has.
+func (t *Manager) Update(id int, name string, color, icon *string) (models.Tag, error) {
 	var tag models.Tag
-	if err := t.q.UpdateTag.Get(&tag, id, name); err != nil {
+	if err := t.validateLook(null.StringFromPtr(color).String, null.StringFromPtr(icon).String); err != nil {
+		return tag, err
+	}
+	if err := t.q.UpdateTag.Get(&tag, id, name, color, icon); err != nil {
 		if dbutil.IsUniqueViolationError(err) {
 			return tag, envelope.NewError(envelope.ConflictError, t.i18n.T("errors.alreadyExistsTag"), nil)
 		}
@@ -108,4 +127,15 @@ func (t *Manager) Update(id int, name string) (models.Tag, error) {
 		return tag, dbutil.WriteError(t.i18n, err)
 	}
 	return tag, nil
+}
+
+// validateLook refuses a color that is not #rrggbb and an icon that no screen draws.
+func (t *Manager) validateLook(color, icon string) error {
+	if color != "" && !colorRe.MatchString(color) {
+		return envelope.NewError(envelope.InputError, t.i18n.T("validation.invalidColor"), nil)
+	}
+	if icon != "" && !slices.Contains(Icons, icon) {
+		return envelope.NewError(envelope.InputError, t.i18n.Ts("validation.invalidFields", "name", "`icon`"), nil)
+	}
+	return nil
 }

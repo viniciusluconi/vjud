@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 
-const PAGE_SIZE = 50
+export const PAGE_SIZE = 50
 const CACHE_TTL_MS = 5 * 60 * 1000
 const BATCH_DELAY_MS = 50
 const MAX_IDS_PER_REQUEST = 200
@@ -131,5 +131,5 @@ export function createRemoteLookup ({ fetchRows, onError }) {
     if (row) byID.value[id] = { ...row, ...changes }
   }
 
-  return { rows, fetchFirstPage, search, ensureIDs, upsert, patch }
+  return { rows, known: byID, remember: merge, fetchFirstPage, search, ensureIDs, upsert, patch }
 }

@@ -258,7 +258,10 @@
                 :key="tag.tag_id"
                 class="flex justify-between items-center py-1"
               >
-                <span class="text-sm">{{ tag.tag_name }}</span>
+                <span class="flex min-w-0 items-center gap-2 text-sm">
+                  <TagIcon :color="tag.tag_color" :icon="tag.tag_icon" class="size-4 shrink-0" />
+                  <span class="truncate">{{ tag.tag_name }}</span>
+                </span>
                 <span class="text-sm font-semibold">{{ formatCompactNumber(tag.count) }}</span>
               </div>
               <p v-if="!tagDistributionData.top_tags?.length" class="text-sm text-muted-foreground">
@@ -288,6 +291,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { formatDuration } from '@shared-ui/utils/datetime.js'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import Card from '@/features/reports/OverviewCard.vue'
 import LineChart from '@/features/reports/OverviewLineChart.vue'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'

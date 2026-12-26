@@ -74,26 +74,23 @@
                 <span v-else class="truncate">{{ lastMessage.text.slice(0, 200) }}</span>
               </template>
             </div>
-            <!-- WhatsApp Business's labels: a tag on the row, stacked when there are more; the
-                 names show on hover and are read out. -->
+            <!-- WhatsApp Business's labels: each tag's own icon and color; the names show on hover
+                 and are read out. -->
             <Tooltip v-if="tagNames.length">
               <TooltipTrigger as-child>
                 <span
-                  class="flex h-5 shrink-0 items-center text-primary"
+                  class="flex h-5 shrink-0 items-center gap-0.5 text-xs text-muted-foreground"
                   role="img"
                   :aria-label="tagsLabel"
                   data-testid="conversation-tags"
                 >
-                  <IconSellFilled
-                    v-if="tagNames.length > 1"
-                    class="size-4 opacity-50"
-                    aria-hidden="true"
-                  />
-                  <IconSellFilled
+                  <TagIcon
+                    v-for="name in tagNames.slice(0, SHOWN_TAGS)"
+                    :key="name"
+                    v-bind="tagStore.lookOfName(name)"
                     class="size-4"
-                    :class="{ '-ml-2.5': tagNames.length > 1 }"
-                    aria-hidden="true"
                   />
+                  <span v-if="tagNames.length > SHOWN_TAGS">+{{ tagNames.length - SHOWN_TAGS }}</span>
                 </span>
               </TooltipTrigger>
               <TooltipContent class="max-w-64">{{ tagNames.join(', ') }}</TooltipContent>
@@ -219,7 +216,6 @@ import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
 import IconKeep from '~icons/material-symbols/keep-outline-rounded'
-import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
   ContextMenu,
@@ -245,6 +241,7 @@ import { listTime } from '@main/features/aiThread/aiThread.js'
 import { formatWhatsAppPreview } from '@main/features/conversation/message/whatsappFormat.js'
 import HighlightedText from '@main/features/search/HighlightedText.vue'
 import ConversationRowMenu from './ConversationRowMenu.vue'
+import TagIcon from '@main/components/tag/TagIcon.vue'
 import MessageSigns from './MessageSigns.vue'
 import { lastLine } from './lastLine'
 import AIThreadAvatar from '@main/features/aiThread/AIThreadAvatar.vue'
@@ -256,6 +253,7 @@ import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUsersStore } from '@main/stores/users'
 import { useTeamStore } from '@main/stores/team'
+import { useTagStore } from '@main/stores/tag'
 import { useAppSettingsStore } from '@main/stores/appSettings'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
 import { useI18n } from 'vue-i18n'
@@ -265,6 +263,7 @@ const now = ref(new Date())
 const conversationStore = useConversationStore()
 const usersStore = useUsersStore()
 const teamStore = useTeamStore()
+const tagStore = useTagStore()
 const appSettingsStore = useAppSettingsStore()
 const { canBulkAct } = useBulkActionPermissions()
 const { t, locale } = useI18n()
@@ -361,6 +360,8 @@ const showSubject = computed(
 
 const isUnread = computed(() => props.conversation.unread_message_count > 0)
 
+// More than these would take the room of the message.
+const SHOWN_TAGS = 3
 const tagNames = computed(() =>
   Array.isArray(props.conversation.tags) ? props.conversation.tags.filter(Boolean) : []
 )

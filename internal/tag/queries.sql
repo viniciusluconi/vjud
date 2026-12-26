@@ -3,7 +3,9 @@ select
     id,
     created_at,
     updated_at,
-    name
+    name,
+    color,
+    icon
 from
     tags
 where
@@ -17,7 +19,9 @@ select
     id,
     created_at,
     updated_at,
-    name
+    name,
+    color,
+    icon
 from
     tags
 where
@@ -27,9 +31,9 @@ order by
 
 -- name: insert-tag
 INSERT into
-    tags (name)
+    tags (name, color, icon)
 values
-    ($1)
+    ($1, $2, $3)
 RETURNING *;
 
 -- name: delete-tag
@@ -43,6 +47,8 @@ UPDATE
     tags
 set
     name = $2,
+    color = COALESCE($3, color),
+    icon = COALESCE($4, icon),
     updated_at = now()
 where
     id = $1

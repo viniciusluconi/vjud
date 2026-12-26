@@ -791,3 +791,20 @@
     display: none;
   }
 }
+
+// The color someone chose for a tag, in the icon. Too light for the white background or too dark for the dark one, only its
+// lightness changes. The calculation sits in a custom property because Sass would try to do it.
+.tag-color {
+  --tag-shown: oklch(from var(--tag-color) min(l, 0.75) c h);
+  color: var(--tag-color);
+}
+
+.dark .tag-color {
+  --tag-shown: oklch(from var(--tag-color) max(l, 0.6) c h);
+}
+
+@supports #{"(color: oklch(from red l c h))"} {
+  .tag-color {
+    color: var(--tag-shown);
+  }
+}
