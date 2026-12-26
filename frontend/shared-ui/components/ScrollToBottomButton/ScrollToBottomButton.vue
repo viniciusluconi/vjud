@@ -26,7 +26,7 @@
       </Button>
       <span
         v-if="unreadCount > 0"
-        class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground"
+        class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-unread px-1.5 text-xs font-semibold tabular-nums text-unread-foreground"
       >
         {{ unreadCount }}
       </span>

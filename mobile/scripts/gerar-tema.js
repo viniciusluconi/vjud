@@ -11,29 +11,10 @@ const OUTPUT = path.resolve(__dirname, '../src/theme/values.generated.ts')
 
 const REM = 16
 
-/**
- * What the app has in other colours than the panel. They were read in WhatsApp Business Web: what is pressed or chosen is
- * nearly black, or white in the dark theme, and a conversation has the blue theme.
- */
+/** What only the app has, or has in another colour than the panel, read in WhatsApp Business Web too. */
 const PHONE = {
   light: {
     border: 'rgba(0, 0, 0, 0.1)',
-    ring: '#171616',
-    primary: '#171616',
-    primaryForeground: '#ffffff',
-    tonal: '#f1eeeb',
-    tonalForeground: '#262524',
-    unread: '#25d366',
-    unreadForeground: '#ffffff',
-    canvas: '#ffffff',
-    chatWallpaper: '#ffffff',
-    chatBubbleIn: '#eeeeee',
-    chatBubbleOut: '#2a91fd',
-    chatNotice: 'rgba(238, 238, 238, 0.9)',
-    chatAccent: '#2a91fd',
-    chatAccentForeground: '#ffffff',
-    chatAudioPlayed: '#2a91fd',
-    chatAudioDot: '#2a91fd',
     page: '#f7f5f3',
     chosen: '#f1eeeb',
     chosenForeground: '#262524',
@@ -45,22 +26,6 @@ const PHONE = {
   },
   dark: {
     border: 'rgba(255, 255, 255, 0.1)',
-    ring: '#fafafa',
-    primary: '#fafafa',
-    primaryForeground: '#0a0a0a',
-    tonal: '#242626',
-    tonalForeground: '#f4f4f4',
-    unread: '#25d366',
-    unreadForeground: '#0a0a0a',
-    canvas: '#161717',
-    chatWallpaper: '#161717',
-    chatBubbleIn: '#242626',
-    chatBubbleOut: '#06478d',
-    chatNotice: '#1d1f1f',
-    chatAccent: '#007bfc',
-    chatAccentForeground: '#ffffff',
-    chatAudioPlayed: '#53a6fd',
-    chatAudioDot: '#53a6fd',
     card: '#1d1f1f',
     page: '#161717',
     chosen: '#242626',
@@ -254,8 +219,6 @@ function readColors(variables, tailwindColors) {
     const color = parseColor(value, variables)
     if (color) colors[camel(name)] = formatColor(color)
   }
-  // The panel's drawing behind a conversation is not in the app.
-  delete colors.chatDoodle
   return colors
 }
 

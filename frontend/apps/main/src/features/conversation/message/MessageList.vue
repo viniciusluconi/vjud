@@ -459,7 +459,7 @@ const messageRows = computed(() => {
   content: '';
   position: absolute;
   inset: -2px -16px;
-  background-color: hsl(var(--primary) / 0.14);
+  background-color: color-mix(in srgb, var(--chat-accent) 14%, transparent);
   pointer-events: none;
   animation: highlightFade 2.5s ease-out forwards;
 }

@@ -12,6 +12,8 @@ body,
 :root,
 .light {
   --background: 0 0% 100%;
+  --primary: 149 71% 39%;
+  --unread: 149 71% 39%;
   --foreground: 220 13% 9%;
   --foreground-lighter: 216 4% 44%;
   --card: 0 0% 100%;
@@ -42,6 +44,8 @@ body,
 
 .dark {
   --background: 220 9% 10%;
+  --primary: 145 71% 44%;
+  --unread: 145 71% 44%;
   --foreground: 0 0% 98%;
   --foreground-lighter: 220 5% 66%;
   --card: 220 8% 14%;

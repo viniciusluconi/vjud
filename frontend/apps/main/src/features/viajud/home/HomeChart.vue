@@ -48,7 +48,7 @@
         >
           <span
             class="size-2.5 rounded-full"
-            :class="index ? 'bg-[hsl(var(--vis-secondary-color))]' : 'bg-primary'"
+            :class="index ? 'bg-[hsl(var(--vis-secondary-color))]' : 'bg-brand'"
             aria-hidden="true"
           />
           {{ category }}

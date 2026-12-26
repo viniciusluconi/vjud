@@ -38,6 +38,7 @@
         />
         <Button
           type="button"
+          variant="send"
           size="icon"
           :class="['shrink-0', { [EMPTY_SEND_CLASS]: !sending }]"
           :aria-label="t('globals.messages.send')"

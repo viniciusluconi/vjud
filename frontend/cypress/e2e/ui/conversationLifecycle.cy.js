@@ -711,7 +711,7 @@ describe('Conversation lifecycle', () => {
     let authorID
     const events = []
     const unreadCounts = []
-    const badgeSelector = '.bg-primary.rounded-full'
+    const badgeSelector = '.bg-unread.rounded-full'
     cy.api('GET', '/api/v1/agents/me').then(({ body }) => { authorID = body.data.id })
     cy.api('GET', `/api/v1/conversations/${ccConversationUuid}/messages?page=1`).then(({ body }) => {
       cy.api('PUT', `/api/v1/conversations/${ccConversationUuid}/last-seen`, {

@@ -15,7 +15,7 @@
             <IconChecklist aria-hidden="true" />
             <span
               v-if="awaiting.length"
-              class="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground"
+              class="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-unread px-1 text-[11px] font-semibold leading-none text-unread-foreground"
               aria-hidden="true"
             >
               {{ awaiting.length > 99 ? '99+' : awaiting.length }}

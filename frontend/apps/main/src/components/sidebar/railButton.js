@@ -5,7 +5,7 @@ export const RAIL_BUTTON_CLASS =
 
 /** WhatsApp's green count. */
 export const COUNT_BADGE_CLASS =
-  'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold leading-none text-primary-foreground'
+  'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-unread px-1 text-xs font-semibold leading-none text-unread-foreground'
 
 /** The count over a rail button, with a ring of the rail's own colour around it. */
 export const RAIL_BADGE_CLASS = `${COUNT_BADGE_CLASS} absolute -right-1 -top-1 ring-2 ring-rail`

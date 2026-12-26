@@ -112,7 +112,7 @@
             class="relative flex items-center justify-center overflow-hidden rounded-lg bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
             :class="
               item.key === selected?.key
-                ? 'size-[58px] border-[3px] border-primary'
+                ? 'size-[58px] border-[3px] border-chat-accent'
                 : 'size-[54px] border'
             "
             :aria-label="
@@ -187,6 +187,7 @@
 
       <Button
         type="button"
+        variant="send"
         class="absolute right-4 top-1/2 size-[60px] -translate-y-1/2 [&_svg]:size-6"
         :aria-label="t('conversation.media.sendItems', { count: items.length }, items.length)"
         data-testid="media-send"

@@ -151,7 +151,7 @@
                   ref="messageContentEl"
                   @click="onMessageContentClick"
                   :class="{
-                    'email-light-canvas': !isOutgoing && convStore.current?.inbox_channel === 'email'
+                    'email-light-canvas': onPaper
                   }"
                 >
                   <Letter
@@ -172,7 +172,7 @@
                   <button
                     type="button"
                     @click="isExpanded = true"
-                    class="pointer-events-auto mb-1 flex h-7 items-center gap-1.5 rounded-full bg-popover px-3 text-xs font-semibold text-primary shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="pointer-events-auto mb-1 flex h-7 items-center gap-1.5 rounded-full bg-popover px-3 text-xs font-semibold text-popover-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <IconOpenInFull class="size-3.5" aria-hidden="true" />
                     {{ t('globals.terms.expand') }}
@@ -375,8 +375,8 @@ import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
 import IconBlock from '~icons/material-symbols/block-outline-rounded'
-import IconCheck from '~icons/material-symbols/check-outline-rounded'
-import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconCheck from '~icons/material-symbols/tick-sent-rounded'
+import IconDoneAll from '~icons/material-symbols/tick-twice-rounded'
 import IconError from '~icons/material-symbols/error-outline-rounded'
 import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import IconForward from '~icons/material-symbols/forward-outline-rounded'
@@ -458,6 +458,8 @@ onMounted(async () => {
     if (!img.complete) img.addEventListener('load', measureExpandable, { once: true })
   })
 })
+
+const OWN_COLORS = /[\s;"'](?:background(?:-color)?|color)\s*[:=]|bgcolor\s*=/i
 
 const props = defineProps({
   message: Object,
@@ -577,6 +579,10 @@ const hasText = computed(() => {
 })
 
 const isEmail = computed(() => convStore.current?.inbox_channel === 'email')
+// The colours in an e-mail were chosen for white paper: a received one always has it, and a sent one when it brings any.
+const onPaper = computed(
+  () => isEmail.value && (!isOutgoing.value || (!props.message.private && OWN_COLORS.test(sanitizedContent.value)))
+)
 // Chat channels put attachments above their caption, as WhatsApp does; email keeps them below the text.
 const attachmentsFirst = computed(() => !isEmail.value)
 const attachmentGroups = computed(() => groupAttachments(nonInlineAttachments.value))
@@ -616,7 +622,7 @@ const senderAvatarName = computed(() =>
   [props.message.author?.first_name, props.message.author?.last_name].filter(Boolean).join(' ')
 )
 
-// The palette in WhatsApp's roles: received on the card colour, sent tinted with the primary.
+// WhatsApp's blue theme: grey for what was received, blue for what was sent.
 const bubbleColorClass = computed(() => {
   if (isOutgoing.value && props.message.private) return 'bg-private'
   return isOutgoing.value ? 'chat-bubble-out' : 'chat-bubble-in'

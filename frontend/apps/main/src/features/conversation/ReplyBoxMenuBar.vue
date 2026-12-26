@@ -110,6 +110,7 @@
       <Button
         v-else-if="showSendButton"
         type="button"
+        variant="send"
         size="icon"
         :class="['shrink-0', { [EMPTY_SEND_CLASS]: !enableSend }]"
         :aria-label="$t('globals.messages.send')"

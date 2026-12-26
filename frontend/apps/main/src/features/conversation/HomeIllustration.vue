@@ -30,13 +30,13 @@
   stroke: hsl(var(--foreground));
 }
 .tint {
-  fill: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
+  fill: color-mix(in srgb, hsl(var(--brand)) 14%, hsl(var(--card)));
 }
 .mid {
-  fill: color-mix(in srgb, hsl(var(--primary)) 45%, hsl(var(--card)));
+  fill: color-mix(in srgb, hsl(var(--brand)) 45%, hsl(var(--card)));
 }
 .strong {
-  fill: hsl(var(--primary));
+  fill: hsl(var(--brand));
 }
 .on-strong {
   stroke: hsl(var(--primary-foreground));

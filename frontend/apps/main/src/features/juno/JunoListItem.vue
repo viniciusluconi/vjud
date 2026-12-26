@@ -41,7 +41,7 @@
             </p>
             <span
               v-if="unread"
-              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-unread px-1 text-xs font-semibold text-unread-foreground"
               :aria-label="t('juno.newAnswer')"
             >
               {{ unread }}
@@ -95,7 +95,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNow } from '@vueuse/core'
 import IconDelete from '~icons/material-symbols/delete-outline-rounded'
-import IconDoneAll from '~icons/material-symbols/done-all-rounded'
+import IconDoneAll from '~icons/material-symbols/tick-twice-rounded'
 import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import IconVerifiedFilled from '~icons/material-symbols/verified-rounded'
 import {

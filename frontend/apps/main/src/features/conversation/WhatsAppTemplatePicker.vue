@@ -52,7 +52,7 @@
         <!-- As the customer will read it. -->
         <div class="chat-wallpaper relative isolate overflow-hidden rounded-lg px-4 py-5">
           <div
-            class="chat-bubble-out ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[7.5px] px-[9px] pb-2 pt-1.5 text-sm leading-5 shadow-bubble"
+            class="chat-bubble-out ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[7.5px] px-[9px] pb-2 pt-1.5 text-sm leading-5"
             v-html="formatWhatsAppText(renderedPreview)"
           />
         </div>

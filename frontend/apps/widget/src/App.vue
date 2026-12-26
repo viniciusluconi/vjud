@@ -65,6 +65,8 @@ const customColorStyle = computed(() => {
     style['--primary'] = hexToHSL(colors.primary)
     style['--primary-text'] = hexToHSL(colors.primary)
     style['--primary-foreground'] = getContrastingHSL(colors.primary)
+    style['--brand'] = style['--unread'] = style['--primary']
+    style['--unread-foreground'] = style['--primary-foreground']
   }
   return style
 })

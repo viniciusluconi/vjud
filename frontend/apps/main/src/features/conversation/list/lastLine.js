@@ -1,8 +1,8 @@
 // What a row of the list shows of its last message, as WhatsApp does: how far it got, what kind of file it has and its text.
 import IconAttachFile from '~icons/material-symbols/attach-file-rounded'
-import IconCheck from '~icons/material-symbols/check-rounded'
+import IconCheck from '~icons/material-symbols/tick-sent-rounded'
 import IconDescription from '~icons/material-symbols/description-outline-rounded'
-import IconDoneAll from '~icons/material-symbols/done-all-rounded'
+import IconDoneAll from '~icons/material-symbols/tick-twice-rounded'
 import IconError from '~icons/material-symbols/error-outline-rounded'
 import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
 import IconImage from '~icons/material-symbols/image-outline-rounded'

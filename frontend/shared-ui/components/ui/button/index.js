@@ -9,8 +9,8 @@ export const EMPTY_SEND_CLASS =
 const FILLED = ['default', 'destructive', 'secondary', 'outline', 'chip']
 const TEXT = ['ghost', 'link']
 
-// WhatsApp Web's buttons: pills with a 14px semibold label that shrink while pressed. Filled in the accent for the
-// main action, in its pale green (secondary) for the ones that invite, plain text (ghost) for the rest, and with a
+// WhatsApp Web's buttons: pills with a 14px semibold label that shrink while pressed. Filled nearly black for the
+// main action, in a warm grey (secondary) for the ones that invite, plain text (ghost) for the rest, and with a
 // line around them (outline) where they stand alone. One that cannot be used yet turns grey instead of fading.
 export const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold tracking-label transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-press motion-safe:[&:active:not(:focus-visible)]:scale-[0.92] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none [&:disabled:not([aria-busy])]:text-disabled-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0',
@@ -21,6 +21,8 @@ export const buttonVariants = cva(
           'bg-primary text-primary-foreground can-hover:hover:bg-[color-mix(in_srgb,hsl(var(--primary))_90%,#0A0A0A)] [&:disabled:not([aria-busy])]:bg-disabled',
         destructive:
           'bg-destructive text-destructive-foreground can-hover:hover:bg-[color-mix(in_srgb,hsl(var(--destructive))_90%,#0A0A0A)] [&:disabled:not([aria-busy])]:bg-disabled',
+        // Sends a message.
+        send: 'bg-chat-accent text-chat-accent-foreground can-hover:hover:bg-[color-mix(in_srgb,var(--chat-accent)_90%,#0A0A0A)] [&:disabled:not([aria-busy])]:bg-disabled',
         outline:
           'border border-outline bg-transparent text-primary can-hover:hover:bg-[var(--chat-hover)]',
         secondary:
@@ -28,7 +30,7 @@ export const buttonVariants = cva(
         // The circle stays while the button's menu is open, as in WhatsApp.
         ghost: 'can-hover:hover:bg-[var(--chat-hover)] data-[state=open]:bg-[var(--chat-hover)]',
         link: 'text-primary underline-offset-4 can-hover:hover:underline motion-safe:[&:active:not(:focus-visible)]:scale-100',
-        // One of a row of filters: pale green while it is on.
+        // One of a row of filters: grey while it is on.
         chip: 'border border-outline bg-transparent text-muted-foreground can-hover:hover:bg-[var(--chat-hover)] aria-pressed:bg-tonal aria-pressed:text-tonal-foreground',
         // It opens a list or a calendar to fill a field, so it looks like the fields around it.
         field:

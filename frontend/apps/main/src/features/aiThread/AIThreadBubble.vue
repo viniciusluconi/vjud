@@ -83,7 +83,7 @@
                   <div
                     v-for="(part, index) in meta.parts || []"
                     :key="index"
-                    class="chat-bubble-out whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-bubble"
+                    class="chat-bubble-out whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5"
                     v-html="formatWhatsAppText(part)"
                   />
                 </div>

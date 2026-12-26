@@ -13,7 +13,7 @@
             <span v-if="item.count" :class="RAIL_BADGE_CLASS" aria-hidden="true">{{ item.count }}</span>
             <span
               v-else-if="item.news"
-              class="absolute right-0.5 top-0.5 size-2 rounded-full bg-primary ring-2 ring-rail"
+              class="absolute right-0.5 top-0.5 size-2 rounded-full bg-unread ring-2 ring-rail"
               aria-hidden="true"
             />
           </component>
@@ -33,7 +33,7 @@
           <span v-if="item.count" :class="[COUNT_BADGE_CLASS, 'ml-auto']" role="img" :aria-label="item.news">
             {{ item.count }}
           </span>
-          <span v-else-if="item.news" class="ml-auto size-2 rounded-full bg-primary" role="img" :aria-label="item.news" />
+          <span v-else-if="item.news" class="ml-auto size-2 rounded-full bg-unread" role="img" :aria-label="item.news" />
         </component>
       </SidebarMenuButton>
     </SidebarMenuItem>

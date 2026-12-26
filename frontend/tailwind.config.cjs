@@ -67,8 +67,18 @@ module.exports = {
           foreground: 'hsl(var(--primary-foreground))',
           text: 'hsl(var(--primary-text))'
         },
-        // Text in the accent itself, a shade lighter than text-primary: the name of the app, the time of what is unread.
-        brand: 'hsl(var(--primary))',
+        // WhatsApp's green: the name of the app, the time of what is unread, a switch that is on, the drawings.
+        brand: 'hsl(var(--brand))',
+        // The count of what was not read.
+        unread: {
+          DEFAULT: 'hsl(var(--unread))',
+          foreground: 'hsl(var(--unread-foreground))'
+        },
+        // The blue of a conversation: the button that sends.
+        'chat-accent': {
+          DEFAULT: 'var(--chat-accent)',
+          foreground: 'var(--chat-accent-foreground)'
+        },
         tonal: {
           DEFAULT: 'hsl(var(--tonal))',
           foreground: 'hsl(var(--tonal-foreground))'
@@ -161,9 +171,8 @@ module.exports = {
         dialog: '0 2px 18px rgb(0 0 0 / 0.26), 0 8px 10px rgb(0 0 0 / 0.1)',
         panel: '0 2px 5px rgb(11 20 26 / 0.26), 0 2px 10px rgb(11 20 26 / 0.16)',
         tooltip: '0 0 20px rgb(0 0 0 / 0.2), 0 1px 0 rgb(0 0 0 / 0.04)',
-        // The conversation's: under its header, under a bubble, around the composer, and around a round button over it.
+        // The conversation's: under its header, around the composer, and around a round button over it.
         header: '0 1px 4px rgb(10 10 10 / 0.12)',
-        bubble: '0 1px 0.5px rgb(11 20 26 / 0.13)',
         composer: '0 1px 6px rgb(0 0 0 / 0.12)',
         float: '0 1px 1px rgb(10 10 10 / 0.06), 0 2px 5px rgb(10 10 10 / 0.2)',
         // The line of a field in use: with its 1px border, 1.6px.

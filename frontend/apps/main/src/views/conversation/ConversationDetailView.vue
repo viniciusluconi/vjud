@@ -166,7 +166,7 @@ watch(
 
 <style scoped>
 .conv-progress {
-  background-color: hsl(var(--primary) / 0.4);
+  background-color: hsl(var(--brand) / 0.4);
   animation: conv-progress-pulse 2.4s ease-in-out infinite;
 }
 

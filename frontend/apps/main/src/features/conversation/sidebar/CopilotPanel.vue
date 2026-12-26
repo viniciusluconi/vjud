@@ -491,8 +491,8 @@ const addAsPrivateNote = async (content) => {
 
 <style scoped>
 .juno-avatar {
-  background: radial-gradient(circle at 30% 25%, hsl(var(--primary) / 0.22), transparent 65%),
-    linear-gradient(135deg, hsl(var(--primary) / 0.12), hsl(var(--success) / 0.12));
+  background: radial-gradient(circle at 30% 25%, hsl(var(--brand) / 0.22), transparent 65%),
+    linear-gradient(135deg, hsl(var(--brand) / 0.12), hsl(var(--success) / 0.12));
 }
 
 .juno-thinking-line {
@@ -507,8 +507,8 @@ const addAsPrivateNote = async (content) => {
   background: linear-gradient(
     100deg,
     transparent 10%,
-    hsl(var(--primary) / 0.12) 30%,
-    hsl(var(--primary) / 0.38) 50%,
+    hsl(var(--brand) / 0.12) 30%,
+    hsl(var(--brand) / 0.38) 50%,
     hsl(var(--success) / 0.18) 65%,
     transparent 90%
   );

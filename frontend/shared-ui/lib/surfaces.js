@@ -20,11 +20,11 @@ export const DIMMER =
 export const DIALOG_SURFACE =
   'z-50 grid w-[calc(100%-2rem)] max-w-[500px] gap-5 rounded-[18px] bg-popover px-6 pb-5 pt-[22px] text-popover-foreground shadow-dialog data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out data-[state=open]:[&>*]:animate-dialog-content-in'
 
-/** A field to type or choose in: its line turns green while it is in use. */
+/** A field to type or choose in: its line turns dark while it is in use. */
 export const FIELD_SURFACE =
   'rounded-lg border border-input bg-transparent text-base sm:text-sm transition-[border-color,box-shadow] duration-150 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:border-disabled disabled:text-disabled-foreground'
 
-/** The green line: 1.6px, as in WhatsApp's search field. */
+/** The dark line: 1.6px, as in WhatsApp's search field. */
 export const FIELD_FOCUS =
   'focus-visible:border-primary focus-visible:shadow-field focus-visible:outline-none aria-[invalid=true]:focus-visible:border-destructive aria-[invalid=true]:focus-visible:shadow-none'
 

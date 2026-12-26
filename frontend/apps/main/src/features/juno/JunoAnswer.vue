@@ -108,7 +108,7 @@ const onClick = async (event) => {
   }
 
   a {
-    color: hsl(var(--primary));
+    color: hsl(var(--link));
     text-decoration: underline;
     text-underline-offset: 2px;
   }

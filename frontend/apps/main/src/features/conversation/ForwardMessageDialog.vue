@@ -88,6 +88,7 @@
         <p class="min-w-0 flex-1 truncate text-sm">{{ selectedNames }}</p>
         <Button
           type="button"
+          variant="send"
           size="icon-lg"
           class="shrink-0"
           :aria-label="t('globals.messages.send')"

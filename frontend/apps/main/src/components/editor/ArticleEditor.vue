@@ -110,7 +110,7 @@ defineExpose({ focus })
 
 <style lang="scss">
 .tiptap {
-  --hc-accent: var(--hc-editor-accent, hsl(var(--primary)));
+  --hc-accent: var(--hc-editor-accent, hsl(var(--brand)));
   --hc-accent-ink: color-mix(in srgb, var(--hc-accent), #0d1117 46%);
   --hc-accent-fill: color-mix(in srgb, var(--hc-accent), #0d1117 46%);
   --hc-border: hsl(var(--border));
@@ -143,7 +143,7 @@ defineExpose({ focus })
 }
 
 .dark .tiptap {
-  --hc-accent: var(--hc-editor-accent-dark, var(--hc-editor-accent, hsl(var(--primary))));
+  --hc-accent: var(--hc-editor-accent-dark, var(--hc-editor-accent, hsl(var(--brand))));
   --hc-accent-ink: color-mix(in srgb, var(--hc-accent), #ffffff 34%);
   --hc-accent-tint: color-mix(in srgb, var(--hc-accent) 12%, var(--hc-bg));
 }

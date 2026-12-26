@@ -120,6 +120,7 @@
 
     <Button
       type="button"
+      variant="send"
       size="icon"
       class="shrink-0"
       :aria-label="t('conversation.voice.send')"

@@ -16,7 +16,7 @@
         </dl>
         <div
           v-if="item.text"
-          class="chat-bubble-out mt-1 w-fit max-w-full whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-bubble"
+          class="chat-bubble-out mt-1 w-fit max-w-full whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5"
           v-html="formatWhatsAppText(item.text)"
         />
       </li>

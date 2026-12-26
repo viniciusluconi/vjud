@@ -146,7 +146,7 @@
             />
             <span
               v-if="isUnread"
-              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-unread px-1 text-xs font-semibold text-unread-foreground"
             >
               {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
             </span>

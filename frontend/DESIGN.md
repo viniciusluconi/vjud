@@ -6,7 +6,9 @@ Styling and component usage for the agent dashboard and shared widget UI.
 
 The panel follows WhatsApp Web: its palette, measures, motion and way of doing things, read from the page in December 2026.
 When a new screen needs something this guide does not cover, look at how WhatsApp Web does it first.
-WhatsApp's own drawings (its icons and the wallpaper's art) are not used: the nearest open equivalent is.
+Icons keep their Material Symbols names. Where WhatsApp Business Web has a drawing of its own, the build uses it, by decision
+of the project's owner on 2026-12-26: `shared-ui/assets/icons/whatsapp-names.json` says which one each name is. The drawings are
+Meta's. The messenger on the customer's site does not have them.
 
 ## Sources
 
@@ -30,10 +32,12 @@ Opacity modifiers such as `bg-success/10` work with these classes.
 | `background` / `foreground` | Main surfaces and primary text |
 | `card` / `card-foreground` | Cards and raised panels |
 | `popover` / `popover-foreground` | Menus, popovers, and dialogs |
-| `primary` / `primary-foreground` | WhatsApp's green: main actions, counts, what is on |
+| `primary` / `primary-foreground` | Nearly black, white in the dark: main actions, what is ticked |
 | `text-primary` | The darker green of links and text buttons, readable on white |
-| `text-brand` | The fill's green in text: the app's name, the time of what is unread, some icons |
-| `tonal` / `tonal-foreground` | Pale green: the chosen filter, an inviting button, an icon's circle |
+| `brand` | WhatsApp's green: the app's name, the time of what is unread, a switch that is on, drawings |
+| `unread` / `unread-foreground` | The count of what was not read |
+| `chat-accent` / `chat-accent-foreground` | The conversation's blue: the button that sends (`variant="send"`) |
+| `tonal` / `tonal-foreground` | Warm grey: the chosen filter, an inviting button, an icon's circle |
 | `secondary`, `muted` / `muted-foreground` | Subtle surfaces, descriptions, and metadata |
 | `accent` / `accent-foreground` | Selected surfaces |
 | `disabled` / `disabled-foreground` | What cannot be used now. It turns grey; it does not fade |
@@ -50,7 +54,9 @@ Opacity modifiers such as `bg-success/10` work with these classes.
 | `outline` | The line of a pill or a chip |
 | `ring` | Keyboard focus indicators |
 | `private` | Private notes |
-| `canvas` | The wallpaper under a conversation |
+| `canvas` | The plain background of a conversation |
+
+Inside `.chat-bubble-out` the theme changes: everything is white over the blue. Use the usual names there.
 
 `bg-`, `border-`, `ring-` and `fill-` take the fill's shade of `primary`, `success`, `warning` and `destructive`.
 `text-` takes the shade that can be read on white, so `text-warning` needs no other name.
@@ -168,8 +174,9 @@ Buttons are pills with 14px semibold labels.
 
 | Variant | Use |
 | --- | --- |
-| `default` | The one main action, in green |
-| `secondary` | An inviting action that is not the main one, in pale green |
+| `default` | The one main action, nearly black |
+| `secondary` | An inviting action that is not the main one, in warm grey |
+| `send` | Sending a message, in the conversation's blue |
 | `ghost` | The other actions of a dialog, as green text, and every icon button |
 | `outline` | An action that stands alone on a page |
 | `destructive` | The confirmation of a removal |
@@ -290,8 +297,8 @@ Stickers, private notes and deleted messages are left out.
 
 ## Conversation
 
-The conversation sits on `chat-wallpaper`: the wallpaper's colour under a drawing of our own. Its 64px header has `shadow-header`.
-Bubbles have 7.5px corners, `shadow-bubble`, 14px text, and a tail on the first of a run. Notices and dates are chips over the wallpaper. While someone scrolls, the day of the messages at the top floats over them (`FloatingDate` with `useFloatingDate`) and fades 1.5s after the scrolling stops; every conversation uses it, Juno's too.
+The conversation sits on `chat-wallpaper`, a plain colour. Its 64px header has `shadow-header`.
+Bubbles have 7.5px corners, no shadow, 14px text, and a tail on the first of a run. Notices and dates are chips over the wallpaper. While someone scrolls, the day of the messages at the top floats over them (`FloatingDate` with `useFloatingDate`) and fades 1.5s after the scrolling stops; every conversation uses it, Juno's too.
 The composer is a white pill, 52px high with 26px corners, floating 12px from the edges. It grows with the text.
 On a computer Enter sends and Shift+Enter breaks the line in every chat; e-mail and the full screen editor keep Ctrl+Enter.
 Messages leave in the order they were written, in the background: each shows a clock until it is out, and comes back to the draft if it cannot go.

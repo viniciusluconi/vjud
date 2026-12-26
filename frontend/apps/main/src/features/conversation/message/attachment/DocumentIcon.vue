@@ -41,6 +41,6 @@ const ICON_COLORS = [
 const iconColor = computed(
   () =>
     ICON_COLORS.find(([extensions]) => extensions.includes(extension.value))?.[1] ||
-    'text-muted-foreground'
+    'text-[#5E6060]'
 )
 </script>

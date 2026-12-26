@@ -686,7 +686,10 @@ const primaryStyle = computed(() => {
   return {
     '--primary': hexToHSL(primary),
     '--primary-text': hexToHSL(primary),
-    '--primary-foreground': getContrastingHSL(primary)
+    '--primary-foreground': getContrastingHSL(primary),
+    '--brand': hexToHSL(primary),
+    '--unread': hexToHSL(primary),
+    '--unread-foreground': getContrastingHSL(primary)
   }
 })
 

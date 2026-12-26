@@ -45,6 +45,20 @@ function pdfjsAssets() {
   }
 }
 
+// WhatsApp Business Web's own drawing of an icon, by the name it has in Material Symbols. What WhatsApp has none of, such as a
+// gavel, comes from the package. The phone app draws them from the same two files.
+const WHATSAPP_ICONS = require('./shared-ui/assets/icons/whatsapp.json')
+const WHATSAPP_NAMES = require('./shared-ui/assets/icons/whatsapp-names.json')
+
+function whatsappIcon(name) {
+  const icon = WHATSAPP_ICONS[WHATSAPP_NAMES[name]]
+  if (!icon) return undefined
+  const paths = icon.paths.map(
+    ([shape, rule]) => `<path fill="currentColor"${rule ? ` fill-rule="${rule}"` : ''} d="${shape}"/>`
+  )
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${icon.box || '0 0 24 24'}">${paths.join('')}</svg>`
+}
+
 export default defineConfig(({ mode, command }) => {
   const isWidget = mode === 'widget'
   const appPath = isWidget ? 'apps/widget' : 'apps/main'
@@ -158,8 +172,10 @@ export default defineConfig(({ mode, command }) => {
       vue(),
       // Material Symbols, compiled into a Vue component per icon imported as
       // `~icons/material-symbols/<name>`. 24px by default, like the font's icons; classes size them.
+      // The messenger on the customer's site keeps the package's.
       Icons({
         compiler: 'vue3',
+        ...(!isWidget && { customCollections: { 'material-symbols': whatsappIcon } }),
         iconCustomizer(collection, icon, props) {
           props.width = '24'
           props.height = '24'

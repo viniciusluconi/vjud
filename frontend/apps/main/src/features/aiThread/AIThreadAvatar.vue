@@ -1,12 +1,12 @@
 <template>
-  <!-- The assistant's photo, else a robot on the primary colour. -->
+  <!-- The assistant's photo, else a robot on the green. -->
   <Avatar v-if="url" class="shrink-0 rounded-full" :class="sizeClass">
     <AvatarImage :src="url" class="object-cover" />
     <AvatarFallback :name="name" />
   </Avatar>
   <span
     v-else
-    class="flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+    class="flex shrink-0 items-center justify-center rounded-full bg-brand text-primary-foreground"
     :class="sizeClass"
     aria-hidden="true"
   >

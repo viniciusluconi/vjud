@@ -11,7 +11,7 @@ export { decorative }
 export type { IconName }
 
 export interface IconProps {
-  /** The name it has in the web. `scripts/icones.json` says which drawing of WhatsApp's it is here. */
+  /** The name it has in the web. The panel's `whatsapp-names.json` says which drawing of WhatsApp's it is here. */
   name: IconName
   size?: number
   color?: ColorName

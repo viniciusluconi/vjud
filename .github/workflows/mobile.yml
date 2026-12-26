@@ -7,6 +7,7 @@ on:
       - 'i18n/**'
       # The theme and the pure rules the app takes from the web, with their tests.
       - 'frontend/shared-ui/assets/styles/main.scss'
+      - 'frontend/shared-ui/assets/icons/**'
       - 'frontend/tailwind.config.cjs'
       - 'frontend/apps/main/src/features/viajud/lib/**'
       - 'frontend/apps/main/src/features/aiThread/aiThread*.js'

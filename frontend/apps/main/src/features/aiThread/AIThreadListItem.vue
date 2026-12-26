@@ -48,7 +48,7 @@
         />
         <span
           v-if="isUnread"
-          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-unread px-1 text-xs font-semibold text-unread-foreground"
           :aria-label="t('aiThread.unreadCount', thread.unread)"
         >
           {{ thread.unread > 99 ? '99+' : thread.unread }}
@@ -62,7 +62,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconDoneAll from '~icons/material-symbols/done-all-rounded'
+import IconDoneAll from '~icons/material-symbols/tick-twice-rounded'
 import IconKeep from '~icons/material-symbols/keep-outline-rounded'
 import AIThreadAvatar from './AIThreadAvatar.vue'
 import { listTime, quoteText } from './aiThread.js'

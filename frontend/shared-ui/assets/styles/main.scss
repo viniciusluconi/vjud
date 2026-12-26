@@ -158,38 +158,39 @@
     [class$="_ld-conversation-reference"],
     .ld-mention,
     .ld-conversation-reference {
-      background-color: hsl(var(--primary) / 0.1);
+      background-color: hsl(var(--link) / 0.1);
       border-radius: 0.25rem;
       padding: 0 0.25rem;
       color: hsl(var(--link));
       font-weight: 500;
     }
   }
-  // WhatsApp Web's own palette, read from the page on 2026-12-25, light and dark. Each colour keeps the role it has
-  // there: the accent fills buttons and badges (--primary), a darker green writes links and text buttons
-  // (--primary-text), and a pale one is the tonal button and the chosen filter (--tonal).
+  // WhatsApp Business Web's own palette, read from the page on 2026-12-26, light and dark. Each colour keeps the role it
+  // has there: what is pressed is nearly black (--primary), green writes links and text buttons (--primary-text) and marks
+  // the brand (--brand) and what is unread (--unread), a warm grey is the tonal button and the chosen filter (--tonal), and
+  // a conversation has the blue theme (--chat-*).
   :root {
     // The column with the icons. The lists beside it are white, as the conversation list is.
     --rail-background: 30 20% 96%;
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 4%;
-    --sidebar-primary: 149 71% 39%;
+    --sidebar-primary: 0 2.2% 8.8%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 30 10% 96%;
     --sidebar-accent-foreground: 0 0% 4%;
     --sidebar-border: 0 0% 90%;
-    --sidebar-ring: 149 71% 39%;
+    --sidebar-ring: 0 2.2% 8.8%;
   }
   .dark {
     --rail-background: 180 3.3% 11.8%;
     --sidebar-background: 180 2% 9%;
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 145 71% 44%;
+    --sidebar-primary: 0 0% 98%;
     --sidebar-primary-foreground: 0 0% 4%;
     --sidebar-accent: 180 1% 18%;
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 180 1% 18%;
-    --sidebar-ring: 145 71% 44%;
+    --sidebar-ring: 0 0% 98%;
   }
 
   :root {
@@ -199,7 +200,7 @@
     --vis-tooltip-shadow-color: none !important;
     --vis-tooltip-backdrop-filter: none !important;
     --vis-tooltip-padding: none !important;
-    --vis-primary-color: var(--primary);
+    --vis-primary-color: var(--brand);
     --vis-secondary-color: 211 100% 49%;
     --vis-text-color: var(--muted-foreground);
   }
@@ -216,12 +217,16 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 4%;
 
-    --primary: 149 71% 39%;
+    --primary: 0 2.2% 8.8%;
     --primary-foreground: 0 0% 100%;
     --primary-text: 152.2 66.7% 31.8%;
 
-    --tonal: 111 91% 91%;
-    --tonal-foreground: 153 64% 23%;
+    --brand: 149 71% 39%;
+    --unread: 142.4 70.2% 48.6%;
+    --unread-foreground: 0 0% 100%;
+
+    --tonal: 30 17.6% 93.3%;
+    --tonal-foreground: 30 2.7% 14.5%;
 
     --secondary: 30 20% 96%;
     --secondary-foreground: 0 0% 4%;
@@ -260,24 +265,26 @@
     --border: 0 0% 90%;
     --input: 0 1% 58%;
     --outline: rgb(0 0 0 / 0.2);
-    --ring: 149 71% 39%;
+    --ring: 0 2.2% 8.8%;
     // WhatsApp Web's softer corners: 12px containers and fields, 10px controls.
     --radius: 0.75rem;
     --private: 42 100% 95%;
-    --canvas: 36 33% 94%;
+    --canvas: 0 0% 100%;
     // What dims the screen behind a dialog.
     --dimmer: rgb(0 0 0 / 0.32);
 
-    // The conversation: wallpaper and its drawing, received and sent bubbles, notices, read ticks.
+    // The conversation: its background, received and sent bubbles, notices, read ticks in the list.
     --chat-wallpaper: hsl(var(--canvas));
-    --chat-doodle: #EAE0D3;
-    --chat-bubble-in: #FFFFFF;
-    --chat-bubble-out: #D9FDD3;
-    --chat-notice: rgb(255 255 255 / 0.9);
+    --chat-bubble-in: #EEEEEE;
+    --chat-bubble-out: #2A91FD;
+    --chat-notice: rgb(238 238 238 / 0.9);
     --chat-tick-read: #007BFC;
     // A voice message: the microphone of one already heard, and the dot on its waveform.
-    --chat-audio-played: #29AFDF;
-    --chat-audio-dot: #4FC3F7;
+    --chat-audio-played: #2A91FD;
+    --chat-audio-dot: #2A91FD;
+    // The button that sends, and what points at a message.
+    --chat-accent: #2A91FD;
+    --chat-accent-foreground: #FFFFFF;
     // The composer and what floats over the wallpaper.
     --chat-composer: #FFFFFF;
     // A row under the pointer and the open conversation have the same fill, laid over any surface.
@@ -333,12 +340,15 @@
     --popover: 180 3.3% 11.8%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 145 71% 44%;
+    --primary: 0 0% 98%;
     --primary-foreground: 0 0% 4%;
     --primary-text: 145 71% 44%;
 
-    --tonal: 160.5 53.6% 13.5%;
-    --tonal-foreground: 111 91% 91%;
+    --brand: 145 71% 44%;
+    --unread-foreground: 0 0% 4%;
+
+    --tonal: 180 2.7% 14.5%;
+    --tonal-foreground: 0 0% 95.7%;
 
     --secondary: 180 2.7% 14.5%;
     --secondary-foreground: 0 0% 98%;
@@ -376,17 +386,17 @@
     --border: 180 1% 18%;
     --input: 200 1.3% 46.5%;
     --outline: rgb(255 255 255 / 0.15);
-    --ring: 145 71% 44%;
+    --ring: 0 0% 98%;
     --private: 33.9 27.1% 16.7%;
     --canvas: 180 2% 9%;
 
-    --chat-doodle: rgb(255 255 255 / 0.1);
     --chat-bubble-in: #242626;
-    --chat-bubble-out: #144D37;
+    --chat-bubble-out: #06478D;
     --chat-notice: #1D1F1F;
     --chat-tick-read: #53BDEB;
-    --chat-audio-played: #53BDEB;
-    --chat-audio-dot: #53BDEB;
+    --chat-audio-played: #53A6FD;
+    --chat-audio-dot: #53A6FD;
+    --chat-accent: #007BFC;
     --chat-composer: #242626;
     --chat-hover: rgb(255 255 255 / 0.1);
     --chat-hover-strong: rgb(255 255 255 / 0.15);
@@ -424,7 +434,6 @@
   // WhatsApp's bubble corner, kept apart from the --radius scale.
   @apply flex flex-col w-fit max-w-full overflow-x-auto rounded-[7.5px];
   padding: 6px 7px 8px 9px;
-  box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
 
   @media (max-width: 767px) {
     overflow-wrap: break-word;
@@ -478,7 +487,6 @@
   padding: 0;
   width: min-content;
   background-color: transparent;
-  box-shadow: none;
 }
 
 // Time, ticks and video length drawn over a picture.
@@ -519,30 +527,55 @@
   }
 }
 
-// WhatsApp's wallpaper: a plain colour with outlines a shade darker. The drawing is ours, of what a law office works
-// with, and the phone app has the same one: mobile/scripts/gerar-imagens.js writes both.
+// The background of a conversation: plain, as in WhatsApp's blue theme.
 .chat-wallpaper {
   isolation: isolate;
   background-color: var(--chat-wallpaper);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-color: var(--chat-doodle);
-    -webkit-mask: url('../images/chat-doodle.svg') 0 0 / 440px 480px;
-    mask: url('../images/chat-doodle.svg') 0 0 / 440px 480px;
-    pointer-events: none;
-  }
 }
 
 .chat-bubble-in {
   background-color: var(--chat-bubble-in);
 }
 
+// On what was sent everything is white, whatever it is: the text, its links, a quote, a file, a voice message. The quiet
+// white is WhatsApp's, at 0.8, over the blue of each theme. What opens over the page from inside a bubble is not in it.
 .chat-bubble-out {
+  --foreground: 0 0% 100%;
+  --foreground-lighter: 210.7 100% 91.6%;
+  --muted-foreground: 210.7 100% 91.6%;
+  --muted: 210.7 71.2% 46.3%;
+  --border: 210.8 98.7% 70.6%;
+  --primary: 0 0% 100%;
+  --primary-foreground: 0 0% 4%;
+  --primary-text: 0 0% 100%;
+  --brand: 0 0% 100%;
+  --link: 0 0% 100%;
+  --success-text: 0 0% 100%;
+  --destructive-text: 0 0% 100%;
+  --warning-text: 0 0% 100%;
+  --ring: 0 0% 100%;
+  --chat-tick-read: #FFFFFF;
+  --chat-audio-played: #FFFFFF;
+  --chat-audio-dot: #FFFFFF;
+  --chat-hover: rgb(255 255 255 / 0.15);
+  --chat-hover-strong: rgb(0 0 0 / 0.2);
+  --chat-quote: rgb(0 0 0 / 0.2);
+  --chat-person: #FFFFFF;
+
   background-color: var(--chat-bubble-out);
+  color: hsl(var(--foreground));
+
+  // Without another colour, only the line says that it is a link.
+  .native-html a {
+    text-decoration: underline;
+  }
+}
+
+.dark .chat-bubble-out {
+  --foreground-lighter: 211.1 37% 85.7%;
+  --muted-foreground: 211.1 37% 85.7%;
+  --muted: 211.1 91.5% 23.1%;
+  --border: 211.3 37% 50.2%;
 }
 
 .chat-quote {
@@ -558,9 +591,6 @@
 // Date and system notices, centred over the wallpaper.
 .chat-chip {
   background-color: var(--chat-notice);
-  box-shadow:
-    0 0 1px 1px rgb(0 0 0 / 0.06),
-    0 1px 0 rgb(0 0 0 / 0.05);
 }
 
 // The tail of the first bubble of a run, just outside its top corner. Takes the bubble's colour class.
@@ -581,8 +611,14 @@
   }
 }
 
-// Sender colours are only legible against white, so incoming email HTML is not themed.
-.dark .email-light-canvas {
+// Colours chosen by who wrote an e-mail are only legible against white, so it is not themed.
+.dark .email-light-canvas,
+.chat-bubble-out .email-light-canvas {
+  --foreground: 0 0% 4%;
+  --muted-foreground: 0 0% 40%;
+  --border: 0 0% 90%;
+  --link: 152.2 66.7% 31.8%;
+
   @apply p-2 rounded border border-border;
 
   color-scheme: light;
@@ -748,7 +784,7 @@
 }
 
 .ai-generating {
-  box-shadow: 0 6px 22px -10px hsl(var(--primary) / 0.28);
+  box-shadow: 0 6px 22px -10px hsl(var(--brand) / 0.28);
 }
 
 .ai-generating::after {
@@ -759,14 +795,14 @@
   padding: 1.5px;
   background: conic-gradient(
     from var(--ai-angle),
-    hsl(var(--primary)) 0deg,
-    hsl(var(--primary) / 0) 90deg,
-    hsl(var(--primary) / 0) 180deg,
-    hsl(var(--primary)) 180deg,
-    hsl(var(--primary) / 0) 270deg,
-    hsl(var(--primary) / 0) 360deg
+    hsl(var(--brand)) 0deg,
+    hsl(var(--brand) / 0) 90deg,
+    hsl(var(--brand) / 0) 180deg,
+    hsl(var(--brand)) 180deg,
+    hsl(var(--brand) / 0) 270deg,
+    hsl(var(--brand) / 0) 360deg
   );
-  filter: drop-shadow(0 0 5px hsl(var(--primary) / 0.5));
+  filter: drop-shadow(0 0 5px hsl(var(--brand) / 0.5));
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -785,7 +821,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ai-generating {
-    box-shadow: 0 0 0 1.5px hsl(var(--primary) / 0.4);
+    box-shadow: 0 0 0 1.5px hsl(var(--brand) / 0.4);
   }
   .ai-generating::after {
     display: none;
