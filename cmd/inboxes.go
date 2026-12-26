@@ -189,6 +189,9 @@ func metaRefusal(app *App, key string, err error) string {
 	if errors.Is(err, whatsapp.ErrAppSecretMismatch) {
 		return app.i18n.T("admin.inbox.whatsapp.error.appSecretMismatch")
 	}
+	if errors.Is(err, whatsapp.ErrLoginToken) {
+		return app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.loginToken")
+	}
 	if refused, ok := errors.AsType[*whatsapp.MetaAPIError](err); ok {
 		return app.i18n.Ts(key, "error", refused.Error())
 	}

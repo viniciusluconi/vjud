@@ -2680,6 +2680,7 @@
   "admin.inbox.whatsapp.embeddedSignup.error.incomplete": "The Meta session is incomplete. Try connecting again.",
   "admin.inbox.whatsapp.embeddedSignup.error.notConfigured": "The Meta app for WhatsApp Embedded Signup is not set up.",
   "admin.inbox.whatsapp.embeddedSignup.error.metaFailed": "Meta refused the connection: {error}",
+  "admin.inbox.whatsapp.embeddedSignup.error.notOnCloudAPI": "Meta has not linked this number to the Cloud API yet: it could not send or receive messages here. Use \"Another portfolio\" to link it with the QR code.",
   "admin.inbox.whatsapp.embeddedSignup.error.phoneNotFound": "Could not find which phone number was connected. Try again or enter the credentials manually.",
   "admin.ai.assistant.pacing.title": "WhatsApp mode (human pacing)",
   "admin.ai.assistant.pacing.description": "Answers like an attendant: only within business hours, after the customer stops writing and a short random wait. It may stay silent, pauses until the next business day when someone from the office writes, and notifies the team with internal notes instead of handing the conversation off.",

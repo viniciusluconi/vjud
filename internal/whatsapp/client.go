@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ const (
 	// maxMediaDownloadBytes matches Meta's largest media cap (100MB documents).
 	maxMediaDownloadBytes = 100 * 1024 * 1024
 	mediaTimeout          = 5 * time.Minute
-	maxTemplatePages      = 100
+	maxGraphPages         = 100
 )
 
 // ErrMediaTooLarge is permanent, a retry cannot help.
@@ -83,29 +84,14 @@ func (c *Client) ValidateCredentials(ctx context.Context, acc Account) error {
 
 // checkPhoneNumberInWABA rejects a phone-number ID that belongs to a different WABA reachable with the same token.
 func (c *Client) checkPhoneNumberInWABA(ctx context.Context, acc Account) error {
-	endpoint := fmt.Sprintf("%s/%s/%s/phone_numbers?limit=100", c.baseURL, acc.Version(), acc.WABAID)
-	for page := 0; endpoint != "" && page < maxTemplatePages; page++ {
-		if page > 0 {
-			if err := c.checkAuthenticatedHost(endpoint); err != nil {
-				return err
-			}
-		}
-		body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)
-		if err != nil {
-			return err
-		}
-		var resp phoneNumberListResponse
-		if err := json.Unmarshal(body, &resp); err != nil {
-			return fmt.Errorf("decoding phone number list: %w", err)
-		}
-		for _, pn := range resp.Data {
-			if pn.ID == acc.PhoneNumberID {
-				return nil
-			}
-		}
-		endpoint = resp.Paging.Next
+	numbers, err := listGraph[graphNode](ctx, c, acc, acc.WABAID+"/phone_numbers", "id")
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("%w: phone number ID %s, WhatsApp business account %s", ErrPhoneNumberNotInWABA, acc.PhoneNumberID, acc.WABAID)
+	if !slices.ContainsFunc(numbers, func(n graphNode) bool { return n.ID == acc.PhoneNumberID }) {
+		return fmt.Errorf("%w: phone number ID %s, WhatsApp business account %s", ErrPhoneNumberNotInWABA, acc.PhoneNumberID, acc.WABAID)
+	}
+	return nil
 }
 
 // recipientField is where a send names the contact: by number, or by user ID when the number is hidden.
@@ -190,10 +176,10 @@ func (c *Client) SendTemplate(ctx context.Context, acc Account, to, name, langua
 
 // SubscribeWebhook subscribes the app to the WABA and points its webhook at callbackURL, which Meta verifies with a GET handshake so it must be publicly reachable.
 func (c *Client) SubscribeWebhook(ctx context.Context, acc Account, callbackURL, verifyToken string) error {
-	endpoint := fmt.Sprintf("%s/%s/%s/subscribed_apps", c.baseURL, acc.Version(), acc.WABAID)
-	if _, err := c.doRequest(ctx, http.MethodPost, endpoint, nil, acc); err != nil {
+	if err := c.ClearAccountWebhook(ctx, acc); err != nil {
 		return fmt.Errorf("subscribing app to waba: %w", err)
 	}
+	endpoint := fmt.Sprintf("%s/%s/%s/subscribed_apps", c.baseURL, acc.Version(), acc.WABAID)
 	payload := map[string]any{
 		"override_callback_uri": callbackURL,
 		"verify_token":          verifyToken,
@@ -404,26 +390,7 @@ func (c *Client) UploadTemplateSample(ctx context.Context, acc Account, content 
 
 // FetchTemplates lists templates from a WABA, walking pagination until exhausted.
 func (c *Client) FetchTemplates(ctx context.Context, acc Account) ([]MetaTemplate, error) {
-	endpoint := fmt.Sprintf("%s/%s/%s/message_templates?limit=100", c.baseURL, acc.Version(), acc.WABAID)
-	var out []MetaTemplate
-	for page := 0; endpoint != "" && page < maxTemplatePages; page++ {
-		if page > 0 {
-			if err := c.checkAuthenticatedHost(endpoint); err != nil {
-				return nil, err
-			}
-		}
-		body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)
-		if err != nil {
-			return nil, err
-		}
-		var page templateListResponse
-		if err := json.Unmarshal(body, &page); err != nil {
-			return nil, fmt.Errorf("decoding template list: %w", err)
-		}
-		out = append(out, page.Data...)
-		endpoint = page.Paging.Next
-	}
-	return out, nil
+	return listGraph[MetaTemplate](ctx, c, acc, acc.WABAID+"/message_templates", "")
 }
 
 func (c *Client) SubmitTemplate(ctx context.Context, acc Account, t TemplateSubmission) (string, error) {

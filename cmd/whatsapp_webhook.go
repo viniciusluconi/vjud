@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -147,7 +148,7 @@ func noticeOfAccount(body []byte, wabaID string) bool {
 			ID string `json:"id"`
 		} `json:"entry"`
 	}
-	if wabaID == "" || json.Unmarshal(body, &notice) != nil {
+	if wabaID == "" || !bytes.Contains(body, []byte(wabaID)) || json.Unmarshal(body, &notice) != nil {
 		return false
 	}
 	for _, e := range notice.Entry {

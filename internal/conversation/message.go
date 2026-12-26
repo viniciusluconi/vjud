@@ -1749,13 +1749,8 @@ func (m *Manager) broadcastMessageToWidgetClients(message *models.Message) {
 		return
 	}
 
-	inboxInstance, err := m.inboxStore.Get(conversation.InboxID)
-	if err != nil {
-		return
-	}
-
-	liveChatInbox, ok := inboxInstance.(*livechat.LiveChat)
-	if !ok {
+	liveChatInbox := m.liveChatInbox(conversation.InboxID)
+	if liveChatInbox == nil {
 		return
 	}
 

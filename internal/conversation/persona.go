@@ -23,8 +23,8 @@ const (
 	personaTransferMaxDelay = 9 * time.Second
 )
 
-// personaInbox returns the live chat inbox when it shows made-up teammates to its customers, else nil.
-func (m *Manager) personaInbox(inboxID int) *livechat.LiveChat {
+// liveChatInbox returns the running live chat inbox, or nil when it is of another channel, off or deleted.
+func (m *Manager) liveChatInbox(inboxID int) *livechat.LiveChat {
 	if m.inboxStore == nil {
 		return nil
 	}
@@ -32,8 +32,14 @@ func (m *Manager) personaInbox(inboxID int) *livechat.LiveChat {
 	if err != nil {
 		return nil
 	}
-	lc, ok := inb.(*livechat.LiveChat)
-	if !ok || !lc.FictitiousAgents().Enabled {
+	lc, _ := inb.(*livechat.LiveChat)
+	return lc
+}
+
+// personaInbox returns the live chat inbox when it shows made-up teammates to its customers, else nil.
+func (m *Manager) personaInbox(inboxID int) *livechat.LiveChat {
+	lc := m.liveChatInbox(inboxID)
+	if lc == nil || !lc.FictitiousAgents().Enabled {
 		return nil
 	}
 	return lc

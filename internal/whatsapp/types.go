@@ -122,26 +122,6 @@ type TemplateEdit struct {
 	Components      []TemplateComponent `json:"components"`
 }
 
-type phoneNumberListResponse struct {
-	Data []struct {
-		ID string `json:"id"`
-	} `json:"data"`
-	Paging struct {
-		Next string `json:"next"`
-	} `json:"paging"`
-}
-
-type templateListResponse struct {
-	Data   []MetaTemplate `json:"data"`
-	Paging struct {
-		Cursors struct {
-			Before string `json:"before"`
-			After  string `json:"after"`
-		} `json:"cursors"`
-		Next string `json:"next"`
-	} `json:"paging"`
-}
-
 type ParsedMessage struct {
 	From          string
 	ID            string

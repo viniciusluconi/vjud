@@ -24,6 +24,13 @@ type PhoneNumber struct {
 	PlatformType       string `json:"platform_type"`
 }
 
+const phoneNumberFields = "id,display_phone_number,verified_name,is_on_biz_app,platform_type"
+
+// OnCloudAPI is false when Meta says the number is not on the Cloud API, so it can neither send nor receive here.
+func (p PhoneNumber) OnCloudAPI() bool {
+	return p.PlatformType == "" || p.PlatformType == "CLOUD_API"
+}
+
 // ExchangeCode trades the code returned by Embedded Signup for a business
 // integration system user token. It must run server side as it uses the app secret.
 func (c *Client) ExchangeCode(ctx context.Context, version, appID, appSecret, code string) (string, error) {
@@ -66,25 +73,12 @@ func (c *Client) ExchangeCode(ctx context.Context, version, appID, appSecret, co
 
 // ListPhoneNumbers returns the phone numbers of the account's WABA.
 func (c *Client) ListPhoneNumbers(ctx context.Context, acc Account) ([]PhoneNumber, error) {
-	endpoint := fmt.Sprintf("%s/%s/%s/phone_numbers?fields=id,display_phone_number,verified_name,is_on_biz_app,platform_type&limit=100",
-		c.baseURL, acc.Version(), acc.WABAID)
-	body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)
-	if err != nil {
-		return nil, err
-	}
-	var out struct {
-		Data []PhoneNumber `json:"data"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("decoding phone number list: %w", err)
-	}
-	return out.Data, nil
+	return listGraph[PhoneNumber](ctx, c, acc, acc.WABAID+"/phone_numbers", phoneNumberFields)
 }
 
 // GetPhoneNumber returns the details of the account's phone number.
 func (c *Client) GetPhoneNumber(ctx context.Context, acc Account) (PhoneNumber, error) {
-	endpoint := fmt.Sprintf("%s/%s/%s?fields=id,display_phone_number,verified_name,is_on_biz_app,platform_type",
-		c.baseURL, acc.Version(), acc.PhoneNumberID)
+	endpoint := fmt.Sprintf("%s/%s/%s?fields=%s", c.baseURL, acc.Version(), acc.PhoneNumberID, phoneNumberFields)
 	body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)
 	if err != nil {
 		return PhoneNumber{}, err

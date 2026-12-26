@@ -4,7 +4,7 @@
       type="button"
       class="flex w-full items-center justify-between py-4 text-sm font-semibold"
       :aria-expanded="open"
-      @click="emit('toggle', $event.currentTarget)"
+      @click="keepInPlace($event.currentTarget, () => emit('toggle'))"
     >
       {{ title }}
       <IconExpandMore
@@ -21,6 +21,7 @@
 
 <script setup>
 import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import { keepInPlace } from '@shared-ui/utils/inView'
 
 defineProps({
   title: {

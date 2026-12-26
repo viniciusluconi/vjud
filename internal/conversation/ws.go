@@ -6,8 +6,6 @@ import (
 	"time"
 
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
-	"github.com/abhinavxd/libredesk/internal/inbox"
-	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat"
 	"github.com/abhinavxd/libredesk/internal/ws"
 	wsmodels "github.com/abhinavxd/libredesk/internal/ws/models"
 )
@@ -250,13 +248,7 @@ func (m *Manager) broadcastTypingToWidgetClients(conversationUUID string, isTypi
 		return
 	}
 
-	inboxInstance, err := m.inboxStore.Get(conversation.InboxID)
-	if err != nil {
-		m.lo.Error("error getting inbox for widget typing broadcast", "error", err, "inbox_id", conversation.InboxID)
-		return
-	}
-
-	if liveChatInbox, ok := inboxInstance.(*livechat.LiveChat); ok {
+	if liveChatInbox := m.liveChatInbox(conversation.InboxID); liveChatInbox != nil {
 		// Someone started writing, so the customer sees who before the reply arrives.
 		if isTyping && liveChatInbox.FictitiousAgents().Enabled {
 			if _, err := m.engagePersona(conversationUUID); err != nil {
@@ -295,16 +287,7 @@ func (m *Manager) BroadcastAgentAvailability(agentID int, status string) {
 
 // BroadcastConversationToWidget broadcasts a partial conversation update to widget clients.
 func (m *Manager) BroadcastConversationToWidget(conversationUUID string, contactID, inboxID int, data map[string]any) {
-	inboxInstance, err := m.inboxStore.Get(inboxID)
-	if err != nil {
-		if err == inbox.ErrInboxNotFound {
-			return
-		}
-		m.lo.Error("error getting inbox for widget conversation broadcast", "error", err, "inbox_id", inboxID)
-		return
-	}
-
-	if liveChatInbox, ok := inboxInstance.(*livechat.LiveChat); ok {
+	if liveChatInbox := m.liveChatInbox(inboxID); liveChatInbox != nil {
 		if liveChatInbox.FictitiousAgents().Enabled {
 			if data = m.maskWidgetUpdate(conversationUUID, data); data == nil {
 				return
