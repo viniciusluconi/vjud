@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { KeyboardController } from 'react-native-keyboard-controller'
 import Animated, {
@@ -36,8 +36,6 @@ export interface MenuRow<A extends string> {
   icon: IconName
   disabled?: boolean
   destructive?: boolean
-  /** A line sets it apart from the ones over it. */
-  apart?: boolean
 }
 
 interface BubbleMenu<A extends string> {
@@ -101,8 +99,7 @@ export function showMessageMenu({ capabilities, ...bubble }: Options) {
       action: 'delete',
       label: t('conversation.deletePrivateNote'),
       icon: 'delete-outline-rounded',
-      destructive: true,
-      apart: true
+      destructive: true
     }
   ]
   return showBubbleMenu<MessageAction>({
@@ -324,33 +321,31 @@ function Menu<A extends string>({
         onLayout={({ nativeEvent }) => setMenuHeight(nativeEvent.layout.height)}
       >
         <Glass testID="menu-da-mensagem" style={styles.menu}>
-          {rows.map(({ action, label, icon, disabled, destructive, apart }) => (
-            <Fragment key={action}>
-              {apart ? <View style={styles.separator} /> : null}
-              <Pressable
-                onPress={() => pick({ action })}
-                disabled={disabled}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ disabled }}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <View style={[styles.entry, disabled && styles.disabled]}>
-                  <Icon
-                    name={icon}
-                    size={22}
-                    color={destructive ? 'destructive' : 'popoverForeground'}
-                  />
-                  <Text
-                    size="base"
-                    color={destructive ? 'destructive' : 'popoverForeground'}
-                    style={styles.label}
-                  >
-                    {label}
-                  </Text>
-                </View>
-              </Pressable>
-            </Fragment>
+          {rows.map(({ action, label, icon, disabled, destructive }) => (
+            <Pressable
+              key={action}
+              onPress={() => pick({ action })}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ disabled }}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
+              <View style={[styles.entry, disabled && styles.disabled]}>
+                <Icon
+                  name={icon}
+                  size={22}
+                  color={destructive ? 'destructive' : 'popoverForeground'}
+                />
+                <Text
+                  size="base"
+                  color={destructive ? 'destructive' : 'popoverForeground'}
+                  style={styles.label}
+                >
+                  {label}
+                </Text>
+              </View>
+            </Pressable>
           ))}
           {note ? (
             <>

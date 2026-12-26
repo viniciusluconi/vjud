@@ -42,9 +42,9 @@ interface LastLine {
 }
 
 const TICKS: Record<DeliveryStatus, Sign> = {
-  sent: { icon: 'check-rounded', label: t('globals.terms.sent') },
-  delivered: { icon: 'done-all-rounded', label: t('globals.terms.delivered') },
-  read: { icon: 'done-all-rounded', color: 'chatTickRead', label: t('globals.terms.read') }
+  sent: { icon: 'tick-sent-rounded', label: t('globals.terms.sent') },
+  delivered: { icon: 'tick-twice-rounded', label: t('globals.terms.delivered') },
+  read: { icon: 'tick-twice-rounded', color: 'chatTickRead', label: t('globals.terms.read') }
 }
 
 /**
@@ -102,7 +102,7 @@ function progressOf(last: Progress, channel: Channel | null): Sign[] {
       { icon: 'error-rounded', color: 'destructive', label: t('conversation.message.notSent') }
     ]
   if (last.status === 'pending')
-    return [{ icon: 'schedule-rounded', label: t('globals.messages.sending') }]
+    return [{ icon: 'tick-wait-rounded', label: t('globals.messages.sending') }]
   const { type, status, created_at, contact_last_seen_at } = last
   const meta = { provider_status: last.provider_status || undefined }
   const message = { status, created_at, private: false, meta } as Message

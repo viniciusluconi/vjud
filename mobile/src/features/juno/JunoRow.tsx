@@ -38,7 +38,7 @@ interface Props {
 const PRESS_DELAY = 70
 
 /** What the person sent to Juno is read at once. */
-const READ: Sign = { icon: 'done-all-rounded', color: 'chatTickRead' }
+const READ: Sign = { icon: 'tick-twice-rounded', color: 'chatTickRead' }
 
 /** JunoRow is the conversation with Juno among the others, from its first message until it is deleted. */
 export function JunoRow({ message, today, disabled, aside, term }: Props) {

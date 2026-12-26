@@ -17,12 +17,12 @@ export const BUBBLE_COLORS: Record<BubbleTone, ColorName> = {
 
 /** The measures of WhatsApp's bubble on the iPhone. */
 export const bubble = {
-  radius: 14,
+  radius: 18,
   paddingHorizontal: 12,
   paddingVertical: 7,
   /** Between the edge of a bubble and a card in it, whose corners follow the bubble's. */
   inset: 4,
-  cardRadius: 10
+  cardRadius: 14
 } as const
 
 /** columnWidth is how wide the widest bubble is. */
@@ -33,13 +33,13 @@ export const GAPS = { same: 4, other: 13 } as const
 
 // The hook of the last bubble of a run, from the lower corner on: right and up are out of the bubble. It begins with the
 // corner itself, which it straightens, and its other side ends inside the bubble.
-const HOOK = 'M0 -16V-12C0 -7.2 2.6 -3.7 4.8 -1Q5.4 -0.2 4.5 0C0.4 -0.1 -3 -1 -5.6 -2.8'
-const SHAPE = `${HOOK}L-9 -6V-16Z`
+const HOOK = 'M0 -18V-12C0 -7.2 2.6 -3.7 4.8 -1Q5.4 -0.2 4.5 0C0.4 -0.1 -4.6 -0.9 -8.3 -2.8'
+const SHAPE = `${HOOK}L-12 -6V-18Z`
 /** The place of the hook, and all of it that the hook leaves. */
-export const TAIL = { width: 15, height: 16, outside: 6 } as const
+export const TAIL = { width: 18, height: 18, outside: 6 } as const
 /** The same place for a drawing. */
-export const TAIL_BOX = '-9 -16 15 16'
-export const AROUND_HOOK = `M-9 -16H6V0H-9Z${SHAPE}`
+export const TAIL_BOX = '-12 -18 18 18'
+export const AROUND_HOOK = `M-12 -18H6V0H-12Z${SHAPE}`
 
 /** Tail is drawn for a sent bubble, and turned for a received one. The shadow under it is the bubble's. */
 function Tail({ tone }: { tone: BubbleTone }) {
@@ -49,12 +49,12 @@ function Tail({ tone }: { tone: BubbleTone }) {
     <Svg
       width={TAIL.width}
       height={TAIL.height + 1}
-      viewBox="-9 -16 15 17"
+      viewBox="-12 -18 18 19"
       style={[styles.tail, tone === 'in' ? styles.tailIn : styles.tailOut]}
       pointerEvents="none"
     >
       <Path
-        d={`${HOOK}V-16Z`}
+        d={`${HOOK}V-18Z`}
         transform="translate(0 1)"
         fill={withAlpha(fixedColors.black, 0.13)}
       />

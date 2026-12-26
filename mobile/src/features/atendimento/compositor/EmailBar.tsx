@@ -77,7 +77,7 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
         </Pressable>
       </View>
       {more.mounted ? (
-        <Tray items={itemsOf(composer, { onChoose })} leaving={!more.open} onClose={more.hide} />
+        <Tray items={itemsOf(composer, { onChoose })} tray={more} onRecent={onChoose} />
       ) : null}
     </View>
   )

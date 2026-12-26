@@ -99,8 +99,7 @@ export async function openMessageMenu(
       action: 'delete',
       label: t('globals.messages.delete'),
       icon: 'delete-outline-rounded',
-      destructive: true,
-      apart: true
+      destructive: true
     }
   ]
   const choice = await showBubbleMenu<MessageAction>({

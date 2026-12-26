@@ -10,14 +10,15 @@ import { createStyles, space, useTheme, type ColorName, withAlpha } from '@/them
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { bubble, BUBBLE_COLORS, type BubbleTone } from './Bubble'
-import { isEdited } from './messageActions'
+import { isDeleted, isEdited } from './messageActions'
 
 type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: string | null }
 
-const TICKS: Record<DeliveryStatus, { icon: IconName; label: string }> = {
-  sent: { icon: 'check-rounded', label: t('globals.terms.sent') },
-  delivered: { icon: 'done-all-rounded', label: t('globals.terms.delivered') },
-  read: { icon: 'done-all-rounded', label: t('globals.terms.read') }
+// WhatsApp's own ticks and clock, each at the size it has beside the time.
+const TICKS: Record<DeliveryStatus, { icon: IconName; size: number; label: string }> = {
+  sent: { icon: 'tick-sent-rounded', size: 12, label: t('globals.terms.sent') },
+  delivered: { icon: 'tick-twice-rounded', size: 16, label: t('globals.terms.delivered') },
+  read: { icon: 'tick-twice-rounded', size: 16, label: t('globals.terms.read') }
 }
 
 /** An icon beside the time. */
@@ -61,13 +62,12 @@ function marksOf(message: Message, conversation: Channel): Marks {
   const tick = getMessageDeliveryStatus(message, message.type, conversation)
   const after: (Mark | false | undefined)[] = [
     isSending(message) && {
-      icon: 'schedule-outline-rounded',
-      size: 14,
+      icon: 'tick-wait-rounded',
+      size: 12,
       label: t('globals.messages.sending')
     },
     tick !== null && {
       ...TICKS[tick],
-      size: 15,
       color: tick === 'read' ? 'chatTickRead' : undefined
     },
     meta.wa_business_app && {
@@ -84,10 +84,25 @@ function marksOf(message: Message, conversation: Channel): Marks {
   const before: Mark[] = message.private
     ? [{ icon: 'lock-rounded', size: 12, label: t('globals.terms.privateNote') }]
     : []
+  const often = meta.frequently_forwarded
+  const forwarded = meta.forwarded && !isDeleted(message)
+  if (forwarded) {
+    // The word after it says it.
+    before.push({
+      icon: often ? 'keyboard-double-arrow-right-rounded' : 'forward-fill-rounded',
+      size: 14,
+      label: ''
+    })
+  }
+  const words = [
+    forwarded &&
+      t(often ? 'conversation.message.frequentlyForwarded' : 'conversation.message.forwarded'),
+    isEdited(message) && t('conversation.message.edited')
+  ].filter(Boolean)
   return {
     before,
     after: after.filter((mark) => Boolean(mark)) as Mark[],
-    word: isEdited(message) ? t('conversation.message.edited') : undefined,
+    word: words.length ? `${words.join(' · ')}${forwarded ? ' ·' : ''}` : undefined,
     day: sentDay(message)
   }
 }
@@ -148,7 +163,7 @@ export function TimeLine({ date, marks, tone, author, over, onMenu, style }: Lin
     over === 'photo'
       ? fixedColors.white
       : tone === 'out'
-        ? withAlpha(colors.foreground, 0.7)
+        ? withAlpha(colors.foreground, 0.6)
         : undefined
   const time = [day, clockTime(date)].filter(Boolean).join(', ')
 

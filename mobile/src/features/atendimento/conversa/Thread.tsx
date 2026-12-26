@@ -370,7 +370,9 @@ export function ToEnd({ count, onPress }: { count: number; onPress: () => void }
     >
       <Glass interactive>
         <IconButton
+          size="icon-sm"
           icon="expand-more-rounded"
+          style={styles.down}
           label={count ? `${label}: ${t('aiThread.unreadCount', { count }, count)}` : label}
           onPress={onPress}
         />
@@ -398,7 +400,8 @@ const useStyles = createStyles((colors) => ({
   date: { position: 'absolute', left: space(4), right: space(4) },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Over the composer, in line with what sends.
-  toEnd: { position: 'absolute', right: EDGE, bottom: '100%', marginBottom: space(2) },
+  toEnd: { position: 'absolute', right: EDGE, bottom: '100%', marginBottom: space(8) },
+  down: { width: 32, height: 32 },
   // On the edge of the button.
   countPlace: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' }
 }))

@@ -64,7 +64,6 @@ function Writer(props: ComposerProps) {
           onChoose={chooseThen(openFiles)}
           onFiles={() => openFiles()}
           onTemplate={onTemplate}
-          onExpand={editor.open}
         />
       )}
       {files.mounted ? (

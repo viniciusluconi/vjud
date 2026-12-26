@@ -126,8 +126,8 @@ const OPINIONS = {
 } satisfies Record<string, Mark>
 const STAR: Mark = { icon: 'star-rounded', size: 12, label: t('juno.starred') }
 const READ: Mark = {
-  icon: 'done-all-rounded',
-  size: 15,
+  icon: 'tick-twice-rounded',
+  size: 16,
   label: t('globals.terms.read'),
   color: 'chatTickRead'
 }

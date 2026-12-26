@@ -7,13 +7,15 @@ import type {
   EmailPageProps,
   MenuEntry,
   PdfReaderProps,
+  PhotoFile,
   QuestionText,
   QuickLookProps,
+  RecentPhoto,
   SegmentsProps,
   Sound
 } from './types'
 
-export type { MenuEntry, PdfFailure, PdfReaderRef, Sound } from './types'
+export type { MenuEntry, PdfFailure, PdfReaderRef, RecentPhoto, Sound } from './types'
 
 // The app's own native code, in ios/. `index.web.tsx` stands for it in the browser preview.
 const MODULE = 'Visualizador'
@@ -93,6 +95,8 @@ interface NativeFunctions {
   ask: (text: QuestionText, tint: ColorValue) => Promise<boolean>
   takeQuestionBack: () => Promise<void>
   saveToPhotos: (file: string, isVideo: boolean) => Promise<boolean>
+  recentPhotos: (limit: number) => Promise<RecentPhoto[]>
+  photoFile: (id: string) => Promise<PhotoFile>
   countPages: (file: string) => Promise<number>
   readSound: (file: string, bars: number) => Promise<Sound>
 }
@@ -113,6 +117,12 @@ export function onLetters(listener: () => void) {
 
 /** saveToPhotos puts a file of the phone in its photo library. False when the person did not allow it. */
 export const saveToPhotos = (file: string, isVideo: boolean) => native().saveToPhotos(file, isVideo)
+
+/** recentPhotos lists the newest photos and videos the person lets the app see. It does not ask for it. */
+export const recentPhotos = (limit: number) => native().recentPhotos(limit)
+
+/** photoFile copies one of them to a file that WhatsApp takes: JPEG or MP4. */
+export const photoFile = (id: string) => native().photoFile(id)
 
 /** countPages tells how many pages a PDF of the phone has: none when it cannot be read or has a password. */
 export const countPages = (file: string) => native().countPages(file)

@@ -362,6 +362,6 @@ const useStyles = createStyles((colors, { scheme }) => ({
     borderColor: colors.border
   },
   chipText: { flexShrink: 1 },
-  chipActive: { backgroundColor: colors.chosen, borderColor: 'transparent' },
+  chipActive: { backgroundColor: colors.chosen },
   chipPressed: { opacity: 0.6 }
 }))

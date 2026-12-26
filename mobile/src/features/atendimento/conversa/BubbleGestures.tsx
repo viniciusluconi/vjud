@@ -101,7 +101,7 @@ export function BubbleGestures({ ref, canReply, onReply, onLongPress, children, 
   return (
     <View style={style}>
       <Animated.View style={[styles.reply, arrow]} pointerEvents="none">
-        <SideCircle icon="reply-rounded" />
+        <SideCircle icon="reply-fill-rounded" />
       </Animated.View>
       <GestureDetector gesture={Gesture.Race(pull, press)}>
         <Animated.View ref={bubble} style={moved}>

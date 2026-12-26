@@ -13,22 +13,33 @@ const REM = 16
 
 /**
  * What WhatsApp has on the iPhone in other colours than on the web: the black of the dark theme, lines that are seen
- * over any surface, the page behind groups of rows, and what is chosen among others.
+ * over any surface, the page behind groups of rows, what is chosen among others, a recording that was heard, and what
+ * the "+" beside the field opens.
  */
 const PHONE = {
   light: {
     border: 'rgba(0, 0, 0, 0.1)',
-    page: '#f7f5f3',
-    chosen: '#d9d9d9',
-    chosenForeground: '#242626'
+    page: '#f4f4f4',
+    chosen: '#d9fdd3',
+    chosenForeground: '#15603e',
+    chatAudioPlayed: '#4d9fff',
+    chatAudioDot: '#4d9fff',
+    attachCamera: '#3b4249',
+    tray: '#f4f4f4',
+    trayButton: '#ffffff',
+    grabber: '#b3b3b3'
   },
   dark: {
     background: '#0a0a0a',
     border: 'rgba(255, 255, 255, 0.1)',
     card: '#1d1f1f',
     page: '#0a0a0a',
-    chosen: '#424445',
-    chosenForeground: '#ffffff'
+    chosen: '#103529',
+    chosenForeground: '#d9fdd3',
+    attachCamera: '#bdbdbd',
+    tray: '#1d1f1f',
+    trayButton: '#2e2f2f',
+    grabber: '#5e6060'
   }
 }
 

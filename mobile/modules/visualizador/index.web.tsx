@@ -6,11 +6,13 @@ import type {
   EdgeEffectProps,
   EmailPageProps,
   PdfReaderProps,
+  PhotoFile,
   QuickLookProps,
+  RecentPhoto,
   Sound
 } from './types'
 
-export type { MenuEntry, PdfFailure, PdfReaderRef, Sound } from './types'
+export type { MenuEntry, PdfFailure, PdfReaderRef, RecentPhoto, Sound } from './types'
 
 // The browser version only serves the preview used while developing.
 
@@ -84,6 +86,11 @@ export const onLetters = () => () => undefined
 export const saveToPhotos = async () => true
 
 export const countPages = async () => 0
+
+export const recentPhotos = async (): Promise<RecentPhoto[]> => []
+export const photoFile = async (): Promise<PhotoFile> => {
+  throw new Error('There are no photos in the browser')
+}
 
 export const readSound = async (_file: string, bars: number): Promise<Sound> => ({
   seconds: 0,

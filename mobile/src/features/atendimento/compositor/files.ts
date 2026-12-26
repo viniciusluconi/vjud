@@ -13,6 +13,7 @@ import { onSignOut } from '@/session'
 import { fileExtension, isAudio, isPicture, isVideo } from '@/shared/atendimento'
 import { cameraAllowed } from '@/ui/photo'
 import { toast } from '@/ui/toast'
+import { photoFile, type RecentPhoto } from '../../../../modules/visualizador'
 import type { FileLike } from '../conversa/attachments'
 import { settingsQuery, type GeneralSettings } from '../queries'
 import type { Content, FilePlace, StagedFile, StagedMedia } from './content'
@@ -25,7 +26,10 @@ export interface ChosenFile extends UploadFile {
   height?: number
 }
 
-export type FileSource = 'camera' | 'media' | 'document' | 'audio'
+/** A screen of the iPhone's where files are chosen. */
+type Picker = 'camera' | 'media' | 'document' | 'audio'
+/** Where a file comes from: one of those, or a photo already in sight in the tray. */
+export type FileSource = Picker | RecentPhoto
 
 // ---------------------------------------------------------------- what goes through
 
@@ -108,8 +112,8 @@ export const asFileLike = ({ name, type, size, uri, media }: StagedFile): FileLi
 
 // ---------------------------------------------------------------- choosing
 
-const ANY: Partial<Record<FileSource, string>> = { audio: 'audio/*', document: '*/*' }
-const OF_WHATSAPP: Partial<Record<FileSource, string[]>> = {
+const ANY: Partial<Record<Picker, string>> = { audio: 'audio/*', document: '*/*' }
+const OF_WHATSAPP: Partial<Record<Picker, string[]>> = {
   audio: [...ACCEPTED, 'audio/x-m4a'].filter((type) => type.startsWith('audio/')),
   document: [...ACCEPTED, 'audio/x-m4a']
 }
@@ -119,6 +123,7 @@ const PICKER_LEAVES_MS = 600
 
 /** chooseFiles opens the camera, the photos or the iPhone's files. An empty list when the person gives up. */
 export async function chooseFiles(source: FileSource, whatsApp: boolean): Promise<ChosenFile[]> {
+  if (typeof source === 'object') return [await copyPhoto(source)]
   const chosen =
     source === 'camera' || source === 'media'
       ? await choosePictures(source)
@@ -126,6 +131,16 @@ export async function chooseFiles(source: FileSource, whatsApp: boolean): Promis
   if (chosen.length) await new Promise((resolve) => setTimeout(resolve, PICKER_LEAVES_MS))
   return chosen
 }
+
+/** copyPhoto gives a photo of the tray as the iPhone's own screen would: JPEG, or MP4 for a video. */
+async function copyPhoto({ id, isVideo: video }: RecentPhoto): Promise<ChosenFile> {
+  const { name: given, ...file } = await photoFile(id)
+  const name = given ? `${given}.${video ? 'mp4' : 'jpg'}` : madeUpName(video)
+  return { ...file, name, type: typeOf(name) }
+}
+
+const madeUpName = (video: boolean) =>
+  `${video ? 'video' : 'foto'}-${formatDay(new Date(), 'yyyyMMdd-HHmmss')}.${video ? 'mp4' : 'jpg'}`
 
 async function chooseDocuments(
   type: string | string[] | undefined,
@@ -159,10 +174,7 @@ async function choosePictures(source: 'camera' | 'media'): Promise<ChosenFile[]>
           orderedSelection: true
         })
   return (assets ?? []).map(({ uri, fileName, fileSize, mimeType, type, width, height }) => {
-    const video = type === 'video'
-    const name =
-      fileName ||
-      `${video ? 'video' : 'foto'}-${formatDay(new Date(), 'yyyyMMdd-HHmmss')}.${video ? 'mp4' : 'jpg'}`
+    const name = fileName || madeUpName(type === 'video')
     return { uri, name, size: fileSize, type: typeOf(name, mimeType), width, height }
   })
 }

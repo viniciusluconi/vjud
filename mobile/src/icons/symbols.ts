@@ -13,10 +13,10 @@ import type {
   SFSymbols4_2
 } from 'sf-symbols-typescript'
 
-import type { icons } from './icons.generated'
+import type { drawings, icons } from './icons.generated'
 
 /** The icons are named as in the web. */
-export type IconName = keyof typeof icons
+export type IconName = keyof typeof icons | keyof typeof drawings
 
 /** What iOS 16.4 has, the oldest the app runs on. */
 type Symbol =
@@ -79,7 +79,6 @@ export const symbols: Record<IconName, Symbol> = {
   'directions-car-rounded': 'car.fill',
   'do-not-disturb-on-outline-rounded': 'minus.circle',
   'do-not-disturb-on-rounded': 'minus.circle.fill',
-  'done-all-rounded': 'checkmark',
   'download-outline-rounded': 'square.and.arrow.down',
   'download-rounded': 'square.and.arrow.down',
   'downloading-rounded': 'arrow.down.circle',
@@ -112,6 +111,7 @@ export const symbols: Record<IconName, Symbol> = {
   'format-list-numbered-rounded': 'list.number',
   'format-strikethrough-rounded': 'strikethrough',
   'forum-outline-rounded': 'bubble.left.and.bubble.right',
+  'forward-fill-rounded': 'arrowshape.turn.up.right.fill',
   'forward-rounded': 'arrowshape.turn.up.right',
   'frame-person-outline-rounded': 'faceid',
   'gavel-rounded': 'building.columns',
@@ -192,6 +192,7 @@ export const symbols: Record<IconName, Symbol> = {
   'remove-rounded': 'minus',
   'replay-rounded': 'arrow.counterclockwise',
   'reply-outline-rounded': 'arrowshape.turn.up.left',
+  'reply-fill-rounded': 'arrowshape.turn.up.left.fill',
   'reply-rounded': 'arrowshape.turn.up.left',
   'schedule-outline-rounded': 'clock',
   'schedule-rounded': 'clock',
@@ -228,11 +229,15 @@ export const symbols: Record<IconName, Symbol> = {
   'unknown-document-outline-rounded': 'questionmark.folder',
   'verified-rounded': 'checkmark.seal.fill',
   'verified-user-outline-rounded': 'checkmark.shield',
+  'videocam-rounded': 'video.fill',
   'visibility-off-outline-rounded': 'eye.slash',
   'visibility-outline-rounded': 'eye',
   'visibility-rounded': 'eye.fill',
   'warning-outline-rounded': 'exclamationmark.triangle',
   'warning-rounded': 'exclamationmark.triangle.fill',
   'wifi-off-rounded': 'wifi.slash',
-  'work-rounded': 'briefcase.fill'
+  'work-rounded': 'briefcase.fill',
+  'tick-sent-rounded': 'checkmark',
+  'tick-twice-rounded': 'checkmark',
+  'tick-wait-rounded': 'clock'
 }

@@ -176,13 +176,13 @@ export function Header({
   )
 }
 
-/** HeaderAction is the main thing to do in a screen, as WhatsApp's "+": the glass is the darkest of the bar. */
+/** HeaderAction is the main thing to do in a screen, as WhatsApp's "+": its glass has the colour of the app. */
 export function HeaderAction(props: Pick<Parameters<typeof IconButton>[0], ActionProps>) {
   const styles = useStyles()
   const inactive = props.disabled || props.loading
   return (
-    <Glass interactive={!inactive} tint={inactive ? undefined : 'inverse'} style={styles.group}>
-      <IconButton header color={inactive ? 'mutedForeground' : 'inverseForeground'} {...props} />
+    <Glass interactive={!inactive} tint={inactive ? undefined : 'primary'} style={styles.group}>
+      <IconButton header color={inactive ? 'mutedForeground' : 'primaryForeground'} {...props} />
     </Glass>
   )
 }

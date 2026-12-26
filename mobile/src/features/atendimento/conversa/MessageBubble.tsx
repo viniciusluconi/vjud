@@ -9,7 +9,6 @@ import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
 import { isStickerMessage } from '@/shared/atendimento'
 import { createStyles, space } from '@/theme'
-import { fonts } from '@/theme/typography'
 import { touched } from '@/ui/anchor'
 import { Text } from '@/ui/Text'
 import type { OutgoingMessage } from '../compositor/outbox'
@@ -210,7 +209,6 @@ function MessageContent({
     !quiet && !overPhoto && !sticker && !statusOnVoice && (!withText || statusBelowText)
 
   const name = first && !mine && !fromContact ? authorName(message) : ''
-  const forwarded = meta.forwarded && !deleted
   const sender = {
     name: fullName(message.author),
     avatar: message.author.avatar_url ?? (sent ? null : conversation.contact.avatar_url)
@@ -247,41 +245,16 @@ function MessageContent({
         layout={sticker ? 'bare' : framed ? 'media' : 'text'}
         style={framed || suggestion?.status === 'pending' ? { width: column } : undefined}
       >
-        {name || forwarded ? (
+        {name ? (
           <View style={[styles.heading, framed && styles.headingOver]}>
-            {name ? (
-              <Text weight="semibold" color={personColor(name)} numberOfLines={1}>
-                {name}
-              </Text>
-            ) : null}
-            {forwarded ? (
-              <View style={styles.forwarded}>
-                <Icon
-                  name={
-                    meta.frequently_forwarded
-                      ? 'keyboard-double-arrow-right-rounded'
-                      : 'forward-rounded'
-                  }
-                  size={14}
-                  color="mutedForeground"
-                />
-                <Text size="xs" color="mutedForeground" style={styles.italic}>
-                  {t(
-                    meta.frequently_forwarded
-                      ? 'conversation.message.frequentlyForwarded'
-                      : 'conversation.message.forwarded'
-                  )}
-                </Text>
-              </View>
-            ) : null}
+            <Text weight="semibold" color={personColor(name)} numberOfLines={1}>
+              {name}
+            </Text>
           </View>
         ) : null}
         {meta.reply_to && !deleted ? (
           <View
-            style={[
-              framed ? styles.inset : styles.quote,
-              !framed && !name && !forwarded && styles.quoteOnTop
-            ]}
+            style={[framed ? styles.inset : styles.quote, !framed && !name && styles.quoteOnTop]}
           >
             <Quote message={message} />
           </View>
@@ -380,8 +353,6 @@ const useStyles = createStyles(() => ({
   after: { left: '100%', marginLeft: 9 },
   heading: { marginBottom: 2 },
   headingOver: { paddingTop: paddingVertical, paddingBottom: 3, paddingHorizontal },
-  forwarded: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-  italic: { ...fonts.italic, flexShrink: 1 },
   quote: { marginHorizontal: inset - paddingHorizontal, marginBottom: 6 },
   quoteOnTop: { marginTop: inset - paddingVertical },
   inset: { margin: inset, marginBottom: 0 },

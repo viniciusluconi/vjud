@@ -7,7 +7,7 @@ import Animated, {
   type SharedValue
 } from 'react-native-reanimated'
 
-import { Icon } from '@/icons/Icon'
+import { Icon, type IconName } from '@/icons/Icon'
 import { avatarColor } from '@/lib/avatar'
 import { MARGIN, createStyles, greyFill, space, useTheme } from '@/theme'
 import { Mark } from '@/ui/controls'
@@ -114,7 +114,7 @@ export function RowLayout({
               <Text color="mutedForeground" numberOfLines={lines}>
                 {signs?.map(({ icon, color = 'mutedForeground' }) => (
                   <View key={icon} style={[styles.sign, icon === TWICE && styles.twice]}>
-                    <Icon name={icon} size={16} color={color} />
+                    <Icon name={icon} size={SIGN_SIZES[icon] ?? 16} color={color} />
                   </View>
                 ))}
                 {subject && labels?.length ? (
@@ -182,7 +182,13 @@ function Labels({ names }: { names: string[] }) {
 }
 
 /** The only sign wider than the others. */
-const TWICE = 'done-all-rounded'
+const TWICE = 'tick-twice-rounded'
+/** The ticks are as large as each other, though one alone takes less room. */
+const SIGN_SIZES: Partial<Record<IconName, number>> = {
+  [TWICE]: 18,
+  'tick-sent-rounded': 13.5,
+  'tick-wait-rounded': 13.5
+}
 
 const useStyles = createStyles((colors) => ({
   filled: { ...StyleSheet.absoluteFill, backgroundColor: greyFill(colors) },
@@ -219,7 +225,7 @@ const useStyles = createStyles((colors) => ({
   },
   // It stands on the line of the text; the gap after it is part of it.
   sign: { width: 20, height: 13, justifyContent: 'center' },
-  twice: { width: 24 },
+  twice: { width: 22 },
   marks: {
     flexDirection: 'row',
     alignItems: 'center',

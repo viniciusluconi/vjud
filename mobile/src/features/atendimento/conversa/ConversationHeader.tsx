@@ -93,6 +93,7 @@ export function ConversationHeader({ known, detail, loading, typing, onLeaveUnre
             name={name}
             detail={subtitle}
             typing={typing}
+            passing
             accessibilityHint={t('conversation.sidebar.contactInfo')}
             onPress={() => router.navigate(routes.conversationDetails(known.uuid))}
           />
@@ -156,9 +157,9 @@ const useStyles = createStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 9,
+    gap: 6,
     height: 44,
-    paddingLeft: 2,
+    paddingLeft: 4,
     paddingRight: space(4)
   },
   photo: { width: CAPSULE_PHOTO, height: CAPSULE_PHOTO, borderRadius: CAPSULE_PHOTO / 2 },

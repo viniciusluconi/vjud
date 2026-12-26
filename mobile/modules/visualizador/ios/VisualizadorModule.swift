@@ -23,6 +23,14 @@ public final class VisualizadorModule: Module {
       return true
     }
 
+    AsyncFunction("recentPhotos") { (limit: Int) -> [[String: Any]] in
+      RecentPhotos.list(limit)
+    }
+
+    AsyncFunction("photoFile") { (id: String) async throws -> [String: Any] in
+      try await RecentPhotos.file(of: id)
+    }
+
     AsyncFunction("countPages") { (file: URL) -> Int in
       PDFDocument(url: file)?.pageCount ?? 0
     }

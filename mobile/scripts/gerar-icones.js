@@ -1,6 +1,6 @@
 // Writes src/icons/icons.generated.ts with the drawings of the icons the app uses. They are the ones of Phosphor, the open
 // package closest to WhatsApp's own, but the person and the group of who has no photo, which WhatsApp takes from Material
-// Symbols. The screens name them as the web does (`~icons/material-symbols/<name>`), and
+// Symbols, and the ones in desenhos.js, drawn after its iPhone app. The screens name them as the web does (`~icons/material-symbols/<name>`), and
 // `icones.json` says which one each is. The script looks for the names in the app's own source: a new icon needs its line
 // there and in src/icons/symbols.ts, which has the iPhone's symbol of it for the system's menus. Then: `npm run icones`.
 const fs = require('fs')
@@ -12,6 +12,7 @@ const OUTPUT = path.join(SOURCE, 'icons/icons.generated.ts')
 const collection = require('@iconify-json/ph/icons.json')
 const material = require('@iconify-json/material-symbols/icons.json')
 const names = require('./icones.json')
+const drawings = require('./desenhos')
 
 function* sourceFiles(folder) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
@@ -53,13 +54,24 @@ function drawing(name) {
   return person ? enlarged(match[1]) : match[1]
 }
 
+/** described writes one of desenhos.js, painted, drawn with a pen or both. */
+const described = ({ box = 24, fill, line, width }) =>
+  `{\n${[
+    `    box: ${box}`,
+    fill && `    fill:\n      '${fill}'`,
+    line && `    line:\n      '${line}'`,
+    line && `    width: ${width}`
+  ]
+    .filter(Boolean)
+    .join(',\n')}\n  }`
+
 function usedIcons() {
   const used = new Set()
   for (const file of sourceFiles(SOURCE)) {
     for (const [, name] of fs
       .readFileSync(file, 'utf8')
       .matchAll(/['"]([a-z0-9]+(?:-[a-z0-9]+)*-rounded)['"]/g)) {
-      if (!PEOPLE.includes(name) && !(names[name] in collection.icons))
+      if (!PEOPLE.includes(name) && !(name in drawings) && !(names[name] in collection.icons))
         throw new Error(`${path.relative(SOURCE, file)}: "${name}" is not in icones.json`)
       used.add(name)
     }
@@ -72,7 +84,13 @@ const generate = () =>
   '// (Material Symbols, Apache 2.0).\n' +
   '// Do not edit: run `npm run icones`.\n\n' +
   `export const icons = {\n${usedIcons()
+    .filter((name) => !(name in drawings))
     .map((name) => `  '${name}':\n    '${drawing(name)}'`)
+    .join(',\n')}\n} as const\n\n` +
+  '/** The ones of scripts/desenhos.js, each in a square of its own. */\n' +
+  `export const drawings = {\n${usedIcons()
+    .filter((name) => name in drawings)
+    .map((name) => `  '${name}': ${described(drawings[name])}`)
     .join(',\n')}\n} as const\n`
 
 module.exports = { OUTPUT, generate, drawing }

@@ -61,6 +61,8 @@
     <string>O VJud salva em Fotos as imagens e os vídeos que você escolher.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>As fotos são usadas nas conversas, no seu perfil e nos contatos.</string>
+    <key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+    <true/>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

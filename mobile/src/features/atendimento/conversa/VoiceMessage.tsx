@@ -14,7 +14,7 @@ import {
   transcriptText,
   type TranscriptState
 } from '@/shared/atendimento'
-import { createStyles, space, withAlpha } from '@/theme'
+import { createStyles, space, useTheme, withAlpha, type ColorName } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { fonts } from '@/theme/typography'
 import { Avatar } from '@/ui/Avatar'
@@ -76,6 +76,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   const heard = useHeard(({ keys }) => keys.has(key))
   // Of one that was sent, it is the client who hears it.
   const isHeard = outgoing ? message?.meta.provider_status === 'read' : heard
+  const mark = isHeard ? 'chatAudioPlayed' : outgoing ? 'mutedForeground' : 'brand'
   const canAsk = useCan('messages:write')
   const [asking, setAsking] = useState(false)
   const enabled = useTranscription()
@@ -110,7 +111,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           <Icon
             name="mic-rounded"
             size={18}
-            color={isHeard ? 'chatAudioPlayed' : outgoing ? 'mutedForeground' : 'brand'}
+            color={mark}
             style={[styles.mic, outgoing ? styles.micLast : styles.micFirst]}
           />
         </>
@@ -147,6 +148,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           <Waveform
             levels={recording?.levels ?? FLAT}
             progress={progress}
+            ball={started || isHeard ? 'chatAudioDot' : outgoing ? 'foreground' : 'brand'}
             time={formatDuration(position)}
             onSeek={(fraction) => seekRecording(file, fraction * seconds)}
             onStep={(step) => seekRecording(file, Math.min(Math.max(position + step, 0), seconds))}
@@ -185,6 +187,8 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
 interface WaveformProps {
   levels: number[]
   progress: number
+  /** The colour of the ball, which tells whether it was heard. */
+  ball: ColorName
   time: string
   disabled: boolean
   onSeek: (fraction: number) => void
@@ -192,8 +196,9 @@ interface WaveformProps {
 }
 
 /** Waveform goes to where it is touched, and follows the finger. */
-function Waveform({ levels, progress, time, disabled, onSeek, onStep }: WaveformProps) {
+function Waveform({ levels, progress, ball, time, disabled, onSeek, onStep }: WaveformProps) {
   const styles = useStyles()
+  const { colors } = useTheme()
   const [width, setWidth] = useState(0)
   const played = Math.round(progress * BARS)
   const seek = (x: number) => onSeek(Math.min(Math.max(x / width, 0), 1))
@@ -233,7 +238,9 @@ function Waveform({ levels, progress, time, disabled, onSeek, onStep }: Waveform
             ]}
           />
         ))}
-        <View style={[styles.ball, { left: progress * (width - BALL) }]} />
+        <View
+          style={[styles.ball, { left: progress * (width - BALL), backgroundColor: colors[ball] }]}
+        />
       </View>
     </GestureDetector>
   )
@@ -343,7 +350,7 @@ const useStyles = createStyles((colors) => ({
   micLast: { right: -6 },
   rate: {
     minWidth: 42,
-    minHeight: 26,
+    minHeight: 24,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space(2),
@@ -370,14 +377,13 @@ const useStyles = createStyles((colors) => ({
     paddingLeft: BALL + 3
   },
   bar: { width: 2.5, borderRadius: 2, backgroundColor: withAlpha(colors.foreground, 0.25) },
-  barPlayed: { backgroundColor: withAlpha(colors.foreground, 0.6) },
+  barPlayed: { backgroundColor: withAlpha(colors.foreground, 0.9) },
   ball: {
     position: 'absolute',
     top: 8,
     width: BALL,
     height: BALL,
-    borderRadius: BALL / 2,
-    backgroundColor: colors.chatAudioDot
+    borderRadius: BALL / 2
   },
   under: {
     flexDirection: 'row',

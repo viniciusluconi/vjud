@@ -52,6 +52,24 @@ export interface Sound {
   levels: number[]
 }
 
+/** A photo or a video of the phone. */
+export interface RecentPhoto {
+  id: string
+  isVideo: boolean
+  /** How long a video is. */
+  seconds: number
+}
+
+/** The copy of one, ready to be sent. */
+export interface PhotoFile {
+  uri: string
+  /** As the phone calls it, without what comes after the dot. */
+  name: string
+  size: number
+  width: number
+  height: number
+}
+
 export interface MenuEntry {
   label: string
   /** One of the iPhone's own symbols. */

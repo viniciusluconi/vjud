@@ -31,6 +31,8 @@ const config: ExpoConfig = {
         'A câmera é usada para tirar as fotos que você envia nas conversas e as dos contatos.',
       NSPhotoLibraryUsageDescription:
         'As fotos são usadas nas conversas, no seu perfil e nos contatos.',
+      // Who lets it see only some photos is not asked about it each time the app opens.
+      PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true,
       NSPhotoLibraryAddUsageDescription:
         'O VJud salva em Fotos as imagens e os vídeos que você escolher.',
       NSMicrophoneUsageDescription: 'O microfone é usado para gravar mensagens de voz.'

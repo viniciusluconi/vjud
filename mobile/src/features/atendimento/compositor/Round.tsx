@@ -16,10 +16,19 @@ export const CIRCLE = 40
 export const SLOT = 44
 /** Between the pieces, and from them to the sides of the screen. */
 export const GAP = 8
-export const EDGE = 14
+export const EDGE = 16
 export const barPadding = { paddingTop: 6, paddingBottom: 8 } as const
 /** What the bar takes of the screen with one line in the field. */
 export const BAR_HEIGHT = barPadding.paddingTop + FIELD + barPadding.paddingBottom
+
+/** The size of the icons that WhatsApp draws larger or smaller than its camera. */
+const SIZES: Partial<Record<IconName, number>> = {
+  'add-rounded': 24,
+  'keyboard-outline-rounded': 25,
+  'mic-rounded': 21,
+  'mood-outline-rounded': 23.5,
+  'send-rounded': 25
+}
 
 interface Props {
   icon: IconName
@@ -45,7 +54,7 @@ export function Round({
   label,
   main,
   alone,
-  size = main ? 22 : 26,
+  size = SIZES[icon] ?? 26,
   color = 'foreground',
   loading,
   disabled,

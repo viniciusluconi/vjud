@@ -1,6 +1,15 @@
 import { use, useEffect, useState } from 'react'
-import { Keyboard, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
-import { Easing, withTiming } from 'react-native-reanimated'
+import { FlatList, Keyboard, Pressable, useWindowDimensions, View } from 'react-native'
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 
@@ -8,16 +17,17 @@ import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space, type ColorName } from '@/theme'
+import { shadows } from '@/theme/effects'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
 import type { FileSource } from './files'
 import { Raised, useKeyboardHeight } from './raised'
+import { COLUMNS, RecentPhoto, useRecentPhotos } from './RecentPhotos'
 import type { Composer } from './useComposer'
 
 export interface TrayActions {
   onChoose: (source: FileSource) => void
-  /** An e-mail has neither: it is always written in the full editor, and no template goes by it. */
+  /** No template goes by e-mail. */
   onTemplate?: () => void
-  onExpand?: () => void
 }
 
 export interface TrayItem {
@@ -42,13 +52,13 @@ export const fileItems = (onChoose: TrayActions['onChoose']): TrayItem[] => [
   },
   {
     icon: 'photo-camera-rounded',
-    color: 'attachPink',
+    color: 'attachCamera',
     label: t('app.composer.camera'),
     onPress: () => onChoose('camera')
   },
   {
     icon: 'draft-rounded',
-    color: 'attachPurple',
+    color: 'attachSky',
     label: t('conversation.attach.document'),
     onPress: () => onChoose('document')
   },
@@ -72,7 +82,7 @@ export const templateItem = (onTemplate: () => void): TrayItem => ({
 /** itemsOf is everything a message to a contact may carry, and what else can be done from its field. */
 export function itemsOf(
   { kind, canReply, canNote, isWhatsAppReply, generating, ...composer }: Composer,
-  { onChoose, onTemplate, onExpand }: TrayActions
+  { onChoose, onTemplate }: TrayActions
 ): TrayItem[] {
   const isNote = kind === 'private_note'
   const items: (TrayItem | false)[] = [
@@ -81,37 +91,36 @@ export function itemsOf(
     {
       icon: 'bolt-rounded',
       color: 'attachYellow',
-      label: t('globals.terms.macro', 1),
-      name: t('actions.applyMacro'),
+      label: t('quickReply.title'),
       onPress: () => void composer.askMacro()
     },
     canReply &&
       canNote && {
         icon: isNote ? 'chat-bubble-rounded' : 'lock-rounded',
-        color: isNote ? 'attachTeal' : 'warning',
+        color: isNote ? 'attachTeal' : 'attachPurple',
         label: isNote ? t('globals.terms.reply', 1) : t('globals.terms.privateNote', 1),
         disabled: generating,
         onPress: () => composer.switchTo(isNote ? 'reply' : 'private_note')
       },
     !isNote && {
       icon: 'auto-awesome-rounded',
-      color: 'attachSky',
+      color: 'attachPink',
       label: t('app.composer.aiReply'),
       name: t('replyBox.generateReply'),
       disabled: generating,
       onPress: () => void composer.generate()
-    },
-    onExpand !== undefined && {
-      icon: 'open-in-full-rounded',
-      color: 'mutedForeground',
-      label: t('globals.terms.expand'),
-      onPress: onExpand
     }
   ]
   return items.filter((item) => item !== false)
 }
 
-const rise = { duration: 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77) }
+/** As WhatsApp's comes up, measured in a recording of it. */
+const rise = { mass: 1, stiffness: 270, damping: 33, overshootClamping: true }
+const fall = { duration: 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77) }
+/** The keyboard is out of sight before the tray comes. */
+const KEYBOARD_LEAVES_MS = 230
+/** The tray is out of sight before the keyboard is there. */
+const underKeyboard = { duration: 200, easing: Easing.in(Easing.quad) }
 /** It stays until the keyboard covered it. */
 const toKeyboard = { duration: 450, easing: Easing.in(Easing.poly(12)) }
 
@@ -119,14 +128,17 @@ const toKeyboard = { duration: 450, easing: Easing.in(Easing.poly(12)) }
 export function useTray() {
   const { height: raised, closes } = use(Raised)
   const height = useKeyboardHeight()
+  /** How far under its place the tray is, while the bar over it stays where it was. */
+  const under = useSharedValue(0)
   const [state, setState] = useState<'open' | 'leaving' | null>(null)
   const open = state === 'open'
   /** `forKeyboard` keeps the place until the keyboard is there. */
   const hide = (forKeyboard = false) => {
     if (!open) return
     setState('leaving')
+    if (forKeyboard) under.set(withTiming(height, underKeyboard))
     raised.set(
-      withTiming(0, forKeyboard ? toKeyboard : rise, (ended) => {
+      withTiming(0, forKeyboard ? toKeyboard : fall, (ended) => {
         'worklet'
         if (ended) scheduleOnRN(setState, null)
       })
@@ -141,96 +153,201 @@ export function useTray() {
     show: () => {
       haptics.light()
       setState('open')
-      // The keyboard goes away behind it, and nothing over them moves.
-      raised.set(Keyboard.isVisible() ? height : withTiming(height, rise))
-      Keyboard.dismiss()
+      if (Keyboard.isVisible()) {
+        // One goes down, and then the other comes up. Nothing over them moves.
+        raised.set(height)
+        under.set(
+          withSequence(
+            withTiming(height, { duration: 0 }),
+            withDelay(KEYBOARD_LEAVES_MS, withSpring(0, rise))
+          )
+        )
+        Keyboard.dismiss()
+      } else {
+        under.set(0)
+        raised.set(withSpring(height, rise))
+      }
     },
-    hide
+    hide,
+    height,
+    raised,
+    under
   }
 }
 
 /** What the longest word under an icon takes. */
 const WORD = 76
-const CIRCLE = 60
+/** Between it and the edges of the screen. */
+const EDGE = 8
+/** How far, or how fast, it is pulled down to close. */
+const CLOSES_AT = 60
+const CLOSES_FAST = 600
 
-/** Tray is what the "+" beside the field shows, as WhatsApp's. */
+/** Tray is what the "+" beside the field shows, as WhatsApp's: what can be sent, and over the newest photos of the phone. */
 export function Tray({
   items,
-  leaving,
-  onClose
+  tray: { open, height, raised, under, hide },
+  onRecent
 }: {
   items: TrayItem[]
-  /** It is on its way out: nothing in it can be used. */
-  leaving: boolean
-  onClose: () => void
+  tray: ReturnType<typeof useTray>
+  /** Takes a photo of the ones in sight. Without it there are none. */
+  onRecent?: TrayActions['onChoose']
 }) {
   const styles = useStyles()
   const { bottom } = useSafeAreaInsets()
   const { width, fontScale } = useWindowDimensions()
-  const height = useKeyboardHeight()
+  const photos = useRecentPhotos(onRecent !== undefined)
   // Four in a line, or as many as the size of the iPhone's letters lets be read.
   const room = width / (WORD * Math.min(fontScale, MAX_FONT_SCALE))
   const itemWidth = `${100 / Math.min(4, Math.floor(room))}%` as const
+  const cell = (width - 2 * EDGE - (COLUMNS - 1) * PHOTO_GAP) / COLUMNS
+
+  const placed = useAnimatedStyle(() => ({ transform: [{ translateY: under.get() }] }))
+  // The bar over it follows the finger too.
+  const pull = usePanGesture({
+    onUpdate: ({ translationY }) => {
+      'worklet'
+      raised.set(height - Math.max(0, translationY))
+    },
+    onDeactivate: ({ translationY, velocityY }) => {
+      'worklet'
+      if (translationY > CLOSES_AT || velocityY > CLOSES_FAST) scheduleOnRN(hide)
+      else raised.set(withSpring(height, rise))
+    }
+  })
+
   return (
-    <View
-      style={[styles.tray, { height }]}
-      pointerEvents={leaving ? 'none' : 'auto'}
-      accessibilityElementsHidden={leaving}
+    <Animated.View
+      style={[
+        styles.tray,
+        { height: height - EDGE },
+        // Its corners go along with the ones of the screen.
+        bottom > 0 && styles.round,
+        placed
+      ]}
+      // On its way out nothing in it can be used.
+      pointerEvents={open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!open}
     >
-      <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: bottom + space(4) }]}>
-        {items.map(({ icon, color, label, name = label, disabled, onPress }) => (
-          <Pressable
-            key={label}
-            onPress={() => {
-              onClose()
-              onPress()
-            }}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel={name}
-            accessibilityState={{ disabled }}
-            style={({ pressed }) => [
-              styles.item,
-              { width: itemWidth },
-              pressed && styles.pressed,
-              disabled && styles.disabled
-            ]}
-          >
-            <View style={styles.circle}>
-              <Icon name={icon} size={34} color={color} />
+      <View style={[styles.inside, bottom > 0 && styles.round]}>
+        <FlatList
+          data={photos}
+          numColumns={COLUMNS}
+          keyExtractor={({ id }) => id}
+          columnWrapperStyle={styles.photos}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          alwaysBounceVertical={false}
+          // Only the conversation answers to a touch on the status bar.
+          scrollsToTop={false}
+          renderItem={({ item }) => (
+            <RecentPhoto
+              photo={item}
+              size={cell}
+              onPress={() => {
+                hide()
+                onRecent?.(item)
+              }}
+            />
+          )}
+          ListHeaderComponent={
+            <View style={styles.grid}>
+              {items.map(({ icon, color, label, name = label, disabled, onPress }) => (
+                <Pressable
+                  key={label}
+                  onPress={() => {
+                    hide()
+                    onPress()
+                  }}
+                  disabled={disabled}
+                  accessibilityRole="button"
+                  accessibilityLabel={name}
+                  accessibilityState={{ disabled }}
+                  style={({ pressed }) => [
+                    styles.item,
+                    { width: itemWidth },
+                    pressed && styles.pressed,
+                    disabled && styles.disabled
+                  ]}
+                >
+                  <View style={styles.button}>
+                    <Icon name={icon} size={30} color={color} />
+                  </View>
+                  <Text
+                    size="11"
+                    align="center"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-            <Text size="xs" align="center" numberOfLines={2}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
+          }
+        />
+        <GestureDetector gesture={pull}>
+          <View style={styles.handle} accessible={false}>
+            <View style={styles.grabber} />
+          </View>
+        </GestureDetector>
+      </View>
+    </Animated.View>
   )
 }
 
-const useStyles = createStyles((colors, { scheme }) => ({
-  // It takes the place of the iPhone's keyboard, with its corners, and nothing is seen through it.
+/** Between the photos. */
+const PHOTO_GAP = 2
+
+const useStyles = createStyles((colors) => ({
+  // A card in the place of the iPhone's keyboard, with the conversation around it.
   tray: {
     position: 'absolute',
     top: '100%',
-    left: 0,
-    right: 0,
-    overflow: 'hidden',
-    borderTopLeftRadius: 27,
-    borderTopRightRadius: 27,
+    left: EDGE,
+    right: EDGE,
+    borderRadius: 38,
     borderCurve: 'continuous',
-    backgroundColor: scheme === 'dark' ? colors.card : colors.page
+    backgroundColor: colors.tray,
+    boxShadow: shadows.menu
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: space(6), rowGap: 22 },
-  item: { alignItems: 'center', gap: 9, paddingHorizontal: 2 },
-  circle: {
-    width: CIRCLE,
-    height: CIRCLE,
+  round: { borderBottomLeftRadius: 46, borderBottomRightRadius: 46 },
+  inside: {
+    flex: 1,
+    overflow: 'hidden',
+    borderRadius: 38,
+    borderCurve: 'continuous'
+  },
+  content: { gap: PHOTO_GAP },
+  photos: { gap: PHOTO_GAP },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingTop: 23,
+    paddingBottom: 21,
+    paddingHorizontal: 5,
+    rowGap: space(3)
+  },
+  item: { alignItems: 'center', gap: space(2), paddingHorizontal: 2 },
+  button: {
+    width: 58,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: CIRCLE / 2,
-    backgroundColor: scheme === 'dark' ? colors.accent : colors.card
+    borderRadius: 19,
+    borderCurve: 'continuous',
+    backgroundColor: colors.trayButton
+  },
+  // Over the start of the list, which also goes under it.
+  handle: { position: 'absolute', top: 0, left: 0, right: 0, height: 22, alignItems: 'center' },
+  grabber: {
+    width: 57,
+    height: 4,
+    marginTop: 6,
+    borderRadius: 2,
+    backgroundColor: colors.grabber
   },
   pressed: { opacity: 0.5 },
   disabled: { opacity: 0.4 }

@@ -1,6 +1,13 @@
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useWindowDimensions, View } from 'react-native'
-import Animated, { LayoutAnimationConfig, useSharedValue, ZoomIn } from 'react-native-reanimated'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, {
+  Easing,
+  LayoutAnimationConfig,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  ZoomIn
+} from 'react-native-reanimated'
 
 import type { UploadFile } from '@/api/multipart'
 import { t } from '@/i18n'
@@ -177,7 +184,6 @@ export function WritingBar({
                   <View style={beside}>
                     <Round
                       icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
-                      size={24}
                       label={
                         emoji.isOpen ? t('app.composer.keyboard') : t('globals.messages.addEmoji')
                       }
@@ -194,16 +200,16 @@ export function WritingBar({
             </OnGlass>
           </Glass>
 
-          {speaks && onChoose && hasCamera && !voice ? (
-            <Animated.View key="camera" entering={ZoomIn.duration(150)} style={beside}>
+          {onChoose && hasCamera && !voice ? (
+            <Aside shown={speaks} style={beside}>
               <Round
                 alone
                 icon="photo-camera-outline-rounded"
                 label={t('app.composer.camera')}
-                disabled={choosing}
+                disabled={choosing || !speaks}
                 onPress={() => onChoose('camera')}
               />
-            </Animated.View>
+            </Aside>
           ) : null}
           {voice === 'locked' ? null : speaks && instead && !voice ? (
             <Animated.View key="instead" entering={ZoomIn.duration(150)} style={beside}>
@@ -239,11 +245,43 @@ export function WritingBar({
             </Animated.View>
           )}
         </View>
-        {more.mounted ? <Tray items={tray} leaving={!more.open} onClose={more.hide} /> : null}
+        {more.mounted ? <Tray items={tray} tray={more} onRecent={onChoose} /> : null}
       </View>
     </LayoutAnimationConfig>
   )
 }
+
+/** Aside gives the place of a button to the field, which widens as the button shrinks, and takes it back. */
+function Aside({
+  shown,
+  style,
+  children
+}: {
+  shown: boolean
+  style: StyleProp<ViewStyle>
+  children: ReactNode
+}) {
+  const there = useSharedValue(shown ? 1 : 0)
+  useEffect(() => {
+    there.set(withTiming(shown ? 1 : 0, GIVES_PLACE))
+  }, [there, shown])
+  const sized = useAnimatedStyle(() => ({
+    width: there.get() * CIRCLE,
+    marginLeft: (there.get() - 1) * GAP,
+    transform: [{ scale: there.get() }]
+  }))
+  return (
+    <Animated.View
+      style={[style, { alignItems: 'center' }, sized]}
+      pointerEvents={shown ? 'auto' : 'none'}
+      accessibilityElementsHidden={!shown}
+    >
+      {children}
+    </Animated.View>
+  )
+}
+
+const GIVES_PLACE = { duration: 200, easing: Easing.out(Easing.cubic) }
 
 const useStyles = createStyles(() => ({
   bar: { gap: space(2), ...barPadding },

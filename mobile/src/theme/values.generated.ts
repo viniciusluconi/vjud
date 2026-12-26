@@ -61,8 +61,8 @@ export const colors = {
     chatBubbleOut: '#d9fdd3',
     chatNotice: 'rgba(255, 255, 255, 0.9)',
     chatTickRead: '#007bfc',
-    chatAudioPlayed: '#29afdf',
-    chatAudioDot: '#4fc3f7',
+    chatAudioPlayed: '#4d9fff',
+    chatAudioDot: '#4d9fff',
     chatComposer: '#ffffff',
     chatHover: 'rgba(194, 189, 184, 0.15)',
     chatHoverStrong: 'rgba(194, 189, 184, 0.25)',
@@ -99,9 +99,13 @@ export const colors = {
     avatarYellowSurface: '#fff0d4',
     avatarYellowContent: '#9d6c2c',
     avatarOutline: 'rgba(0, 0, 0, 0.1)',
-    page: '#f7f5f3',
-    chosen: '#d9d9d9',
-    chosenForeground: '#242626'
+    page: '#f4f4f4',
+    chosen: '#d9fdd3',
+    chosenForeground: '#15603e',
+    attachCamera: '#3b4249',
+    tray: '#f4f4f4',
+    trayButton: '#ffffff',
+    grabber: '#b3b3b3'
   },
   dark: {
     border: 'rgba(255, 255, 255, 0.1)',
@@ -201,8 +205,12 @@ export const colors = {
     avatarYellowContent: '#ffd279',
     avatarOutline: 'rgba(255, 255, 255, 0.1)',
     page: '#0a0a0a',
-    chosen: '#424445',
-    chosenForeground: '#ffffff'
+    chosen: '#103529',
+    chosenForeground: '#d9fdd3',
+    attachCamera: '#bdbdbd',
+    tray: '#1d1f1f',
+    trayButton: '#2e2f2f',
+    grabber: '#5e6060'
   }
 } as const
 
