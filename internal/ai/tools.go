@@ -155,6 +155,9 @@ type ToolContext struct {
 	// compares it with the message that asked for the action.
 	MessageUUID string
 	InboxID     int
+	// ContactPhone is the number the customer writes from, digits only with the country code. A tool may take
+	// it as proof of who they are, so it never comes from the contact's editable phone field.
+	ContactPhone string
 	// ContactEmail is evaluated live per tool call (never snapshotted) so a contact whose email is
 	// set or corrected mid-turn is identified by the current address, not the one at run start.
 	ContactEmail func() string
@@ -292,6 +295,9 @@ func (t *httpTool) Execute(ctx context.Context, args string) (string, error) {
 	}
 	if email := t.tctx.contactEmail(); email != "" {
 		req.Header.Set("X-Libredesk-Contact-Email", email)
+	}
+	if t.tctx.ContactPhone != "" {
+		req.Header.Set("X-Libredesk-Contact-Phone", t.tctx.ContactPhone)
 	}
 	req.Header.Set("X-Libredesk-Contact-Verified", strconv.FormatBool(t.tctx.verified()))
 	if t.tctx.ConversationUUID != "" {

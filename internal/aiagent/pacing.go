@@ -607,6 +607,7 @@ func pacedToolContext(conv cmodels.Conversation, msgs []cmodels.Message, outcome
 		ContactType:       conv.Contact.Type,
 		ConversationUUID:  conv.UUID,
 		InboxID:           conv.InboxID,
+		ContactPhone:      conv.WhatsAppPhone(),
 		ContactEmail:      func() string { return conv.Contact.Email.String },
 		Verified:          func() bool { return false },
 		OnToolRequest:     outcome.toolCalled,

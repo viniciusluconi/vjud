@@ -695,6 +695,7 @@ func agentToolContext(app *App, conv *cmodels.Conversation) ai.ToolContext {
 		ContactType:       conv.Contact.Type,
 		ConversationUUID:  conv.UUID,
 		InboxID:           conv.InboxID,
+		ContactPhone:      conv.WhatsAppPhone(),
 		ContactEmail:      func() string { return conv.Contact.Email.String },
 		// The agent picked this conversation and reviews the call before it runs, so the customer's
 		// own OTP state does not gate an agent-initiated lookup.

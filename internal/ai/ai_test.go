@@ -224,6 +224,25 @@ func TestCustomToolHTTPFailureLogsOutcome(t *testing.T) {
 	}
 }
 
+func TestCustomToolSendsContactPhone(t *testing.T) {
+	var got []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Values("X-Libredesk-Contact-Phone")
+		w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	lo := logf.New(logf.Opts{})
+	for phone, want := range map[string]int{"5545988887777": 1, "": 0} {
+		tool := newHTTPTool(models.Tool{Name: "lookup", URL: server.URL, Method: http.MethodPost}, "" /** encryptionKey **/, &lo, server.Client(), ToolContext{ContactPhone: phone})
+		if _, err := tool.Execute(t.Context(), `{"phone":"5511911112222"}`); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want || (want == 1 && got[0] != phone) {
+			t.Fatalf("phone %q: header %v", phone, got)
+		}
+	}
+}
+
 func TestCustomToolReportsRequestOnlyWhenSent(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

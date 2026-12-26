@@ -371,6 +371,7 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		ConversationUUID:  conv.UUID,
 		MessageUUID:       inbound.UUID,
 		InboxID:           conv.InboxID,
+		ContactPhone:      conv.WhatsAppPhone(),
 		ContactEmail:      func() string { return conv.Contact.Email.String },
 		Verified:          verified,
 		OnToolRequest:     outcome.toolCalled,

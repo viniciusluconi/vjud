@@ -248,6 +248,28 @@ type Conversation struct {
 	IncomingTo                []string               `db:"-" json:"-"`
 }
 
+// WhatsAppPhone returns the number the contact writes from in a WhatsApp conversation, digits only with the
+// country code. It is the number WhatsApp reports, not the contact's phone field, which agents may edit.
+// Empty when the conversation is of another channel, the contact hides the number, or has more than one:
+// then it is not certain which of them is writing.
+func (c *Conversation) WhatsAppPhone() string {
+	if c.InboxChannel != "whatsapp" {
+		return ""
+	}
+	phone := ""
+	for _, id := range c.Contact.ChannelIdentities {
+		// A WhatsApp user ID ("BR.1349...") is not a number.
+		if id.Channel != "whatsapp" || id.Identifier == "" || strings.Trim(id.Identifier, "0123456789") != "" {
+			continue
+		}
+		if phone != "" && phone != id.Identifier {
+			return ""
+		}
+		phone = id.Identifier
+	}
+	return phone
+}
+
 type ConversationContact struct {
 	ID                     int             `db:"id" json:"id"`
 	CreatedAt              time.Time       `db:"created_at" json:"created_at"`
