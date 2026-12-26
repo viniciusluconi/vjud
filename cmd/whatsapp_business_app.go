@@ -429,7 +429,8 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if m.ID == "" {
 		return nil
 	}
-	if m.ContactID() == "" {
+	// The file of a stored message finds it by its ID, even when the notice names no contact.
+	if m.ContactID() == "" && m.MediaID == "" {
 		app.lo.Warn("skipping whatsapp business app message without a contact", "wa_message_id", m.ID, "source", m.Source)
 		return nil
 	}
@@ -471,6 +472,10 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return fmt.Errorf("checking duplicate: %w", err)
 	} else if exists {
 		return fetchAwaitedWhatsAppMedia(ctx, app, cfg, m)
+	}
+	if m.ContactID() == "" {
+		app.lo.Warn("skipping whatsapp business app message without a contact", "wa_message_id", m.ID, "source", m.Source)
+		return nil
 	}
 	// A message the linked device sent comes back as an echo: it is stored already.
 	if matchLinkedEcho(app, m) {

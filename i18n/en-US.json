@@ -2734,6 +2734,7 @@
   "conversation.media.audio": "Audio",
   "conversation.media.sticker": "Sticker",
   "conversation.media.document": "Document",
+  "conversation.media.file": "File",
   "conversation.reactions.title": "{count} reaction | {count} reactions",
   "conversation.reactions.all": "All",
   "conversation.reactions.clickToRemove": "Click to remove",

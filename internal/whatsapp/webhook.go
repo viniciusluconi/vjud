@@ -297,12 +297,7 @@ func (p *WebhookPayload) ExtractEchoes() []ParsedMessage {
 			}
 			names := contactNames(c.Value.Contacts)
 			for _, m := range c.Value.MessageEchoes {
-				pm := parseWebhookMessage(m, names[firstNonEmptyStr(m.To, m.ToUserID)], c.Value.Metadata.PhoneNumberID)
-				pm.From = m.To
-				pm.ContactUserID = m.ToUserID
-				pm.Outgoing = true
-				pm.Source = MessageSourceEcho
-				out = append(out, pm)
+				out = append(out, parseSentMessage(m, names[firstNonEmptyStr(m.To, m.ToUserID)], c.Value.Metadata.PhoneNumberID, MessageSourceEcho))
 			}
 		}
 	}
@@ -311,6 +306,7 @@ func (p *WebhookPayload) ExtractEchoes() []ParsedMessage {
 
 // ExtractHistory returns the chat history shared from the WhatsApp Business app,
 // plus the errors Meta reports instead of history (e.g. sharing turned off).
+// The files of recent messages come after their chunk, in notices of their own.
 func (p *WebhookPayload) ExtractHistory() ([]ParsedMessage, []ParsedHistoryError) {
 	var (
 		out  []ParsedMessage
@@ -323,6 +319,19 @@ func (p *WebhookPayload) ExtractHistory() ([]ParsedMessage, []ParsedHistoryError
 			}
 			phoneNumberID := c.Value.Metadata.PhoneNumberID
 			businessNumber := c.Value.Metadata.DisplayPhoneNumber
+			for _, m := range c.Value.Messages {
+				if m.From == businessNumber && m.FromUserID == "" {
+					out = append(out, parseSentMessage(m, "", phoneNumberID, MessageSourceHistory))
+					continue
+				}
+				pm := parseWebhookMessage(m, "", phoneNumberID)
+				pm.Source = MessageSourceHistory
+				pm.ContactUserID = m.FromUserID
+				out = append(out, pm)
+			}
+			for _, m := range c.Value.MessageEchoes {
+				out = append(out, parseSentMessage(m, "", phoneNumberID, MessageSourceHistory))
+			}
 			for _, h := range c.Value.History {
 				for _, he := range h.Errors {
 					errs = append(errs, ParsedHistoryError{PhoneNumberID: phoneNumberID, Code: he.Code, Title: he.Title})
@@ -423,6 +432,16 @@ func (p *WebhookPayload) ExtractNumberHealthEvents() []ParsedHealthEvent {
 		}
 	}
 	return out
+}
+
+// parseSentMessage reads a message the business sent, which names the contact as its recipient.
+func parseSentMessage(m WebhookMessage, contactName, phoneNumberID, source string) ParsedMessage {
+	pm := parseWebhookMessage(m, contactName, phoneNumberID)
+	pm.From = m.To
+	pm.ContactUserID = m.ToUserID
+	pm.Outgoing = true
+	pm.Source = source
+	return pm
 }
 
 func parseWebhookMessage(m WebhookMessage, contactName, phoneNumberID string) ParsedMessage {

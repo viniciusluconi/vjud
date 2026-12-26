@@ -71,6 +71,42 @@ func TestExtractHistory(t *testing.T) {
 	}
 }
 
+// The files of the history come in notices of their own, outside the threads.
+func TestExtractHistoryMedia(t *testing.T) {
+	body := `{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[
+		{"field":"history","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"5545999990000","phone_number_id":"PN1"},
+			"messages":[
+				{"from":"5545988887777","from_user_id":"BR.123","id":"wamid.H3","timestamp":"1760000120","type":"image","image":{"id":"MEDIA3","caption":"a placa","mime_type":"image/jpeg"}},
+				{"from":"5545999990000","id":"wamid.H4","timestamp":"1760000130","type":"audio","audio":{"id":"MEDIA4"}}
+			]}},
+		{"field":"history","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"5545999990000","phone_number_id":"PN1"},
+			"message_echoes":[{"from":"5545999990000","to":"5545988887777","to_user_id":"BR.123","id":"wamid.H5","timestamp":"1760000140","type":"document","document":{"id":"MEDIA5","filename":"laudo.pdf"}}]}}
+	]}]}`
+	p, err := ParsePayload([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if live, echoes := p.ExtractMessages(), p.ExtractEchoes(); len(live)+len(echoes) != 0 {
+		t.Fatalf("history is not live: %+v %+v", live, echoes)
+	}
+	msgs, errs := p.ExtractHistory()
+	if len(errs) != 0 || len(msgs) != 3 {
+		t.Fatalf("want 3 files, got %+v %+v", msgs, errs)
+	}
+	for i, want := range []ParsedMessage{
+		{ID: "wamid.H3", From: "5545988887777", ContactUserID: "BR.123", MediaID: "MEDIA3", Caption: "a placa"},
+		{ID: "wamid.H4", Outgoing: true, MediaID: "MEDIA4"},
+		{ID: "wamid.H5", From: "5545988887777", ContactUserID: "BR.123", Outgoing: true, MediaID: "MEDIA5", Filename: "laudo.pdf"},
+	} {
+		got := msgs[i]
+		if got.ID != want.ID || got.From != want.From || got.ContactUserID != want.ContactUserID || got.Outgoing != want.Outgoing ||
+			got.MediaID != want.MediaID || got.Caption != want.Caption || got.Filename != want.Filename ||
+			got.Source != MessageSourceHistory || got.PhoneNumberID != "PN1" {
+			t.Errorf("file %d: got %+v, want %+v", i, got, want)
+		}
+	}
+}
+
 func TestExtractHistorySharingOff(t *testing.T) {
 	body := `{"object":"whatsapp_business_account","entry":[{"id":"WABA1","changes":[{"field":"history","value":{
 		"messaging_product":"whatsapp",

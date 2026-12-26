@@ -889,7 +889,7 @@ func formatPacedTime(t time.Time, loc *time.Location) string {
 	return weekdaysShortPT[l.Weekday()] + " " + l.Format("02/01/2006 15:04")
 }
 
-var missingFileTypesPT = map[string]string{"image": "imagem", "video": "vídeo", "audio": "áudio", "document": "documento", "sticker": "figurinha"}
+var missingFileTypesPT = map[string]string{"image": "imagem", "video": "vídeo", "audio": "áudio", "document": "documento", "sticker": "figurinha", "file": "tipo desconhecido"}
 
 // buildPacedHistory renders every message with who wrote it, so the assistant can tell its own
 // replies from the office's and follow the pause and precedence rules.

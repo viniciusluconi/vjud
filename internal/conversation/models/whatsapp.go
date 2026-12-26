@@ -16,9 +16,12 @@ const (
 	MissingMediaPending = "pending"
 )
 
+// MissingMediaUnknownType is the type of a file the history sync only says that there was.
+const MissingMediaUnknownType = "file"
+
 // MissingMedia is what the agents are told about a WhatsApp file the app does not have.
 type MissingMedia struct {
-	Type     string `json:"type"` // image, video, audio, document or sticker
+	Type     string `json:"type"` // image, video, audio, document, sticker or MissingMediaUnknownType
 	Filename string `json:"filename,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 	Reason   string `json:"reason"`

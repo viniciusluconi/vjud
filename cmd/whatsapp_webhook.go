@@ -41,6 +41,9 @@ const (
 	// whatsAppMediaGiveUp is how long the queue keeps trying a download that fails. It must end before the queue
 	// runs out of attempts, so the agents are told that the file will not come.
 	whatsAppMediaGiveUp = 6 * time.Hour
+	// whatsAppHistoryMediaAge is how old a message of the history sync may be for Meta to send its file: two weeks
+	// at the request, and a day to spare.
+	whatsAppHistoryMediaAge = 15 * 24 * time.Hour
 
 	whatsAppLateAfter = 2 * time.Minute
 )
@@ -478,11 +481,24 @@ func fetchAwaitedWhatsAppMedia(ctx context.Context, app *App, cfg whatsappChanne
 	if err != nil || messageUUID == "" {
 		return err
 	}
+	// The history sync says that there was a file, and only the file's own notice brings the caption.
+	if awaited.Notice && m.Caption != "" {
+		if err := app.conversation.SetWhatsAppCaption(messageUUID, m.Caption); err != nil {
+			return err
+		}
+	}
 	attachments, missing, mediaErr := fetchWhatsAppAttachments(ctx, app, cfg, m)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if mediaErr != nil {
+		// No download failed before this one: the retries count from now.
+		if awaited.Since.IsZero() {
+			if err := app.conversation.SetWhatsAppMissingMedia(messageUUID, *missing); err != nil {
+				return err
+			}
+			return fmt.Errorf("downloading whatsapp media: %w", mediaErr)
+		}
 		if time.Since(awaited.Since) < whatsAppMediaGiveUp {
 			return fmt.Errorf("downloading whatsapp media: %w", mediaErr)
 		}
@@ -514,6 +530,13 @@ func missingMediaPatch(missing *cmodels.MissingMedia) map[string]any {
 // fetchWhatsAppAttachments downloads a message's file. When it cannot, it returns what to tell the agents about the
 // missing file, and an error only when the queue should try again.
 func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel.Config, m whatsapp.ParsedMessage) (attachment.Attachments, *cmodels.MissingMedia, error) {
+	if m.Type == whatsapp.MessageTypeMediaPlaceholder {
+		reason := cmodels.MissingMediaPending
+		if time.Since(m.Timestamp) > whatsAppHistoryMediaAge {
+			reason = cmodels.MissingMediaUnavailable
+		}
+		return nil, &cmodels.MissingMedia{Type: cmodels.MissingMediaUnknownType, Reason: reason, Notice: true}, nil
+	}
 	if !slices.Contains(whatsAppMediaTypes, m.Type) {
 		return nil, nil, nil
 	}
@@ -715,7 +738,7 @@ func whatsAppContent(app *App, m whatsapp.ParsedMessage, missing *cmodels.Missin
 // unsupportedWhatsAppMessage reports whether a message has nothing to show: types Meta does not deliver to the Cloud API
 // (e.g. polls) and types Libredesk does not read.
 func unsupportedWhatsAppMessage(m whatsapp.ParsedMessage) bool {
-	return m.Text == "" && m.Caption == "" && !slices.Contains(whatsAppMediaTypes, m.Type)
+	return m.Text == "" && m.Caption == "" && m.Type != whatsapp.MessageTypeMediaPlaceholder && !slices.Contains(whatsAppMediaTypes, m.Type)
 }
 
 func inboxIDFromPath(r *fastglue.Request) (int, error) {

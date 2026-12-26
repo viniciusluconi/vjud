@@ -262,6 +262,99 @@ func TestWhatsAppMissingMedia(t *testing.T) {
 	})
 }
 
+// The history sync says which messages had a file, and the recent ones get theirs later.
+func TestWhatsAppHistoryMedia(t *testing.T) {
+	e := newWhatsAppTest(t)
+	notice := e.i18n.T("conversation.whatsapp.missingMediaPreview")
+	ingest := func(m whatsapp.ParsedMessage) error { return ingestWhatsAppCopy(t.Context(), e.App, e.inbox, m) }
+	placeholder := func(from string, age time.Duration, outgoing bool) whatsapp.ParsedMessage {
+		t.Helper()
+		m := e.message(from, whatsapp.ParsedMessage{Type: whatsapp.MessageTypeMediaPlaceholder, Outgoing: outgoing, Source: whatsapp.MessageSourceHistory})
+		m.Timestamp = time.Now().Add(-age)
+		require.NoError(t, ingest(m))
+		return m
+	}
+	file := func(m whatsapp.ParsedMessage, kind, media string) whatsapp.ParsedMessage {
+		m.Type, m.MediaID = kind, media
+		return m
+	}
+	const day = 24 * time.Hour
+
+	t.Run("a recent one waits, and its file and caption join it", func(t *testing.T) {
+		m := placeholder("554596660001", 2*day, false)
+		got, missing := e.stored(m.ID)
+		assert.Equal(t, notice, got.Content)
+		assert.NotContains(t, string(got.Meta), "wa_unsupported")
+		assert.Equal(t, &cmodels.MissingMedia{Type: cmodels.MissingMediaUnknownType, Reason: cmodels.MissingMediaPending, Notice: true}, missing)
+
+		e.meta.set("H1", metaFile{mime: "image/jpeg", body: "jpeg"})
+		m = file(m, "image", "H1")
+		m.Caption = "a placa"
+		require.NoError(t, ingest(m))
+		got, missing = e.stored(m.ID)
+		assert.Nil(t, missing)
+		assert.Equal(t, 1, got.Files)
+		assert.Equal(t, []string{"a placa", "a placa", "a placa"}, []string{got.Content, got.TextContent, got.LastMessage})
+	})
+
+	t.Run("one the office sent, whose notice names no contact", func(t *testing.T) {
+		m := placeholder("554596660002", day, true)
+		e.meta.set("H2", metaFile{mime: "application/pdf", body: "%PDF-1.4"})
+		m = file(m, "document", "H2")
+		m.From, m.Filename = "", "laudo.pdf"
+		require.NoError(t, ingest(m))
+		got, missing := e.stored(m.ID)
+		assert.Nil(t, missing)
+		assert.Equal(t, 1, got.Files)
+		assert.Empty(t, got.Content)
+
+		unknown := e.message("", whatsapp.ParsedMessage{Type: "document", MediaID: "H2", Outgoing: true, Source: whatsapp.MessageSourceHistory})
+		require.NoError(t, ingest(unknown))
+		assert.Equal(t, 0, e.id(`SELECT COUNT(*) FROM conversation_messages WHERE source_id = $1`, unknown.ID))
+	})
+
+	t.Run("an old one is not waited for, but takes a file that comes", func(t *testing.T) {
+		m := placeholder("554596660003", 60*day, false)
+		_, missing := e.stored(m.ID)
+		assert.Equal(t, &cmodels.MissingMedia{Type: cmodels.MissingMediaUnknownType, Reason: cmodels.MissingMediaUnavailable, Notice: true}, missing)
+		e.meta.set("H3", metaFile{mime: "image/jpeg", body: "jpeg"})
+		require.NoError(t, ingest(file(m, "image", "H3")))
+		got, missing := e.stored(m.ID)
+		assert.Nil(t, missing)
+		assert.Equal(t, 1, got.Files)
+	})
+
+	t.Run("a first download that fails is tried again", func(t *testing.T) {
+		m := placeholder("554596660004", day, false)
+		e.meta.set("H4", metaFile{status: http.StatusServiceUnavailable})
+		m = file(m, "video", "H4")
+		m.Caption = "a obra"
+		require.Error(t, ingest(m), "the queue has to try again")
+		got, missing := e.stored(m.ID)
+		assert.Equal(t, "a obra", got.Content)
+		require.NotNil(t, missing)
+		assert.Equal(t, []string{"video", cmodels.MissingMediaPending}, []string{missing.Type, missing.Reason})
+		assert.WithinDuration(t, time.Now(), missing.Since, time.Minute)
+		e.meta.set("H4", metaFile{mime: "video/mp4", body: "mp4"})
+		require.NoError(t, ingest(m))
+		got, missing = e.stored(m.ID)
+		assert.Nil(t, missing)
+		assert.Equal(t, 1, got.Files)
+		assert.Equal(t, "a obra", got.Content)
+	})
+
+	t.Run("the file may come before its chunk", func(t *testing.T) {
+		e.meta.set("H5", metaFile{mime: "image/jpeg", body: "jpeg"})
+		m := e.message("554596660005", whatsapp.ParsedMessage{Type: "image", MediaID: "H5", Source: whatsapp.MessageSourceHistory})
+		require.NoError(t, ingest(m))
+		m.Type, m.MediaID = whatsapp.MessageTypeMediaPlaceholder, ""
+		require.NoError(t, ingest(m))
+		got, missing := e.stored(m.ID)
+		assert.Nil(t, missing)
+		assert.Equal(t, 1, got.Files)
+	})
+}
+
 // Someone with a username may hide the number. They are one contact, whichever of the two comes.
 func TestWhatsAppHiddenNumber(t *testing.T) {
 	e := newWhatsAppTest(t)

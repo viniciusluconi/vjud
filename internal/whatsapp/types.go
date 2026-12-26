@@ -166,6 +166,9 @@ const (
 	MessageSourceHistory = "history"
 )
 
+// MessageTypeMediaPlaceholder is a message of the history sync that had a file, whose kind Meta does not say.
+const MessageTypeMediaPlaceholder = "media_placeholder"
+
 // ParsedContactSync is a contact added, edited or removed in the WhatsApp Business app.
 type ParsedContactSync struct {
 	PhoneNumberID string

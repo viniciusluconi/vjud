@@ -8,6 +8,7 @@ import (
 
 	"github.com/abhinavxd/libredesk/internal/attachment"
 	"github.com/abhinavxd/libredesk/internal/conversation/models"
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	wmodels "github.com/abhinavxd/libredesk/internal/webhook/models"
 )
 
@@ -24,8 +25,9 @@ func (m *Manager) WhatsAppAwaitedMedia(sourceID string) (string, models.MissingM
 		}
 	)
 	err := m.db.Get(&row, `SELECT uuid, meta->'wa_media_missing' AS missing FROM conversation_messages
-		WHERE source_id = $1 AND meta->'wa_media_missing'->>'reason' = 'pending' AND meta->>'deleted_at' IS NULL
-		ORDER BY id LIMIT 1`, sourceID)
+		WHERE source_id = $1 AND (meta->'wa_media_missing'->>'reason' = $2 OR meta->'wa_media_missing'->>'type' = $3)
+			AND meta->>'deleted_at' IS NULL
+		ORDER BY id LIMIT 1`, sourceID, models.MissingMediaPending, models.MissingMediaUnknownType)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", missing, nil
 	}
@@ -41,6 +43,29 @@ func (m *Manager) WhatsAppAwaitedMedia(sourceID string) (string, models.MissingM
 // SetWhatsAppMissingMedia changes what is said about a stored message's missing file.
 func (m *Manager) SetWhatsAppMissingMedia(messageUUID string, missing models.MissingMedia) error {
 	return m.mergeWhatsAppMeta(m.q.MergeMessageMetaByUUID, messageUUID, map[string]any{models.MetaMissingMedia: missing})
+}
+
+// SetWhatsAppCaption puts the caption that came with a stored message's file in place of the app's notice.
+func (m *Manager) SetWhatsAppCaption(messageUUID, caption string) error {
+	caption = stringutil.SanitizeUTF8(caption)
+	if _, err := m.db.Exec(`WITH captioned AS (
+			UPDATE conversation_messages
+			SET content = $2, text_content = $2, meta = jsonb_set(meta, '{wa_media_missing,notice}', 'false'), updated_at = NOW()
+			WHERE uuid = $1 AND (meta->'wa_media_missing'->>'notice')::boolean AND meta->>'deleted_at' IS NULL
+			RETURNING id, conversation_id, created_at
+		), later AS (
+			SELECT COUNT(*) FILTER (WHERE m.type != 'activity') > 0 AS any_message,
+				COUNT(*) FILTER (WHERE m.type != 'activity' AND m.private = false) > 0 AS any_interaction
+			FROM captioned a
+			JOIN conversation_messages m ON m.conversation_id = a.conversation_id AND (m.created_at, m.id) > (a.created_at, a.id)
+		)
+		UPDATE conversations c
+		SET last_message = CASE WHEN l.any_message THEN c.last_message ELSE $2 END, last_interaction = $2
+		FROM captioned a, later l
+		WHERE c.id = a.conversation_id AND NOT l.any_interaction`, messageUUID, caption); err != nil {
+		return fmt.Errorf("adding the caption to its message: %w", err)
+	}
+	return nil
 }
 
 // AttachWhatsAppMedia gives a stored message the file it was waiting for, in place of the notice, and adds patch to its meta.
