@@ -67,7 +67,6 @@
       @emojiSelect="handleEmojiSelect"
       @generateReply="$emit('generateReply')"
       @toggleMessageType="toggleMessageType"
-      @toggleFullscreen="toggleFullscreen"
     >
       <template v-if="replyQuote && !mediaPreviewOpen" #header>
         <ComposerReplyPreview :quote="replyQuote" @cancel="cancelReply" />

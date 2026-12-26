@@ -58,7 +58,7 @@
           </DropdownMenuItem>
           <DropdownMenuItem @click="openMacroPicker">
             <IconBolt class="text-[var(--attach-yellow)]" />
-            {{ $t('actions.applyMacro') }}
+            {{ $t('quickReply.title') }}
           </DropdownMenuItem>
           <DropdownMenuItem
             v-if="showGenerateReply"
@@ -68,7 +68,7 @@
             <IconAutoAwesomeFilled class="text-[var(--attach-purple)]" />
             {{ $t('replyBox.generateReply') }}
           </DropdownMenuItem>
-          <DropdownMenuSeparator v-if="canToggleMessageType || showSendButton" />
+          <DropdownMenuSeparator v-if="canToggleMessageType" />
           <DropdownMenuItem
             v-if="canToggleMessageType"
             :disabled="isGenerating"
@@ -79,10 +79,6 @@
               :class="isPrivateNote ? 'text-brand' : 'text-[var(--attach-pink)]'"
             />
             {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
-          </DropdownMenuItem>
-          <DropdownMenuItem @click="emit('toggleFullscreen')">
-            <IconOpenInFull class="text-[var(--attach-sky)]" />
-            {{ $t('globals.terms.expand') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -225,7 +221,6 @@ import IconChatBubble from '~icons/material-symbols/chat-rounded'
 import IconDescription from '~icons/material-symbols/description-rounded'
 import IconHeadphones from '~icons/material-symbols/headphones-rounded'
 import IconMic from '~icons/material-symbols/mic-outline-rounded'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
 import IconPhotoLibrary from '~icons/material-symbols/photo-library-rounded'
 import IconSendFilled from '~icons/material-symbols/send-rounded'
 import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-rounded'
@@ -246,7 +241,7 @@ import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import VoiceRecorder from '@main/features/conversation/voice/VoiceRecorder.vue'
 
 const attachmentInput = ref(null)
-const emit = defineEmits(['emojiSelect', 'generateReply', 'toggleMessageType', 'toggleFullscreen'])
+const emit = defineEmits(['emojiSelect', 'generateReply', 'toggleMessageType'])
 
 const props = defineProps({
   // 'chat' renders the WhatsApp Web style bar, the editor goes in the default slot.
