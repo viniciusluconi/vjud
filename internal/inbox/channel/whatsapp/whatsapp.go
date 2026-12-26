@@ -71,6 +71,8 @@ type Config struct {
 	APIVersion         string `json:"api_version"`
 	// BusinessApp is set for numbers that stay on the WhatsApp Business app (coexistence).
 	BusinessApp bool `json:"business_app,omitempty"`
+	// NumberWebhook points only this number's webhook here, not the whole account's, which other systems may use.
+	NumberWebhook bool `json:"number_webhook,omitempty"`
 
 	CSATTemplateLanguage   string `json:"csat_template_language"`
 	CSATTemplateBody       string `json:"csat_template_body"`

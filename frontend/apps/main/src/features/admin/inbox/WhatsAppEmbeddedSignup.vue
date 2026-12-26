@@ -6,7 +6,7 @@
     </div>
 
     <!-- The Meta app is not set up yet -->
-    <div v-else-if="!config.configured" class="box p-4 space-y-4">
+    <div v-else-if="!config.configured || editingSettings" class="box p-4 space-y-4">
       <div class="space-y-1">
         <p class="font-medium">{{ $t('admin.inbox.whatsapp.embeddedSignup.setupTitle') }}</p>
         <p class="text-sm text-muted-foreground">
@@ -29,15 +29,56 @@
             {{ $t('admin.inbox.whatsapp.embeddedSignup.configIdHelp') }}
           </p>
         </div>
-        <Button type="button" :is-loading="savingSettings" :disabled="!canSaveSettings" @click="saveSettings">
-          {{ $t('globals.messages.save') }}
-        </Button>
+        <div class="space-y-2">
+          <Label for="es-login-config-id">{{ $t('admin.inbox.whatsapp.embeddedSignup.loginConfigId') }}</Label>
+          <Input id="es-login-config-id" v-model="settings.loginConfigId" autocomplete="off" />
+          <p class="text-xs text-muted-foreground">
+            {{ $t('admin.inbox.whatsapp.embeddedSignup.loginConfigIdHelp') }}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <Button type="button" :is-loading="savingSettings" :disabled="!canSaveSettings" @click="saveSettings">
+            {{ $t('globals.messages.save') }}
+          </Button>
+          <Button v-if="config.configured" type="button" variant="outline" @click="editingSettings = false">
+            {{ $t('globals.messages.cancel') }}
+          </Button>
+        </div>
       </template>
       <p v-else class="text-sm">{{ $t('admin.inbox.whatsapp.embeddedSignup.askAdmin') }}</p>
     </div>
 
     <!-- Connect -->
     <template v-else>
+      <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span class="text-muted-foreground">
+          {{ $t('admin.inbox.whatsapp.embeddedSignup.currentApp', { id: config.app_id }) }}
+        </span>
+        <Button v-if="canManageSettings" type="button" variant="link" size="xs" @click="editSettings">
+          {{ $t('admin.inbox.whatsapp.embeddedSignup.changeApp') }}
+        </Button>
+      </div>
+
+      <div v-if="config.login_config_id" class="space-y-2">
+        <Label>{{ $t('admin.inbox.whatsapp.embeddedSignup.portfolioTitle') }}</Label>
+        <div class="flex flex-wrap gap-2" role="group">
+          <Button
+            v-for="option in ['other', 'own']"
+            :key="option"
+            type="button"
+            :variant="portfolio === option ? 'default' : 'outline'"
+            :aria-pressed="portfolio === option"
+            :disabled="connecting"
+            @click="portfolio = option"
+          >
+            {{ $t(`admin.inbox.whatsapp.embeddedSignup.portfolio.${option}`) }}
+          </Button>
+        </div>
+        <p class="text-sm text-muted-foreground">
+          {{ $t(`admin.inbox.whatsapp.embeddedSignup.portfolioHelp.${portfolio}`) }}
+        </p>
+      </div>
+
       <div class="space-y-2">
         <Label for="es-name">{{ $t('globals.terms.name') }}</Label>
         <Input
@@ -47,15 +88,9 @@
         />
       </div>
 
-      <SwitchField
-        :title="$t('admin.inbox.whatsapp.embeddedSignup.businessApp')"
-        :description="$t('admin.inbox.whatsapp.embeddedSignup.businessAppDescription')"
-        :checked="businessApp"
-        @update:checked="businessApp = $event"
-      />
-
-      <div v-if="businessApp" class="box p-4 space-y-4">
-        <ol class="list-decimal pl-5 space-y-1 text-sm">
+      <div class="box p-4 space-y-4">
+        <p class="text-sm">{{ $t('admin.inbox.whatsapp.embeddedSignup.businessAppDescription') }}</p>
+        <ol v-if="portfolio === 'other'" class="list-decimal pl-5 space-y-1 text-sm">
           <li>{{ $t('admin.inbox.whatsapp.embeddedSignup.step1') }}</li>
           <li>{{ $t('admin.inbox.whatsapp.embeddedSignup.step2') }}</li>
           <li>{{ $t('admin.inbox.whatsapp.embeddedSignup.step3') }}</li>
@@ -84,12 +119,33 @@
       <p class="text-xs text-muted-foreground">
         {{ $t('admin.inbox.whatsapp.embeddedSignup.popupHint') }}
       </p>
+
+      <ul v-if="portfolio === 'own' && numbers.length" class="box divide-y">
+        <li v-for="n in numbers" :key="n.id" class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div class="min-w-0 text-sm">
+            <p class="font-medium">{{ n.display_phone_number }} {{ n.verified_name }}</p>
+            <p class="text-muted-foreground">{{ n.business_name }} · {{ n.waba_name }}</p>
+            <p class="text-muted-foreground">
+              {{
+                $t(
+                  n.is_on_biz_app
+                    ? 'admin.inbox.whatsapp.embeddedSignup.onBusinessApp'
+                    : 'admin.inbox.whatsapp.embeddedSignup.notOnBusinessApp'
+                )
+              }}
+            </p>
+          </div>
+          <Button type="button" variant="outline" :disabled="connecting" @click="connectNumber(n)">
+            {{ $t('admin.inbox.whatsapp.embeddedSignup.connectNumber') }}
+          </Button>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Input } from '@shared-ui/components/ui/input/index.js'
 import { Label } from '@shared-ui/components/ui/label'
@@ -117,16 +173,21 @@ const userStore = useUserStore()
 
 const loading = ref(true)
 const config = ref({ configured: false })
-const settings = reactive({ appId: '', appSecret: '', configId: '' })
+const settings = reactive({ appId: '', appSecret: '', configId: '', loginConfigId: '' })
+const editingSettings = ref(false)
 const savingSettings = ref(false)
 const name = ref('')
-const businessApp = ref(true)
+// Whose portfolio the number is in: Meta refuses Embedded Signup for the portfolio that owns the app.
+const portfolio = ref('other')
+const numbers = ref([])
 const syncContacts = ref(true)
 const syncHistory = ref(true)
 const connecting = ref(false)
 const status = ref('')
 
 let session = null
+// The person's token from Meta, kept only while this screen is open.
+let loginToken = ''
 let sessionWaiters = []
 
 const canManageSettings = computed(() => userStore.can('general_settings:manage'))
@@ -142,12 +203,7 @@ async function loadConfig () {
   try {
     const resp = await api.getWhatsAppEmbeddedSignupConfig()
     config.value = resp.data.data
-    if (!config.value.configured && canManageSettings.value) {
-      const s = (await api.getWhatsAppEmbeddedSignupSettings()).data.data
-      settings.appId = s['whatsapp.embedded_signup.app_id'] || ''
-      settings.appSecret = s['whatsapp.embedded_signup.app_secret'] || ''
-      settings.configId = s['whatsapp.embedded_signup.config_id'] || ''
-    }
+    if (!config.value.configured && canManageSettings.value) await loadSettings()
   } catch (error) {
     toastError(handleHTTPError(error).message)
   } finally {
@@ -155,14 +211,44 @@ async function loadConfig () {
   }
 }
 
+async function loadSettings () {
+  const s = (await api.getWhatsAppEmbeddedSignupSettings()).data.data
+  settings.appId = s['whatsapp.embedded_signup.app_id'] || ''
+  settings.appSecret = s['whatsapp.embedded_signup.app_secret'] || ''
+  settings.configId = s['whatsapp.embedded_signup.config_id'] || ''
+  settings.loginConfigId = s['whatsapp.embedded_signup.login_config_id'] || ''
+}
+
+async function editSettings () {
+  try {
+    await loadSettings()
+    editingSettings.value = true
+  } catch (error) {
+    toastError(handleHTTPError(error).message)
+  }
+}
+
+// The stored secret is of the stored app: another app needs its own.
+watch(
+  () => settings.appId,
+  (id) => {
+    if (editingSettings.value && id.trim() !== config.value.app_id) settings.appSecret = ''
+  }
+)
+
 async function saveSettings () {
   savingSettings.value = true
   try {
     await api.updateWhatsAppEmbeddedSignupSettings({
       'whatsapp.embedded_signup.app_id': settings.appId.trim(),
       'whatsapp.embedded_signup.app_secret': settings.appSecret.trim(),
-      'whatsapp.embedded_signup.config_id': settings.configId.trim()
+      'whatsapp.embedded_signup.config_id': settings.configId.trim(),
+      'whatsapp.embedded_signup.login_config_id': settings.loginConfigId.trim()
     })
+    editingSettings.value = false
+    portfolio.value = 'other'
+    numbers.value = []
+    loginToken = ''
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { description: t('globals.messages.savedSuccessfully') })
     await loadConfig()
   } catch (error) {
@@ -172,20 +258,23 @@ async function saveSettings () {
   }
 }
 
+function initFacebookSDK () {
+  window.FB.init({
+    appId: config.value.app_id,
+    autoLogAppEvents: true,
+    xfbml: false,
+    version: config.value.api_version
+  })
+  return window.FB
+}
+
 let sdkPromise = null
 function loadFacebookSDK () {
-  if (window.FB) return Promise.resolve(window.FB)
+  // Loaded earlier, maybe for another app.
+  if (window.FB) return Promise.resolve(initFacebookSDK())
   if (sdkPromise) return sdkPromise
   sdkPromise = new Promise((resolve, reject) => {
-    window.fbAsyncInit = () => {
-      window.FB.init({
-        appId: config.value.app_id,
-        autoLogAppEvents: true,
-        xfbml: false,
-        version: config.value.api_version
-      })
-      resolve(window.FB)
-    }
+    window.fbAsyncInit = () => resolve(initFacebookSDK())
     const script = document.createElement('script')
     script.src = FB_SDK_URL
     script.async = true
@@ -232,14 +321,68 @@ function waitForSession () {
   })
 }
 
-async function connect () {
+const connect = () => (portfolio.value === 'own' ? listNumbers() : connectOther())
+
+async function listNumbers () {
+  connecting.value = true
+  status.value = ''
+  numbers.value = []
+  try {
+    const FB = await loadFacebookSDK()
+    loginToken = await new Promise((resolve) => {
+      FB.login((response) => resolve(response?.authResponse?.accessToken || ''), {
+        config_id: config.value.login_config_id
+      })
+    })
+    if (!loginToken) {
+      status.value = t('admin.inbox.whatsapp.embeddedSignup.cancelled')
+      return
+    }
+    status.value = t('admin.inbox.whatsapp.embeddedSignup.loading')
+    numbers.value = (await api.getWhatsAppPortfolioNumbers({ access_token: loginToken })).data.data
+    status.value = numbers.value.length ? '' : t('admin.inbox.whatsapp.embeddedSignup.noNumbers')
+  } catch (error) {
+    status.value = ''
+    toastError(handleHTTPError(error).message)
+  } finally {
+    connecting.value = false
+  }
+}
+
+async function connectNumber (number) {
+  connecting.value = true
+  status.value = t('admin.inbox.whatsapp.embeddedSignup.finishing')
+  try {
+    const resp = await api.connectWhatsAppPortfolioNumber({
+      access_token: loginToken,
+      phone_number_id: number.id,
+      name: name.value.trim(),
+      sync_contacts: syncContacts.value,
+      sync_history: syncHistory.value
+    })
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      description: t('admin.inbox.whatsapp.embeddedSignup.connected')
+    })
+    emit('connected', resp.data.data)
+  } catch (error) {
+    toastError(handleHTTPError(error).message)
+  } finally {
+    status.value = ''
+    connecting.value = false
+  }
+}
+
+async function connectOther () {
   connecting.value = true
   status.value = ''
   session = null
   try {
     const FB = await loadFacebookSDK()
-    const extras = { setup: {}, sessionInfoVersion: '3' }
-    if (businessApp.value) extras.featureType = 'whatsapp_business_app_onboarding'
+    const extras = {
+      setup: {},
+      featureType: 'whatsapp_business_app_onboarding',
+      sessionInfoVersion: '3'
+    }
     const code = await new Promise((resolve) => {
       FB.login(
         (response) => resolve(response?.authResponse?.code || ''),
@@ -267,7 +410,7 @@ async function connect () {
       waba_id: info.wabaId,
       phone_number_id: info.phoneNumberId,
       name: name.value.trim(),
-      business_app: info.businessApp || businessApp.value,
+      business_app: info.businessApp,
       sync_contacts: syncContacts.value,
       sync_history: syncHistory.value
     })

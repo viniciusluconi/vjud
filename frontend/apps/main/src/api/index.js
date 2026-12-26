@@ -495,6 +495,11 @@ const getWhatsAppEmbeddedSignupConfig = () => http.get('/api/v1/whatsapp/embedde
 // Exchanging the code, listing numbers and creating the inbox call Meta several times.
 const connectWhatsAppEmbeddedSignup = (data) =>
   http.post('/api/v1/whatsapp/embedded-signup', data, { timeout: RELAY_TIMEOUT })
+// Reading every portfolio and giving the number a token of its own takes many calls to Meta.
+const getWhatsAppPortfolioNumbers = (data) =>
+  http.post('/api/v1/whatsapp/portfolio-numbers', data, { timeout: 90000 })
+const connectWhatsAppPortfolioNumber = (data) =>
+  http.post('/api/v1/whatsapp/portfolio-numbers/connect', data, { timeout: 90000 })
 const getWhatsAppEmbeddedSignupSettings = () => http.get('/api/v1/settings/whatsapp-embedded-signup')
 const updateWhatsAppEmbeddedSignupSettings = (data) =>
   http.put('/api/v1/settings/whatsapp-embedded-signup', data)
@@ -865,6 +870,8 @@ export default {
   getWhatsAppLinkedReady,
   resumeWhatsAppLinkedDevice,
   connectWhatsAppEmbeddedSignup,
+  getWhatsAppPortfolioNumbers,
+  connectWhatsAppPortfolioNumber,
   getWhatsAppEmbeddedSignupSettings,
   updateWhatsAppEmbeddedSignupSettings,
   getWhatsAppOpenConversation,

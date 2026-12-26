@@ -72,6 +72,7 @@ func handleUpdateEmbeddedSignupSettings(r *fastglue.Request) error {
 	}
 	req.AppID = strings.TrimSpace(req.AppID)
 	req.ConfigID = strings.TrimSpace(req.ConfigID)
+	req.LoginConfigID = strings.TrimSpace(req.LoginConfigID)
 	req.AppSecret = strings.TrimSpace(req.AppSecret)
 	if req.AppSecret == "" || strings.Contains(req.AppSecret, stringutil.PasswordDummy) {
 		cur, err := getEmbeddedSignupSettings(app)
@@ -94,10 +95,11 @@ func handleGetEmbeddedSignupConfig(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(map[string]any{
-		"app_id":      s.AppID,
-		"config_id":   s.ConfigID,
-		"api_version": whatsapp.DefaultAPIVersion,
-		"configured":  s.AppID != "" && s.ConfigID != "" && s.AppSecret != "",
+		"app_id":          s.AppID,
+		"config_id":       s.ConfigID,
+		"login_config_id": s.LoginConfigID,
+		"api_version":     whatsapp.DefaultAPIVersion,
+		"configured":      s.AppID != "" && s.ConfigID != "" && s.AppSecret != "",
 	})
 }
 
@@ -152,16 +154,41 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
-	acc.PhoneNumberID = phone.ID
-	businessApp := req.BusinessApp || phone.IsOnBizApp
+	return saveSignupNumber(r, app, signupNumber{
+		phone:        phone,
+		wabaID:       req.WABAID,
+		token:        token,
+		appSecret:    s.AppSecret,
+		name:         req.Name,
+		businessApp:  req.BusinessApp || phone.IsOnBizApp,
+		syncContacts: req.SyncContacts,
+		syncHistory:  req.SyncHistory,
+	})
+}
 
+// signupNumber is a number Meta gave access to, ready to become an inbox.
+type signupNumber struct {
+	phone         whatsapp.PhoneNumber
+	wabaID        string
+	token         string
+	appSecret     string
+	name          string
+	businessApp   bool
+	numberWebhook bool
+	syncContacts  bool
+	syncHistory   bool
+}
+
+// saveSignupNumber creates the inbox of a number, or reconnects the one it already has.
+func saveSignupNumber(r *fastglue.Request, app *App, n signupNumber) error {
 	// A number that already has an inbox is reconnected in place, so its
 	// conversations stay in the same inbox.
-	if existing, ok := whatsAppInboxForPhone(app, phone.ID); ok {
-		return reconnectWhatsAppInbox(r, app, existing, req, token, s.AppSecret, businessApp)
+	if existing, ok := whatsAppInboxForPhone(app, n.phone.ID); ok {
+		return reconnectWhatsAppInbox(r, app, existing, n)
 	}
 
-	name := req.Name
+	phone := n.phone
+	name := n.name
 	if name == "" {
 		name = strings.TrimSpace(firstNonEmpty(phone.VerifiedName, phone.DisplayPhoneNumber, "WhatsApp"))
 	}
@@ -171,12 +198,13 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 	}
 	cfg, err := json.Marshal(whatsappChannel.Config{
 		PhoneNumberID:      phone.ID,
-		WABAID:             req.WABAID,
-		AccessToken:        token,
-		AppSecret:          s.AppSecret,
+		WABAID:             n.wabaID,
+		AccessToken:        n.token,
+		AppSecret:          n.appSecret,
 		WebhookVerifyToken: verifyToken,
 		APIVersion:         whatsapp.DefaultAPIVersion,
-		BusinessApp:        businessApp,
+		BusinessApp:        n.businessApp,
+		NumberWebhook:      n.numberWebhook,
 	})
 	if err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
@@ -201,9 +229,9 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
 	}
 	app.lo.Info("whatsapp number connected through embedded signup", "inbox_id", created.ID, "phone_number_id", phone.ID,
-		"waba_id", req.WABAID, "business_app", businessApp)
+		"waba_id", n.wabaID, "business_app", n.businessApp)
 
-	go finishEmbeddedSignup(app, created.ID, businessApp && req.SyncContacts, businessApp && req.SyncHistory)
+	go finishEmbeddedSignup(app, created.ID, n.businessApp && n.syncContacts, n.businessApp && n.syncHistory)
 
 	if err := created.ClearPasswords(); err != nil {
 		app.lo.Error("error clearing inbox passwords from response", "error", err)
@@ -232,17 +260,18 @@ func whatsAppInboxForPhone(app *App, phoneNumberID string) (imodels.Inbox, bool)
 
 // reconnectWhatsAppInbox gives an existing inbox the token and account of a new
 // Embedded Signup session, keeping its webhook verify token and CSAT settings.
-func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, req embeddedSignupRequest, token, appSecret string, businessApp bool) error {
+func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, n signupNumber) error {
 	cfg, err := whatsAppConfigFromRecord(inb)
 	if err != nil {
 		app.lo.Error("error decoding whatsapp inbox config for reconnect", "inbox_id", inb.ID, "error", err)
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 	}
-	cfg.WABAID = req.WABAID
-	cfg.AccessToken = token
-	cfg.AppSecret = appSecret
+	cfg.WABAID = n.wabaID
+	cfg.AccessToken = n.token
+	cfg.AppSecret = n.appSecret
 	cfg.APIVersion = whatsapp.DefaultAPIVersion
-	cfg.BusinessApp = businessApp
+	cfg.BusinessApp = n.businessApp
+	cfg.NumberWebhook = n.numberWebhook
 	if cfg.WebhookVerifyToken == "" {
 		if cfg.WebhookVerifyToken, err = randomHex(24); err != nil {
 			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
@@ -257,6 +286,9 @@ func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, re
 	if err := json.Unmarshal(inb.Config, &merged); err != nil {
 		merged = map[string]json.RawMessage{}
 	}
+	// Left out of the new config when false, so the old values must not survive.
+	delete(merged, "business_app")
+	delete(merged, "number_webhook")
 	var fresh map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fresh); err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
@@ -275,9 +307,9 @@ func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, re
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
 	}
 	app.lo.Info("whatsapp number reconnected through embedded signup", "inbox_id", inb.ID, "phone_number_id", cfg.PhoneNumberID,
-		"waba_id", req.WABAID, "business_app", businessApp)
+		"waba_id", n.wabaID, "business_app", n.businessApp)
 
-	go finishEmbeddedSignup(app, inb.ID, businessApp && req.SyncContacts, businessApp && req.SyncHistory)
+	go finishEmbeddedSignup(app, inb.ID, n.businessApp && n.syncContacts, n.businessApp && n.syncHistory)
 
 	updated, err := app.inbox.GetDBRecord(inb.ID)
 	if err != nil {

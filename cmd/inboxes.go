@@ -151,11 +151,19 @@ func subscribeWhatsAppWebhook(app *App, inboxID int) {
 	callbackURL := whatsAppCallbackURLFromRoot(root, inboxID)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := app.whatsappClient.SubscribeWebhook(ctx, cfg.Account(), callbackURL, cfg.WebhookVerifyToken); err != nil {
+	subscribe := app.whatsappClient.SubscribeWebhook
+	if cfg.NumberWebhook {
+		subscribe = app.whatsappClient.SubscribeNumberWebhook
+	}
+	if err := subscribe(ctx, cfg.Account(), callbackURL, cfg.WebhookVerifyToken); err != nil {
 		app.lo.Error("whatsapp webhook auto-registration failed. Configure it manually in the Meta dashboard or re-save the inbox, otherwise inbound messages will not arrive", "inbox_id", inboxID, "callback_url", callbackURL, "error", err)
 		return
 	}
 	app.lo.Info("whatsapp webhook subscribed automatically", "inbox_id", inboxID, "callback_url", callbackURL)
+	if cfg.NumberWebhook {
+		// Subscribing took away the account's callback, which another inbox of the account may be using.
+		repointWhatsAppAccountWebhook(app, inboxID, cfg.WABAID)
+	}
 }
 
 func validateWhatsAppCredentials(r *fastglue.Request, app *App, inb imodels.Inbox) error {
@@ -394,15 +402,40 @@ func repointWhatsAppWebhookAfterDelete(app *App, deleted imodels.Inbox) {
 	if err != nil || cfg.WABAID == "" {
 		return
 	}
+	if !cfg.NumberWebhook && repointWhatsAppAccountWebhook(app, deleted.ID, cfg.WABAID) {
+		return
+	}
+	if app.whatsappClient == nil {
+		return
+	}
+	// No inbox left to receive: give the webhook back to the app's own address.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	release := app.whatsappClient.ClearAccountWebhook
+	if cfg.NumberWebhook {
+		release = app.whatsappClient.ClearNumberWebhook
+	}
+	if err := release(ctx, cfg.Account()); err != nil {
+		app.lo.Error("error releasing whatsapp webhook after delete", "inbox_id", deleted.ID, "waba_id", cfg.WABAID, "error", err)
+	}
+}
+
+// repointWhatsAppAccountWebhook points the account's webhook at another enabled inbox that uses it. It reports
+// whether the webhook must be left alone: there is such an inbox, or the inboxes could not be listed.
+func repointWhatsAppAccountWebhook(app *App, exceptID int, wabaID string) bool {
+	found := false
 	if err := forEachEnabledWhatsAppInbox(app, func(rec imodels.Inbox, c whatsappChannel.Config) bool {
-		if rec.ID == deleted.ID || c.WABAID != cfg.WABAID {
+		if rec.ID == exceptID || c.WABAID != wabaID || c.NumberWebhook {
 			return true
 		}
+		found = true
 		subscribeWhatsAppWebhook(app, rec.ID)
 		return false
 	}); err != nil {
-		app.lo.Error("error repointing whatsapp webhook after delete", "inbox_id", deleted.ID, "waba_id", cfg.WABAID, "error", err)
+		app.lo.Error("error repointing whatsapp webhook", "inbox_id", exceptID, "waba_id", wabaID, "error", err)
+		return true
 	}
+	return found
 }
 
 func postSaveWhatsAppTasks(app *App, inboxID int) {

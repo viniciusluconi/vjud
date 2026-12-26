@@ -1,0 +1,121 @@
+package whatsapp
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestCheckLoginToken(t *testing.T) {
+	scopes := []string{"business_management", "whatsapp_business_management", "whatsapp_business_messaging"}
+	for name, tc := range map[string]struct {
+		data map[string]any
+		ok   bool
+	}{
+		"valid":         {map[string]any{"app_id": "APP", "type": "USER", "is_valid": true, "scopes": scopes}, true},
+		"other app":     {map[string]any{"app_id": "OTHER", "type": "USER", "is_valid": true, "scopes": scopes}, false},
+		"system user":   {map[string]any{"app_id": "APP", "type": "SYSTEM_USER", "is_valid": true, "scopes": scopes}, false},
+		"expired":       {map[string]any{"app_id": "APP", "type": "USER", "is_valid": false, "scopes": scopes}, false},
+		"missing scope": {map[string]any{"app_id": "APP", "type": "USER", "is_valid": true, "scopes": scopes[:2]}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("input_token") != "person" || r.Header.Get("Authorization") != "Bearer APP|secret" {
+					t.Errorf("unexpected request %s %s", r.URL, r.Header.Get("Authorization"))
+				}
+				writeJSON(w, 200, map[string]any{"data": tc.data})
+			})
+			err := c.CheckLoginToken(context.Background(), "", "APP", "secret", "person")
+			if tc.ok && err != nil || !tc.ok && !errors.Is(err, ErrLoginToken) {
+				t.Fatalf("unexpected result: %v", err)
+			}
+		})
+	}
+}
+
+func TestListPortfolioNumbersSkipsRefusedPortfolio(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/me/businesses"):
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "B1", "name": "Refused"}, map[string]string{"id": "B2", "name": "Orvya"}}})
+		case strings.HasSuffix(r.URL.Path, "/B1/owned_whatsapp_business_accounts"):
+			metaError(w, 403, "no access", 200)
+		case strings.HasSuffix(r.URL.Path, "/B2/owned_whatsapp_business_accounts"):
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "W2", "name": "ODSign"}}})
+		case strings.HasSuffix(r.URL.Path, "/W2/phone_numbers"):
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]any{"id": "P2", "display_phone_number": "+55 45 0000-0000", "is_on_biz_app": true}}})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	})
+	got, err := c.ListPortfolioNumbers(context.Background(), testAccount())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "P2" || got[0].WABAID != "W2" || got[0].BusinessID != "B2" || !got[0].IsOnBizApp {
+		t.Fatalf("unexpected numbers %+v", got)
+	}
+}
+
+func TestSystemUserToken(t *testing.T) {
+	for name, existing := range map[string]bool{"existing user": true, "new user": false} {
+		t.Run(name, func(t *testing.T) {
+			var posts []string
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				path := strings.TrimPrefix(r.URL.Path, "/v26.0")
+				if r.Method == http.MethodGet {
+					users := []any{}
+					if existing {
+						users = append(users, map[string]string{"id": "U1", "name": "Atende"})
+					}
+					writeJSON(w, 200, map[string]any{"data": users})
+					return
+				}
+				posts = append(posts, path)
+				switch path {
+				case "/B1/system_users":
+					writeJSON(w, 200, map[string]string{"id": "U1"})
+				case "/U1/applications":
+					metaError(w, 400, "already installed", 100)
+				case "/U1/access_tokens":
+					writeJSON(w, 200, map[string]string{"access_token": "permanent"})
+				default:
+					writeJSON(w, 200, map[string]bool{"success": true})
+				}
+			})
+			token, err := c.SystemUserToken(context.Background(), testAccount(), "APP", "B1", "Atende")
+			if err != nil || token != "permanent" {
+				t.Fatalf("unexpected result %q %v", token, err)
+			}
+			want := "/WABA1/assigned_users /U1/applications /U1/access_tokens"
+			if !existing {
+				want = "/B1/system_users " + want
+			}
+			if got := strings.Join(posts, " "); got != want {
+				t.Fatalf("unexpected calls %q", got)
+			}
+		})
+	}
+}
+
+func TestSubscribeNumberWebhook(t *testing.T) {
+	acc := testAccount()
+	var calls []string
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		calls = append(calls, r.URL.Path+" "+string(raw))
+		writeJSON(w, 200, map[string]bool{"success": true})
+	})
+	if err := c.SubscribeNumberWebhook(context.Background(), acc, "https://desk.example.test/webhooks/whatsapp/1", "verify-me"); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || calls[0] != "/v26.0/WABA1/subscribed_apps " {
+		t.Fatalf("expected a subscribe without a callback first, got %q", calls)
+	}
+	if !strings.HasPrefix(calls[1], "/v26.0/"+acc.PhoneNumberID+" ") || !strings.Contains(calls[1], "webhook_configuration") || !strings.Contains(calls[1], "verify-me") {
+		t.Fatalf("expected the callback on the number, got %q", calls[1])
+	}
+}
