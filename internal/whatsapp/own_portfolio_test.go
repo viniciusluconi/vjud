@@ -126,7 +126,7 @@ func TestSystemUserTokenRefused(t *testing.T) {
 	})
 	_, err := c.SystemUserToken(context.Background(), testAccount(), "APP", "B1", "Atende")
 	refused, ok := errors.AsType[*MetaAPIError](err)
-	if !ok || refused.Error() != "the app is not installed" || !strings.Contains(err.Error(), "the app cannot be installed") || !strings.Contains(err.Error(), "not a client (code 200") {
+	if !ok || refused.UserText() != "the app is not installed" || !strings.Contains(err.Error(), "the app cannot be installed") || !strings.Contains(err.Error(), "not a client (code 200") {
 		t.Fatalf("expected all of Meta's refusals, got %v", err)
 	}
 }
@@ -222,7 +222,7 @@ func TestListPortfolioNumbersRefused(t *testing.T) {
 		metaError(w, 403, "no access", 200)
 	})
 	_, err := c.ListPortfolioNumbers(context.Background(), testAccount())
-	if refused, ok := errors.AsType[*MetaAPIError](err); !ok || refused.Error() != "no access" {
+	if refused, ok := errors.AsType[*MetaAPIError](err); !ok || refused.UserText() != "no access" {
 		t.Fatalf("expected Meta's refusal, got %v", err)
 	}
 }

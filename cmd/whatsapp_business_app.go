@@ -283,15 +283,8 @@ func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, n 
 	}
 	// Merge onto the stored config so fields this struct does not know survive.
 	merged := map[string]json.RawMessage{}
-	if err := json.Unmarshal(inb.Config, &merged); err != nil {
-		merged = map[string]json.RawMessage{}
-	}
-	var fresh map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fresh); err != nil {
+	if err := errors.Join(json.Unmarshal(inb.Config, &merged), json.Unmarshal(raw, &merged)); err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
-	}
-	for k, v := range fresh {
-		merged[k] = v
 	}
 	if raw, err = json.Marshal(merged); err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))

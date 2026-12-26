@@ -193,7 +193,7 @@ func metaRefusal(app *App, key string, err error) string {
 		return app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.loginToken")
 	}
 	if refused, ok := errors.AsType[*whatsapp.MetaAPIError](err); ok {
-		return app.i18n.Ts(key, "error", refused.Error())
+		return app.i18n.Ts(key, "error", refused.UserText())
 	}
 	return app.i18n.T("admin.whatsappTemplates.error.metaUnreachable")
 }

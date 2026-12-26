@@ -351,45 +351,41 @@ async function createInbox (request, source) {
   emit('connected', resp.data.data)
 }
 
-async function listNumbers () {
+// Runs a step of the connection: the buttons wait for it, and what goes wrong is shown.
+async function run (text, step) {
   connecting.value = true
-  status.value = ''
-  numbers.value = []
+  status.value = text
   try {
+    await step()
+  } catch (error) {
+    status.value = ''
+    toastError(handleHTTPError(error).message)
+  } finally {
+    connecting.value = false
+  }
+}
+
+const listNumbers = () =>
+  run('', async () => {
+    numbers.value = []
     loginToken = await login({ config_id: config.value.login_config_id }, 'accessToken')
     if (!loginToken) return
     status.value = t('admin.inbox.whatsapp.embeddedSignup.loading')
     numbers.value = (await api.getWhatsAppPortfolioNumbers({ access_token: loginToken })).data.data
     status.value = numbers.value.length ? '' : t('admin.inbox.whatsapp.embeddedSignup.noNumbers')
-  } catch (error) {
-    status.value = ''
-    toastError(handleHTTPError(error).message)
-  } finally {
-    connecting.value = false
-  }
-}
+  })
 
-async function connectNumber (number) {
-  connecting.value = true
-  status.value = t('admin.inbox.whatsapp.embeddedSignup.finishing')
-  try {
-    await createInbox(api.connectWhatsAppPortfolioNumber, {
+const connectNumber = (number) =>
+  run(t('admin.inbox.whatsapp.embeddedSignup.finishing'), () =>
+    createInbox(api.connectWhatsAppPortfolioNumber, {
       access_token: loginToken,
       phone_number_id: number.id
     })
-  } catch (error) {
-    status.value = ''
-    toastError(handleHTTPError(error).message)
-  } finally {
-    connecting.value = false
-  }
-}
+  )
 
-async function connectOther () {
-  connecting.value = true
-  status.value = ''
-  session = null
-  try {
+const connectOther = () =>
+  run('', async () => {
+    session = null
     const code = await login(
       {
         config_id: config.value.config_id,
@@ -407,8 +403,8 @@ async function connectOther () {
     status.value = t('admin.inbox.whatsapp.embeddedSignup.finishing')
     const info = await waitForSession()
     if (!info?.wabaId) {
-      toastError(t('admin.inbox.whatsapp.embeddedSignup.error.noAccount'))
       status.value = ''
+      toastError(t('admin.inbox.whatsapp.embeddedSignup.error.noAccount'))
       return
     }
     await createInbox(api.connectWhatsAppEmbeddedSignup, {
@@ -417,13 +413,7 @@ async function connectOther () {
       phone_number_id: info.phoneNumberId,
       business_app: info.businessApp
     })
-  } catch (error) {
-    status.value = ''
-    toastError(handleHTTPError(error).message)
-  } finally {
-    connecting.value = false
-  }
-}
+  })
 
 onMounted(() => {
   window.addEventListener('message', onMessage)
