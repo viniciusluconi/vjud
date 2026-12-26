@@ -64,6 +64,8 @@ func TestSystemUserToken(t *testing.T) {
 	for name, existing := range map[string]bool{"existing user": true, "new user": false} {
 		t.Run(name, func(t *testing.T) {
 			var posts []string
+			acc := testAccount()
+			acc.AppSecret = "app-secret"
 			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 				path := strings.TrimPrefix(r.URL.Path, "/v26.0")
 				if r.Method == http.MethodGet {
@@ -75,6 +77,11 @@ func TestSystemUserToken(t *testing.T) {
 					return
 				}
 				posts = append(posts, path)
+				var body map[string]any
+				decode(t, r, &body)
+				if body["appsecret_proof"] != sign([]byte(acc.AccessToken), acc.AppSecret) {
+					t.Errorf("%s has no proof of the app secret", path)
+				}
 				switch path {
 				case "/B1/system_users":
 					writeJSON(w, 200, map[string]string{"id": "U1"})
@@ -86,7 +93,7 @@ func TestSystemUserToken(t *testing.T) {
 					writeJSON(w, 200, map[string]bool{"success": true})
 				}
 			})
-			token, err := c.SystemUserToken(context.Background(), testAccount(), "APP", "B1", "Atende")
+			token, err := c.SystemUserToken(context.Background(), acc, "APP", "B1", "Atende")
 			if err != nil || token != "permanent" {
 				t.Fatalf("unexpected result %q %v", token, err)
 			}

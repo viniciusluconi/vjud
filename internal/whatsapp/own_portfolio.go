@@ -172,7 +172,11 @@ func (c *Client) SystemUserToken(ctx context.Context, acc Account, appID, busine
 	return out.AccessToken, nil
 }
 
+// postGraph posts to the Graph API with the proof of the app secret, without which Meta refuses to generate tokens.
 func (c *Client) postGraph(ctx context.Context, acc Account, path string, payload map[string]any, out any) error {
+	if acc.AppSecret != "" {
+		payload["appsecret_proof"] = sign([]byte(acc.AccessToken), acc.AppSecret)
+	}
 	body, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), path), payload, acc)
 	if err != nil || out == nil {
 		return err
