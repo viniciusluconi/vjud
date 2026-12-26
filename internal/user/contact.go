@@ -45,7 +45,7 @@ func (u *Manager) CreateContact(user *models.User) error {
 			return envelope.NewError(envelope.InputError, u.i18n.T("contact.alreadyExistsWithEmail"), nil)
 		}
 		u.lo.Error("error creating contact", "error", err)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, err)
 	}
 	return nil
 }
@@ -66,7 +66,7 @@ func (u *Manager) UpdateContact(id int, user models.User) error {
 			return envelope.NewError(envelope.InputError, u.i18n.T("contact.alreadyExistsWithEmail"), nil)
 		}
 		u.lo.Error("error updating user", "error", err)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, err)
 	}
 	return nil
 }
@@ -266,6 +266,24 @@ func (u *Manager) UpdateChannelIdentity(channel, oldIdentifier, newIdentifier st
 		return 0, fmt.Errorf("updating channel identity: %w", err)
 	}
 	return contactID, nil
+}
+
+// MoveChannelIdentity gives the identifier to the contact, taking it from whoever had it.
+func (u *Manager) MoveChannelIdentity(contactID int, channel, identifier string) error {
+	if _, err := u.q.MoveChannelIdentity.Exec(contactID, channel, identifier); err != nil {
+		u.lo.Error("error moving channel identity", "contact_id", contactID, "channel", channel, "error", err)
+		return fmt.Errorf("moving channel identity: %w", err)
+	}
+	return nil
+}
+
+// DeleteWhatsAppNumbers forgets the numbers a contact had on WhatsApp, leaving the user ID.
+func (u *Manager) DeleteWhatsAppNumbers(contactID int) error {
+	if _, err := u.q.DeleteWhatsAppNumbers.Exec(contactID); err != nil {
+		u.lo.Error("error deleting whatsapp numbers", "contact_id", contactID, "error", err)
+		return fmt.Errorf("deleting whatsapp numbers: %w", err)
+	}
+	return nil
 }
 
 func (u *Manager) UpsertContactByChannelIdentity(channel, identifier string, contact *models.User) (int, error) {

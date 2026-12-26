@@ -147,9 +147,6 @@ export function followConversation(uuid: string | null) {
   if (uuid) send('conversation_subscribe', { conversation_uuid: uuid })
 }
 
-/** currentConversation is the conversation the person has open, if any. */
-export const currentConversation = () => followedConversation
-
 /** sendTyping tells the customer's chat that someone is writing. */
 export const sendTyping = (uuid: string, typing: boolean, isPrivate: boolean) =>
   send('typing', { conversation_uuid: uuid, is_typing: typing, is_private_message: isPrivate })

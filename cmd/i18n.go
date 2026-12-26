@@ -54,7 +54,7 @@ func handleGetAvailableLanguages(r *fastglue.Request) error {
 	files, err := app.fs.Glob("/i18n/*.json")
 	if err != nil {
 		app.lo.Error("error listing language files", "error", err)
-		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, "error listing language files", nil))
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 	}
 
 	type langInfo struct {
@@ -189,5 +189,6 @@ func loadI18nLang(lang string, fs stuffbin.FileSystem, logger *logf.Logger) (*i1
 		}
 	}
 
-	return i, nil
+	// Load leaves the code and the name of the default language, and dates are written by the code.
+	return i18n.New(i.JSON())
 }

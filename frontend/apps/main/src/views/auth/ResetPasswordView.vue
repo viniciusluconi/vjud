@@ -1,9 +1,9 @@
 <template>
   <AuthLayout>
-    <Card class="bg-card box" id="reset-password-container">
-      <CardContent class="p-6 space-y-5">
+    <Card id="reset-password-container">
+      <CardContent class="space-y-5 p-8 max-sm:p-6">
         <div class="space-y-1 text-center">
-          <CardTitle class="ui-display-heading">{{
+          <CardTitle class="text-2xl font-normal leading-8">{{
             t('auth.resetPassword')
           }}</CardTitle>
           <p class="text-sm text-muted-foreground">{{ t('auth.enterEmailForReset') }}</p>
@@ -11,7 +11,7 @@
 
         <form @submit.prevent="requestResetAction" novalidate class="space-y-3">
           <div class="space-y-2">
-            <Label for="email" class="text-muted-foreground">{{
+            <Label for="email">{{
               t('globals.terms.email')
             }}</Label>
             <Input
@@ -23,18 +23,8 @@
             />
           </div>
 
-          <Button
-            class="w-full"
-            :disabled="isLoading"
-            type="submit"
-          >
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <div
-                class="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin mr-3"
-              ></div>
-              {{ t('globals.messages.sending') }}
-            </span>
-            <span v-else>{{ t('auth.sendResetLink') }}</span>
+          <Button class="w-full" type="submit" :is-loading="isLoading" :aria-label="isLoading ? t('globals.messages.sending') : undefined">
+            {{ t('auth.sendResetLink') }}
           </Button>
         </form>
 
@@ -42,13 +32,13 @@
           v-if="errorMessage"
           :errorMessage="errorMessage"
           :border="true"
-          class="w-full bg-destructive/10 text-destructive border-destructive/20 p-3 rounded-md text-sm"
+          class="w-full"
         />
 
         <div class="text-center">
           <router-link
             to="/"
-            class="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            class="link-style text-sm font-semibold"
           >
             {{ t('auth.backToLogin') }}
           </router-link>

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/conversation/models"
+	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 )
 
@@ -16,7 +17,7 @@ func (m *Manager) UpsertConversationDraft(conversationID, userID int, draftType,
 
 	if err := m.q.UpsertConversationDraft.Get(&draft, conversationID, userID, draftType, content, meta); err != nil {
 		m.lo.Error("error upserting conversation draft", "conversation_id", conversationID, "user_id", userID, "error", err)
-		return draft, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return draft, dbutil.WriteError(m.i18n, err)
 	}
 
 	draft.Content = m.resolveDraftInlineCIDs(conversationID, userID, draft.Content)
@@ -44,7 +45,7 @@ func (m *Manager) DeleteConversationDraft(conversationID int, uuid string, userI
 
 	if _, err := m.q.DeleteConversationDraft.Exec(conversationID, uuidParam, userID, draftType); err != nil {
 		m.lo.Error("error deleting conversation draft", "conversation_id", conversationID, "uuid", uuid, "user_id", userID, "error", err)
-		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(m.i18n, err)
 	}
 
 	return nil

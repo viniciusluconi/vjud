@@ -4,7 +4,7 @@
       <Tabs default-value="email_outgoing" v-model="templateType">
         <AdminToolbar v-model:search="searchTerm" searchable class="mb-5">
           <template #left>
-            <TabsList class="w-max justify-start">
+            <TabsList>
               <TabsTrigger value="email_outgoing">
                 {{ $t('admin.template.outgoingEmailTemplates') }}
               </TabsTrigger>

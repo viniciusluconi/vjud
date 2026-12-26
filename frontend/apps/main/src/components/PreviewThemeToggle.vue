@@ -1,6 +1,6 @@
 <template>
   <Tabs v-model="theme">
-    <TabsList class="h-8 p-0.5">
+    <TabsList variant="track" class="h-8 p-0.5">
       <TabsTrigger
         value="light"
         class="px-2"
@@ -23,8 +23,8 @@
 
 <script setup>
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
-import IconLightMode from '~icons/material-symbols/light-mode-outline'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
 
 const theme = defineModel({ type: String, default: 'light' })
 </script>

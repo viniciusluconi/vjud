@@ -135,8 +135,7 @@ describe('API: roles', () => {
     })
   })
 
-  // An empty name is accepted and a nameless role is created.
-  it.skip('rejects a create with an empty name', () => {
+  it('rejects a create with an empty name', () => {
     cy.api('POST', '/api/v1/roles', {
       name: '', description: 'x', permissions: ['conversations:read']
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -145,8 +144,7 @@ describe('API: roles', () => {
     })
   })
 
-  // Unknown permissions are silently dropped when at least one is valid.
-  it.skip('rejects a create mixing known and unknown permissions', () => {
+  it('rejects a create mixing known and unknown permissions', () => {
     cy.api('POST', '/api/v1/roles', {
       name: `mixed-${stamp}`, description: 'x', permissions: ['conversations:read', 'not:a:permission']
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -155,8 +153,7 @@ describe('API: roles', () => {
     })
   })
 
-  // Renaming onto an existing role name returns 500 GeneralException.
-  it.skip('rejects an update that collides with another role name', () => {
+  it('rejects an update that collides with another role name', () => {
     cy.api('PUT', `/api/v1/roles/${roleId}`, {
       name: 'Agent', description: 'x', permissions: ['conversations:read']
     }, { failOnStatusCode: false }).then(({ status, body }) => {

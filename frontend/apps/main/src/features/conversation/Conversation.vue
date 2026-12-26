@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <!-- Header -->
-    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
+    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-header">
       <div class="flex items-center gap-1 min-w-0">
         <Button
           v-if="isMobile"
@@ -11,13 +11,13 @@
           :aria-label="t('globals.messages.back')"
           @click="goBackToList"
         >
-          <IconChevronLeft />
+          <IconArrowBack />
         </Button>
         <!-- As in WhatsApp: the contact's photo, name and a line under it; opens their details, which
              close from their own header. -->
         <button
           type="button"
-          class="flex min-w-0 items-center gap-[15px] rounded-md py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex min-w-0 items-center gap-[15px] rounded-lg py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           :title="conversationStore.currentContactName"
           :aria-expanded="detailsOpen"
           @click="openDetails"
@@ -33,14 +33,14 @@
             <span
               v-if="contactSubtitle"
               class="truncate text-[13px] leading-5"
-              :class="isTyping ? 'text-primary' : 'text-muted-foreground'"
+              :class="isTyping ? 'text-brand' : 'text-muted-foreground'"
             >
               {{ contactSubtitle }}
             </span>
           </span>
         </button>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex shrink-0 items-center gap-1 lg:gap-4">
         <Tooltip v-if="userStore.can(perms.MESSAGES_READ)">
           <TooltipTrigger as-child>
             <Button
@@ -68,8 +68,17 @@
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="min-w-56">
+            <DropdownMenuItem @click="openDetails">
+              <IconInfo aria-hidden="true" />
+              {{ t('conversation.sidebar.contactInfo') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem v-if="userStore.can(perms.MESSAGES_READ)" @click="emit('open-search')">
+              <IconSearch aria-hidden="true" />
+              {{ t('globals.terms.search') }}
+            </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
+                <IconDownload aria-hidden="true" />
                 {{ t('conversation.downloadTranscript') }}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent class="min-w-56">
@@ -86,7 +95,12 @@
               :disabled="isSummarizing"
               @click="summarize"
             >
+              <IconSummarize aria-hidden="true" />
               {{ t('conversation.summarize') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @click="goBackToList">
+              <IconCancel aria-hidden="true" />
+              {{ t('conversation.close') }}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -108,15 +122,18 @@
 </template>
 
 <script setup>
-const MOBILE_ICON_BUTTON_CLASS =
-  'max-lg:size-11 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
+const MOBILE_ICON_BUTTON_CLASS = 'max-lg:size-11'
 
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconSummarize from '~icons/material-symbols/summarize-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import { useRoute, useRouter } from 'vue-router'
 import { useIsMobile } from '@shared-ui/composables'
 import {
@@ -171,9 +188,10 @@ const isTyping = computed(() => !!conversationStore.conversation.isTyping)
 // Under the name: "typing..." while the contact types, otherwise how to reach them.
 const contactSubtitle = computed(() => {
   if (isTyping.value) return t('globals.terms.typing').toLowerCase()
-  const phone = contact.value?.phone_number
-  if (phone) return formatPhoneNumber(phone, contact.value?.phone_number_country_code)
-  return contact.value?.email || ''
+  const { phone_number: phone, phone_number_country_code: country, email } = contact.value || {}
+  const byEmail = conversationStore.current?.inbox_channel === 'email'
+  if (phone && !(byEmail && email)) return formatPhoneNumber(phone, country)
+  return email || ''
 })
 const openDetails = () => {
   if (!props.detailsOpen) emit('open-details')
@@ -181,7 +199,8 @@ const openDetails = () => {
 
 const goBackToList = () => {
   const listName = String(route.name).replace(/-conversation$/, '')
-  const { uuid, ...params } = route.params
+  const params = { ...route.params }
+  delete params.uuid
   const target = router.resolve({ name: listName, params })
   if (window.history.state?.back?.split('?')[0] === target.path) router.back()
   else router.push(target)
@@ -192,7 +211,7 @@ const downloadTranscript = async (format = 'txt') => {
   if (!conversation) return
   try {
     const response = await api.getConversationTranscript(conversation.uuid)
-    const filename = `transcript-${conversation.reference_number}`
+    const filename = t('conversation.transcriptFilename', { reference: conversation.reference_number })
     if (format === 'pdf') {
       await printTranscript(await response.data.text(), filename)
     } else {

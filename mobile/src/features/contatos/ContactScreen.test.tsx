@@ -87,7 +87,7 @@ test('a change whose answer did not arrive is said, and the contact is read agai
   })
   await choose('Bloquear')
   await fireEvent.press(await screen.findByRole('button', { name: 'Bloquear' }))
-  await waitFor(() => expect(notices()[0]).toMatch(/^error: Sem resposta do Vjud/))
+  await waitFor(() => expect(notices()[0]).toMatch(/^error: Sem resposta do VJud/))
   await waitFor(() => expect(asked.at(-1)?.what).toBe(`GET ${PATH}`))
   expect(asked.filter(({ what }) => what.startsWith('PUT'))).toHaveLength(1)
 })

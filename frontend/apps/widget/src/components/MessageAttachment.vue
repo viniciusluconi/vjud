@@ -25,7 +25,7 @@
         </div>
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium text-foreground">{{ truncateFileName(attachment.name) }}</p>
-          <p class="text-xs text-muted-foreground">{{ formatBytes(attachment.size) }}</p>
+          <p class="text-xs text-muted-foreground">{{ formatFileSize(attachment.size, locale) }}</p>
         </div>
       </div>
     </div>
@@ -34,8 +34,12 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import IconDraft from '~icons/material-symbols/draft-outline-rounded'
-import { formatBytes, getThumbFilepath } from '@shared-ui/utils/file';
+import { formatFileSize, getThumbFilepath } from '@shared-ui/utils/file'
+
+const { locale } = useI18n()
+
 defineProps({
   attachments: {
     type: Array,

@@ -5,7 +5,7 @@ export const DEFAULT_OUTGOING_TEMPLATE_BODY = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     img { max-width: 100%; height: auto; }
-    a { color: #0055d4; }
+    a { color: #1B8755; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; background-color: #f4f4f4; padding: 12px; }
     @media screen and (max-width: 600px) {
       .email-container { padding: 16px 8px !important; }

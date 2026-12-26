@@ -10,7 +10,7 @@ export function useViajudFormat() {
 
   const number = (value, decimals = 2) =>
     value === null || value === undefined
-      ? '–'
+      ? '—'
       : Number(value).toLocaleString(locale.value, {
           minimumFractionDigits: decimals,
           maximumFractionDigits: decimals
@@ -26,7 +26,7 @@ export function useViajudFormat() {
     count: (value) => Number(value || 0).toLocaleString(locale.value),
     money: (value, currency = 'BRL') =>
       value === null || value === undefined
-        ? '–'
+        ? '—'
         : Number(value).toLocaleString(locale.value, { style: 'currency', currency })
   }
 }

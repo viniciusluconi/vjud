@@ -1,12 +1,13 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import IconCheck from '~icons/material-symbols/check-outline'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import {
   ContextMenuCheckboxItem,
   ContextMenuItemIndicator,
   useForwardPropsEmits,
 } from "reka-ui";
 import { cn } from "@shared-ui/lib/utils";
+import { MENU_ROW } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   modelValue: { type: [Boolean, String], required: false },
@@ -26,16 +27,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
 <template>
   <ContextMenuCheckboxItem
     v-bind="forwarded"
-    :class="
-      cn(
-        'relative flex cursor-default select-none items-center min-h-9 gap-[11px] rounded-xl py-1.5 pl-10 pr-3 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 outline-none focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        props.class,
-      )
-    "
+    :class="cn(MENU_ROW, 'cursor-pointer pl-10 focus:bg-[var(--chat-hover)]', props.class)"
   >
-    <span class="absolute left-2.5 flex h-3.5 w-3.5 items-center justify-center">
+    <span class="absolute left-[11px] flex size-[18px] items-center justify-center">
       <ContextMenuItemIndicator>
-        <IconCheck class="h-4 w-4" />
+        <IconCheck class="size-[18px]" />
       </ContextMenuItemIndicator>
     </span>
     <slot />

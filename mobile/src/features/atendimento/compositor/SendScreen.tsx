@@ -227,7 +227,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                 <View style={styles.fill} pointerEvents="none">
                   {to ? (
                     <Glass tint={isNote ? 'private' : undefined} style={styles.to}>
-                      {isNote ? <Icon name="lock-rounded" size={14} color="warning600" /> : null}
+                      {isNote ? <Icon name="lock-rounded" size={14} color="warningText" /> : null}
                       <Text
                         weight="medium"
                         numberOfLines={1}
@@ -241,6 +241,7 @@ export function SendScreen({ composer, field, start, visible, onClose, onClosed 
                 </View>
                 <Round
                   main
+                  alone
                   icon="send-rounded"
                   label={t('conversation.media.sendItems', { count: files.length }, files.length)}
                   loading={sending}
@@ -381,7 +382,7 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 10,
     borderCurve: 'continuous',
     borderWidth: 0.5,
-    borderColor: colors.input,
+    borderColor: colors.border,
     backgroundColor: colors.card
   },
   selected: { width: 58, height: 58, borderWidth: 3, borderColor: colors.primary },

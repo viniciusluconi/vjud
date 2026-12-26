@@ -114,8 +114,9 @@ export function useVoiceRecorder () {
         ...(mimeType ? { mimeType } : {}),
         audioBitsPerSecond: 32000
       })
+      const recorded = chunks
       recorder.ondataavailable = (event) => {
-        if (event.data?.size) chunks.push(event.data)
+        if (event.data?.size) recorded.push(event.data)
       }
       recorder.start()
       segmentStart = performance.now()
@@ -160,7 +161,8 @@ export function useVoiceRecorder () {
       recorder.requestData()
     })
 
-  // Ends the recording: resolves to { blob, duration } and lets the microphone go.
+  // Ends the recording: resolves to { blob, duration } and lets the microphone go. A reset meanwhile takes nothing
+  // from it.
   const finish = () =>
     new Promise((resolve) => {
       if (!recorder) {
@@ -168,6 +170,8 @@ export function useVoiceRecorder () {
         return
       }
       tick()
+      const current = session
+      const recorded = chunks
       const type = typeOf()
       const duration = elapsed.value
       clearInterval(ticker)
@@ -176,11 +180,12 @@ export function useVoiceRecorder () {
         'stop',
         () =>
           queueMicrotask(() => {
-            const blob = new Blob(chunks, { type })
-            recorder = null
-            release()
-            state.value = 'paused'
-            resolve({ blob, duration })
+            if (current === session) {
+              recorder = null
+              release()
+              state.value = 'paused'
+            }
+            resolve({ blob: new Blob(recorded, { type }), duration })
           }),
         { once: true }
       )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPhoneNumber } from './phone.js'
+import { formatPhoneNumber, phoneSearchTerms } from './phone.js'
 
 describe('formatPhoneNumber', () => {
   it('groups Brazilian mobiles and landlines', () => {
@@ -25,5 +25,23 @@ describe('formatPhoneNumber', () => {
     expect(formatPhoneNumber('')).toBe('')
     expect(formatPhoneNumber('1234')).toBe('1234')
     expect(formatPhoneNumber(null)).toBe('')
+  })
+})
+
+describe('phoneSearchTerms', () => {
+  it('looks for the digits, with and without the calling code', () => {
+    expect(phoneSearchTerms('+55 (11) 91234-5678')).toEqual(['5511912345678', '11912345678'])
+    expect(phoneSearchTerms('5511912345678')).toEqual(['5511912345678', '11912345678'])
+  })
+
+  it('takes a short number as it is', () => {
+    expect(phoneSearchTerms('11 91234 5678')).toEqual(['11912345678'])
+    expect(phoneSearchTerms('91234-5678')).toEqual(['912345678'])
+  })
+
+  it('leaves alone what is not a phone', () => {
+    expect(phoneSearchTerms('Maria 2')).toEqual([])
+    expect(phoneSearchTerms('+5')).toEqual([])
+    expect(phoneSearchTerms(null)).toEqual([])
   })
 })

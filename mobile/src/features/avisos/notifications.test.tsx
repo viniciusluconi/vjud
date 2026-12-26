@@ -86,6 +86,8 @@ test('a touch marks as read and opens what it is about, at the message when ther
     notice(2, {
       notification_type: 'court_notice',
       conversation_uuid: null,
+      // The reminder of the day's deadlines.
+      title: '2 prazos vencem hoje e 1 amanhã',
       meta: { url: '/viajud/intimacoes/eproc' }
     })
   ])
@@ -96,7 +98,7 @@ test('a touch marks as read and opens what it is about, at the message when ther
   })
   expect(asked.map(({ what }) => what)).toContain(`PUT ${BASE}/3/read`)
   // The court's list is a tab: it is under this screen, which leaves.
-  await fireEvent.press(button(/Aviso 2/))
+  await fireEvent.press(button(/2 prazos vencem hoje e 1 amanhã/))
   expect(router.dismissTo).toHaveBeenCalledWith({
     pathname: '/intimacoes',
     params: { tribunal: 'eproc', filtro: undefined }

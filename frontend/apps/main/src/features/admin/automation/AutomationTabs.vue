@@ -2,7 +2,7 @@
   <Tabs default-value="new_conversation" v-model="selectedTab">
     <AdminToolbar class="mb-5">
       <template #left>
-        <TabsList class="w-max justify-start">
+        <TabsList>
           <TabsTrigger value="new_conversation">
             {{ $t('conversation.newConversation') }}
           </TabsTrigger>

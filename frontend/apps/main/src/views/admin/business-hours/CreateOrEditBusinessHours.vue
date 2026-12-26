@@ -63,7 +63,7 @@ const submitForm = async (values) => {
 }
 
 const breadCrumLabel = () => {
-  return props.id ? t('globals.messages.edit') : t('globals.messages.new')
+  return props.id ? t('businessHour.edit') : t('businessHour.new')
 }
 
 const isNewForm = computed(() => {

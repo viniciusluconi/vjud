@@ -119,7 +119,7 @@ func (u *Manager) CreateAgent(firstName, lastName, email string, roles []string)
 			return models.User{}, envelope.NewError(envelope.InputError, u.i18n.T("validation.invalidRole"), nil)
 		}
 		u.lo.Error("error creating user", "error", err)
-		return models.User{}, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.User{}, dbutil.WriteError(u.i18n, err)
 	}
 	return u.Get(id, "", []string{models.UserTypeAgent})
 }
@@ -156,7 +156,7 @@ func (u *Manager) UpdateAgent(id int, firstName, lastName, email string, roles [
 			return envelope.NewError(envelope.GeneralError, u.i18n.T("user.sameEmailAlreadyExists"), nil)
 		}
 		u.lo.Error("error updating user", "error", err)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, err)
 	}
 	return nil
 }

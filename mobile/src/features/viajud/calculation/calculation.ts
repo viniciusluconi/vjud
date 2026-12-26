@@ -8,6 +8,7 @@ import type {
   CalculationResult
 } from '@/api/types/calculo'
 import type { CaseFile } from '@/api/types/viajud'
+import { queryClient } from '@/api/queries'
 import { viajudApi } from '@/api/viajud'
 import { onSignOut } from '@/session'
 import { calculationPayload, ratesOf } from '@/shared/viajud'
@@ -39,10 +40,24 @@ export const clearCalculation = () => useCalculation.setState(EMPTY)
 
 onSignOut(clearCalculation)
 
+const INDEX_CHECK_MS = 3000
+
 export const calculationQuery = queryOptions({
   queryKey: viajudKeys.calculation,
-  queryFn: ({ signal }) => viajudApi.getCalculationOptions({ signal })
+  queryFn: ({ signal }) => viajudApi.getCalculationOptions({ signal }),
+  // Nothing tells when an update of the indexes ends: they are read again until it is over.
+  refetchInterval: ({ state }) => state.data?.status_indices.atualizando && INDEX_CHECK_MS
 })
+
+/** updateIndexes asks the server to read the official sources, which it goes on doing by itself. */
+export async function updateIndexes() {
+  await viajudApi.updateIndexes()
+  queryClient.setQueryData(
+    calculationQuery.queryKey,
+    (options) =>
+      options && { ...options, status_indices: { ...options.status_indices, atualizando: true } }
+  )
+}
 
 /** As the server reads an emptied rate. */
 export const DEFAULT_RATE = '1'

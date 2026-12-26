@@ -94,8 +94,9 @@ export const useJunoStore = defineStore('juno', () => {
     }
   }
 
-  async function send ({ content, attachments = [], replyTo = '' }) {
-    const { data } = await api.sendJunoMessage({ content, attachments, reply_to: replyTo })
+  /** Asks Juno. With `voice`, the file is a recording made for it: what it says is the question. */
+  async function send ({ content, attachments = [], replyTo = '', voice = false }) {
+    const { data } = await api.sendJunoMessage({ content, attachments, reply_to: replyTo, voice })
     // The WebSocket may already have brought a newer version of them.
     messages.value = mergeMessages(messages.value, data.data || [], { keep: true })
     loaded.value = true

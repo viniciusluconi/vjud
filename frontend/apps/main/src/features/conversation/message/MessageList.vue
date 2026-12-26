@@ -52,28 +52,14 @@
       </div>
     </div>
 
-    <!-- As in WhatsApp, the day of the messages at the top floats over them while scrolling back. -->
-    <Transition
-      enter-active-class="transition-opacity duration-150"
-      enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-300"
-      leave-to-class="opacity-0"
-    >
-      <DaySeparator
-        v-if="floatingDateVisible && floatingDate && !olderSpinner"
-        :date="floatingDate"
-        variant="pill"
-        class="pointer-events-none absolute inset-x-0 top-2 z-10"
-        aria-hidden="true"
-      />
-    </Transition>
+    <FloatingDate :date="olderSpinner ? '' : floatingDate" />
 
     <div
       v-if="olderSpinner"
-      class="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-background p-2 text-muted-foreground shadow-sm"
+      class="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-[var(--chat-composer)] p-2 text-muted-foreground shadow-float"
       role="status"
     >
-      <IconProgressActivity class="size-4 animate-spin" aria-hidden="true" />
+      <SpinnerRing class="size-4" />
       <span class="sr-only">{{ $t('globals.terms.loading') }}</span>
     </div>
 
@@ -93,11 +79,12 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
 import { useConversationRead } from '@main/composables/useConversationRead'
+import { useFloatingDate } from '@main/composables/useFloatingDate'
 import MessageBubble from './MessageBubble.vue'
 import ActivityMessageBubble from './ActivityMessageBubble.vue'
+import FloatingDate from './FloatingDate.vue'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import ScrollToBottomButton from '@shared-ui/components/ScrollToBottomButton'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import { isSameDay } from 'date-fns'
@@ -106,6 +93,7 @@ import { EMITTER_EVENTS } from '@main/constants/emitterEvents'
 import MessagesSkeleton from './MessagesSkeleton.vue'
 import { TypingIndicator } from '@shared-ui/components/TypingIndicator'
 import { useStickyScroll } from '@shared-ui/composables'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { delayedLoading } from '@main/utils/delayed-loading'
 
 const MENTION_TOP_OFFSET_RATIO = 0.25
@@ -113,11 +101,6 @@ const SETTLE_FRAMES = 3
 const SETTLE_MAX_FRAMES = 90
 const HIGHLIGHT_MS = 2500
 const OLDER_MESSAGES_SCROLL_DISTANCE = 48
-// The floating date fades this long after the scrolling stops, as in WhatsApp.
-const FLOATING_DATE_IDLE_MS = 1500
-// Where the floating date sits, from the top of the view, and how tall a day chip is.
-const FLOATING_DATE_ZONE_PX = 32
-const DAY_CHIP_PX = 24
 
 const route = useRoute()
 const { t } = useI18n()
@@ -163,55 +146,11 @@ const { hasUserScrolled, scrollToBottom, scrollToOffset, handleScroll: handleSti
     onArriveBottom: () => { unReadMessages.value = 0 }
   })
 
-const floatingDate = ref('')
-const floatingDateVisible = ref(false)
-let floatingDateTimer = 0
-let floatingDateFrame = 0
-
-const hideFloatingDate = () => {
-  clearTimeout(floatingDateTimer)
-  floatingDateVisible.value = false
-}
-
-// Shows the day of the topmost visible message while the agent scrolls the conversation,
-// unless that day's own chip is in view up there already.
-const updateFloatingDate = () => {
-  if (floatingDateFrame) return
-  floatingDateFrame = requestAnimationFrame(() => {
-    floatingDateFrame = 0
-    const thread = threadEl.value
-    const rows = contentEl.value?.querySelectorAll('[data-created-at]')
-    if (!thread || !rows?.length) return hideFloatingDate()
-
-    // Rows are in order, so find the first one still showing under the floating date.
-    const zoneBottom = thread.scrollTop + FLOATING_DATE_ZONE_PX
-    let lo = 0
-    let hi = rows.length - 1
-    let top = null
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1
-      if (rows[mid].offsetTop + rows[mid].offsetHeight > zoneBottom) {
-        top = rows[mid]
-        hi = mid - 1
-      } else {
-        lo = mid + 1
-      }
-    }
-    if (!top) return hideFloatingDate()
-    if (top.dataset.dayStart !== undefined && top.offsetTop > thread.scrollTop - DAY_CHIP_PX) {
-      return hideFloatingDate()
-    }
-
-    floatingDate.value = top.dataset.createdAt
-    floatingDateVisible.value = true
-    clearTimeout(floatingDateTimer)
-    floatingDateTimer = setTimeout(hideFloatingDate, FLOATING_DATE_IDLE_MS)
-  })
-}
+const { floatingDate, showFloatingDate, hideFloatingDate } = useFloatingDate(threadEl, contentEl)
 
 const handleScroll = () => {
   // Opening the conversation or a new message scrolls it too; only the agent's own scrolling shows the date.
-  if (!isAutoScrolling()) updateFloatingDate()
+  if (!isAutoScrolling()) showFloatingDate()
   handleStickyScroll()
   if (
     openScrollDone &&
@@ -317,8 +256,6 @@ onMounted(() => {
 onUnmounted(() => {
   emitter.off(EMITTER_EVENTS.NEW_MESSAGE, newMessageHandler)
   emitter.off(EMITTER_EVENTS.SCROLL_TO_MESSAGE, scrollToMessageHandler)
-  clearTimeout(floatingDateTimer)
-  cancelAnimationFrame(floatingDateFrame)
 })
 
 watch(
@@ -342,6 +279,15 @@ watch(
     nextTick(applyOpenScroll)
   },
   { immediate: true }
+)
+
+// A link to a message of the conversation that is already open. applyOpenScroll takes care of one that is opening.
+watch(
+  [() => route.query.scrollTo, () => route.params.uuid],
+  ([uuid, conversationUUID], [, previousUUID]) => {
+    if (!uuid || conversationUUID !== previousUUID) return
+    if (openScrollDone && conversationUUID === conversationStore.current?.uuid) jumpToMessage(String(uuid))
+  }
 )
 
 // Watch for typing indicator and auto-scroll if user is at bottom
@@ -495,13 +441,13 @@ const messageRows = computed(() => {
   position: absolute;
   inset: 0;
   border-radius: 0.5rem;
-  background-color: rgb(251 191 36 / 0.35);
+  background-color: hsl(var(--warning) / 0.35);
   pointer-events: none;
   animation: highlightFade 2.5s ease-out forwards;
 }
 
 :global(.dark .highlight-mention::after) {
-  background-color: rgb(250 204 21 / 0.2);
+  background-color: hsl(var(--warning) / 0.2);
 }
 
 /* A quoted message flashes in the palette's selection colour when its quote is clicked. */

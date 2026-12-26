@@ -1,6 +1,7 @@
 package juno
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,12 +67,17 @@ func TestConversation(t *testing.T) {
 	answer.Status, answer.Content = models.StatusWaiting, "Achei."
 	answer.Steps = models.Steps{{ID: "a", Label: "Consultou", Status: models.StepDone, At: time.Now()}, {ID: "b", Label: "Apagar", Status: models.StepRunning, Action: true}}
 	answer.Approval = &models.Approval{ID: "x", Reason: "delete", Items: []models.ApprovalItem{{Title: "Apagar a etiqueta"}}}
-	if err := m.UpdateAnswer(answer); err != nil {
+	before := answer.UpdatedAt
+	if err := m.UpdateAnswer(&answer); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := m.GetMessage(ana, answer.UUID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The phone app drops an event that is not newer than what it has.
+	if !answer.UpdatedAt.After(before) || !stored.UpdatedAt.Equal(answer.UpdatedAt) {
+		t.Fatalf("updated at %v, stored %v, before %v", answer.UpdatedAt, stored.UpdatedAt, before)
 	}
 	if len(stored.Steps) != 2 || stored.Steps[1].Label != "Apagar" || stored.Approval == nil || stored.Approval.Items[0].Title != "Apagar a etiqueta" {
 		t.Fatalf("stored answer = %+v, approval %+v", stored, stored.Approval)
@@ -91,7 +97,7 @@ func TestConversation(t *testing.T) {
 	if err != nil || len(stopped) != 1 || stopped[0] != answer.UUID {
 		t.Fatalf("stopped = %v, %v", stopped, err)
 	}
-	if err := m.UpdateAnswer(answer); err == nil {
+	if err := m.UpdateAnswer(&answer); err == nil {
 		t.Fatal("a stopped answer went on")
 	}
 	stored, _ = m.GetMessage(ana, answer.UUID)
@@ -171,7 +177,33 @@ func TestConversation(t *testing.T) {
 	if removed, err := m.Clear(ana, false); err != nil || len(removed) != 2 {
 		t.Fatalf("cleared all %v, %v", removed, err)
 	}
-	if err := m.UpdateAnswer(pending); err == nil {
+	if err := m.UpdateAnswer(&pending); err == nil {
 		t.Fatal("a deleted answer went on")
+	}
+
+	// A question deleted before its turn takes the answer it waits for, and no other.
+	first := insert(ana, models.RoleUser, models.StatusDone, "Primeira", "")
+	working := insert(ana, models.RoleAssistant, models.StatusRunning, "", "")
+	second := insert(ana, models.RoleUser, models.StatusDone, "Segunda", "")
+	waiting := insert(ana, models.RoleAssistant, models.StatusQueued, "", "")
+	third := insert(ana, models.RoleUser, models.StatusDone, "Terceira", "")
+	last := insert(ana, models.RoleAssistant, models.StatusQueued, "", "")
+	insert(bruno, models.RoleAssistant, models.StatusQueued, "", "")
+	removed, err = m.Delete(ana, []string{second.UUID})
+	slices.Sort(removed)
+	if err != nil || !slices.Equal(removed, []int{second.ID, waiting.ID}) {
+		t.Fatalf("deleted %v (%v), want %d and %d", removed, err, second.ID, waiting.ID)
+	}
+	if removed, err := m.Delete(ana, []string{first.UUID}); err != nil || !slices.Equal(removed, []int{first.ID}) {
+		t.Fatalf("deleted %v (%v): the answer being written stays", removed, err)
+	}
+	if next, ok, err := m.NextQueued(ana); err != nil || !ok || next.ID != last.ID {
+		t.Fatalf("next queued = %+v, %t, %v", next, ok, err)
+	}
+	if left, _, err := m.GetMessages(ana, Page{}); err != nil || len(left) != 3 || left[0].ID != working.ID || left[1].ID != third.ID {
+		t.Fatalf("left = %+v, %v", left, err)
+	}
+	if _, ok, err := m.NextQueued(bruno); !ok || err != nil {
+		t.Fatalf("Bruno's answer went with Ana's question: %t, %v", ok, err)
 	}
 }

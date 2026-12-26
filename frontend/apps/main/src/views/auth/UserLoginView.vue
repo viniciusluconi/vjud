@@ -1,14 +1,13 @@
 <template>
   <AuthLayout>
     <Card
-      class="bg-card box"
       :class="{ 'animate-shake': shakeCard }"
       id="login-container"
       ref="cardRef"
     >
-      <CardContent class="p-6 space-y-5">
+      <CardContent class="space-y-5 p-8 max-sm:p-6">
         <div class="space-y-1 text-center">
-          <CardTitle class="ui-display-heading">
+          <CardTitle class="text-2xl font-normal leading-8">
             {{ appSettingsStore.public_config?.['app.site_name'] || 'libredesk' }}
           </CardTitle>
           <p class="text-sm text-muted-foreground">{{ t('auth.signIn') }}</p>
@@ -44,7 +43,7 @@
 
         <form v-if="localLoginEnabled" @submit.prevent="loginAction" class="space-y-3">
           <div class="space-y-2">
-            <Label for="email" class="text-muted-foreground">{{ t('globals.terms.email') }}</Label>
+            <Label for="email">{{ t('globals.terms.email') }}</Label>
             <Input
               id="email"
               type="text"
@@ -59,7 +58,7 @@
           </div>
 
           <div class="space-y-2">
-            <Label for="password" class="text-muted-foreground">
+            <Label for="password">
               {{ t('globals.terms.password') }}
             </Label>
             <div class="relative">
@@ -89,20 +88,14 @@
           <div class="flex items-center justify-between">
             <router-link
               to="/reset-password"
-              class="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              class="link-style text-sm font-semibold"
             >
               {{ t('auth.forgotPassword') }}
             </router-link>
           </div>
 
-          <Button class="w-full" :disabled="isLoading" type="submit">
-            <span v-if="isLoading" class="flex items-center justify-center">
-              <div
-                class="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin mr-3"
-              ></div>
-              {{ t('auth.loggingIn') }}
-            </span>
-            <span v-else>{{ t('auth.signInButton') }}</span>
+          <Button class="w-full" type="submit" :is-loading="isLoading" :aria-label="isLoading ? t('auth.loggingIn') : undefined">
+            {{ t('auth.signInButton') }}
           </Button>
         </form>
 
@@ -110,7 +103,7 @@
           v-if="errorMessage"
           :errorMessage="errorMessage"
           :border="true"
-          class="w-full bg-destructive/10 text-destructive border-destructive/20 p-3 rounded-md text-sm"
+          class="w-full"
         />
       </CardContent>
     </Card>
@@ -135,8 +128,8 @@ import { useI18n } from 'vue-i18n'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useAppSettingsStore } from '@main/stores/appSettings'
 import AuthLayout from '@/layouts/auth/AuthLayout.vue'
-import IconVisibility from '~icons/material-symbols/visibility-outline'
-import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 
 const emitter = useEmitter()
 const { t } = useI18n()

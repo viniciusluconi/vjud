@@ -263,7 +263,7 @@ func TestInvitationKeepsTheTeammateWhoSignedIt(t *testing.T) {
 	require.Greater(t, len(drawn), 1, "someone new gets whoever is drawn")
 
 	invite := func(contactID int, persona *models.Persona) string {
-		snapshot, err := json.Marshal(proactive.Snapshot{Message: "Oi! Meu nome é " + persona.FirstName, Sender: persona.FullName(), SenderID: f.agentID, PersonaID: persona.ID})
+		snapshot, err := json.Marshal(proactive.Snapshot{Message: "Oi! Meu nome é " + persona.FirstName, Sender: persona.FullName(), SenderID: f.agentID, PersonaID: persona.ID, TeamID: 999})
 		require.NoError(t, err)
 		delivery := proactive.Delivery{CampaignID: uuid.NewString(), InboxID: f.inboxID, Snapshot: snapshot}
 		require.NoError(t, f.db.Get(&delivery.ID, `INSERT INTO widget_campaign_deliveries (campaign_id, inbox_id, browser_key, session_key, contact_id, snapshot, displayed)
@@ -275,6 +275,9 @@ func TestInvitationKeepsTheTeammateWhoSignedIt(t *testing.T) {
 	signed, err := f.m.InvitationPersona(f.inboxID, newcomer)
 	require.NoError(t, err)
 	conversation := invite(newcomer, signed)
+	var team null.Int
+	require.NoError(t, f.db.Get(&team, `SELECT assigned_team_id FROM conversations WHERE uuid = $1`, conversation))
+	require.False(t, team.Valid, "the team of the invitation was deleted, and the customer's reply still arrives")
 
 	// The assistant's reply comes from the same person, without a transfer, and so does the invitation in the history.
 	reply := models.Message{ConversationUUID: conversation, Type: models.MessageOutgoing}

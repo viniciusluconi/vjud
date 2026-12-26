@@ -275,9 +275,14 @@ export const createFormSchema = (t) =>
         })
         .default(defaultWidgetHelp),
       brand_name: z.string().min(1, { message: t('globals.messages.required') }),
-      fictitious_agents: z
-        .object({ enabled: z.boolean(), count: rangeInteger(t, 1, 10) })
-        .default({ enabled: false, count: 3 }),
+      // Off, the number is out of sight, so a wrong one left there goes back to the usual instead of holding the form.
+      fictitious_agents: z.preprocess(
+        (agents) =>
+          agents?.enabled
+            ? agents
+            : { enabled: false, count: rangeInteger(t, 1, 10).catch(3).parse(agents?.count) },
+        z.object({ enabled: z.boolean(), count: rangeInteger(t, 1, 10) })
+      ),
       website_url: optionalUrl(t),
       theme: z.enum(['system', 'light', 'dark']),
       show_powered_by: z.boolean(),

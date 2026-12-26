@@ -105,8 +105,7 @@
         text-align: center;
         font-size: 1.15em;
         font-weight: 600;
-        color: var(--primary-color);
-        letter-spacing: -0.01em;
+        color: var(--text-color);
         margin: 0 0 2rem;
     }
 
@@ -134,8 +133,9 @@
         gap: 6px;
         cursor: pointer;
         padding: 12px 10px;
-        border-radius: 10px;
+        border-radius: 12px;
         min-width: 72px;
+        transition: background-color 0.12s ease;
     }
 
     .rating-option:hover {
@@ -148,7 +148,7 @@
     }
 
     .rating-options input[type="radio"]:checked + .rating-option {
-        background: var(--secondary-color);
+        background: var(--primary-soft);
     }
 
     .emoji {
@@ -159,12 +159,11 @@
     .rating-label {
         font-size: 0.72em;
         font-weight: 500;
-        color: var(--text-color);
-        opacity: 0.45;
+        color: var(--muted-color);
     }
 
     .rating-options input[type="radio"]:checked + .rating-option .rating-label {
-        opacity: 1;
+        color: var(--primary-soft-text);
         font-weight: 600;
     }
 
@@ -173,7 +172,7 @@
         text-align: center;
         margin-top: 0.5rem;
         font-size: 0.82em;
-        color: #dc2626;
+        color: #EA0038;
         max-height: 0;
         opacity: 0;
         overflow: hidden;
@@ -194,15 +193,15 @@
         display: block;
         margin-bottom: 0.4rem;
         font-size: 0.88em;
-        font-weight: 500;
-        color: var(--text-color);
+        font-weight: 600;
+        color: var(--muted-color);
     }
 
     .feedback-group textarea {
         width: 100%;
         padding: 0.65rem 0.85rem;
-        border: 1px solid var(--border-color);
-        border-radius: 0.375rem;
+        border: 1px solid var(--field-border);
+        border-radius: 0.75rem;
         font-size: 0.92em;
         font-family: inherit;
         line-height: 1.55;
@@ -215,20 +214,18 @@
     .feedback-group textarea:focus {
         outline: none;
         border-color: var(--primary-color);
-        box-shadow: 0 0 0 3px var(--shadow-color);
+        box-shadow: 0 0 0 1px var(--primary-color);
     }
 
     .char-count {
         margin-top: 0.25rem;
         text-align: right;
         font-size: 0.72em;
-        color: var(--text-color);
-        opacity: 0.35;
+        color: var(--muted-color);
     }
 
     .char-count.warn {
-        color: #dc2626;
-        opacity: 0.9;
+        color: #EA0038;
     }
 
     /* Submit */

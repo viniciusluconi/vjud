@@ -56,6 +56,9 @@ func handleUpdateGeneralSettings(r *fastglue.Request) error {
 	if req.Timezone != "" && !stringutil.IsValidTimezone(req.Timezone) {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("validation.invalidTimezone"), nil, envelope.InputError)
 	}
+	if _, err := app.fs.Read("/i18n/" + req.Lang + ".json"); err != nil {
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("validation.invalidLanguage"), nil, envelope.InputError)
+	}
 	// Trim whitespace and trailing slash from root URL.
 	req.RootURL = strings.TrimRight(strings.TrimSpace(req.RootURL), "/")
 	if !httputil.IsValidHTTPURL(req.RootURL) {
@@ -82,6 +85,7 @@ func handleUpdateGeneralSettings(r *fastglue.Request) error {
 	if oldLang != newLang {
 		app.lo.Info("language changed, reloading i18n", "old_lang", oldLang, "new_lang", newLang)
 		app.i18n = initI18n(app.fs)
+		app.setting.SetI18n(app.i18n)
 		app.lo.Info("reloaded i18n", "old_lang", oldLang, "new_lang", newLang)
 	}
 	app.Unlock()

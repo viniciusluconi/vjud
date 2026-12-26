@@ -8,6 +8,7 @@ import '@shared-ui/assets/styles/main.scss'
 import './assets/widget.css'
 import { applyDateLocale } from '@shared-ui/utils/dateLocale.js'
 import { setRelativeTimeLabels } from '@shared-ui/utils/datetime.js'
+import { setHTTPErrorMessages } from '@shared-ui/utils/http.js'
 
 async function initWidget () {
     try {
@@ -49,6 +50,7 @@ async function initWidget () {
 
         const i18n = createI18n(i18nConfig)
         setRelativeTimeLabels(i18n.global.t)
+        setHTTPErrorMessages(i18n.global.t)
         await applyDateLocale(lang)
         const app = createApp(App)
         const pinia = createPinia()

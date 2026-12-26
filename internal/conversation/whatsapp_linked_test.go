@@ -25,12 +25,16 @@ type fakeLinkedDevices struct {
 	verdict  linked.Verdict
 	checked  []string
 	reported []int
+	// unconfirmed is the message a device sent without an answer.
+	unconfirmed string
 }
 
 func (f *fakeLinkedDevices) SendCheck(inboxID int, toPhone string) linked.Verdict {
 	f.checked = append(f.checked, toPhone)
 	return f.verdict
 }
+
+func (f *fakeLinkedDevices) Unconfirmed(messageUUID string) bool { return f.unconfirmed == messageUUID }
 
 func (f *fakeLinkedDevices) ReportCloudAPIError(inboxID, code int, detail string) {
 	f.reported = append(f.reported, code)
@@ -44,7 +48,7 @@ func TestLinkedBlockedReasonsTranslated(t *testing.T) {
 		linked.SignalTemporaryBan, linked.SignalAccountBanned, linked.SignalReachoutTimelock,
 		linked.SignalSpamFlagged, linked.SignalPolicyBlocked, linked.SignalAccountLocked,
 		linked.SignalAccountRestricted, linked.SignalQualityFlagged, linked.SignalQualityDowngraded,
-		linked.SignalRateLimited, linked.SignalFailureRate, linked.SignalUndelivered,
+		linked.SignalRateLimited, linked.SignalFailureRate, linked.SignalUndelivered, linked.ConnectionStopped,
 	}
 	keys := []string{
 		"conversation.whatsapp.linkedBlocked.title",
@@ -95,7 +99,7 @@ func TestReportWhatsAppSendError(t *testing.T) {
 	}
 
 	spam := fmt.Errorf("uploading: %w", &whatsapp.MetaAPIError{StatusCode: 400, Code: 131048, Message: "Spam rate limit hit"})
-	if got := m.reportWhatsAppSendError(1, spam); got != spam.Error() {
+	if got := m.reportWhatsAppSendError(1, spam); got != m.i18n.T("conversation.whatsapp.error.tooMany") {
 		t.Fatalf("cloud api reason: %q", got)
 	}
 	if len(fake.reported) != 1 || fake.reported[0] != 131048 {
@@ -108,8 +112,29 @@ func TestReportWhatsAppSendError(t *testing.T) {
 	}
 
 	other := errors.New("boom")
-	if got := m.reportWhatsAppSendError(1, other); got != "boom" || len(fake.reported) != 1 {
+	if got := m.reportWhatsAppSendError(1, other); got != m.i18n.T("conversation.whatsapp.error.notSent") || len(fake.reported) != 1 {
 		t.Fatalf("plain error: %q %v", got, fake.reported)
+	}
+}
+
+// What people read about a message that did not go is in their language, and says what to do when that is known.
+func TestWhatsAppSendFailure(t *testing.T) {
+	m := &Manager{i18n: testutil.NewI18n(t)}
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"window":       {&whatsapp.MetaAPIError{StatusCode: 400, Code: 131047, Message: "Re-engagement message"}, m.i18n.T("conversation.whatsapp.error.windowClosed")},
+		"token":        {&whatsapp.MetaAPIError{StatusCode: 401, Message: "AuthException"}, m.i18n.T("conversation.whatsapp.error.accessRefused")},
+		"other code":   {&whatsapp.MetaAPIError{StatusCode: 400, Code: 131009, Message: "Parameter value is not valid"}, m.i18n.Ts("conversation.whatsapp.error.refused", "code", "131009")},
+		"no code":      {&whatsapp.MetaAPIError{StatusCode: 502, Message: "meta api returned status 502: <html>"}, m.i18n.T("conversation.whatsapp.error.notSent")},
+		"not there":    {fmt.Errorf("the number 5511 %w", linked.ErrNotOnWhatsApp), m.i18n.T("conversation.whatsapp.error.contactNotOnWhatsApp")},
+		"type of file": {whatsappChannel.RejectMedia("autos.zip", "application/zip", 1), m.i18n.Ts("conversation.whatsapp.error.fileType", "name", "autos.zip")},
+		"size of file": {fmt.Errorf("sending: %w", whatsappChannel.RejectMedia("foto.jpg", "image/jpeg", 9<<20)), m.i18n.Ts("conversation.whatsapp.fileSizeExceeded", "name", "foto.jpg", "size", "4")},
+	} {
+		if got := m.whatsAppSendFailure(tc.err); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
 	}
 }
 

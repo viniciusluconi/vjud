@@ -6,7 +6,8 @@ const RESULT_KEYS = {
   silent: 'conversation.aiSuggestion.resultSilent',
   failed: 'conversation.aiSuggestion.resultFailed',
   window_closed: 'conversation.aiSuggestion.resultWindowClosed',
-  superseded: 'conversation.aiSuggestion.resultSuperseded'
+  superseded: 'conversation.aiSuggestion.resultSuperseded',
+  not_with_ai: 'aiThread.result.notWithAI'
 }
 
 // hasAISuggestion: a private note with a suggestion the team can decide or has decided.

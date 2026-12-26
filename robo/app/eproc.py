@@ -49,9 +49,12 @@ TIPO_DA_PECA = {**{e: e for e in ("EXECUÇÃO/CUMPRIMENTO DE SENTENÇA", "CONTES
                 "APRESENTAÇÃO DE QUESITOS": "QUESITOS PERÍCIA",
                 "DEFESA PRÉVIA": "DEFESA PRÉVIA/DEFESA PRELIMINAR/RESPOSTA DO RÉU"}
 SIGILOS = ["Padrão do eproc", "Sem Sigilo (Nível 0)", "Segredo de Justiça (Nível 1)"]
-CONSULTA = """SELECT p.*, t.estado AS protocolo_estado,
+# prazo_aberto: a petição saiu, mas o eproc ainda tinha a intimação numa leitura completa feita depois dela.
+CONSULTA = """SELECT p.*, t.estado AS protocolo_estado, t.versao AS versao_protocolada, t.recibo AS protocolo_recibo,
+              COALESCE(t.estado='cumprido' AND t.renuncia=0 AND l.atualizado_em>t.atualizado_em, FALSE) AS prazo_aberto,
               EXISTS(SELECT 1 FROM protocolos_eproc h WHERE h.processo_id=p.id AND h.estado='incerto') AS incerto
               FROM processos p LEFT JOIN protocolos_eproc t ON t.processo_id=p.id AND t.assinatura=p.assinatura
+              LEFT JOIN listas l ON l.sistema=p.sistema
               WHERE p.id=?"""
 
 
@@ -131,7 +134,11 @@ def _aptos(p, usuario):
     if p["incerto"]:
         raise Erro(INCERTO)
     if p["protocolo_estado"] not in (None, "falhou"):
-        raise Erro("Já existe protocolo registrado ou em andamento para esta intimação.")
+        if not p["prazo_aberto"]:
+            raise Erro("Já existe protocolo registrado ou em andamento para esta intimação.")
+        if p["versao"] <= p["versao_protocolada"]:
+            raise Erro(f"Esta versão da peça já foi protocolada ({p['protocolo_recibo']}). Para protocolar outra petição, "
+                       "gere a peça de novo.")
     if p["status"] != "concluido" or not p["presente"]:
         raise Erro("O protocolo exige uma peça pronta em um processo ativo com prazo em aberto.")
     if not p["assinatura"] or p["assinatura"] != p["assinatura_gerada"] or not pipeline.coleta_confere(p):
@@ -191,6 +198,7 @@ def previa(ids, usuario):
             previstos = res.get("documentos_anexar") or []
             item.update(versao=p["versao"], assinatura=p["assinatura"], evento=evento, gerados=arquivos,
                         prazos=_prazos(p), providencia=res.get("providencia") or "", abrir=bool(_pendentes_de_ciencia(p)),
+                        ja_protocolada=p["protocolo_recibo"] or "",
                         previstos=previstos if isinstance(previstos, list) else [str(previstos)])
         except Erro as e:
             item["motivo"] = str(e)
@@ -439,9 +447,13 @@ def iniciar(pid, json_pedido, uploads, usuario):
             con.execute("BEGIN IMMEDIATE")
             p = con.execute(CONSULTA, (pid,)).fetchone()
             _versao(p, usuario, pedido)
-            antigo = con.execute("SELECT pasta FROM protocolos_eproc WHERE processo_id=? AND assinatura=?",
+            antigo = con.execute("SELECT id,pasta,estado FROM protocolos_eproc WHERE processo_id=? AND assinatura=?",
                                  (pid, p["assinatura"])).fetchone()
-            anterior = antigo["pasta"] if antigo else None
+            if antigo and antigo["estado"] == "cumprido":
+                # Deixou prazo em aberto (_aptos): fica no histórico com o recibo e os PDFs, e a nova petição tem o seu.
+                con.execute("UPDATE protocolos_eproc SET assinatura=assinatura || '#' || id WHERE id=?", (antigo["id"],))
+            elif antigo:
+                anterior = antigo["pasta"]
             agora = db.agora()
             prot = con.execute("""INSERT INTO protocolos_eproc(processo_id,assinatura,versao,usuario_id,evento,prazos,
                 documentos,pasta,estado,mensagem,atualizado_em) VALUES(?,?,?,?,?,?,?,?,'preparando',?,?)

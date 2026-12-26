@@ -3,6 +3,8 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -237,6 +239,39 @@ func TestOpenAIStripsVolatileMarker(t *testing.T) {
 	out := stripVolatileMarker(msgs)
 	if out[0].Content != "A\n\nB" || msgs[0].Content == out[0].Content {
 		t.Fatalf("marker not stripped on a copy: %q / original %q", out[0].Content, msgs[0].Content)
+	}
+}
+
+// Claude may think for longer than the shared client waits for a whole reply.
+func TestClaudeOutlivesTheSharedClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, event := range []string{
+			`{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-6","content":[],"usage":{"input_tokens":1,"output_tokens":1}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Pronto."}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}`,
+			`{"type":"message_stop"}`,
+		} {
+			var name struct{ Type string }
+			_ = json.Unmarshal([]byte(event), &name)
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name.Type, event)
+			_ = http.NewResponseController(w).Flush()
+			time.Sleep(30 * time.Millisecond)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	lo := logf.New(logf.Opts{})
+	m := &Manager{lo: &lo, providerHTTPClient: &http.Client{Timeout: 50 * time.Millisecond}, transcriptionHTTPClient: srv.Client()}
+	client := m.newProviderClient(models.ProviderConfig{Provider: "anthropic", APIKey: "sk-test", BaseURL: srv.URL}).(*AnthropicClient)
+	payload := models.ChatCompletionPayload{Messages: []models.ChatMessage{{Role: models.RoleUser, Content: "Oi"}}}
+	if res, err := client.SendChatCompletion(t.Context(), payload); err != nil || res.Content != "Pronto." {
+		t.Fatalf("got %q, %v", res.Content, err)
+	}
+	client.timeout = 50 * time.Millisecond
+	if _, err := client.SendChatCompletion(t.Context(), payload); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("want the time to run out, got %v", err)
 	}
 }
 

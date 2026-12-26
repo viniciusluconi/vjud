@@ -15,6 +15,7 @@ import {
   type TranscriptState
 } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
+import { fixedColors } from '@/theme/effects'
 import { fonts } from '@/theme/typography'
 import { Avatar } from '@/ui/Avatar'
 import { Spinner } from '@/ui/Spinner'
@@ -28,6 +29,7 @@ import {
   playRecording,
   rateLabel,
   seekRecording,
+  useHeard,
   usePlayback,
   useRate,
   useRecording
@@ -71,6 +73,9 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
   const playing = playback?.state === 'playing'
   const started = playing || playback?.state === 'loading' || position > 0
   const progress = seconds > 0 ? Math.min(1, position / seconds) : 0
+  const heard = useHeard(({ keys }) => keys.has(key))
+  // Of one that was sent, it is the client who hears it.
+  const isHeard = outgoing ? message?.meta.provider_status === 'read' : heard
   const canAsk = useCan('messages:write')
   const [asking, setAsking] = useState(false)
   const enabled = useTranscription()
@@ -95,7 +100,7 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           accessibilityValue={{ text: rateLabel(rate) }}
           style={({ pressed }) => [styles.rate, pressed && styles.pressed]}
         >
-          <Text size="xs" weight="semibold" color="card" tabular>
+          <Text size="xs" weight="semibold" tabular style={styles.rateText}>
             {rateLabel(rate)}
           </Text>
         </Pressable>
@@ -105,13 +110,13 @@ export function VoiceMessage({ file, message, outgoing, sender, room, status, ta
           <Icon
             name="mic-rounded"
             size={18}
-            color="primary"
+            color={isHeard ? 'chatAudioPlayed' : outgoing ? 'mutedForeground' : 'brand'}
             style={[styles.mic, outgoing ? styles.micLast : styles.micFirst]}
           />
         </>
       ) : (
         <View style={styles.audio}>
-          <Icon name="headphones-outline-rounded" size={22} color="primaryForeground" />
+          <Icon name="headphones-outline-rounded" size={22} tint={fixedColors.white} />
         </View>
       )}
     </View>
@@ -343,15 +348,16 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: space(2),
     borderRadius: 999,
-    backgroundColor: colors.mutedForeground
+    backgroundColor: withAlpha(fixedColors.black, 0.5)
   },
+  rateText: { color: fixedColors.white },
   audio: {
     width: 46,
     height: 46,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 23,
-    backgroundColor: colors.primary
+    backgroundColor: colors.attachOrange
   },
   play: { width: 36, height: 46, alignItems: 'center', justifyContent: 'center' },
   // The line under the bars ends below the others, as the time of a text does.
@@ -371,7 +377,7 @@ const useStyles = createStyles((colors) => ({
     width: BALL,
     height: BALL,
     borderRadius: BALL / 2,
-    backgroundColor: colors.primary
+    backgroundColor: colors.chatAudioDot
   },
   under: {
     flexDirection: 'row',

@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func TestLastMessagesMatchTheList(t *testing.T) {
 	lo := logf.New(logf.Opts{Level: logf.FatalLevel})
 	m := &Manager{
 		db: db, lo: &lo, i18n: testutil.NewI18n(t), userStore: replyUserStore{}, mediaStore: whatsAppReplyMedia{},
-		webhookStore: whatsAppReplyWebhook{}, wsHub: ws.NewHub(&lo, nil /** userStore **/),
+		webhookStore: whatsAppReplyWebhook{}, wsHub: ws.NewHub(&lo, nil /** userStore **/), settingsStore: stubSettingsStore{},
 	}
 	if err := dbutil.ScanSQLFile("queries.sql", &m.q, db, efs); err != nil {
 		t.Fatal(err)
@@ -70,12 +71,39 @@ func TestLastMessagesMatchTheList(t *testing.T) {
 		if shown != want || found != want {
 			t.Fatalf("the list shows %q and the message found is %q, want %q", shown, found, want)
 		}
+		// The rows of the list, read by page or one by one, say the same about it.
+		page, err := m.GetConversations(agent, 0, []int{}, []string{models.AllConversations}, "", "", "", 1, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := m.GetConversationListItem(uuid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(page, func(item models.ConversationListItem) bool { return item.UUID == uuid })
+		if i < 0 {
+			t.Fatal("the conversation is not in the list")
+		}
+		for _, item := range []models.ConversationListItem{page[i], row} {
+			var info LastMessage
+			if err := json.Unmarshal(item.LastMessageInfo, &info); err != nil {
+				t.Fatal(err)
+			}
+			last := messages[0]
+			if info.UUID != last.UUID || info.Type != last.Type || info.Private != last.Private || info.Status != last.Status ||
+				info.ProviderStatus != last.ProviderStatus || info.ContentType != last.ContentType || info.FileName != last.FileName || info.Files != last.Files {
+				t.Fatalf("the row says %+v, want %+v", info, last)
+			}
+		}
 	}
 
 	t.Run("each kind of message", func(t *testing.T) {
 		id, uuid := newConversation(t)
 		if messages, err := m.GetLastMessages([]string{uuid}); err != nil || len(messages) != 0 {
 			t.Fatalf("conversation without messages = %+v, %v", messages, err)
+		}
+		if row, err := m.GetConversationListItem(uuid); err != nil || string(row.LastMessageInfo) != "null" {
+			t.Fatalf("row without messages = %s, %v", row.LastMessageInfo, err)
 		}
 		insert(t, received(id, uuid, "question"))
 		check(t, uuid, "question")
@@ -97,16 +125,59 @@ func TestLastMessagesMatchTheList(t *testing.T) {
 		if err := m.InsertConversationActivity(models.ActivityTagAdded, uuid, "urgent", actor); err != nil {
 			t.Fatal(err)
 		}
-		activity, err := m.getMessageActivityContent(models.ActivityTagAdded, "urgent", actor.FullName())
-		if err != nil {
+		// The list goes on showing what was said, as WhatsApp's.
+		check(t, uuid, deleted)
+
+		if note, err = m.SendPrivateNote(nil, agent, uuid, "<p>wrong</p>", nil); err != nil {
 			t.Fatal(err)
 		}
-		check(t, uuid, activity)
+		if err := m.InsertConversationActivity(models.ActivityTagAdded, uuid, "late", actor); err != nil {
+			t.Fatal(err)
+		}
+		if deleted, err = m.DeletePrivateMessage(uuid, note.UUID, agent); err != nil {
+			t.Fatal(err)
+		}
+		check(t, uuid, deleted)
 
 		// The email that repeats a chat to a contact who left it.
 		email := sent(id, uuid, "email")
 		email.Meta = json.RawMessage(`{"continuity_email": true}`)
 		insert(t, email)
+		check(t, uuid, deleted)
+	})
+
+	t.Run("how far it got and its first file", func(t *testing.T) {
+		id, uuid := newConversation(t)
+		message := sent(id, uuid, "report")
+		message.Meta = json.RawMessage(`{"provider_status": "delivered"}`)
+		insert(t, message)
+		for _, name := range []string{"report.pdf", "annex.pdf"} {
+			db.MustExec(`INSERT INTO media (store, model_type, model_id, filename, content_type, disposition) VALUES ('fs', 'messages', $1, $2, 'application/pdf', 'attachment')`, message.ID, name)
+		}
+		check(t, uuid, "report")
+		row, err := m.GetConversationListItem(uuid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var info LastMessage
+		if err := json.Unmarshal(row.LastMessageInfo, &info); err != nil {
+			t.Fatal(err)
+		}
+		if info.Status != models.MessageStatusSent || info.ProviderStatus != "delivered" || info.FileName != "report.pdf" || info.Files != 2 {
+			t.Fatalf("info = %+v", info)
+		}
+	})
+
+	t.Run("an activity before any message", func(t *testing.T) {
+		_, uuid := newConversation(t)
+		actor := umodels.User{ID: agent, FirstName: "Ana", LastName: "Teste"}
+		if err := m.InsertConversationActivity(models.ActivityTagAdded, uuid, "urgent", actor); err != nil {
+			t.Fatal(err)
+		}
+		activity, err := m.getMessageActivityContent(models.ActivityTagAdded, "urgent", actor.FullName())
+		if err != nil {
+			t.Fatal(err)
+		}
 		check(t, uuid, activity)
 	})
 

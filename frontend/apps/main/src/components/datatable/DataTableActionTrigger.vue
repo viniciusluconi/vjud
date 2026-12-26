@@ -15,5 +15,5 @@
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
 import { DropdownMenuTrigger } from '@shared-ui/components/ui/dropdown-menu'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 </script>

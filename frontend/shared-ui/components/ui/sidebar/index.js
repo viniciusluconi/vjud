@@ -26,24 +26,18 @@ export { default as SidebarTrigger } from './SidebarTrigger.vue';
 
 export { useSidebar } from './utils';
 
+// WhatsApp Web's settings column: 48px rows with rounded corners, a soft 24px icon and 16px text. The pages inside a
+// group are 40px, with smaller text that starts where the group's own does.
 export const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-full px-3 py-2 text-left text-sm font-medium outline-none ring-sidebar-ring transition-[width,height,padding] text-foreground-lighter hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent/50 active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent/50 data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+  'peer/menu-button flex w-full items-center overflow-hidden rounded-lg text-left text-foreground outline-none ring-inset ring-sidebar-ring transition-colors duration-150 can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 disabled:pointer-events-none disabled:text-disabled-foreground aria-disabled:pointer-events-none aria-disabled:text-disabled-foreground data-[active=true]:bg-[var(--chat-selected)] [&>span:last-child]:truncate [&>svg]:size-6 [&>svg]:shrink-0 [&>svg]:text-muted-foreground',
   {
     variants: {
-      variant: {
-        default: 'hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
-        outline:
-          'bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]',
-      },
       size: {
-        // Compact rows, as in the Administrator menu: 32px with 13px text, sub-items 28px.
-        default: 'h-8 max-lg:h-9 text-[13px]',
-        sm: 'h-7 max-lg:h-8 text-[13px] font-normal',
-        lg: 'h-12 text-sm group-data-[collapsible=icon]:!p-0',
+        default: 'min-h-12 gap-4 px-3 py-2 text-base leading-6',
+        sm: 'min-h-10 gap-2 py-2 pl-[52px] pr-3 text-sm',
       },
     },
     defaultVariants: {
-      variant: 'default',
       size: 'default',
     },
   },

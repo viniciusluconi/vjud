@@ -36,7 +36,7 @@ function onLegendItemClick(d, i) {
       type="button"
       variant="ghost"
       size="xs"
-      class="h-auto min-h-7 whitespace-normal rounded-[14px] text-left"
+      class="h-auto min-h-7 whitespace-normal rounded-[14px] text-left font-normal tracking-normal text-foreground"
       :class="{ 'text-muted-foreground': item.inactive }"
       :aria-pressed="!item.inactive"
       @click="onLegendItemClick(item, index)"

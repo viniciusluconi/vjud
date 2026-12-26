@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, easing, greyFill, space, type ColorName } from '@/theme'
+import { createStyles, easing, greyFill, space, type ColorName, type TextColor } from '@/theme'
 import type { TextSize } from '@/theme/typography'
 import { touched } from './anchor'
 import { Glass, OnBlock, useGlass } from './Glass'
@@ -20,12 +20,12 @@ export type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' 
 export type ButtonSize = 'default' | 'sm' | 'xs' | 'lg'
 export type IconButtonSize = 'icon-lg' | 'icon' | 'icon-sm' | 'icon-xs'
 
-const FOREGROUND: Record<ButtonVariant, ColorName> = {
+const FOREGROUND: Record<ButtonVariant, TextColor> = {
   default: 'primaryForeground',
   destructive: 'destructiveForeground',
   outline: 'foreground',
   secondary: 'secondaryForeground',
-  ghost: 'primary',
+  ghost: 'primaryText',
   link: 'link'
 }
 
@@ -151,8 +151,9 @@ export function Button({
     height >= MIN_TARGET &&
     tint !== undefined &&
     !(onBlock && (disabled || tint === null))
-  // Without its colour, what is written on it takes the colour of the page.
-  const color = isGlass && disabled ? 'mutedForeground' : FOREGROUND[variant]
+  /** The main ones lose their colour while they cannot be used, and what is written on them goes with it. */
+  const isOff = Boolean(disabled && (isGlass || tint))
+  const color = isOff ? 'mutedForeground' : FOREGROUND[variant]
   const busy = loading && busyLabel
   const box = { minHeight: height, paddingHorizontal: variant === 'link' ? 0 : padding }
   const content = (
@@ -204,7 +205,7 @@ export function Button({
               styles[variant],
               box,
               block && styles.block,
-              inactive && styles.inactive,
+              isOff ? styles.secondary : inactive && styles.inactive,
               style
             ]
       }

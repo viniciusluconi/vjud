@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,13 +32,23 @@ import (
 const (
 	whatsAppDefaultContactName = "Contact"
 	// Retry window for a status whose message row is missing. Older events reference a wamid that will never exist locally.
-	// Must exceed whatsAppReclaimMinIdle, since the first retry only happens after that idle period.
+	// Must exceed whatsAppReclaimMinIdle, since an entry left by a run that stopped may wait that long.
 	whatsAppStatusNotFoundGrace = 30 * time.Minute
 
 	whatsAppMediaAttemptTimeout = 3 * time.Minute
 	whatsAppMediaMaxAttempts    = 3
-	whatsAppMediaRetryDelay     = 2 * time.Second
+	// whatsAppMediaGiveUp is how long the queue keeps trying a download that fails. It must end before the queue
+	// runs out of attempts, so the agents are told that the file will not come.
+	whatsAppMediaGiveUp = 6 * time.Hour
+
+	whatsAppLateAfter = 2 * time.Minute
 )
+
+// whatsAppMediaRetryDelay is shorter in the tests.
+var whatsAppMediaRetryDelay = 2 * time.Second
+
+// whatsAppMediaTypes are the message types that carry a file.
+var whatsAppMediaTypes = []string{"image", "video", "audio", "voice", "document", "sticker"}
 
 var (
 	errNoEnabledWhatsAppInbox = errors.New("no enabled whatsapp inbox for event")
@@ -137,7 +148,7 @@ func processWhatsAppPayload(ctx context.Context, app *App, inboxID int, payload 
 	}
 
 	for _, st := range payload.ExtractStatuses() {
-		if err := app.conversation.ApplyWhatsAppStatus(st.MessageID, st.Status, st.Timestamp, st.UserMsg, st.ErrorCode); err != nil {
+		if err := applyWhatsAppStatus(app, st); err != nil {
 			if errors.Is(err, conversation.ErrMessageNotFound) && time.Since(st.Timestamp) > whatsAppStatusNotFoundGrace {
 				app.lo.Warn("dropping whatsapp status for unknown message", "wa_message_id", st.MessageID, "status", st.Status, "event_at", st.Timestamp)
 			} else {
@@ -181,8 +192,27 @@ func processWhatsAppPayload(ctx context.Context, app *App, inboxID int, payload 
 	return errors.Join(errs...)
 }
 
+// applyWhatsAppStatus records a delivery status. One of a message sent without an answer from Meta tells its WhatsApp ID.
+func applyWhatsAppStatus(app *App, st whatsapp.ParsedStatus) error {
+	apply := func() error {
+		return app.conversation.ApplyWhatsAppStatus(st.MessageID, st.Status, st.Timestamp, st.UserMsg, st.ErrorCode)
+	}
+	err := apply()
+	if !errors.Is(err, conversation.ErrMessageNotFound) || st.Status == conversation.WhatsAppStatusFailed {
+		return err
+	}
+	claimed, claimErr := app.conversation.ClaimWhatsAppMessage(st.MessageUUID, st.MessageID)
+	if claimErr != nil {
+		return claimErr
+	}
+	if claimed {
+		return apply()
+	}
+	return err
+}
+
 func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsapp.ParsedMessage) error {
-	if m.ID == "" || m.From == "" {
+	if m.ID == "" || m.ContactID() == "" {
 		return fmt.Errorf("missing message id or sender")
 	}
 
@@ -204,7 +234,7 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	}
 
 	if ing := app.ingester(); ing != nil {
-		unlock := ing.lockSender(m.From)
+		unlock := ing.lockSender(m.ContactID())
 		defer unlock()
 	}
 
@@ -238,16 +268,14 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	if exists, err := app.conversation.AdvanceWhatsAppWindowForMessage(m.ID, m.Timestamp); err != nil {
 		return fmt.Errorf("repairing duplicate: %w", err)
 	} else if exists {
-		return nil
+		return fetchAwaitedWhatsAppMedia(ctx, app, cfg, m)
 	}
 
-	attachments, err := fetchWhatsAppAttachments(ctx, app, cfg, m)
-	if err != nil {
-		return fmt.Errorf("downloading whatsapp media: %w", err)
-	}
+	attachments, missing, mediaErr := fetchWhatsAppAttachments(ctx, app, cfg, m)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	content := whatsAppContent(app, m, missing)
 	// A voice message is stored as awaiting its transcript, which the transcriber adds in the background.
 	transcript := inboundTranscriptMeta(app, attachments)
 
@@ -260,14 +288,14 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		conversationID, conversationUUID, err = app.conversation.CreateConversation(
 			contactID,
 			inboxID,
-			whatsAppContent(app, m), /** last_message **/
-			time.Now(),              /** last_message_at **/
-			"",                      /** subject **/
-			false,                   /** append_ref_num_to_subject **/
-			nil,                     /** meta **/
-			nil,                     /** custom_attributes **/
-			0,                       /** max_conversations **/
-			0,                       /** rate_limit_window **/
+			content,    /** last_message **/
+			time.Now(), /** last_message_at **/
+			"",         /** subject **/
+			false,      /** append_ref_num_to_subject **/
+			nil,        /** meta **/
+			nil,        /** custom_attributes **/
+			0,          /** max_conversations **/
+			0,          /** rate_limit_window **/
 		)
 		if err != nil {
 			return fmt.Errorf("creating conversation: %w", err)
@@ -275,13 +303,6 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		isNewConversation = true
 	} else if err != nil {
 		return fmt.Errorf("looking up conversation: %w", err)
-	}
-
-	content, contentType := whatsAppContent(app, m), cmodels.ContentTypeText
-
-	// The "[image]"-style placeholder only stays when the media download failed.
-	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
-		content = ""
 	}
 
 	msg := cmodels.Message{
@@ -294,10 +315,10 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 		Status:           cmodels.MessageStatusReceived,
 		InboxID:          inboxID,
 		Content:          content,
-		ContentType:      contentType,
+		ContentType:      cmodels.ContentTypeText,
 		SourceID:         null.StringFrom(m.ID),
 		Attachments:      attachments,
-		Meta:             withMetaPatch(buildInboundMeta(app, m), transcript),
+		Meta:             withMetaPatch(withMetaPatch(buildInboundMeta(app, m), transcript), missingMediaPatch(missing)),
 	}
 
 	stored, err := app.conversation.ProcessIncomingWhatsAppMessage(msg, isNewConversation, m.Timestamp)
@@ -306,12 +327,32 @@ func ingestWhatsAppMessage(ctx context.Context, app *App, inboxID int, m whatsap
 	if err != nil {
 		return fmt.Errorf("processing whatsapp message: %w", err)
 	}
+	if mediaErr != nil {
+		// The agents have the message, and the delivery stays in the queue for its file.
+		return fmt.Errorf("downloading whatsapp media: %w", mediaErr)
+	}
 	return nil
 }
 
-// applyWhatsAppSystemEvent repoints a contact's wa_id when the customer moves to a new number, so their replies keep threading to the same contact.
+// applyWhatsAppSystemEvent repoints a contact's wa_id and user ID when the customer moves to a new number, so their replies keep threading to the same contact.
 func applyWhatsAppSystemEvent(app *App, m whatsapp.ParsedMessage) error {
-	if m.SystemType != "user_changed_number" || m.SystemNewWAID == "" || m.SystemNewWAID == m.From {
+	if m.SystemType != "user_changed_number" && m.SystemType != "user_changed_user_id" {
+		return nil
+	}
+	if m.SystemPreviousUserID != "" && m.SystemNewUserID != "" {
+		contactID, err := app.user.UpdateChannelIdentity(whatsappChannel.ChannelWhatsApp, m.SystemPreviousUserID, m.SystemNewUserID)
+		if err != nil {
+			return fmt.Errorf("repointing whatsapp user id: %w", err)
+		}
+		if contactID > 0 && m.SystemNewWAID == "" {
+			// The new number is hidden, and the old one no longer reaches them.
+			if err := app.user.DeleteWhatsAppNumbers(contactID); err != nil {
+				return fmt.Errorf("dropping the old whatsapp number: %w", err)
+			}
+			app.lo.Info("whatsapp contact changed to a hidden number", "contact_id", contactID)
+		}
+	}
+	if m.From == "" || m.SystemNewWAID == "" || m.SystemNewWAID == m.From {
 		return nil
 	}
 	contactID, err := app.user.UpdateChannelIdentity(whatsappChannel.ChannelWhatsApp, m.From, m.SystemNewWAID)
@@ -345,7 +386,7 @@ func buildInboundMeta(app *App, m whatsapp.ParsedMessage) json.RawMessage {
 
 // addWhatsAppContextMeta keeps what WhatsApp shows around a message: the message it quotes, the forwarded or edited label, or that its content cannot be shown.
 func addWhatsAppContextMeta(app *App, m whatsapp.ParsedMessage, patch map[string]any) {
-	if textPreview(m) == "" {
+	if unsupportedWhatsAppMessage(m) {
 		patch["wa_unsupported"] = true
 	}
 	if m.Type == "edit" {
@@ -360,6 +401,10 @@ func addWhatsAppContextMeta(app *App, m whatsapp.ParsedMessage, patch map[string
 	if m.FrequentlyForwarded {
 		patch["frequently_forwarded"] = true
 	}
+	// Messages are stored, and ordered, by their arrival. One that took long to get here also keeps when it was sent.
+	if m.Source != whatsapp.MessageSourceHistory && !m.Timestamp.IsZero() && time.Since(m.Timestamp) > whatsAppLateAfter {
+		patch["sent_at"] = m.Timestamp.UTC().Format(time.RFC3339)
+	}
 }
 
 // applyWhatsAppContactReaction keeps the contact's reaction on the message it names. An empty emoji takes it back.
@@ -368,7 +413,7 @@ func applyWhatsAppContactReaction(app *App, m whatsapp.ParsedMessage) error {
 		return nil
 	}
 	if ing := app.ingester(); ing != nil {
-		defer ing.lockSender(m.From)()
+		defer ing.lockSender(m.ContactID())()
 	}
 	return app.conversation.ApplyWhatsAppReaction(m.ReactionToID, cmodels.ParticipantContact, m.ReactionEmoji, m.Timestamp)
 }
@@ -384,7 +429,7 @@ func whatsAppMessageType(m whatsapp.ParsedMessage) string {
 // applyWhatsAppRevoke shows the message its sender deleted for everyone as deleted.
 func applyWhatsAppRevoke(app *App, m whatsapp.ParsedMessage) error {
 	if ing := app.ingester(); ing != nil {
-		defer ing.lockSender(m.From)()
+		defer ing.lockSender(m.ContactID())()
 	}
 	return app.conversation.RevokeWhatsAppMessage(m.RevokeOfID, whatsAppMessageType(m), m.Timestamp)
 }
@@ -396,15 +441,71 @@ func applyWhatsAppEdit(app *App, m whatsapp.ParsedMessage) (bool, error) {
 		return false, nil
 	}
 	if ing := app.ingester(); ing != nil {
-		defer ing.lockSender(m.From)()
+		defer ing.lockSender(m.ContactID())()
 	}
 	return app.conversation.EditWhatsAppMessage(m.EditOfID, whatsAppMessageType(m), m.Text, m.Timestamp)
 }
 
-// fetchWhatsAppAttachments returns (nil, nil) on a permanent (4xx) failure so a placeholder is stored. Any other error propagates for a queue retry.
-func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel.Config, m whatsapp.ParsedMessage) (attachment.Attachments, error) {
+// fetchAwaitedWhatsAppMedia downloads again the file that a stored message still waits for.
+func fetchAwaitedWhatsAppMedia(ctx context.Context, app *App, cfg whatsappChannel.Config, m whatsapp.ParsedMessage) error {
+	if !slices.Contains(whatsAppMediaTypes, m.Type) {
+		return nil
+	}
+	messageUUID, awaited, err := app.conversation.WhatsAppAwaitedMedia(m.ID)
+	if err != nil || messageUUID == "" {
+		return err
+	}
+	attachments, missing, mediaErr := fetchWhatsAppAttachments(ctx, app, cfg, m)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if mediaErr != nil {
+		if time.Since(awaited.Since) < whatsAppMediaGiveUp {
+			return fmt.Errorf("downloading whatsapp media: %w", mediaErr)
+		}
+		app.lo.Error("giving up on the file of a whatsapp message", "message_uuid", messageUUID, "media_id", m.MediaID, "since", awaited.Since, "error", mediaErr)
+		missing.Reason, missing.Since = cmodels.MissingMediaUnavailable, time.Time{}
+	}
+	if missing != nil {
+		return app.conversation.SetWhatsAppMissingMedia(messageUUID, *missing)
+	}
+	transcript := map[string]any(nil)
+	if !m.Outgoing {
+		transcript = inboundTranscriptMeta(app, attachments)
+	}
+	if err := app.conversation.AttachWhatsAppMedia(messageUUID, attachments, transcript); err != nil {
+		return err
+	}
+	queueInboundTranscript(app, transcript, messageUUID)
+	return nil
+}
+
+// missingMediaPatch is the meta that says a message's file is missing, and why.
+func missingMediaPatch(missing *cmodels.MissingMedia) map[string]any {
+	if missing == nil {
+		return nil
+	}
+	return map[string]any{cmodels.MetaMissingMedia: missing}
+}
+
+// fetchWhatsAppAttachments downloads a message's file. When it cannot, it returns what to tell the agents about the
+// missing file, and an error only when the queue should try again.
+func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel.Config, m whatsapp.ParsedMessage) (attachment.Attachments, *cmodels.MissingMedia, error) {
+	if !slices.Contains(whatsAppMediaTypes, m.Type) {
+		return nil, nil, nil
+	}
+	missing := &cmodels.MissingMedia{
+		Type:     m.Type,
+		Filename: m.Filename,
+		Reason:   cmodels.MissingMediaUnavailable,
+		Notice:   m.Text == "" && m.Caption == "",
+	}
+	if m.Type == "voice" {
+		missing.Type = "audio"
+	}
 	if m.MediaID == "" || app.whatsappClient == nil {
-		return nil, nil
+		app.lo.Warn("whatsapp message came without its media", "wa_message_id", m.ID, "type", m.Type)
+		return nil, missing, nil
 	}
 	acc := cfg.Account()
 
@@ -418,12 +519,13 @@ func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel
 		dlCtx, cancel := context.WithTimeout(ctx, whatsAppMediaAttemptTimeout)
 		info, err = app.whatsappClient.GetMediaURL(dlCtx, acc, m.MediaID)
 		if err == nil {
-			// Meta will not send a smaller file on a retry, so store a placeholder rather than retrying.
+			// Meta will not send a smaller file on a retry, so store a notice rather than retrying.
 			if whatsapp.MediaExceedsCap(info, maxBytes) {
 				cancel()
-				app.lo.Warn("whatsapp media exceeds the configured upload limit, inserting placeholder",
+				app.lo.Warn("whatsapp media exceeds the configured upload limit, inserting notice",
 					"media_id", m.MediaID, "file_size", info.FileSize, "max_bytes", maxBytes)
-				return nil, nil
+				missing.Reason, missing.Size = cmodels.MissingMediaTooLarge, info.FileSize
+				return nil, missing, nil
 			}
 			body, err = app.whatsappClient.DownloadMedia(dlCtx, acc, info.URL, maxBytes)
 		}
@@ -432,31 +534,33 @@ func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel
 			break
 		}
 		if errors.Is(err, whatsapp.ErrMediaTooLarge) {
-			app.lo.Warn("whatsapp media exceeds the configured upload limit, inserting placeholder", "media_id", m.MediaID, "max_bytes", maxBytes)
-			return nil, nil
+			app.lo.Warn("whatsapp media exceeds the configured upload limit, inserting notice", "media_id", m.MediaID, "max_bytes", maxBytes)
+			missing.Reason, missing.Size = cmodels.MissingMediaTooLarge, info.FileSize
+			return nil, missing, nil
 		}
 		if ctx.Err() != nil {
-			return nil, nil
+			return nil, nil, ctx.Err()
 		}
 		if attempt >= whatsAppMediaMaxAttempts {
 			if isPermanentMediaError(err) {
-				app.lo.Warn("whatsapp media permanently unavailable, inserting placeholder", "media_id", m.MediaID, "attempts", attempt, "error", err)
-				return nil, nil
+				app.lo.Warn("whatsapp media permanently unavailable, inserting notice", "media_id", m.MediaID, "attempts", attempt, "error", err)
+				return nil, missing, nil
 			}
 			app.lo.Warn("error downloading whatsapp media, will retry job", "media_id", m.MediaID, "attempts", attempt, "error", err)
-			return nil, err
+			missing.Reason, missing.Since = cmodels.MissingMediaPending, time.Now().UTC().Truncate(time.Second)
+			return nil, missing, err
 		}
 		app.lo.Warn("error downloading whatsapp media, retrying", "media_id", m.MediaID, "attempt", attempt, "error", err)
 		select {
 		case <-ctx.Done():
-			return nil, nil
+			return nil, nil, ctx.Err()
 		case <-time.After(whatsAppMediaRetryDelay):
 		}
 	}
 
 	if len(body) == 0 {
-		app.lo.Warn("whatsapp media downloaded empty, inserting placeholder", "media_id", m.MediaID, "type", m.Type)
-		return nil, nil
+		app.lo.Warn("whatsapp media downloaded empty, inserting notice", "media_id", m.MediaID, "type", m.Type)
+		return nil, missing, nil
 	}
 
 	contentType := info.MimeType
@@ -476,7 +580,7 @@ func fetchWhatsAppAttachments(ctx context.Context, app *App, cfg whatsappChannel
 			Size:        len(body),
 			Disposition: attachment.DispositionAttachment,
 		},
-	}, nil
+	}, nil, nil
 }
 
 func isPermanentMediaError(err error) bool {
@@ -533,9 +637,22 @@ func upsertWhatsAppContact(app *App, m whatsapp.ParsedMessage) (int, error) {
 			return 0, err
 		}
 	}
-	id, err := app.user.UpsertContactByChannelIdentity(whatsappChannel.ChannelWhatsApp, m.From, &contact)
+	bothIDs := m.From != "" && m.ContactUserID != ""
+	if bothIDs {
+		// Someone known only by the user ID, who now shows the number, is the same contact.
+		if _, err := app.user.UpdateChannelIdentity(whatsappChannel.ChannelWhatsApp, m.ContactUserID, m.From); err != nil {
+			return 0, err
+		}
+	}
+	id, err := app.user.UpsertContactByChannelIdentity(whatsappChannel.ChannelWhatsApp, m.ContactID(), &contact)
 	if err != nil {
 		return 0, err
+	}
+	if bothIDs {
+		// Once WhatsApp hides the number, the contact's messages come with the user ID alone.
+		if err := app.user.MoveChannelIdentity(id, whatsappChannel.ChannelWhatsApp, m.ContactUserID); err != nil {
+			return 0, err
+		}
 	}
 	if err := app.user.SetContactPhoneIfMissing(id, m.From, ""); err != nil {
 		app.lo.Error("error setting whatsapp contact phone", "user_id", id, "error", err)
@@ -557,38 +674,25 @@ func splitName(name string) (string, string) {
 	return first, last
 }
 
-// whatsAppContent is the text kept for a message: its own, or a notice when WhatsApp sent nothing to show.
-func whatsAppContent(app *App, m whatsapp.ParsedMessage) string {
-	if text := textPreview(m); text != "" {
-		return text
-	}
-	// The type is logged because nothing else tells what the contact sent.
-	app.lo.Warn("whatsapp message without content to show", "wa_message_id", m.ID, "type", m.Type)
-	return app.i18n.T("conversation.whatsapp.unsupportedPreview")
-}
-
-// textPreview returns the message's text, or a placeholder naming its file. It is empty for what cannot be shown: types
-// Meta does not deliver to the Cloud API (e.g. polls) and types Libredesk does not read.
-func textPreview(m whatsapp.ParsedMessage) string {
-	if m.Text != "" {
-		return m.Text
-	}
-	if m.Caption != "" {
-		return m.Caption
-	}
-	switch m.Type {
-	case "image":
-		return "[image]"
-	case "video":
-		return "[video]"
-	case "audio", "voice":
-		return "[audio]"
-	case "document":
-		return "[document]"
-	case "sticker":
-		return "[sticker]"
+// whatsAppContent is the text kept for a message: its own, none when it is only a file, or a notice when there is nothing to show.
+func whatsAppContent(app *App, m whatsapp.ParsedMessage, missing *cmodels.MissingMedia) string {
+	switch {
+	case m.Text != "" || m.Caption != "":
+		return firstNonEmpty(m.Text, m.Caption)
+	case missing != nil:
+		return app.i18n.T("conversation.whatsapp.missingMediaPreview")
+	case unsupportedWhatsAppMessage(m):
+		// The type is logged because nothing else tells what the contact sent.
+		app.lo.Warn("whatsapp message without content to show", "wa_message_id", m.ID, "type", m.Type)
+		return app.i18n.T("conversation.whatsapp.unsupportedPreview")
 	}
 	return ""
+}
+
+// unsupportedWhatsAppMessage reports whether a message has nothing to show: types Meta does not deliver to the Cloud API
+// (e.g. polls) and types Libredesk does not read.
+func unsupportedWhatsAppMessage(m whatsapp.ParsedMessage) bool {
+	return m.Text == "" && m.Caption == "" && !slices.Contains(whatsAppMediaTypes, m.Type)
 }
 
 func inboxIDFromPath(r *fastglue.Request) (int, error) {

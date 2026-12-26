@@ -38,7 +38,7 @@ interface Props {
 
 const SHAKE = [5, -5, 5, -5, 0]
 const MARK = 56
-/** The site of LibreDesk, which Vjud is made from. */
+/** The site of LibreDesk, which VJud is made from. */
 const MAKER = 'https://libredesk.io/'
 
 /** Frame is what the screens before the entrance have in common. What is in it shakes when something is wrong. */

@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
-import { createStyles, greyFill, space } from '@/theme'
-import { Skeleton } from '@/ui/Card'
+import { MARGIN, createStyles, greyFill, space } from '@/theme'
+import { BLOCK_RADIUS, Skeleton } from '@/ui/Card'
 import { Text } from '@/ui/Text'
 
 // A list of people: who may be opened, or written to.
@@ -55,6 +55,24 @@ export function PersonLine() {
   return <View style={styles.line} />
 }
 
+/** Slice is a piece of a block of people over a page. The block has its corners in the first and in the last. */
+export function Slice({
+  first,
+  last,
+  children
+}: {
+  first?: boolean
+  last?: boolean
+  children: ReactNode
+}) {
+  const styles = useStyles()
+  return (
+    <View style={[styles.slice, first && styles.sliceFirst, last && styles.sliceLast]}>
+      {children}
+    </View>
+  )
+}
+
 const PLACEHOLDERS = 10
 
 export function LoadingPeople() {
@@ -85,17 +103,25 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     gap: AFTER_PHOTO,
     minHeight: 64,
-    paddingHorizontal: space(4),
+    paddingHorizontal: MARGIN,
     paddingVertical: space(2.5)
   },
   pressed: { backgroundColor: greyFill(colors) },
   texts: { flex: 1, minWidth: 0 },
   line: {
     height: 0.5,
-    marginLeft: space(4) + PHOTO + AFTER_PHOTO,
-    marginRight: space(4),
-    backgroundColor: colors.input
+    marginLeft: MARGIN + PHOTO + AFTER_PHOTO,
+    marginRight: MARGIN,
+    backgroundColor: colors.border
   },
+  slice: {
+    marginHorizontal: space(4),
+    overflow: 'hidden',
+    borderCurve: 'continuous',
+    backgroundColor: colors.card
+  },
+  sliceFirst: { borderTopLeftRadius: BLOCK_RADIUS, borderTopRightRadius: BLOCK_RADIUS },
+  sliceLast: { borderBottomLeftRadius: BLOCK_RADIUS, borderBottomRightRadius: BLOCK_RADIUS },
   loading: { paddingTop: space(3) },
   photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2 },
   lines: { gap: space(2) }

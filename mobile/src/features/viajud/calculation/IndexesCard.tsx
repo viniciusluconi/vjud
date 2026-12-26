@@ -56,39 +56,52 @@ export function IndexesCard({ status, canUpdate, updating, onUpdate }: Props) {
 
 function SeriesRow({ series }: { series: SeriesStatus }) {
   const styles = useStyles()
-  const { serie, nome, meses, inicio, fim, ultimo_valor: last, fonte } = series
+  const { serie, nome, meses, inicio, fim, ultimo_valor: last, fonte, falhou: failed } = series
   const latest = fim ? `${month(fim)}: ${percent(serie, last)}` : t('viajud.indexes.noData')
   return (
     <Pressable
       disabled={!meses}
       onPress={() => void present((overlay) => <SeriesTable {...overlay} series={series} />)}
       accessibilityRole="button"
-      accessibilityLabel={`${t('viajud.indexes.see', { name: nome })}. ${latest}`}
+      accessibilityLabel={[
+        t('viajud.indexes.see', { name: nome }),
+        latest,
+        failed && t('viajud.indexes.failed')
+      ]
+        .filter(Boolean)
+        .join('. ')}
       accessibilityState={{ disabled: !meses }}
       style={({ pressed }) => [styles.series, pressed && styles.pressed]}
     >
-      <View style={styles.sides}>
-        <View style={styles.name}>
-          <Text size="base">{nome}</Text>
-          <Text size="xs" color="mutedForeground">
-            {fonte || t('viajud.indexes.noData')}
-          </Text>
-        </View>
-        {fim ? (
-          <View style={styles.value}>
-            <Text tabular align="right">
-              {month(fim)}:{' '}
-              <Text weight="semibold" tabular>
-                {percent(serie, last)}
-              </Text>
-            </Text>
-            <Text size="xs" color="mutedForeground" tabular align="right">
-              {t('viajud.indexes.months', { count: meses, year: inicio?.slice(0, 4) }, meses)}
+      <View style={styles.about}>
+        <View style={styles.sides}>
+          <View style={styles.name}>
+            <Text size="base">{nome}</Text>
+            <Text size="xs" color="mutedForeground">
+              {fonte || t('viajud.indexes.noData')}
             </Text>
           </View>
-        ) : (
-          <Text color="mutedForeground">—</Text>
-        )}
+          {fim ? (
+            <View style={styles.value}>
+              <Text tabular align="right">
+                {month(fim)}:{' '}
+                <Text weight="semibold" tabular>
+                  {percent(serie, last)}
+                </Text>
+              </Text>
+              <Text size="xs" color="mutedForeground" tabular align="right">
+                {t('viajud.indexes.months', { count: meses, year: inicio?.slice(0, 4) }, meses)}
+              </Text>
+            </View>
+          ) : (
+            <Text color="mutedForeground">—</Text>
+          )}
+        </View>
+        {failed ? (
+          <Text size="xs" color="warningText">
+            {t('viajud.indexes.failed')}
+          </Text>
+        ) : null}
       </View>
       {meses ? <Icon name="chevron-right-rounded" size={14} color="mutedForeground" /> : null}
     </Pressable>
@@ -162,19 +175,19 @@ const useStyles = createStyles((colors) => ({
   series: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(3),
+    gap: space(2),
     minHeight: 60,
-    paddingHorizontal: space(4),
+    paddingHorizontal: space(5),
     paddingVertical: space(2)
   },
   pressed: { backgroundColor: greyFill(colors) },
+  about: { flex: 1, gap: space(1) },
   // With large letters the value goes under the name.
   sides: {
-    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: space(3),
+    columnGap: space(2),
     rowGap: space(1)
   },
   name: { flexGrow: 1, flexShrink: 1 },
@@ -187,7 +200,7 @@ const useStyles = createStyles((colors) => ({
     minHeight: 44,
     paddingVertical: space(2),
     borderBottomWidth: 0.5,
-    borderBottomColor: colors.input
+    borderBottomColor: colors.border
   },
   head: { backgroundColor: colors.popover },
   month: { flexGrow: 1, flexBasis: space(12) },

@@ -311,7 +311,7 @@ func (m *Manager) CreateAssistant(a models.Assistant) (models.Assistant, error) 
 	var id int
 	if err := tx.Stmtx(m.q.InsertAssistant).QueryRow(userID, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled, a.HumanPaced, a.Pacing, a.KnowledgeDisabled).Scan(&id); err != nil {
 		m.lo.Error("error creating assistant", "error", err)
-		return models.Assistant{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Assistant{}, dbutil.WriteError(m.i18n, err)
 	}
 
 	if err := insertTools(tx, m.q.InsertAssistantTool, id, a.ToolIDs); err != nil {
@@ -348,11 +348,11 @@ func (m *Manager) UpdateAssistant(id int, a models.Assistant) (models.Assistant,
 
 	if _, err := tx.Stmtx(m.q.UpdateAssistant).Exec(id, a.Description, a.Instructions, a.Guardrails, a.Tone, a.ResponseLength, a.MaxTurns, a.FallbackTeamID, a.Enabled, a.Expectation, a.HandoffEnabled, a.Languages, a.CitationsEnabled, a.HumanPaced, a.Pacing, a.KnowledgeDisabled); err != nil {
 		m.lo.Error("error updating assistant", "error", err)
-		return models.Assistant{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Assistant{}, dbutil.WriteError(m.i18n, err)
 	}
 	if _, err := tx.Stmtx(m.q.UpdateAssistantUser).Exec(existing.UserID, a.Name); err != nil {
 		m.lo.Error("error updating assistant user", "error", err)
-		return models.Assistant{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Assistant{}, dbutil.WriteError(m.i18n, err)
 	}
 	if _, err := tx.Stmtx(m.q.DeleteAssistantTools).Exec(id); err != nil {
 		m.lo.Error("error clearing assistant tools", "error", err)

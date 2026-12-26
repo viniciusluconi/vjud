@@ -61,7 +61,7 @@
           <button
             v-if="!selecting && !active"
             type="button"
-            class="absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] text-muted-foreground outline-none transition-opacity duration-150 focus-visible:!opacity-100 can-hover:opacity-0 can-hover:group-hover/msg:opacity-100"
+            class="absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] text-muted-foreground outline-none transition-opacity duration-75 ease-reveal focus-visible:!opacity-100 can-hover:opacity-0 can-hover:group-hover/msg:opacity-100"
             :class="{ '!opacity-100': menuOpen }"
             :style="{ background: `radial-gradient(at 100% 0%, var(--${bubbleColor}) 60%, transparent 80%)` }"
             aria-haspopup="menu"
@@ -146,14 +146,14 @@
             <component :is="OPINION_ICONS[message.feedback]" v-if="message.feedback" class="size-3" aria-hidden="true" />
             <IconStarFilled v-if="message.starred" class="size-3" role="img" :aria-label="t('juno.starred')" />
             <time :datetime="message.created_at" :title="fullTime">{{ time }}</time>
-            <IconDoneAll v-if="mine" class="size-4 text-primary" aria-hidden="true" />
+            <IconDoneAll v-if="mine" class="chat-tick-read size-4" aria-hidden="true" />
           </span>
         </div>
 
         <button
           v-if="message.reaction"
           type="button"
-          class="absolute -bottom-[22px] flex h-[26px] items-center rounded-full border border-[color:var(--chat-wallpaper)] bg-card px-1.5 text-[17px] leading-none shadow-[0_1px_0_rgba(0,0,0,0.07),0_0_3px_rgba(0,0,0,0.04)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="absolute -bottom-[22px] flex h-[26px] items-center rounded-full border border-[color:var(--chat-wallpaper)] bg-[var(--chat-bubble-in)] px-1 text-[17px] leading-none shadow-[0_1px_0_rgba(0,0,0,0.07),0_0_3px_rgba(0,0,0,0.04)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
           :class="mine ? 'right-2' : 'left-2'"
           :aria-label="t('juno.removeReaction', { emoji: message.reaction })"
           @click="mark({ reaction: '' })"
@@ -168,7 +168,7 @@
               <PopoverTrigger as-child>
                 <button
                   type="button"
-                  class="invisible flex size-[26px] items-center justify-center rounded-full bg-card text-muted-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none transition-opacity duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring can-hover:visible can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 can-hover:focus-visible:opacity-100"
+                  class="invisible flex size-[26px] items-center justify-center rounded-full bg-[var(--chat-composer)] text-muted-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none transition-opacity duration-75 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring can-hover:visible can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 can-hover:focus-visible:opacity-100"
                   :class="{ '!visible !opacity-100': reactOpen }"
                   :aria-label="t('conversation.message.react')"
                   @click="allReactions = false"
@@ -203,16 +203,16 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconBlock from '~icons/material-symbols/block-outline'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconDoneAll from '~icons/material-symbols/done-all'
-import IconError from '~icons/material-symbols/error-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconStarFilled from '~icons/material-symbols/star'
-import IconThumbDownFilled from '~icons/material-symbols/thumb-down'
-import IconThumbUpFilled from '~icons/material-symbols/thumb-up'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconStarFilled from '~icons/material-symbols/star-rounded'
+import IconThumbDownFilled from '~icons/material-symbols/thumb-down-rounded'
+import IconThumbUpFilled from '~icons/material-symbols/thumb-up-rounded'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -234,7 +234,7 @@ import JunoApproval from './JunoApproval.vue'
 import JunoMessageMenu from './JunoMessageMenu.vue'
 import JunoQuote from './JunoQuote.vue'
 import JunoThinking from './JunoThinking.vue'
-import { actionSteps, currentStep, isActive, isMine, stepRoute, toolSteps } from './junoMessages'
+import { actionSteps, copiedText, currentStep, isActive, isMine, stepRoute, toolSteps } from './junoMessages'
 
 const STEP_MARKS = {
   done: { icon: IconCheckCircle, color: 'text-success' },
@@ -301,7 +301,7 @@ const mark = async (fields) => {
 }
 
 const copy = async () => {
-  if (await copyText(props.message.content)) toast(t('globals.messages.copied'))
+  if (await copyText(copiedText(props.message))) toast(t('globals.messages.copied'))
 }
 
 const openAllReactions = () => {

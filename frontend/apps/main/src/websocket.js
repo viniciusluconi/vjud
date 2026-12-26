@@ -1,13 +1,13 @@
 import { useConversationStore } from './stores/conversation'
 import { useNotificationStore } from './stores/notification'
 import { useUsersStore } from './stores/users'
-import { useUserStore } from './stores/user'
 import { useConnectionStore } from './stores/connection'
 import { useAIThreadStore } from './stores/aiThread'
 import { useJunoStore } from './stores/juno'
 import { WS_EVENT, WS_EPHEMERAL_TYPES } from './constants/websocket'
 import { viajudEvents } from '@main/features/viajud/lib/events'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound'
+import { socketURL } from '@shared-ui/utils/http'
 
 export class WebSocketClient {
   constructor() {
@@ -24,7 +24,6 @@ export class WebSocketClient {
     this.convStore = useConversationStore()
     this.notificationStore = useNotificationStore()
     this.usersStore = useUsersStore()
-    this.userStore = useUserStore()
     this.connectionStore = useConnectionStore()
     this.aiThreadStore = useAIThreadStore()
     this.junoStore = useJunoStore()
@@ -44,7 +43,7 @@ export class WebSocketClient {
     if (this.socket) this.socket.close()
 
     try {
-      this.socket = new WebSocket('/ws')
+      this.socket = new WebSocket(socketURL('/ws'))
       this.socket.addEventListener('open', this.handleOpen.bind(this))
       this.socket.addEventListener('message', this.handleMessage.bind(this))
       this.socket.addEventListener('error', this.handleError.bind(this))
@@ -78,6 +77,10 @@ export class WebSocketClient {
       const openUUID = this.convStore.conversation.data?.uuid
       if (openUUID) this.subscribeToConversation(openUUID)
       this.convStore.refreshMessagesAfterReconnect()
+      // Conversations and notifications that changed while disconnected.
+      this.convStore.fetchFirstPageConversations()
+      this.convStore.fetchSidebarCounts({ force: true })
+      this.notificationStore.fetchStats()
       // Thread messages sent while disconnected.
       this.aiThreadStore.fetchThreads()
       if (this.aiThreadStore.viewing) this.aiThreadStore.fetchMessages(this.aiThreadStore.viewing)
@@ -102,14 +105,11 @@ export class WebSocketClient {
           const uuid = data.data.conversation_uuid
           const isOpen = this.convStore.conversation.data?.uuid === uuid
           const isFromContact = data.data.sender_type === 'contact'
-          const isOwnMessage = data.data.sender_type === 'agent' &&
-            Number(data.data.sender_id) > 0 &&
-            Number(data.data.sender_id) === Number(this.userStore.userID)
           const convPayload = data.data.conversation
 
           if (convPayload) {
             this.convStore.handleConvPush(convPayload)
-          } else {
+          } else if (data.data.type !== 'activity') {
             this.convStore.mergeConversationUpdate({
               uuid,
               last_message: data.data.preview,
@@ -126,7 +126,8 @@ export class WebSocketClient {
             }
           }
 
-          if (!isOwnMessage && this.convStore.isConversationInList(uuid)) {
+          // Only what the contact writes waits to be read, as the server counts it.
+          if (data.data.type === 'incoming') {
             this.convStore.incrementUnread(uuid, data.data.created_at)
           }
 

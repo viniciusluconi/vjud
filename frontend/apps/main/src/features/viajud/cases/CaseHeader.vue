@@ -17,7 +17,7 @@
       <dl v-if="dates.length" class="flex gap-6">
         <div v-for="date in dates" :key="date.label">
           <dt class="text-xs text-muted-foreground">{{ date.label }}</dt>
-          <dd class="text-sm font-medium">
+          <dd class="text-sm font-semibold">
             <NoticePeriod v-if="date.notice" :item="item" :notice="date.notice" :live="date.live" />
             <DeadlineDate v-else-if="date.reading" :value="date.reading" :live="date.live" />
             <template v-else>{{ date.text }}</template>
@@ -54,7 +54,14 @@ import CaseOwner from '../components/CaseOwner.vue'
 import CaseStateBadge from '../components/CaseStateBadge.vue'
 import DeadlineDate from '../components/DeadlineDate.vue'
 import { useViajudActions } from '../composables/useViajudActions'
-import { caseActions, caseState, deadlineIsLive, isProjudi, mainNotice } from '../lib/cases'
+import {
+  caseActions,
+  caseState,
+  deadlineIsLive,
+  estimatedDeadline,
+  isProjudi,
+  mainNotice
+} from '../lib/cases'
 import { courtUnitName, titleCase } from '../lib/text'
 import NoticePeriod from '../notices/NoticePeriod.vue'
 import { caseDraft } from './caseDrafts'
@@ -88,12 +95,12 @@ const courtUnit = computed(() =>
 
 const dates = computed(() => {
   const live = deadlineIsLive(props.item)
-  const estimated = props.item.resultado?.prazo?.termo_final_estimado
+  const estimated = estimatedDeadline(props.item)
   const rows = []
   if (notice.value.final_prazo) {
     rows.push({ label: t('viajud.notice.deadline'), notice: notice.value, live })
   } else if (estimated) rows.push({ label: t('viajud.case.estimatedDeadline'), text: estimated })
-  if (projudi.value && notice.value.ultimo_dia_ciencia && !notice.value.final_prazo) {
+  if (notice.value.ultimo_dia_ciencia && !notice.value.final_prazo) {
     rows.push({
       label: t('viajud.notice.readUntil'),
       reading: notice.value.ultimo_dia_ciencia,

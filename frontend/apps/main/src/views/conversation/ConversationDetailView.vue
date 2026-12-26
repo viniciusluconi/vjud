@@ -4,6 +4,16 @@
       v-if="isLoading"
       class="conv-progress absolute inset-x-0 top-0 h-0.5 z-50 pointer-events-none"
     />
+    <div
+      v-if="loadError"
+      class="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"
+      role="alert"
+    >
+      <p class="max-w-md text-muted-foreground">{{ loadError }}</p>
+      <Button type="button" variant="outline" @click="fetchConversation(props.uuid)">
+        {{ $t('globals.terms.tryAgain') }}
+      </Button>
+    </div>
     <ConversationWithPanel
       v-if="showContent && panelGroupWidth > 0"
       v-model:open="sidebarOpen"
@@ -48,6 +58,7 @@ import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import Conversation from '@main/features/conversation/Conversation.vue'
 import ConversationWithPanel, { PANEL_BESIDE_MIN_PX } from '@main/features/conversation/ConversationWithPanel.vue'
 import ConversationSideBar from '@main/features/conversation/sidebar/ConversationSideBar.vue'
+import { Button } from '@shared-ui/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@shared-ui/components/ui/sheet'
 
 const props = defineProps({
@@ -71,8 +82,11 @@ watch(useDetailsDrawer, () => {
 })
 
 const showContent = computed(
-  () => conversationStore.current || conversationStore.conversation.loading
+  () => Boolean(conversationStore.conversation.data) || conversationStore.conversation.loading
 )
+
+// Why the conversation could not be opened.
+const loadError = computed(() => (showContent.value ? '' : conversationStore.conversation.errorMessage))
 
 const isLoading = computed(
   () => conversationStore.conversation.loading || conversationStore.messages.loading

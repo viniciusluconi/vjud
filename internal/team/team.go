@@ -6,9 +6,11 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/team/models"
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
@@ -119,12 +121,15 @@ func (u *Manager) Get(id int) (models.Team, error) {
 // Create creates a new team.
 func (u *Manager) Create(name, timezone, conversationAssignmentType string, businessHrsID, slaPolicyID null.Int, emoji string, maxAutoAssignedConversations int, skipOfflineAgents bool) (models.Team, error) {
 	var team models.Team
+	if err := u.validate(name, timezone); err != nil {
+		return team, err
+	}
 	if err := u.q.InsertTeam.Get(&team, name, timezone, conversationAssignmentType, businessHrsID, slaPolicyID, emoji, maxAutoAssignedConversations, skipOfflineAgents); err != nil {
 		if dbutil.IsUniqueViolationError(err) {
-			return team, envelope.NewError(envelope.GeneralError, u.i18n.T("errors.alreadyExistsTeam"), nil)
+			return team, envelope.NewError(envelope.ConflictError, u.i18n.T("errors.alreadyExistsTeam"), nil)
 		}
 		u.lo.Error("error inserting team", "error", err)
-		return team, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return team, dbutil.WriteError(u.i18n, err)
 	}
 	return team, nil
 }
@@ -132,11 +137,28 @@ func (u *Manager) Create(name, timezone, conversationAssignmentType string, busi
 // Update updates an existing team.
 func (u *Manager) Update(id int, name, timezone, conversationAssignmentType string, businessHrsID, slaPolicyID null.Int, emoji string, maxAutoAssignedConversations int, skipOfflineAgents bool) (models.Team, error) {
 	var team models.Team
+	if err := u.validate(name, timezone); err != nil {
+		return team, err
+	}
 	if err := u.q.UpdateTeam.Get(&team, id, name, timezone, conversationAssignmentType, businessHrsID, slaPolicyID, emoji, maxAutoAssignedConversations, skipOfflineAgents); err != nil {
+		if dbutil.IsUniqueViolationError(err) {
+			return team, envelope.NewError(envelope.ConflictError, u.i18n.T("errors.alreadyExistsTeam"), nil)
+		}
 		u.lo.Error("error updating team", "error", err)
-		return team, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return team, dbutil.WriteError(u.i18n, err)
 	}
 	return team, nil
+}
+
+// validate refuses a team without a name, or in a time zone its deadlines could not be counted in.
+func (u *Manager) validate(name, timezone string) error {
+	if strings.TrimSpace(name) == "" {
+		return envelope.NewError(envelope.InputError, u.i18n.Ts("globals.messages.empty", "name", "`name`"), nil)
+	}
+	if !stringutil.IsValidTimezone(timezone) {
+		return envelope.NewError(envelope.InputError, u.i18n.T("validation.invalidTimezone"), nil)
+	}
+	return nil
 }
 
 // Delete deletes a team and returns the affected member IDs so callers can invalidate per-user state.

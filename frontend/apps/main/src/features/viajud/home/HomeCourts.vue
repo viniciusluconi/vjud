@@ -17,7 +17,7 @@
       </TableHeader>
       <TableBody>
         <TableRow v-for="system in store.activeDesks" :key="system.id">
-          <TableCell class="whitespace-nowrap py-2.5 pl-4 font-medium sm:pl-5">
+          <TableCell class="whitespace-nowrap py-2.5 pl-4 font-semibold sm:pl-5">
             <router-link
               class="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               :to="{ name: 'viajud-notices', params: { system: system.id } }"
@@ -59,7 +59,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconRefresh from '~icons/material-symbols/refresh-outline'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Table,
@@ -72,7 +72,7 @@ import {
 import { useViajudStore } from '@main/stores/viajud'
 import SectionCard from '../components/SectionCard.vue'
 import { useViajudFormat } from '../composables/useViajudFormat'
-import { listIsBusy } from '../lib/courts'
+import { listIsBusy, listState } from '../lib/courts'
 import ListSummary from './ListSummary.vue'
 
 const PERIODS = ['hoje', 'semana', 'mes']
@@ -89,6 +89,7 @@ const format = useViajudFormat()
 const busy = (id) => store.originsOf(id).some((origin) => listIsBusy(store.lists[origin]))
 const nextReading = (id) => {
   const list = store.lists[id]
-  return (!list?.navegador?.suspenso && format.upcoming(list?.auto?.proxima_auto)) || '—'
+  const stopped = ['silent', 'suspended'].includes(listState(list))
+  return (!stopped && format.upcoming(list?.auto?.proxima_auto)) || '—'
 }
 </script>

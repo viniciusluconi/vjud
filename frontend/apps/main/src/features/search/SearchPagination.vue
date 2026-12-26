@@ -1,10 +1,10 @@
 <template>
   <div class="sticky bottom-0 mt-auto bg-card pb-4 pt-3">
     <div
-      class="flex items-center justify-between gap-4 rounded-md border border-border px-4 py-3 shadow-sm"
+      class="flex items-center justify-between gap-4 border-t pt-3"
     >
       <Select :model-value="perPage" @update:model-value="handlePerPageChange">
-        <SelectTrigger class="h-10 w-[70px] sm:h-8">
+        <SelectTrigger class="h-10 w-20 sm:h-8">
           <SelectValue :placeholder="String(perPage)" />
         </SelectTrigger>
         <SelectContent>
@@ -45,8 +45,8 @@
 <script setup>
 const STEP_BUTTON_CLASS = 'max-sm:size-10'
 
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Select,

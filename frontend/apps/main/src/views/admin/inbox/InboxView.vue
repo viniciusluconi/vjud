@@ -11,7 +11,7 @@
           <div class="flex items-center justify-end gap-2">
             <div class="flex items-center gap-2">
               <Tabs v-model="previewUserType">
-                <TabsList class="w-max justify-start h-8 p-0.5">
+                <TabsList variant="track" class="h-8 p-0.5">
                   <TabsTrigger value="visitors" class="text-xs">
                     {{ $t('admin.inbox.livechat.userSettings.visitors') }}
                   </TabsTrigger>

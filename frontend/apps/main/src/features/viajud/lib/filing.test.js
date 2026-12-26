@@ -159,6 +159,11 @@ describe('eproc filing', () => {
     expect(eprocReady([queried(), { ...start(), incluido: false }])).toBe(true)
   })
 
+  it('remembers a petition already filed for the same notices', () => {
+    expect(start().jaProtocolada).toBe('')
+    expect(start({ ja_protocolada: 'Evento 9' }).jaProtocolada).toBe('Evento 9')
+  })
+
   it('checks the only deadline and leaves several for the agent to choose', () => {
     expect(queried().elegiveis).toEqual([{ ...preview.prazos[0], marcado: true }])
     const several = queried({ prazos: [{ seq: 12 }, { seq: 15 }] }, { prazos: [12, 15] })

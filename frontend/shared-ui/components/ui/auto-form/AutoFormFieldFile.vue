@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {
@@ -62,7 +62,7 @@ async function parseFileAsString(file) {
           />
           <div
             v-else
-            class="flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent pl-3.5 pr-1 py-1 text-sm shadow-sm transition-colors"
+            class="flex h-10 w-full items-center justify-between rounded-lg border border-input py-1 pl-3 pr-1 text-sm"
           >
             <p>{{ inputFile?.name }}</p>
             <Button

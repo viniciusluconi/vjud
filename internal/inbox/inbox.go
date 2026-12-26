@@ -358,15 +358,19 @@ func (m *Manager) InitInboxes(initFn initFn) error {
 // ReloadInbox reloads a single inbox by ID. It stops the old receiver,
 // fetches the current state from DB, and re-initializes if active.
 func (m *Manager) ReloadInbox(ctx context.Context, id int, initFn initFn) error {
-	// Stop old receiver and close old inbox.
-	m.stopInbox(id)
-
-	// Fetch current inbox state from DB.
+	// Fetch current inbox state from DB. While it cannot be read, the inbox goes on as it was.
 	record, err := m.GetDBRecord(id)
-	if err != nil {
-		// Not found (e.g. deleted) - already removed above.
+	if e, ok := err.(envelope.Error); ok && e.ErrorType == envelope.InputError {
+		// Not found (e.g. deleted).
+		m.stopInbox(id)
 		return nil
 	}
+	if err != nil {
+		return fmt.Errorf("fetching inbox %d: %w", id, err)
+	}
+
+	// Stop old receiver and close old inbox.
+	m.stopInbox(id)
 
 	// Only re-init if enabled.
 	if !record.Enabled {
@@ -607,7 +611,7 @@ func (m *Manager) MergeWhatsAppSecrets(current, update json.RawMessage) (json.Ra
 func (m *Manager) Toggle(ctx context.Context, id int) (imodels.Inbox, error) {
 	if _, err := m.queries.Toggle.ExecContext(ctx, id); err != nil {
 		m.lo.Error("error toggling inbox", "error", err)
-		return imodels.Inbox{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return imodels.Inbox{}, dbutil.WriteError(m.i18n, err)
 	}
 	return m.GetDBRecord(id)
 }

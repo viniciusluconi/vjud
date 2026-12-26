@@ -1,5 +1,5 @@
 <template>
-    <div ref="codeEditor" @click="editorView?.focus()" :class="readOnly ? 'w-full border rounded-md' : 'w-full h-[28rem] border rounded-md'" />
+    <div ref="codeEditor" @click="editorView?.focus()" :class="readOnly ? 'w-full overflow-hidden rounded-lg border' : 'h-[28rem] w-full overflow-hidden rounded-lg border'" />
 </template>
 
 <script setup>

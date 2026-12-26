@@ -197,7 +197,7 @@ function ConnectionBanner({
 
 const useStyles = createStyles((colors, { scheme }) => ({
   screen: { flex: 1 },
-  grouped: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
+  grouped: { backgroundColor: colors.page },
   background: { backgroundColor: colors.background },
   card: { backgroundColor: colors.card },
   content: { flex: 1 },

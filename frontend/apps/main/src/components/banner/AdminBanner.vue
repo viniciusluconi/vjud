@@ -1,9 +1,9 @@
 <template>
-  <div class="border-b">
+  <div>
     <!-- Update notification -->
     <div
       v-if="appSettingsStore.settings['app.update']?.update?.is_new"
-      class="px-4 py-2.5 border-b border-border/50 last:border-b-0"
+      class="border-b px-4 py-2.5"
     >
       <div class="flex items-center gap-3">
         <div class="flex-shrink-0">
@@ -40,7 +40,7 @@
     <!-- Restart required notification -->
     <div
       v-if="appSettingsStore.settings['app.restart_required']"
-      class="px-4 py-2.5 border-b border-border/50 last:border-b-0"
+      class="border-b px-4 py-2.5"
     >
       <div class="flex items-center gap-3">
         <div class="flex-shrink-0">
@@ -57,8 +57,8 @@
 </template>
 
 <script setup>
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
 import { useAppSettingsStore } from '@/stores/appSettings'
 const appSettingsStore = useAppSettingsStore()
 </script>

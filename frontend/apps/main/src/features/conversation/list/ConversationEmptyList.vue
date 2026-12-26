@@ -1,12 +1,13 @@
 <template>
   <div class="flex flex-col items-center justify-center h-64 px-6 text-center select-none">
-    <component :is="icon" class="size-10 text-muted-foreground opacity-40" />
-    <p class="text-sm font-medium text-foreground mt-5">
+    <component :is="icon" class="size-10 text-muted-foreground opacity-50" />
+    <p class="mt-5 text-base leading-6 text-foreground">
       {{ title }}
     </p>
-    <p class="text-sm text-muted-foreground mt-1.5 max-w-[15rem] leading-relaxed">
+    <p v-if="message" class="mt-1 max-w-[15rem] text-sm leading-5 text-muted-foreground">
       {{ message }}
     </p>
+    <slot />
   </div>
 </template>
 
@@ -22,7 +23,7 @@ defineProps({
   },
   message: {
     type: String,
-    required: true
+    default: ''
   }
 })
 </script>

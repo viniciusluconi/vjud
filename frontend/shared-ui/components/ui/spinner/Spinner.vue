@@ -1,15 +1,16 @@
 <template>
-  <div :class="containerClass" role="status" :aria-label="text || 'Loading'">
+  <div :class="containerClass" role="status">
     <div class="flex items-center justify-center gap-2">
-      <div :class="spinnerClass"></div>
+      <SpinnerRing :class="spinnerClass" />
       <span v-if="text" :class="textClass">{{ text }}</span>
-      <span v-if="!text" class="sr-only">{{ $t('globals.terms.loading') }}</span>
+      <span v-else class="sr-only">{{ $t('globals.terms.loading') }}</span>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import SpinnerRing from './SpinnerRing.vue'
 
 const props = defineProps({
   size: {
@@ -41,15 +42,15 @@ const props = defineProps({
 })
 
 const sizeClasses = {
-  xs: 'w-3 h-3 border',
-  sm: 'w-4 h-4 border-2',
-  md: 'w-5 h-5 border-2',
-  lg: 'w-8 h-8 border-2'
+  xs: 'size-3',
+  sm: 'size-4',
+  md: 'size-6',
+  lg: 'size-10'
 }
 
 const colorClasses = {
-  primary: 'border-muted-foreground border-t-primary',
-  muted: 'border-muted border-t-muted-foreground'
+  primary: 'text-brand',
+  muted: 'text-muted-foreground'
 }
 
 const containerClass = computed(() => {
@@ -76,7 +77,7 @@ const spinnerClass = computed(() => {
   const sizeClass = sizeClasses[props.size] || sizeClasses.md
   const colorClass = colorClasses[props.variant]
 
-  return `${sizeClass} ${colorClass} rounded-full animate-spin`
+  return `${sizeClass} ${colorClass}`
 })
 
 const textClass = computed(() => {

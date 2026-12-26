@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, type FlatList as NativeFlatList } from 'react-native'
 import { useSharedValue, withTiming } from 'react-native-reanimated'
 
+import { queryClient } from '@/api/queries'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { Bell } from '@/features/avisos/Bell'
 import { ASK_ROOM, AskButton } from '@/features/juno/AskButton'
-import { chatQuery } from '@/features/juno/chat'
+import { chatQuery, useUnreadAnswers } from '@/features/juno/chat'
 import { JunoRow } from '@/features/juno/JunoRow'
 import { withJunoRow } from '@/features/juno/messages'
 import { t } from '@/i18n'
@@ -15,7 +16,7 @@ import { routes } from '@/navigation/routes'
 import { useTabsPlace } from '@/navigation/tabs'
 import { useNetwork } from '@/realtime/network'
 import { useAgent, useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { useAnnounce } from '@/ui/announce'
 import { IconButton } from '@/ui/Button'
 import { Header, HeaderAction } from '@/ui/Header'
@@ -31,12 +32,13 @@ import { useViews } from '../visualizacoes/views'
 import { AssistantRows } from './AssistantRows'
 import { ConversationRow } from './ConversationRow'
 import {
+  countsQuery,
+  hasMoreRows,
   listKey,
   listQuery,
   readMore,
   shownRows,
   startOver,
-  totalOf,
   type RowItem
 } from './listData'
 import { chooseInbox, chooseList, openList, useListChoice, type OpenList } from './lists'
@@ -77,6 +79,7 @@ function ConversationList({ open }: { open: OpenList }) {
   const agent = useAgent()
   const me = agent?.id
   const canWrite = useCan('conversations:write')
+  const canRead = useCan('conversations:read')
   const canReadAll = useCan('conversations:read_all')
   const ready = useListChoice((state) => state.ready)
   const online = useNetwork((state) => state.online)
@@ -112,11 +115,19 @@ function ConversationList({ open }: { open: OpenList }) {
     aside.set(withTiming(selecting ? ASIDE : 0, { duration: 250 }))
   }, [selecting, aside])
 
-  const hasMore = !query.isPlaceholderData && rows.length < totalOf(query.data)
-  // It is of no inbox, and nobody takes care of it: only the list of everything has it.
+  const hasMore = !query.isPlaceholderData && hasMoreRows(query.data)
+  // Juno and the assistants are of no inbox, and nobody takes care of them: they are only in the list of everything
+  // and, with something not read, in the list of that.
   const juno = useScreenQuery(chatQuery).data?.messages.at(-1)
-  const isEverything = list.kind === 'all' && inbox === null && query.data !== undefined
-  const withJuno = juno && isEverything ? withJunoRow(rows, juno, hasMore) : rows
+  const hasAnswers = useUnreadAnswers() > 0
+  const isUnread = list.kind === 'unread'
+  const hasAll = list.kind === 'all' && inbox === null
+  const hasNotRead = isUnread && inbox === null
+  const withJuno =
+    juno && query.data && (hasAll || (hasNotRead && hasAnswers))
+      ? withJunoRow(rows, juno, hasMore)
+      : rows
+  const assistants = (threads.data ?? []).filter(({ unread }) => hasAll || (hasNotRead && unread))
 
   const scroller = useRef<NativeFlatList>(null)
   useScrollToTop(scroller)
@@ -128,7 +139,8 @@ function ConversationList({ open }: { open: OpenList }) {
     const [{ isSuccess }] = await Promise.all([
       query.refetch(),
       extras.refetch(),
-      canReadAll && threads.refetch()
+      canReadAll && threads.refetch(),
+      queryClient.invalidateQueries({ queryKey: countsQuery.queryKey })
     ])
     if (isSuccess) startOver(open)
   })
@@ -166,7 +178,7 @@ function ConversationList({ open }: { open: OpenList }) {
     },
     ...(ownView ? [{ heading: ownView.name }, ...viewMenu(ownView.id)] : [])
   ]
-  const isFiltered = inbox !== null || (list.kind !== 'all' && canReadAll)
+  const isFiltered = inbox !== null || (list.kind !== 'all' && canRead)
 
   return (
     <Screen
@@ -286,9 +298,9 @@ function ConversationList({ open }: { open: OpenList }) {
                 <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
               </View>
             ) : null}
-            {threads.data?.length ? (
+            {assistants.length ? (
               <AssistantRows
-                threads={threads.data}
+                threads={assistants}
                 today={extras.today}
                 disabled={selecting}
                 aside={aside}
@@ -301,13 +313,13 @@ function ConversationList({ open }: { open: OpenList }) {
             <ListSkeleton />
           ) : !query.data ? (
             <ListError error={query.error} onRetry={() => void query.refetch()} />
-          ) : (
+          ) : isUnread && assistants.length ? undefined : (
             <ListMessage
-              text={t('conversation.noConversationsFound')}
+              text={isUnread ? t('conversation.noUnread') : t('conversation.noConversationsFound')}
               action={
                 isFiltered
                   ? {
-                      label: t('admin.role.conversations.readAll'),
+                      label: t('conversation.seeAll'),
                       onPress: () => {
                         chooseList(null)
                         chooseInbox(null)
@@ -360,5 +372,5 @@ function useMore(open: OpenList) {
 
 const useStyles = createStyles(() => ({
   list: { flexGrow: 1, paddingBottom: ASK_ROOM },
-  note: { paddingHorizontal: space(4), paddingBottom: space(3) }
+  note: { paddingHorizontal: MARGIN, paddingBottom: space(3) }
 }))

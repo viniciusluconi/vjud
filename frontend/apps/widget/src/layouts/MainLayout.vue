@@ -37,7 +37,8 @@
       </main>
       <TabsList
         v-if="!widgetStore.isChatView && visibleTabs.length > 1"
-        class="ld-tab-bar relative z-10 flex h-auto bg-background border-t border-border rounded-none p-0"
+        variant="plain"
+        class="ld-tab-bar relative z-10 flex border-t border-border bg-background"
       >
         <TabsTrigger v-for="tab in visibleTabs" :key="tab.value" :value="tab.value" class="nav-tab">
           <component

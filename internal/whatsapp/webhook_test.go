@@ -99,7 +99,8 @@ func TestExtractStatuses(t *testing.T) {
 						"id": "wamid.OUT",
 						"status": "delivered",
 						"timestamp": "1716000000",
-						"recipient_id": "919876543210"
+						"recipient_id": "919876543210",
+						"biz_opaque_callback_data": "11111111-1111-4111-8111-111111111111"
 					}]
 				}
 			}]
@@ -107,7 +108,7 @@ func TestExtractStatuses(t *testing.T) {
 	}`)
 	p, _ := ParsePayload(body)
 	st := p.ExtractStatuses()
-	if len(st) != 1 || st[0].MessageID != "wamid.OUT" || st[0].Status != "delivered" {
+	if len(st) != 1 || st[0].MessageID != "wamid.OUT" || st[0].Status != "delivered" || st[0].MessageUUID != "11111111-1111-4111-8111-111111111111" {
 		t.Fatalf("unexpected statuses: %+v", st)
 	}
 }
@@ -559,6 +560,64 @@ func wrapValue(t *testing.T, valueJSON string) *WebhookPayload {
 	p, err := ParsePayload(body)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
+	}
+	return p
+}
+
+// A contact with a username may hide the number: Meta then names them by user ID only.
+func TestHiddenNumber(t *testing.T) {
+	msgs := mustParse(t, `{"entry":[{"changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"PN1"},
+		"contacts":[{"profile":{"name":"Rita","username":"rita.melo"},"user_id":"BR.1"},{"profile":{"username":"caio"},"user_id":"BR.2"},
+			{"profile":{"name":"Ana"},"wa_id":"5545999990000","user_id":"BR.3"}],
+		"messages":[
+			{"from_user_id":"BR.1","id":"wamid.1","type":"text","text":{"body":"Oi"}},
+			{"from_user_id":"BR.2","id":"wamid.2","type":"text","text":{"body":"Oi"}},
+			{"from":"5545999990000","from_user_id":"BR.3","id":"wamid.3","type":"text","text":{"body":"Oi"}}]}}]}]}`).ExtractMessages()
+	for i, want := range []struct{ from, userID, id, name string }{
+		{"", "BR.1", "BR.1", "Rita"}, {"", "BR.2", "BR.2", "caio"}, {"5545999990000", "BR.3", "5545999990000", "Ana"},
+	} {
+		if m := msgs[i]; m.From != want.from || m.ContactUserID != want.userID || m.ContactID() != want.id || m.ContactName != want.name {
+			t.Errorf("message %d = %+v, want %+v", i, m, want)
+		}
+	}
+
+	echoes := mustParse(t, `{"entry":[{"changes":[{"field":"smb_message_echoes","value":{"contacts":[{"profile":{"username":"caio"},"user_id":"BR.2"}],
+		"message_echoes":[{"from":"5545911110000","to_user_id":"BR.2","id":"wamid.4","type":"text","text":{"body":"Oi"}}]}}]}]}`).ExtractEchoes()
+	if m := echoes[0]; m.ContactID() != "BR.2" || m.ContactName != "caio" || !m.Outgoing {
+		t.Errorf("echo = %+v", m)
+	}
+
+	// The thread names the contact, never the business's own number.
+	history, _ := mustParse(t, `{"entry":[{"changes":[{"field":"history","value":{"metadata":{"display_phone_number":"5545911110000"},
+		"history":[{"threads":[{"context":{"user_id":"BR.2"},"messages":[
+			{"from":"5545911110000","id":"wamid.5","type":"text","text":{"body":"Oi"}},
+			{"from_user_id":"BR.2","id":"wamid.6","type":"text","text":{"body":"Oi"}}]}]}]}}]}]}`).ExtractHistory()
+	if len(history) != 2 || !history[0].Outgoing || history[0].ContactID() != "BR.2" || history[1].Outgoing || history[1].ContactID() != "BR.2" {
+		t.Errorf("history = %+v", history)
+	}
+
+	changes := mustParse(t, `{"entry":[{"changes":[{"field":"messages","value":{"messages":[{"id":"wamid.7","type":"system","system":{
+		"type":"user_changed_user_id","user_id":"BR.9","previous_user_id":"BR.1"}}]}}]}]}`).ExtractMessages()
+	if m := changes[0]; m.SystemType != "user_changed_user_id" || m.SystemNewUserID != "BR.9" || m.SystemPreviousUserID != "BR.1" || m.SystemNewWAID != "" {
+		t.Errorf("change = %+v", m)
+	}
+}
+
+// PostgreSQL refuses a NUL, so one would keep the message out for good.
+func TestExtractMessagesDropsNUL(t *testing.T) {
+	msgs := mustParse(t, `{"entry":[{"changes":[{"field":"messages","value":{"contacts":[{"profile":{"name":"Ri\u0000ta"},"wa_id":"1"}],"messages":[
+		{"from":"1","id":"wamid.1","type":"text","text":{"body":"O\u0000i"}},
+		{"from":"1","id":"wamid.2","type":"document","document":{"id":"M1","caption":"a\u0000b","filename":"c\u0000d.pdf"}}]}}]}]}`).ExtractMessages()
+	if msgs[0].Text != "Oi" || msgs[0].ContactName != "Rita" || msgs[1].Caption != "ab" || msgs[1].Filename != "cd.pdf" {
+		t.Fatalf("messages = %+v", msgs)
+	}
+}
+
+func mustParse(t *testing.T, body string) *WebhookPayload {
+	t.Helper()
+	p, err := ParsePayload([]byte(body))
+	if err != nil {
+		t.Fatal(err)
 	}
 	return p
 }

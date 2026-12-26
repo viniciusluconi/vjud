@@ -76,14 +76,54 @@ func TestReadingPlan(t *testing.T) {
 	assert.True(t, p.next(System{ID: "x"}, listRow{}).IsZero())
 	assert.True(t, p.next(System{ID: "x", Configured: true, Suspension: []byte(`{"tipo":"credenciais"}`)}, listRow{}).IsZero(), "repeating a refused login locks the account")
 
-	free := func(System) bool { return true }
 	systems := []System{on, {ID: "eproc", Configured: true}}
 	rows := map[string]listRow{"projudi": {UpdatedAt: ptr(at(9, 0))}, "eproc": {UpdatedAt: ptr(at(8, 0))}}
-	assert.Equal(t, "eproc", pickReading(p, systems, rows, nil, at(12, 0), free))
-	assert.Equal(t, "projudi", pickReading(p, systems, rows, []string{"projudi"}, at(23, 0), free), "a request ignores the hours")
-	assert.Empty(t, pickReading(p, systems, rows, nil, at(23, 0), free))
+	assert.Equal(t, []string{"eproc", "projudi"}, wantedReadings(p, systems, rows, nil, at(12, 0)))
+	assert.Equal(t, []string{"eproc"}, wantedReadings(p, systems, rows, nil, at(9, 30)))
+	request := map[string]bool{"projudi": true}
+	assert.Equal(t, []string{"projudi", "eproc"}, wantedReadings(p, systems, rows, request, at(12, 0)))
+	assert.Equal(t, []string{"projudi"}, wantedReadings(p, systems, rows, request, at(23, 0)), "a request ignores the hours")
+	assert.Empty(t, wantedReadings(p, systems, rows, nil, at(23, 0)))
 	systems[0].Reading = true
-	assert.Empty(t, pickReading(p, systems, rows, nil, at(12, 0), free), "one court at a time")
+	assert.Empty(t, wantedReadings(p, systems, rows, nil, at(12, 0)), "one court at a time")
+
+	next := func(h int) time.Time { return at(h, 0).AddDate(0, 0, 1) }
+	assert.Equal(t, 2*time.Hour, p.openFor(at(9, 0), at(11, 0)))
+	assert.Equal(t, 3*time.Hour, p.openFor(at(18, 0), next(8)), "the night does not count")
+	assert.Equal(t, 13*time.Hour, p.openFor(at(20, 0), next(23)))
+	assert.Zero(t, p.openFor(at(12, 0), at(9, 0)))
+	assert.Equal(t, 9*time.Hour, plan{start: 22 * 60, end: 6 * 60}.openFor(at(20, 0), next(23)))
+	assert.Equal(t, 24*time.Hour, plan{}.openFor(at(9, 0), next(9)))
+}
+
+func TestDeadlinesText(t *testing.T) {
+	assert.Equal(t, "1 prazo vence hoje", deadlinesText(1, 0, "amanhã"))
+	assert.Equal(t, "2 prazos vencem amanhã", deadlinesText(0, 2, "amanhã"))
+	assert.Equal(t, "2 prazos vencem hoje e 1 até segunda-feira", deadlinesText(2, 1, "até segunda-feira"))
+}
+
+// A list that must be read goes before the case files still in line.
+func TestHeldCollections(t *testing.T) {
+	q := newQueues()
+	for i := range 2 {
+		q.add(&job{caseID: int64(i + 1), system: "projudi", mode: modeDraft})
+	}
+	q.add(&job{caseID: 3, system: "eproc", mode: modeDraft})
+	q.hold([]string{"projudi"})
+	collect, _ := q.take(1)
+	require.Len(t, collect, 1)
+	assert.Equal(t, "eproc", collect[0].system)
+	assert.True(t, q.collecting("eproc"))
+	assert.False(t, q.collecting("projudi"))
+	q.hold(nil)
+	collect, _ = q.take(1)
+	require.Len(t, collect, 1)
+	assert.Equal(t, int64(1), collect[0].caseID)
+	q.hold([]string{"projudi"})
+	q.release("projudi")
+	collect, _ = q.take(1)
+	assert.Empty(t, collect)
+	assert.Equal(t, 1, q.waiting("projudi"))
 }
 
 func TestPeriods(t *testing.T) {

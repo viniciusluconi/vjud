@@ -7,7 +7,7 @@
         :key="item.id"
         class="rounded-lg bg-muted px-3.5 py-2.5 [overflow-wrap:anywhere]"
       >
-        <span class="font-medium tabular-nums">{{ item.numero || `#${item.id}` }}</span>
+        <span class="font-semibold tabular-nums">{{ item.numero || `#${item.id}` }}</span>
         <span class="block text-muted-foreground">{{ item.motivo }}</span>
       </li>
     </ul>

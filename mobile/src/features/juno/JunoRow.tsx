@@ -38,7 +38,7 @@ interface Props {
 const PRESS_DELAY = 70
 
 /** What the person sent to Juno is read at once. */
-const READ: Sign = { icon: 'done-all-rounded', color: 'primary' }
+const READ: Sign = { icon: 'done-all-rounded', color: 'chatTickRead' }
 
 /** JunoRow is the conversation with Juno among the others, from its first message until it is deleted. */
 export function JunoRow({ message, today, disabled, aside, term }: Props) {
@@ -101,7 +101,7 @@ export function JunoRow({ message, today, disabled, aside, term }: Props) {
                   filled={pressed}
                   aside={aside}
                   photo={<JunoFace size={PHOTO} />}
-                  name={t('juno.name')}
+                  name={term ? <Highlighted text={t('juno.name')} term={term} /> : t('juno.name')}
                   mark={<Verified size={15} />}
                   time={time}
                   unread={unread > 0}
@@ -113,10 +113,8 @@ export function JunoRow({ message, today, disabled, aside, term }: Props) {
                       </Text>
                     ) : drafting ? (
                       <>
-                        <Text color="success">{t('globals.terms.draft')}:</Text> {text}
+                        <Text color="primaryText">{t('globals.terms.draft')}:</Text> {text}
                       </>
-                    ) : term ? (
-                      <Highlighted text={text} term={term} />
                     ) : (
                       text
                     )

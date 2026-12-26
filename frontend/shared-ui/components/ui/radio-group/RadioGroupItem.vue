@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 import { RadioGroupIndicator, RadioGroupItem, useForwardProps } from 'radix-vue'
-import IconCheck from '~icons/material-symbols/check-outline'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -29,13 +28,13 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
     :class="
       cn(
-        'aspect-square h-4 w-4 rounded-full border border-primary text-primary shadow focus:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+        'aspect-square size-5 shrink-0 rounded-full border-[1.6px] border-input transition-colors duration-120 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary',
         props.class
       )
     "
   >
-    <RadioGroupIndicator class="flex items-center justify-center">
-      <IconCheck class="h-3.5 w-3.5 fill-primary" />
+    <RadioGroupIndicator class="flex h-full w-full items-center justify-center">
+      <span class="size-2.5 rounded-full bg-primary" />
     </RadioGroupIndicator>
   </RadioGroupItem>
 </template>

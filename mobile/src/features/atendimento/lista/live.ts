@@ -6,6 +6,7 @@ import type {
   ConversationListItem,
   ConversationPinState,
   ConversationReadState,
+  Message,
   PushedConversation
 } from '@/api/types/atendimento'
 import { events, type ConnectionEvents, type ServerEvents } from '@/realtime/events'
@@ -21,18 +22,35 @@ import {
   watchLastMessages,
   type MessageChange
 } from './lastMessages'
-import { enters, listKey, openListOf, rowsOf, withRows, type ListData } from './listData'
-import { forgetChoice, openList, restoreInbox, useListChoice, type OpenList } from './lists'
+import {
+  countsQuery,
+  enters,
+  listKey,
+  openListOf,
+  rowsOf,
+  withRows,
+  type ListData
+} from './listData'
+import {
+  forgetChoice,
+  mayRead,
+  openList,
+  restoreInbox,
+  useListChoice,
+  type OpenList
+} from './lists'
 
 // What the server tells about the conversations, put in every list that is loaded.
 
 /** What arrives together is shown together. */
 const BURST = 100
 const FOLLOW_DELAY = 300
+/** The count of what was not read follows by itself what is loaded, and the server settles it this long after. */
+const RECOUNT_DELAY = 10_000
 /** The server follows no more conversations than this. */
 const MAX_FOLLOWED = 500
 /** The server stops counting there. */
-const MAX_UNREAD = 10
+const MAX_UNREAD = 100
 const TYPING_TIME = 5000
 
 // ---------------------------------------------------------------- the lists
@@ -45,9 +63,22 @@ function forEachList(change: (data: ListData, open: OpenList) => ListData) {
   }
 }
 
+/** withRow puts a conversation in a list where it belongs and is not yet. */
+function withRow(data: ListData, open: OpenList, row: ConversationListItem) {
+  const rows = rowsOf(data)
+  const known = rows.some(({ uuid }) => uuid === row.uuid)
+  return known || !enters(row, open) ? data : withRows(data, [row, ...rows])
+}
+
 /** place updates a conversation where it is known, and puts it in the lists it now belongs to. */
-function place(conversation: PushedConversation) {
+function place(conversation: PushedConversation): ConversationListItem | undefined {
   const { uuid } = conversation
+  const { agent } = useSession.getState()
+  // Who may no longer read it is told too, for it to leave their lists.
+  if (agent && !mayRead(agent, conversation)) {
+    removeConversation(uuid)
+    return undefined
+  }
   patchConversation(uuid, conversation as Parameters<typeof patchConversation>[1])
   const row: ConversationListItem = {
     // The server leaves out what belongs to each person.
@@ -57,13 +88,10 @@ function place(conversation: PushedConversation) {
     ...findRow(uuid),
     ...conversation
   }
-  forEachList((data, open) => {
-    const rows = rowsOf(data)
-    const known = rows.some((item) => item.uuid === uuid)
-    return known || !enters(row, open) ? data : withRows(data, [row, ...rows])
-  })
+  forEachList((data, open) => withRow(data, open, row))
   // The event does not say how far its last message got, nor what file it has.
   if (findRow(uuid)) askLastMessages([uuid])
+  return row
 }
 
 export function removeConversation(uuid: string) {
@@ -79,6 +107,20 @@ export function removeConversation(uuid: string) {
 
 const readStates = new Map<string, ConversationReadState>()
 
+/** setUnread changes how much of a conversation was not read, and with it the list and the count of those. */
+function setUnread(row: ConversationListItem, count: number) {
+  const change = { unread_message_count: count }
+  patchConversation(row.uuid, change)
+  forEachList((data, open) =>
+    open.list.kind === 'unread' ? withRow(data, open, { ...row, ...change }) : data
+  )
+  const rose = Math.sign(count) - Math.sign(row.unread_message_count)
+  const known = queryClient.getQueryData(countsQuery.queryKey)?.unread
+  // At the top, only the server knows how many there are.
+  if (rose && known !== undefined && known < MAX_UNREAD)
+    queryClient.setQueryData(countsQuery.queryKey, { unread: Math.max(0, known + rose) })
+}
+
 /** applyRead shows what the person has read, here or on another device. An older answer changes nothing. */
 export function applyRead(state: ConversationReadState) {
   const { conversation_uuid: uuid, last_seen_at: seenAt, read_version: version } = state
@@ -87,30 +129,23 @@ export function applyRead(state: ConversationReadState) {
   readStates.set(uuid, state)
   const row = findRow(uuid)
   if (!row) return
-  if (state.is_unread) {
-    patchConversation(uuid, { unread_message_count: Math.max(1, row.unread_message_count) })
-  } else if (row.last_message_at && Date.parse(row.last_message_at) <= Date.parse(seenAt)) {
-    patchConversation(uuid, { unread_message_count: 0 })
-  }
+  if (state.is_unread) setUnread(row, Math.max(1, row.unread_message_count))
+  else if (row.last_message_at && Date.parse(row.last_message_at) <= Date.parse(seenAt))
+    setUnread(row, 0)
 }
 
 interface NewMessage {
   conversation_uuid: string
   created_at: string
-  sender_type: 'agent' | 'contact'
-  sender_id: number
+  type: Message['type']
   conversation: PushedConversation
 }
 
-function countUnread({ conversation_uuid: uuid, created_at: at, ...message }: NewMessage) {
-  const mine =
-    message.sender_type === 'agent' && message.sender_id === useSession.getState().agent?.id
-  const seenAt = readStates.get(uuid)?.last_seen_at
-  const row = findRow(uuid)
-  if (mine || !row || (seenAt && Date.parse(at) <= Date.parse(seenAt))) return
-  patchConversation(uuid, {
-    unread_message_count: Math.min(row.unread_message_count + 1, MAX_UNREAD)
-  })
+/** countUnread counts what the contact wrote, as the server does: not what the office says or does. */
+function countUnread({ created_at: at, type }: NewMessage, row: ConversationListItem) {
+  const seenAt = readStates.get(row.uuid)?.last_seen_at
+  if (type !== 'incoming' || (seenAt && Date.parse(at) <= Date.parse(seenAt))) return
+  setUnread(row, Math.min(row.unread_message_count + 1, MAX_UNREAD))
 }
 
 // ---------------------------------------------------------------- typing
@@ -163,6 +198,14 @@ export function watchConversations() {
     }, BURST)
   }
 
+  let recounting: ReturnType<typeof setTimeout> | undefined
+  const recount = () => {
+    recounting ??= setTimeout(() => {
+      recounting = undefined
+      void queryClient.invalidateQueries({ queryKey: countsQuery.queryKey })
+    }, RECOUNT_DELAY)
+  }
+
   let followed = ''
   let following: ReturnType<typeof setTimeout> | undefined
   const follow = () => {
@@ -183,8 +226,9 @@ export function watchConversations() {
     listen('new_message', (data) =>
       soon(() => {
         const message = data as unknown as NewMessage
-        place(message.conversation)
-        countUnread(message)
+        const row = place(message.conversation)
+        if (row) countUnread(message, row)
+        if (message.type === 'incoming') recount()
       })
     ),
     listen('message_update', (data) =>
@@ -199,7 +243,10 @@ export function watchConversations() {
       })
     ),
     listen('conversation_read', (data) =>
-      soon(() => applyRead(data as unknown as ConversationReadState))
+      soon(() => {
+        applyRead(data as unknown as ConversationReadState)
+        recount()
+      })
     ),
     listen('conversation_pin', (data) =>
       soon(() => {
@@ -207,7 +254,12 @@ export function watchConversations() {
         patchConversation(uuid, { pinned })
       })
     ),
-    listen('conversation_deleted', ({ uuid }) => soon(() => removeConversation(uuid))),
+    listen('conversation_deleted', ({ uuid }) =>
+      soon(() => {
+        removeConversation(uuid)
+        recount()
+      })
+    ),
     listen('typing', ({ conversation_uuid: uuid, is_typing: isTyping }) =>
       setTyping(uuid, isTyping)
     ),
@@ -217,6 +269,7 @@ export function watchConversations() {
     }),
     listen('reconnected', () => {
       void queryClient.invalidateQueries({ queryKey: conversationKeys.lists })
+      void queryClient.invalidateQueries({ queryKey: countsQuery.queryKey })
     }),
     queryClient.getQueryCache().subscribe(({ type, query }) => {
       const [kind, uuid, part] = query.queryKey
@@ -231,6 +284,7 @@ export function watchConversations() {
     stops.forEach((stop) => stop())
     clearTimeout(flushing)
     clearTimeout(following)
+    clearTimeout(recounting)
     typingTimers.forEach((timer) => clearTimeout(timer))
     typingTimers.clear()
     useTyping.setState({ typing: {} })

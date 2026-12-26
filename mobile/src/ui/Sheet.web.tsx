@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { createStyles, space } from '@/theme'
-import { shadows, veil } from '@/theme/effects'
+import { shadows } from '@/theme/effects'
 import { ModalFrame } from './ModalFrame'
 import { SheetFrame, type SheetProps } from './SheetFrame'
 
@@ -40,7 +40,7 @@ function Content({
 
 const useStyles = createStyles((colors) => ({
   page: { flex: 1, justifyContent: 'flex-end' },
-  veil: { ...StyleSheet.absoluteFill, backgroundColor: veil },
+  veil: { ...StyleSheet.absoluteFill, backgroundColor: colors.dimmer },
   sheet: { overflow: 'hidden', backgroundColor: colors.popover, boxShadow: shadows.large },
   floating: { maxHeight: '85%', margin: 6, borderRadius: 40 },
   tall: { flex: 1, marginTop: space(4), borderTopLeftRadius: 38, borderTopRightRadius: 38 }

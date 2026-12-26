@@ -252,7 +252,11 @@ func (c *Client) FindByFullName(ctx context.Context, name string) ([]Person, err
 	return out, nil
 }
 
-var accentStripper = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+// stripAccents builds the transformer for each call: one cannot serve two conversations at once.
+func stripAccents(s string) string {
+	out, _, _ := transform.String(transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC), s)
+	return out
+}
 
 // NormalizeName lowercases, removes accents and punctuation and collapses spaces. A trailing
 // " - Devedor" style suffix is dropped.
@@ -260,7 +264,7 @@ func NormalizeName(s string) string {
 	if i := strings.Index(s, " - "); i > 0 {
 		s = s[:i]
 	}
-	s, _, _ = transform.String(accentStripper, strings.ToLower(s))
+	s = stripAccents(strings.ToLower(s))
 	var b strings.Builder
 	for _, r := range s {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
@@ -580,7 +584,7 @@ var (
 )
 
 func classifyStatus(s string) string {
-	l, _, _ := transform.String(accentStripper, strings.ToLower(strings.TrimSpace(s)))
+	l := stripAccents(strings.ToLower(strings.TrimSpace(s)))
 	l = strings.TrimSpace(parenRe.ReplaceAllString(l, " "))
 	switch {
 	case l == "":

@@ -59,6 +59,8 @@ export interface MessageMeta {
   forwarded?: true
   frequently_forwarded?: true // comes together with forwarded
   wa_unsupported?: true // polls, animated stickers…: WhatsApp did not deliver the content
+  wa_media_missing?: MissingMedia
+  sent_at?: ISODate // only when it took minutes to get here: when WhatsApp says that it was sent
   wa_business_app?: true // sent from (or synced with) the WhatsApp Business app on a phone
   wa_business_app_source?: string // 'echo' | 'history'
   reactions?: Reaction[]
@@ -69,7 +71,7 @@ export interface MessageMeta {
   provider_delivered_at?: ISODate
   provider_read_at?: ISODate
   provider_failed_at?: ISODate
-  provider_failure_reason?: string // free text, may be English (comes from Meta)
+  provider_failure_reason?: string // in the app language; the messages before 12/2026 keep what Meta wrote
   whatsapp_template_id?: number
   whatsapp_template_params?: Record<string, string>
   whatsapp?: {
@@ -118,6 +120,16 @@ export interface MessageMeta {
   activity_type?: string // e.g. participant_added, csat_not_sent (not used by the UI)
 }
 
+/** A WhatsApp file that is not saved here, and why. */
+export interface MissingMedia {
+  type: NonNullable<ReplyRef['media']>
+  filename?: string
+  size?: number // bytes
+  reason: 'too_large' | 'unavailable' | 'pending' // pending: it is asked for again
+  notice?: boolean // it came without a caption: the content is the app's own words
+  since?: ISODate
+}
+
 export interface ReplyRef {
   uuid?: UUID
   source_id?: string
@@ -128,6 +140,7 @@ export interface ReplyRef {
   media?: 'image' | 'video' | 'audio' | 'sticker' | 'document'
   file_name?: string
   missing?: boolean // the quoted message is not in the system
+  deleted?: boolean
 }
 export interface Reaction {
   emoji: string
@@ -601,7 +614,7 @@ export interface ConversationListItem {
   assigned_user_id: number | null
   assigned_team_id: number | null
   assignee: Assignee | null // null also when the agent was deleted
-  unread_message_count: number // 0..10
+  unread_message_count: number // 0..100, only what the contact wrote
   status: string | null // 'Open'
   priority: string | null // 'Low' | 'Medium' | 'High' or a custom name
   first_response_deadline_at: ISODate | null
@@ -745,6 +758,9 @@ export interface MessageResult {
   created_at: ISODate
   type: 'incoming' | 'outgoing'
   private: boolean
+  status: Message['status']
+  provider_status: LastMessage['provider_status']
+  contact_last_seen_at: ISODate | null
   text_content: string
   snippet: string | null
   sender: { first_name: string | null; last_name: string | null }

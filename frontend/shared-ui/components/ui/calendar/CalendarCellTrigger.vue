@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 import { CalendarCellTrigger, useForwardProps } from 'radix-vue'
-import { buttonVariants } from '../button'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -25,17 +24,12 @@ const forwardedProps = useForwardProps(delegatedProps)
   <CalendarCellTrigger
     :class="
       cn(
-        buttonVariants({ variant: 'ghost' }),
-        'h-8 w-8 p-0 font-normal',
-        '[&[data-today]:not([data-selected])]:bg-accent [&[data-today]:not([data-selected])]:text-accent-foreground',
-        // Selected
-        'data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:opacity-100 data-[selected]:hover:bg-primary data-[selected]:hover:text-primary-foreground data-[selected]:focus:bg-primary data-[selected]:focus:text-primary-foreground',
-        // Disabled
-        'data-[disabled]:text-muted-foreground data-[disabled]:opacity-50',
-        // Unavailable
-        'data-[unavailable]:text-destructive-foreground data-[unavailable]:line-through',
-        // Outside months
-        'data-[outside-view]:text-muted-foreground data-[outside-view]:opacity-50 [&[data-outside-view][data-selected]]:bg-accent/50 [&[data-outside-view][data-selected]]:text-muted-foreground [&[data-outside-view][data-selected]]:opacity-30',
+        'inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-sm transition-colors duration-150 can-hover:hover:bg-[var(--chat-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        '[&[data-today]:not([data-selected])]:font-semibold [&[data-today]:not([data-selected])]:text-primary',
+        'data-[selected]:bg-primary data-[selected]:text-primary-foreground can-hover:data-[selected]:hover:bg-primary',
+        'data-[outside-view]:text-disabled-foreground [&[data-outside-view][data-selected]]:bg-transparent [&[data-outside-view][data-selected]]:text-disabled-foreground',
+        'data-[disabled]:pointer-events-none data-[disabled]:text-disabled-foreground',
+        'data-[unavailable]:pointer-events-none data-[unavailable]:text-disabled-foreground data-[unavailable]:line-through',
         props.class
       )
     "

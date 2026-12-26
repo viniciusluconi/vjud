@@ -5,14 +5,7 @@
 
     <!-- Main sidebar that collapses -->
     <div class="flex-1 min-w-0">
-      <Sidebar
-        :userTeams="userStore.teams"
-        :userViews="viewStore.views"
-        :sharedViews="sharedViewStore.sharedViewList"
-        @create-view="createView"
-        @edit-view="editView"
-        @delete-view="deleteView"
-      >
+      <Sidebar>
         <div
           class="flex h-full min-h-0 flex-col overflow-hidden"
           :class="
@@ -59,14 +52,14 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent, onMounted, reactive, ref, watch, watchEffect } from 'vue'
-import { useStorage } from '@vueuse/core'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch, watchEffect } from 'vue'
+import { useEventListener, useStorage } from '@vueuse/core'
 import { RouterView } from 'vue-router'
 import { useUserStore } from './stores/user'
 import { initWS } from './websocket.js'
 import { EMITTER_EVENTS } from './constants/emitterEvents.js'
 import { useEmitter } from './composables/useEmitter'
-import { handleHTTPError } from '@shared-ui/utils/http.js'
+import { setValidationMessages } from './utils/validationMessages'
 import { useConversationStore } from './stores/conversation'
 import { CONVERSATION_LIST_TYPE } from './constants/conversation'
 import { useInboxStore } from './stores/inbox'
@@ -184,13 +177,15 @@ const createConversationContact = ref(null)
 const createConversationMinimized = ref(hasSavedDraft)
 const createConversationRef = ref(null)
 const { t } = useI18n()
+setValidationMessages(t)
 const notificationStore = useNotificationStore()
 const aiPromptStore = useAiPromptStore()
 const pushNotifications = usePushNotifications()
 
-// Update browser tab title with unread notification count.
-// Watch both unreadCount and route so the prefix is preserved after navigation.
-watch([() => notificationStore.unreadCount, () => route.fullPath], ([count]) => {
+// The tab's title starts with the number of unread conversations, as WhatsApp Web's, or else with that of the alerts.
+// The route is watched too, so that the number is there after navigation.
+const newsCount = computed(() => conversationStore.sidebarCounts.unread || notificationStore.unreadCount)
+watch([newsCount, () => route.fullPath], ([count]) => {
   const base = document.title.replace(/^\(\d+\)\s*/, '')
   document.title = count > 0 ? `(${count}) ${base}` : base
 })
@@ -214,7 +209,7 @@ onMounted(() => {
   initToaster()
   listenViewRefresh()
   emitter.on(EMITTER_EVENTS.OPEN_CREATE_CONVERSATION, openCreateConversation)
-  emitter.on(EMITTER_EVENTS.OPEN_VIEW_FORM, createView)
+  emitter.on(EMITTER_EVENTS.OPEN_VIEW_FORM, openViewForm)
   initStores()
 })
 
@@ -256,11 +251,12 @@ const initStores = async () => {
     await userStore.getCurrentUser()
   }
   await Promise.allSettled([
-    viewStore.fetchViews(),
+    userStore.can(perms.VIEW_MANAGE) && viewStore.fetchViews(),
     sharedViewStore.loadSharedViews(),
     conversationStore.fetchStatuses(),
     conversationStore.fetchPriorities(),
     conversationStore.fetchAllDrafts(),
+    conversationStore.fetchSidebarCounts(),
     usersStore.fetchUsers(),
     teamStore.fetchTeams(),
     inboxStore.fetchInboxes(),
@@ -277,45 +273,34 @@ const refreshPushSubscription = async () => {
   await pushNotifications.refresh(data.data.vapid_public_key, data.data.push_endpoints)
 }
 
-const createView = () => {
-  view.value = {}
+// Without a saved view, the form starts a new one.
+const openViewForm = (saved = null) => {
+  view.value = saved ? { ...saved } : {}
   openCreateViewForm.value = true
-}
-
-const editView = (v) => {
-  view.value = { ...v }
-  openCreateViewForm.value = true
-}
-
-const deleteView = async (view) => {
-  try {
-    await api.deleteView(view.id)
-    emitter.emit(EMITTER_EVENTS.REFRESH_LIST, { model: 'view' })
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      description: t('globals.messages.deletedSuccessfully')
-    })
-  } catch (err) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: handleHTTPError(err).message
-    })
-  }
 }
 
 const initToaster = () => {
-  emitter.on(EMITTER_EVENTS.SHOW_TOAST, (message) => {
-    if (!message.description) return
-    if (message.variant === 'destructive') {
-      sooner.error(message.description)
-    } else if (message.variant === 'warning') {
-      sooner.warning(message.description)
-    } else if (message.variant === 'info') {
-      sooner.info(message.description)
-    } else {
-      sooner.success(message.description)
-    }
+  const noticeOf = { destructive: sooner.error, warning: sooner.warning, info: sooner.info }
+  emitter.on(EMITTER_EVENTS.SHOW_TOAST, ({ id, variant, description, action }) => {
+    if (!description) return
+    const show = noticeOf[variant] || sooner.success
+    // A notice that offers something stays until it is answered or closed.
+    show(description, { id, ...(action && { action, duration: Infinity }) })
   })
 }
+
+// Publishing a version takes the files of the one before it away, so what this page had not opened yet no longer
+// opens. Going to another page reloads by itself, see router/index.js; the wait keeps the notice out of that.
+useEventListener(window, 'vite:preloadError', () => {
+  setTimeout(() => {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      id: 'new-version',
+      variant: 'info',
+      description: t('globals.messages.newVersion'),
+      action: { label: t('globals.messages.reload'), onClick: () => window.location.reload() }
+    })
+  }, 1000)
+})
 
 const listenViewRefresh = () => {
   emitter.on(EMITTER_EVENTS.REFRESH_LIST, refreshViews)
@@ -324,17 +309,16 @@ const listenViewRefresh = () => {
 const refreshViews = async (data) => {
   openCreateViewForm.value = false
   // TODO: move model to constants.
-  if (data?.model === 'view') {
-    await viewStore.fetchViews()
-    if (data.id) conversationStore.fetchViewCount(data.id)
-    else conversationStore.fetchSidebarCounts({ force: true })
-    const openID = route.params.viewID
-    // If the open view was edited its filters may have changed, refetch.
-    if (openID && viewStore.views.some((v) => String(v.id) === String(openID))) {
-      // Reset list and fetch conversations.
-      conversationStore.resetConversations()
-      conversationStore.fetchConversationsList(true, CONVERSATION_LIST_TYPE.VIEW, 0, [], openID)
-    }
+  if (data?.model !== 'view') return
+  await viewStore.fetchViews()
+  const { listType, viewID } = conversationStore.conversations
+  const shownID = listType === CONVERSATION_LIST_TYPE.VIEW ? viewID : 0
+  // The view on screen may have other conditions now, or be gone. A new one opens at once, as a new list does in WhatsApp.
+  if (data.id && data.id === shownID) conversationStore.reloadConversationsList()
+  else if (data.id && route.path.startsWith('/inboxes')) {
+    conversationStore.showList({ type: CONVERSATION_LIST_TYPE.VIEW, viewID: data.id })
+  } else if (shownID && ![...viewStore.views, ...sharedViewStore.sharedViewList].some(({ id }) => id === shownID)) {
+    conversationStore.setListInbox(null)
   }
 }
 </script>

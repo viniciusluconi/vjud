@@ -529,3 +529,71 @@ func TestContactListSearch(t *testing.T) {
 		}
 	}
 }
+
+func TestContactWithoutEmail(t *testing.T) {
+	u, db := newTestManager(t)
+	contact := newContact("old@example.com", "", "Ana", "Teste")
+	resolve(t, u, contact, models.ContactReuse)
+	if err := u.UpdateContact(contact.ID, models.User{FirstName: "Ana", LastName: "Teste", PhoneNumber: null.StringFrom("11987654321"), PhoneNumberCountryCode: null.StringFrom("BR")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fetchRow(t, db, contact.ID).Email; got != "" {
+		t.Fatalf("email = %q, want it removed", got)
+	}
+	// The list of contacts shows the number.
+	contacts, err := u.GetContacts(1, 10, "asc", "users.email", "", "UTC")
+	if err != nil || len(contacts) != 1 || contacts[0].PhoneNumber.String != "11987654321" || contacts[0].PhoneNumberCountryCode.String != "BR" {
+		t.Fatalf("contacts = %+v, %v", contacts, err)
+	}
+}
+
+func TestExportContactDataIsWhole(t *testing.T) {
+	u, db := newTestManager(t)
+	contact := newContact("export@example.com", "", "Ana", "Teste")
+	resolve(t, u, contact, models.ContactReuse)
+	var messageID int
+	if err := db.Get(&messageID, `
+		WITH inbox AS (INSERT INTO inboxes (name, channel) VALUES ('WhatsApp', 'whatsapp') RETURNING id),
+		conversation AS (INSERT INTO conversations (contact_id, inbox_id, status_id) SELECT $1, id, (SELECT id FROM conversation_statuses WHERE name = 'Open') FROM inbox RETURNING id)
+		INSERT INTO conversation_messages (conversation_id, sender_id, sender_type, type, status, text_content)
+		SELECT id, $1, 'contact', 'incoming', 'received', 'the contract' FROM conversation RETURNING id`, contact.ID); err != nil {
+		t.Fatal(err)
+	}
+	db.MustExec(`INSERT INTO media (store, filename, content_type, size, model_type, model_id, disposition) VALUES
+		('fs', 'contract.pdf', 'application/pdf', 1234, 'messages', $1, 'attachment'),
+		('fs', 'signature.png', 'image/png', 10, 'messages', $1, 'inline')`, messageID)
+	db.MustExec(`INSERT INTO contact_channel_identities (contact_id, channel, identifier) VALUES ($1, 'whatsapp', '5511987654321')`, contact.ID)
+
+	data, err := u.ExportContactData(contact.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var export struct {
+		Identities []struct {
+			Channel    string `json:"channel"`
+			Identifier string `json:"identifier"`
+		} `json:"channel_identities"`
+		Conversations []struct {
+			Messages []struct {
+				Content     string `json:"content"`
+				Attachments []struct {
+					Filename string `json:"filename"`
+					Size     int    `json:"size"`
+				} `json:"attachments"`
+			} `json:"messages"`
+		} `json:"conversations"`
+	}
+	if err := json.Unmarshal(data, &export); err != nil {
+		t.Fatal(err)
+	}
+	if len(export.Identities) != 1 || export.Identities[0].Channel != "whatsapp" || export.Identities[0].Identifier != "5511987654321" {
+		t.Fatalf("channel identities = %+v", export.Identities)
+	}
+	if len(export.Conversations) != 1 || len(export.Conversations[0].Messages) != 1 {
+		t.Fatalf("conversations = %+v", export.Conversations)
+	}
+	files := export.Conversations[0].Messages[0].Attachments
+	if len(files) != 1 || files[0].Filename != "contract.pdf" || files[0].Size != 1234 {
+		t.Fatalf("attachments = %+v, want only the file the contact sent", files)
+	}
+}

@@ -36,8 +36,7 @@ describe('API: templates', () => {
     })
   })
 
-  // An unknown type reaches the template_type enum insert and 500s.
-  it.skip('rejects a create with an unknown type', () => {
+  it('rejects a create with an unknown type', () => {
     cy.api('POST', '/api/v1/templates', {
       name: `${name}-badtype`, type: 'not_a_type', body: 'b'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -46,8 +45,7 @@ describe('API: templates', () => {
     })
   })
 
-  // An unknown type on the list route also reaches the enum cast and 500s.
-  it.skip('rejects a list with an unknown type', () => {
+  it('rejects a list with an unknown type', () => {
     cy.api('GET', '/api/v1/templates?type=not_a_type', null, { failOnStatusCode: false })
       .then(({ status, body }) => {
         expect(status).to.eq(400)
@@ -55,8 +53,7 @@ describe('API: templates', () => {
       })
   })
 
-  // Name over 140 chars hits the DB check constraint and 500s.
-  it.skip('rejects a name over the length limit', () => {
+  it('rejects a name over the length limit', () => {
     cy.api('POST', '/api/v1/templates', {
       name: 'x'.repeat(200), type: 'email_outgoing', body: 'b'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -173,23 +170,21 @@ describe('API: templates', () => {
       })
   })
 
-  // Update of a missing row 500s instead of reporting it as not found.
-  it.skip('404s on an update of a template that does not exist', () => {
+  it('404s on an update of a template that does not exist', () => {
     cy.api('PUT', '/api/v1/templates/99999999', {
-      name: 'ghost', type: 'email_outgoing', body: 'b'
+      name: 'ghost', type: 'email_outgoing', body: reply
     }, { failOnStatusCode: false }).then(({ status, body }) => {
       expect(status).to.eq(404)
       expect(body.error_type).to.eq('NotFoundException')
     })
   })
 
-  // A second default collides with the partial unique index and 500s.
-  it.skip('rejects a second default template', () => {
+  it('rejects a second default template', () => {
     cy.api('POST', '/api/v1/templates', {
-      name: `${name}-default-a`, type: 'email_outgoing', body: 'b', is_default: true
+      name: `${name}-default-a`, type: 'email_outgoing', body: reply, is_default: true
     }).then(({ body }) => {
       cy.api('POST', '/api/v1/templates', {
-        name: `${name}-default-b`, type: 'email_outgoing', body: 'b', is_default: true
+        name: `${name}-default-b`, type: 'email_outgoing', body: reply, is_default: true
       }, { failOnStatusCode: false }).then((res) => {
         expect(res.status).to.eq(409)
         expect(res.body.error_type).to.eq('ConflictException')

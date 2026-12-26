@@ -83,7 +83,7 @@ func (c *Case) filters(state string, userID int) []string {
 	add("andamento", inProgress(state) || state == "renunciando")
 	add("prontas", state == statusConcluido)
 	add("sem_peca", state == statusSemPeca || state == statusColetado)
-	add("conferir", c.DeadlineRunning || c.FilingUncertain || c.WaiverUncertain || state == "incerto" || state == "renuncia_incerta" || state == "renuncia_parcial")
+	add("conferir", c.DeadlineRunning || c.DeadlineOpen || c.FilingUncertain || c.WaiverUncertain || state == "incerto" || state == "renuncia_incerta" || state == "renuncia_parcial")
 	add("erro", isErrorState(state))
 	add("minhas", c.OwnerID != nil && *c.OwnerID == userID)
 	return out
@@ -377,7 +377,7 @@ func (m *Manager) completed(h *Home, desks map[string]string, user User, today t
 	if !user.Manager {
 		return nil
 	}
-	ids, err := m.readers()
+	readers, err := m.readers()
 	if err != nil {
 		return err
 	}
@@ -391,7 +391,7 @@ func (m *Manager) completed(h *Home, desks map[string]string, user User, today t
 	for _, p := range people {
 		done := byUser[p.ID]
 		if done == nil {
-			if !slices.Contains(ids, p.ID) {
+			if !slices.ContainsFunc(readers, func(r reader) bool { return r.ID == p.ID }) {
 				continue
 			}
 			done = &Periods{}

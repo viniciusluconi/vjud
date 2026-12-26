@@ -21,7 +21,6 @@ import { useToday } from '@/lib/clock'
 import { clockTime, dayName } from '@/lib/dates'
 import { onSignOut } from '@/session'
 import { createStyles, easing, space, useTheme, withAlpha } from '@/theme'
-import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { bubble, Chip, DayChip, GAPS } from './Bubble'
 import { RowContext } from './context'
@@ -80,7 +79,10 @@ function Light({ id, kind }: Pick<Flash, 'id' | 'kind'>) {
       style={[
         kind === 'quoted'
           ? [styles.quoted, { backgroundColor: withAlpha(colors.primary, 0.14) }]
-          : [styles.found, { backgroundColor: fixedColors.flash[scheme] }],
+          : [
+              styles.found,
+              { backgroundColor: withAlpha(colors.warning, scheme === 'dark' ? 0.2 : 0.35) }
+            ],
         fading
       ]}
     />

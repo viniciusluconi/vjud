@@ -9,7 +9,7 @@ import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
 import { Header, HeaderAction } from '@/ui/Header'
@@ -203,8 +203,8 @@ function ContactRow({ contact, canOpen }: { contact: ContactListItem; canOpen: b
 
 const useStyles = createStyles(() => ({
   list: { paddingBottom: space(6) },
-  top: { gap: space(2), paddingHorizontal: space(4), paddingTop: space(1) },
+  top: { gap: space(2), paddingHorizontal: MARGIN, paddingTop: space(1) },
   hint: { paddingHorizontal: space(3.5) },
-  section: { paddingHorizontal: space(4), paddingTop: space(5), paddingBottom: space(1) },
+  section: { paddingHorizontal: MARGIN, paddingTop: space(5), paddingBottom: space(1) },
   old: { opacity: 0.5 }
 }))

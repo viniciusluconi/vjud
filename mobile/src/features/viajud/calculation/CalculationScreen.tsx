@@ -2,9 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, View, type HostInstance } from 'react-native'
 import { useKeyboardState, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 
-import type { CalculationOptions } from '@/api/types/calculo'
+import type { CalculationOptions, IndexStatus } from '@/api/types/calculo'
 import { useScreenQuery } from '@/api/useScreenQuery'
-import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
 import { newCalculation } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
@@ -21,6 +20,7 @@ import {
   calculationQuery,
   clearCalculation,
   createStatement,
+  updateIndexes,
   useCalculation
 } from './calculation'
 import { CalculationForm } from './CalculationForm'
@@ -105,7 +105,7 @@ function Calculation({ options, error, refresh, results, onResult }: Props) {
   const { canWrite } = useViajudAgent()
   const { result, files, running } = useCalculation()
   const form = useForm(options)
-  const indexes = useIndexUpdate(refresh)
+  const indexes = useIndexUpdate(options.status_indices)
   const { scroll, content, card, title } = useResultInView(results)
   const refreshControl = usePullToRefresh(refresh)
 
@@ -194,29 +194,29 @@ function useResultInView(results: number) {
   return { scroll, content, card, title }
 }
 
-// The update runs on the server and gives no notice of its end, so the indexes are read again after it.
-const INDEX_UPDATE_MS = 30_000
-
-function useIndexUpdate(refresh: () => Promise<unknown>) {
-  const [updating, setUpdating] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+/** useIndexUpdate asks for the update of the official indexes, and tells when one ends without all of them. */
+function useIndexUpdate({ atualizando: running, series }: IndexStatus) {
+  const [asking, setAsking] = useState(false)
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    if (wasRunning.current && !running && series.some(({ falhou }) => falhou)) {
+      toast.error(t('viajud.indexes.updateFailed'))
+    }
+    wasRunning.current = running
+  }, [running, series])
 
   const onUpdate = async () => {
-    setUpdating(true)
+    setAsking(true)
     try {
-      await viajudApi.updateIndexes()
+      await updateIndexes()
       toast.info(t('viajud.indexes.updating'))
-      timer.current = setTimeout(async () => {
-        await refresh()
-        setUpdating(false)
-      }, INDEX_UPDATE_MS)
     } catch (error) {
-      setUpdating(false)
       toast.error(error)
+    } finally {
+      setAsking(false)
     }
   }
-  return { updating, onUpdate }
+  return { updating: asking || running, onUpdate }
 }
 
 const useStyles = createStyles(() => ({

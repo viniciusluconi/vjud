@@ -18,7 +18,7 @@
             :aria-label="rating.text"
             :aria-pressed="selectedRating === rating.value"
             :disabled="isSubmitting"
-            class="h-auto min-w-0 flex-col gap-1 whitespace-normal rounded-xl px-1 py-2"
+            class="h-auto min-w-0 flex-col gap-1 whitespace-normal rounded-xl px-1 py-2 font-normal tracking-normal text-foreground"
             :class="{ 'bg-muted ring-1 ring-ring': selectedRating === rating.value }"
           >
             <span class="text-xl" aria-hidden="true">{{ rating.emoji }}</span>

@@ -172,6 +172,77 @@ func TestSendReaction(t *testing.T) {
 	}
 }
 
+// Someone who hides the number is reached by user ID, which goes in a field of its own.
+func TestSendToUserID(t *testing.T) {
+	var body map[string]any
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		decode(t, r, &body)
+		writeJSON(w, 200, sendResponse("wamid.1"))
+	})
+	const userID = "BR.13491208655302741918"
+	ctx, acc := context.Background(), testAccount()
+	for name, send := range map[string]func(to string) (string, error){
+		"text":     func(to string) (string, error) { return c.SendText(ctx, acc, to, "hello", "") },
+		"reaction": func(to string) (string, error) { return c.SendReaction(ctx, acc, to, "wamid.orig", "👍") },
+		"media": func(to string) (string, error) {
+			return c.SendMedia(ctx, acc, to, "image", "M1", "", "", "")
+		},
+		"template": func(to string) (string, error) { return c.SendTemplate(ctx, acc, to, "hello", "pt_BR", nil) },
+	} {
+		if _, err := send(userID); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, hasTo := body["to"]; hasTo || body["recipient"] != userID {
+			t.Errorf("%s to a user ID: %v", name, body)
+		}
+		if _, err := send("5545999990000"); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, hasRecipient := body["recipient"]; hasRecipient || body["to"] != "5545999990000" {
+			t.Errorf("%s to a number: %v", name, body)
+		}
+	}
+}
+
+// Only an answer from Meta tells whether a message went out.
+func TestSendWithoutAnswer(t *testing.T) {
+	const uuid = "11111111-1111-4111-8111-111111111111"
+	drop := func(w http.ResponseWriter, _ *http.Request) { panic(http.ErrAbortHandler) }
+	for name, tt := range map[string]struct {
+		handler     http.HandlerFunc
+		down        bool
+		unconfirmed bool
+	}{
+		"dropped":    {handler: drop, unconfirmed: true},
+		"too slow":   {handler: func(http.ResponseWriter, *http.Request) { time.Sleep(200 * time.Millisecond) }, unconfirmed: true},
+		"no ID":      {handler: func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]any{}) }, unconfirmed: true},
+		"unreadable": {handler: func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }, unconfirmed: true},
+		"refused":    {handler: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(400) }},
+		"broken":     {handler: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }},
+		"not there":  {handler: drop, down: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var body map[string]any
+			c, srv := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				tt.handler(w, r)
+			})
+			c.httpClient.Timeout = 100 * time.Millisecond
+			if tt.down {
+				srv.Close()
+			}
+			_, err := c.SendText(context.Background(), testAccount().ForMessage(uuid), "5545999990000", "hello", "")
+			if err == nil || errors.Is(err, ErrUnconfirmed) != tt.unconfirmed {
+				t.Fatalf("got %v", err)
+			}
+			if !tt.down && body["biz_opaque_callback_data"] != uuid {
+				t.Fatalf("Meta did not get the message's own ID: %v", body)
+			}
+		})
+	}
+}
+
 func TestSendMedia(t *testing.T) {
 	tests := []struct {
 		name        string

@@ -158,7 +158,8 @@ const uploadMedia = (conversationUUID, files) => {
   }
   return http.post('/api/v1/widget/media/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000
+    // Slow connections take minutes with a large file.
+    timeout: 900000
   })
 }
 const updateConversationLastSeen = (uuid) =>

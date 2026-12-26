@@ -89,8 +89,7 @@ describe('API: teams', () => {
     })
   })
 
-  // An empty name is accepted and a nameless team is created.
-  it.skip('rejects a create with an empty name', () => {
+  it('rejects a create with an empty name', () => {
     cy.api('POST', '/api/v1/teams', {
       name: '', timezone: 'Asia/Kolkata', conversation_assignment_type: 'Round robin'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -99,8 +98,7 @@ describe('API: teams', () => {
     })
   })
 
-  // A missing timezone is accepted and stored as an empty string.
-  it.skip('rejects a create with no timezone', () => {
+  it('rejects a create with no timezone', () => {
     cy.api('POST', '/api/v1/teams', {
       name: `notz-${stamp}`, conversation_assignment_type: 'Round robin'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -109,8 +107,7 @@ describe('API: teams', () => {
     })
   })
 
-  // Any string is accepted as a timezone, no IANA zone check.
-  it.skip('rejects a create with an unknown timezone', () => {
+  it('rejects a create with an unknown timezone', () => {
     cy.api('POST', '/api/v1/teams', {
       name: `badtz-${stamp}`, timezone: 'Not/AZone', conversation_assignment_type: 'Round robin'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -119,8 +116,7 @@ describe('API: teams', () => {
     })
   })
 
-  // An assignment type outside the enum returns 500 GeneralException.
-  it.skip('rejects a create with an unknown conversation assignment type', () => {
+  it('rejects a create with an unknown conversation assignment type', () => {
     cy.api('POST', '/api/v1/teams', {
       name: `badassign-${stamp}`, timezone: 'Asia/Kolkata', conversation_assignment_type: 'Nonsense'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -129,8 +125,7 @@ describe('API: teams', () => {
     })
   })
 
-  // A name over the column length returns 500 GeneralException.
-  it.skip('rejects a create with an over long name', () => {
+  it('rejects a create with an over long name', () => {
     cy.api('POST', '/api/v1/teams', {
       name: 't'.repeat(200), timezone: 'Asia/Kolkata', conversation_assignment_type: 'Round robin'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -139,8 +134,7 @@ describe('API: teams', () => {
     })
   })
 
-  // A duplicate name returns 500 GeneralException.
-  it.skip('rejects a duplicate name', () => {
+  it('rejects a duplicate name', () => {
     cy.api('POST', '/api/v1/teams', {
       name: renamed, timezone: 'Asia/Kolkata', conversation_assignment_type: 'Round robin'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -149,8 +143,7 @@ describe('API: teams', () => {
     })
   })
 
-  // Updating a team that does not exist returns 500 GeneralException.
-  it.skip('404s on an update to a team that does not exist', () => {
+  it('404s on an update to a team that does not exist', () => {
     cy.api('PUT', '/api/v1/teams/99999999', {
       name: 'nope', timezone: 'Asia/Kolkata', conversation_assignment_type: 'Manual'
     }, { failOnStatusCode: false }).then(({ status, body }) => {

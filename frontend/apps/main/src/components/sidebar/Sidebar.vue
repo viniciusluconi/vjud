@@ -19,7 +19,6 @@ import {
   SidebarGroup,
   SidebarInset,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -27,50 +26,26 @@ import {
   SidebarProvider
 } from '@shared-ui/components/ui/sidebar'
 import { useAppSettingsStore } from '@main/stores/appSettings'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@shared-ui/components/ui/dropdown-menu'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@shared-ui/components/ui/alert-dialog'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import MobileDrawerNav from './MobileDrawerNav.vue'
 import MobileDrawerFooter from './MobileDrawerFooter.vue'
 import ViajudSidebar from './ViajudSidebar.vue'
-import SidebarCountBadge from './SidebarCountBadge.vue'
 import { filterNavItems } from '@main/utils/nav-permissions'
-import { permissions } from '@main/constants/permissions'
 import { useDocumentVisibility, useIntervalFn, useStorage } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@main/stores/user'
 import { useConversationStore } from '@main/stores/conversation'
-import { navIconFilledMap } from '@main/constants/navIcons'
+import { navIconMap } from '@main/constants/navIcons'
 import { useIsMobile } from '@shared-ui/composables'
 
-defineProps({
-  userTeams: { type: Array, default: () => [] },
-  userViews: { type: Array, default: () => [] },
-  sharedViews: { type: Array, default: () => [] }
-})
 const userStore = useUserStore()
 const conversationStore = useConversationStore()
 const settingsStore = useAppSettingsStore()
 const route = useRoute()
 const { t } = useI18n()
+const itemLabel = (item) => t(item.titleKey, item.isTitleKeyPlural ? 2 : 1)
 const isMobile = useIsMobile()
-const emit = defineEmits(['createView', 'editView', 'deleteView'])
 
 const isActiveParent = (parentHref) => {
   return route.path.startsWith(parentHref)
@@ -78,34 +53,6 @@ const isActiveParent = (parentHref) => {
 
 const isInboxRoute = (path) => {
   return path.startsWith('/inboxes')
-}
-
-const sidebarProviderRef = ref(null)
-
-// An open mobile drawer treats taps on the view form as outside clicks and closes it.
-const closeMobileSidebar = () => sidebarProviderRef.value?.setOpenMobile(false)
-
-const openCreateViewDialog = () => {
-  closeMobileSidebar()
-  emit('createView')
-}
-
-const editView = (view) => {
-  closeMobileSidebar()
-  emit('editView', view)
-}
-
-const openDeleteConfirmation = (view) => {
-  viewToDelete.value = view
-  isDeleteOpen.value = true
-}
-
-const handleDeleteView = () => {
-  if (viewToDelete.value) {
-    emit('deleteView', viewToDelete.value)
-    isDeleteOpen.value = false
-    viewToDelete.value = null
-  }
 }
 
 const filteredAdminNavItems = computed(() => filterNavItems(adminNavItems, userStore.can))
@@ -134,17 +81,6 @@ watch(
 
 // Sidebar open state in local storage
 const sidebarOpen = useStorage('mainSidebarOpen', true)
-const teamInboxOpen = useStorage('teamInboxOpen', true)
-const viewInboxOpen = useStorage('viewInboxOpen', true)
-const sharedViewInboxOpen = useStorage('sharedViewInboxOpen', true)
-
-// Track delete confirmation dialog state
-const isDeleteOpen = ref(false)
-const viewToDelete = ref(null)
-
-const viewSidebarCount = (viewID) => {
-  return conversationStore.sidebarCounts.views?.[viewID] ?? 0
-}
 
 const visibility = useDocumentVisibility()
 const { pause, resume } = useIntervalFn(
@@ -152,8 +88,9 @@ const { pause, resume } = useIntervalFn(
   120_000,
   { immediate: false }
 )
-watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
-  if (visible === 'visible' && inbox) {
+// Every page shows the number of unread conversations, in the rail and in the tab's title.
+watch(visibility, (visible) => {
+  if (visible === 'visible') {
     conversationStore.fetchSidebarCounts()
     resume()
   } else {
@@ -164,9 +101,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
 
 <template>
   <SidebarProvider
-    ref="sidebarProviderRef"
     class="relative h-full min-h-0 overflow-hidden"
-    style="--sidebar-width: 16rem"
     :default-open="sidebarOpen"
     v-on:update:open="sidebarOpen = $event"
   >
@@ -183,7 +118,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in filteredContactsNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
+                    <component :is="navIconMap[item.icon]" v-if="item.icon" aria-hidden="true" />
                     <span>{{ t(item.allLabelKey) }}</span>
                   </router-link>
                 </SidebarMenuButton>
@@ -214,8 +149,8 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in filteredReportsNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
-                    <span>{{ t(item.titleKey) }}</span>
+                    <component :is="navIconMap[item.icon]" v-if="item.icon" aria-hidden="true" />
+                    <span>{{ itemLabel(item) }}</span>
                   </router-link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -245,7 +180,8 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                   asChild
                 >
                   <router-link :to="item.href">
-                    <span>{{ t(item.titleKey) }}</span>
+                    <component :is="navIconMap[item.icon]" v-if="item.icon" aria-hidden="true" />
+                    <span>{{ itemLabel(item) }}</span>
                   </router-link>
                 </SidebarMenuButton>
 
@@ -257,18 +193,20 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                 >
                   <CollapsibleTrigger as-child>
                     <SidebarMenuButton :isActive="isActiveParent(item.href)">
-                      <span>{{ t(item.titleKey, item.isTitleKeyPlural === true ? 2 : 1) }}</span>
-                      <BetaBadge v-if="item.badge" class="ml-1.5">
-                        {{ item.badge }}
+                      <component :is="navIconMap[item.icon]" aria-hidden="true" />
+                      <span class="truncate">{{ itemLabel(item) }}</span>
+                      <BetaBadge v-if="item.badgeKey" class="-ml-2">
+                        {{ t(item.badgeKey) }}
                       </BetaBadge>
                       <IconChevronRight
-                        class="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+                        class="ml-auto !size-5 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+                        aria-hidden="true"
                       />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <!-- Sub-items: text only, smaller than the groups. -->
-                    <SidebarMenuSub class="gap-0.5">
+                    <SidebarMenuSub>
                       <SidebarMenuSubItem v-for="child in item.children" :key="child.titleKey">
                         <SidebarMenuButton
                           size="sm"
@@ -276,9 +214,7 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
                           asChild
                         >
                           <router-link :to="child.href">
-                            <span>{{
-                              t(child.titleKey, child.isTitleKeyPlural === true ? 2 : 1)
-                            }}</span>
+                            <span>{{ itemLabel(child) }}</span>
                           </router-link>
                         </SidebarMenuButton>
                       </SidebarMenuSubItem>
@@ -304,13 +240,10 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
               <SidebarMenuItem v-for="item in accountNavItems" :key="item.titleKey">
                 <SidebarMenuButton :isActive="isActiveParent(item.href)" asChild>
                   <router-link :to="item.href">
-                    <component :is="navIconFilledMap[item.icon]" v-if="item.icon" />
-                    <span>{{ t(item.titleKey) }}</span>
+                    <component :is="navIconMap[item.icon]" v-if="item.icon" aria-hidden="true" />
+                    <span>{{ itemLabel(item) }}</span>
                   </router-link>
                 </SidebarMenuButton>
-                <SidebarMenuAction>
-                  <span class="sr-only">{{ item.description }}</span>
-                </SidebarMenuAction>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
@@ -335,24 +268,6 @@ watch([visibility, () => isInboxRoute(route.path)], ([visible, inbox]) => {
       <slot></slot>
     </SidebarInset>
   </SidebarProvider>
-
-  <!-- View Delete Confirmation Dialog -->
-  <AlertDialog v-model:open="isDeleteOpen">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ t('globals.messages.areYouAbsolutelySure') }}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {{ t('confirm.deleteView') }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" @click="handleDeleteView">
-          {{ t('globals.messages.delete') }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
 </template>
 
 <style scoped>

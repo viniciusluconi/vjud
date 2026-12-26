@@ -5,12 +5,14 @@ import { t, tAny } from '@/i18n'
 import {
   formatWhen,
   kindLabelKey,
+  kindTone,
   quoteText,
   threadMeta,
   threadOutcome,
   type ThreadAction,
   type ThreadQuote
 } from '@/shared/atendimento'
+import type { TextColor } from '@/theme'
 
 // The conversation between an AI assistant and the team: its texts and how it is laid out. What each message is, its
 // buttons and what became of it are the web's rules.
@@ -29,6 +31,14 @@ export function kindLabel(message: AIThreadMessage): string {
   const key = kindLabelKey(message)
   return key && t(key)
 }
+
+const KIND_COLORS = {
+  destructive: 'destructive',
+  success: 'successText',
+  primary: 'primaryText'
+} as const
+/** kindColor is what the kind of a message is written in. */
+export const kindColor = (message: AIThreadMessage): TextColor => KIND_COLORS[kindTone(message)]
 
 /** whenText is "hoje às 14:05", "amanhã às 10:00" or "qui., 24/12 às 10:00"; empty without a date. */
 export const whenText = (value: ISODate | null | undefined, today: Date) =>

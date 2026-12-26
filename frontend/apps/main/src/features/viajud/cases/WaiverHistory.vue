@@ -6,7 +6,7 @@
         :key="record.id"
         class="space-y-1.5 py-3 first:pt-1 last:pb-0"
       >
-        <p class="font-medium [overflow-wrap:anywhere]">{{ record.ato?.evento }}</p>
+        <p class="font-semibold [overflow-wrap:anywhere]">{{ record.ato?.evento }}</p>
         <p class="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {{
             [record.ato?.data_envio, record.ato?.linhas?.[0] || record.ato?.parte_juizo]
@@ -21,7 +21,7 @@
           {{ record.mensagem }}
         </NoteBox>
         <p v-else-if="record.mensagem">{{ record.mensagem }}</p>
-        <p v-if="record.recibo" class="font-medium">
+        <p v-if="record.recibo" class="font-semibold">
           {{ t('viajud.message.receipt', { receipt: record.recibo }) }}
         </p>
         <p class="text-xs text-muted-foreground">

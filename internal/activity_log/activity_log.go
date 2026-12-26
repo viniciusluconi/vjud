@@ -61,7 +61,7 @@ func (m *Manager) GetAll(order, orderBy, filtersJSON string, page, pageSize int,
 	query, qArgs, err := m.makeQuery(page, pageSize, order, orderBy, filtersJSON, location)
 	if err != nil {
 		m.lo.Error("error creating activity log list query", "error", err)
-		return nil, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return nil, envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.invalidFilters"), nil)
 	}
 
 	// Start a read-only txn.
@@ -78,6 +78,9 @@ func (m *Manager) GetAll(order, orderBy, filtersJSON string, page, pageSize int,
 	var activityLogs = make([]models.ActivityLog, 0)
 	if err := tx.Select(&activityLogs, query, qArgs...); err != nil {
 		m.lo.Error("error fetching activity logs", "error", err)
+		if dbutil.IsInvalidValueError(err) {
+			return nil, envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.invalidFilters"), nil)
+		}
 		return nil, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return activityLogs, nil

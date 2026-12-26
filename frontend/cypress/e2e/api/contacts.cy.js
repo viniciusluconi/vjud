@@ -199,8 +199,7 @@ describe('API: contacts', () => {
     })
   })
 
-  // A note on a missing contact hits the foreign key and comes back as a 500 GeneralException.
-  it.skip('rejects a note on a contact that does not exist', () => {
+  it('rejects a note on a contact that does not exist', () => {
     cy.api('POST', '/api/v1/contacts/99999999/notes', { note: 'orphan' }, {
       failOnStatusCode: false
     }).then(({ status, body }) => {

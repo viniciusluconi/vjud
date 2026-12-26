@@ -207,7 +207,7 @@ func (m *Manager) Create(name, description string, firstResponseTime, resolution
 	var result models.SLAPolicy
 	if err := m.q.InsertSLAPolicy.Get(&result, name, description, firstResponseTime, resolutionTime, nextResponseTime, notifications); err != nil {
 		m.lo.Error("error inserting SLA", "error", err)
-		return models.SLAPolicy{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.SLAPolicy{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }
@@ -217,7 +217,7 @@ func (m *Manager) Update(id int, name, description string, firstResponseTime, re
 	var result models.SLAPolicy
 	if err := m.q.UpdateSLAPolicy.Get(&result, id, name, description, firstResponseTime, resolutionTime, nextResponseTime, notifications); err != nil {
 		m.lo.Error("error updating SLA", "error", err)
-		return models.SLAPolicy{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.SLAPolicy{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }

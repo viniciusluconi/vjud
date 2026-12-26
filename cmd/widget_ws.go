@@ -170,9 +170,11 @@ func handleWidgetWS(r *fastglue.Request) error {
 
 				joinedClient, joinedLiveChat, joinedInboxUUID, joinedUserID, err := handleInboxJoin(app, sc, msg.Data, msg.Token, clientIP)
 				if err != nil {
+					// Without a join nothing would ever arrive here, so the widget is made to connect again.
 					app.lo.Debug("error handling widget join", "error", err)
 					sendWidgetError(sc, "Failed to join conversation")
-					continue
+					_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseTryAgainLater, "Failed to join conversation"), time.Now().Add(wsWriteDeadline))
+					return
 				}
 				client = joinedClient
 				liveChat = joinedLiveChat

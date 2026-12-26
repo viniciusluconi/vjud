@@ -1,12 +1,12 @@
 <template>
   <div
     v-if="items.length > 0"
-    class="conversation-reference-list max-h-60 overflow-y-auto rounded-[18px] border bg-popover p-1.5 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]"
+    :class="[MENU_SURFACE, 'conversation-reference-list max-h-60 overflow-y-auto p-1 text-sm']"
   >
     <button
       v-for="(item, index) in items"
       :key="item.id"
-      class="conversation-reference-item w-full rounded-xl text-left px-2.5 py-2"
+      class="conversation-reference-item w-full rounded-lg px-[11px] py-2 text-left"
       :class="index === selectedIndex ? 'is-selected bg-[var(--chat-hover)]' : 'can-hover:hover:bg-[var(--chat-hover)]'"
       @click="selectItem(index)"
     >
@@ -18,7 +18,7 @@
       </div>
     </button>
   </div>
-  <div v-else class="conversation-reference-list rounded-[18px] border bg-popover px-4 py-3 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]">
+  <div v-else :class="[MENU_SURFACE, 'conversation-reference-list px-4 py-3']">
     <span v-if="query.length < MIN_REFERENCE_QUERY_LENGTH" class="text-sm text-muted-foreground">
       {{
         $t('search.minQueryLength', {
@@ -35,6 +35,7 @@
 <script setup>
 import { ref, watch, nextTick } from 'vue'
 import { MIN_REFERENCE_QUERY_LENGTH } from './conversationReference'
+import { MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },

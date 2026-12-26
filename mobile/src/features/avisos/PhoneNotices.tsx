@@ -5,7 +5,7 @@ import { Linking, Pressable, View } from 'react-native'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { routes } from '@/navigation/routes'
-import { createStyles, greyFill, space } from '@/theme'
+import { MARGIN, createStyles, greyFill, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
 import { BLOCK_RADIUS, NoteBox } from '@/ui/Card'
 import { Group, SwitchRow } from '@/ui/rows'
@@ -193,7 +193,7 @@ const useStyles = createStyles((colors) => ({
   missing: {
     flexDirection: 'row',
     gap: space(3),
-    marginHorizontal: space(4),
+    marginHorizontal: MARGIN,
     marginTop: space(4),
     paddingLeft: space(4),
     paddingVertical: space(3),

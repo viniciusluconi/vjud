@@ -10,7 +10,7 @@
       <header
         class="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-3 pt-[env(safe-area-inset-top)] sm:px-4"
       >
-        <DialogTitle class="min-w-0 flex-1 truncate text-sm font-medium leading-5">
+        <DialogTitle class="min-w-0 flex-1 truncate text-sm font-semibold leading-5">
           {{ file?.name }}
         </DialogTitle>
         <DialogDescription class="sr-only">{{ t('viajud.viewer.description') }}</DialogDescription>
@@ -47,8 +47,8 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,

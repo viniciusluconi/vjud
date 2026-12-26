@@ -1,7 +1,8 @@
 <template>
   <!-- A conversation and the panel on its right. The border between them is dragged to give the panel
        more or less room, or past its narrowest to close it; dragged back before letting go, it opens
-       again. Customers' conversations and Juno's share the width it was left with. -->
+       again. Customers' conversations and Juno's share the width it was left with. As in WhatsApp Web,
+       it slides in while the conversation gives it room, and closes at once. -->
   <ResizablePanelGroup
     ref="groupRef"
     direction="horizontal"
@@ -12,6 +13,7 @@
       :order="1"
       :min-size="100 - PANEL_MAX_PERCENT"
       class="min-w-0 overflow-hidden bg-card"
+      :class="{ [SLIDE_CLASS]: slidingTo }"
     >
       <slot />
     </ResizablePanel>
@@ -34,10 +36,14 @@
         :collapsible="true"
         :collapsed-size="0"
         class="min-w-0 overflow-hidden bg-card"
+        :class="{ [SLIDE_CLASS]: slidingTo }"
         @collapse="onDragged(false)"
         @expand="onDragged(true)"
       >
-        <slot name="panel" />
+        <!-- At its final width from the start, so nothing in it wraps on the way in. -->
+        <div class="h-full" :style="slidingTo ? { width: `${slidingTo}px` } : undefined">
+          <slot name="panel" />
+        </div>
       </ResizablePanel>
     </template>
   </ResizablePanelGroup>
@@ -49,12 +55,14 @@ export const PANEL_BESIDE_MIN_PX = 640
 </script>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useElementSize, useStorage } from '@vueuse/core'
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@shared-ui/components/ui/resizable'
 
 const PANEL_MIN_PX = 240
 const PANEL_MAX_PERCENT = 45
+const SLIDE_MS = 200
+const SLIDE_CLASS = 'transition-[flex-grow] duration-200 ease-panel motion-reduce:transition-none'
 
 defineProps({
   // False where the two do not fit side by side and the panel is shown some other way.
@@ -79,7 +87,23 @@ const applyState = () => {
   if (open.value) panelRef.value?.resize(percent(panelWidth.value))
   else panelRef.value?.collapse()
 }
-watch(open, applyState)
+
+// The panel's width while it slides in, and 0 at rest.
+const slidingTo = ref(0)
+let slideTimer = 0
+const endSlide = () => {
+  clearTimeout(slideTimer)
+  slidingTo.value = 0
+}
+watch(open, (isOpen) => {
+  endSlide()
+  if (isOpen && laidOut.value && !resizing.value) {
+    slidingTo.value = (percent(panelWidth.value) / 100) * groupWidth.value
+    slideTimer = setTimeout(endSlide, SLIDE_MS)
+  }
+  applyState()
+})
+onBeforeUnmount(endSlide)
 // The window or the conversation list gave the two more or less room, or another conversation's
 // panel was resized. Post: once the group knows the new limits.
 watch([laidOut, panelWidth, groupWidth], () => resizing.value || applyState(), { flush: 'post' })

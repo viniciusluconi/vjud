@@ -1,8 +1,8 @@
 <script setup>
 import * as z from 'zod'
 import { computed, provide } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { FieldArray, FieldContextKey, useField } from 'vee-validate'
 import { beautifyObjectName, getBaseType } from './utils'
 import AutoFormField from './AutoFormField.vue'

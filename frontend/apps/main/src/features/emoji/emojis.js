@@ -1,6 +1,6 @@
 // The emoji of the panel's picker: which there are, how one is found and in which skin tone it goes.
 import { useStorage } from '@vueuse/core'
-import { foldText } from '@main/features/viajud/lib/text'
+import { foldText } from '@shared-ui/utils/foldText'
 
 const RECENT_MAX = 24
 

@@ -11,7 +11,7 @@
         class="flex flex-col items-center gap-1 text-center"
       >
         <span :class="valueClass">{{ item }}</span>
-        <span class="text-xs text-muted-foreground">{{ labels[key] }}</span>
+        <span class="text-sm leading-5 text-muted-foreground">{{ labels[key] }}</span>
       </div>
     </div>
   </div>
@@ -35,18 +35,18 @@ const filteredCounts = computed(() => {
 
 const gridClass = computed(() => {
   const cols = {
-    2: 'grid-cols-1 sm:grid-cols-2',
+    2: 'grid-cols-2',
     3: 'grid-cols-1 sm:grid-cols-3',
-    4: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4',
-    5: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-5'
+    4: 'grid-cols-2 md:grid-cols-4',
+    5: 'grid-cols-2 md:grid-cols-5'
   }
   return `grid gap-6 ${cols[props.columns] || cols[4]}`
 })
 
 const valueClass = computed(() => {
   const sizes = {
-    default: 'text-2xl font-bold tabular-nums',
-    large: 'text-3xl font-bold tracking-tight tabular-nums'
+    default: 'text-2xl leading-8 tabular-nums',
+    large: 'text-[32px] leading-10 tabular-nums'
   }
   return sizes[props.size] || sizes.default
 })

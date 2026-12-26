@@ -5,7 +5,7 @@
         <FormLabel>{{ $t('admin.team.emoji') }}</FormLabel>
         <EmojiButton v-model:open="isEmojiPickerVisible" @select="onSelectEmoji">
           <FormControl>
-            <Button type="button" variant="outline" class="w-full font-normal">
+            <Button type="button" variant="field" class="w-full justify-center">
               {{ componentField.modelValue }}
             </Button>
           </FormControl>
@@ -18,7 +18,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.name', 1) }}</FormLabel>
           <FormControl>
-            <Input type="text" v-bind="componentField" />
+            <Input maxlength="140" type="text" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -214,19 +214,13 @@ const fetchBusinessHours = async () => {
     const response = await api.getAllBusinessHours()
     businessHours.value = response.data.data
   } catch (error) {
-    const toastPayload =
-      error.response.status === 403
-        ? {
-            title: t('globals.terms.unAuthorized'),
-            variant: 'destructive',
-            description: t('admin.team.noPermissionBusinessHours')
-          }
-        : {
-            title: t('admin.team.couldNotFetchBusinessHours'),
-            variant: 'destructive',
-            description: handleHTTPError(error).message
-          }
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, toastPayload)
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      variant: 'destructive',
+      description:
+        error.response?.status === 403
+          ? t('admin.team.noPermissionBusinessHours')
+          : `${t('admin.team.couldNotFetchBusinessHours')}. ${handleHTTPError(error).message}`
+    })
   }
 }
 onMounted(fetchBusinessHours)

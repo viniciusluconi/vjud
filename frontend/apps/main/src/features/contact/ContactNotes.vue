@@ -3,16 +3,15 @@
     <!-- Header -->
     <!-- In the conversation's contact panel the title is a section heading, as in WhatsApp. -->
     <div class="flex items-center justify-between" :class="compact ? 'min-h-8 gap-2' : 'mb-4'">
-      <span :class="compact ? 'text-sm text-muted-foreground' : 'ui-heading'">
+      <span :class="compact ? 'text-sm font-semibold tracking-label text-muted-foreground' : 'ui-heading'">
         {{ $t('globals.terms.note', 2) }}
       </span>
       <Button
         type="button"
-        variant="outline"
-        :size="compact ? 'xs' : 'sm'"
+        :variant="compact ? 'ghost' : 'outline'"
+        size="sm"
         @click="startAddingNote"
         v-if="!isAddingNote && !isLoading && (notes.length !== 0 || compact) && userStore.can('contact_notes:write')"
-        :class="compact ? 'gap-1 text-xs' : 'hover:bg-primary/10 hover:border-primary/30'"
       >
         <IconAdd />
         {{ $t('contact.newNote') }}
@@ -31,10 +30,11 @@
     <div v-if="isAddingNote && userStore.can('contact_notes:write')">
       <form @submit.prevent="addOrUpdateNote" @keydown.ctrl.enter="addOrUpdateNote">
         <div class="space-y-4">
-          <div class="box p-2 h-52 min-h-52">
+          <div class="h-52 min-h-52 rounded-lg border border-input p-2 transition-colors focus-within:border-primary">
             <Editor
               v-model:htmlContent="newNote"
               @update:htmlContent="(value) => (newNote = value)"
+              :auto-focus="askedForForm"
               :placeholder="t('editor.hint.newLineSend')"
             />
           </div>
@@ -42,7 +42,7 @@
             <Button type="button" variant="outline" @click="cancelAddNote">
               {{ $t('globals.messages.cancel') }}
             </Button>
-            <Button type="submit" :disabled="!newNote.trim() || isSaving" :isLoading="isSaving">
+            <Button type="submit" :disabled="!hasContent(newNote) || isSaving" :isLoading="isSaving">
               {{ $t('contact.saveNote') }}
             </Button>
           </div>
@@ -55,18 +55,18 @@
       <Card
         v-for="note in visibleNotes"
         :key="note.id"
-        class="overflow-hidden hover:border-border transition-[border-color,box-shadow] duration-200 box hover:shadow-md"
+        class="overflow-hidden rounded-lg border-transparent bg-private"
       >
         <!-- Header -->
-        <CardHeader :class="compact ? 'p-3 pb-2' : 'bg-background border-b p-2'">
+        <CardHeader :class="compact ? 'p-3 pb-2' : 'px-4 pb-2 pt-3'">
           <div class="flex items-center justify-between">
             <div class="flex items-center" :class="compact ? 'space-x-2 min-w-0' : 'space-x-3'">
-              <Avatar :class="compact ? 'h-5 w-5' : 'border shadow-sm'">
+              <Avatar :class="compact ? 'size-6' : 'size-10'">
                 <AvatarImage :src="note.avatar_url" />
                 <AvatarFallback :name="`${note.first_name || ''} ${note.last_name || ''}`" />
               </Avatar>
               <div v-if="compact" class="flex items-center gap-1.5 min-w-0 text-xs">
-                <span class="font-medium text-foreground truncate">
+                <span class="truncate font-semibold text-foreground">
                   {{ note.first_name }} {{ note.last_name }}
                 </span>
                 <span class="text-muted-foreground">·</span>
@@ -75,13 +75,10 @@
                 </span>
               </div>
               <div v-else>
-                <p class="text-sm font-medium text-foreground">
+                <p class="text-sm font-semibold leading-5 text-foreground">
                   {{ note.first_name }} {{ note.last_name }}
                 </p>
-                <p class="text-xs text-muted-foreground flex items-center">
-                  <IconSchedule class="h-3 w-3 mr-1 inline-block opacity-70" />
-                  {{ formatDate(note.created_at) }}
-                </p>
+                <p class="text-xs leading-4 text-muted-foreground">{{ formatDate(note.created_at) }}</p>
               </div>
             </div>
             <!-- Allow owner and `Admin` to delete any note -->
@@ -94,23 +91,17 @@
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon-xs"
-                  class="rounded-full"
-                  :class="compact ? '-mr-1' : ''"
+                  size="icon-sm"
+                  class="-mr-1"
                 >
                   <IconMoreVert />
                   <span class="sr-only">{{ $t('globals.terms.openMenu') }}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" class="w-[180px]">
-                <DropdownMenuItem
-                  @click="promptDeleteNote(note.id)"
-                  class="text-destructive cursor-pointer"
-                >
-                  <IconDelete class="size-[15px] mr-2" />
-                  {{
-                    $t('contact.deleteNote')
-                  }}
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem @click="promptDeleteNote(note.id)">
+                  <IconDelete aria-hidden="true" />
+                  {{ $t('contact.deleteNote') }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -118,7 +109,7 @@
         </CardHeader>
 
         <!-- Note content -->
-        <CardContent :class="compact ? 'px-3 pb-3 pt-0' : 'pt-4 pb-5'">
+        <CardContent :class="compact ? 'px-3 pb-3 pt-0' : 'px-4 pb-4 pt-0'">
           <Letter
             :html="note.note"
             :allowedSchemas="['cid', 'https', 'http', 'mailto']"
@@ -154,7 +145,7 @@
       <div v-if="compact" class="text-center text-sm text-muted-foreground py-4">
         {{ $t('contact.notes.empty') }}
       </div>
-      <div v-else class="box border-dashed p-10 text-center bg-muted/50 mt-6">
+      <div v-else class="mt-6 p-10 text-center">
         <div class="flex flex-col items-center">
           <h3 class="ui-heading mt-2">
             {{ $t('contact.notes.empty') }}
@@ -179,6 +170,8 @@
 
 <script>
 const notesCache = new Map()
+// Notes being written, by contact: they wait while another contact is on screen.
+const noteDrafts = new Map()
 </script>
 
 <script setup>
@@ -204,15 +197,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
-import IconSchedule from '~icons/material-symbols/schedule-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS, CONTACT_ACTIONS } from '@main/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
+import { getTextFromHTML } from '@shared-ui/utils/string.js'
 import { useUserStore } from '@main/stores/user'
 import { Letter } from 'vue-letter'
 import api from '@main/api'
@@ -226,6 +219,8 @@ const userStore = useUserStore()
 const notes = ref([])
 const isAddingNote = ref(false)
 const newNote = ref('')
+// A note left halfway opens by itself, and must not take the keyboard from the message being written.
+const askedForForm = ref(false)
 const isLoading = ref(false)
 const isSaving = ref(false)
 const noteToDelete = ref(null)
@@ -266,7 +261,11 @@ const fetchNotes = async (contactId = props.contactId, { useCache = true } = {})
 const formatDate = (date) => format(new Date(date), 'PPP p')
 const relativeDate = (date) => formatDistanceToNow(new Date(date), { addSuffix: true })
 
+// An emptied editor still holds "<p></p>".
+const hasContent = (html) => Boolean(getTextFromHTML(html)) || /<img\b/i.test(html)
+
 const startAddingNote = () => {
+  askedForForm.value = true
   isAddingNote.value = true
 }
 
@@ -280,17 +279,19 @@ onUnmounted(() => emitter.off(EMITTER_EVENTS.CONTACT_ACTION, onPaletteAction))
 const cancelAddNote = () => {
   isAddingNote.value = false
   newNote.value = ''
+  noteDrafts.delete(props.contactId)
 }
 
 const addOrUpdateNote = async () => {
   const targetId = props.contactId
-  if (!targetId || isSaving.value) return
+  if (!targetId || isSaving.value || !hasContent(newNote.value)) return
   isSaving.value = true
   try {
     await api.createContactNote(targetId, { note: newNote.value })
     notesCache.delete(targetId)
+    if (props.contactId === targetId) cancelAddNote()
+    else noteDrafts.delete(targetId)
     await fetchNotes(props.contactId, { useCache: false })
-    cancelAddNote()
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -336,10 +337,20 @@ const visibleNotes = computed(() => {
 
 const showEmpty = computed(() => notes.value.length === 0 && !isAddingNote.value && !isLoading.value)
 
-watch(() => props.contactId, (newId) => {
+const keepDraft = (contactId) => {
+  if (!contactId || !isAddingNote.value) return
+  if (hasContent(newNote.value)) noteDrafts.set(contactId, newNote.value)
+  else noteDrafts.delete(contactId)
+}
+onUnmounted(() => keepDraft(props.contactId))
+
+watch(() => props.contactId, (newId, oldId) => {
   latestFetchId.value++
   showAll.value = false
-  cancelAddNote()
+  keepDraft(oldId)
+  askedForForm.value = false
+  newNote.value = noteDrafts.get(newId) || ''
+  isAddingNote.value = noteDrafts.has(newId)
   if (!newId) {
     notes.value = []
     isLoading.value = false

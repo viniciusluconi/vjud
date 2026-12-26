@@ -3,7 +3,7 @@ import { useWindowDimensions, View } from 'react-native'
 import type { ViajudHome } from '@/api/types/viajud'
 import { t } from '@/i18n'
 import { isoDayToBR } from '@/shared/viajud'
-import { createStyles, greyFill, radius, space, withAlpha, type ColorName } from '@/theme'
+import { createStyles, greyFill, radius, space, type TextColor } from '@/theme'
 import { Group, Row } from '@/ui/rows'
 import { Text } from '@/ui/Text'
 import { useCourts } from '../courts'
@@ -14,10 +14,10 @@ import { Section } from './Section'
 
 const BANDS = [
   ['vencido', 'destructive'],
-  ['hoje', 'warning600'],
-  ['amanha', 'warning600'],
+  ['hoje', 'warningText'],
+  ['amanha', 'warningText'],
   ['semana', 'foreground']
-] as const satisfies [keyof ViajudHome['prazos'], ColorName][]
+] as const satisfies [keyof ViajudHome['prazos'], TextColor][]
 
 const NEAR = 2
 /** With letters larger than this, the four bands take two lines. */
@@ -77,7 +77,7 @@ function Band({
 }: {
   label: string
   total: number
-  color: ColorName
+  color: TextColor
   wide: boolean
 }) {
   const styles = useStyles()
@@ -111,7 +111,7 @@ function Next({ entry }: { entry: ViajudHome['proximas'][number] }) {
       id={id}
       number={numero}
       lead={when}
-      color={near ? 'warning600' : 'foreground'}
+      color={near ? 'warningText' : 'foreground'}
       text={about}
       leading={<Day day={data} near={near} />}
       label={[numero, when, isoDayToBR(data), about].join(', ')}
@@ -122,13 +122,13 @@ function Next({ entry }: { entry: ViajudHome['proximas'][number] }) {
 /** Day is a page of a calendar. */
 function Day({ day, near }: { day: string; near: boolean }) {
   const styles = useStyles()
-  const color = near ? 'warning600' : 'mutedForeground'
+  const color = near ? 'warningText' : 'mutedForeground'
   return (
     <View style={[styles.day, near && styles.near]}>
       <Text size="11" weight="semibold" color={color} uppercase>
         {shortMonth(day)}
       </Text>
-      <Text size="lg" weight="semibold" color={near ? 'warning600' : 'foreground'}>
+      <Text size="lg" weight="semibold" color={near ? 'warningText' : 'foreground'}>
         {day.slice(-2)}
       </Text>
     </View>
@@ -157,5 +157,5 @@ const useStyles = createStyles((colors) => ({
     borderCurve: 'continuous',
     backgroundColor: greyFill(colors)
   },
-  near: { backgroundColor: withAlpha(colors.warning, 0.14) }
+  near: { backgroundColor: colors.warningSoft }
 }))

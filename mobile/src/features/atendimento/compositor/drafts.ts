@@ -62,13 +62,19 @@ const keyOf = ({ conversation, kind }: Slot) => `${conversation}::${kind}`
 
 const read = new WeakMap<Draft, Content>()
 
-function fromDraft(draft: Draft, rich: boolean): Content {
+/** What was typed here, as it was typed: the server's HTML does not have every space nor every blank line. */
+const typed = new Map<string, Pick<Content, 'text' | 'tokens'> & { html: string }>()
+
+function fromDraft(draft: Draft, slot: Slot): Content {
   const known = read.get(draft)
   if (known) return known
   const { attachments, macro_id: id = 0, macro_actions: actions } = draft.meta ?? {}
   const usable = (actions ?? []).filter(({ type, value }) => type && Array.isArray(value))
+  const here = typed.get(keyOf(slot))
   const content: Content = {
-    ...contentFromHtml(draft.content ?? '', rich),
+    ...contentFromHtml(draft.content ?? '', slot.rich),
+    // Continued in the web, it is another one.
+    ...(here?.html === draft.content ? { text: here.text, tokens: here.tokens } : {}),
     files: (attachments ?? []).map((media) => ({
       key: media.uuid,
       name: media.filename,
@@ -94,7 +100,7 @@ export function contentOf(slot: Slot): Content {
   const local = useDrafts.getState().contents[keyOf(slot)]
   if (local) return local
   const saved = savedDraft(slot)
-  return saved ? fromDraft(saved, slot.rich) : EMPTY
+  return saved ? fromDraft(saved, slot) : EMPTY
 }
 
 /** useContent follows what is written in a place, on this phone or in a draft from elsewhere. */
@@ -102,7 +108,7 @@ export function useContent(slot: Slot): Content {
   const local = useDrafts(({ contents }) => contents[keyOf(slot)])
   const { data } = useQuery(draftsQuery)
   const saved = data?.find(isOf(slot))
-  return local ?? (saved ? fromDraft(saved, slot.rich) : EMPTY)
+  return local ?? (saved ? fromDraft(saved, slot) : EMPTY)
 }
 
 /** startingKind picks what to open: where something was already written, and then what was used last. */
@@ -304,6 +310,11 @@ function forget(slot: Slot, signature: string) {
       local.files.some(({ media }) => !media) ||
       sign(draftOf(slot, local)) !== signature)
   if (unsaved || held.get(key)?.size) return
+  if (local) {
+    typed.set(key, { html: htmlOf(local, slot.rich), text: local.text, tokens: local.tokens })
+    const saved = savedDraft(slot)
+    if (saved) read.delete(saved)
+  }
   slots.delete(key)
   signatures.delete(key)
   useDrafts.setState(({ contents: { [key]: _, ...contents } }) => ({ contents }))
@@ -334,6 +345,7 @@ onSignOut(() => {
   slots.clear()
   held.clear()
   signatures.clear()
+  typed.clear()
   // The one on its way no longer answers.
   queue = Promise.resolve()
   useDrafts.setState({ contents: {}, open: {}, last: {} })

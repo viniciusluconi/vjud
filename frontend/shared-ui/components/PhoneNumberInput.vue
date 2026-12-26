@@ -10,7 +10,7 @@
           <FormControl>
             <ComboBox
               v-bind="fieldBinding(componentField, handleChange, meta)"
-              :items="allCountries"
+              :items="countries"
               :placeholder="t('globals.terms.select')"
               button-class="w-auto rounded-r-none border-r-0 bg-transparent"
             >
@@ -70,7 +70,7 @@
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from './ui/form'
 import { Input } from './ui/input'
 import ComboBox from './ui/combobox/ComboBox.vue'
-import { countryCallingOptions as allCountries } from '@shared-ui/constants/countries.js'
+import { useCountries } from '@shared-ui/composables/useCountries'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
@@ -83,6 +83,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const countries = useCountries()
 
 const fieldBinding = (componentField, handleChange, meta) => {
   if (!props.deferValidation) return componentField

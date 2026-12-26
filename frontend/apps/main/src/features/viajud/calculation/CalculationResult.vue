@@ -96,7 +96,7 @@
           v-for="line in lines"
           :key="line.label"
           class="flex justify-between gap-4"
-          :class="{ 'border-t border-border pt-1.5 font-medium': line.strong }"
+          :class="{ 'border-t border-border pt-1.5 font-semibold': line.strong }"
         >
           <dt>{{ line.label }}</dt>
           <dd class="whitespace-nowrap tabular-nums">{{ format.money(line.value) }}</dd>
@@ -104,7 +104,7 @@
       </dl>
       <p class="flex items-baseline justify-between gap-4 rounded-lg bg-accent px-3.5 py-3">
         <span class="font-semibold">{{ t('viajud.calc.grandTotal') }}</span>
-        <strong class="whitespace-nowrap text-xl font-bold tabular-nums">{{
+        <strong class="whitespace-nowrap text-[22px] font-normal leading-7 tabular-nums">{{
           format.money(result.total)
         }}</strong>
       </p>
@@ -176,16 +176,16 @@ defineExpose({ show })
   @apply px-3 py-2.5 align-top tabular-nums;
 }
 .calc-table thead {
-  @apply border-b border-border bg-muted/40 text-muted-foreground;
+  @apply border-b text-muted-foreground;
 }
 .calc-table thead th {
-  @apply align-bottom font-medium;
+  @apply align-bottom font-semibold;
 }
 .calc-table tbody tr {
-  @apply border-b border-border/60 last:border-0;
+  @apply border-b last:border-0;
 }
 .calc-table tfoot {
-  @apply border-t border-border bg-muted/40 font-medium;
+  @apply border-t bg-muted font-semibold;
 }
 .calc-table .number {
   @apply whitespace-nowrap text-right;

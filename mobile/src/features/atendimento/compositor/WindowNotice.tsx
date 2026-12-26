@@ -118,7 +118,7 @@ export function BarNotice({
           accessibilityRole="button"
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <Text size="xs" weight="semibold" color="primary">
+          <Text size="xs" weight="semibold" color="primaryText">
             {t('globals.messages.sendTemplate')}
           </Text>
         </Pressable>

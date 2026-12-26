@@ -1,8 +1,6 @@
 package main
 
 import (
-	"encoding/csv"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -16,28 +14,9 @@ const importNSTags = "tags"
 func handleImportTags(r *fastglue.Request) error {
 	var app = r.Context.(*App)
 
-	file, err := r.RequestCtx.FormFile("file")
+	records, err := readImportCSV(r, "name")
 	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", "{globals.terms.file}"), nil, envelope.InputError)
-	}
-
-	fileContent, err := file.Open()
-	if err != nil {
-		app.lo.Error("error opening uploaded file", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
-	}
-	defer fileContent.Close()
-
-	reader := csv.NewReader(fileContent)
-	reader.TrimLeadingSpace = true
-	records, err := reader.ReadAll()
-	if err != nil {
-		app.lo.Debug("tag import rejected: invalid CSV", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("validation.invalidCsvFile"), nil, envelope.InputError)
-	}
-
-	if len(records) < 2 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("importer.csvMustContainHeadersAndData"), nil, envelope.InputError)
+		return sendErrorEnvelope(r, err)
 	}
 
 	err = app.importer.Submit(importNSTags, func() error {
@@ -61,20 +40,13 @@ func handleGetTagImportStatus(r *fastglue.Request) error {
 }
 
 func processTagImport(app *App, records [][]string) error {
-	headerMap := make(map[string]int)
-	for i, h := range records[0] {
-		headerMap[strings.TrimSpace(strings.ToLower(h))] = i
-	}
-
-	if _, ok := headerMap["name"]; !ok {
-		return fmt.Errorf("missing required column: name")
-	}
+	headerMap := columnsOf(records[0])
 
 	total := len(records) - 1
 	app.importer.UpdateCounts(importNSTags, total, 0, 0)
 	app.importer.AddLog(importNSTags, app.i18n.Ts("importer.startingImport",
 		"count", strconv.Itoa(total),
-		"type", importNSTags))
+		"type", strings.ToLower(app.i18n.Tc("globals.terms.tag", total))))
 
 	for i, record := range records[1:] {
 		rowStr := strconv.Itoa(i + 1)

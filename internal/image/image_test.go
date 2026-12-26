@@ -2,11 +2,13 @@ package image
 
 import (
 	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -103,5 +105,26 @@ func TestCreateThumbRejectsHugeDimensions(t *testing.T) {
 func TestCreateThumbInvalid(t *testing.T) {
 	if _, err := CreateThumb(DefThumbSize, bytes.NewReader([]byte("junk"))); err == nil {
 		t.Fatal("expected error for invalid data")
+	}
+}
+
+// A photo taken with the phone upright is stored lying down, with a note of how to turn it.
+func TestEncodeForLLMTurnsPhotos(t *testing.T) {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 40, 20)), nil); err != nil {
+		t.Fatal(err)
+	}
+	const exif = "Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00"
+	photo := slices.Concat(buf.Bytes()[:2], []byte{0xff, 0xe1, 0, byte(len(exif) + 2)}, []byte(exif), buf.Bytes()[2:])
+	data, mediaType, err := EncodeForLLM(photo)
+	if err != nil || mediaType != "image/jpeg" {
+		t.Fatal(mediaType, err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, h, err := GetDimensions(bytes.NewReader(raw)); err != nil || w != 20 || h != 40 {
+		t.Fatalf("got %dx%d, %v", w, h, err)
 	}
 }

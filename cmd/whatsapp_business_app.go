@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -143,7 +144,7 @@ func handleEmbeddedSignup(r *fastglue.Request) error {
 	token, err := app.whatsappClient.ExchangeCode(ctx, whatsapp.DefaultAPIVersion, s.AppID, s.AppSecret, req.Code)
 	if err != nil {
 		app.lo.Error("error exchanging whatsapp embedded signup code", "waba_id", req.WABAID, "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("admin.inbox.whatsapp.embeddedSignup.error.metaFailed", "error", err.Error()), nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil, envelope.InputError)
 	}
 	acc := whatsapp.Account{WABAID: req.WABAID, AccessToken: token, AppSecret: s.AppSecret}
 
@@ -296,7 +297,7 @@ func resolveSignupPhoneNumber(ctx context.Context, app *App, acc whatsapp.Accoun
 	numbers, err := app.whatsappClient.ListPhoneNumbers(ctx, acc)
 	if err != nil {
 		app.lo.Error("error listing whatsapp phone numbers after embedded signup", "waba_id", acc.WABAID, "error", err)
-		return whatsapp.PhoneNumber{}, envelope.NewError(envelope.InputError, app.i18n.Ts("admin.inbox.whatsapp.embeddedSignup.error.metaFailed", "error", err.Error()), nil)
+		return whatsapp.PhoneNumber{}, envelope.NewError(envelope.InputError, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil)
 	}
 	if phoneNumberID != "" {
 		for _, n := range numbers {
@@ -406,9 +407,8 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if m.ID == "" {
 		return nil
 	}
-	if m.From == "" {
-		// A contact with a username and no phone number cannot be matched to a WhatsApp contact.
-		app.lo.Warn("skipping whatsapp business app message without a contact phone number", "wa_message_id", m.ID, "source", m.Source)
+	if m.ContactID() == "" {
+		app.lo.Warn("skipping whatsapp business app message without a contact", "wa_message_id", m.ID, "source", m.Source)
 		return nil
 	}
 	switch m.Type {
@@ -432,7 +432,7 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	}
 
 	if ing := app.ingester(); ing != nil {
-		defer ing.lockSender(m.From)()
+		defer ing.lockSender(m.ContactID())()
 	}
 
 	inbRec, cfg, err := resolveWhatsAppInbox(app, inboxID, m.PhoneNumberID)
@@ -448,7 +448,7 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 	if exists, err := app.conversation.MessageExists(m.ID); err != nil {
 		return fmt.Errorf("checking duplicate: %w", err)
 	} else if exists {
-		return nil
+		return fetchAwaitedWhatsAppMedia(ctx, app, cfg, m)
 	}
 	// A message the linked device sent comes back as an echo: it is stored already.
 	if matchLinkedEcho(app, m) {
@@ -460,22 +460,17 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return fmt.Errorf("resolving contact: %w", err)
 	}
 
-	attachments, err := fetchWhatsAppAttachments(ctx, app, cfg, m)
-	if err != nil {
-		return fmt.Errorf("downloading whatsapp media: %w", err)
-	}
+	attachments, missing, mediaErr := fetchWhatsAppAttachments(ctx, app, cfg, m)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 
 	defer lockWhatsAppConversation(contactID, inboxID)()
 
-	content := whatsAppContent(app, m)
-	if m.Text == "" && m.Caption == "" && len(attachments) > 0 {
-		content = ""
-	}
+	content := whatsAppContent(app, m, missing)
 	metaMap := map[string]any{"wa_business_app": true, "wa_business_app_source": m.Source}
 	addWhatsAppContextMeta(app, m, metaMap)
+	maps.Copy(metaMap, missingMediaPatch(missing))
 	meta, _ := json.Marshal(metaMap)
 	msg := cmodels.Message{
 		Channel:     whatsappChannel.ChannelWhatsApp,
@@ -508,7 +503,7 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 			return err
 		}
 		msg.ConversationID, msg.ConversationUUID = convID, convUUID
-		return app.conversation.ImportWhatsAppMessage(&msg, m.Timestamp)
+		return errors.Join(app.conversation.ImportWhatsAppMessage(&msg, m.Timestamp), mediaErr)
 	}
 
 	// An echo joins the contact's conversation.
@@ -520,7 +515,8 @@ func ingestWhatsAppCopy(ctx context.Context, app *App, inboxID int, m whatsapp.P
 		return fmt.Errorf("looking up conversation: %w", err)
 	}
 	msg.ConversationID, msg.ConversationUUID = convID, convUUID
-	return app.conversation.InsertWhatsAppCopy(&msg)
+	// With an error in the download, the message is stored and the delivery stays in the queue for its file.
+	return errors.Join(app.conversation.InsertWhatsAppCopy(&msg), mediaErr)
 }
 
 // applyWhatsAppContactSync creates or names the contact of a WhatsApp Business app contact entry.
@@ -528,11 +524,11 @@ func applyWhatsAppContactSync(app *App, c whatsapp.ParsedContactSync) error {
 	if c.Action != "add" {
 		return nil
 	}
-	phone := digitsOnly(c.Phone)
-	if phone == "" {
+	contact := whatsapp.ParsedMessage{From: digitsOnly(c.Phone), ContactUserID: c.UserID, ContactName: firstNonEmpty(c.FullName, c.FirstName)}
+	if contact.ContactID() == "" {
 		return nil
 	}
-	_, err := upsertWhatsAppContact(app, whatsapp.ParsedMessage{From: phone, ContactName: firstNonEmpty(c.FullName, c.FirstName)})
+	_, err := upsertWhatsAppContact(app, contact)
 	return err
 }
 

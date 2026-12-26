@@ -6,7 +6,7 @@
           <Tabs default-value="contact" v-model="appliesTo">
             <AdminToolbar v-model:search="searchTerm" searchable class="mb-5">
               <template #left>
-                <TabsList class="w-max justify-start">
+                <TabsList>
                   <TabsTrigger value="contact">{{ $t('globals.terms.contact') }}</TabsTrigger>
                   <TabsTrigger value="conversation">{{
                     $t('globals.terms.conversation')
@@ -100,6 +100,7 @@ import { useStorage } from '@vueuse/core'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import { useI18n } from 'vue-i18n'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
+import { useCustomAttributeStore } from '@main/stores/customAttributes'
 import api from '@main/api'
 
 const appliesTo = useStorage('appliesTo', 'contact')
@@ -111,8 +112,15 @@ const emitter = useEmitter()
 const dialogOpen = ref(false)
 const isEditing = ref(false)
 
+const customAttributeStore = useCustomAttributeStore()
+
+// The list here, and the fields that conversations and contacts show.
+const refreshAll = () => {
+  fetchAll()
+  customAttributeStore.refreshCustomAttributes()
+}
 const refreshHandler = (data) => {
-  if (data?.model === 'custom-attributes') fetchAll()
+  if (data?.model === 'custom-attributes') refreshAll()
 }
 const editHandler = (data) => {
   if (data?.model === 'custom-attributes') {
@@ -142,21 +150,15 @@ const editCustomAttribute = (item) => {
 }
 
 const newCustomAttribute = () => {
-  form.resetForm()
-  form.setErrors({})
+  form.resetForm({ values: blankAttribute() })
   isEditing.value = false
   dialogOpen.value = true
 }
 
+const blankAttribute = () => ({ id: 0, name: '', data_type: 'text', applies_to: appliesTo.value, values: [] })
 const form = useForm({
   validationSchema: toTypedSchema(createFormSchema(t)),
-  initialValues: {
-    id: 0,
-    name: '',
-    data_type: 'text',
-    applies_to: appliesTo.value,
-    values: []
-  }
+  initialValues: blankAttribute()
 })
 
 const fetchAll = async () => {
@@ -191,7 +193,7 @@ const onSubmit = form.handleSubmit(async (values) => {
     }
 
     dialogOpen.value = false
-    fetchAll()
+    refreshAll()
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -204,16 +206,9 @@ const onSubmit = form.handleSubmit(async (values) => {
 
 watch(
   appliesTo,
-  (newVal) => {
+  () => {
     searchTerm.value = ''
-    form.resetForm({
-      values: {
-        ...form.values,
-        applies_to: newVal
-      }
-    })
     fetchAll()
-  },
-  { immediate: true }
+  }
 )
 </script>

@@ -73,6 +73,7 @@ describe('texts from the courts', () => {
 
   it('cleans progress and file names', () => {
     expect(cleanProgress('eproc (TJSC) 5001-1: Lendo os autos')).toBe('Lendo os autos')
+    expect(cleanProgress('eproc 2º grau (TJPR): Abrindo a lista')).toBe('Abrindo a lista')
     expect(templateName('modelos/03-peticao-busca-endereco.md')).toBe('Petição busca endereço')
     expect(fileExtension('Peça.v2.PDF')).toBe('pdf')
   })

@@ -4,7 +4,7 @@
       <!-- WhatsApp's pill: each emoji once, then how many reacted when more than one did. -->
       <button
         type="button"
-        class="flex h-[26px] items-center gap-0.5 rounded-full border border-[color:var(--chat-wallpaper)] bg-card px-1 shadow-[0_1px_0_rgba(0,0,0,0.07),0_0_3px_rgba(0,0,0,0.04)] outline-none transition-[filter] hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-110"
+        class="flex h-[26px] items-center gap-0.5 rounded-full border border-[color:var(--chat-wallpaper)] bg-[var(--chat-bubble-in)] px-1 shadow-[0_1px_0_rgba(0,0,0,0.07),0_0_3px_rgba(0,0,0,0.04)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :aria-label="t('conversation.reactions.title', total)"
       >
         <span v-for="group in groups.slice(0, 3)" :key="group.emoji" class="text-[17px] leading-none">
@@ -19,7 +19,7 @@
       side="top"
       :align="outgoing ? 'end' : 'start'"
       :side-offset="6"
-      class="w-[375px] rounded-2xl p-0 shadow-[0_4px_20px_rgba(11,20,26,0.1),0_8px_17px_rgba(11,20,26,0.16)]"
+      class="w-[375px] p-0 shadow-panel"
     >
       <p class="px-3 pt-4 text-sm font-semibold leading-5 text-muted-foreground">
         {{ t('conversation.reactions.title', total) }}
@@ -28,11 +28,11 @@
         <button
           v-if="canReact"
           type="button"
-          class="flex h-8 w-9 items-center justify-center rounded-full border border-black/20 text-muted-foreground transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground dark:border-white/20"
+          class="flex h-8 w-9 items-center justify-center rounded-full border border-outline text-muted-foreground outline-none transition-colors can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring"
           :aria-label="t('conversation.message.react')"
           @click="addReaction"
         >
-          <IconAddReaction class="size-5" aria-hidden="true" />
+          <IconMood class="size-5" aria-hidden="true" />
         </button>
         <button
           v-if="groups.length > 1"
@@ -40,7 +40,7 @@
           role="tab"
           :aria-selected="tab === ''"
           :class="tabClass('')"
-          class="px-3"
+          class="!px-3"
           @click="tab = ''"
         >
           {{ t('conversation.reactions.all') }} {{ total }}
@@ -52,7 +52,7 @@
           role="tab"
           :aria-selected="tab === group.emoji || groups.length === 1"
           :class="tabClass(group.emoji)"
-          class="gap-1 pl-3 pr-2"
+          class="!gap-1 !px-3"
           @click="tab = group.emoji"
         >
           <span class="text-[17px] leading-none">{{ group.emoji }}</span>
@@ -65,7 +65,7 @@
           <component
             :is="isRemovable(entry) ? 'button' : 'div'"
             :type="isRemovable(entry) ? 'button' : undefined"
-            class="mx-2.5 flex h-[52px] w-[calc(100%-20px)] items-center gap-3 rounded-xl px-2 text-left"
+            class="mx-2.5 flex h-[52px] w-[calc(100%-20px)] items-center gap-3 rounded-lg px-2 text-left"
             :class="{ 'transition-colors hover:bg-[var(--chat-hover)] focus-visible:bg-[var(--chat-hover)] outline-none': isRemovable(entry) }"
             @click="isRemovable(entry) && removeReaction()"
           >
@@ -90,7 +90,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import { buttonVariants } from '@shared-ui/components/ui/button'
+import { cn } from '@shared-ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { useConversationStore } from '@main/stores/conversation'
@@ -124,12 +126,11 @@ const visible = computed(() => {
   return [...all].sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
 })
 
-const tabClass = (emoji) => [
-  'flex h-8 items-center rounded-full border text-sm transition-colors',
-  tab.value === emoji || (emoji && groups.value.length === 1)
-    ? 'border-transparent bg-[var(--chat-selected)] text-foreground'
-    : 'border-black/20 text-muted-foreground hover:bg-[var(--chat-hover)] dark:border-white/20'
-]
+const tabClass = (emoji) =>
+  cn(
+    buttonVariants({ variant: 'chip', size: 'sm' }),
+    (tab.value === emoji || (emoji && groups.value.length === 1)) && 'bg-tonal text-tonal-foreground'
+  )
 
 const isBusiness = (entry) => entry.from === PARTICIPANT_AGENT
 const isRemovable = (entry) => props.canReact && isBusiness(entry)

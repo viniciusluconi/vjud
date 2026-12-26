@@ -54,7 +54,7 @@ test('each kind says where it arrives', async () => {
   expect(row(/^Novas intimações/)).toHaveAccessibleName(
     'Novas intimações dos tribunais, No aplicativo · iPhone e navegador · E-mail'
   )
-  expect(row(/^Nova resposta em uma conversa atribuída/)).toHaveAccessibleName(/Desativada$/)
+  expect(row(/^Nova mensagem em uma conversa minha/)).toHaveAccessibleName(/Desativada$/)
 })
 
 test('on a server that does not reach phones the channel is only of browsers, and it says so', async () => {

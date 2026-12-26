@@ -6,7 +6,7 @@ import type { Rule, RuleChange } from '@/api/types/calculo'
 import { viajudApi } from '@/api/viajud'
 import { t } from '@/i18n'
 import { useToday } from '@/lib/clock'
-import { createStyles, greyFill, space, withAlpha } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button, IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/controls'
@@ -64,7 +64,11 @@ export function RuleItem({ rule, canWrite, isNew }: Props) {
         <View style={styles.line}>
           {/* The label of the other screens, but a long name of where the rule applies wraps, not cut. */}
           <View style={[styles.scope, rule.ativo && styles.scopeInUse]}>
-            <Text size="xs" weight="medium" color={rule.ativo ? 'primary' : 'mutedForeground'}>
+            <Text
+              size="xs"
+              weight="medium"
+              color={rule.ativo ? 'tonalForeground' : 'mutedForeground'}
+            >
               {rule.escopo || t('viajud.rules.general')}
             </Text>
           </View>
@@ -178,7 +182,7 @@ function RuleForm({
 
 const useStyles = createStyles((colors) => ({
   item: { gap: space(3) },
-  new: { backgroundColor: colors.accent },
+  new: { backgroundColor: colors.successSoft },
   line: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -195,7 +199,7 @@ const useStyles = createStyles((colors) => ({
     borderCurve: 'continuous',
     backgroundColor: greyFill(colors)
   },
-  scopeInUse: { backgroundColor: withAlpha(colors.primary, 0.08) },
+  scopeInUse: { backgroundColor: colors.tonal },
   made: { flex: 1 },
   form: { gap: space(2) },
   buttons: { flexDirection: 'row', gap: space(2) }

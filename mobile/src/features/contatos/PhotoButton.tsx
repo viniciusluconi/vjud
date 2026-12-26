@@ -73,7 +73,7 @@ const useStyles = createStyles((colors, { scheme }) => ({
     justifyContent: 'center',
     borderRadius: BADGE / 2,
     borderWidth: 3,
-    borderColor: scheme === 'dark' ? colors.background : colors.muted,
+    borderColor: colors.page,
     backgroundColor: scheme === 'dark' ? colors.secondary : colors.card
   }
 }))

@@ -16,7 +16,7 @@
   "app.newConversation.newEmailHint": "Para escrever para alguém novo,\ndigite o e-mail completo.",
   "app.newConversation.newNumberHint": "Para escrever para alguém novo,\ndigite o número com DDD.",
   "app.newConversation.noInbox": "Nenhuma caixa de entrada de e-mail ou de WhatsApp está ativa",
-  "app.newConversation.noTemplates": "Nenhum modelo aprovado ainda. Um administrador cria e envia os modelos pelo Vjud no computador, em Modelos do WhatsApp.",
+  "app.newConversation.noTemplates": "Nenhum modelo aprovado ainda. Um administrador cria e envia os modelos pelo VJud no computador, em Modelos do WhatsApp.",
   "app.newConversation.notFound": "Ainda não encontramos a conversa.",
   "app.newConversation.onlyContacts": "Escolha um contato da lista. Você não tem permissão para cadastrar um número novo.",
   "app.newConversation.openDraft": "Abrir o rascunho",

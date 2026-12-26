@@ -76,7 +76,7 @@ func (m *Manager) analyze(ctx context.Context, j *job) error {
 	}
 	c.data, c.result = parseObject(c.Data), parseObject(c.Result)
 	if !m.ai.CompletionReady() {
-		return userFacing{"A IA não está configurada. Conecte um provedor em Admin › IA › Provedores."}
+		return userFacing{"A IA não está configurada. Conecte um provedor em Administração › IA › Provedores."}
 	}
 	if err := m.begin(ctx, j, statusAnalisando, "Análise em andamento pela IA…"); err != nil {
 		return err

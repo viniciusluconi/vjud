@@ -10,6 +10,7 @@ import '@shared-ui/utils/string.js'
 import Root from './Root.vue'
 import { applyDateLocale } from '@shared-ui/utils/dateLocale.js'
 import { setRelativeTimeLabels } from '@shared-ui/utils/datetime.js'
+import { setHTTPErrorMessages } from '@shared-ui/utils/http.js'
 
 const setFavicon = (url) => {
   let link = document.createElement("link")
@@ -23,6 +24,7 @@ async function initApp () {
   const emitter = mitt()
   const lang = config['app.lang'] || 'en-US'
   const langMessages = await api.getLanguage(lang)
+  document.documentElement.lang = lang
 
   // Set favicon.
   if (config['app.favicon_url'])
@@ -40,6 +42,7 @@ async function initApp () {
 
   const i18n = initI18n(i18nConfig)
   setRelativeTimeLabels(i18n.global.t)
+  setHTTPErrorMessages(i18n.global.t)
   await applyDateLocale(lang)
   const app = createApp(Root)
   const pinia = createPinia()

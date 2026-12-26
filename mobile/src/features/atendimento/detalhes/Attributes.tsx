@@ -100,7 +100,7 @@ export function AttributeRow({ uuid, attribute, value }: Props) {
   return (
     <DataRow
       label={name}
-      color={shown ? undefined : 'primary'}
+      color={shown ? undefined : 'primaryText'}
       mark={type === 'list' ? 'unfold-more-rounded' : 'chevron-right-rounded'}
       busy={busy}
       onPress={() => void edit()}

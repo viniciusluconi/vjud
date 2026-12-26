@@ -49,6 +49,9 @@ const (
 	SignalUndelivered       = "undelivered"
 )
 
+// ConnectionStopped is the kind of a block that waits for an admin because WhatsApp closed the connection for good.
+const ConnectionStopped = "connection_stopped"
+
 // Block codes that are not signals.
 const (
 	BlockUnlinked             = "unlinked"

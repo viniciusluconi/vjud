@@ -26,7 +26,7 @@ export interface Unread {
   /** The first message of them. */
   uuid: string
   count: number
-  /** The server stops counting at ten. */
+  /** The server stopped counting: there may be more. */
   many: boolean
 }
 
@@ -145,16 +145,22 @@ export function buildRows(
   })
 }
 
-const COUNT_LIMIT = 10
+const COUNT_LIMIT = 100
 
 /**
- * unreadOf finds where the reading stopped. `count` is the list's: everything after the person's last visit,
- * including notices and what they sent themselves, which are not counted here.
+ * unreadOf finds where the reading stopped. `count` is the list's: how many messages of the contact came after the
+ * person's last visit. With more of them than were brought the first one is not known yet, which is undefined, unless
+ * `whole` says that there is nothing older.
  */
-export function unreadOf(messages: Message[], count: number, me: number): Unread | null {
-  const fresh = messages
-    .slice(0, count)
-    .filter((message) => message.type !== 'activity' && message.sender_id !== me)
-  const first = fresh.at(-1)
-  return first ? { uuid: first.uuid, count: fresh.length, many: count >= COUNT_LIMIT } : null
+export function unreadOf(
+  messages: Message[],
+  count: number,
+  whole: boolean
+): Unread | null | undefined {
+  const received = messages.filter(({ type }) => type === 'incoming').slice(0, count)
+  if (received.length < count && !whole) return undefined
+  // One that is not of the office's to read is counted, and never drawn.
+  const drawn = received.filter((message) => !message.private)
+  const first = drawn.at(-1)
+  return first ? { uuid: first.uuid, count: drawn.length, many: count >= COUNT_LIMIT } : null
 }

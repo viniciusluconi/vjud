@@ -10,7 +10,7 @@
         :href="page.url"
         target="_blank"
         rel="noopener noreferrer"
-        class="block p-2 rounded-md hover:bg-muted"
+        class="block rounded-lg px-3 py-2 transition-colors duration-150 can-hover:hover:bg-[var(--chat-hover)]"
       >
         <div class="flex items-start justify-between gap-2">
           <Tooltip>

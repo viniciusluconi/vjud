@@ -6,13 +6,13 @@
     </div>
 
     <p class="text-sm flex items-start gap-2 text-muted-foreground">
-      <IconWarning class="size-4 mt-0.5 shrink-0 text-destructive" />
+      <IconWarning class="size-5 shrink-0 text-destructive" aria-hidden="true" />
       <span>{{ $t('admin.inbox.whatsapp.linkedDevice.risk') }}</span>
     </p>
 
     <div v-if="status.state === 'connected'" class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm">
-        <IconCheckCircle class="size-4 text-green-600" />
+        <IconCheckCircle class="size-5 shrink-0 text-brand" aria-hidden="true" />
         <span>
           {{ $t('admin.inbox.whatsapp.linkedDevice.connected') }}
           <span v-if="status.phone" class="tabular-nums">{{ formatPhoneNumber(status.phone) }}</span>
@@ -25,7 +25,7 @@
 
     <div v-else-if="status.state === 'connecting'" class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <IconProgressActivity class="size-4 animate-spin" />
+        <SpinnerRing class="size-4" />
         <span>{{ $t('admin.inbox.whatsapp.linkedDevice.connecting') }}</span>
         <span v-if="status.error">({{ status.error }})</span>
       </div>
@@ -37,7 +37,7 @@
     <div v-else-if="status.state === 'pairing'" class="flex flex-wrap items-start gap-6">
       <div class="size-64 shrink-0 rounded-lg border bg-white p-2 flex items-center justify-center">
         <img v-if="status.qr" :src="status.qr" alt="QR code" class="size-full" />
-        <IconProgressActivity v-else class="size-6 animate-spin text-muted-foreground" />
+        <SpinnerRing v-else class="size-6 text-muted-foreground" />
       </div>
       <ol class="text-sm space-y-2 list-decimal pl-5 max-w-sm">
         <li>{{ $t('admin.inbox.whatsapp.linkedDevice.step1') }}</li>
@@ -56,14 +56,14 @@
     </div>
 
     <div v-if="health" class="space-y-3 border-t pt-4" data-testid="linked-health">
-      <h4 class="text-sm font-medium">{{ $t('admin.inbox.whatsapp.linkedDevice.health.title') }}</h4>
+      <h4 class="text-sm font-semibold tracking-label text-muted-foreground">{{ $t('admin.inbox.whatsapp.linkedDevice.health.title') }}</h4>
       <div v-if="healthBlocked" class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-2 text-sm">
-          <IconGppMaybe class="size-4 mt-0.5 shrink-0 text-destructive" />
+          <IconGppMaybe class="size-5 shrink-0 text-destructive" aria-hidden="true" />
           <div class="space-y-0.5">
-            <p class="font-medium">{{ $t('admin.inbox.whatsapp.linkedDevice.health.blocked') }}</p>
+            <p class="font-semibold">{{ $t('admin.inbox.whatsapp.linkedDevice.health.blocked') }}</p>
             <p v-for="line in healthLines" :key="line" class="text-muted-foreground">{{ line }}</p>
-            <p v-if="health.verdict.detail" class="text-xs text-muted-foreground font-mono">
+            <p v-if="health.verdict.detail" class="text-xs text-muted-foreground">
               {{ health.verdict.detail }}
             </p>
           </div>
@@ -79,13 +79,13 @@
         </Button>
       </div>
       <p v-else class="text-sm flex items-center gap-2">
-        <IconVerifiedUser class="size-4 text-green-600" />
+        <IconVerifiedUser class="size-5 shrink-0 text-brand" aria-hidden="true" />
         <span>{{ $t('admin.inbox.whatsapp.linkedDevice.health.ok') }}</span>
       </p>
       <p class="text-xs text-muted-foreground">{{ $t('admin.inbox.whatsapp.linkedDevice.health.rules') }}</p>
 
       <div v-if="health.restrictions?.length" class="space-y-1">
-        <p class="text-xs font-medium text-muted-foreground">
+        <p class="text-xs font-semibold text-muted-foreground">
           {{ $t('admin.inbox.whatsapp.linkedDevice.health.history') }}
         </p>
         <ul class="text-sm divide-y">
@@ -146,11 +146,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconVerifiedUser from '~icons/material-symbols/verified-user-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import {
   AlertDialog,
@@ -170,6 +169,7 @@ import { resetWhatsAppLinkedReady } from '@main/features/conversation/useWhatsAp
 import { linkedBlockLines, restrictionState } from '@main/features/conversation/whatsappLinkedBlock.js'
 import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 const props = defineProps({
   inboxId: { type: Number, required: true }
@@ -185,6 +185,7 @@ const confirmOpen = ref(false)
 const resumeOpen = ref(false)
 const { t } = useI18n()
 let timer = null
+let closed = false
 
 const health = computed(() => status.value.health || null)
 // The device being disconnected or never linked shows above; here only the number's restrictions.
@@ -222,12 +223,17 @@ const schedule = () => {
   }
 }
 
+// A failure is told once, and asking goes on: the phone may be about to connect.
+let failed = false
 const refresh = async () => {
   try {
     const resp = await api.getWhatsAppLinkedDevice(props.inboxId)
-    apply(resp.data.data)
+    failed = false
+    if (!closed) apply(resp.data.data)
   } catch (err) {
-    showError(err)
+    if (!failed && !closed) showError(err)
+    failed = true
+    if (!closed) schedule()
   }
 }
 
@@ -275,5 +281,8 @@ const resume = async () => {
 }
 
 onMounted(refresh)
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  closed = true
+  clearTimeout(timer)
+})
 </script>

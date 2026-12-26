@@ -1,25 +1,21 @@
 <template>
   <div class="h-full relative">
     <div class="flex flex-col space-y-5 max-w-2xl">
-      <div class="space-y-1">
-        <span class="sub-title">{{ $t('globals.terms.notification', 2) }}</span>
-      </div>
-
       <Spinner v-if="isLoading" />
 
       <template v-else>
-        <p v-if="!emailEnabled" class="text-muted-foreground text-xs">
+        <p v-if="!emailEnabled" class="ui-description">
           {{ $t('notification.emailChannelDisabled') }}
         </p>
 
         <div
-          class="flex items-center justify-between gap-4 border border-border rounded-md px-4 py-3"
+          class="flex items-center justify-between gap-4 rounded-lg border px-4 py-3"
         >
           <div class="space-y-1">
-            <p class="text-sm text-foreground">
+            <p class="text-base">
               {{ $t('globals.terms.browserNotification', 2) }}
             </p>
-            <p v-if="browserPushDescription" class="text-xs text-muted-foreground">
+            <p v-if="browserPushDescription" class="ui-description">
               {{ browserPushDescription }}
             </p>
           </div>
@@ -41,9 +37,9 @@
           />
         </div>
 
-        <div class="border border-border rounded-md divide-y divide-border">
+        <div class="divide-y rounded-lg border">
           <div
-            class="grid grid-cols-3 items-center px-4 py-2 text-xs font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_repeat(3,5rem)]"
+            class="grid grid-cols-3 items-center px-4 py-2 text-xs font-semibold text-muted-foreground sm:grid-cols-[minmax(0,1fr)_repeat(3,5rem)]"
           >
             <div class="hidden sm:block" />
             <div v-for="channel in channels" :key="channel.key" class="text-center">
@@ -57,7 +53,7 @@
             class="grid grid-cols-3 items-center gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_repeat(3,5rem)]"
           >
             <div class="col-span-3 min-w-0 sm:col-span-1 sm:pr-4">
-              <p class="text-sm text-foreground">{{ typeLabel(row.type) }}</p>
+              <p class="text-base">{{ typeLabel(row.type) }}</p>
             </div>
             <div v-for="channel in channels" :key="channel.key" class="flex justify-center">
               <Switch

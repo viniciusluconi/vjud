@@ -83,7 +83,7 @@ func (t *Manager) Create(name string) (models.Tag, error) {
 			return tag, envelope.NewError(envelope.ConflictError, t.i18n.T("errors.alreadyExistsTag"), nil)
 		}
 		t.lo.Error("error inserting tag", "error", err)
-		return tag, envelope.NewError(envelope.GeneralError, t.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return tag, dbutil.WriteError(t.i18n, err)
 	}
 	return tag, nil
 }
@@ -101,8 +101,11 @@ func (t *Manager) Delete(id int) error {
 func (t *Manager) Update(id int, name string) (models.Tag, error) {
 	var tag models.Tag
 	if err := t.q.UpdateTag.Get(&tag, id, name); err != nil {
+		if dbutil.IsUniqueViolationError(err) {
+			return tag, envelope.NewError(envelope.ConflictError, t.i18n.T("errors.alreadyExistsTag"), nil)
+		}
 		t.lo.Error("error updating tag", "error", err)
-		return tag, envelope.NewError(envelope.GeneralError, t.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return tag, dbutil.WriteError(t.i18n, err)
 	}
 	return tag, nil
 }

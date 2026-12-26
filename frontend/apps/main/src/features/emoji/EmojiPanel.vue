@@ -4,8 +4,8 @@
     class="flex max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground"
     :class="
       reactions
-        ? 'h-[min(324px,var(--radix-popover-content-available-height,324px))] w-[390px] border border-border shadow-[0_12px_16px_-4px_rgb(10_10_10/0.1)]'
-        : 'h-[min(450px,var(--radix-popover-content-available-height,450px))] w-[560px] pt-[5px] shadow-[0_2px_5px_rgb(11_20_26/0.26),0_2px_10px_rgb(11_20_26/0.16)]'
+        ? 'h-[min(324px,var(--radix-popover-content-available-height,324px))] w-[390px] border shadow-menu'
+        : 'h-[min(450px,var(--radix-popover-content-available-height,450px))] w-[560px] pt-[5px] shadow-panel'
     "
     @keydown="onKeydown"
     @mousedown="onMousedown"
@@ -36,8 +36,6 @@
       class="mx-4 my-2 shrink-0"
       :placeholder="t(reactions ? 'emoji.searchReaction' : 'emoji.search')"
       :clear-label="t('globals.messages.clearSearch')"
-      input-class="h-10 rounded-full bg-foreground/[0.05] pl-12 focus-visible:bg-popover focus-visible:ring-2 focus-visible:ring-primary"
-      icon-class="left-4"
     />
 
     <div
@@ -72,7 +70,7 @@
       class="flex h-12 shrink-0 items-center justify-center border-t border-border max-md:hidden"
       aria-hidden="true"
     >
-      <span class="flex h-8 w-[70px] items-center justify-center rounded-full border border-border bg-foreground/[0.05]">
+      <span class="flex h-8 w-[70px] items-center justify-center rounded-full border bg-[var(--chat-hover)]">
         <IconMood class="size-5" />
       </span>
     </div>
@@ -109,15 +107,15 @@
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { onLongPress } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconActivities from '~icons/material-symbols/sports-basketball-outline'
-import IconFlags from '~icons/material-symbols/flag-outline'
-import IconFood from '~icons/material-symbols/emoji-food-beverage-outline'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconNature from '~icons/material-symbols/emoji-nature-outline'
-import IconObjects from '~icons/material-symbols/emoji-objects-outline'
-import IconRecent from '~icons/material-symbols/schedule-outline'
-import IconSymbols from '~icons/material-symbols/emoji-symbols-outline'
-import IconTravel from '~icons/material-symbols/directions-car-outline'
+import IconActivities from '~icons/material-symbols/sports-basketball-outline-rounded'
+import IconFlags from '~icons/material-symbols/flag-outline-rounded'
+import IconFood from '~icons/material-symbols/emoji-food-beverage-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconNature from '~icons/material-symbols/emoji-nature-outline-rounded'
+import IconObjects from '~icons/material-symbols/emoji-objects-outline-rounded'
+import IconRecent from '~icons/material-symbols/schedule-outline-rounded'
+import IconSymbols from '~icons/material-symbols/emoji-symbols-outline-rounded'
+import IconTravel from '~icons/material-symbols/directions-car-outline-rounded'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
 import { Popover, PopoverAnchor, PopoverArrow, PopoverContent } from '@shared-ui/components/ui/popover'
 import EmojiGrid from './EmojiGrid.vue'

@@ -9,18 +9,18 @@
           <h4 class="sidebar-section-label">
             {{ group.title }}
           </h4>
-          <div class="space-y-2">
+          <div class="space-y-1">
             <div
               v-for="item in group.items"
               :key="item.label"
-              class="flex items-center justify-between text-sm"
+              class="flex min-h-9 items-center justify-between gap-4 text-base"
             >
               <span>{{ item.label }}</span>
               <span class="flex items-center gap-1">
                 <kbd
                   v-for="key in item.keys"
                   :key="key"
-                  class="inline-flex h-5 min-w-5 items-center justify-center rounded-md border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground"
+                  :class="KEY_CAP"
                 >
                   {{ key }}
                 </kbd>
@@ -37,6 +37,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@shared-ui/components/ui/dialog'
+import { KEY_CAP } from '@shared-ui/lib/surfaces.js'
 
 defineProps({
   open: {
@@ -79,7 +80,9 @@ const groups = computed(() => [
       { label: t('actions.openMacros'), keys: [mod, 'M'] },
       { label: t('shortcuts.toggleReplyType'), keys: [mod, 'P'] },
       { label: t('shortcuts.minimizeReplyBox'), keys: [alt, 'M'] },
-      { label: t('actions.sendReply'), keys: ['Ctrl', 'Enter'] },
+      { label: t('actions.sendReply'), keys: ['Enter'] },
+      { label: t('shortcuts.lineBreak'), keys: ['Shift', 'Enter'] },
+      { label: t('shortcuts.sendEmail'), keys: ['Ctrl', 'Enter'] },
       { label: t('globals.terms.bold'), keys: [mod, 'B'] },
       { label: t('globals.terms.italic'), keys: [mod, 'I'] }
     ]

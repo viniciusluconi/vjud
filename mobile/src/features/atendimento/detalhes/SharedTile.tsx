@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useBackOnline } from '@/realtime/network'
 import { formatDuration, isPicture, isVideo } from '@/shared/atendimento'
 import { createStyles, space, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
@@ -100,6 +101,7 @@ function Photo({ file }: { file: FileLike }) {
   const styles = useStyles()
   const paths = [thumbnailPath(file), filePath(file)]
   const [failures, setFailures] = useState(0)
+  useBackOnline(() => setFailures(0))
   const path = paths[failures]
   if (!path) {
     return (
@@ -110,6 +112,7 @@ function Photo({ file }: { file: FileLike }) {
   }
   return (
     <Image
+      testID="foto"
       source={pictureSource(path)}
       contentFit="cover"
       cachePolicy="memory"

@@ -11,8 +11,8 @@ import (
 
 const (
 	readingCheck = 30 * time.Second
-	// requestTTL is how long "update all" waits for a court whose browser is busy.
-	requestTTL = 30 * time.Minute
+	// startTimeout bounds the order to read a list, which the robot answers before reading it.
+	startTimeout = 30 * time.Second
 )
 
 // failureWaits are the minutes before trying again after each consecutive failure.
@@ -21,8 +21,10 @@ var failureWaits = []int{2, 5, 10, 20}
 // readingState holds the pending "update all" requests.
 type readingState struct {
 	mu        sync.Mutex
-	requested map[string]time.Time
+	requested map[string]bool
 	wake      chan struct{}
+	// since is when this process began to look after the lists, and down, since when the robot does not answer.
+	since, down time.Time
 }
 
 func (r *readingState) poke() {
@@ -35,8 +37,7 @@ func (r *readingState) poke() {
 func (r *readingState) isRequested(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, ok := r.requested[id]
-	return ok
+	return r.requested[id]
 }
 
 // plan is the automatic reading schedule. The minutes are of the office's day; an equal start and end mean all day.
@@ -81,6 +82,27 @@ func (p plan) adjust(t time.Time) time.Time {
 		s = s.AddDate(0, 0, 1)
 	}
 	return s
+}
+
+// openFor is how much of the time between two moments was within the reading hours.
+func (p plan) openFor(from, to time.Time) time.Duration {
+	if p.allDay() {
+		return max(0, to.Sub(from))
+	}
+	var total time.Duration
+	for from = p.adjust(from); from.Before(to); from = p.adjust(from) {
+		l := from.In(officeZone)
+		end := time.Date(l.Year(), l.Month(), l.Day(), p.end/60, p.end%60, 0, 0, officeZone)
+		if !end.After(l) {
+			end = end.AddDate(0, 0, 1)
+		}
+		if end.After(to) {
+			end = to
+		}
+		total += end.Sub(from)
+		from = end
+	}
+	return total
 }
 
 // next is when the list is due, ignoring the reading hours. It is zero when nobody will read it by itself:
@@ -132,38 +154,30 @@ func (m *Manager) autoReading(p plan, s System, r listRow) AutoReading {
 	return a
 }
 
-// pickReading chooses the list to read now, one court at a time: requests first, then the longest overdue.
-func pickReading(p plan, systems []System, rows map[string]listRow, requested []string, now time.Time, free func(System) bool) string {
+// wantedReadings are the lists to read now, in order: requests first, then the longest overdue. There is none
+// while a list is being read: it is one court at a time.
+func wantedReadings(p plan, systems []System, rows map[string]listRow, requested map[string]bool, now time.Time) []string {
 	if slices.ContainsFunc(systems, func(s System) bool { return s.Reading }) {
-		return ""
+		return nil
 	}
-	byID := map[string]System{}
+	type due struct {
+		id string
+		at time.Time
+	}
+	var list []due
 	for _, s := range systems {
-		byID[s.ID] = s
-	}
-	candidates := slices.Clone(requested)
-	if p.open(now) {
-		type due struct {
-			id string
-			at time.Time
-		}
-		var list []due
-		for _, s := range systems {
-			if t := p.next(s, rows[s.ID]); !t.IsZero() && !t.After(now) && !slices.Contains(requested, s.ID) {
-				list = append(list, due{s.ID, t})
-			}
-		}
-		slices.SortStableFunc(list, func(a, b due) int { return a.at.Compare(b.at) })
-		for _, d := range list {
-			candidates = append(candidates, d.id)
+		if requested[s.ID] {
+			list = append(list, due{id: s.ID})
+		} else if t := p.next(s, rows[s.ID]); p.open(now) && !t.IsZero() && !t.After(now) {
+			list = append(list, due{s.ID, t})
 		}
 	}
-	for _, id := range candidates {
-		if s, ok := byID[id]; ok && free(s) {
-			return id
-		}
+	slices.SortStableFunc(list, func(a, b due) int { return a.at.Compare(b.at) })
+	ids := make([]string, len(list))
+	for i, d := range list {
+		ids[i] = d.id
 	}
-	return ""
+	return ids
 }
 
 // runReadings reads the lists of the courts from time to time. Reading a list does not open the notices.
@@ -183,34 +197,51 @@ func (m *Manager) runReadings(ctx context.Context) {
 
 func (m *Manager) checkReadings(ctx context.Context) {
 	systems, up := m.Systems(ctx)
-	if !up {
-		return
-	}
 	rows, err := m.listRows()
 	if err != nil {
 		m.lo.Error("error fetching viajud lists", "error", err)
+		m.queues.hold(nil)
 		return
 	}
-	now := time.Now()
-	var requested []string
+	p, now := m.readingPlan(), time.Now()
+	if up {
+		m.reading.down = time.Time{}
+	} else if m.reading.down.IsZero() {
+		m.reading.down = now
+	}
+	if err := m.watchReadings(p, systems, rows, now); err != nil {
+		m.lo.Error("error telling the team about viajud lists", "error", err)
+	}
+	if err := m.remindDeadlines(systems, now); err != nil {
+		m.lo.Error("error reminding the team of court deadlines", "error", err)
+	}
+	if !up {
+		m.queues.hold(nil)
+		return
+	}
+	requested := map[string]bool{}
 	m.reading.mu.Lock()
 	for _, s := range systems {
-		at, ok := m.reading.requested[s.ID]
-		if !ok {
-			continue
-		}
-		if now.Sub(at) > requestTTL || !s.Configured || s.suspended() {
+		// A request waits as long as it takes, unless the court would not let the robot in.
+		if !s.Configured || s.suspended() {
 			delete(m.reading.requested, s.ID)
-			continue
 		}
-		requested = append(requested, s.ID)
+		requested[s.ID] = m.reading.requested[s.ID]
 	}
 	m.reading.mu.Unlock()
-	id := pickReading(m.readingPlan(), systems, rows, requested, now, func(s System) bool { return !s.Busy && m.queues.waiting(s.ID) == 0 })
-	if id == "" {
+	wanted := wantedReadings(p, systems, rows, requested, now)
+	// The list goes before the case files still in line, or a long batch would delay it for hours.
+	m.queues.hold(wanted)
+	i := slices.IndexFunc(wanted, func(id string) bool {
+		return !m.queues.collecting(id) && !slices.ContainsFunc(systems, func(s System) bool { return s.ID == id && s.Busy })
+	})
+	if i < 0 {
 		return
 	}
+	id := wanted[i]
 	started, err := m.startReading(ctx, id, User{})
+	// The robot does one thing at a time in each court, so what is in line may be sent to it now.
+	m.queues.hold(slices.Delete(wanted, i, i+1))
 	if err != nil {
 		m.lo.Error("error starting viajud list reading", "system", id, "error", err)
 		return
@@ -223,6 +254,8 @@ func (m *Manager) checkReadings(ctx context.Context) {
 }
 
 func (m *Manager) startReading(ctx context.Context, id string, user User) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
 	var out struct {
 		Started bool `json:"iniciado"`
 	}
@@ -243,7 +276,7 @@ func (m *Manager) ReadLists(ctx context.Context, ids []string, all bool, user Us
 	if !up {
 		return out, m.relayError("/api/robo/estado", errRobotDown)
 	}
-	const noLogin = "Cadastre o usuário e a senha dos sistemas em Admin › Viajud › Tribunais."
+	const noLogin = "Cadastre o usuário e a senha dos sistemas em Administração › Viajud › Tribunais."
 	if all {
 		m.reading.mu.Lock()
 		for _, s := range systems {
@@ -255,9 +288,7 @@ func (m *Manager) ReadLists(ctx context.Context, ids []string, all bool, user Us
 			case s.suspended():
 				out.Situation[s.ID] = "login_suspenso"
 			default:
-				if _, ok := m.reading.requested[s.ID]; !ok {
-					m.reading.requested[s.ID] = time.Now()
-				}
+				m.reading.requested[s.ID] = true
 				out.Situation[s.ID] = statusNaFila
 				out.Started = append(out.Started, s.ID)
 			}

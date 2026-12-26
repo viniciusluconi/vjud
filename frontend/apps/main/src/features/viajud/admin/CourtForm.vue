@@ -99,7 +99,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconScreen from '~icons/material-symbols/screenshot-monitor-outline'
+import IconScreen from '~icons/material-symbols/screenshot-monitor-outline-rounded'
 import api from '@main/api/viajud'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { Button } from '@shared-ui/components/ui/button'

@@ -8,8 +8,9 @@ import {
   useForwardPropsEmits
 } from 'radix-vue'
 import { cn } from '@shared-ui/lib/utils'
+import { DIALOG_SURFACE, DIMMER } from '@shared-ui/lib/surfaces'
 import { buttonVariants } from '@shared-ui/components/ui/button'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 
 const props = defineProps({
   forceMount: { type: Boolean, required: false },
@@ -39,16 +40,9 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <DialogPortal>
-    <DialogOverlay
-      class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-    >
+    <DialogOverlay :class="cn(DIMMER, 'grid place-items-center overflow-y-auto')">
       <DialogContent
-        :class="
-          cn(
-            'relative z-50 grid w-[calc(100%-2rem)] max-w-lg my-4 gap-4 border border-border bg-card p-6 shadow-lg duration-200 rounded-[24px]',
-            props.class
-          )
-        "
+        :class="cn(DIALOG_SURFACE, 'relative my-4', props.class)"
         v-bind="forwarded"
         @pointer-down-outside="
           (event) => {
@@ -65,10 +59,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       >
         <slot />
 
-        <DialogClose
-          type="button"
-          :class="cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'absolute right-3 top-3 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground')"
-        >
+        <DialogClose type="button" :class="cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'absolute right-3 top-3 text-foreground')">
           <IconClose aria-hidden="true" />
           <span class="sr-only">{{ $t('globals.messages.close') }}</span>
         </DialogClose>

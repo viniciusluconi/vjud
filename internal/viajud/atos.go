@@ -224,6 +224,10 @@ func (c *Case) waiverSummary(notices []object, history []Waiver) {
 		if !keys[w.Key] {
 			continue
 		}
+		// The app opened the notice and the waiver did not finish: the deadline is running.
+		if c.Present && w.Seen && w.Receipt == nil && (w.State == "falhou" || w.State == "incerto") {
+			c.DeadlineRunning = true
+		}
 		current = append(current, w)
 		states[w.State] = true
 		if w.Receipt != nil {

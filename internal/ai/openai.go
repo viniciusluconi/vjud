@@ -76,6 +76,7 @@ type chatCompletionResponse struct {
 			Content   string            `json:"content"`
 			ToolCalls []models.ToolCall `json:"tool_calls"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage json.RawMessage `json:"usage"`
 }
@@ -179,6 +180,10 @@ func (o *OpenAIClient) SendChatCompletion(ctx context.Context, payload models.Ch
 		if err := json.Unmarshal(parsed.Usage, &usage); err != nil {
 			o.lo.Warn("could not parse token usage from provider response", "error", err)
 		}
+	}
+	if parsed.Choices[0].FinishReason == "length" {
+		// The reply is cut in the middle: a customer must not get half of it.
+		return models.ChatCompletionResult{}, fmt.Errorf("%w (%d output tokens)", ErrReplyTooLong, usage.CompletionTokens)
 	}
 	o.lo.Debug("chat completion response", "model", model, "prompt_tokens", usage.PromptTokens, "completion_tokens", usage.CompletionTokens, "total_tokens", usage.TotalTokens)
 	return models.ChatCompletionResult{
@@ -369,20 +374,22 @@ func (o *OpenAIClient) doRequest(ctx context.Context, path string, bodyBytes []b
 
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxProviderResponseBytes))
 	if err != nil {
-		return nil, 0, true, fmt.Errorf("reading response body: %w", err)
+		return nil, 0, true, fmt.Errorf("%w: reading response body: %w", ErrProviderUnavailable, err)
 	}
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		return respBytes, 0, false, nil
-	case resp.StatusCode == http.StatusUnauthorized:
-		o.lo.Error("unauthorized from AI provider (401)", "base_url", o.cfg.BaseURL, "response", string(respBytes))
+	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusForbidden:
+		o.lo.Error("AI provider refused the key", "status", resp.StatusCode, "base_url", o.cfg.BaseURL, "response", string(respBytes))
 		return nil, 0, false, ErrInvalidAPIKey
+	case resp.StatusCode == http.StatusPaymentRequired:
+		return nil, 0, false, fmt.Errorf("%w: %s", ErrNoCredit, string(respBytes))
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return nil, parseRetryAfter(resp.Header.Get("Retry-After")), true, fmt.Errorf("%w: status %d: %s", ErrRateLimited, resp.StatusCode, string(respBytes))
 	case resp.StatusCode >= 500:
 		return nil, 0, true, fmt.Errorf("%w: status %d: %s", ErrProviderUnavailable, resp.StatusCode, string(respBytes))
 	default:
-		return respBytes, 0, false, fmt.Errorf("provider API error: status %d: %s", resp.StatusCode, string(respBytes))
+		return respBytes, 0, false, refusal(resp.StatusCode, respBytes)
 	}
 }
 

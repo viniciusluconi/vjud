@@ -222,7 +222,7 @@ test('the app opens without the files of the last time, and the lock covers any 
   expect(clear).toHaveBeenCalled()
   await isAt('/contatos/novo')
   await act(async () => useLock.setState({ locked: true }))
-  expect(screen.getByText('Vjud bloqueado')).toBeOnTheScreen()
+  expect(screen.getByText('VJud bloqueado')).toBeOnTheScreen()
   await act(async () => useLock.setState({ locked: false }))
 })
 

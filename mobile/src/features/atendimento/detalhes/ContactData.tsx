@@ -81,7 +81,7 @@ const Verified = ({ visitor }: { visitor: boolean }) => (
       <Icon
         name={visitor ? 'shield-question-outline-rounded' : 'verified-user-outline-rounded'}
         size={20}
-        color={visitor ? 'warning600' : 'success'}
+        color={visitor ? 'warningText' : 'success'}
       />
     }
   />

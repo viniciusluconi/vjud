@@ -1,7 +1,8 @@
-# App do Vjud para iPhone: plano
+# App do VJud para iPhone: plano
 
 App nativo em React Native, com Expo e TypeScript, feito do zero nesta pasta. A referência de telas, regras e
-cores é o app web deste repositório; o desenho é o do iPhone. Nesta etapa é só iOS; o Android vem depois.
+cores é o app web deste repositório; o desenho é o do WhatsApp Business para iPhone. Nesta etapa é só iOS; o
+Android vem depois.
 
 - Como rodar e as convenções do código: [LEIA-ME.md](LEIA-ME.md)
 - O que o servidor ganhou para o app: [docs/app-movel.md](../docs/app-movel.md)
@@ -40,12 +41,22 @@ continua atendendo essas listas, e o app as oferece, como pedido.
 
 1. **Nada de site dentro do app.** As telas são nativas. O único navegador embutido mostra o corpo de e-mails em
    HTML, sem scripts e sem acesso à sessão.
-2. **As cores vêm do web, e o desenho é o do iPhone.** `scripts/gerar-tema.js` lê o SCSS e o Tailwind; um teste acusa
-   diferença, e o lint recusa cor solta nas telas. Do sistema são a letra (San Francisco), os menus, o teclado de emoji, as abas, as
-   folhas, os menus, as perguntas, os interruptores e o vidro (Liquid Glass, a partir do iOS 26; antes dele, os mesmos
-   componentes pintados). O vidro fica só no que flutua sobre o conteúdo, como a Apple pede.
-   - As conversas têm o layout do WhatsApp para iPhone (medidas, ordem e gestos), com as cores do Vjud. Nada do WhatsApp foi
-     copiado: o fundo, os ícones e os textos são nossos ou do sistema.
+2. **O desenho é o do WhatsApp Business para iPhone, e as cores são as do web**, que usa a paleta do WhatsApp Web.
+   `scripts/gerar-tema.js` lê o SCSS e o Tailwind e só troca o que no iPhone é diferente: o preto do tema escuro, as
+   linhas, o fundo das páginas com blocos e o cinza do que está escolhido. Um teste acusa diferença, e o lint recusa cor
+   solta nas telas. Do sistema são a letra (San Francisco), o teclado de emoji, as abas, as folhas, os menus, as
+   perguntas, os interruptores e o vidro (Liquid Glass, a partir do iOS 26; antes dele, os mesmos componentes pintados).
+   O vidro fica só no que flutua sobre o conteúdo, como a Apple pede.
+   - A referência é a versão da App Store. O que o WhatsApp ainda experimenta, como a barra de escrever numa peça só e as
+     abas sem nome, fica de fora.
+   - O verde é do botão principal, de enviar e gravar, do contador de não lidas e do que se toca num texto. A aba, o
+     filtro e o segmento escolhidos são cinza.
+   - Lista: título grande, botões redondos de vidro, foto de 56 pontos e a linha que começa no nome.
+   - Conversa: o cabeçalho e a barra de escrever são peças de vidro soltas, e as mensagens somem na cor do fundo ao
+     passar por elas. Os balões têm cantos de 14 pontos e a ponta embaixo, no último de cada sequência; as fotos não têm
+     moldura. Segurar uma mensagem escurece a conversa e mostra as reações sobre ela e o menu embaixo.
+   - Nada do WhatsApp foi copiado além de medidas, cores e gestos: o fundo, os ícones e os textos são nossos, do Phosphor
+     ou do sistema.
    - Os botões principais são de vidro. Os pequenos, que se repetem em listas, e os de dentro de uma folha, que já é de vidro,
      são pintados.
 3. **Textos** vêm de `i18n/pt-BR.json`. O que só o app diz fica em `src/i18n/textos/`, e um teste impede repetição.

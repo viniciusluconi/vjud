@@ -530,6 +530,33 @@
     return { processos: await lerTodasAsPaginas(r, link.acao, 'ciencia'), url: link.href, html };
   }
 
+  // As outras linhas "Processos pendentes de …" do quadro (homologação de acordo, art. 334 …), que o Viajud não lê. As
+  // variações da linha principal, como "Urgentes", já vêm com ela.
+  function pendentesNaoLidas(doc) {
+    const avisos = [];
+    for (const tr of doc.querySelectorAll('tr')) {
+      const celulas = [...tr.querySelectorAll(':scope > td, :scope > th')].map((c) => VIAJUD.norm(c.textContent));
+      const [rotulo, quantidade] = [celulas[0] || '', celulas[celulas.length - 1] || ''];
+      if (celulas.length < 2 || !/^processos pendentes de /i.test(rotulo) || !/^[1-9][\d.]*$/.test(quantidade) ||
+          /^processos pendentes de cita[çc][ãa]o\s*\/\s*intima[çc][ãa]o\b/i.test(rotulo)) continue;
+      avisos.push(`O painel do eproc mostra ${quantidade} em "${rotulo}", que o Viajud não lê. Confira no tribunal.`);
+    }
+    return avisos;
+  }
+
+  // O painel aberto pode ser o do login, com quantidades antigas: a conferência usa um novo. Se ele não abrir, a leitura
+  // das listas não muda.
+  async function conferirPainel() {
+    const painel = document.querySelector(SEL_PAINEL);
+    if (!painel) return [];
+    try {
+      return await VIAJUD.quadro(guardar(VIAJUD.abs(painel.getAttribute('href'), location.href), { lista: true }), (d) => {
+        if (!linkPendentes(d)) conferirPaginaLista(d);
+        return linkPendentes(d) && pendentesNaoLidas(d);
+      }, 15000);
+    } catch { return []; }
+  }
+
   async function listar({ opcoes = {} } = {}) {
     if (!logado()) throw new Error('O eproc não está logado nesta aba.');
     let pendentes = null;
@@ -578,8 +605,10 @@
       else mapa.set(p.numero, p);
     }
     if (pendentes.processos) VIAJUD.progresso(`eproc: ${pendentes.processos.length} processos pendentes de citação/intimação.`);
+    const avisos = pendentes.aviso ? [pendentes.aviso] : [];
+    if (opcoes.conferirPainel && !pendentes.aviso) avisos.push(...await conferirPainel());
     // Sem as pendentes, a leitura fica incompleta: quem só estava nelas continua na lista do aplicativo.
-    return { processos: [...mapa.values()], avisos: pendentes.aviso ? [pendentes.aviso] : [], incompleta: Boolean(pendentes.aviso),
+    return { processos: [...mapa.values()], avisos, incompleta: Boolean(pendentes.aviso),
       naoLidas: pendentes.aviso ? ['ciencia'] : [], pendentesUrl: pendentes.url || '', pendentesHtml: pendentes.html || '' };
   }
 

@@ -26,6 +26,7 @@ import {
   useOutbox,
   type OutgoingMessage
 } from '../compositor/outbox'
+import { BAR_HEIGHT } from '../compositor/Round'
 import { conversationKeys, conversationQuery, findRow, knownConversation } from '../queries'
 import { openConversation, ThreadContext, type Lifted, type ThreadActions } from './context'
 import { ConversationHeader } from './ConversationHeader'
@@ -72,6 +73,8 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
   const known = detail.data ?? row
   const conversation = known && openConversation(known)
   const messages = thread.data?.messages
+  // The thread needs all of them, and they come in any order.
+  const drawn = Boolean(conversation && messages && me)
 
   // ---------------------------------------------------------------- leaving
 
@@ -98,9 +101,10 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   const [unreadCount] = useState(() => findRow(uuid)?.unread_message_count ?? 0)
   const [unread, setUnread] = useState<Unread | null>()
-  // What was in memory may not have the new messages yet.
-  if (unread === undefined && messages && thread.isFetchedAfterMount && me) {
-    setUnread(unreadCount ? unreadOf(messages, unreadCount, me.id) : null)
+  // What was in memory may not have the new messages yet, and the first of many comes with the older ones.
+  if (unread === undefined && messages && thread.isFetchedAfterMount) {
+    const found = unreadCount ? unreadOf(messages, unreadCount, !hasOlder(thread.data)) : null
+    if (found !== undefined) setUnread(found)
   }
 
   // ---------------------------------------------------------------- what is being sent
@@ -115,18 +119,25 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
 
   // ---------------------------------------------------------------- going to a message
 
-  const [wanted, setWanted] = useState<{ uuid: string; kind: 'quoted' | 'found' } | null>(
-    target ? { uuid: target, kind: 'found' } : null
-  )
-  const [openedAt, setOpenedAt] = useState(target)
-  if (target && target !== openedAt) {
-    setOpenedAt(target)
-    setWanted({ uuid: target, kind: 'found' })
+  const [wanted, setWanted] = useState<{ uuid: string; kind: 'quoted' | 'found' } | null>(null)
+  // What takes it to a message later does not change where it began.
+  const [opensAtMessage] = useState(target !== undefined)
+  const [asked, setAsked] = useState<string>()
+  if (target !== asked) {
+    setAsked(target)
+    if (target) setWanted({ uuid: target, kind: 'found' })
   }
   useEffect(() => {
-    if (!wanted || !thread.data) return
+    // Once: the same message may be asked for again, after the person has gone elsewhere.
+    if (target) router.setParams({ mensagem: undefined })
+  }, [target])
+  useEffect(() => {
+    if (!wanted || !drawn) return
     const seek = async () => {
       if (list.current?.show(wanted.uuid, wanted.kind)) return true
+      // The newest are on their way: a notice opens the conversation before its message is known.
+      if (thread.isFetching) return false
+      if (thread.error && wanted.kind === 'found') throw thread.error
       if (!hasOlder(thread.data)) {
         toast.info(t('conversation.reply.notFoundInChat'))
         list.current?.settle()
@@ -142,10 +153,11 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
       },
       (error) => {
         toast.error(error)
+        list.current?.settle()
         setWanted(null)
       }
     )
-  }, [wanted, thread.data, uuid])
+  }, [wanted, drawn, thread.data, thread.isFetching, thread.error, uuid])
 
   const [older, setOlder] = useState<'idle' | 'loading' | 'failed'>('idle')
   const loadMore = () => {
@@ -236,7 +248,7 @@ function OpenThread({ uuid, target }: { uuid: string; target?: string }) {
             conversation={uuid}
             rows={buildRows(messages, own, { me, unread: unread ?? null })}
             last={left || thread.isFetching ? undefined : messages[0]?.uuid}
-            opensAtMessage={target !== undefined}
+            opensAtMessage={opensAtMessage}
             me={me.id}
             typing={typing}
             older={{ loading: older === 'loading', failed: older === 'failed', load: loadMore }}
@@ -333,7 +345,7 @@ async function openFailure(
   const doubtful = waiting?.state === 'uncertain'
   const mine = message.sender_id === me
   await showMenu({
-    title: t(doubtful ? 'app.thread.uncertain' : 'app.thread.notSent'),
+    title: t(doubtful ? 'app.thread.uncertain' : 'conversation.message.notSent'),
     description: doubtful
       ? t('app.thread.uncertainDescription')
       : (waiting?.error ?? message.meta.provider_failure_reason),
@@ -365,5 +377,5 @@ const useStyles = createStyles((colors) => ({
   seeking: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   failure: { marginHorizontal: space(4) },
   // As tall as the composer.
-  composerPlace: { minHeight: 48, paddingHorizontal: space(4), paddingBottom: space(2) }
+  composerPlace: { minHeight: BAR_HEIGHT, paddingHorizontal: space(4), paddingBottom: space(2) }
 }))

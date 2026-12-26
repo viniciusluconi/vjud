@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated'
 import { errorMessage, isOffline } from '@/api/errors'
 import { t } from '@/i18n'
 import { useNetwork } from '@/realtime/network'
-import { createStyles, greyFill, space } from '@/theme'
+import { MARGIN, createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { EmptyState } from '@/ui/states'
@@ -128,17 +128,17 @@ const useStyles = createStyles((colors) => ({
   },
   footer: { minHeight: 56, alignItems: 'center', paddingTop: 18 },
   // As the rows that will come: see RowLayout.
-  row: { flexDirection: 'row', height: 80.33, paddingLeft: space(4), gap: space(3) },
+  row: { flexDirection: 'row', height: 68.5, paddingLeft: MARGIN, gap: space(3) },
   bar: { borderRadius: 7, backgroundColor: greyFill(colors) },
-  photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, marginTop: 13 },
-  lines: { flex: 1, justifyContent: 'space-between', paddingTop: 13 },
+  photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, marginTop: 6 },
+  lines: { flex: 1, justifyContent: 'space-between', paddingTop: 9 },
   first: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingRight: space(4)
+    paddingRight: MARGIN
   },
   time: { width: 40, height: 12 },
-  preview: { height: 12, marginBottom: 26 },
-  line: { height: 1, marginRight: space(4), backgroundColor: colors.border }
+  preview: { height: 12, marginBottom: 18 },
+  line: { height: 0.5, marginRight: MARGIN, backgroundColor: colors.border }
 }))

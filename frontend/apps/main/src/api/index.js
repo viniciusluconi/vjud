@@ -8,6 +8,12 @@ export const http = axios.create({
 
 // LLM calls can take 30-40s+, well past the default request timeout.
 const AI_TIMEOUT = 120000
+// Calls the server answers only after WhatsApp or another service has answered it.
+const RELAY_TIMEOUT = 60000
+// Reports the server puts together from a whole history.
+const EXPORT_TIMEOUT = 120000
+// Files go up at the speed of the connection. The server waits as long, see transferTimeout in cmd/server.go.
+const UPLOAD_TIMEOUT = 15 * 60000
 
 function getCSRFToken () {
   const name = 'csrf_token='
@@ -40,6 +46,10 @@ http.interceptors.request.use((request) => {
 
   if (request.headers['Content-Type'] === 'application/x-www-form-urlencoded') {
     request.data = qs.stringify(request.data)
+  }
+
+  if (request.headers['Content-Type'] === 'multipart/form-data') {
+    request.timeout = UPLOAD_TIMEOUT
   }
 
   if (request.abortOnRoute && request.signal === undefined) {
@@ -223,7 +233,7 @@ const blockContact = (id, data) => http.put(`/api/v1/contacts/${id}/block`, data
   }
 })
 const deleteContact = (id) => http.delete(`/api/v1/contacts/${id}`)
-const exportContact = (id) => http.get(`/api/v1/contacts/${id}/export`, { responseType: 'blob' })
+const exportContact = (id) => http.get(`/api/v1/contacts/${id}/export`, { responseType: 'blob', timeout: EXPORT_TIMEOUT })
 const getTeam = (id) => http.get(`/api/v1/teams/${id}`)
 const getTeams = () => http.get('/api/v1/teams')
 const updateTeam = (id, data) => http.put(`/api/v1/teams/${id}`, data, {
@@ -322,7 +332,8 @@ const createConversation = (data) =>
   http.post('/api/v1/conversations', data, {
     headers: {
       'Content-Type': 'application/json'
-    }
+    },
+    timeout: RELAY_TIMEOUT
   })
 const updateConversationStatus = (uuid, data) =>
   http.put(`/api/v1/conversations/${uuid}/status`, data, {
@@ -348,14 +359,14 @@ const deleteMessage = (cuuid, uuid) =>
   http.delete(`/api/v1/conversations/${cuuid}/messages/${uuid}`)
 // An empty emoji takes the reaction back.
 const reactToMessage = (cuuid, uuid, emoji) =>
-  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/reaction`, { emoji })
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/reaction`, { emoji }, { timeout: RELAY_TIMEOUT })
 // Turns a voice message's recording into text, stored on the message.
 const transcribeMessage = (cuuid, uuid) =>
-  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/transcribe`)
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/transcribe`, {}, { timeout: AI_TIMEOUT })
 const getTranscriptionStatus = () => http.get('/api/v1/ai/transcription/status')
 // Accepts or rejects the suggestion in an AI assistant's note; accepting has the AI continue the conversation.
 const decideAISuggestion = (cuuid, uuid, accept) =>
-  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/ai-suggestion`, { accept })
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/ai-suggestion`, { accept }, { timeout: RELAY_TIMEOUT })
 // The conversation between each AI assistant and the team: requests, send confirmations,
 // scheduled returns and what the assistant learnt.
 const getAIThreads = () => http.get('/api/v1/ai/threads')
@@ -365,13 +376,11 @@ const getAIThreadOpen = (assistantID) => http.get(`/api/v1/ai/threads/${assistan
 const sendAIThreadMessage = (assistantID, data) =>
   http.post(`/api/v1/ai/threads/${assistantID}/messages`, data, { timeout: AI_TIMEOUT })
 const actOnAIThreadMessage = (assistantID, uuid, action) =>
-  http.post(`/api/v1/ai/threads/${assistantID}/messages/${uuid}/action`, { action })
+  http.post(`/api/v1/ai/threads/${assistantID}/messages/${uuid}/action`, { action }, { timeout: RELAY_TIMEOUT })
 const markAIThreadRead = (assistantID, lastReadID) =>
   http.put(`/api/v1/ai/threads/${assistantID}/read`, { last_read_id: lastReadID })
 const forwardMessage = (cuuid, uuid, conversationUUIDs) =>
-  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, {
-    conversation_uuids: conversationUUIDs
-  })
+  http.post(`/api/v1/conversations/${cuuid}/messages/${uuid}/forward`, { conversation_uuids: conversationUUIDs }, { timeout: RELAY_TIMEOUT })
 const getForwardTargets = (params) => http.get('/api/v1/conversations/forward-targets', { params })
 const getConversationMessages = (uuid, params) =>
   http.get(`/api/v1/conversations/${uuid}/messages`, { params, abortOnRoute: true })
@@ -384,11 +393,12 @@ const sendMessage = (uuid, data) =>
   http.post(`/api/v1/conversations/${uuid}/messages`, data, {
     headers: {
       'Content-Type': 'application/json'
-    }
+    },
+    timeout: RELAY_TIMEOUT
   })
 const getConversation = (uuid) => http.get(`/api/v1/conversations/${uuid}`, { abortOnRoute: true })
 const getConversationTranscript = (uuid) =>
-  http.get(`/api/v1/conversations/${uuid}/transcript`, { responseType: 'blob' })
+  http.get(`/api/v1/conversations/${uuid}/transcript`, { responseType: 'blob', timeout: EXPORT_TIMEOUT })
 const getTranscriptTemplate = () =>
   http.get('/static/public/static/transcript.html', {
     responseType: 'text',
@@ -417,20 +427,20 @@ const applyMacro = (uuid, id, data) =>
       'Content-Type': 'application/json'
     }
   })
+// The lists stay on screen while the agent goes from one conversation to another, so leaving a page does not stop them.
 const getTeamUnassignedConversations = (teamID, params) =>
-  http.get(`/api/v1/teams/${teamID}/conversations/unassigned`, { params, abortOnRoute: true })
+  http.get(`/api/v1/teams/${teamID}/conversations/unassigned`, { params })
 const getAssignedConversations = (params) =>
-  http.get('/api/v1/conversations/assigned', { params, abortOnRoute: true })
+  http.get('/api/v1/conversations/assigned', { params })
 const getUnassignedConversations = (params) =>
-  http.get('/api/v1/conversations/unassigned', { params, abortOnRoute: true })
+  http.get('/api/v1/conversations/unassigned', { params })
 const getAllConversations = (params) =>
-  http.get('/api/v1/conversations/all', { params, abortOnRoute: true })
+  http.get('/api/v1/conversations/all', { params })
 const getMentionedConversations = (params) =>
-  http.get('/api/v1/conversations/mentioned', { params, abortOnRoute: true })
+  http.get('/api/v1/conversations/mentioned', { params })
 const getSidebarCounts = () => http.get('/api/v1/conversations/sidebar-counts')
-const getViewCount = (id) => http.get(`/api/v1/views/${id}/count`)
 const getViewConversations = (id, params) =>
-  http.get(`/api/v1/views/${id}/conversations`, { params, abortOnRoute: true })
+  http.get(`/api/v1/views/${id}/conversations`, { params })
 const uploadMedia = (data) =>
   http.post('/api/v1/media', data, {
     headers: {
@@ -449,41 +459,47 @@ const createInbox = (data) =>
   http.post('/api/v1/inboxes', data, {
     headers: {
       'Content-Type': 'application/json'
-    }
+    },
+    timeout: RELAY_TIMEOUT
   })
 const getInboxes = () => http.get('/api/v1/inboxes')
 const getInbox = (id) => http.get(`/api/v1/inboxes/${id}`)
-const toggleInbox = (id) => http.put(`/api/v1/inboxes/${id}/toggle`)
+const toggleInbox = (id) => http.put(`/api/v1/inboxes/${id}/toggle`, {}, { timeout: RELAY_TIMEOUT })
 const updateInbox = (id, data) =>
   http.put(`/api/v1/inboxes/${id}`, data, {
     headers: {
       'Content-Type': 'application/json'
-    }
+    },
+    timeout: RELAY_TIMEOUT
   })
 const deleteInbox = (id) => http.delete(`/api/v1/inboxes/${id}`)
-const verifyInboxAlias = (id, data) => http.post(`/api/v1/inboxes/${id}/aliases/verify`, data)
+const verifyInboxAlias = (id, data) =>
+  http.post(`/api/v1/inboxes/${id}/aliases/verify`, data, { timeout: RELAY_TIMEOUT })
 
 const getWhatsAppTemplates = (inboxId) =>
   http.get('/api/v1/whatsapp/templates', { params: { inbox_id: inboxId } })
 const getWhatsAppTemplate = (id) => http.get(`/api/v1/whatsapp/templates/${id}`)
 const updateWhatsAppTemplate = (id, data) =>
   http.put(`/api/v1/whatsapp/templates/${id}`, data, {
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
+    timeout: RELAY_TIMEOUT
   })
 const createWhatsAppTemplate = (data) =>
   http.post('/api/v1/whatsapp/templates', data, {
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
+    timeout: RELAY_TIMEOUT
   })
-const deleteWhatsAppTemplate = (id) => http.delete(`/api/v1/whatsapp/templates/${id}`)
+const deleteWhatsAppTemplate = (id) =>
+  http.delete(`/api/v1/whatsapp/templates/${id}`, { timeout: RELAY_TIMEOUT })
 const getWhatsAppEmbeddedSignupConfig = () => http.get('/api/v1/whatsapp/embedded-signup')
 // Exchanging the code, listing numbers and creating the inbox call Meta several times.
 const connectWhatsAppEmbeddedSignup = (data) =>
-  http.post('/api/v1/whatsapp/embedded-signup', data, { timeout: 60000 })
+  http.post('/api/v1/whatsapp/embedded-signup', data, { timeout: RELAY_TIMEOUT })
 const getWhatsAppEmbeddedSignupSettings = () => http.get('/api/v1/settings/whatsapp-embedded-signup')
 const updateWhatsAppEmbeddedSignupSettings = (data) =>
   http.put('/api/v1/settings/whatsapp-embedded-signup', data)
 const syncWhatsAppTemplates = (inboxId) =>
-  http.post(`/api/v1/whatsapp/templates/sync?inbox_id=${inboxId}`, {})
+  http.post(`/api/v1/whatsapp/templates/sync?inbox_id=${inboxId}`, {}, { timeout: 150000 })
 const getWhatsAppLinkedDevice = (inboxId) => http.get(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`)
 // Connecting to WhatsApp and waiting for the first QR code takes a few seconds.
 const linkWhatsAppDevice = (inboxId) =>
@@ -492,7 +508,7 @@ const unlinkWhatsAppDevice = (inboxId) =>
   http.delete(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device`, { timeout: 40000 })
 const getWhatsAppLinkedReady = (inboxId) => http.get(`/api/v1/whatsapp/linked-device/${inboxId}/ready`)
 const resumeWhatsAppLinkedDevice = (inboxId) =>
-  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device/resume`, {})
+  http.post(`/api/v1/inboxes/${inboxId}/whatsapp-linked-device/resume`, {}, { timeout: RELAY_TIMEOUT })
 const getWhatsAppContacts = (params) => http.get('/api/v1/whatsapp/contacts', { params })
 // Asks WhatsApp who has the number, which can take a while.
 const lookupWhatsAppNumber = (inboxId, data) =>
@@ -685,7 +701,7 @@ const updateWebhook = (id, data) =>
   })
 const deleteWebhook = (id) => http.delete(`/api/v1/webhooks/${id}`)
 const toggleWebhook = (id) => http.put(`/api/v1/webhooks/${id}/toggle`)
-const testWebhook = (id) => http.post(`/api/v1/webhooks/${id}/test`)
+const testWebhook = (id) => http.post(`/api/v1/webhooks/${id}/test`, {}, { timeout: RELAY_TIMEOUT })
 
 const getContextLinks = () => http.get('/api/v1/context-links')
 const getContextLink = (id) => http.get(`/api/v1/context-links/${id}`)
@@ -777,7 +793,6 @@ export default {
   getAllConversations,
   getMentionedConversations,
   getSidebarCounts,
-  getViewCount,
   getTeamUnassignedConversations,
   getViewConversations,
   getOverviewCharts,

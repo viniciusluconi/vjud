@@ -251,7 +251,7 @@ func (r ArticleReference) PublicURL(rootURL string) string {
 func DefaultTheme() Theme {
 	return Theme{
 		ColorScheme: ColorSchemeLight,
-		Color:       "#1f93ff",
+		Color:       "#1DAA61",
 		Layout:      LayoutTheme{ShowPopularArticles: true},
 		Cards:       CardTheme{ShowIconTile: true},
 		Article:     ArticleTheme{ShowAuthor: true},

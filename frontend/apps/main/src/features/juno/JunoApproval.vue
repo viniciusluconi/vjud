@@ -1,6 +1,6 @@
 <template>
   <!-- What Juno only does once the agent says yes, shown as it will go out. One answer for all of it. -->
-  <section class="mt-2 rounded-xl border border-border bg-card p-3" :aria-label="t(`juno.approval.${approval.reason}`)">
+  <section class="mt-2 rounded-lg border border-border bg-card p-3" :aria-label="t(`juno.approval.${approval.reason}`)">
     <h3 class="flex items-center gap-2 text-sm font-semibold leading-5">
       <component :is="destructive ? IconDelete : IconShieldPerson" class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
       {{ t(`juno.approval.${approval.reason}`) }}
@@ -16,7 +16,7 @@
         </dl>
         <div
           v-if="item.text"
-          class="chat-bubble-out mt-1 w-fit max-w-full whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(11_20_26/0.13)]"
+          class="chat-bubble-out mt-1 w-fit max-w-full whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-bubble"
           v-html="formatWhatsAppText(item.text)"
         />
       </li>
@@ -41,8 +41,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconShieldPerson from '~icons/material-symbols/shield-person-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconShieldPerson from '~icons/material-symbols/shield-person-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'

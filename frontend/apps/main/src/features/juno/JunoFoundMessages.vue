@@ -8,8 +8,6 @@
       :placeholder="t('conversation.messageSearch.title')"
       :clear-label="t('globals.messages.clearSearch')"
       :loading="loading"
-      input-class="h-10 rounded-full pl-12 max-lg:h-11 focus-visible:ring-2 focus-visible:ring-primary"
-      icon-class="left-4"
     />
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
@@ -18,7 +16,7 @@
       <li v-for="message in found" :key="message.uuid">
         <button
           type="button"
-          class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-xl px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-lg px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           @click="emit('open', message.uuid)"
         >
           <span class="text-xs leading-4 text-muted-foreground">
@@ -28,7 +26,6 @@
             class="w-full truncate text-sm leading-5 text-muted-foreground"
             :text="matchPreview(lineOf(message), searched)"
             :term="searched"
-            mark-class="bg-transparent font-bold text-primary"
           />
         </button>
       </li>

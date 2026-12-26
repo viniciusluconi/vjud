@@ -8,7 +8,7 @@ import { HOME_COUNTRY } from '@/lib/phone'
 import { useDebounced } from '@/lib/useDebounced'
 import { useCan } from '@/session/store'
 import { parseTypedNumber } from '@/shared/atendimento'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { Text } from '@/ui/Text'
 import { PHOTO } from '../lista/RowLayout'
 import { ContactRow, NumberRow } from '../nova/ChatRows'
@@ -100,5 +100,5 @@ export function TypedNumberRows({
 }
 
 const useStyles = createStyles(() => ({
-  title: { paddingHorizontal: space(4), paddingTop: space(4) }
+  title: { paddingHorizontal: MARGIN, paddingTop: space(4) }
 }))

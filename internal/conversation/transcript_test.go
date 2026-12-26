@@ -2,6 +2,8 @@ package conversation
 
 import (
 	"encoding/json"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"github.com/abhinavxd/libredesk/internal/conversation/models"
 	hcmodels "github.com/abhinavxd/libredesk/internal/helpcenter/models"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	"github.com/jmoiron/sqlx/types"
+	"github.com/knadh/go-i18n"
 	"github.com/volatiletech/null/v9"
 )
 
@@ -72,6 +76,35 @@ func TestBuildTranscript(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscriptTimesFollowTheOffice(t *testing.T) {
+	raw, err := os.ReadFile("../../i18n/pt-BR.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lang, err := i18n.New(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Manager{i18n: lang, settingsStore: timezoneStore("America/Sao_Paulo")}
+	sent := time.Date(2026, time.May, 12, 1, 30, 0, 0, time.UTC)
+	out := string(m.BuildTranscript(models.Conversation{CreatedAt: sent}, []models.Message{{CreatedAt: sent, TextContent: "Oi", SenderType: models.SenderTypeContact}}, sent))
+	if !strings.Contains(out, "[11/05/2026 22:30]") || strings.Contains(out, "UTC") {
+		t.Fatalf("times are not in the office's zone and format:\n%s", out)
+	}
+	if got := m.localTime(sent, false); got != "22:30" {
+		t.Fatalf("time in the follow-up e-mail = %q, want 22:30", got)
+	}
+}
+
+// timezoneStore is the settings of an office in the given time zone.
+type timezoneStore string
+
+func (z timezoneStore) Get(string) (types.JSONText, error) {
+	return types.JSONText(strconv.Quote(string(z))), nil
+}
+func (z timezoneStore) GetAppRootURL() (string, error)             { return "", nil }
+func (z timezoneStore) GetByPrefix(string) (types.JSONText, error) { return types.JSONText("{}"), nil }
 
 func TestBuildTranscriptArticleReferences(t *testing.T) {
 	m := Manager{

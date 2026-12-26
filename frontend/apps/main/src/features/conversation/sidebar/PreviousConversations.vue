@@ -19,11 +19,11 @@
           uuid: conversation.uuid
         }
       }"
-      class="block p-2 rounded-md"
+      class="block rounded-lg px-3 py-2 transition-colors duration-150"
       :class="
         conversation.uuid === conversationStore.current?.uuid
-          ? 'bg-accent'
-          : 'hover:bg-accent/40'
+          ? 'bg-[var(--chat-selected)]'
+          : 'can-hover:hover:bg-[var(--chat-hover)]'
       "
       :aria-current="conversation.uuid === conversationStore.current?.uuid ? 'page' : undefined"
     >

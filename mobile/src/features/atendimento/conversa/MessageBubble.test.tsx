@@ -1,6 +1,7 @@
 import { screen, userEvent } from '@testing-library/react-native'
 
 import type { Conversation, Message } from '@/api/types/atendimento'
+import { t } from '@/i18n'
 import { renderUi, signInAs } from '../../../../testes/render'
 import { openConversation, ThreadContext, type ThreadActions } from './context'
 import { MessageBubble } from './MessageBubble'
@@ -154,4 +155,52 @@ describe('one that whoever sent it changed afterwards', () => {
     expect(screen.queryByRole('button', { name: /👍/ })).toBeNull()
     expect(screen.queryByText(/Editada/)).toBeNull()
   })
+})
+
+describe('with a file that is not saved here', () => {
+  const NOTICE = 'Arquivo não guardado. Veja no celular.'
+  const missing = {
+    type: 'document',
+    filename: 'contrato.pdf',
+    size: 120 * 1024 * 1024,
+    reason: 'too_large'
+  } as const
+
+  test('says what it was and why, in the place of the notice', async () => {
+    const meta = { wa_media_missing: { ...missing, notice: true } }
+    await show(message({ content: NOTICE, meta }))
+    expect(screen.getByText('contrato.pdf • 120 MB')).toBeOnTheScreen()
+    expect(screen.getByText(/^Passa do limite de tamanho do app/)).toBeOnTheScreen()
+    expect(screen.queryByText(NOTICE)).toBeNull()
+  })
+
+  test('without a name goes by its kind, and may still come', async () => {
+    const meta = {
+      wa_media_missing: { type: 'image', reason: 'pending', notice: true }
+    } as const
+    await show(message({ content: NOTICE, meta }))
+    expect(screen.getByText(t('conversation.media.image'))).toBeOnTheScreen()
+    expect(screen.getByText(/O app vai tentar de novo/)).toBeOnTheScreen()
+  })
+
+  test('keeps its caption, and once deleted says nothing of it', async () => {
+    const meta = { wa_media_missing: missing }
+    await show(message({ content: 'Segue o contrato', meta }))
+    expect(screen.getByText(/Segue o contrato/)).toBeOnTheScreen()
+    expect(screen.getByText(/^contrato\.pdf/)).toBeOnTheScreen()
+    await screen.unmount()
+    await show(message({ meta: { ...meta, deleted_at: '2026-12-22T17:00:00Z' } }))
+    expect(screen.queryByText(/^contrato\.pdf/)).toBeNull()
+  })
+})
+
+test('one that took long to arrive says when it was sent, with the day when it was another', async () => {
+  const at = (day: number, hour: number, minute: number) =>
+    new Date(2026, 11, day, hour, minute).toISOString()
+  await show(message({ created_at: at(22, 18, 40), meta: { sent_at: at(22, 18, 5) } }))
+  expect(screen.getByLabelText('18:05')).toBeOnTheScreen()
+  await screen.unmount()
+  await show(message({ created_at: at(22, 8, 0), meta: { sent_at: at(21, 23, 50) } }))
+  expect(screen.getByLabelText('21/12, 23:50')).toBeOnTheScreen()
+  expect(screen.getByText('21/12, 23:50')).toBeOnTheScreen()
 })

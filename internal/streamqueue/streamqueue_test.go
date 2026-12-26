@@ -3,6 +3,8 @@ package streamqueue
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -169,6 +171,170 @@ func TestQueueSurvivesRestart(t *testing.T) {
 	defer mu.Unlock()
 	if string(got) != "queued-before-start" {
 		t.Fatalf("got %q, want %q", got, "queued-before-start")
+	}
+}
+
+// What the run before left halfway comes first, in the order it arrived, without waiting for claimMinIdle.
+func TestQueueRecoversAtStart(t *testing.T) {
+	mr := miniredis.RunT(t)
+	var mu sync.Mutex
+	var got []string
+	q := testQueue(t, mr, Opts{
+		Workers:      3,
+		ClaimMinIdle: time.Hour,
+		Handler: func(_ context.Context, payload []byte) error {
+			mu.Lock()
+			defer mu.Unlock()
+			got = append(got, string(payload))
+			return nil
+		},
+	})
+	var want []string
+	for i := range 2*defaultBatch + 3 {
+		want = append(want, strconv.Itoa(i))
+		if err := q.Enqueue(t.Context(), []byte(strconv.Itoa(i))); err != nil {
+			t.Fatal(err)
+		}
+		if i < 2*defaultBatch+1 {
+			// Any worker of the run before may have taken it, one no longer there included.
+			readOne(t, q, "consumer:"+strconv.Itoa(i%5))
+		}
+	}
+	go q.Run()
+	defer q.Close()
+	waitFor(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(got) == len(want) }, "everything should be processed")
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(got[:2*defaultBatch+1], want[:2*defaultBatch+1]) {
+		t.Fatalf("out of order: %v", got)
+	}
+}
+
+// The workers stop waiting when an old entry takes long, and what they read from then on is theirs.
+func TestQueueRecoveryLeavesNewEntriesToTheWorkers(t *testing.T) {
+	var q *Queue
+	var got []string
+	q = testQueue(t, miniredis.RunT(t), Opts{
+		ClaimMinIdle: time.Hour,
+		Handler: func(_ context.Context, payload []byte) error {
+			got = append(got, string(payload))
+			if string(payload) == "old" {
+				readOne(t, q, "consumer:0")
+			}
+			return nil
+		},
+	})
+	for _, payload := range []string{"old", "new"} {
+		if err := q.Enqueue(t.Context(), []byte(payload)); err != nil {
+			t.Fatal(err)
+		}
+		if payload == "old" {
+			readOne(t, q, "consumer:0")
+		}
+	}
+	q.recover()
+	if !slices.Equal(got, []string{"old"}) || pendingCount(t, q) != 1 {
+		t.Fatalf("processed %v, want only what the run before left", got)
+	}
+}
+
+// An entry that failed is tried again soon, then further and further apart until claimMinIdle.
+func TestQueueRetriesFailuresSoon(t *testing.T) {
+	mr := miniredis.RunT(t)
+	var attempts atomic.Int32
+	failing := atomic.Bool{}
+	failing.Store(true)
+	q := testQueue(t, mr, Opts{
+		ClaimMinIdle: time.Hour,
+		Handler: func(context.Context, []byte) error {
+			attempts.Add(1)
+			if failing.Load() {
+				return errors.New("the database is away")
+			}
+			return nil
+		},
+	})
+	q.retryEvery = 20 * time.Minute
+	if err := q.Enqueue(t.Context(), []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	msg := readOne(t, q, "w0")
+	q.process("w0", msg)
+	q.retryFailed()
+	if attempts.Load() != 1 {
+		t.Fatal("tried again before its pause")
+	}
+	// The pause is over: the entry is due.
+	expire := func() {
+		f := q.failures[msg.ID]
+		f.next = time.Now().Add(-time.Second)
+		q.failures[msg.ID] = f
+	}
+	for i, pause := range []time.Duration{20 * time.Minute, 40 * time.Minute, time.Hour} {
+		if got := q.failures[msg.ID].pause; got != pause {
+			t.Fatalf("pause %d = %s, want %s", i, got, pause)
+		}
+		expire()
+		q.retryFailed()
+	}
+	if attempts.Load() != 3 {
+		t.Fatalf("%d attempts, want 3: from claimMinIdle on, the reclaim takes over", attempts.Load())
+	}
+
+	failing.Store(false)
+	q.claim([]string{msg.ID}, 0)
+	if len(q.failures) != 0 || pendingCount(t, q) != 0 {
+		t.Fatal("a success should leave nothing behind")
+	}
+}
+
+// A failed entry the stream no longer has is not chased for ever.
+func TestQueueForgetsDroppedEntries(t *testing.T) {
+	mr := miniredis.RunT(t)
+	q := testQueue(t, mr, Opts{ClaimMinIdle: time.Hour, Handler: func(context.Context, []byte) error { return errors.New("no") }})
+	q.retryEvery = time.Nanosecond
+	if err := q.Enqueue(t.Context(), []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	msg := readOne(t, q, "w0")
+	q.process("w0", msg)
+	q.rd.XDel(t.Context(), q.stream, msg.ID)
+	time.Sleep(time.Millisecond)
+	q.retryFailed()
+	if len(q.failures) != 0 {
+		t.Fatalf("still chased: %v", q.failures)
+	}
+}
+
+func TestQueueSurvivesRedisDataLoss(t *testing.T) {
+	mr := miniredis.RunT(t)
+	got := make(chan string, 1)
+	q := testQueue(t, mr, Opts{Workers: 1, Handler: func(_ context.Context, payload []byte) error {
+		got <- string(payload)
+		return nil
+	}})
+	mr.FlushAll()
+	if err := q.Enqueue(t.Context(), []byte("after")); err != nil {
+		t.Fatal(err)
+	}
+	go q.Run()
+	defer q.Close()
+	select {
+	case payload := <-got:
+		if payload != "after" {
+			t.Fatalf("got %q", payload)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream was never read again")
+	}
+}
+
+func TestCompareIDs(t *testing.T) {
+	ids := []string{"999-0", "1000-2", "1000-10", "1001-0"}
+	shuffled := []string{ids[2], ids[0], ids[3], ids[1]}
+	slices.SortFunc(shuffled, compareIDs)
+	if !slices.Equal(shuffled, ids) {
+		t.Fatalf("got %v", shuffled)
 	}
 }
 

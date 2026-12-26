@@ -1,7 +1,7 @@
 <template>
   <!-- The empty chat with someone picked in the panel. The first message creates the conversation. -->
   <div v-if="draft" class="flex h-full min-h-0 flex-col bg-card" data-testid="new-chat-view">
-    <div class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
+    <div class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-header">
       <Button
         v-if="isMobile"
         variant="ghost"
@@ -10,7 +10,7 @@
         :aria-label="t('globals.messages.back')"
         @click="router.push({ name: 'inbox', params: { type: 'all' } })"
       >
-        <IconChevronLeft />
+        <IconArrowBack />
       </Button>
       <Avatar class="size-10 shrink-0 rounded-full">
         <AvatarImage :src="draft.contact?.avatar_url || ''" class="object-cover" />
@@ -38,7 +38,7 @@
       <!-- WhatsApp Web's bar: emoji, the message and send. -->
       <div class="relative shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5">
         <div
-          class="flex min-h-[52px] min-w-0 items-end rounded-[26px] bg-card p-1.5 shadow-[0_0_3px_rgba(0,0,0,0.06),0_2px_6px_rgba(0,0,0,0.05)]"
+          class="chat-composer flex min-h-[52px] min-w-0 items-end rounded-[26px] p-1.5"
         >
           <EmojiButton v-model:open="emojiOpen" @select="insertEmoji" />
           <textarea
@@ -55,7 +55,7 @@
           <Button
             type="button"
             size="icon"
-            class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+            :class="['shrink-0', { [EMPTY_SEND_CLASS]: !sending }]"
             :aria-label="t('globals.messages.send')"
             :disabled="!draftText.trim() || sending"
             :isLoading="sending"
@@ -73,10 +73,10 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconSendFilled from '~icons/material-symbols/send'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import { Button } from '@shared-ui/components/ui/button'
+import { Button, EMPTY_SEND_CLASS } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'

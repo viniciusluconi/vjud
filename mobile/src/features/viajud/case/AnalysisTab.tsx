@@ -2,7 +2,7 @@ import { View } from 'react-native'
 
 import type { CaseAnalysis, CaseDetail } from '@/api/types/viajud'
 import { t } from '@/i18n'
-import { isoDayToBR, templateName } from '@/shared/viajud'
+import { courtDeadline, isoDayToBR, templateName } from '@/shared/viajud'
 import { createStyles, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Card, NoteBox } from '@/ui/Card'
@@ -21,6 +21,7 @@ const hasItems = (items: string[] | null | undefined) =>
 export function AnalysisTab({ item, frame }: { item: CaseDetail; frame: PageFrame }) {
   const analysis = item.resultado ?? {}
   const { prazo: deadline, _calculo: calculation } = analysis
+  const fromCourt = courtDeadline(item)
   const message = analysis.mensagem_cliente?.trim()
   return (
     <CasePage frame={frame}>
@@ -40,8 +41,8 @@ export function AnalysisTab({ item, frame }: { item: CaseDetail; frame: PageFram
           <TextList items={analysis.observacoes} />
         </Card>
       ) : null}
-      {deadline?.termo_final_estimado || deadline?.base_legal ? (
-        <Deadline deadline={deadline} />
+      {fromCourt || deadline?.termo_final_estimado || deadline?.base_legal ? (
+        <Deadline fromCourt={fromCourt} deadline={deadline} />
       ) : null}
       <Sheet analysis={analysis} />
       {calculation ? (
@@ -82,12 +83,19 @@ function Advice({ analysis }: { analysis: CaseAnalysis }) {
   )
 }
 
-function Deadline({ deadline }: { deadline: NonNullable<CaseAnalysis['prazo']> }) {
+function Deadline({
+  fromCourt,
+  deadline = {}
+}: {
+  /** The court's own date, which comes before the one worked out. */
+  fromCourt: string
+  deadline: CaseAnalysis['prazo']
+}) {
   const styles = useStyles()
   return (
-    <Card title={t('viajud.analysis.deadline')}>
+    <Card title={t(fromCourt ? 'viajud.notice.deadline' : 'viajud.analysis.deadline')}>
       <Text size="2xl" weight="bold" tabular selectable>
-        {deadline.termo_final_estimado || '—'}
+        {fromCourt || deadline.termo_final_estimado || '—'}
       </Text>
       <View style={styles.lines}>
         {deadline.base_legal ? (
@@ -102,7 +110,7 @@ function Deadline({ deadline }: { deadline: NonNullable<CaseAnalysis['prazo']> }
           </Text>
         ) : null}
         <Text size="xs" color="mutedForeground" style={styles.check}>
-          {t('viajud.analysis.checkDeadline')}
+          {t(fromCourt ? 'viajud.analysis.courtDeadline' : 'viajud.analysis.checkDeadline')}
         </Text>
       </View>
     </Card>

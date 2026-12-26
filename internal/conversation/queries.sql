@@ -65,6 +65,36 @@ SELECT
     conversations.last_message,
     conversations.last_message_at,
     conversations.last_message_sender,
+    -- What the list shows of its last message besides the text, found as get-last-messages does.
+    COALESCE((
+        SELECT json_build_object(
+            'uuid', m.uuid,
+            'type', m.type,
+            'private', m.private,
+            'status', m.status,
+            'provider_status', COALESCE(m.meta->>'provider_status', ''),
+            'content_type', COALESCE(f.content_type, ''),
+            'file_name', COALESCE(f.filename, ''),
+            'files', COALESCE(f.files, 0)
+        )
+        FROM (
+            SELECT id, uuid, type, private, status, meta
+            FROM conversation_messages
+            WHERE conversation_id = conversations.id
+              AND created_at <= conversations.last_message_at
+              AND NOT COALESCE((meta->>'continuity_email')::boolean, false)
+            ORDER BY created_at DESC, sender_type = conversations.last_message_sender DESC, id
+            LIMIT 1
+        ) m
+        LEFT JOIN LATERAL (
+            SELECT content_type, filename, COUNT(*) OVER () AS files
+            FROM media
+            WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+            ORDER BY id
+            LIMIT 1
+        ) f ON true
+    ), 'null'::json) AS last_message_info,
+    conversations.contact_last_seen_at,
     conversations.last_interaction,
     conversations.last_interaction_at,
     conversations.last_interaction_sender,
@@ -80,20 +110,24 @@ SELECT
         'type', assignee.type,
         'availability_status', assignee.availability_status
     ) END AS assignee,
-    (
-    SELECT CASE WHEN COUNT(*) > 9 THEN 10 ELSE COUNT(*) END
+    -- Only what the contact wrote is unread, up to 100. An epoch is a mark-conversation-unread without a message to point to.
+    GREATEST((
+    SELECT COUNT(*)
     FROM (
         SELECT 1 FROM conversation_messages
         WHERE conversation_id = conversations.id
+        AND type = 'incoming'
         AND created_at > COALESCE(
             (SELECT last_seen_at FROM conversation_last_seen
              WHERE conversation_id = conversations.id AND user_id = $1),
-            '1970-01-01'::TIMESTAMPTZ
+            'epoch'
         )
-        AND (meta IS NULL OR NOT COALESCE((meta->>'continuity_email')::boolean, false))
-        LIMIT 10
+        LIMIT 100
     ) t
-    ) as unread_message_count,
+    ), (
+    SELECT COUNT(*) FROM conversation_last_seen
+    WHERE conversation_id = conversations.id AND user_id = $1 AND last_seen_at = 'epoch'
+    )) as unread_message_count,
     COALESCE((
         SELECT json_agg(t.name ORDER BY t.name)
         FROM conversation_tags ct
@@ -180,6 +214,36 @@ SELECT
     conversations.last_message,
     conversations.last_message_at,
     conversations.last_message_sender,
+    -- What the list shows of its last message besides the text, found as get-last-messages does.
+    COALESCE((
+        SELECT json_build_object(
+            'uuid', m.uuid,
+            'type', m.type,
+            'private', m.private,
+            'status', m.status,
+            'provider_status', COALESCE(m.meta->>'provider_status', ''),
+            'content_type', COALESCE(f.content_type, ''),
+            'file_name', COALESCE(f.filename, ''),
+            'files', COALESCE(f.files, 0)
+        )
+        FROM (
+            SELECT id, uuid, type, private, status, meta
+            FROM conversation_messages
+            WHERE conversation_id = conversations.id
+              AND created_at <= conversations.last_message_at
+              AND NOT COALESCE((meta->>'continuity_email')::boolean, false)
+            ORDER BY created_at DESC, sender_type = conversations.last_message_sender DESC, id
+            LIMIT 1
+        ) m
+        LEFT JOIN LATERAL (
+            SELECT content_type, filename, COUNT(*) OVER () AS files
+            FROM media
+            WHERE model_type = 'messages' AND model_id = m.id AND disposition IS DISTINCT FROM 'inline'
+            ORDER BY id
+            LIMIT 1
+        ) f ON true
+    ), 'null'::json) AS last_message_info,
+    conversations.contact_last_seen_at,
     conversations.last_interaction,
     conversations.last_interaction_at,
     conversations.last_interaction_sender,
@@ -305,7 +369,7 @@ SELECT
    ct.last_login_at as "contact.last_login_at",
    ct.external_user_id as "contact.external_user_id",
    (SELECT json_agg(json_build_object('channel', cci.channel, 'identifier', cci.identifier))
-      FROM contact_channel_identities cci WHERE cci.contact_id = ct.id) as "contact.channel_identities",
+      FROM contact_channel_identities cci WHERE cci.contact_id = ct.id AND NOT (cci.channel = 'whatsapp' AND cci.identifier LIKE '%.%')) as "contact.channel_identities",
    as_latest.first_response_deadline_at,
    as_latest.resolution_deadline_at,
    as_latest.id as applied_sla_id,
@@ -360,7 +424,7 @@ SELECT
     c.id,
     c.uuid
 FROM conversations c
-WHERE c.created_at > $1 AND c.id > $2
+WHERE COALESCE(c.last_message_at, c.created_at) > $1 AND c.id > $2
 ORDER BY c.id
 LIMIT $3;
 
@@ -636,7 +700,8 @@ SET status_id        = (SELECT id FROM new_status),
 WHERE uuid = $1;
 
 -- name: get-user-active-conversations-count
-SELECT COUNT(*) FROM conversations WHERE status_id IN (SELECT id FROM conversation_statuses WHERE category = 'open') AND assigned_user_id = $1;
+-- Conversations are not closed once answered, so only those waiting for an answer take an agent's time.
+SELECT COUNT(*) FROM conversations WHERE status_id IN (SELECT id FROM conversation_statuses WHERE category = 'open') AND assigned_user_id = $1 AND waiting_since IS NOT NULL;
 
 -- name: get-sidebar-standard-counts
 SELECT
@@ -666,9 +731,10 @@ WHERE TRUE
 
 -- name: update-conversation-priority
 UPDATE conversations 
-SET priority_id = (SELECT id FROM conversation_priorities WHERE name = $2),
+SET priority_id = p.id,
     updated_at = NOW()
-WHERE uuid = $1;
+FROM conversation_priorities p
+WHERE conversations.uuid = $1 AND p.name = $2;
 
 -- name: upsert-user-last-seen
 INSERT INTO conversation_last_seen (user_id, conversation_id, last_seen_at, updated_at)
@@ -684,11 +750,13 @@ RETURNING last_seen_at, (EXTRACT(EPOCH FROM updated_at) * 1000000)::bigint AS re
 
 -- name: update-conversation-last-message
 -- $1=id, $2=uuid, $3=content, $4=sender_type, $5=timestamp, $6=message_type, $7=private, $8=sender_id
+-- An activity (assigned, tagged...) is not a message: the conversation keeps its place in the list and its preview,
+-- unless nothing was written in it yet.
 UPDATE conversations SET
-    last_message = $3,
-    last_message_sender = $4,
-    last_message_sender_id = $8,
-    last_message_at = $5,
+    last_message = CASE WHEN $6 = 'activity' AND last_message_sender IS NOT NULL THEN last_message ELSE $3 END,
+    last_message_sender = CASE WHEN $6 = 'activity' AND last_message_sender IS NOT NULL THEN last_message_sender ELSE $4 END,
+    last_message_sender_id = CASE WHEN $6 = 'activity' AND last_message_sender IS NOT NULL THEN last_message_sender_id ELSE $8 END,
+    last_message_at = CASE WHEN $6 = 'activity' AND last_message_sender IS NOT NULL THEN last_message_at ELSE $5 END,
     last_interaction = CASE WHEN $6 != 'activity' AND $7 = false THEN $3 ELSE last_interaction END,
     last_interaction_sender = CASE WHEN $6 != 'activity' AND $7 = false THEN $4 ELSE last_interaction_sender END,
     last_interaction_sender_id = CASE WHEN $6 != 'activity' AND $7 = false THEN $8 ELSE last_interaction_sender_id END,
@@ -707,6 +775,9 @@ WHERE conversation_id =
 (
     SELECT id FROM conversations WHERE uuid = $1
 );
+
+-- name: get-enabled-agent-ids
+SELECT id FROM users WHERE type = 'agent' AND enabled AND deleted_at IS NULL AND email IS DISTINCT FROM 'System';
 
 -- name: get-conversation-participant-agents
 SELECT users.id, users.first_name, users.last_name, users.email
@@ -805,10 +876,12 @@ SET assigned_user_id = NULL,
 WHERE uuid = $1 AND assigned_user_id = $2 AND status_id IN (SELECT id FROM conversation_statuses WHERE category != 'resolved');
 
 -- name: update-conversation-custom-attributes
+-- An attribute sent as null is removed.
 UPDATE conversations
-SET custom_attributes = $2,
+SET custom_attributes = jsonb_strip_nulls(COALESCE(custom_attributes, '{}'::jsonb) || $2::jsonb),
     updated_at = NOW()
-WHERE uuid = $1;
+WHERE uuid = $1
+RETURNING custom_attributes;
 
 -- name: start-conversation-waiting-since
 UPDATE conversations
@@ -930,6 +1003,7 @@ preview AS (
           SELECT 1 FROM conversation_messages m2
           WHERE m2.conversation_id = d.conversation_id
             AND m2.created_at > d.created_at
+            AND m2.type != 'activity'
       )
     RETURNING c.id
 )
@@ -954,7 +1028,7 @@ WITH revised AS (
     RETURNING m.id, m.uuid, m.conversation_id, m.created_at, m.meta
 ),
 later AS (
-    SELECT COUNT(*) > 0 AS any_message,
+    SELECT COUNT(*) FILTER (WHERE m2.type != 'activity') > 0 AS any_message,
            COUNT(*) FILTER (WHERE m2.type != 'activity' AND m2.private = false) > 0 AS any_interaction
     FROM revised r
     JOIN conversation_messages m2 ON m2.conversation_id = r.conversation_id AND (m2.created_at, m2.id) > (r.created_at, r.id)
@@ -1054,9 +1128,9 @@ SELECT
     ARRAY(SELECT jsonb_array_elements_text(m.meta->'to')) AS to,
     c.inbox_id,
     c.uuid as conversation_uuid,
-    c.subject,
+    -- One conversation without a subject would hold back the messages of all.
+    COALESCE(c.subject, '') AS subject,
     c.contact_id as message_receiver_id,
-    c.subject,
     c.reference_number
 FROM pending
 JOIN conversation_messages m ON m.id = pending.id
@@ -1207,10 +1281,10 @@ WHERE uuid = $2 AND NOT ($1 = 'sent' AND status = 'failed');
 UPDATE conversation_messages m
 SET status = 'pending',
     source_id = CASE WHEN inb.channel = 'whatsapp' THEN NULL ELSE m.source_id END,
-    meta = COALESCE(m.meta, '{}'::jsonb)
+    meta = (COALESCE(m.meta, '{}'::jsonb)
              - 'provider_status' - 'provider_status_updated_at' - 'provider_sent_at'
              - 'provider_delivered_at' - 'provider_read_at' - 'provider_failed_at'
-             - 'provider_failure_reason',
+             - 'provider_failure_reason' - 'wa_send_started_at') || $2::jsonb,
     updated_at = NOW()
 FROM conversations c
 JOIN inboxes inb ON inb.id = c.inbox_id
@@ -1262,6 +1336,26 @@ FROM conversations c
 WHERE m.source_id = $1
   AND c.id = m.conversation_id
 RETURNING m.uuid, c.uuid AS conversation_uuid, m.status, m.meta;
+
+-- name: begin-whatsapp-send
+-- Noted right before the message leaves, so a stop of the app halfway does not send it twice.
+UPDATE conversation_messages
+SET meta = COALESCE(meta, '{}'::jsonb) || jsonb_build_object('wa_send_started_at', NOW()), updated_at = NOW()
+WHERE id = $1 AND status = 'pending';
+
+-- name: confirm-whatsapp-send
+-- WhatsApp says the message went out, whatever its send here came to. $2 is the WhatsApp ID of a message that never got one,
+-- or empty for a message that keeps its own and failed.
+UPDATE conversation_messages m
+SET status = 'sent',
+    source_id = COALESCE(NULLIF($2::text, ''), m.source_id),
+    meta = COALESCE(m.meta, '{}'::jsonb)
+             - 'provider_status' - 'provider_status_updated_at' - 'provider_failed_at' - 'provider_failure_reason',
+    updated_at = NOW()
+FROM (SELECT id, status FROM conversation_messages WHERE uuid = $1 AND type = 'outgoing') old
+WHERE m.id = old.id
+  AND CASE WHEN $2::text = '' THEN m.status = 'failed' ELSE COALESCE(m.source_id, '') = '' END
+RETURNING m.id, old.status;
 
 -- name: get-reply-ref-by-uuid
 -- The quoted message as a reply shows it: who wrote it, its text and the kind of its first file.
@@ -1492,7 +1586,7 @@ AND ($4::text = '' OR type = $4::text);
 
 -- name: delete-stale-drafts
 DELETE FROM conversation_drafts
-WHERE created_at < $1;
+WHERE updated_at < $1;
 
 -- name: insert-mention
 INSERT INTO conversation_mentions (conversation_id, message_id, mentioned_user_id, mentioned_team_id, mentioned_by_user_id)
@@ -1503,11 +1597,13 @@ WITH target AS (
     SELECT id FROM conversations WHERE uuid = $2
 ),
 last_msg AS (
-    SELECT created_at - INTERVAL '1 second' AS ts
-    FROM conversation_messages
-    WHERE conversation_id = (SELECT id FROM target)
-      AND (meta IS NULL OR NOT COALESCE((meta->>'continuity_email')::boolean, false))
-    ORDER BY created_at DESC LIMIT 1
+    SELECT COALESCE((
+        SELECT created_at - INTERVAL '1 second'
+        FROM conversation_messages
+        WHERE conversation_id = target.id AND type = 'incoming'
+        ORDER BY created_at DESC LIMIT 1
+    ), 'epoch') AS ts
+    FROM target
 ),
 read_replies AS (
     UPDATE user_notifications n SET is_read = true, updated_at = NOW()
@@ -1583,7 +1679,8 @@ SET conversation_uuid = $2, contact_id = $3, replied = TRUE, opened = TRUE, disp
 WHERE id = $1;
 
 -- name: assign-proactive-team
-UPDATE conversations SET assigned_team_id = NULLIF($2, 0) WHERE id = $1;
+-- The team may have been deleted since the message was set up.
+UPDATE conversations SET assigned_team_id = (SELECT id FROM teams WHERE id = $2) WHERE id = $1;
 
 -- name: get-conversation-shared-files
 -- The files sent and received in a conversation, newest first, for its "Media, links and docs" panel.

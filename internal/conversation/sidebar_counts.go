@@ -18,7 +18,7 @@ import (
 const sidebarCountsViewBatchSize = 50
 const sidebarCountsQueryTimeout = 10 * time.Second
 
-// sidebarCountsScanCap bounds each view count's scan; the UI shows anything above 99 as "99+".
+// sidebarCountsScanCap bounds the scan of the unread count and of each view's; the UI shows anything above 99 as "99+".
 const sidebarCountsScanCap = 100
 
 // GetSidebarCounts returns open counts for the standard inboxes and a count per accessible view.
@@ -34,6 +34,11 @@ func (c *Manager) GetSidebarCounts(viewingUserID int, permissions []string, team
 	lists := ListsForUserPermissions(permissions)
 	if len(lists) == 0 {
 		return out, nil
+	}
+
+	var err error
+	if out.Unread, err = c.countUnread(ctx, viewingUserID, teamIDs, lists); err != nil {
+		return out, err
 	}
 
 	accessible := make([]vmodels.View, 0, len(views))
@@ -95,6 +100,22 @@ func (c *Manager) fillStandardSidebarCounts(ctx context.Context, out *models.Sid
 		out.All = row.All
 	}
 	return nil
+}
+
+// countUnread returns how many conversations of the given lists have something the agent has not read.
+func (c *Manager) countUnread(ctx context.Context, userID int, teamIDs []int, listTypes []string) (int, error) {
+	args := []any{userID}
+	conditions, err := appendListTypeConditions(listTypes, userID, userID, teamIDs, &args)
+	if err == nil {
+		var count int
+		query := fmt.Sprintf("SELECT COUNT(*) FROM (SELECT 1 FROM conversations WHERE TRUE %s %s LIMIT %d) capped",
+			listTypeWhereClause(conditions), unreadByViewer, sidebarCountsScanCap)
+		if err = c.db.GetContext(ctx, &count, query, args...); err == nil {
+			return count, nil
+		}
+	}
+	c.lo.Error("error counting unread conversations", "error", err)
+	return 0, envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
 }
 
 // getViewCounts returns the conversation count per view ID in one round trip.

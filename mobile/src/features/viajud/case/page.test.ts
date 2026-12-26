@@ -112,14 +112,23 @@ describe('summary', () => {
 
   test('an unread notice shows until when to read it, beside the estimate of the analysis', () => {
     const intimacoes: Notice[] = [{ ultimo_dia_ciencia: '28/12/2026', situacao: 'ciencia' }]
-    const resultado = { prazo: { termo_final_estimado: '15 de janeiro' } }
-    expect(datesOf(item({ intimacoes, resultado }))).toEqual([
-      { label: 'Prazo estimado', value: '15 de janeiro', live: false },
-      { label: 'Ciência até', value: '28/12/2026', live: true }
-    ])
+    const resumo = { termo: '15 de janeiro' } as CaseDetail['resumo']
+    const readUntil = { label: 'Ciência até', value: '28/12/2026', live: true }
+    for (const of of [item, eproc]) {
+      expect(datesOf(of({ intimacoes, resumo }))).toEqual([
+        { label: 'Prazo estimado', value: '15 de janeiro', live: false },
+        readUntil
+      ])
+      expect(datesOf(of({ intimacoes }))).toEqual([readUntil])
+    }
     // The app itself opened the notice: there is nothing left to read.
     expect(datesOf(item({ intimacoes, ciencia_protocolo: true }))[0]!.live).toBe(false)
-    expect(datesOf(eproc({ intimacoes }))).toEqual([])
+  })
+
+  test('the estimate gives way to any date the court itself gives', () => {
+    const intimacoes = [notice({ ultimo_dia_ciencia: '20/12/2026', final_prazo: '' }), notice()]
+    const resumo = { termo: '15 de janeiro' } as CaseDetail['resumo']
+    expect(datesOf(item({ intimacoes, resumo })).map(({ label }) => label)).toEqual(['Ciência até'])
   })
 })
 
@@ -146,6 +155,25 @@ describe('alerts', () => {
       })
     ).toEqual(['owner', 'running', 'waived', 'error', 'new'])
     expect(keys({ status: 'coletando', presente: false })).toEqual(['progress', 'gone'])
+  })
+
+  test('a petition that left the notice on the list says what to look for at the court', () => {
+    const filed = { prazo_aberto: true, protocolo: 'Evento 9' }
+    const textOf = (value: CaseDetail) => {
+      const [alert] = alertsOf(value, ME, 'eproc (TJPR)')
+      expect(alert).toMatchObject({
+        key: 'open',
+        tone: 'warning',
+        title: 'O tribunal ainda mostra esta intimação.'
+      })
+      return alert!.text
+    }
+    const again = /gere a peça de novo/
+    expect(textOf(eproc(filed))).toMatch(/continua na lista do eproc \(TJPR\)/)
+    expect(textOf(eproc(filed))).toMatch(again)
+    // There is another version already, and on Projudi the same one may be filed.
+    expect(textOf(eproc({ ...filed, protocolo: null }))).not.toMatch(again)
+    expect(textOf(item(filed))).not.toMatch(again)
   })
 
   test('the progress comes without the name of the court and of the case', () => {

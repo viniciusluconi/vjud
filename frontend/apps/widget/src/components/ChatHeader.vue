@@ -55,6 +55,7 @@ import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
 import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -69,6 +70,7 @@ import ChatTitle from './ChatTitle.vue'
 import CloseWidgetButton from './CloseWidgetButton.vue'
 import { useWidgetStore } from '@widget/store/widget.js'
 
+const { t } = useI18n()
 const widgetStore = useWidgetStore()
 const chatStore = useChatStore()
 const downloading = ref(false)
@@ -84,7 +86,7 @@ const downloadTranscript = async () => {
     const conversation = chatStore.currentConversation
     downloadBlobResponse(
       await api.downloadTranscript(conversation.uuid),
-      `transcript-${conversation.reference_number || conversation.uuid}.txt`
+      `${t('conversation.transcriptFilename', { reference: conversation.reference_number || conversation.uuid })}.txt`
     )
   } catch (error) {
     emit('error', handleHTTPError(await parseBlobError(error)).message)

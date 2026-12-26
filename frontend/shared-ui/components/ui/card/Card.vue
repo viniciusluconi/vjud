@@ -7,7 +7,7 @@ const props = defineProps({
 </script>
 
 <template>
-  <div :class="cn('rounded-lg border bg-card text-card-foreground', props.class)">
+  <div :class="cn('rounded-2xl border bg-card text-card-foreground', props.class)">
     <slot />
   </div>
 </template>

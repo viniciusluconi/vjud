@@ -108,7 +108,7 @@ func handleListWhatsAppTemplates(r *fastglue.Request) error {
 	inboxIDRaw := string(r.RequestCtx.QueryArgs().Peek("inbox_id"))
 	inboxID, err := strconv.Atoi(inboxIDRaw)
 	if err != nil || inboxID == 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "inbox_id is required", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", "`inbox_id`"), nil, envelope.InputError)
 	}
 	templates, err := app.whatsappTemplate.GetByInbox(inboxID)
 	if err != nil {
@@ -124,13 +124,30 @@ func handleGetWhatsAppTemplate(r *fastglue.Request) error {
 	}
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "invalid id", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 	t, err := app.whatsappTemplate.GetByID(id)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(t)
+}
+
+// missingTemplateField names the first required field a template came without.
+func missingTemplateField(t wtmodels.Template) string {
+	switch {
+	case t.InboxID <= 0:
+		return "`inbox_id`"
+	case t.Name == "":
+		return "`name`"
+	case t.Language == "":
+		return "`language`"
+	case t.Category == "":
+		return "`category`"
+	case t.BodyContent == "":
+		return "`body_content`"
+	}
+	return ""
 }
 
 // handleCreateWhatsAppTemplate stores a new template and submits it to Meta.
@@ -141,11 +158,11 @@ func handleCreateWhatsAppTemplate(r *fastglue.Request) error {
 	}
 	var req whatsAppTemplateReq
 	if err := r.Decode(&req, "json"); err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "invalid request", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 	t := req.Template
-	if t.InboxID == 0 || t.Name == "" || t.Language == "" || t.Category == "" || t.BodyContent == "" {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "inbox_id, name, language, category, body_content are required", nil, envelope.InputError)
+	if field := missingTemplateField(t); field != "" {
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", field), nil, envelope.InputError)
 	}
 	timeout := whatsappChannel.MetaCallTimeout
 	if t.HasDocumentHeader() {
@@ -172,15 +189,15 @@ func handleUpdateWhatsAppTemplate(r *fastglue.Request) error {
 	}
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	if err != nil || id <= 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "invalid id", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 	var req whatsAppTemplateReq
 	if err := r.Decode(&req, "json"); err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "invalid request", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 	t := req.Template
-	if t.InboxID <= 0 || t.Name == "" || t.Language == "" || t.Category == "" || t.BodyContent == "" {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "inbox_id, name, language, category, body_content are required", nil, envelope.InputError)
+	if field := missingTemplateField(t); field != "" {
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", field), nil, envelope.InputError)
 	}
 	timeout := whatsappChannel.MetaCallTimeout
 	if t.HasDocumentHeader() {
@@ -207,7 +224,7 @@ func handleDeleteWhatsAppTemplate(r *fastglue.Request) error {
 	}
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "invalid id", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 	ctx, cancel := context.WithTimeout(r.RequestCtx, whatsappChannel.MetaCallTimeout)
 	defer cancel()
@@ -225,7 +242,7 @@ func handleSyncWhatsAppTemplates(r *fastglue.Request) error {
 	inboxIDRaw := string(r.RequestCtx.QueryArgs().Peek("inbox_id"))
 	inboxID, err := strconv.Atoi(inboxIDRaw)
 	if err != nil || inboxID == 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "inbox_id is required", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", "`inbox_id`"), nil, envelope.InputError)
 	}
 	ctx, cancel := context.WithTimeout(r.RequestCtx, whatsAppTemplateSyncTimeout)
 	defer cancel()
@@ -263,6 +280,6 @@ func whatsAppTemplateUnavailable(r *fastglue.Request, app *App) bool {
 	if app.whatsappTemplate != nil {
 		return false
 	}
-	r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, "whatsapp not configured", nil, envelope.GeneralError)
+	r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
 	return true
 }

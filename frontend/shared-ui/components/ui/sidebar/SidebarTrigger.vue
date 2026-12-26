@@ -1,5 +1,5 @@
 <script setup>
-import IconLeftPanelOpen from '~icons/material-symbols/left-panel-open-outline'
+import IconLeftPanelOpen from '~icons/material-symbols/left-panel-open-outline-rounded'
 import { cn } from '../../../lib/utils';
 import { Button } from '../button';
 import { useSidebar } from './utils';
@@ -15,7 +15,7 @@ const { toggleSidebar } = useSidebar();
   <Button
     data-sidebar="trigger"
     variant="ghost"
-    size="icon-xs"
+    size="icon"
     :class="cn('max-lg:size-11', props.class)"
     @click="toggleSidebar"
   >

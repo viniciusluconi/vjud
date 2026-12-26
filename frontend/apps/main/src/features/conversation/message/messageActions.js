@@ -1,4 +1,4 @@
-// What WhatsApp lets an agent do with a message (reply quoting it, react, forward, copy), and
+// What WhatsApp lets an agent do with a message (reply quoting it, react, forward, copy, download), and
 // the shapes those actions keep in a message's meta: reply_to, the quoted message as it looked,
 // and reactions, one per participant.
 import { WHATSAPP_CHANNEL, isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate.js'
@@ -10,12 +10,11 @@ export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'
 export const PARTICIPANT_CONTACT = 'contact'
 export const PARTICIPANT_AGENT = 'agent'
 
+const isStored = (message) =>
+  !!message && !message.meta?.deleted_at && !String(message.uuid || '').startsWith('pending-')
+
 const isChatMessage = (message) =>
-  !!message &&
-  !message.private &&
-  (message.type === 'incoming' || message.type === 'outgoing') &&
-  !message.meta?.deleted_at &&
-  !String(message.uuid || '').startsWith('pending-')
+  isStored(message) && !message.private && (message.type === 'incoming' || message.type === 'outgoing')
 
 // messageCapabilities says which actions a message offers, and why replying or reacting is off.
 // WhatsApp quotes and reacts only to a message it issued an ID for, and takes a reaction only while
@@ -40,6 +39,7 @@ export function messageCapabilities(message, conversation) {
     react: chat && whatsApp && linked && windowOpen,
     forward: chat && (hasForwardableText(message) || nonInlineAttachments(message).length > 0),
     copy: canCopy(message),
+    download: isStored(message) && nonInlineAttachments(message).length > 0,
     blockedReason
   }
 }
@@ -89,9 +89,10 @@ export function htmlToWhatsAppText(html) {
     .trim()
 }
 
-// messagePlainText is a message's text as the contact sees it in WhatsApp.
+// messagePlainText is a message's text as the contact sees it in WhatsApp. The app's notice for something it could
+// not show is not one.
 export function messagePlainText(message) {
-  if (!message || message.meta?.wa_unsupported) return ''
+  if (!message || message.meta?.wa_unsupported || message.meta?.wa_media_missing?.notice) return ''
   if (message.content_type === 'text') return message.content || ''
   if (message.content) return htmlToWhatsAppText(message.content)
   return message.text_content || ''
@@ -122,9 +123,10 @@ export function buildReplyRef(message) {
     user_id: message.type === 'incoming' ? undefined : message.sender_id,
     text: text.length > 300 ? `${text.slice(0, 300).trim()}…` : text
   }
-  const media = mediaKind(files, !!text)
+  const missing = message.meta?.wa_media_missing
+  const media = mediaKind(files, !!text) || missing?.type
   if (media) ref.media = media
-  if (media === 'document') ref.file_name = files[0].name
+  if (media === 'document') ref.file_name = files[0]?.name || missing?.filename
   return ref
 }
 

@@ -81,8 +81,7 @@ describe('API: inboxes', () => {
     })
   })
 
-  // Unknown channel values reach the DB enum and blow up instead of being rejected.
-  it.skip('rejects a create with an unknown channel', () => {
+  it('rejects a create with an unknown channel', () => {
     cy.api('POST', '/api/v1/inboxes', {
       name: emailName, channel: 'carrier_pigeon', config: { a: 1 }
     }, { failOnStatusCode: false }).then(({ status, body }) => {

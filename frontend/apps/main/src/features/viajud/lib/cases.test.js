@@ -5,8 +5,10 @@ import {
   caseActions,
   caseState,
   countNotices,
+  courtDeadline,
   deadlineIsLive,
   distinctiveText,
+  estimatedDeadline,
   filterById,
   isSelectable,
   listCases,
@@ -300,11 +302,29 @@ describe('notices', () => {
     expect(countNotices([item, make({ id: 2 })])).toBe(3)
   })
 
-  it('takes the notice due first, using the reading date on Projudi', () => {
+  it('takes the notice due first, by its last day to be read while it is unread', () => {
     const early = { ultimo_dia_ciencia: '02/01/2027' }
     const item = make({ intimacoes: [{ final_prazo: '10/01/2027' }, early] })
     expect(mainNotice(item)).toBe(early)
-    expect(mainNotice({ ...item, sistema: 'eproc' })).not.toBe(early)
+    expect(mainNotice({ ...item, sistema: 'eproc' })).toBe(early)
+  })
+
+  it('lets the estimate of the analysis give way to a date from the court', () => {
+    const resumo = { providencia: 'Recorrer', termo: '12/01/2027' }
+    const item = make({
+      resumo,
+      intimacoes: [
+        { ultimo_dia_ciencia: '02/01/2027' },
+        { final_prazo: '03/02/2027 23:59:59' },
+        { final_prazo: '10/01/2027 23:59:59' }
+      ]
+    })
+    expect(courtDeadline(item)).toBe('10/01/2027')
+    expect(estimatedDeadline(item)).toBe('')
+    const unread = make({ resumo, intimacoes: [{ ultimo_dia_ciencia: '02/01/2027' }] })
+    expect(courtDeadline(unread)).toBe('')
+    expect(estimatedDeadline(unread)).toBe('12/01/2027')
+    expect(estimatedDeadline(make({ intimacoes: undefined }))).toBe('')
   })
 
   it('finds what tells look-alike notices apart', () => {
@@ -321,6 +341,8 @@ describe('notices', () => {
     expect(deadlineIsLive(make({ presente: false }))).toBe(false)
     expect(deadlineIsLive(make(), { estado: 'cumprido' })).toBe(false)
     expect(deadlineIsLive(make({ protocolo: '1' }))).toBe(false)
+    // The court still lists the notice after the petition: some deadline is open.
+    expect(deadlineIsLive(make({ protocolo: '1', prazo_aberto: true }))).toBe(true)
   })
 })
 
@@ -336,6 +358,8 @@ describe('filters', () => {
     expect(inFilter('prontas', ready())).toBe(true)
     expect(inFilter('sem_peca', make({ status: 'coletado' }))).toBe(true)
     expect(inFilter('conferir', make({ prazo_correndo: true }))).toBe(true)
+    expect(inFilter('conferir', eprocReady({ protocolo: 'Evento 9' }))).toBe(false)
+    expect(inFilter('conferir', eprocReady({ protocolo: 'Evento 9', prazo_aberto: true }))).toBe(true)
     expect(inFilter('erro', ready({ estado_protocolo: 'falhou' }))).toBe(true)
     expect(inFilter('erro', make({ status: 'cancelado' }))).toBe(true)
     expect(inFilter('minhas', make({ bloqueado_por: ME }))).toBe(true)
@@ -367,6 +391,15 @@ describe('listCases', () => {
   it('shows a case once, at its nearest deadline, with its notices in order', () => {
     expect(ids()).toEqual([2, 1, 3])
     expect(listCases(list)[0].rows.map((row) => row.index)).toEqual([1, 0])
+  })
+
+  it('places an unread notice of any court by the last day to read it', () => {
+    const unread = make({
+      id: 4,
+      sistema: 'eproc',
+      intimacoes: [{ situacao: 'ciencia', ultimo_dia_ciencia: '02/01/2027' }]
+    })
+    expect(listCases([...list, unread]).map(({ item }) => item.id)).toEqual([4, 2, 1, 3])
   })
 
   it('orders by number and by state', () => {
@@ -417,11 +450,13 @@ describe('rowMessage', () => {
       text: 'Não entrou'
     })
     expect(rowMessage(ready({ mensagem_protocolo: 'Falhou' }))).toEqual({ text: 'Falhou' })
-    expect(
-      rowMessage(ready({ resumo: { providencia: 'Recorrer', termo: '10/01/2027' } }))
-    ).toMatchObject({
-      key: 'viajud.message.adviceDue'
+    const resumo = { providencia: 'Recorrer', termo: '12/01/2027' }
+    expect(rowMessage(ready({ resumo, intimacoes: [{ evento: 'INTIMAÇÃO' }] }))).toEqual({
+      key: 'viajud.message.adviceDue',
+      params: { advice: 'Recorrer', date: '12/01/2027' }
     })
+    // The row already shows the court's date.
+    expect(rowMessage(ready({ resumo }))).toEqual({ text: 'Recorrer' })
     expect(rowMessage(make({ status: 'coletando', mensagem: 'Lendo' }))).toEqual({
       text: 'Lendo',
       progress: true

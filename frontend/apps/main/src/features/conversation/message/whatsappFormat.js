@@ -4,6 +4,8 @@
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ESCAPES[c])
+const unescapeHtml = (html) =>
+  html.replace(/&(?:amp|lt|gt|quot|#39);/g, (code) => Object.keys(ESCAPES).find((c) => ESCAPES[c] === code))
 
 const MARK_TAGS = { '*': 'strong', _: 'em', '~': 's' }
 const WORD_CHAR = /[\p{L}\p{N}]/u
@@ -67,14 +69,14 @@ const linkHtml = (url) => {
 }
 
 // formatLine formats one line of plain text (no code fences).
-const formatLine = (line) => {
+const formatLine = (line, link = linkHtml) => {
   const slots = []
   let text = ''
   let last = 0
   for (const match of line.matchAll(TOKEN)) {
     text += escapeHtml(line.slice(last, match.index))
     slots.push(
-      match[1] ? `<code class="wa-code">${escapeHtml(match[1].slice(1, -1))}</code>` : linkHtml(match[2])
+      match[1] ? `<code class="wa-code">${escapeHtml(match[1].slice(1, -1))}</code>` : link(match[2])
     )
     text += `${SLOT_OPEN}${slots.length - 1}${SLOT_CLOSE}`
     last = match.index + match[0].length
@@ -82,6 +84,15 @@ const formatLine = (line) => {
   text += escapeHtml(line.slice(last))
   return parseMarks(text).replace(SLOT, (_, n) => slots[Number(n)])
 }
+
+// formatWhatsAppPreview turns the start of a message into the HTML of one line, as WhatsApp's list shows it: with its
+// formatting, and nothing to click on.
+export const formatWhatsAppPreview = (text, longest = 200) =>
+  formatLine((text || '').slice(0, longest).replace(/```/g, '').replace(/\s+/g, ' ').trim(), escapeHtml)
+
+// plainWhatsAppText is a message in one line and without its formatting marks, to be cut or searched in.
+export const plainWhatsAppText = (text) =>
+  unescapeHtml(formatWhatsAppPreview(text, Infinity).replace(/<[^>]*>/g, ''))
 
 const QUOTE_LINE = /^> (.*)$/
 
@@ -98,7 +109,7 @@ const formatText = (text) => {
         i++
       }
       // The block ends the line itself, so the newline after it is dropped.
-      out += `<span class="wa-quote">${quoted.map(formatLine).join('\n')}</span>`
+      out += `<span class="wa-quote">${quoted.map((line) => formatLine(line)).join('\n')}</span>`
       continue
     }
     out += formatLine(lines[i])

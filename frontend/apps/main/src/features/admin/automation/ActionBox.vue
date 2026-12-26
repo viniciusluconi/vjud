@@ -1,9 +1,9 @@
 <template>
   <div class="box p-5 space-y-6">
-    <div class="space-y-6">
+    <div v-if="actions.length" class="space-y-6">
       <div v-for="(action, index) in actions" :key="index" class="space-y-6">
         <div v-if="index > 0">
-          <hr class="border-t-2 border-dotted border-border" />
+          <hr class="border-t" />
         </div>
 
         <div class="space-y-3">
@@ -137,7 +137,7 @@
           </div>
 
           <div
-            class="box p-2 h-96 min-h-96"
+            class="h-96 min-h-96 rounded-lg border border-input p-2 focus-within:border-primary focus-within:shadow-field"
             v-if="action.type && conversationActions[action.type]?.type === 'richtext'"
           >
             <Editor

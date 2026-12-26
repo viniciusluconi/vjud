@@ -63,7 +63,7 @@ export const hexToHSL = (hex) => {
 }
 
 // White text wins whenever it reaches the WCAG 3:1 minimum for large text and UI components, so
-// mid-tone brand colors (Azul Orvya #2781F6, 3.8:1) keep white text; only light colors get dark text.
+// mid-tone brand colors (such as #2781F6, 3.8:1) keep white text; only light colors get dark text.
 const MIN_WHITE_CONTRAST = 3
 
 /**

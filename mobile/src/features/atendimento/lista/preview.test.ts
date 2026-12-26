@@ -1,6 +1,11 @@
-import type { ConversationListItem, Draft, LastMessage } from '@/api/types/atendimento'
+import type {
+  ConversationListItem,
+  Draft,
+  LastMessage,
+  MessageResult
+} from '@/api/types/atendimento'
 import { conversationRow, lastMessage } from '../../../../testes/conversas'
-import { draftTexts, lastLine, rowText } from './preview'
+import { draftTexts, foundLine, lastLine, rowText } from './preview'
 
 const draft = (type: Draft['type'], content: string, meta: Draft['meta'] = {}): Draft => ({
   id: 1,
@@ -50,14 +55,18 @@ describe('the last message', () => {
   test('of the office says how far it got, by the rule of the conversation', () => {
     expect(drawn({})).toEqual([['check'], 'Agente', 'Segue'])
     expect(drawn({ provider_status: 'delivered' })).toEqual([['done-all'], 'Agente', 'Segue'])
-    expect(drawn({ provider_status: 'read' })).toEqual([['done-all primary'], 'Agente', 'Segue'])
+    expect(drawn({ provider_status: 'read' })).toEqual([
+      ['done-all chatTickRead'],
+      'Agente',
+      'Segue'
+    ])
     // Only WhatsApp says so.
     expect(drawn({ provider_status: 'read' }, { inbox_channel: 'email' })[0]).toEqual(['check'])
     // On the office's site, by when the contact was last there.
     const onSite = (seen: string) =>
       drawn({ contact_last_seen_at: seen }, { inbox_channel: 'livechat' })[0]
     expect(onSite('2026-12-22T11:59:00Z')).toEqual(['check'])
-    expect(onSite('2026-12-22T12:01:00Z')).toEqual(['done-all primary'])
+    expect(onSite('2026-12-22T12:01:00Z')).toEqual(['done-all chatTickRead'])
     expect(said({ provider_status: 'read' })).toEqual(['Lida'])
   })
 
@@ -109,6 +118,44 @@ describe('the last message', () => {
     expect(drawn(undefined, note, false)).toEqual([[], undefined, 'Segue'])
     // It is on its way: an arrow would be there for a moment.
     expect(drawn(undefined, answer)).toEqual([[], 'Agente', 'Segue'])
+  })
+})
+
+describe('a message that was found', () => {
+  const found = (change: Partial<MessageResult> = {}) => {
+    const { signs, text } = foundLine({
+      type: 'outgoing',
+      private: false,
+      status: 'sent',
+      provider_status: '',
+      created_at: '2026-12-22T12:00:00Z',
+      contact_last_seen_at: null,
+      snippet: '*Ana*:\nsegue o _laudo_ & a guia',
+      text_content: '',
+      inbox_channel: 'whatsapp',
+      ...change
+    } as MessageResult)
+    return [signs.map(({ label }) => label), text]
+  }
+
+  test('says how far it got, by the rule of the list', () => {
+    expect(found()).toEqual([['Enviada'], 'Ana: segue o laudo & a guia'])
+    expect(found({ provider_status: 'read' })[0]).toEqual(['Lida'])
+    expect(found({ status: 'failed' })[0]).toEqual(['Mensagem não enviada'])
+    expect(found({ private: true })[0]).toEqual(['Nota privada'])
+    expect(found({ type: 'incoming', status: 'received' })[0]).toEqual([])
+    const seen = '2026-12-22T12:01:00Z'
+    expect(found({ inbox_channel: 'livechat', contact_last_seen_at: seen })[0]).toEqual(['Lida'])
+  })
+
+  test('of an older server, has only its text', () => {
+    expect(found({ status: undefined, provider_status: undefined })[0]).toEqual([])
+  })
+
+  test('only loses the marks when it came from WhatsApp', () => {
+    expect(found({ inbox_channel: 'email', snippet: null, text_content: '2 *3*\n4' })[1]).toBe(
+      '2 *3* 4'
+    )
   })
 })
 

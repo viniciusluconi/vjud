@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -52,6 +53,8 @@ type pendingAgentRun struct {
 	// Hooks follow and steer a live run (see RunLive); refused holds the results of the calls they refused.
 	Hooks   *LiveHooks
 	refused map[string]string
+	// Lighter replaces the history when the provider refuses the first request (see LiveRun).
+	Lighter []models.ChatMessage
 }
 
 // maxAnswerCorrections bounds how many times a rejected final answer is sent back to the model.
@@ -159,9 +162,15 @@ func (m *Manager) continueAgentRun(ctx context.Context, run *pendingAgentRun) (m
 	}
 	for run.Step < run.MaxSteps {
 		m.lo.Debug("ai run step", "step", run.Step, "messages", len(run.Messages))
-		res, err := m.chatCompletion(ctx, run.Client, models.ChatCompletionPayload{Messages: run.Messages, Tools: run.Definitions, OnText: run.onText()})
+		res, err := run.Client.SendChatCompletion(ctx, models.ChatCompletionPayload{Messages: run.Messages, Tools: run.Definitions, OnText: run.onText()})
+		if errors.Is(err, ErrRequestRefused) && run.Step == 0 && len(run.Lighter) > 0 {
+			m.lo.Warn("ai provider refused the request, trying without the old files", "error", err)
+			// The first message is the system prompt.
+			run.Messages, run.Lighter = append(run.Messages[:1:1], run.Lighter...), nil
+			continue
+		}
 		if err != nil {
-			return models.AgentRunResult{}, err
+			return models.AgentRunResult{}, m.providerError(err)
 		}
 		m.lo.Debug("ai run model response", "step", run.Step, "content_len", len(res.Content), "tool_calls", len(res.ToolCalls), "content", res.Content, "prompt_tokens", res.Usage.PromptTokens, "completion_tokens", res.Usage.CompletionTokens)
 		if len(res.ToolCalls) == 0 {

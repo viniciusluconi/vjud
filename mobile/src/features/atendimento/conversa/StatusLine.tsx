@@ -4,8 +4,8 @@ import { View, type StyleProp, type ViewStyle } from 'react-native'
 import type { Conversation, Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { clockTime } from '@/lib/dates'
-import { getMessageDeliveryStatus, type DeliveryStatus } from '@/shared/atendimento'
+import { clockTime, formatDay } from '@/lib/dates'
+import { getMessageDeliveryStatus, messageSentAt, type DeliveryStatus } from '@/shared/atendimento'
 import { createStyles, space, useTheme, type ColorName, withAlpha } from '@/theme'
 import { fixedColors, shadows } from '@/theme/effects'
 import { Text } from '@/ui/Text'
@@ -34,6 +34,8 @@ export interface Marks {
   after: Mark[]
   /** Right before the time. */
   word?: string
+  /** Of the time, when it is not the one of the list. */
+  day?: string
 }
 
 const GAP = 4
@@ -44,6 +46,16 @@ const LETTER_WIDTH = 7
 /** On its way out of the phone, or of the server. */
 export const isSending = ({ type, status }: Message) => type === 'outgoing' && status === 'pending'
 
+const DAY = 'dd/MM'
+
+/** sentDay is the day it was sent, when it is not the one of the list. */
+function sentDay(message: Message) {
+  const [sent, arrived] = [messageSentAt(message), message.created_at].map((at) =>
+    formatDay(at, DAY)
+  )
+  return sent === arrived ? undefined : sent
+}
+
 function marksOf(message: Message, conversation: Channel): Marks {
   const { meta } = message
   const tick = getMessageDeliveryStatus(message, message.type, conversation)
@@ -53,7 +65,11 @@ function marksOf(message: Message, conversation: Channel): Marks {
       size: 14,
       label: t('globals.messages.sending')
     },
-    tick !== null && { ...TICKS[tick], size: 15, color: tick === 'read' ? 'primary' : undefined },
+    tick !== null && {
+      ...TICKS[tick],
+      size: 15,
+      color: tick === 'read' ? 'chatTickRead' : undefined
+    },
     meta.wa_business_app && {
       icon: 'phone-android-outline-rounded',
       size: 13,
@@ -71,7 +87,8 @@ function marksOf(message: Message, conversation: Channel): Marks {
   return {
     before,
     after: after.filter((mark) => Boolean(mark)) as Mark[],
-    word: isEdited(message) ? t('conversation.message.edited') : undefined
+    word: isEdited(message) ? t('conversation.message.edited') : undefined,
+    day: sentDay(message)
   }
 }
 
@@ -83,11 +100,12 @@ const ROOM = 14
  * tailFor is what goes after a text's last word so the time fits over the last line: spaces that never leave each
  * other, so when they do not fit the time gets a line of its own, as in WhatsApp.
  */
-export function tailFor({ before, after, word = '' }: Marks, fontSize: number) {
-  const width = [...before, ...after].reduce(
-    (sum, { size }) => sum + size + GAP,
-    TIME_WIDTH + ROOM + (word ? word.length * LETTER_WIDTH + GAP : 0)
+export function tailFor({ before, after, word, day }: Marks, fontSize: number) {
+  const written = [word, day].reduce(
+    (sum, text) => sum + (text ? text.length * LETTER_WIDTH + GAP : 0),
+    TIME_WIDTH + ROOM
   )
+  const width = [...before, ...after].reduce((sum, { size }) => sum + size + GAP, written)
   return ` ${'\u00a0'.repeat(Math.ceil(width / (fontSize * SPACE_WIDTH)) - 1)}`
 }
 
@@ -97,7 +115,7 @@ export const statusTail = (message: Message, conversation: Channel, fontSize: nu
 const MENU_ACTION = [{ name: 'menu', label: t('conversation.message.options') }]
 
 interface LineProps {
-  /** When it was written. */
+  /** When it was sent. */
   date: string
   marks: Marks
   tone: BubbleTone
@@ -117,35 +135,33 @@ interface Props extends Omit<LineProps, 'date' | 'marks'> {
 
 /** StatusLine is the time of a message and how far it got. */
 export const StatusLine = ({ message, conversation, ...line }: Props) => (
-  <TimeLine date={message.created_at} marks={marksOf(message, conversation)} {...line} />
+  <TimeLine date={messageSentAt(message)} marks={marksOf(message, conversation)} {...line} />
 )
 
 /** TimeLine is the time of a message, between what is said of it. */
 export function TimeLine({ date, marks, tone, author, over, onMenu, style }: LineProps) {
   const styles = useStyles()
-  const { colors, scheme } = useTheme()
-  const { before, after, word } = marks
-  // On the blue of one's own the grey of the others could not be read in dark.
+  const { colors } = useTheme()
+  const { before, after, word, day } = marks
+  // On the green of one's own the grey of the others could not be read in dark.
   const tint =
     over === 'photo'
       ? fixedColors.white
       : tone === 'out'
         ? withAlpha(colors.foreground, 0.7)
         : undefined
-  const time = clockTime(date)
+  const time = [day, clockTime(date)].filter(Boolean).join(', ')
 
   const draw = (mark: Mark) => {
     // Over a dark picture the read ticks are lighter.
-    const readOverPhoto = over === 'photo' && mark.color === 'primary'
+    const readOverPhoto = over === 'photo' && mark.color === 'chatTickRead'
     return (
       <Icon
         key={mark.icon}
         name={mark.icon}
         size={mark.size}
         color={mark.color ?? 'mutedForeground'}
-        tint={
-          readOverPhoto ? fixedColors.readOverPhoto[scheme] : over || !mark.color ? tint : undefined
-        }
+        tint={readOverPhoto ? fixedColors.readOverPhoto : over || !mark.color ? tint : undefined}
       />
     )
   }

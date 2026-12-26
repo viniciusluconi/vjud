@@ -2,7 +2,7 @@ import { View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
+import { createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
@@ -49,7 +49,7 @@ const useStyles = createStyles((colors) => ({
     width: 200,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.input,
+    backgroundColor: greyFill(colors),
     overflow: 'hidden'
   },
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.primary }

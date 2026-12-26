@@ -5,7 +5,7 @@
     :error="error"
     @close="$emit('close')"
   >
-    <p v-if="preview?.motivo" class="text-sm font-medium tabular-nums">{{ preview.numero }}</p>
+    <p v-if="preview?.motivo" class="text-sm font-semibold tabular-nums">{{ preview.numero }}</p>
     <template v-else-if="preview">
       <section class="space-y-3">
         <h3 class="ui-subheading tabular-nums">{{ preview.numero }}</h3>

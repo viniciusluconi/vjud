@@ -1,6 +1,7 @@
 <script setup>
 import { useVModel } from '@vueuse/core'
 import { cn } from '@shared-ui/lib/utils'
+import { FIELD_FOCUS, FIELD_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   defaultValue: { type: [String, Number], required: false },
@@ -21,7 +22,9 @@ const modelValue = useVModel(props, 'modelValue', emits, {
     v-model="modelValue"
     :class="
       cn(
-        'flex h-10 w-full rounded-lg border border-input bg-transparent px-3.5 py-1 text-base sm:text-sm transition-colors duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50',
+        FIELD_SURFACE,
+        FIELD_FOCUS,
+        'flex h-10 w-full px-3 py-1 file:border-0 file:bg-transparent file:text-sm file:font-semibold file:text-primary placeholder:text-muted-foreground placeholder-shown:text-ellipsis',
         props.class
       )
     "

@@ -93,7 +93,7 @@ describe('SLA form', () => {
     cy.visit(newPath)
     cy.get('button[type="submit"]').click()
 
-    cy.contains('SLA Policy name should be between 1 and 255 characters').should('be.visible')
+    cy.contains('SLA Policy name should be between 1 and 140 characters').should('be.visible')
     cy.contains(/at least one of first response time/i).should('be.visible')
     cy.get('@createSla.all').should('have.length', 0)
     cy.location('pathname').should('eq', newPath)

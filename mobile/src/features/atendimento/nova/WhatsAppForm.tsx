@@ -116,7 +116,9 @@ export function WhatsAppForm({ inboxes, onSearch, goesOn, onSending, onOpen }: P
           last
           inboxes={inboxes}
           inbox={inbox}
-          onChange={(id) => editWhatsApp({ inbox: id, template: null, ...UNFILLED })}
+          onChange={(id) =>
+            id !== inbox?.id && editWhatsApp({ inbox: id, template: null, ...UNFILLED })
+          }
         />
       </Card>
       {open?.exists ? (

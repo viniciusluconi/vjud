@@ -116,7 +116,7 @@ test('the page about Juno exports the conversation as a text', async () => {
   const [bytes, name] = jest.mocked(shareBytes).mock.calls[0]!
   expect(name).toBe('Conversa com Juno.txt')
   expect(new TextDecoder().decode(bytes)).toMatch(
-    /^15\/12\/2026, \d\d:\d\d - Você: Quem espera\?\n15\/12\/2026, \d\d:\d\d - Juno: A \*\*Ana\*\*$/
+    /^15\/12\/2026, \d\d:\d\d - Você: Quem espera\?\n15\/12\/2026, \d\d:\d\d - Juno: A Ana$/
   )
 })
 

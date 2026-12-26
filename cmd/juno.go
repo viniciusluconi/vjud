@@ -49,7 +49,13 @@ const (
 	junoMaxFiles = 10
 )
 
-var errJunoTooLong = errors.New("the answer took too long")
+var junoSaveRetries = []time.Duration{time.Second, 5 * time.Second, 30 * time.Second}
+
+var (
+	errJunoTooLong = errors.New("the answer took too long")
+	// errJunoNothingAsked is a question deleted before its turn.
+	errJunoNothingAsked = errors.New("there is no question to answer")
+)
 
 type junoService struct {
 	app   *App
@@ -57,6 +63,8 @@ type junoService struct {
 	// panel answers a request to the panel's API.
 	panel fasthttp.RequestHandler
 	slots chan struct{}
+	// posting keeps each answer right after its question.
+	posting sync.Mutex
 
 	mu   sync.Mutex
 	runs map[int]*junoRun
@@ -83,6 +91,8 @@ type junoMessageReq struct {
 	Content     string `json:"content"`
 	Attachments []int  `json:"attachments"`
 	ReplyTo     string `json:"reply_to"`
+	// Voice tells that the file is what the agent recorded in Juno's own box: it is the message itself.
+	Voice bool `json:"voice"`
 }
 
 type junoMarkReq struct {
@@ -206,16 +216,7 @@ func handlePostJunoMessage(r *fastglue.Request) error {
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
-	question, err := app.juno.store.Insert(auser.ID, jmodels.RoleUser, jmodels.StatusDone, req.Content, req.ReplyTo)
-	if err != nil {
-		return sendErrorEnvelope(r, err)
-	}
-	if len(files) > 0 {
-		if err := app.media.LinkJunoMedia(question.ID, files, auser.ID); err != nil {
-			return sendErrorEnvelope(r, err)
-		}
-	}
-	answer, err := app.juno.store.Insert(auser.ID, jmodels.RoleAssistant, jmodels.StatusQueued, "", "")
+	question, answer, err := app.juno.post(auser.ID, req, files)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -328,6 +329,22 @@ func handleDecideJunoApproval(r *fastglue.Request) error {
 	return r.SendEnvelope(true)
 }
 
+// post stores a question, with its files, and the answer that waits for its turn.
+func (s *junoService) post(userID int, req junoMessageReq, files []int) (question, answer jmodels.Message, err error) {
+	s.posting.Lock()
+	defer s.posting.Unlock()
+	if question, err = s.store.Insert(userID, jmodels.RoleUser, jmodels.StatusDone, req.Content, req.ReplyTo); err != nil {
+		return question, answer, err
+	}
+	if len(files) > 0 {
+		if err = s.app.media.LinkJunoMedia(question.ID, files, userID, req.Voice && len(files) == 1); err != nil {
+			return question, answer, err
+		}
+	}
+	answer, err = s.store.Insert(userID, jmodels.RoleAssistant, jmodels.StatusQueued, "", "")
+	return question, answer, err
+}
+
 // uploads checks that the files were uploaded by the agent for Juno and are in no message yet.
 func (s *junoService) uploads(userID int, ids []int) ([]int, error) {
 	if len(ids) == 0 {
@@ -426,7 +443,14 @@ func (s *junoService) wake(userID int, ip net.IP) {
 
 func (s *junoService) serve(userID int, run *junoRun) {
 	for {
-		msg, ok, err := s.store.NextQueued(userID)
+		var (
+			msg jmodels.Message
+			ok  bool
+		)
+		err := s.insist(func() (err error) {
+			msg, ok, err = s.store.NextQueued(userID)
+			return err
+		})
 		if err == nil && ok {
 			s.answer(userID, run, msg)
 			continue
@@ -440,6 +464,24 @@ func (s *junoService) serve(userID int, run *junoRun) {
 		run.again = false
 		s.mu.Unlock()
 	}
+}
+
+// insist repeats what the database refused for a while, so an answer does not stay waiting because of a hiccup.
+func (s *junoService) insist(do func() error) error {
+	err := do()
+	for _, wait := range junoSaveRetries {
+		var known envelope.Error
+		if err == nil || (errors.As(err, &known) && known.ErrorType == envelope.NotFoundError) {
+			return err
+		}
+		select {
+		case <-time.After(wait):
+		case <-s.app.ctx.Done():
+			return err
+		}
+		err = do()
+	}
+	return err
 }
 
 // stop interrupts the answer being worked on and drops the queued ones.
@@ -532,7 +574,7 @@ func (s *junoService) answer(userID int, run *junoRun, msg jmodels.Message) {
 	switch {
 	case errors.Is(context.Cause(ctx), errJunoTooLong):
 		turn.finish(jmodels.StatusFailed, turn.msg.Content, app.i18n.T("juno.error.timeout"))
-	case ctx.Err() != nil:
+	case ctx.Err() != nil, errors.Is(err, errJunoNothingAsked):
 		turn.finish(jmodels.StatusStopped, juno.Settle(turn.msg.Content), "")
 	case err != nil:
 		turn.finish(jmodels.StatusFailed, turn.msg.Content, errorMessage(app, err))
@@ -598,6 +640,7 @@ func (t *junoTurn) work(ctx context.Context) (string, error) {
 	return t.app.ai.RunLive(ctx, ai.LiveRun{
 		System:   t.instructions(),
 		History:  history,
+		Lighter:  withoutEarlierFiles(history),
 		Tools:    t.tools(),
 		MaxSteps: junoMaxSteps,
 		Hooks:    ai.LiveHooks{OnText: t.onText, BeforeCalls: t.beforeCalls, AfterCalls: t.afterCalls},
@@ -607,7 +650,7 @@ func (t *junoTurn) work(ctx context.Context) (string, error) {
 // save stores the answer as it is and shows it to the agent, unless it is gone from the conversation.
 func (t *junoTurn) save() error {
 	t.pushedAt, t.savedAt = time.Now(), time.Now()
-	if err := t.store.UpdateAnswer(t.msg); err != nil {
+	if err := t.store.UpdateAnswer(&t.msg); err != nil {
 		return err
 	}
 	t.pushMessage(t.msg)
@@ -621,7 +664,8 @@ func (t *junoTurn) finish(status, content, reason string) {
 			t.msg.Steps[i].Status = jmodels.StepFailed
 		}
 	}
-	t.save()
+	// Left as running, it would look like Juno never ends.
+	t.insist(t.save)
 }
 
 // onText shows the answer as it is written.
@@ -634,7 +678,7 @@ func (t *junoTurn) onText(text string) {
 	t.push(t.msg.UserID, wsmodels.MessageTypeJunoText, map[string]string{"uuid": t.msg.UUID, "html": t.html(t.msg)})
 	if time.Since(t.savedAt) > junoSaveInterval {
 		t.savedAt = time.Now()
-		t.store.UpdateAnswer(t.msg)
+		t.store.UpdateAnswer(&t.msg)
 	}
 }
 
@@ -652,6 +696,8 @@ func (t *junoTurn) addStep(step jmodels.Step) int {
 func (t *junoTurn) beforeCalls(ctx context.Context, text string, calls []aimodels.ToolCall) (map[string]string, error) {
 	// What came before the calls was not the answer.
 	t.msg.Content = ""
+	// Some providers use the same IDs again, which must not bring back an action left undone.
+	clear(t.planned)
 	if text = strings.TrimSpace(text); text != "" {
 		t.addStep(jmodels.Step{Label: text, Status: jmodels.StepDone})
 	}

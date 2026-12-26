@@ -216,7 +216,7 @@ func (e *Engine) ToggleRule(id int) (models.RuleRecord, error) {
 	var result models.RuleRecord
 	if err := e.q.ToggleRule.Get(&result, id); err != nil {
 		e.lo.Error("error toggling rule", "error", err)
-		return models.RuleRecord{}, envelope.NewError(envelope.GeneralError, e.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.RuleRecord{}, dbutil.WriteError(e.i18n, err)
 	}
 	// Reload rules.
 	e.ReloadRules()
@@ -231,7 +231,7 @@ func (e *Engine) UpdateRule(id int, rule models.RuleRecord) (models.RuleRecord, 
 	var result models.RuleRecord
 	if err := e.q.UpdateRule.Get(&result, id, rule.Name, rule.Description, rule.Type, rule.Events, rule.Rules, rule.Enabled); err != nil {
 		e.lo.Error("error updating rule", "error", err)
-		return models.RuleRecord{}, envelope.NewError(envelope.GeneralError, e.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.RuleRecord{}, dbutil.WriteError(e.i18n, err)
 	}
 	// Reload rules.
 	e.ReloadRules()
@@ -244,9 +244,9 @@ func (e *Engine) CreateRule(rule models.RuleRecord) (models.RuleRecord, error) {
 		rule.Events = pq.StringArray{}
 	}
 	var result models.RuleRecord
-	if err := e.q.InsertRule.Get(&result, rule.Name, rule.Description, rule.Type, rule.Events, rule.Rules); err != nil {
+	if err := e.q.InsertRule.Get(&result, rule.Name, rule.Description, rule.Type, rule.Events, rule.Rules, rule.Enabled); err != nil {
 		e.lo.Error("error creating rule", "error", err)
-		return models.RuleRecord{}, envelope.NewError(envelope.GeneralError, e.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.RuleRecord{}, dbutil.WriteError(e.i18n, err)
 	}
 	// Reload rules.
 	e.ReloadRules()
@@ -269,7 +269,7 @@ func (e *Engine) UpdateRuleWeights(weights map[int]int) error {
 	for id, weight := range weights {
 		if _, err := e.q.UpdateRuleWeight.Exec(id, weight); err != nil {
 			e.lo.Error("error updating rule weight", "error", err)
-			return envelope.NewError(envelope.GeneralError, e.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(e.i18n, err)
 		}
 	}
 	// Reload rules.
@@ -281,7 +281,7 @@ func (e *Engine) UpdateRuleWeights(weights map[int]int) error {
 func (e *Engine) UpdateRuleExecutionMode(ruleType, mode string) error {
 	if _, err := e.q.UpdateRuleExecutionMode.Exec(ruleType, mode); err != nil {
 		e.lo.Error("error updating rule execution mode", "error", err)
-		return envelope.NewError(envelope.GeneralError, e.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(e.i18n, err)
 	}
 	// Reload rules.
 	e.ReloadRules()

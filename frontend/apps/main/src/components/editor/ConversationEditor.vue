@@ -54,13 +54,14 @@ const props = defineProps({
   enableQuickReplies: { type: Boolean, default: false },
   getQuickReplies: { type: Function, default: null },
   getQuickReplyContent: { type: Function, default: null },
+  // Enter sends and Shift+Enter breaks the line. Otherwise Ctrl+Enter sends, which works here too.
+  sendOnEnter: { type: Boolean, default: false },
   linkedModel: { type: String, default: 'messages' }
 })
 
 const emit = defineEmits([
   'send',
   'aiGenerationChange',
-  'mentionsChanged',
   'filesDropped',
   'toggleMessageType',
   'quickReplyPicked'
@@ -87,10 +88,17 @@ const { startTyping, stopTyping } = useTypingIndicator(conversationStore.sendTyp
   }
 })
 
-const { editor, extractMentions, focus } = useTextEditor({
+const send = () => {
+  emit('send')
+  stopTyping()
+}
+
+const { editor, focus } = useTextEditor({
   extensions: buildConversationExtensions({
     getPlaceholder: () => props.placeholder,
-    isWhatsApp: () => props.whatsappFormatting
+    isWhatsApp: () => props.whatsappFormatting,
+    sendsOnEnter: () => props.sendOnEnter,
+    onSend: send
   }),
   htmlContent,
   textContent,
@@ -107,15 +115,9 @@ const { editor, extractMentions, focus } = useTextEditor({
   getQuickReplies: props.getQuickReplies,
   getQuickReplyContent: props.getQuickReplyContent,
   onQuickReplyPicked: (reply) => emit('quickReplyPicked', reply),
-  onSend: () => {
-    emit('send')
-    stopTyping()
-  },
+  onSend: send,
   onToggleMessageType: () => emit('toggleMessageType'),
-  onUpdate: () => {
-    startTyping()
-    if (props.enableMentions) emit('mentionsChanged', extractMentions())
-  },
+  onUpdate: startTyping,
   onBlur: stopTyping,
   onOtherFiles: (files) => emit('filesDropped', files)
 })
@@ -135,7 +137,7 @@ watch(
   (disabled) => editor.value?.setEditable(!disabled, false)
 )
 
-defineExpose({ focus, extractMentions })
+defineExpose({ focus })
 </script>
 
 <style lang="scss" src="./editorStyles.scss"></style>

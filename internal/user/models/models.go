@@ -56,6 +56,10 @@ type UserCompact struct {
 	CreatedAt          time.Time   `db:"created_at" json:"created_at"`
 	UpdatedAt          time.Time   `db:"updated_at" json:"updated_at"`
 
+	// Only the list of contacts brings the number.
+	PhoneNumber            null.String `db:"phone_number" json:"phone_number,omitzero"`
+	PhoneNumberCountryCode null.String `db:"phone_number_country_code" json:"phone_number_country_code,omitzero"`
+
 	Total int `db:"total" json:"-"`
 }
 

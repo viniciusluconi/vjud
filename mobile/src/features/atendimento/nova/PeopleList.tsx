@@ -4,9 +4,8 @@ import { useState, type ReactNode } from 'react'
 import { Keyboard, ScrollView, View } from 'react-native'
 
 import type { WhatsAppContact } from '@/api/types/atendimento'
-import { LoadingPeople, PersonLine, PersonRow, PHOTO } from '@/features/contatos/people'
+import { LoadingPeople, PersonLine, Slice } from '@/features/contatos/people'
 import { t } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { HOME_COUNTRY } from '@/lib/phone'
 import { useDebounced } from '@/lib/useDebounced'
 import { useCan } from '@/session/store'
@@ -16,7 +15,7 @@ import { Button } from '@/ui/Button'
 import { NoteBox } from '@/ui/Card'
 import { Chip } from '@/ui/controls'
 import { SearchField } from '@/ui/Input'
-import { usePullToRefresh } from '@/ui/rows'
+import { Group, Row, SectionLabel, usePullToRefresh } from '@/ui/rows'
 import { SectionList } from '@/ui/scroll'
 import { ErrorNote, ErrorState, ListEnd } from '@/ui/states'
 import { Text } from '@/ui/Text'
@@ -95,13 +94,15 @@ export function PeopleList({ linked, top, onGo, onTemplate }: Props) {
       testID="pessoas"
       sections={sections}
       keyExtractor={({ id }) => String(id)}
-      renderItem={({ item }) => (
-        <ContactRow
-          contact={item}
-          busy={opening === item.id}
-          disabled={opening !== undefined}
-          onPress={() => pick(item)}
-        />
+      renderItem={({ item, index, section }) => (
+        <Slice first={index === 0} last={index === section.data.length - 1}>
+          <ContactRow
+            contact={item}
+            busy={opening === item.id}
+            disabled={opening !== undefined}
+            onPress={() => pick(item)}
+          />
+        </Slice>
       )}
       renderSectionHeader={({ section: { title } }) =>
         title ? (
@@ -116,7 +117,7 @@ export function PeopleList({ linked, top, onGo, onTemplate }: Props) {
         ) : null
       }
       stickySectionHeadersEnabled={false}
-      ItemSeparatorComponent={PersonLine}
+      ItemSeparatorComponent={Line}
       refreshControl={refreshControl}
       onEndReached={() => {
         if (query.hasNextPage && !query.isFetching && !isError) void query.fetchNextPage()
@@ -162,16 +163,14 @@ export function PeopleList({ linked, top, onGo, onTemplate }: Props) {
             ) : null}
           </View>
           {mayRegister && (!typed || number) ? (
-            <PersonRow
-              photo={
-                <View style={styles.circle}>
-                  <Icon name="person-add-outline-rounded" size={24} color="primaryForeground" />
-                </View>
-              }
-              name={t('contact.new')}
-              disabled={opening !== undefined}
-              onPress={() => void register()}
-            />
+            <Group style={styles.page}>
+              <Row
+                icon="person-add-outline-rounded"
+                title={t('contact.new')}
+                disabled={opening !== undefined}
+                onPress={() => void register()}
+              />
+            </Group>
           ) : null}
           {contacts?.length ? <Heading>{t('conversation.newChat.contacts')}</Heading> : null}
         </>
@@ -181,17 +180,21 @@ export function PeopleList({ linked, top, onGo, onTemplate }: Props) {
           isError ? (
             <ErrorState error={error} onRetry={retry} />
           ) : (
-            <LoadingPeople />
+            <Slice first last>
+              <LoadingPeople />
+            </Slice>
           )
         ) : number ? (
           <>
             <Heading>{t('conversation.newChat.notInContacts')}</Heading>
-            <NumberRow
-              number={number.number}
-              busy={opening === number.number}
-              disabled={opening !== undefined}
-              onPress={pickNumber}
-            />
+            <Slice first last>
+              <NumberRow
+                number={number.number}
+                busy={opening === number.number}
+                disabled={opening !== undefined}
+                onPress={pickNumber}
+              />
+            </Slice>
           </>
         ) : settled && !isError ? (
           <Text color="mutedForeground" align="center" style={styles.quiet}>
@@ -215,12 +218,14 @@ const unique = (contacts: WhatsAppContact[]) => [
 
 function Heading({ children }: { children: string }) {
   const styles = useStyles()
-  return (
-    <Text color="mutedForeground" accessibilityRole="header" style={styles.heading}>
-      {children}
-    </Text>
-  )
+  return <SectionLabel style={styles.heading}>{children}</SectionLabel>
 }
+
+const Line = () => (
+  <Slice>
+    <PersonLine />
+  </Slice>
+)
 
 /** SendFrom chooses the number the message leaves from. */
 function SendFrom({
@@ -256,20 +261,14 @@ function SendFrom({
   )
 }
 
-const useStyles = createStyles((colors) => ({
+const useStyles = createStyles(() => ({
   list: { flexGrow: 1, paddingBottom: space(6) },
   top: { gap: space(3), paddingTop: space(2), paddingBottom: space(2) },
   block: { marginHorizontal: space(4) },
+  page: { paddingHorizontal: space(4), paddingTop: space(2) },
   inboxes: { alignItems: 'center', gap: space(2), paddingHorizontal: space(4) },
-  circle: {
-    width: PHOTO,
-    height: PHOTO,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: PHOTO / 2,
-    backgroundColor: colors.primary
-  },
-  heading: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(1) },
-  letter: { paddingHorizontal: space(4), paddingTop: space(3), paddingBottom: space(1) },
+  // They begin where what is in the blocks does.
+  heading: { paddingHorizontal: space(9), paddingTop: space(6) },
+  letter: { paddingHorizontal: space(9), paddingTop: space(3), paddingBottom: space(2) },
   quiet: { paddingHorizontal: space(10), paddingTop: space(8) }
 }))

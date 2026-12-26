@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 
 import type { UploadFile } from '@/api/multipart'
+import type { Media } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
@@ -87,9 +88,15 @@ export function JunoBar({ empty, working, onShow, onSent }: Props) {
     }
   }
 
+  /** The recording that went up. Sent again after a lost answer it is the same one, which Juno may already have. */
+  const spoken = useRef<{ uri: string; media: Media } | null>(null)
   const sendVoice = async (file: UploadFile) => {
-    const media = await uploadFile(file, { linkedModel: junoPlace.linkedModel })
-    await ask({ content: '', files: [media], replyTo: answering })
+    if (spoken.current?.uri !== file.uri) {
+      const media = await uploadFile(file, { linkedModel: junoPlace.linkedModel })
+      spoken.current = { uri: file.uri, media }
+    }
+    await ask({ content: '', files: [spoken.current.media], replyTo: answering, voice: true })
+    spoken.current = null
     setReplyTo(null)
     onSent()
   }
@@ -127,7 +134,9 @@ export function JunoBar({ empty, working, onShow, onSent }: Props) {
         if (!sending) junoPlace.change((before) => ({ ...before, text }))
       }}
       onSelect={ignore}
-      placeholder={t('globals.terms.typeMessage')}
+      // Short, to fit beside what is in the field.
+      placeholder={t('juno.ask')}
+      label={t('globals.terms.typeMessage')}
       over={(recording) =>
         empty && !recording && !sending ? (
           <Suggestions onAsk={(question) => void suggest(question)} />
@@ -163,6 +172,7 @@ export function JunoBar({ empty, working, onShow, onSent }: Props) {
         working ? (
           <Round
             main
+            alone
             icon="stop-rounded"
             label={t('juno.stop')}
             loading={stopping}

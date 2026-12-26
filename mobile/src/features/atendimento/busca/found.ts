@@ -3,8 +3,8 @@ import { conversationMatchesSearch } from '@/shared/atendimento'
 import type { RowItem } from '../lista/listData'
 import { passes, type SearchFilters } from './filters'
 
-// The conversations of a search. The lists already in memory are looked at from the first letter, also by the name of
-// the contact, which the server does not look at in a conversation. The server finds the ones that are not there.
+// The conversations of a search, by who they are with, their subject and their number: what was said in them is among
+// the messages. The lists already in memory are looked at from the first letter, and the server finds the others.
 
 const at = (moment: string | null, missing: number) => (moment ? Date.parse(moment) : missing)
 

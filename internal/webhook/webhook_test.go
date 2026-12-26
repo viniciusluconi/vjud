@@ -260,6 +260,40 @@ func TestTestDeliveriesAreNotRetried(t *testing.T) {
 	}
 }
 
+func TestASlowReceiverGetsTheEventOnce(t *testing.T) {
+	receiver := newRecordingReceiver()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(3500 * time.Millisecond)
+		receiver.ServeHTTP(w, r)
+	}))
+	defer server.Close()
+	lo := logf.New(logf.Opts{})
+	m, err := New(Opts{DB: testutil.NewDB(t, "webhook_slow"), Lo: &lo, I18n: testutil.NewI18n(t), QueueSize: 1, Timeout: 10 * time.Second, EncryptionKey: testEncryptionKey, MaxRetries: 2, RetryBackoff: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := m.deliverSingleWebhook(models.Webhook{ID: 7, URL: server.URL, IsActive: true}, DeliveryTask{Event: models.EventConversationCreated})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("status = %d, err = %v, want the answer that came after 3.5 seconds", status, err)
+	}
+}
+
+func TestSendTestWebhookTellsWhatHappened(t *testing.T) {
+	receiver := newRecordingReceiver(http.StatusOK, http.StatusNotFound)
+	server := httptest.NewServer(receiver)
+	m, webhook := newStoredWebhook(t, server.URL, time.Millisecond)
+	if err := m.SendTestWebhook(webhook.ID); err != nil {
+		t.Fatalf("delivered test: %v", err)
+	}
+	if err := m.SendTestWebhook(webhook.ID); err == nil {
+		t.Fatal("a 404 was reported as success")
+	}
+	server.Close()
+	if err := m.SendTestWebhook(webhook.ID); err == nil {
+		t.Fatal("an unreachable endpoint was reported as success")
+	}
+}
+
 func TestNoRetryIsQueuedAfterClose(t *testing.T) {
 	m := newDeliveryManager(3 /** maxRetries **/)
 	m.Close()

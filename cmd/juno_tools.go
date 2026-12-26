@@ -40,6 +40,7 @@ const (
 	junoMessagesPerPage = 40
 	junoMaxMessageChars = 6000
 	junoMaxFileText     = 60000
+	junoMaxAnswerText   = 60000
 	junoMaxFileBytes    = 20 << 20
 	junoTimeLayout      = "2006-01-02 15:04"
 
@@ -301,6 +302,10 @@ func (t *junoTurn) findConversations(_ context.Context, args json.RawMessage) (s
 		var b strings.Builder
 		fmt.Fprintf(&b, "%d of %d conversations.\n%s", len(found), total, junoUntrusted)
 		for _, c := range found {
+			if c.Subject != "" {
+				// Whoever wrote the e-mail wrote its subject.
+				t.readMessagesOf(c.UUID)
+			}
 			fmt.Fprintf(&b, "#%s | %s (contact %d%s)", c.ReferenceNumber, c.ContactName, c.ContactID, prefixed(", ", joinNotEmpty(", ", c.ContactPhone, c.ContactEmail)))
 			b.WriteString(prefixed(" | priority: ", c.Priority))
 			b.WriteString(prefixed(" | responsible: ", c.AssigneeName))
@@ -422,6 +427,13 @@ func (t *junoTurn) describeMessage(msg cmodels.Message) string {
 	if len(msg.Attachments) > 0 && whatsAppPlaceholder.MatchString(text) {
 		text = ""
 	}
+	missing := msg.MissingMedia()
+	if msg.IsNotice() {
+		text = ""
+		if missing == nil {
+			text = "(something WhatsApp does not hand over, seen only on the phone)"
+		}
+	}
 	if meta.DeletedAt != "" {
 		text = "(deleted)"
 	}
@@ -435,6 +447,9 @@ func (t *junoTurn) describeMessage(msg cmodels.Message) string {
 	b.WriteString("\n")
 	for _, att := range msg.Attachments {
 		b.WriteString("    " + fileLine(att))
+	}
+	if missing != nil {
+		fmt.Fprintf(&b, "    file not saved here, seen only on the phone: %s %q (%s)\n", missing.Type, missing.Filename, missing.Reason)
 	}
 	if meta.Transcript != "" {
 		fmt.Fprintf(&b, "    voice message says: %s\n", meta.Transcript)
@@ -631,6 +646,7 @@ func (t *junoTurn) listFiles(_ context.Context, args json.RawMessage) (string, e
 			return "Nothing found.", nil
 		}
 		for _, item := range items {
+			t.readMessagesOf(item.ConversationUUID)
 			fmt.Fprintf(&b, "conversation with %s | sent by %s | %s | ", item.ContactName, item.SenderName, t.time(item.CreatedAt))
 			if item.Attachment != nil {
 				b.WriteString(fileLine(*item.Attachment))
@@ -698,8 +714,8 @@ func (t *junoTurn) openFile(ctx context.Context, args json.RawMessage) (string, 
 				}
 				t.readMessagesOf(conv.UUID)
 				aboutConversation(step, conv)
-			case media.ModelID.Int == 0:
-				// A document Juno brought from a court case.
+			default:
+				// A document Juno brought from a court case, or a file the agent sent in this chat.
 				t.readOutsideText()
 			}
 		case in.CaseID > 0 && in.Document != "":
@@ -785,6 +801,13 @@ func (t *junoTurn) fileContent(ctx context.Context, media mmodels.Media) (aimode
 	case pdf:
 		if !t.app.ai.ReadsDocuments() {
 			return out, "", usageError("the AI model in use does not read PDF")
+		}
+		// The provider refuses the whole question because of one of these.
+		if !filetext.IsPDF(blob) {
+			return out, "", usageError("the file is damaged or is not a PDF")
+		}
+		if filetext.PDFEncrypted(blob) {
+			return out, "", usageError("the PDF is protected by a password: ask for a copy without it")
 		}
 		out.Documents = []aimodels.ChatDocument{{Name: media.Filename, Data: base64.StdEncoding.EncodeToString(blob), Pages: filetext.PDFPages(blob)}}
 	case sound:
@@ -874,7 +897,7 @@ func (t *junoTurn) readPanel(ctx context.Context, call panelCall) (string, error
 		if err != nil {
 			return "", err
 		}
-		out := compactJSON(data)
+		out := panelAnswer(data)
 		switch {
 		case call.action.outside && call.conversation.UUID != "":
 			t.readMessagesOf(call.conversation.UUID)

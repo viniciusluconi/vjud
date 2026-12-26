@@ -250,14 +250,6 @@ import { useI18n } from 'vue-i18n'
 
 const methods = ['GET', 'POST']
 
-const parametersPlaceholder = `{
-  "type": "object",
-  "properties": {
-    "order_id": { "type": "string", "description": "The order ID to look up" }
-  },
-  "required": ["order_id"]
-}`
-
 const props = defineProps({
   initialValues: { type: Object, default: () => ({}) },
   isEditing: { type: Boolean, default: false },
@@ -265,6 +257,15 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+
+const parametersPlaceholder = `{
+  "type": "object",
+  "properties": {
+    "order_id": { "type": "string", "description": ${JSON.stringify(t('admin.ai.tool.parametersExample'))} }
+  },
+  "required": ["order_id"]
+}`
+
 const formLoading = ref(false)
 
 const form = useForm({

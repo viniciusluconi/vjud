@@ -27,7 +27,7 @@
           <div class="w-fit shrink-0">
             <ComboBox
               v-model="phoneCountryCode"
-              :items="allCountries"
+              :items="countries"
               :placeholder="t('globals.terms.select')"
               :buttonClass="phoneCountryCode ? COUNTRY_CODE_CLASS : `${COUNTRY_CODE_CLASS} text-muted-foreground/60`"
             >
@@ -182,7 +182,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconIdCard from '~icons/material-symbols/id-card-outline'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
 import { useRouter } from 'vue-router'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert'
 import { Button } from '@shared-ui/components/ui/button'
@@ -203,7 +203,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useInboxStore } from '@main/stores/inbox'
 import { useUserStore } from '@main/stores/user'
-import { countryCallingOptions as allCountries } from '@shared-ui/constants/countries.js'
+import { useCountries } from '@shared-ui/composables/useCountries'
 import { useWhatsAppTemplatePicker } from './useWhatsAppTemplatePicker.js'
 import WhatsAppTemplatePicker from './WhatsAppTemplatePicker.vue'
 import { useContactSearch } from './useContactSearch.js'
@@ -221,7 +221,7 @@ import {
   isUnset
 } from '@/features/conversation/composerRowClasses.js'
 
-const COUNTRY_CODE_CLASS = 'h-9 min-w-16 border-0 bg-transparent px-0 font-normal shadow-none hover:bg-transparent'
+const COUNTRY_CODE_CLASS = 'h-9 min-w-16 border-0 bg-transparent px-0 font-normal shadow-none hover:bg-transparent focus-visible:shadow-none'
 
 const emit = defineEmits(['close'])
 const props = defineProps({
@@ -229,6 +229,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const countries = useCountries()
 const router = useRouter()
 const emitter = useEmitter()
 const inboxStore = useInboxStore()
@@ -346,7 +347,7 @@ watch([selectedContact, inboxId], async ([contact, inbox]) => {
 const goToConversation = (uuid) => {
   draft.value = null
   emit('close')
-  router.push({ name: 'inbox-conversation', params: { uuid, type: 'assigned' } })
+  router.push({ name: 'inbox-conversation', params: { uuid, type: 'all' } })
 }
 
 const openExistingConversation = () => goToConversation(existingConversation.value.uuid)

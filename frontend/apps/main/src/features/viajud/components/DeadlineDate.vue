@@ -2,7 +2,7 @@
   <span v-if="!day" class="text-muted-foreground">—</span>
   <span v-else class="tabular-nums" :class="tone">
     {{ day }}
-    <span v-if="note" class="block text-xs font-medium">{{ note }}</span>
+    <span v-if="note" class="block text-xs font-semibold">{{ note }}</span>
   </span>
 </template>
 
@@ -32,7 +32,7 @@ const tone = computed(() =>
   !note.value
     ? ''
     : days.value < 0
-      ? 'font-medium text-destructive'
-      : 'font-medium text-warning-600'
+      ? 'font-semibold text-destructive'
+      : 'font-semibold text-warning'
 )
 </script>

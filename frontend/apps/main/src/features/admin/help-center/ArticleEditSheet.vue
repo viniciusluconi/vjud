@@ -1,8 +1,8 @@
 <template>
-  <Sheet :open="isOpen" @update:open="$emit('update:open', $event)">
+  <Sheet :open="isOpen" @update:open="(open) => (open ? emit('update:open', true) : requestClose())">
     <SheetContent class="w-full !max-w-full lg:!max-w-[80vw] h-full p-0 flex flex-col">
       <div class="flex-1 flex flex-col min-h-0">
-        <div class="flex items-center justify-between p-4 sm:p-6 border-b bg-card/50">
+        <div class="flex items-center justify-between p-4 sm:p-6 border-b">
           <div>
             <SheetTitle>
               {{
@@ -53,7 +53,7 @@
                       type="text"
                       :placeholder="t('globals.terms.title')"
                       v-bind="componentField"
-                      class="text-xl font-semibold border-0 px-0 py-3 shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/60"
+                      class="border-0 px-0 py-3 text-[22px] leading-7 shadow-none focus-visible:shadow-none"
                     />
                   </FormControl>
                   <FormMessage />
@@ -76,7 +76,7 @@
                         :toolbarTarget="toolbarSlot"
                         :accent-color="helpCenterColor"
                         :accent-color-dark="helpCenterColorDark"
-                        class="min-h-[400px] border-0 px-0 shadow-none focus-visible:ring-0"
+                        class="min-h-[400px] border-0 px-0 shadow-none focus-visible:shadow-none"
                       />
                     </div>
                   </FormControl>
@@ -87,7 +87,7 @@
           </div>
 
           <div
-            class="w-full border-t bg-muted/20 p-4 sm:p-6 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0 lg:overflow-y-auto"
+            class="w-full border-t bg-muted p-4 sm:p-6 lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0 lg:overflow-y-auto"
           >
             <div class="space-y-6">
               <div class="space-y-4">
@@ -100,7 +100,7 @@
                     type="button"
                     variant="outline"
                     size="sm"
-                    @click="$emit('cancel')"
+                    @click="requestClose"
                     class="flex-1"
                   >
                     {{ t('globals.messages.cancel') }}
@@ -129,15 +129,15 @@
                   <div v-for="locale in translatedLocales" :key="locale" class="flex gap-2">
                     <Button
                       type="button"
-                      variant="outline"
-                      class="h-auto min-w-0 flex-1 justify-start gap-3 rounded-[20px] px-3 py-2.5 text-left font-normal disabled:opacity-100"
-                      :class="{ 'font-medium': locale === loadedArticle.locale }"
+                      variant="field"
+                      class="min-w-0 flex-1 gap-3 disabled:text-foreground"
+                      :class="{ 'font-semibold': locale === loadedArticle.locale }"
                       :disabled="locale === loadedArticle.locale"
                       :aria-current="locale === loadedArticle.locale ? 'page' : undefined"
                       @click="selectTranslationLocale(locale)"
                     >
                       <span class="min-w-0 flex-1 truncate">{{ languageName(locale) }}</span>
-                      <span class="text-xs uppercase text-muted-foreground">{{ locale }}</span>
+                      <span class="text-xs text-muted-foreground">{{ locale }}</span>
                       <IconCheck
                         v-if="locale === loadedArticle.locale"
                         class="shrink-0"
@@ -405,7 +405,7 @@
                   class="flex justify-between py-1"
                 >
                   <span class="text-muted-foreground">{{ t('globals.terms.view', 2) }}</span>
-                  <span>{{ loadedArticle.view_count.toLocaleString() }}</span>
+                  <span>{{ loadedArticle.view_count.toLocaleString(uiLocale) }}</span>
                 </div>
               </div>
             </div>
@@ -445,6 +445,21 @@
       </DialogFooter>
     </DialogContent>
   </Dialog>
+
+  <AlertDialog v-model:open="showDiscardDialog">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{{ t('globals.messages.discardChangesTitle') }}</AlertDialogTitle>
+        <AlertDialogDescription>{{ t('helpCenter.discardChanges') }}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{{ t('globals.messages.keepEditing') }}</AlertDialogCancel>
+        <AlertDialogAction variant="destructive" @click="discard">
+          {{ t('globals.messages.discard') }}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 
   <AlertDialog :open="showUnlinkDialog" @update:open="showUnlinkDialog = $event">
     <AlertDialogContent>
@@ -525,12 +540,12 @@ import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useUserStore } from '@/stores/user'
 import { useAppSettingsStore } from '@/stores/appSettings'
 import { format, isValid } from 'date-fns'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconLink from '~icons/material-symbols/link-outline'
-import IconLinkOff from '~icons/material-symbols/link-off-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconLinkOff from '~icons/material-symbols/link-off-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 
 const { t, locale: uiLocale } = useI18n()
@@ -878,6 +893,16 @@ const selectTranslationLocale = (locale) => {
     return
   }
   emit('create-translation', { article: loadedArticle.value, locale })
+}
+
+const showDiscardDialog = ref(false)
+const requestClose = () => {
+  if (form.meta.value.dirty && !isLoadingArticle.value) showDiscardDialog.value = true
+  else emit('cancel')
+}
+const discard = () => {
+  showDiscardDialog.value = false
+  emit('cancel')
 }
 
 const onSubmit = form.handleSubmit(async (values) => {

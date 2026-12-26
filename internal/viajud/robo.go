@@ -163,6 +163,14 @@ func (s System) suspended() bool {
 	return len(s.Suspension) > 0 && string(s.Suspension) != "null"
 }
 
+// refused reports whether the court refused the login and the robot waits for someone to fix it.
+func (s System) refused() bool {
+	var state struct {
+		Manual bool `json:"manual"`
+	}
+	return s.suspended() && json.Unmarshal(s.Suspension, &state) == nil && state.Manual
+}
+
 // desk is the list where the system's notices are shown: second-level sources appear in the first-level one.
 func (s System) desk() string {
 	if s.Group != "" {

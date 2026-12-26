@@ -108,7 +108,7 @@ func handleOAuthAuthorize(r *fastglue.Request) error {
 	)
 	if err != nil {
 		app.lo.Error("Failed to build authorization URL", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, err.Error(), nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 
 	return r.SendEnvelope(authURL)

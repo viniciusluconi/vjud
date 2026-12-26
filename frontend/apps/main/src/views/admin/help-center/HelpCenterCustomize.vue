@@ -44,7 +44,7 @@
               </SelectContent>
             </Select>
           </div>
-          <div class="rounded-md border overflow-hidden bg-muted">
+          <div class="overflow-hidden rounded-lg border bg-muted">
             <div class="flex items-end gap-3 px-3 pt-2.5">
               <span class="flex items-center gap-1.5 pb-2.5">
                 <span class="size-2.5 rounded-full bg-muted-foreground/25" />
@@ -102,9 +102,9 @@
 import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconLanguage from '~icons/material-symbols/language-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconLanguage from '~icons/material-symbols/language-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
 import {
   Select,

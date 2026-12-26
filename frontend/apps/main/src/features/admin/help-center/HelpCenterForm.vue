@@ -3,7 +3,7 @@
     <Tabs v-model="activeTab" class="w-full">
       <AdminToolbar>
         <template #left>
-          <TabsList class="w-max justify-start">
+          <TabsList>
             <TabsTrigger value="general">{{ t('globals.terms.general') }}</TabsTrigger>
             <TabsTrigger value="appearance">{{ t('globals.terms.appearance') }}</TabsTrigger>
           </TabsList>
@@ -229,12 +229,12 @@
             <Tabs :model-value="editingScheme" @update:model-value="editingScheme = $event">
               <AdminToolbar>
                 <template #left>
-                  <TabsList class="w-max justify-start">
-                    <TabsTrigger value="light" class="gap-2 h-8">
+                  <TabsList variant="track">
+                    <TabsTrigger value="light" class="gap-2">
                       <IconLightMode class="size-4" />
                       {{ t('globals.terms.light') }}
                     </TabsTrigger>
-                    <TabsTrigger value="dark" class="gap-2 h-8">
+                    <TabsTrigger value="dark" class="gap-2">
                       <IconDarkMode class="size-4" />
                       {{ t('globals.terms.dark') }}
                     </TabsTrigger>
@@ -601,12 +601,12 @@
             <Tabs :model-value="editingScheme" @update:model-value="editingScheme = $event">
               <AdminToolbar>
                 <template #left>
-                  <TabsList class="w-max justify-start">
-                    <TabsTrigger value="light" class="gap-2 h-8">
+                  <TabsList variant="track">
+                    <TabsTrigger value="light" class="gap-2">
                       <IconLightMode class="size-4" />
                       {{ t('globals.terms.light') }}
                     </TabsTrigger>
-                    <TabsTrigger value="dark" class="gap-2 h-8">
+                    <TabsTrigger value="dark" class="gap-2">
                       <IconDarkMode class="size-4" />
                       {{ t('globals.terms.dark') }}
                     </TabsTrigger>
@@ -788,10 +788,10 @@ import {
   FormMessage,
   FormDescription
 } from '@shared-ui/components/ui/form/index.js'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconLightMode from '~icons/material-symbols/light-mode-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
 import { Alert, AlertDescription } from '@shared-ui/components/ui/alert/index.js'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
@@ -868,6 +868,9 @@ const socialPlatforms = [
   'youtube'
 ]
 
+// The colour the server gives a help center without one of its own.
+const DEFAULT_ACCENT = '#1DAA61'
+
 const toFormValues = (hc) => ({
   name: hc?.name || '',
   slug: hc?.slug || '',
@@ -883,8 +886,8 @@ const toFormValues = (hc) => ({
     Array.isArray(hc?.allowed_locales) && hc.allowed_locales.length ? hc.allowed_locales : ['en'],
   theme: {
     color_scheme: hc?.theme?.color_scheme || 'light',
-    color: hc?.theme?.color || '#1f93ff',
-    color_dark: hc?.theme?.color_dark || hc?.theme?.color || '#1f93ff',
+    color: hc?.theme?.color || DEFAULT_ACCENT,
+    color_dark: hc?.theme?.color_dark || hc?.theme?.color || DEFAULT_ACCENT,
     logo_url: hc?.theme?.logo_url || '',
     logo_url_dark: hc?.theme?.logo_url_dark || '',
     nav_links: Array.isArray(hc?.theme?.nav_links) ? hc.theme.nav_links : [],
@@ -893,8 +896,8 @@ const toFormValues = (hc) => ({
     header: {
       heading: hc?.theme?.header?.heading || '',
       background_type: hc?.theme?.header?.background_type || 'default',
-      background_color: hc?.theme?.header?.background_color || '#1f93ff',
-      gradient_from: hc?.theme?.header?.gradient_from || '#1f93ff',
+      background_color: hc?.theme?.header?.background_color || DEFAULT_ACCENT,
+      gradient_from: hc?.theme?.header?.gradient_from || DEFAULT_ACCENT,
       gradient_to: hc?.theme?.header?.gradient_to || '#ffffff',
       background_image: hc?.theme?.header?.background_image || '',
       text_color: hc?.theme?.header?.text_color || ''

@@ -2,6 +2,7 @@ package notifier
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/abhinavxd/libredesk/internal/notification/channels"
 	"github.com/abhinavxd/libredesk/internal/notification/models"
@@ -39,12 +40,12 @@ func (d *Dispatcher) Send(n models.Notification) ([]models.DeliveryResult, error
 
 	results := make([]models.DeliveryResult, 0, len(n.Recipients))
 	for _, recipient := range n.Recipients {
+		use := slices.DeleteFunc(slices.Clone(enabled[recipient.UserID]), func(channel models.NotificationChannel) bool {
+			return slices.Contains(recipient.Skip, channel)
+		})
 		results = append(results, models.DeliveryResult{
 			RecipientID: recipient.UserID,
-			Channels: d.pipeline.Send(
-				channels.Delivery{Recipient: recipient, Notification: n},
-				enabled[recipient.UserID],
-			),
+			Channels:    d.pipeline.Send(channels.Delivery{Recipient: recipient, Notification: n}, use),
 		})
 	}
 	return results, nil

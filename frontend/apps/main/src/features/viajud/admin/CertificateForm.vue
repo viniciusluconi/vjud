@@ -6,8 +6,8 @@
     </div>
     <div v-if="certificate" class="flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-3">
       <IconCertificate class="size-6 text-primary" aria-hidden="true" />
-      <div class="min-w-0 flex-1">
-        <p class="font-medium [overflow-wrap:anywhere]">{{ certificate.titular }}</p>
+      <div class="min-w-48 flex-1">
+        <p class="font-semibold [overflow-wrap:anywhere]">{{ certificate.titular }}</p>
         <p class="text-sm" :class="expired ? 'text-destructive' : 'text-muted-foreground'">
           {{
             t(expired ? 'viajud.certificate.expired' : 'viajud.certificate.validUntil', {
@@ -20,7 +20,7 @@
         type="button"
         size="sm"
         variant="ghost"
-        class="text-destructive"
+        class="ml-auto text-destructive"
         @click="$emit('remove')"
       >
         {{ t('viajud.certificate.remove') }}
@@ -48,7 +48,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCertificate from '~icons/material-symbols/workspace-premium-outline'
+import IconCertificate from '~icons/material-symbols/workspace-premium-outline-rounded'
 import api from '@main/api/viajud'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { Button } from '@shared-ui/components/ui/button'

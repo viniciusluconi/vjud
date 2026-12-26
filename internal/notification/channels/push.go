@@ -38,7 +38,7 @@ func (p *push) Send(delivery Delivery) Result {
 }
 
 func pushRoute(notificationType models.NotificationType, conversationUUID, messageUUID string) string {
-	list := "assigned"
+	list := "all"
 	if notificationType == models.NotificationTypeMention {
 		list = "mentioned"
 	}

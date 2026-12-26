@@ -189,3 +189,11 @@ func TestNormalizeLocales(t *testing.T) {
 		})
 	}
 }
+
+func TestLocaleFor(t *testing.T) {
+	for lang, want := range map[string]string{"pt-BR": "pt-BR", "pt-PT": "pt", "de-DE": "de", "en-US": "en", "zh-CN": "en", "": "en"} {
+		if got := LocaleFor(lang); got != want {
+			t.Errorf("LocaleFor(%q) = %q, want %q", lang, got, want)
+		}
+	}
+}

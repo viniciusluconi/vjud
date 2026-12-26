@@ -5,12 +5,13 @@ import Svg, { Path } from 'react-native-svg'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { useBackOnline } from '@/realtime/network'
 import { formatDuration, isVideo } from '@/shared/atendimento'
 import { createStyles, space, useTheme, withAlpha } from '@/theme'
 import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { fileKey, filePath, pictureSource, thumbnailPath, type FileLike } from './attachments'
-import { AROUND_HOOK, bubble, TAIL } from './Bubble'
+import { AROUND_HOOK, bubble, TAIL, TAIL_BOX } from './Bubble'
 import { useVideoPoster } from './videoPoster'
 
 // The shapes a picture may have in a bubble: a taller one, or a flatter one, is cut.
@@ -119,7 +120,10 @@ interface TileProps {
 
 function Tile({ file, shade, sending, more = 0, onRatio, onPress }: TileProps) {
   const styles = useStyles()
-  const [failed, setFailed] = useState(false)
+  const path = filePath(file)
+  /** The address of what could not be shown: one that comes from another is tried again. */
+  const [failed, setFailed] = useState<string>()
+  useBackOnline(() => setFailed(undefined))
   const video = isVideo(file)
   const label = video
     ? t('conversation.media.playVideo')
@@ -138,7 +142,7 @@ function Tile({ file, shade, sending, more = 0, onRatio, onPress }: TileProps) {
       accessibilityLabel={more > 0 ? `${label}, +${more}` : label}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      {failed ? (
+      {failed === path ? (
         <View style={styles.failed}>
           <Icon name="hide-image-outline-rounded" size={24} color="mutedForeground" />
           <Text size="xs" color="mutedForeground" numberOfLines={1}>
@@ -157,14 +161,15 @@ function Tile({ file, shade, sending, more = 0, onRatio, onPress }: TileProps) {
             />
           )}
           <Image
-            source={video ? poster?.image : pictureSource(filePath(file))}
+            testID="foto"
+            source={video ? poster?.image : pictureSource(path)}
             contentFit="cover"
             cachePolicy="memory"
             style={StyleSheet.absoluteFill}
             onLoad={({ source }) => {
               if (!video && source.height) onRatio?.(source.width / source.height)
             }}
-            onError={() => setFailed(!video)}
+            onError={() => setFailed(video ? undefined : path)}
           />
         </>
       )}
@@ -225,7 +230,7 @@ export function PhotoTail({
       <Svg
         width={TAIL.width}
         height={TAIL.height}
-        viewBox="-11 -20 18 20"
+        viewBox={TAIL_BOX}
         style={StyleSheet.absoluteFill}
       >
         <Path d={AROUND_HOOK} fillRule="evenodd" fill={colors.chatWallpaper} />

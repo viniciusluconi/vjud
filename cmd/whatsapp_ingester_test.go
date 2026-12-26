@@ -176,6 +176,21 @@ func TestBuildInboundMeta(t *testing.T) {
 	if out["wa_unsupported"] != true {
 		t.Fatalf("unexpected meta: %s", got)
 	}
+
+	ordinary.Timestamp = time.Now().Add(-time.Minute)
+	if got := buildInboundMeta(app, ordinary); got != nil {
+		t.Fatalf("expected no meta for a message that arrived in time, got %s", got)
+	}
+	// The app was away: the message is stored now and keeps when it was sent.
+	ordinary.Timestamp = time.Date(2026, 12, 24, 22, 1, 0, 0, time.UTC)
+	if got := buildInboundMeta(app, ordinary); string(got) != `{"sent_at":"2026-12-24T22:01:00Z"}` {
+		t.Fatalf("unexpected meta of a late message: %s", got)
+	}
+	// Imported history is stored with its own time.
+	ordinary.Source = whatsapp.MessageSourceHistory
+	if got := buildInboundMeta(app, ordinary); got != nil {
+		t.Fatalf("expected no meta for history, got %s", got)
+	}
 }
 
 func TestInboxIDFromPath(t *testing.T) {

@@ -15,7 +15,7 @@
         <Tabs v-else default-value="settings">
           <AdminToolbar class="mb-5">
             <template #left>
-              <TabsList class="w-max justify-start">
+              <TabsList>
                 <TabsTrigger value="settings">{{
                   t('admin.ai.assistant.tabs.settings')
                 }}</TabsTrigger>
@@ -61,11 +61,11 @@
                   </Button>
                 </div>
                 <div class="space-y-2">
-                  <div class="text-sm font-medium text-foreground">
+                  <div class="text-sm font-semibold tracking-label text-muted-foreground">
                     {{ t('admin.ai.assistant.preview.replyLabel') }}
                   </div>
                   <div
-                    class="rounded-md border border-border bg-muted p-3 text-sm whitespace-pre-wrap"
+                    class="whitespace-pre-wrap rounded-lg bg-muted px-4 py-3 text-sm leading-5"
                   >
                     <span v-if="previewReply">{{ previewReply }}</span>
                     <span v-else class="text-muted-foreground">
@@ -74,7 +74,7 @@
                   </div>
                 </div>
                 <div v-if="previewReferences.length" class="space-y-2">
-                  <div class="text-sm font-medium text-foreground">
+                  <div class="text-sm font-semibold tracking-label text-muted-foreground">
                     {{ t('globals.terms.articleReference', 2) }}
                   </div>
                   <ul class="space-y-1">
@@ -93,10 +93,10 @@
                   </ul>
                 </div>
                 <div v-if="previewSources.length" class="space-y-2">
-                  <div class="text-sm font-medium text-foreground">
+                  <div class="text-sm font-semibold tracking-label text-muted-foreground">
                     {{ t('admin.ai.assistant.preview.sources') }}
                   </div>
-                  <div class="rounded-md border border-border p-3 space-y-1">
+                  <div class="space-y-1 rounded-lg bg-muted px-4 py-3">
                     <div
                       v-for="source in previewSources"
                       :key="`${source.type}-${source.id}`"
@@ -131,7 +131,8 @@
                     v-for="option in rangeOptions"
                     :key="option"
                     size="sm"
-                    :variant="range === option ? 'default' : 'outline'"
+                    variant="chip"
+                    :aria-pressed="range === option"
                     :disabled="statsLoading"
                     @click="selectRange(option)"
                   >
@@ -146,7 +147,7 @@
                 >
                   <div v-for="tile in tiles" :key="tile.label">
                     <div class="text-sm text-muted-foreground">{{ tile.label }}</div>
-                    <div class="text-2xl font-semibold text-foreground">{{ tile.value }}</div>
+                    <div class="text-[32px] leading-10 tabular-nums">{{ tile.value }}</div>
                     <div v-if="tile.delta !== null" class="text-xs" :class="tile.deltaClass">
                       {{ tile.deltaText }}
                     </div>
@@ -196,7 +197,7 @@ const props = defineProps({
   id: { type: String, required: false }
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const emitter = useEmitter()
 const aiAssistantStore = useAIAssistantStore()
@@ -212,9 +213,10 @@ const previewSources = ref([])
 const previewLoading = ref(false)
 const previewReferences = computed(() => previewSources.value.filter((source) => source.url))
 
-const fmtNumber = (value) => Number(value ?? 0).toLocaleString()
-const fmtPercent = (value) => `${Number(value ?? 0).toFixed(1)}%`
-const fmtDecimal = (value) => Number(value ?? 0).toFixed(1)
+const fmtNumber = (value) => Number(value ?? 0).toLocaleString(locale.value)
+const fmtDecimal = (value) =>
+  Number(value ?? 0).toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const fmtPercent = (value) => `${fmtDecimal(value)}%`
 
 const buildDelta = (raw, unit, increaseIsGood) => {
   const value = raw ?? 0
@@ -225,7 +227,7 @@ const buildDelta = (raw, unit, increaseIsGood) => {
   const arrow = value > 0 ? '▲' : '▼'
   const good = value > 0 ? increaseIsGood : !increaseIsGood
   return {
-    deltaText: `${arrow} ${Math.abs(value).toFixed(1)}${suffix}`,
+    deltaText: `${arrow} ${fmtDecimal(Math.abs(value))}${suffix}`,
     deltaClass: good ? 'text-foreground' : 'text-destructive'
   }
 }

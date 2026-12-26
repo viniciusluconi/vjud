@@ -43,8 +43,7 @@ describe('API: automation rules', () => {
     })
   })
 
-  // HandleCreateAutomationRule runs no validation, a nameless rule is stored happily.
-  it.skip('rejects a create with no name', () => {
+  it('rejects a create with no name', () => {
     cy.api('POST', '/api/v1/automations/rules', ruleBody({ name: '' }), {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -53,7 +52,7 @@ describe('API: automation rules', () => {
     })
   })
 
-  it.skip('rejects a create with no type', () => {
+  it('rejects a create with no type', () => {
     cy.api('POST', '/api/v1/automations/rules', ruleBody({ type: '' }), {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -62,7 +61,7 @@ describe('API: automation rules', () => {
     })
   })
 
-  it.skip('rejects a create with an unknown type', () => {
+  it('rejects a create with an unknown type', () => {
     cy.api('POST', '/api/v1/automations/rules', ruleBody({ type: 'nonsense' }), {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -71,8 +70,7 @@ describe('API: automation rules', () => {
     })
   })
 
-  // Insert-rule never passes enabled, so a rule asked to start disabled starts enabled.
-  it.skip('honours enabled on create', () => {
+  it('honours enabled on create', () => {
     cy.api('POST', '/api/v1/automations/rules', ruleBody({
       name: `${name}-disabled`, enabled: false
     })).then(({ body }) => {
@@ -224,8 +222,7 @@ describe('API: automation rules', () => {
       .should('be.gte', 400)
   })
 
-  // Update-rule is an upsert on the URL id, so a PUT to a missing id silently creates it.
-  it.skip('fails when updating a rule that does not exist', () => {
+  it('fails when updating a rule that does not exist', () => {
     cy.api('PUT', '/api/v1/automations/rules/98765432', ruleBody({ name: 'ghost' }), {
       failOnStatusCode: false
     }).its('status').should('be.gte', 400)

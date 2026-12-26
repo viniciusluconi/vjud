@@ -1,6 +1,6 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 
-import type { Channel, Draft, LastMessage, Message } from '@/api/types/atendimento'
+import type { Channel, Draft, LastMessage, Message, MessageResult } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { oneLine } from '@/lib/text'
@@ -11,6 +11,7 @@ import {
   isStickerMessage,
   isVideo,
   isVoiceMessage,
+  plainWhatsAppText,
   type DeliveryStatus
 } from '@/shared/atendimento'
 import type { ColorName } from '@/theme'
@@ -43,7 +44,7 @@ interface LastLine {
 const TICKS: Record<DeliveryStatus, Sign> = {
   sent: { icon: 'check-rounded', label: t('globals.terms.sent') },
   delivered: { icon: 'done-all-rounded', label: t('globals.terms.delivered') },
-  read: { icon: 'done-all-rounded', color: 'primary', label: t('globals.terms.read') }
+  read: { icon: 'done-all-rounded', color: 'chatTickRead', label: t('globals.terms.read') }
 }
 
 /**
@@ -76,9 +77,30 @@ export function lastLine(
   return { ...line, from: agent, signs: [...progressOf(last, row.inbox_channel), ...line.signs] }
 }
 
-function progressOf(last: LastMessage, channel: Channel | null): Sign[] {
+/** foundLine is the same for a message the search found, whose passage has the term. */
+export function foundLine(message: MessageResult): Pick<LastLine, 'text' | 'signs'> {
+  const { type, inbox_channel: channel } = message
+  const passage = message.snippet || message.text_content
+  return {
+    text: channel === 'whatsapp' ? plainWhatsAppText(passage) : oneLine(passage),
+    signs: message.private
+      ? [{ icon: 'lock-rounded', label: t('globals.terms.privateNote') }]
+      : type === 'outgoing'
+        ? progressOf(message, channel)
+        : []
+  }
+}
+
+type Progress = Pick<
+  LastMessage,
+  'type' | 'status' | 'provider_status' | 'created_at' | 'contact_last_seen_at'
+>
+
+function progressOf(last: Progress, channel: Channel | null): Sign[] {
   if (last.status === 'failed')
-    return [{ icon: 'error-rounded', color: 'destructive', label: t('app.thread.notSent') }]
+    return [
+      { icon: 'error-rounded', color: 'destructive', label: t('conversation.message.notSent') }
+    ]
   if (last.status === 'pending')
     return [{ icon: 'schedule-rounded', label: t('globals.messages.sending') }]
   const { type, status, created_at, contact_last_seen_at } = last

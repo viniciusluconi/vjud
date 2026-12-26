@@ -84,6 +84,27 @@ describe('useFileUpload', () => {
     expect(upload.mediaFiles.value).toEqual([])
   })
 
+  it('hands over the files still uploading, each landing where its taker says', async () => {
+    const upload = useFileUpload({ onUploadError: vi.fn() })
+    const a = file('a.pdf')
+    const b = file('b.pdf')
+    upload.uploadFiles([a, b])
+    const taken = upload.takeUploads()
+    expect(taken.map((entry) => entry.file)).toEqual([a, b])
+    expect(upload.uploadingFiles.value).toEqual([])
+
+    // What is picked next does not wait for them.
+    const next = file('next.pdf')
+    upload.uploadFiles([next])
+    await finish(next, 'u-next')
+    expect(upload.mediaFiles.value.map((f) => f.uuid)).toEqual(['u-next'])
+    await finish(a, 'u-a')
+    await fail(b)
+    expect(await taken[0].uploaded).toMatchObject({ uuid: 'u-a' })
+    expect(await taken[1].uploaded).toBeNull()
+    expect(upload.mediaFiles.value.map((f) => f.uuid)).toEqual(['u-next'])
+  })
+
   it('drops a failed upload from the list and goes on with the rest', async () => {
     const upload = useFileUpload({ onUploadError: vi.fn() })
     const broken = file('broken.pdf')

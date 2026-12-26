@@ -5,7 +5,7 @@
         <AdminToolbar v-model:search="searchTerm" searchable class="mb-5">
           <template #actions>
             <Button @click="openCreateModal">
-              {{ $t('globals.messages.new') }}
+              {{ $t('helpCenter.new') }}
             </Button>
           </template>
         </AdminToolbar>
@@ -35,7 +35,7 @@
   <Sheet :open="showCreateModal" @update:open="closeCreateModal">
     <SheetContent class="sm:max-w-lg overflow-y-auto">
       <SheetHeader>
-        <SheetTitle>{{ $t('globals.messages.new') }}</SheetTitle>
+        <SheetTitle>{{ $t('helpCenter.new') }}</SheetTitle>
       </SheetHeader>
 
       <HelpCenterBasicsForm

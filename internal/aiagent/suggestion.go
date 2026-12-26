@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ const (
 	suggestionFailed       = "failed"
 	suggestionWindowClosed = "window_closed"
 	suggestionSuperseded   = "superseded"
+	suggestionNotWithAI    = "not_with_ai"
 
 	// suggestionMaxAge is how long after the decision an accepted suggestion is still acted on.
 	suggestionMaxAge = 24 * time.Hour
@@ -87,6 +89,16 @@ WHERE conversation_id = $1 AND private
   AND NOT (meta->'ai_suggestion' ? 'applied_at')
 ORDER BY id DESC
 LIMIT 1`
+
+	// An old note is acted on when it is accepted; only the recent ones are looked for again.
+	sqlDecisionsToApply = `
+SELECT conversation_id FROM ai_thread_messages
+WHERE kind = 'request' AND status IN ('accepted', 'answered') AND conversation_id IS NOT NULL AND NOT (meta ? 'applied_at')
+UNION
+SELECT conversation_id FROM conversation_messages
+WHERE created_at > now() - interval '7 days' AND private
+  AND meta->'ai_suggestion'->>'status' = 'accepted' AND NOT (meta->'ai_suggestion' ? 'applied_at')
+LIMIT 50`
 
 	sqlSuggestionResult = `
 UPDATE conversation_messages m
@@ -178,7 +190,23 @@ type acceptedSuggestion struct {
 	asked string
 }
 
-func (m *Manager) pendingAcceptedSuggestion(convID int) (*acceptedSuggestion, bool) {
+// what tells the team which decision a note is about.
+func (s *acceptedSuggestion) what() string {
+	if s.answer != "" {
+		return "A equipe respondeu ao pedido"
+	}
+	return "A sugestão foi aceita"
+}
+
+// decidedAt is when the team decided; zero when unknown.
+func (s *acceptedSuggestion) decidedAt() time.Time {
+	at, _ := time.Parse(time.RFC3339, s.parsed.DecidedAt)
+	return at
+}
+
+// pendingDecision is what the team decided in the conversation and the assistant has not acted on
+// yet: a request it answered or a suggestion it accepted.
+func (m *Manager) pendingDecision(convID int) (*acceptedSuggestion, bool) {
 	if s, ok := m.pendingThreadDecision(convID); ok {
 		return s, true
 	}
@@ -190,10 +218,6 @@ func (m *Manager) pendingAcceptedSuggestion(convID int) (*acceptedSuggestion, bo
 		return nil, false
 	}
 	if err := json.Unmarshal(s.Suggestion, &s.parsed); err != nil || len(s.parsed.Items) == 0 {
-		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
-		return nil, false
-	}
-	if at, err := time.Parse(time.RFC3339, s.parsed.DecidedAt); err == nil && time.Since(at) > suggestionMaxAge {
 		m.setSuggestionResult(s.NoteUUID, suggestionFailed)
 		return nil, false
 	}
@@ -227,11 +251,23 @@ func (m *Manager) pendingThreadDecision(convID int) (*acceptedSuggestion, bool) 
 		m.setDecisionResult(s, suggestionFailed)
 		return nil, false
 	}
-	if at, err := time.Parse(time.RFC3339, s.parsed.DecidedAt); err == nil && time.Since(at) > suggestionMaxAge {
-		m.setDecisionResult(s, suggestionFailed)
-		return nil, false
-	}
 	return s, true
+}
+
+// resumeDecision puts back in the queue a conversation where the assistant still has a decision to
+// act on: the app may have restarted, or its queue been full. One it can no longer act on is closed.
+func (m *Manager) resumeDecision(convID int) {
+	conv, err := m.convo.GetConversation(convID, "", "")
+	if err != nil {
+		return
+	}
+	if errors.Is(m.canActOnSuggestion(conv), ErrSuggestionNotWithAI) {
+		if s, ok := m.pendingDecision(convID); ok {
+			m.setDecisionResult(s, suggestionNotWithAI)
+		}
+		return
+	}
+	m.enqueueIdle(convID)
 }
 
 // setDecisionResult closes an accepted suggestion or answered request with what the assistant did.
@@ -265,7 +301,7 @@ func (m *Manager) newestPublicMessage(convUUID string) (cmodels.Message, bool) {
 		return cmodels.Message{}, false
 	}
 	for _, msg := range msgs {
-		if !msg.HasCSAT() {
+		if !msg.HasCSAT() && !msg.IsContinuityMessage() {
 			return msg, true
 		}
 	}
@@ -320,9 +356,21 @@ func suggestionApprovalTurn(s *acceptedSuggestion, now time.Time, loc *time.Loca
 // the team's answer to a request in the assistant's thread. msgs is the conversation's history,
 // oldest first.
 func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conversation, a models.Assistant, msgs []cmodels.Message, s *acceptedSuggestion) {
-	what := "A sugestão foi aceita"
-	if s.answer != "" {
-		what = "A equipe respondeu ao pedido"
+	what := s.what()
+	sysUser, _ := m.user.GetSystemUser()
+	decided := s.decidedAt()
+	if !decided.IsZero() && slices.ContainsFunc(msgs, func(msg cmodels.Message) bool {
+		// The decision is stored without the fraction of the second.
+		return msg.CreatedAt.Sub(decided) > time.Second && fromOffice(msg, sysUser.ID)
+	}) {
+		// Somebody of the office did not wait for the assistant.
+		m.setDecisionResult(s, suggestionSuperseded)
+		return
+	}
+	if !decided.IsZero() && time.Since(decided) > suggestionMaxAge {
+		m.setDecisionResult(s, suggestionFailed)
+		m.teamNote(conv, a, noteUrgencyExecute, what+" há mais de 24 horas, mas a IA não chegou a continuar a conversa. Confira a conversa e responda manualmente.", nil)
+		return
 	}
 	last := lastPublic(msgs)
 	var lastInbound *cmodels.Message
@@ -348,7 +396,6 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 		return
 	}
 
-	sysUser, _ := m.user.GetSystemUser()
 	loc := m.ai.WorkspaceLocation()
 	cal := m.loadCalendar(a.Pacing.BusinessHoursID)
 	now := time.Now()
@@ -370,6 +417,10 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	defer cancel()
 	m.lo.Info("ai paced: acting on accepted suggestion", "conversation_uuid", conv.UUID, "message_uuid", s.NoteUUID, "answered", s.answer != "")
 	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, tctx, a.ToolIDs, false, false, tools)
+	if ctx.Err() != nil {
+		// The app is stopping: the sweeper resumes the decision after the restart.
+		return
+	}
 
 	fresh, ferr := m.convo.GetConversation(conv.ID, "", "")
 	if ferr != nil || !fresh.AssignedUserID.Valid || int(fresh.AssignedUserID.Int) != a.UserID || nonActionableCategories[fresh.StatusCategory.String] {
@@ -400,7 +451,7 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 			if a.Pacing.QuickReplies() {
 				parts = splitPacedMessage(draft)
 			}
-			if !m.askToSend(conv, a, parts, what+", mas fiquei em dúvida entre responder e ficar em silêncio") {
+			if !m.askToSend(conv, a, parts, what+", mas fiquei em dúvida entre responder e ficar em silêncio", last.ID) {
 				m.teamNote(conv, a, noteUrgencyExecute, what+", mas a IA ficou em dúvida entre responder e ficar em silêncio e não enviou nada. Confira e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
 			}
 			return
@@ -424,10 +475,11 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	if a.Pacing.QuickReplies() {
 		parts = splitPacedMessage(msg)
 	}
-	m.showTyping(conv, *lastInbound)
-	if !sleepCtx(ctx, partPause(parts[0])) {
+	if !m.typeFor(ctx, conv, *lastInbound, partPause(parts[0])) {
 		return
 	}
+	// Recorded before anything goes out: a send that a restart cuts short is not done again.
+	m.setDecisionResult(s, suggestionSent)
 	sent, err := m.postPacedParts(ctx, conv, a, *lastInbound, parts)
 	if err != nil && sent == 0 {
 		m.setDecisionResult(s, suggestionFailed)
@@ -437,7 +489,6 @@ func (m *Manager) runAcceptedSuggestion(ctx context.Context, conv cmodels.Conver
 	if err != nil {
 		m.teamNote(conv, a, noteUrgencyExecute, fmt.Sprintf("A IA enviou %d de %d mensagens da resposta e o envio do restante falhou. Confira a conversa.\n\nNão enviado:\n%s", sent, len(parts), strings.Join(parts[sent:], "\n")), nil)
 	}
-	m.setDecisionResult(s, suggestionSent)
 	m.saveRunSchedules(conv, a, outcome, cal)
 	if s.thread != nil {
 		m.reportOnDecision(conv, a, s, "Enviei ao devedor:\n"+strings.Join(parts[:max(sent, 1)], "\n"))

@@ -21,6 +21,7 @@ describe('suggestionResultKey', () => {
     expect(suggestionResultKey({ status: 'accepted' })).toBe('conversation.aiSuggestion.working')
     expect(suggestionResultKey({ status: 'accepted', applied_at: 'x', result: 'sent' })).toBe('conversation.aiSuggestion.resultSent')
     expect(suggestionResultKey({ status: 'accepted', applied_at: 'x', result: 'superseded' })).toBe('conversation.aiSuggestion.resultSuperseded')
+    expect(suggestionResultKey({ status: 'accepted', applied_at: 'x', result: 'not_with_ai' })).toBe('aiThread.result.notWithAI')
     expect(suggestionResultKey({ status: 'accepted', applied_at: 'x', result: 'odd' })).toBe('conversation.aiSuggestion.resultFailed')
   })
 })

@@ -11,7 +11,7 @@ const props = defineProps({
 </script>
 
 <template>
-  <SelectLabel :class="cn('px-2.5 py-1.5 text-sm font-semibold', props.class)">
+  <SelectLabel :class="cn('px-[11px] py-1.5 text-sm font-semibold tracking-label text-muted-foreground', props.class)">
     <slot />
   </SelectLabel>
 </template>

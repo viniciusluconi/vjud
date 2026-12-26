@@ -134,6 +134,18 @@ describe('createRemoteLookup', () => {
     expect(lookup.rows.value).toEqual([{ id: 1, name: 'a' }, { id: 9, name: 'z' }])
   })
 
+  it('tells which of the asked ids no longer exist, and none when the server did not answer', async () => {
+    const fetchRows = vi.fn()
+      .mockResolvedValueOnce(rows([{ id: 1, name: 'a' }]))
+      .mockResolvedValueOnce(rows([{ id: 9, name: 'z' }]))
+      .mockRejectedValueOnce(new Error('offline'))
+    const lookup = createRemoteLookup({ fetchRows, onError: vi.fn() })
+
+    expect(await lookup.ensureIDs([1, 9, 12])).toEqual([12])
+    expect(await lookup.ensureIDs([13])).toEqual([])
+    expect(await lookup.ensureIDs([0])).toEqual([])
+  })
+
   it('returns the cached first page for an empty search', async () => {
     const fetchRows = vi.fn()
       .mockResolvedValueOnce(rows([{ id: 1, name: 'a' }]))

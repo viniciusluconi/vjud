@@ -79,8 +79,7 @@ describe('API: tags', () => {
     })
   })
 
-  // Renaming onto an existing tag name returns 500 GeneralException.
-  it.skip('rejects an update that collides with another tag name', () => {
+  it('rejects an update that collides with another tag name', () => {
     cy.api('POST', '/api/v1/tags', { name: other }).then(({ body }) => {
       const otherId = body.data.id
       cy.api('PUT', `/api/v1/tags/${otherId}`, { name: renamed }, { failOnStatusCode: false }).then((res) => {
@@ -91,8 +90,7 @@ describe('API: tags', () => {
     })
   })
 
-  // Updating a tag that does not exist returns 500 GeneralException.
-  it.skip('404s on an update to a tag that does not exist', () => {
+  it('404s on an update to a tag that does not exist', () => {
     cy.api('PUT', '/api/v1/tags/99999999', { name: 'nope' }, { failOnStatusCode: false }).then(({ status, body }) => {
       expect(status).to.eq(404)
       expect(body.error_type).to.eq('NotFoundException')

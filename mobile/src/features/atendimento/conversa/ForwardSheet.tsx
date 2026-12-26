@@ -197,6 +197,7 @@ function ForwardSheet({
                   quote={quoteOf(messages[0]!.message)}
                   original={messages[0]!.message}
                   conversation={messages[0]!.conversation}
+                  style={styles.quote}
                 />
               ) : (
                 <Text weight="medium" style={styles.names}>
@@ -286,7 +287,7 @@ function Target({
 
 const useStyles = createStyles((colors, { scheme }) => ({
   // Behind the block of rows, as in a page.
-  sheet: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
+  sheet: { backgroundColor: colors.page },
   search: { marginHorizontal: space(4), marginBottom: space(2) },
   body: { flex: 1 },
   page: { paddingHorizontal: space(4), paddingTop: space(3) },
@@ -307,7 +308,7 @@ const useStyles = createStyles((colors, { scheme }) => ({
     paddingRight: space(4),
     paddingVertical: space(2)
   },
-  line: { borderBottomWidth: 0.5, borderBottomColor: colors.input },
+  line: { borderBottomWidth: 0.5, borderBottomColor: colors.border },
   person: { flex: 1, minWidth: 0 },
   // Over the end of the list, until the one of the sheet.
   foot: { position: 'absolute', left: 0, right: 0 },
@@ -318,9 +319,11 @@ const useStyles = createStyles((colors, { scheme }) => ({
     paddingHorizontal: space(4),
     paddingTop: space(3),
     borderTopWidth: 0.5,
-    borderTopColor: colors.input,
-    backgroundColor: scheme === 'dark' ? colors.background : colors.muted
+    borderTopColor: colors.border,
+    backgroundColor: colors.page
   },
   sent: { flex: 1, minWidth: 0, gap: space(1.5) },
+  // Here there is no bubble behind it, and the shade it has over one would not show on the dark page.
+  quote: { backgroundColor: colors.card },
   names: { paddingHorizontal: space(1) }
 }))

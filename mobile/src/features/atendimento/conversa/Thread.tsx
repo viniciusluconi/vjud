@@ -24,15 +24,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { t } from '@/i18n'
 import { dayName } from '@/lib/dates'
 import { createStyles, space } from '@/theme'
-import { shadows } from '@/theme/effects'
 import { useArea } from '@/ui/area'
 import { UnreadBadge } from '@/ui/Badge'
 import { Button, IconButton } from '@/ui/Button'
+import { Glass } from '@/ui/Glass'
 import { useSize } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
+import { ThreadFade } from '@/ui/ThreadFade'
 import { DayChip } from './Bubble'
 import { ChatScrollView } from './ChatScrollView'
 import { Raised, useLift } from '../compositor/raised'
+import { EDGE } from '../compositor/Round'
 import { useReadMark } from './live'
 import type { Row } from './rows'
 import { flash, markSeen, ThreadRow } from './ThreadRow'
@@ -295,10 +297,8 @@ export function Thread({
       <FloatingDate day={older.loading ? '' : day} moving={dragging} top={top + DATE_TOP} />
       <Animated.View style={[styles.foot, lift.style]} pointerEvents="box-none">
         {atEnd ? null : <ToEnd count={arrived} onPress={() => scrollToEnd()} />}
-        <View
-          {...foot.view}
-          style={[Boolean(footer) && styles.ground, { paddingBottom: insets.bottom }]}
-        >
+        <View {...foot.view} style={{ paddingBottom: insets.bottom }} pointerEvents="box-none">
+          {footer ? <ThreadFade edge="bottom" /> : null}
           <Raised value={lift.raised}>{footer}</Raised>
         </View>
       </Animated.View>
@@ -368,13 +368,13 @@ export function ToEnd({ count, onPress }: { count: number; onPress: () => void }
       exiting={ZoomOut.duration(150)}
       style={styles.toEnd}
     >
-      <IconButton
-        icon="expand-more-rounded"
-        size="icon-sm"
-        label={count ? `${label}: ${t('aiThread.unreadCount', { count }, count)}` : label}
-        onPress={onPress}
-        style={styles.toEndCircle}
-      />
+      <Glass interactive>
+        <IconButton
+          icon="expand-more-rounded"
+          label={count ? `${label}: ${t('aiThread.unreadCount', { count }, count)}` : label}
+          onPress={onPress}
+        />
+      </Glass>
       {count ? (
         <View style={styles.countPlace} pointerEvents="none">
           <UnreadBadge count={count} />
@@ -397,16 +397,8 @@ const useStyles = createStyles((colors) => ({
   olderButton: { marginVertical: space(2), backgroundColor: colors.chatBubbleIn },
   date: { position: 'absolute', left: space(4), right: space(4) },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  ground: { backgroundColor: colors.chatWallpaper },
   // Over the composer, in line with what sends.
-  toEnd: { position: 'absolute', right: 9, bottom: '100%', marginBottom: 25 },
-  toEndCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.chatBubbleIn,
-    boxShadow: shadows.small
-  },
+  toEnd: { position: 'absolute', right: EDGE, bottom: '100%', marginBottom: space(2) },
   // On the edge of the button.
   countPlace: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' }
 }))

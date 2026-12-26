@@ -11,7 +11,7 @@ import { t } from '@/i18n'
 import { routes } from '@/navigation/routes'
 import { useNetwork } from '@/realtime/network'
 import { useCan } from '@/session/store'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { Chip } from '@/ui/controls'
 import { Header } from '@/ui/Header'
 import { HeaderSearch } from '@/ui/HeaderSearch'
@@ -92,7 +92,7 @@ function Search({ kinds }: { kinds: Kind[] }) {
   const number = useTypedNumber(typed, shown.includes('contacts'))
   // The one with Juno is only here in the phone: the server's search does not know it, and no filter is about it.
   const juno = useScreenQuery(chatQuery).data?.messages.at(-1)
-  const hasJuno = juno && !filtersParam(filters) && isFoundBy(typed, juno)
+  const hasJuno = juno && !filtersParam(filters) && isFoundBy(typed)
   const items: Record<Kind, Item[]> = {
     conversations: [
       ...(hasJuno
@@ -185,7 +185,7 @@ function Search({ kinds }: { kinds: Kind[] }) {
                   accessibilityLabel={`${t('globals.messages.showMore')}: ${NAMES[kind]}`}
                   style={({ pressed }) => pressed && styles.pressed}
                 >
-                  <Text weight="semibold" color="primary">
+                  <Text weight="semibold" color="primaryText">
                     {t('globals.messages.showMore')}
                   </Text>
                 </Pressable>
@@ -358,20 +358,20 @@ function Kinds({
 const useStyles = createStyles(() => ({
   list: { flexGrow: 1, paddingBottom: space(2) },
   top: { paddingTop: 6, paddingBottom: space(1) },
-  chips: { minHeight: 32, gap: space(2), paddingHorizontal: space(4) },
+  chips: { minHeight: 32, gap: space(2), paddingHorizontal: MARGIN },
   beforeFilter: { paddingRight: FILTER_ROOM },
   head: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: space(3),
-    paddingHorizontal: space(4),
+    paddingHorizontal: MARGIN,
     paddingTop: space(4)
   },
   name: { flex: 1 },
   pressed: { opacity: 0.6 },
-  note: { paddingHorizontal: space(4), paddingVertical: space(3) },
+  note: { paddingHorizontal: MARGIN, paddingVertical: space(3) },
   // Over the keyboard, also on a small phone.
   message: { minHeight: 200 },
-  hint: { paddingHorizontal: space(4), paddingTop: space(4) },
+  hint: { paddingHorizontal: MARGIN, paddingTop: space(4) },
   footer: { paddingHorizontal: space(8), paddingVertical: space(5) }
 }))

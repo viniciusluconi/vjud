@@ -14,6 +14,12 @@ const (
 	VisibleWhenAddingPrivateNote    = "adding_private_note"
 )
 
+// Values of the macro_visibility DB enum: besides these two, "all" shows the macro to every agent.
+const (
+	VisibilityUser = "user"
+	VisibilityTeam = "team"
+)
+
 type MacroCompact struct {
 	ID                int             `db:"id" json:"id"`
 	CreatedAt         time.Time       `db:"created_at" json:"created_at"`

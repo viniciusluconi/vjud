@@ -52,7 +52,7 @@ describe('Context link form', () => {
     cy.get('input[name="token_expiry_seconds"]').should('have.value', '900')
     // The signing secret comes back masked, never as the real value.
     cy.get('input[name="secret"]').should('have.value', maskedSecret)
-    cy.get('button[role="checkbox"]').should('have.attr', 'data-state', 'checked')
+    cy.get('button[role="switch"]').should('have.attr', 'data-state', 'checked')
   })
 
   it('persists a changed name, url template and active flag', () => {
@@ -61,7 +61,7 @@ describe('Context link form', () => {
     cy.visit(`${listPath}/${linkId}/edit`)
     cy.get('input[name="name"]').should('have.value', linkName).clear().type(renamedLink)
     cy.get('input[name="url_template"]').clear().type(updatedUrlTemplate)
-    cy.get('button[role="checkbox"]').click()
+    cy.get('button[role="switch"]').click()
 
     cy.get('button[type="submit"]').click()
     cy.wait('@updateLink').its('response.statusCode').should('eq', 200)
@@ -69,7 +69,7 @@ describe('Context link form', () => {
     cy.visit(`${listPath}/${linkId}/edit`)
     cy.get('input[name="name"]').should('have.value', renamedLink)
     cy.get('input[name="url_template"]').should('have.value', updatedUrlTemplate)
-    cy.get('button[role="checkbox"]').should('have.attr', 'data-state', 'unchecked')
+    cy.get('button[role="switch"]').should('have.attr', 'data-state', 'unchecked')
   })
 
   it('rejects a submit with no name or url template', () => {

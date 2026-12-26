@@ -15,7 +15,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isToday, isYesterday, format } from 'date-fns'
+import { isToday, isYesterday } from 'date-fns'
 
 const props = defineProps({
   date: {
@@ -35,7 +35,7 @@ const label = computed(() => {
   const date = new Date(props.date)
   if (isToday(date)) return t('globals.terms.today')
   if (isYesterday(date)) return t('globals.terms.yesterday')
-  return format(date, 'd MMM yyyy')
+  return date.toLocaleDateString(locale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 })
 
 // Today, yesterday, the weekday within the last week, then the full date.
@@ -46,10 +46,7 @@ const pillLabel = computed(() => {
   const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000)
   if (days <= 0) return t('globals.terms.today')
   if (days === 1) return t('globals.terms.yesterday')
-  if (days < 7) {
-    const weekday = date.toLocaleDateString(locale.value, { weekday: 'long' })
-    return weekday.charAt(0).toUpperCase() + weekday.slice(1)
-  }
+  if (days < 7) return date.toLocaleDateString(locale.value, { weekday: 'long' })
   return date.toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' })
 })
 </script>

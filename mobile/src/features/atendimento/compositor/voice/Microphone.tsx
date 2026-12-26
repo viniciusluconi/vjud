@@ -17,7 +17,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { createStyles, space } from '@/theme'
 import { Glass } from '@/ui/Glass'
-import { Round, SLOT } from '../Round'
+import { CIRCLE, Round } from '../Round'
 
 const HOLD_MS = 200
 /** How far the finger goes to the left to throw the recording away, and up to let go without ending it. */
@@ -93,7 +93,13 @@ export function Microphone({ held, pulled, onTouch, onHold, onRelease, onCancel,
       {held ? <LockHint /> : null}
       <GestureDetector gesture={hold}>
         <Animated.View collapsable={false} style={moved}>
-          <Round main icon="mic-rounded" label={t('conversation.voice.record')} onPress={onTouch} />
+          <Round
+            main
+            alone
+            icon="mic-rounded"
+            label={t('conversation.voice.record')}
+            onPress={onTouch}
+          />
         </Animated.View>
       </GestureDetector>
     </View>
@@ -127,7 +133,7 @@ const useStyles = createStyles(() => ({
   lock: {
     position: 'absolute',
     bottom: '100%',
-    left: (SLOT - LOCK_WIDTH) / 2,
+    left: (CIRCLE - LOCK_WIDTH) / 2,
     marginBottom: space(4)
   },
   capsule: {

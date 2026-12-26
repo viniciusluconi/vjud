@@ -35,7 +35,7 @@ const hasUnread = computed(() => unreadFlags[i.value])
 
 <style scoped>
 .skel-bar {
-  background-color: hsl(var(--muted));
+  background-color: hsl(var(--foreground) / 0.06);
   animation: skel-pulse 2.4s ease-in-out infinite;
 }
 @keyframes skel-pulse {

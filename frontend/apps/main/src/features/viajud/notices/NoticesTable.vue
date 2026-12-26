@@ -1,5 +1,5 @@
 <template>
-  <div class="overflow-x-auto rounded-lg border border-border bg-card">
+  <div class="overflow-x-auto rounded-lg border bg-card">
     <table class="w-full min-w-[56rem] table-fixed text-sm" :aria-label="t('viajud.notices.table')">
       <colgroup>
         <col class="w-11" />
@@ -9,8 +9,8 @@
         <col class="w-[23%]" />
         <col class="w-[13rem]" />
       </colgroup>
-      <thead class="border-b border-border bg-muted/40 text-left text-muted-foreground">
-        <tr class="[&>th]:h-11 [&>th]:px-3 [&>th]:font-medium">
+      <thead class="border-b text-left text-muted-foreground">
+        <tr class="[&>th]:h-12 [&>th]:px-3 [&>th]:font-semibold [&>th]:tracking-label">
           <th scope="col" class="!pr-0">
             <Checkbox
               :checked="allSelected ? true : someSelected ? 'indeterminate' : false"
@@ -63,9 +63,9 @@
       <tbody
         v-for="{ item, rows } in cases"
         :key="item.id"
-        class="border-b border-border/60 transition-colors last:border-0"
+        class="border-b transition-colors last:border-0"
         :class="[
-          selected.has(item.id) ? 'bg-accent' : 'hover:bg-muted/40',
+          selected.has(item.id) ? 'bg-[var(--chat-selected)]' : 'can-hover:hover:bg-[var(--chat-hover)]',
           lockedByOther(item) && 'text-muted-foreground'
         ]"
         @click="onRowClick($event, item)"
@@ -74,7 +74,7 @@
           v-for="(row, index) in rows"
           :key="row.key"
           class="[&>td]:px-3 [&>td]:py-3 [&>td]:align-top"
-          :class="{ '[&>td.notice-cell]:border-t [&>td.notice-cell]:border-border/60': index > 0 }"
+          :class="{ '[&>td.notice-cell]:border-t ': index > 0 }"
         >
           <td v-if="index === 0" :rowspan="rows.length" class="!pr-0" @click.stop>
             <Checkbox
@@ -86,7 +86,7 @@
           </td>
           <td v-if="index === 0" :rowspan="rows.length">
             <router-link
-              class="block truncate rounded-sm font-medium tabular-nums text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              class="block truncate rounded-sm font-semibold tabular-nums text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               :to="{ name: 'viajud-case', params: { id: item.id } }"
               :title="item.numero"
             >
@@ -153,8 +153,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAll from '~icons/material-symbols/check-outline'
-import IconSome from '~icons/material-symbols/remove-outline'
+import IconAll from '~icons/material-symbols/check-outline-rounded'
+import IconSome from '~icons/material-symbols/remove-outline-rounded'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useViajudStore } from '@main/stores/viajud'
 import CaseOwner from '../components/CaseOwner.vue'

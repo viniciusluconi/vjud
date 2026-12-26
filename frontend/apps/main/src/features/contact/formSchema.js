@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { phoneNumberSchema } from '@shared-ui/utils/phone.js'
+import { phoneNumberSchema } from '@shared-ui/utils/phoneSchema.js'
 
 export const createFormSchema = (t) => z.object({
     first_name: z

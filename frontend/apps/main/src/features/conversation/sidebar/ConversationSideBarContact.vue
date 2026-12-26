@@ -24,16 +24,16 @@
         {{ subtitle }}
       </p>
       <div class="mt-2 flex justify-center">
-        <button type="button" :class="ACTION_CLASS" @click="emit('open-copilot')">
-          <span :class="ACTION_CIRCLE_CLASS"><JunoIcon class="text-primary" /></span>
+        <button type="button" :class="PANEL_ACTION_CLASS" @click="emit('open-copilot')">
+          <span :class="PANEL_ACTION_PILL_CLASS"><JunoIcon class="text-brand" /></span>
           {{ COPILOT_NAME }}
         </button>
         <router-link
           v-if="userStore.can('contacts:read') && conversation?.contact_id"
           :to="{ name: 'contact-detail', params: { id: conversation.contact_id } }"
-          :class="ACTION_CLASS"
+          :class="PANEL_ACTION_CLASS"
         >
-          <span :class="ACTION_CIRCLE_CLASS"><IconPerson aria-hidden="true" /></span>
+          <span :class="PANEL_ACTION_PILL_CLASS"><IconPerson aria-hidden="true" /></span>
           {{ t('globals.terms.contact', 1) }}
         </router-link>
       </div>
@@ -52,7 +52,7 @@
           <Tooltip v-if="isLivechat">
             <TooltipTrigger as-child>
               <IconVerifiedUser v-if="isVerified" class="size-4 shrink-0 text-success" />
-              <IconShieldQuestion v-else class="size-4 shrink-0 text-warning-600" />
+              <IconShieldQuestion v-else class="size-4 shrink-0 text-warning" />
             </TooltipTrigger>
             <TooltipContent>
               {{ isVerified ? t('contact.identityVerified') : t('contact.identityNotVerified') }}
@@ -120,40 +120,44 @@ import { computed, ref, onMounted } from 'vue'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import StatusDot from '@shared-ui/components/StatusDot.vue'
 import CopyButton from '@/components/button/CopyButton.vue'
-import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline'
-import IconIdCard from '~icons/material-symbols/id-card-outline'
-import IconLanguage from '~icons/material-symbols/language-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
-import IconPerson from '~icons/material-symbols/person-outline'
-import IconShieldQuestion from '~icons/material-symbols/shield-question-outline'
-import IconSmartphone from '~icons/material-symbols/smartphone-outline'
-import IconVerifiedUser from '~icons/material-symbols/verified-user-outline'
+import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconLanguage from '~icons/material-symbols/language-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconShieldQuestion from '~icons/material-symbols/shield-question-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/mobile-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { COPILOT_NAME } from '@main/constants/copilot'
 import JunoIcon from './JunoIcon.vue'
-import { PANEL_DIVIDER_CLASS, PANEL_ICON_CLASS, PANEL_ROW_CLASS } from './panelStyles'
-import countries from '@shared-ui/constants/countries.js'
+import {
+  PANEL_ACTION_CLASS,
+  PANEL_ACTION_PILL_CLASS,
+  PANEL_DIVIDER_CLASS,
+  PANEL_ICON_CLASS,
+  PANEL_ROW_CLASS
+} from './panelStyles'
+import { useCountries } from '@shared-ui/composables/useCountries'
 import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { useConversationStore } from '@/stores/conversation'
 import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
 
-// WhatsApp's actions under the name: a pill over its label.
-const ACTION_CLASS =
-  'group/action flex w-[76px] flex-col items-center gap-2 rounded-lg text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
-const ACTION_CIRCLE_CLASS =
-  'flex h-12 w-[60px] items-center justify-center rounded-full bg-[var(--chat-hover)] transition-colors can-hover:group-hover/action:bg-[var(--chat-hover-strong)] [&_svg]:size-6'
 const DETAIL_ROW_CLASS =
-  'group/detail flex min-h-[58px] items-center gap-[22px] rounded-xl py-2 pl-7 pr-5 text-base leading-6'
+  'group/detail flex min-h-[58px] items-center gap-[22px] rounded-lg py-2 pl-7 pr-5 text-base leading-6'
 
 const emit = defineEmits(['open-copilot'])
 const conversationStore = useConversationStore()
 const conversation = computed(() => conversationStore.current)
 const contact = computed(() => conversation.value?.contact)
 const { t } = useI18n()
+const countries = useCountries()
+const showError = useErrorToast()
 const userStore = useUserStore()
 
 const email = computed(() => contact.value?.email || '')
@@ -175,10 +179,8 @@ const otherIdentities = computed(() =>
 )
 
 const countryName = computed(() => {
-  const code = conversation.value?.contact?.country
-  if (!code) return ''
-  const c = countries.find((c) => c.iso_2 === code)
-  return c ? c.name : code
+  const code = conversation.value?.contact?.country || ''
+  return countries.value.find((country) => country.value === code)?.label || code
 })
 
 const isLivechat = computed(() => conversation.value?.inbox_channel === 'livechat')
@@ -221,13 +223,18 @@ onMounted(async () => {
 
 const openContextLink = async (app) => {
   const uuid = conversation.value?.uuid
-  if (!uuid) return
+  if (!uuid || loadingAppId.value) return
+  loadingAppId.value = app.id
+  // Opened by the click itself: browsers block a window that opens after waiting for the server.
+  const page = window.open('', '_blank')
+  if (page) page.opener = null
   try {
-    loadingAppId.value = app.id
-    const resp = await api.getContextLinkURL(app.id, uuid)
-    window.open(resp.data.data, '_blank', 'noopener,noreferrer')
-  } catch {
-    return
+    const { data } = await api.getContextLinkURL(app.id, uuid)
+    if (page) page.location.replace(data.data)
+    else window.open(data.data, '_blank', 'noopener,noreferrer')
+  } catch (error) {
+    page?.close()
+    showError(error)
   } finally {
     loadingAppId.value = null
   }

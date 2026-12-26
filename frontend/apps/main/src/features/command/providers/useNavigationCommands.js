@@ -1,38 +1,27 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAccountCircle from '~icons/material-symbols/account-circle-outline'
-import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline'
-import IconContacts from '~icons/material-symbols/contacts-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconInbox from '~icons/material-symbols/inbox-outline'
-import IconLayers from '~icons/material-symbols/layers-outline'
-import IconPersonRemove from '~icons/material-symbols/person-remove-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconVisibility from '~icons/material-symbols/visibility-outline'
+import IconAccountCircle from '~icons/material-symbols/account-circle-outline-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconContacts from '~icons/material-symbols/contacts-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import { navIconMap } from '@main/constants/navIcons'
 import { adminNavItems, reportsNavItems, viajudNavItems } from '@main/constants/navigation'
 import { permissions } from '@main/constants/permissions'
-import { useUserStore } from '@main/stores/user'
-import { useViewStore } from '@main/stores/view'
-import { useSharedViewStore } from '@main/stores/sharedView'
-import { useInboxNavigation } from '@main/composables/useInboxNavigation'
+import { useConversationLists } from '@main/composables/useConversationLists'
 import { SECTIONS } from '../sections'
 
-const INBOX_TYPES = [
-  { type: 'assigned', labelKey: 'conversation.myInbox', icon: IconInbox },
-  { type: 'mentioned', labelKey: 'conversation.mentions', icon: IconAlternateEmail },
-  { type: 'unassigned', labelKey: 'globals.terms.unassigned', icon: IconPersonRemove },
-  { type: 'all', labelKey: 'globals.messages.all', icon: IconLayers }
-]
+const LIST_HINTS = {
+  standard: ['globals.terms.conversation', 2],
+  team: ['globals.terms.teamInbox'],
+  view: ['globals.terms.view'],
+  sharedView: ['globals.terms.sharedView']
+}
 
 export function useNavigationCommands() {
   const router = useRouter()
   const { t } = useI18n()
-  const userStore = useUserStore()
-  const viewStore = useViewStore()
-  const sharedViewStore = useSharedViewStore()
-  const { navigateToInbox, navigateToTeamInbox, navigateToViewInbox } = useInboxNavigation()
+  const { lists, openList } = useConversationLists()
 
   const goTo = (route) => () => router.push(route)
 
@@ -77,42 +66,22 @@ export function useNavigationCommands() {
     }))
 
   return computed(() => [
-    ...INBOX_TYPES.map(({ type, labelKey, icon }) => ({
-      id: `goto.inbox.${type}`,
-      label: t(labelKey),
-      hint: t('globals.terms.inbox', 2),
-      keywords: [t('globals.terms.inbox', 2)],
+    {
+      id: 'goto.conversations',
+      label: t('globals.terms.conversation', 2),
+      keywords: [t('globals.terms.inbox', 2), t('globals.messages.all')],
       section: SECTIONS.GOTO,
-      icon,
-      run: () => navigateToInbox(type)
-    })),
-    ...userStore.teams.map((team) => ({
-      id: `goto.team.${team.id}`,
-      label: team.name,
-      hint: t('globals.terms.teamInbox'),
-      keywords: [t('globals.terms.teamInbox'), t('globals.terms.team')],
+      icon: IconChat,
+      run: () => openList(null)
+    },
+    ...lists.value.map((list) => ({
+      id: `goto.list.${list.key}`,
+      label: list.name,
+      hint: t(...LIST_HINTS[list.kind]),
+      keywords: [t(...LIST_HINTS[list.kind]), t('globals.terms.conversation', 2)],
       section: SECTIONS.GOTO,
-      icon: IconGroup,
-      run: () => navigateToTeamInbox(team.id)
-    })),
-    ...viewStore.views.map((view) => ({
-      id: `goto.view.${view.id}`,
-      label: view.name,
-      hint: t('globals.terms.view'),
-      keywords: [t('globals.terms.view')],
-      section: SECTIONS.GOTO,
-      icon: IconVisibility,
-      permission: permissions.VIEW_MANAGE,
-      run: () => navigateToViewInbox(view.id)
-    })),
-    ...sharedViewStore.sharedViewList.map((view) => ({
-      id: `goto.shared-view.${view.id}`,
-      label: view.name,
-      hint: t('globals.terms.sharedView'),
-      keywords: [t('globals.terms.sharedView'), t('globals.terms.view')],
-      section: SECTIONS.GOTO,
-      icon: IconVisibility,
-      run: () => navigateToViewInbox(view.id)
+      icon: list.icon,
+      run: () => openList(list)
     })),
     {
       id: 'goto.search',

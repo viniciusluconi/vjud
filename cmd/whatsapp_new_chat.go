@@ -128,10 +128,8 @@ func internationalNumber(app *App, phone, country string) (string, string, error
 // findOnWhatsApp returns the contact who has the number, or 0, and the number as WhatsApp registers
 // it. Only a number no contact has is looked up on WhatsApp.
 func findOnWhatsApp(ctx context.Context, app *App, numbers whatsAppNumbers, inboxID int, waID string) (int, string, error) {
-	for _, number := range []string{waID, stringutil.BrazilMobileVariant(waID)} {
-		if id, err := whatsAppContactID(app, number); err != nil || id > 0 {
-			return id, number, err
-		}
+	if id, number, err := contactWithNumber(app, waID); err != nil || id > 0 {
+		return id, number, err
 	}
 	if v := app.conversation.WhatsAppLinkedStatus(inboxID); !v.Allowed {
 		return 0, "", app.conversation.WhatsAppLinkedBlockedError(v)
@@ -148,6 +146,16 @@ func findOnWhatsApp(ctx context.Context, app *App, numbers whatsAppNumbers, inbo
 	}
 	id, err := whatsAppContactID(app, number)
 	return id, number, err
+}
+
+// contactWithNumber returns the contact who has the number, in either way WhatsApp may write it, or 0, and the number as saved.
+func contactWithNumber(app *App, waID string) (int, string, error) {
+	for _, number := range []string{waID, stringutil.BrazilMobileVariant(waID)} {
+		if id, err := whatsAppContactID(app, number); err != nil || id > 0 {
+			return id, number, err
+		}
+	}
+	return 0, "", nil
 }
 
 // whatsAppContactID returns the contact with the wa_id, or 0.

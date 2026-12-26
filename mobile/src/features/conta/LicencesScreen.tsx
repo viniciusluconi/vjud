@@ -69,6 +69,6 @@ export function LicenceScreen({ name }: { name: string }) {
 
 const useStyles = createStyles(() => ({
   page: { gap: space(6), padding: space(4) },
-  about: { paddingHorizontal: space(4) },
+  about: { paddingHorizontal: space(5) },
   text: { gap: space(3), padding: space(4) }
 }))

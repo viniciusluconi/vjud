@@ -29,8 +29,8 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { PANEL_HEADER_BUTTON_CLASS } from '@main/features/conversation/sidebar/panelStyles'
 

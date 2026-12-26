@@ -13,6 +13,7 @@ func TestServePWAFiles(t *testing.T) {
 	fs, err := stuffbin.NewLocalFS("/",
 		"../frontend/public/manifest.webmanifest:frontend/dist/main/manifest.webmanifest",
 		"../frontend/public/sw.js:frontend/dist/main/sw.js",
+		"../frontend/public/favicon.ico:frontend/dist/main/favicon.ico",
 	)
 	if err != nil {
 		t.Fatalf("creating test filesystem: %v", err)
@@ -26,6 +27,7 @@ func TestServePWAFiles(t *testing.T) {
 	}{
 		{"manifest", serveManifest, "application/manifest+json", false},
 		{"service worker", serveServiceWorker, "application/javascript", true},
+		{"favicon", serveFavicon, "image/x-icon", false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

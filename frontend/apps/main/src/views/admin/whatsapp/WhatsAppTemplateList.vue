@@ -27,10 +27,13 @@
               type="button"
               variant="outline"
               :disabled="!selectedInboxID || isSyncing"
+              :aria-label="$t('admin.whatsappTemplates.syncFromMeta')"
               @click="onSync"
             >
-              <IconRefresh :class="{ 'animate-spin': isSyncing }" />
-              {{ $t('admin.whatsappTemplates.syncFromMeta') }}
+              <SpinnerRing v-if="isSyncing" />
+              <IconRefresh v-else />
+              <!-- On a phone only the icon fits beside the search and the other button. -->
+              <span class="max-sm:hidden">{{ $t('admin.whatsappTemplates.syncFromMeta') }}</span>
             </Button>
             <Button type="button" :disabled="!selectedInboxID" @click="onNew">
               {{ $t('globals.messages.newTemplate') }}
@@ -97,9 +100,10 @@ import { computed, h, onMounted, ref } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import TableDate from '@main/components/table/TableDate.vue'
 import { useI18n } from 'vue-i18n'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconRefresh from '~icons/material-symbols/refresh-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -130,6 +134,7 @@ import { useInboxStore } from '@main/stores/inbox'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'
 import { canEditWhatsAppTemplate } from '@/features/conversation/whatsappTemplate.js'
+import { templateCategoryLabel, templateReasonLabel, templateStatusLabel } from '@/features/admin/whatsapp/whatsappTemplateLabels.js'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -171,14 +176,14 @@ const columns = [
               RouterLink,
               {
                 to: { name: 'whatsapp-template-edit', params: { id: row.original.id } },
-                class: 'font-mono text-xs hover:underline'
+                class: 'font-medium text-foreground hover:underline'
               },
               () => name
             )
           : h(
               'span',
               {
-                class: 'font-mono text-xs',
+                class: 'font-medium',
                 title: t('admin.whatsappTemplates.error.editUnavailable')
               },
               name
@@ -203,27 +208,30 @@ const columns = [
   },
   {
     accessorKey: 'language',
+    meta: { compact: true },
     header: () => h('div', t('globals.terms.language'))
   },
   {
-    accessorKey: 'category',
+    id: 'category',
+    meta: { compact: true },
+    accessorFn: (template) => templateCategoryLabel(t, template.category),
     header: () => h('div', t('globals.terms.category')),
     cell: ({ row }) => h(Badge, { variant: 'outline' }, () => row.getValue('category'))
   },
   {
-    accessorKey: 'status',
+    id: 'status',
+    meta: { compact: true },
+    accessorFn: (template) => templateStatusLabel(t, template.status),
     header: () => h('div', t('globals.terms.status')),
-    cell: ({ row }) => {
-      const status = row.getValue('status')
-      return h(
+    cell: ({ row }) =>
+      h(
         Badge,
         {
-          variant: STATUS_BADGE_VARIANT[status] || 'secondary',
-          title: row.original.rejection_reason || undefined
+          variant: STATUS_BADGE_VARIANT[row.original.status] || 'secondary',
+          title: templateReasonLabel(t, row.original.rejection_reason) || undefined
         },
-        () => status
+        () => row.getValue('status')
       )
-    }
   },
   {
     accessorKey: 'updated_at',

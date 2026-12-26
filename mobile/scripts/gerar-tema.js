@@ -1,6 +1,6 @@
 // Writes src/theme/values.generated.ts from the web's own theme: the CSS variables of main.scss and the
-// scales of tailwind.config.cjs. The app never carries a colour or radius typed by hand, and
-// src/theme/values.test.ts fails when the web changes and this file was not run again.
+// scales of tailwind.config.cjs. The only colours typed by hand are the few below, in which WhatsApp's iPhone app
+// is not as its web, and src/theme/values.test.ts fails when the web changes and this file was not run again.
 const fs = require('fs')
 const path = require('path')
 
@@ -10,6 +10,27 @@ const TAILWIND = path.join(ROOT, 'frontend/tailwind.config.cjs')
 const OUTPUT = path.resolve(__dirname, '../src/theme/values.generated.ts')
 
 const REM = 16
+
+/**
+ * What WhatsApp has on the iPhone in other colours than on the web: the black of the dark theme, lines that are seen
+ * over any surface, the page behind groups of rows, and what is chosen among others.
+ */
+const PHONE = {
+  light: {
+    border: 'rgba(0, 0, 0, 0.1)',
+    page: '#f7f5f3',
+    chosen: '#d9d9d9',
+    chosenForeground: '#242626'
+  },
+  dark: {
+    background: '#0a0a0a',
+    border: 'rgba(255, 255, 255, 0.1)',
+    card: '#1d1f1f',
+    page: '#0a0a0a',
+    chosen: '#424445',
+    chosenForeground: '#ffffff'
+  }
+}
 
 const camel = (name) => name.replace(/-+([a-z0-9])/g, (_, letter) => letter.toUpperCase())
 
@@ -123,6 +144,10 @@ function formatColor([r, g, b, a]) {
   return `rgba(${channels.join(', ')}, ${+a.toFixed(3)})`
 }
 
+/** over is what is seen of a colour that lets part of another one through, on it. */
+const over = ([r, g, b, a], ground) =>
+  [r, g, b].map((channel, index) => channel * a + ground[index] * (1 - a)).concat(1)
+
 /** loadTailwind runs the web's Tailwind file with stand-ins for its plugins, which the app does not install. */
 function loadTailwind(source) {
   const module = { exports: {} }
@@ -157,12 +182,17 @@ function readColors(variables, tailwindColors) {
   for (const [name, value] of Object.entries(colorNames(tailwindColors))) {
     colors[name] = formatColor(parseColor(value, variables))
   }
-  // What only exists as a CSS variable: the conversation, the avatars and the scrollbar.
+  // What only exists as a CSS variable: the conversation, the avatars, the attachments and the scrollbar.
   for (const [name, value] of Object.entries(variables)) {
-    if (!/^(chat|avatar|scrollbar)-/.test(name)) continue
+    if (!/^(chat|avatar|attach|scrollbar)-/.test(name)) continue
     const color = parseColor(value, variables)
     if (color) colors[camel(name)] = formatColor(color)
   }
+  // The drawing behind a conversation is a tinted picture here, and a tint is not see-through everywhere.
+  const [doodle, wallpaper] = ['chat-doodle', 'chat-wallpaper'].map((name) =>
+    parseColor(variables[name], variables)
+  )
+  colors.chatDoodle = formatColor(over(doodle, wallpaper))
   return colors
 }
 
@@ -189,8 +219,8 @@ function readTheme(scss, tailwind) {
   const extend = loadTailwind(tailwind)
   return {
     colors: {
-      light: readColors(variables.light, extend.colors),
-      dark: readColors(variables.dark, extend.colors)
+      light: { ...readColors(variables.light, extend.colors), ...PHONE.light },
+      dark: { ...readColors(variables.dark, extend.colors), ...PHONE.dark }
     },
     radius: readRadius(extend.borderRadius, variables.light),
     easing: Object.fromEntries(

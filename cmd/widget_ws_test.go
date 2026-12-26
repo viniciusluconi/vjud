@@ -12,7 +12,8 @@ import (
 	"github.com/zerodha/logf"
 )
 
-func TestWidgetWSClosesAfterJoinLimit(t *testing.T) {
+// A widget whose join is refused must notice it, or it would stay connected without ever hearing from the office.
+func TestWidgetWSClosesAfterARefusedJoin(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -29,20 +30,15 @@ func TestWidgetWSClosesAfterJoinLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	join := WidgetMessage{Type: WidgetMsgTypeJoin, Data: json.RawMessage(`[]`)}
-	for range wsMaxJoinsPerConn {
-		if err := conn.WriteJSON(join); err != nil {
-			t.Fatal(err)
-		}
-		conn.SetReadDeadline(time.Now().Add(time.Second))
-		var msg WidgetMessage
-		if err := conn.ReadJSON(&msg); err != nil || msg.Type != WidgetMsgTypeError {
-			t.Fatalf("expected rejected join, type=%q err=%v", msg.Type, err)
-		}
+	if err := conn.WriteJSON(WidgetMessage{Type: WidgetMsgTypeJoin, Data: json.RawMessage(`[]`)}); err != nil {
+		t.Fatal(err)
 	}
-	conn.WriteJSON(join)
 	conn.SetReadDeadline(time.Now().Add(time.Second))
-	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.ClosePolicyViolation) {
-		t.Fatalf("expected policy violation close after join limit, got %v", err)
+	var msg WidgetMessage
+	if err := conn.ReadJSON(&msg); err != nil || msg.Type != WidgetMsgTypeError {
+		t.Fatalf("expected the reason of the refusal, type=%q err=%v", msg.Type, err)
+	}
+	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseTryAgainLater) {
+		t.Fatalf("expected a close that makes the widget connect again, got %v", err)
 	}
 }

@@ -171,5 +171,5 @@ const useStyles = createStyles(() => ({
     paddingBottom: space(6)
   },
   filters: { gap: space(2) },
-  note: { paddingHorizontal: space(4) }
+  note: { paddingHorizontal: space(5) }
 }))

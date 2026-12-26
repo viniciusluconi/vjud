@@ -43,8 +43,8 @@ de retorno é o mesmo do web.
 
 ## Última mensagem na lista
 
-A lista de conversas do web traz só o texto da última mensagem. `/app/last-messages` diz até onde ela chegou e se tem arquivo, para o app
-mostrar as confirmações e o ícone, como no WhatsApp.
+`/app/last-messages` diz até onde a última mensagem de cada conversa chegou e se tem arquivo, para o app mostrar as confirmações e o ícone, como
+no WhatsApp. O painel lê o mesmo em `last_message_info`, que já vem em cada conversa da lista; os dois precisam escolher a mesma mensagem.
 
 - É a mesma mensagem de onde veio o `last_message` da conversa. Notas e atividades contam. O e-mail que repete o chat para quem saiu dele, não.
 - `content_type` e `file_name` são do primeiro arquivo, e `files` é a quantidade. As imagens do corpo de um e-mail não contam.
@@ -56,8 +56,8 @@ mostrar as confirmações e o ícone, como no WhatsApp.
 ## Avisos no iPhone
 
 O aviso segue o canal "push" das preferências de notificação, o mesmo do navegador. O texto da tela bloqueada diz só o tipo do aviso ("Menção
-em uma conversa"). Número de processo, nome e texto da conversa nunca vão para a Apple. O de novas intimações diz quantas são, o tribunal e o
-prazo mais próximo.
+em uma conversa"). Número de processo, nome e texto da conversa nunca vão para a Apple. Os das intimações dizem o tribunal, as quantidades e
+as datas: intimações novas, prazos de hoje e do próximo dia útil, e a lista que parou de ser lida.
 
 Para ligar, crie uma chave em Apple Developer › Certificates, Identifiers & Profiles › Keys, com **Apple Push Notifications service (APNs)**
 marcado, e preencha `[notification.apns]` no `config.toml`:

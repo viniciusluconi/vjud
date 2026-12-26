@@ -1,5 +1,5 @@
 <script setup>
-import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({

@@ -22,21 +22,23 @@
               </Button>
             </template>
           </div>
-          <div class="flex flex-wrap items-center gap-1">
+          <div class="flex flex-wrap items-center gap-2">
             <Button
               v-for="option in rangeOptions"
               :key="option"
               size="sm"
-              :variant="!isCustom && range === option ? 'default' : 'outline'"
+              variant="chip"
+              :aria-pressed="!isCustom && range === option"
               :disabled="isLoading"
               @click="selectRange(option)"
             >
               {{ $t('globals.messages.nDays', { days: option }) }}
             </Button>
-            <Separator orientation="vertical" class="h-6 mx-1" />
+            <Separator orientation="vertical" class="mx-1 h-6 max-sm:hidden" />
             <Button
               size="sm"
-              :variant="isCustom ? 'default' : 'outline'"
+              variant="chip"
+              :aria-pressed="isCustom"
               :disabled="isLoading"
               @click="enableCustom"
             >
@@ -122,7 +124,7 @@
               </div>
               <div class="metric-item">
                 <span class="metric-value">{{
-                  messageVolumeData.messages_per_conversation || 0
+                  formatNumber(messageVolumeData.messages_per_conversation)
                 }}</span>
                 <span class="metric-label">{{ $t('report.messages.perConversation') }}</span>
               </div>
@@ -140,26 +142,26 @@
               <p class="ui-subheading text-center">{{ $t('report.sla.firstResponse') }}</p>
               <div class="metric-item">
                 <span class="metric-value"
-                  >{{ slaCounts.first_response_compliance_percent || 0 }}%</span
+                  >{{ formatNumber(slaCounts.first_response_compliance_percent) }}%</span
                 >
                 <span class="metric-label">{{ $t('report.sla.compliance') }}</span>
               </div>
               <div :class="SLA_COUNT_GRID_CLASS">
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-success">{{
+                  <span class="text-2xl leading-8 tabular-nums text-success">{{
                     slaCounts.first_response_met_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.met') }}</p>
                 </div>
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-destructive">{{
+                  <span class="text-2xl leading-8 tabular-nums text-destructive">{{
                     slaCounts.first_response_breached_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.breached') }}</p>
                 </div>
               </div>
               <div class="text-center pt-2">
-                <span class="text-lg font-medium tabular-nums">{{
+                <span class="text-base leading-6 tabular-nums">{{
                   formattedSlaCounts.avg_first_response_time_sec
                 }}</span>
                 <p class="metric-label">{{ $t('report.sla.avgFirstResp') }}</p>
@@ -171,26 +173,26 @@
               <p class="ui-subheading text-center">{{ $t('report.sla.nextResponse') }}</p>
               <div class="metric-item">
                 <span class="metric-value"
-                  >{{ slaCounts.next_response_compliance_percent || 0 }}%</span
+                  >{{ formatNumber(slaCounts.next_response_compliance_percent) }}%</span
                 >
                 <span class="metric-label">{{ $t('report.sla.compliance') }}</span>
               </div>
               <div :class="SLA_COUNT_GRID_CLASS">
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-success">{{
+                  <span class="text-2xl leading-8 tabular-nums text-success">{{
                     slaCounts.next_response_met_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.met') }}</p>
                 </div>
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-destructive">{{
+                  <span class="text-2xl leading-8 tabular-nums text-destructive">{{
                     slaCounts.next_response_breached_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.breached') }}</p>
                 </div>
               </div>
               <div class="text-center pt-2">
-                <span class="text-lg font-medium tabular-nums">{{
+                <span class="text-base leading-6 tabular-nums">{{
                   formattedSlaCounts.avg_next_response_time_sec
                 }}</span>
                 <p class="metric-label">{{ $t('report.sla.avgNextResp') }}</p>
@@ -202,26 +204,26 @@
               <p class="ui-subheading text-center">{{ $t('report.sla.resolution') }}</p>
               <div class="metric-item">
                 <span class="metric-value"
-                  >{{ slaCounts.resolution_compliance_percent || 0 }}%</span
+                  >{{ formatNumber(slaCounts.resolution_compliance_percent) }}%</span
                 >
                 <span class="metric-label">{{ $t('report.sla.compliance') }}</span>
               </div>
               <div :class="SLA_COUNT_GRID_CLASS">
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-success">{{
+                  <span class="text-2xl leading-8 tabular-nums text-success">{{
                     slaCounts.resolution_met_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.met') }}</p>
                 </div>
                 <div>
-                  <span class="text-2xl font-semibold tabular-nums text-destructive">{{
+                  <span class="text-2xl leading-8 tabular-nums text-destructive">{{
                     slaCounts.resolution_breached_count || 0
                   }}</span>
                   <p class="metric-label">{{ $t('report.sla.breached') }}</p>
                 </div>
               </div>
               <div class="text-center pt-2">
-                <span class="text-lg font-medium tabular-nums">{{
+                <span class="text-base leading-6 tabular-nums">{{
                   formattedSlaCounts.avg_resolution_time_sec
                 }}</span>
                 <p class="metric-label">{{ $t('report.sla.avgResolution') }}</p>
@@ -237,7 +239,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Tagged percentage metric -->
             <div class="metric-item justify-center p-4">
-              <span class="metric-value">{{ tagDistributionData.tagged_percentage || 0 }}%</span>
+              <span class="metric-value">{{ formatNumber(tagDistributionData.tagged_percentage) }}%</span>
               <span class="metric-label mt-2">{{ $t('report.tags.tagged') }}</span>
               <span class="text-sm text-muted-foreground mt-1">
                 {{ tagDistributionData.tagged_conversations || 0 }} /
@@ -296,7 +298,7 @@ import { useI18n } from 'vue-i18n'
 import api from '@main/api'
 
 const emitter = useEmitter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const isLoading = ref(false)
 const lastUpdate = ref(new Date())
 const rangeOptions = [7, 30, 90]
@@ -379,10 +381,11 @@ const sections = {
   }
 }
 
-const formatRating = (value) => {
-  if (!value) return '0.0'
-  return Number(value).toFixed(1)
-}
+const formatRating = (value) =>
+  Number(value || 0).toLocaleString(locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+const formatNumber = (value) =>
+  Number(value || 0).toLocaleString(locale.value, { maximumFractionDigits: 1 })
 
 const formatPercent = (value) => {
   if (!value) return '0%'
@@ -391,7 +394,7 @@ const formatPercent = (value) => {
 
 const formatCompactNumber = (value) => {
   if (!value || value < 1000) return value
-  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
+  return new Intl.NumberFormat(locale.value, { notation: 'compact', maximumFractionDigits: 1 }).format(
     value
   )
 }
@@ -403,7 +406,7 @@ const formattedSlaCounts = computed(() => ({
   avg_resolution_time_sec: formatDuration(slaCounts.value.avg_resolution_time_sec, false)
 }))
 
-const lastUpdateFormatted = computed(() => lastUpdate.value.toLocaleTimeString())
+const lastUpdateFormatted = computed(() => lastUpdate.value.toLocaleTimeString(locale.value))
 
 const conversationCountLabels = computed(() => ({
   open: t('globals.terms.open'),
@@ -570,13 +573,12 @@ onMounted(loadDashboardData)
 
 <style scoped>
 .metric-value {
-  @apply text-3xl font-bold tracking-tight tabular-nums;
+  @apply text-[32px] leading-10 tabular-nums;
 }
 
 .metric-label {
-  @apply text-xs text-muted-foreground;
+  @apply text-sm leading-5 text-muted-foreground;
 }
-
 
 .metric-item {
   @apply flex flex-col items-center gap-1 text-center;

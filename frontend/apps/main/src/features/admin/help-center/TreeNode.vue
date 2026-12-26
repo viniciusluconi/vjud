@@ -91,7 +91,7 @@
               class="px-4 py-2.5 ui-description"
               :style="childIndentStyle"
             >
-              {{ $t('globals.messages.empty', { name: $t('globals.terms.collection') }) }}
+              {{ $t('helpCenter.emptyCollection') }}
             </p>
           </template>
 
@@ -205,10 +205,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@shared-ui/components/ui/collapsible'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
-import IconFolder from '~icons/material-symbols/folder-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconFolder from '~icons/material-symbols/folder-outline-rounded'
 import TreeDropdown from './TreeDropdown.vue'
 import { moveWithin } from './treeReorder.js'
 
@@ -341,7 +341,7 @@ const selectItem = () => {
 
 <style scoped>
 .tree-node {
-  @apply flex items-center gap-2.5 px-3 py-2 hover:bg-muted/50;
+  @apply flex items-center gap-2.5 px-3 py-2 hover:bg-[var(--chat-hover)];
 }
 
 .tree-node-title {
@@ -353,15 +353,15 @@ const selectItem = () => {
 }
 
 .tree-node--collection {
-  @apply bg-muted/40 py-2.5 hover:bg-muted/60;
+  @apply py-2.5;
 }
 
 .tree-node--selected {
-  @apply bg-accent;
+  @apply bg-[var(--chat-selected)];
 }
 
 .tree-node--ghost {
-  @apply bg-accent/60 opacity-60;
+  @apply bg-[var(--chat-selected)] opacity-60;
 }
 
 .hover-actions {

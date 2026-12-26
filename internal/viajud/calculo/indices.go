@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -24,7 +25,8 @@ const (
 	urlSGS         = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.%d/dados?formato=json&dataInicial=%s&dataFinal=%s"
 	urlSIDRA       = "https://apisidra.ibge.gov.br/values/t/3065/n1/all/v/355/p/all"
 
-	chaveAtualizacao = "indices_atualizados_em"
+	chaveAtualizacao = "indices_atualizados_em" // the last update that got every series
+	chaveFalhas      = "indices_falhas"         // the series the last attempt did not get
 
 	validadeIndices  = 12 * time.Hour
 	esperaInicial    = 5 * time.Second
@@ -58,7 +60,8 @@ type Indices struct {
 	lo     *logf.Logger
 	client *http.Client
 	agora  func() time.Time
-	mu     sync.Mutex
+
+	atualizando atomic.Bool
 }
 
 // NovoIndices returns the index store. Run keeps it up to date.
@@ -120,10 +123,11 @@ func (i *Indices) Tabela(serie string, n int) ([]Indice, error) {
 	return linhas, nil
 }
 
-// EstadoIndices tells how far each series goes and when they were last updated.
+// EstadoIndices tells how far each series goes and when all of them were last updated.
 type EstadoIndices struct {
 	Series       []EstadoSerie `json:"series"`
 	AtualizadoEm *string       `json:"atualizado_em"`
+	Atualizando  bool          `json:"atualizando"`
 }
 
 // EstadoSerie is the coverage of a series. The pointers are nil when it is empty.
@@ -135,11 +139,13 @@ type EstadoSerie struct {
 	Fim         *string `json:"fim"`
 	UltimoValor *Num    `json:"ultimo_valor"`
 	Fonte       *string `json:"fonte"`
+	// Falhou says the last update did not get this series, so its values are the ones stored before.
+	Falhou bool `json:"falhou"`
 }
 
 // Status returns the state of the series shown in the form.
 func (i *Indices) Status() (EstadoIndices, error) {
-	out := EstadoIndices{Series: make([]EstadoSerie, 0, len(seriesStatus))}
+	out := EstadoIndices{Series: make([]EstadoSerie, 0, len(seriesStatus)), Atualizando: i.atualizando.Load()}
 	var cobertura []struct {
 		Serie  string `db:"serie"`
 		Meses  int    `db:"meses"`
@@ -152,8 +158,13 @@ func (i *Indices) Status() (EstadoIndices, error) {
 		i.lo.Error("error fetching index status", "error", err)
 		return out, err
 	}
+	var falhas pq.StringArray
+	if err := i.db.Select(&falhas, `SELECT UNNEST(STRING_TO_ARRAY(valor, ',')) FROM viajud.config WHERE chave = $1`, chaveFalhas); err != nil {
+		i.lo.Error("error fetching index failures", "error", err)
+		return out, err
+	}
 	for _, s := range seriesStatus {
-		e := EstadoSerie{Serie: s.ID, Nome: s.Nome}
+		e := EstadoSerie{Serie: s.ID, Nome: s.Nome, Falhou: slices.Contains(falhas, s.ID)}
 		for _, c := range cobertura {
 			if c.Serie == s.ID {
 				e.Meses, e.Inicio, e.Fim, e.UltimoValor, e.Fonte = c.Meses, &c.Inicio, &c.Competencia, &c.Valor, c.Fonte
@@ -172,7 +183,7 @@ func (i *Indices) Status() (EstadoIndices, error) {
 	return out, nil
 }
 
-// atualizadoEm returns the time of the last update, or zero when there was none.
+// atualizadoEm returns the time of the last complete update, or zero when there was none.
 func (i *Indices) atualizadoEm() (time.Time, error) {
 	var valores []string
 	if err := i.db.Select(&valores, `SELECT valor FROM viajud.config WHERE chave = $1 AND valor IS NOT NULL`, chaveAtualizacao); err != nil {
@@ -407,10 +418,10 @@ type ResumoAtualizacao struct {
 
 // Atualizar downloads every series. Each fails on its own, keeping what is stored.
 func (i *Indices) Atualizar(ctx context.Context) ResumoAtualizacao {
-	if !i.mu.TryLock() {
+	if !i.atualizando.CompareAndSwap(false, true) {
 		return ResumoAtualizacao{Erro: "Atualização já em andamento."}
 	}
-	defer i.mu.Unlock()
+	defer i.atualizando.Store(false)
 
 	resumo := map[string]ResumoSerie{}
 	falha := func(nome, prefixo string, err error) {
@@ -471,9 +482,22 @@ func (i *Indices) Atualizar(ctx context.Context) ResumoAtualizacao {
 	if err := ctx.Err(); err != nil {
 		return ResumoAtualizacao{Erro: err.Error(), Series: resumo}
 	}
-	if _, err := i.db.ExecContext(ctx, `INSERT INTO viajud.config (chave, valor) VALUES ($1, $2)
-		ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, chaveAtualizacao, i.agora().UTC().Format(time.RFC3339)); err != nil {
-		i.lo.Error("error saving index update time", "error", err)
+	var falhas []string
+	for _, s := range seriesStatus {
+		if !resumo[s.ID].OK {
+			falhas = append(falhas, s.ID)
+		}
+	}
+	estado := map[string]string{chaveFalhas: strings.Join(falhas, ",")}
+	if len(falhas) == 0 {
+		// Without the time, Run tries again soon.
+		estado[chaveAtualizacao] = i.agora().UTC().Format(time.RFC3339)
+	}
+	for chave, valor := range estado {
+		if _, err := i.db.ExecContext(ctx, `INSERT INTO viajud.config (chave, valor) VALUES ($1, $2)
+			ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, chave, valor); err != nil {
+			i.lo.Error("error saving index update", "key", chave, "error", err)
+		}
 	}
 	out := ResumoAtualizacao{OK: true, Series: resumo}
 	for _, r := range resumo {
@@ -482,7 +506,7 @@ func (i *Indices) Atualizar(ctx context.Context) ResumoAtualizacao {
 	return out
 }
 
-// Run updates the indexes whenever they are more than 12 hours old, until ctx ends.
+// Run updates the indexes whenever the last complete update is more than 12 hours old, until ctx ends.
 func (i *Indices) Run(ctx context.Context) {
 	t := time.NewTimer(esperaInicial)
 	defer t.Stop()

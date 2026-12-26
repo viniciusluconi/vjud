@@ -9,8 +9,8 @@
       y="24"
       text-anchor="middle"
       fill="white"
-      font-size="7"
-      font-weight="700"
+      font-size="8"
+      font-weight="600"
     >
       {{ label }}
     </text>
@@ -32,11 +32,11 @@ const label = computed(() => documentLabel(props.file))
 
 // The colours WhatsApp gives each kind of document.
 const ICON_COLORS = [
-  [['pdf'], 'text-red-500'],
-  [['doc', 'docx', 'odt', 'rtf', 'txt'], 'text-blue-500'],
-  [['xls', 'xlsx', 'ods', 'csv'], 'text-green-600'],
-  [['ppt', 'pptx', 'odp', 'key'], 'text-orange-500'],
-  [['zip', 'rar', '7z', 'tar', 'gz'], 'text-amber-600']
+  [['pdf'], 'text-[#D10335]'],
+  [['doc', 'docx', 'odt', 'rtf', 'txt'], 'text-[#007BFC]'],
+  [['xls', 'xlsx', 'ods', 'csv'], 'text-[#1DAA61]'],
+  [['ppt', 'pptx', 'odp', 'key'], 'text-[#FA6533]'],
+  [['zip', 'rar', '7z', 'tar', 'gz'], 'text-[#7F66FF]']
 ]
 const iconColor = computed(
   () =>

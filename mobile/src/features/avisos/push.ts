@@ -9,10 +9,11 @@ import { ApiError } from '@/api/errors'
 import { t } from '@/i18n'
 import { openFromAnywhere } from '@/navigation/open'
 import { routeOfWebPath } from '@/navigation/routes'
-import { currentConversation, useConnection } from '@/realtime/socket'
+import { useConnection } from '@/realtime/socket'
 import { onSignOut, useSession } from '@/session'
 import { useLock } from '@/session/lock'
 import type { SessionState } from '@/session/store'
+import { conversationInFront } from '../atendimento/conversa/inFront'
 
 // The notices on the iPhone itself. Apple gives this phone an address, which the server keeps with the session
 // and uses for the kinds the person left on in the "push" channel. What comes says only the kind of notice.
@@ -178,16 +179,21 @@ function urlOf({ request: { trigger } }: Notifications.Notification) {
   return typeof payload?.url === 'string' ? payload.url : ''
 }
 
+/** How the server writes that court notices arrived ("2 novas intimações"). */
+const NEW_NOTICES = /^\d+ novas? intimaç/
+
 /** isTold says whether the app, open, already shows what a notice is about. */
-function isTold(url: string) {
-  const open = currentConversation()
-  if (open && url.includes(open)) return true
-  // New court notices have their own message inside the app, while it is connected.
-  return url.startsWith('/viajud/intimacoes') && useConnection.getState().connected
+function isTold(notification: Notifications.Notification) {
+  const open = conversationInFront()
+  if (open && urlOf(notification).includes(open)) return true
+  // They have their own message inside the app, while it is connected. What else is said of a court has not: the
+  // deadlines of the day, or a list that stopped being read.
+  const { title } = notification.request.content
+  return NEW_NOTICES.test(title ?? '') && useConnection.getState().connected
 }
 
 const handleNotification = async (notification: Notifications.Notification) => {
-  const show = !isTold(urlOf(notification))
+  const show = !isTold(notification)
   return {
     shouldShowBanner: show,
     shouldShowList: show,

@@ -109,14 +109,16 @@ export function createRemoteLookup ({ fetchRows, onError }) {
     for (const id of ids) pendingIDs.set(id, scheduledBatch)
   }
 
+  // Resolves to the ids that no longer exist on the server.
   const ensureIDs = async (ids) => {
     const wanted = [...new Set((ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))]
-    if (!wanted.length) return
+    if (!wanted.length) return []
     pinnedIDs.value = [...new Set([...pinnedIDs.value, ...wanted])]
     if (wanted.some((id) => !fetchedAt.has(id) && !pendingIDs.has(id))) await fetchFirstPage()
     const missing = wanted.filter((id) => (!fetchedAt.has(id) || Date.now() - fetchedAt.get(id) >= CACHE_TTL_MS) && !pendingIDs.has(id))
     if (missing.length) queueIDs(missing)
     await Promise.all(wanted.map((id) => pendingIDs.get(id)).filter(Boolean))
+    return wanted.filter((id) => fetchedAt.has(id) && !byID.value[id])
   }
 
   const upsert = (fetched) => {

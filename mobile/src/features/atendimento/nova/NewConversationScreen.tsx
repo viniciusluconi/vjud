@@ -131,7 +131,7 @@ function DraftTitle() {
       >
         {t('conversation.newConversation')}
       </Text>
-      <Text size="12" color="success" align="center">
+      <Text size="12" color="primaryText" align="center">
         {t('globals.terms.draft')}
       </Text>
     </View>

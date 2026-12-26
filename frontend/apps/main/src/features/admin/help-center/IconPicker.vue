@@ -1,7 +1,7 @@
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <Button type="button" variant="outline" class="w-full justify-start gap-2 font-normal">
+      <Button type="button" variant="field" class="w-full justify-start">
         <svg
           v-if="model"
           class="size-4 shrink-0"

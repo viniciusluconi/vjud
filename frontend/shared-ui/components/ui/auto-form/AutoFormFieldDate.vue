@@ -1,6 +1,6 @@
 <script setup>
 import { DateFormatter, getLocalTimeZone } from '@internationalized/date'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { beautifyObjectName } from './utils'
 import AutoFormLabel from './AutoFormLabel.vue'
 import {
@@ -41,15 +41,15 @@ const df = new DateFormatter('en-US', {
             <Popover>
               <PopoverTrigger as-child :disabled="disabled">
                 <Button
-                  variant="outline"
+                  variant="field"
                   :class="
                     cn(
-                      'w-full justify-start text-left font-normal',
+                      'w-full justify-start',
                       !slotProps.componentField.modelValue && 'text-muted-foreground'
                     )
                   "
                 >
-                  <IconCalendarToday class="mr-2 h-4 w-4" />
+                  <IconCalendarToday class="text-muted-foreground" />
                   {{
                     slotProps.componentField.modelValue
                       ? df.format(slotProps.componentField.modelValue.toDate(getLocalTimeZone()))

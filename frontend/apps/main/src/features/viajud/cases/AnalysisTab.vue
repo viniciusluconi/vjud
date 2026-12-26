@@ -2,7 +2,7 @@
   <CaseColumns>
     <SectionCard :title="t('viajud.analysis.advice')">
       <div class="space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
-        <p class="text-base font-medium">{{ result.providencia || '—' }}</p>
+        <p class="text-base font-semibold">{{ result.providencia || '—' }}</p>
         <p v-if="result.justificativa" class="whitespace-pre-line">{{ result.justificativa }}</p>
         <NoteBox v-if="result.gerar_peca === false && result.motivo_sem_peca" tone="warning">
           <p>
@@ -24,10 +24,12 @@
 
     <template #side>
       <SectionCard
-        v-if="deadline.termo_final_estimado || deadline.base_legal"
-        :title="t('viajud.analysis.deadline')"
+        v-if="fromCourt || deadline.termo_final_estimado || deadline.base_legal"
+        :title="t(fromCourt ? 'viajud.notice.deadline' : 'viajud.analysis.deadline')"
       >
-        <p class="text-2xl font-bold tabular-nums">{{ deadline.termo_final_estimado || '—' }}</p>
+        <p class="text-[32px] leading-10 tabular-nums">
+          {{ fromCourt || deadline.termo_final_estimado || '—' }}
+        </p>
         <dl class="mt-2 space-y-1.5 text-sm">
           <div v-if="deadline.base_legal">
             <dt class="inline text-muted-foreground">{{ t('viajud.analysis.legalBasis') }}</dt>
@@ -41,7 +43,9 @@
         <p v-if="deadline.observacao" class="mt-1.5 text-sm text-muted-foreground">
           {{ deadline.observacao }}
         </p>
-        <p class="mt-2 text-xs text-muted-foreground">{{ t('viajud.analysis.checkDeadline') }}</p>
+        <p class="mt-2 text-xs text-muted-foreground">
+          {{ t(fromCourt ? 'viajud.analysis.courtDeadline' : 'viajud.analysis.checkDeadline') }}
+        </p>
       </SectionCard>
 
       <SectionCard v-if="facts.length" :title="t('viajud.analysis.record')">
@@ -61,7 +65,7 @@
             })
           }}
         </p>
-        <p class="mb-2 text-2xl font-bold tabular-nums">{{ format.money(calculation.total) }}</p>
+        <p class="mb-2 text-[32px] leading-10 tabular-nums">{{ format.money(calculation.total) }}</p>
         <TextList :items="calculation.criterios_texto" />
         <template v-if="result.calculo?.fontes?.length">
           <p class="mb-1 mt-3 text-xs text-muted-foreground">{{ t('viajud.analysis.sources') }}</p>
@@ -92,13 +96,14 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCopy from '~icons/material-symbols/content-copy-outline'
+import IconCopy from '~icons/material-symbols/content-copy-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import NoteBox from '../components/NoteBox.vue'
 import SectionCard from '../components/SectionCard.vue'
 import TextList from '../components/TextList.vue'
 import { useViajudActions } from '../composables/useViajudActions'
 import { useViajudFormat } from '../composables/useViajudFormat'
+import { courtDeadline } from '../lib/cases'
 import { templateName } from '../lib/text'
 import CaseColumns from './CaseColumns.vue'
 
@@ -109,6 +114,7 @@ const format = useViajudFormat()
 
 const result = computed(() => props.item.resultado || {})
 const deadline = computed(() => result.value.prazo || {})
+const fromCourt = computed(() => courtDeadline(props.item))
 const calculation = computed(() => result.value._calculo)
 const clientMessage = computed(() => (result.value.mensagem_cliente || '').trim())
 

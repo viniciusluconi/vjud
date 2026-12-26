@@ -8,8 +8,8 @@ export const useSlaStore = defineStore('sla', () => {
         label: sla.name,
         value: String(sla.id)
     })))
-    const fetchSlas = async () => {
-        if (slas.value.length) return
+    const fetchSlas = async ({ force = false } = {}) => {
+        if (slas.value.length && !force) return
         try {
             const response = await api.getAllSLAs()
             slas.value = response?.data?.data || []

@@ -47,6 +47,9 @@ const message: MessageResult = {
   created_at: '2026-12-02T12:00:00Z',
   type: 'incoming',
   private: false,
+  status: 'received',
+  provider_status: '',
+  contact_last_seen_at: null,
   text_content: 'Quer fazer o acordo',
   snippet: 'Quer fazer o acordo',
   sender: { first_name: 'Marcos', last_name: 'Antunes' },
@@ -312,6 +315,24 @@ test('what was answered on the office’s own phone does not go by the name of t
   ).toBeOnTheScreen()
 })
 
+test('a message says how far it got, without the marks, and the term is found whatever its accents', async () => {
+  const answered: MessageResult = {
+    ...message,
+    type: 'outgoing',
+    status: 'sent',
+    provider_status: 'read',
+    snippet: '*Aviso*:\nainda não recebi a _intimação_',
+    sender: { first_name: 'Rafael', last_name: 'Moreira' }
+  }
+  await open(['messages:read'], { [MESSAGES]: page([answered]) }, { typed: 'nao' })
+  expect(
+    await screen.findByRole('button', {
+      name: 'Marcos Antunes, 02/12/2026, Lida, Rafael Moreira: Aviso: ainda não recebi a intimação'
+    })
+  ).toBeOnTheScreen()
+  expect(screen.getByText('não')).toBeOnTheScreen()
+})
+
 test('one kind that fails does not take the others with it', async () => {
   let broken = true
   await open(
@@ -384,7 +405,7 @@ test('what the person may not read is not asked nor shown', async () => {
 
 test('who may read the lists and not search in the server finds what the lists have', async () => {
   const { searches } = await open(
-    ['conversations:read_all'],
+    ['conversations:read_assigned'],
     {},
     { typed: 'joao', loaded: [listed('a', 'João'), listed('b', 'Maria')] }
   )
@@ -661,12 +682,9 @@ describe('the conversation with Juno', () => {
     expect(router.navigate).toHaveBeenLastCalledWith(routes.junoChat())
   })
 
-  test('is found by what was last said in it, and by nothing else', async () => {
-    await open(EVERYTHING, answers, { typed: 'APELACAO' })
-    await waitFor(() => expect(found()).toHaveAccessibleName(/apelação/))
-    await userEvent.clear(screen.getByLabelText('Pesquisar'))
-    await type('honorários')
-    expect(await screen.findByText('Nenhum resultado para “honorários”')).toBeOnTheScreen()
+  test('is not found by what was said in it', async () => {
+    await open(EVERYTHING, answers, { typed: 'apelação' })
+    expect(await screen.findByText('Nenhum resultado para “apelação”')).toBeOnTheScreen()
     expect(found()).toBeNull()
   })
 

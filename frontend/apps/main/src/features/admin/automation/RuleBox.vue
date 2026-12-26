@@ -7,8 +7,8 @@
         @update:modelValue="handleGroupOperator"
       >
         <div class="flex items-center space-x-2">
-          <RadioGroupItem value="OR" />
-          <Label>
+          <RadioGroupItem :id="`${groupId}-any`" value="OR" />
+          <Label :for="`${groupId}-any`">
             <i18n-t keypath="admin.automation.matchBelow">
               <template #any_or_all
                 ><b>{{ $t('admin.automation.any') }}</b></template
@@ -17,8 +17,8 @@
           </Label>
         </div>
         <div class="flex items-center space-x-2">
-          <RadioGroupItem value="AND" />
-          <Label>
+          <RadioGroupItem :id="`${groupId}-all`" value="AND" />
+          <Label :for="`${groupId}-all`">
             <i18n-t keypath="admin.automation.matchBelow">
               <template #any_or_all
                 ><b>{{ $t('admin.automation.all') }}</b></template
@@ -33,7 +33,7 @@
       <div class="space-y-6">
         <div v-for="(rule, index) in ruleGroup.rules" :key="rule" class="space-y-6">
           <div v-if="index > 0">
-            <hr class="border-t-2 border-dotted border-border" />
+            <hr class="border-t" />
           </div>
 
           <!-- Field -->
@@ -182,11 +182,11 @@
 
           <div v-if="showCaseSensitive(index)" class="flex items-center space-x-2">
             <Checkbox
-              id="terms"
+              :id="`${groupId}-case-${index}`"
               :checked="!!rule.case_sensitive_match"
               @update:checked="(value) => handleCaseSensitiveCheck(value, index)"
             />
-            <label for="terms"> {{ $t('globals.messages.caseSensitiveMatch') }} </label>
+            <label :for="`${groupId}-case-${index}`"> {{ $t('globals.messages.caseSensitiveMatch') }} </label>
           </div>
         </div>
       </div>
@@ -202,7 +202,7 @@
 <script setup>
 const FIELD_CLASS = 'min-w-0 w-full'
 
-import { toRefs, computed, watch } from 'vue'
+import { toRefs, computed, useId, watch } from 'vue'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Button } from '@shared-ui/components/ui/button'
@@ -260,6 +260,7 @@ const hasContactCustomAttributes = computed(
 const { ruleGroup } = toRefs(props)
 const emit = defineEmits(['update-group', 'add-condition', 'remove-condition'])
 const { t } = useI18n()
+const groupId = useId()
 
 // Computed property to get the correct filters based on type
 const currentFilters = computed(() => {

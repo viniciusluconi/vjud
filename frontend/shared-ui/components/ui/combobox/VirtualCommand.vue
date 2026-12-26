@@ -7,6 +7,7 @@ import {
   ComboboxViewport,
   ComboboxVirtualizer
 } from 'reka-ui'
+import { MENU_ROW } from '@shared-ui/lib/surfaces'
 
 defineProps({
   items: { type: Array, required: true },
@@ -30,13 +31,13 @@ const searchTerm = defineModel('searchTerm', { type: String, default: '' })
       :placeholder="placeholder"
       :aria-label="placeholder"
       @blur="emit('blur', $event)"
-      class="flex h-9 w-full border-b bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+      class="flex h-11 w-full border-b bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
     />
-    <div v-if="!items.length" class="py-6 text-center text-sm">
+    <div v-if="!items.length" class="px-4 py-6 text-center text-sm text-muted-foreground">
       {{ $t('globals.messages.notFound') }}
     </div>
     <ComboboxContent>
-      <ComboboxViewport class="h-[300px] overflow-y-auto overflow-x-hidden p-0.5">
+      <ComboboxViewport class="h-[300px] overflow-y-auto overflow-x-hidden p-1">
         <ComboboxVirtualizer
           v-slot="{ option }"
           :options="items"
@@ -46,7 +47,7 @@ const searchTerm = defineModel('searchTerm', { type: String, default: '' })
           <ComboboxItem
             :key="option.value"
             :value="option"
-            class="flex h-8 w-full cursor-default select-none items-center rounded-full px-2.5 text-[13px] outline-none data-[highlighted]:bg-[var(--chat-hover)]"
+            :class="[MENU_ROW, 'h-9 w-full cursor-pointer data-[highlighted]:bg-[var(--chat-hover)]']"
           >
             <slot :item="option">{{ option.label }}</slot>
           </ComboboxItem>

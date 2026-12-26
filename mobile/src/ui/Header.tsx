@@ -9,13 +9,14 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { t } from '@/i18n'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { EdgeEffect } from '../../modules/visualizador'
 import { Lists, useArea } from './area'
 import { IconButton } from './Button'
 import { Glass, hasGlass } from './Glass'
 import { InSheet, useSize, useTopInset } from './Screen'
 import { Text } from './Text'
+import { ThreadFade } from './ThreadFade'
 
 interface HeaderProps {
   /** Text, or something drawn in its place, such as a conversation's name and photo. */
@@ -33,7 +34,7 @@ interface HeaderProps {
   main?: ReactNode
   /** What stays under the bar while the content scrolls. */
   children?: ReactNode
-  /** Over a conversation: the bar has its colour, and the messages end at it. */
+  /** Over a conversation: only the pieces of the bar are seen, and the messages fade under them. */
   overThread?: boolean
 }
 
@@ -90,13 +91,13 @@ export function Header({
   return (
     <View style={{ paddingTop: inSheet ? space(4) : top }} pointerEvents="box-none">
       {overThread ? (
-        <View style={[behind, styles.ground]} />
+        <ThreadFade edge="top" />
       ) : hasGlass ? (
         <EdgeEffect list={lists} style={behind} />
       ) : (
         <Animated.View style={[behind, styles.painted, isLarge && small]} />
       )}
-      <View style={styles.bar} pointerEvents="box-none">
+      <View style={[styles.bar, isLarge && styles.first]} pointerEvents="box-none">
         <View style={[isText && styles.side, { minWidth: start.width }]} pointerEvents="box-none">
           <View {...start.view} style={styles.buttons} pointerEvents="box-none">
             {leading || leave ? (
@@ -175,13 +176,13 @@ export function Header({
   )
 }
 
-/** HeaderAction is the main thing to do in a screen, in the colour of the app. */
+/** HeaderAction is the main thing to do in a screen, as WhatsApp's "+": the glass is the darkest of the bar. */
 export function HeaderAction(props: Pick<Parameters<typeof IconButton>[0], ActionProps>) {
   const styles = useStyles()
   const inactive = props.disabled || props.loading
   return (
-    <Glass interactive={!inactive} tint={inactive ? undefined : 'primary'} style={styles.group}>
-      <IconButton header color={inactive ? 'mutedForeground' : 'primaryForeground'} {...props} />
+    <Glass interactive={!inactive} tint={inactive ? undefined : 'inverse'} style={styles.group}>
+      <IconButton header color={inactive ? 'mutedForeground' : 'inverseForeground'} {...props} />
     </Glass>
   )
 }
@@ -194,7 +195,6 @@ const useStyles = createStyles((colors) => ({
     borderBottomWidth: 0.5,
     borderBottomColor: colors.border
   },
-  ground: { backgroundColor: colors.chatWallpaper },
   bar: {
     flexDirection: 'row',
     minHeight: 44,
@@ -202,6 +202,7 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(4),
     gap: space(2)
   },
+  first: { paddingHorizontal: MARGIN },
   // The same room at both ends, so the title is in the middle; one too long takes what is left between them.
   side: { flexGrow: 1, flexShrink: 0, flexBasis: 0, alignItems: 'flex-start' },
   end: { alignItems: 'flex-end' },
@@ -209,5 +210,5 @@ const useStyles = createStyles((colors) => ({
   group: { flexDirection: 'row', gap: space(1.5), minHeight: 44 },
   title: { flexShrink: 1, minWidth: 0, justifyContent: 'center' },
   drawn: { flex: 1, minWidth: 0 },
-  large: { height: LARGE, justifyContent: 'center', paddingHorizontal: space(4) }
+  large: { height: LARGE, justifyContent: 'center', paddingHorizontal: MARGIN }
 }))

@@ -162,3 +162,37 @@ test('the office is named as the person sees it', () => {
   expect(officeName({ id: 1, name: 'System' }, 7)).toBe('WhatsApp Business')
   expect(officeName({}, 7)).toBe('WhatsApp Business')
 })
+
+describe('a file that is not saved here', () => {
+  const missing = {
+    type: 'document',
+    filename: 'contrato.pdf',
+    size: 120 * 1024 * 1024,
+    reason: 'too_large'
+  } as const
+
+  test('has nothing to copy nor to forward, and is answered by what it was', () => {
+    const content = 'Arquivo não guardado. Veja no celular.'
+    const notice = message({ content, meta: { wa_media_missing: { ...missing, notice: true } } })
+    expect(capabilities(notice, open, ME)).toMatchObject({
+      replyAndReact: 'on',
+      copy: false,
+      forward: false
+    })
+    expect(hasMenu(notice, reader)).toBe(false)
+    expect(quoteOf(notice)).toMatchObject({
+      text: '',
+      media: 'document',
+      file_name: 'contrato.pdf'
+    })
+  })
+
+  test('has a caption like any other text', () => {
+    const captioned = message({
+      content: 'Segue o contrato',
+      meta: { wa_media_missing: missing }
+    })
+    expect(capabilities(captioned, open, ME)).toMatchObject({ copy: true, forward: true })
+    expect(quoteOf(captioned).text).toBe('Segue o contrato')
+  })
+})

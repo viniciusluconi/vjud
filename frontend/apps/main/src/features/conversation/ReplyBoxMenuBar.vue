@@ -11,10 +11,10 @@
     />
     <!-- Replying, the pill opens into a rounded box with the quoted message above the input, as in WhatsApp. -->
     <div
-      class="relative flex min-h-[52px] min-w-0 flex-1 flex-col bg-card p-1.5 shadow-[0_1px_6px_rgb(0_0_0/0.12)]"
-      :class="[$slots.header ? 'rounded-[20px]' : 'rounded-[26px]', pillClass]"
+      class="chat-composer relative flex min-h-[52px] min-w-0 flex-1 flex-col rounded-b-[26px] p-1.5"
+      :class="[$slots.header ? 'rounded-t-[14px]' : 'rounded-t-[26px]', pillClass]"
     >
-      <div v-if="$slots.header" class="pb-1">
+      <div v-if="$slots.header" class="pb-1.5">
         <slot name="header" />
       </div>
       <div class="flex min-w-0 items-end">
@@ -29,36 +29,35 @@
                 type="button"
                 variant="ghost"
                 size="icon"
-                :class="[CHAT_ICON_BUTTON_CLASS, '[&[data-state=open]>svg]:rotate-45']"
+                class="shrink-0 [&[data-state=open]>svg]:rotate-45"
                 :aria-label="$t('globals.terms.more')"
               >
-                <IconAdd class="transition-transform" />
+                <IconAdd class="transition-transform duration-150 ease-press" />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
           <TooltipContent>{{ $t('globals.terms.more') }}</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent side="top" align="start" :side-offset="10">
-          <!-- WhatsApp Web's attach entries, each opening the picker on its own kind of file. -->
+        <DropdownMenuContent side="top" align="start" :side-offset="14">
+          <!-- WhatsApp Web's attach entries in their own colours, each opening the picker on its own kind of file. -->
           <DropdownMenuItem @click="triggerFileUpload('document')">
-            <IconDescription />
+            <IconDescription class="text-[var(--attach-purple)]" />
             {{ $t('conversation.attach.document') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="triggerFileUpload('media')">
-            <IconPhotoLibrary />
+            <IconPhotoLibrary class="text-[var(--attach-blue)]" />
             {{ $t('conversation.attach.media') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="triggerFileUpload('audio')">
-            <IconHeadphones />
+            <IconHeadphones class="text-[var(--attach-orange)]" />
             {{ $t('conversation.attach.audio') }}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
           <DropdownMenuItem v-if="showWhatsAppTemplate" @click="openTemplatePicker">
-            <WhatsAppIcon />
+            <WhatsAppIcon class="text-brand" />
             {{ $t('globals.messages.sendTemplate') }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="openMacroPicker">
-            <IconBolt />
+            <IconBolt class="text-[var(--attach-yellow)]" />
             {{ $t('actions.applyMacro') }}
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -66,7 +65,7 @@
             :disabled="isGenerating"
             @click="emit('generateReply')"
           >
-            <IconAutoAwesome />
+            <IconAutoAwesomeFilled class="text-[var(--attach-purple)]" />
             {{ $t('replyBox.generateReply') }}
           </DropdownMenuItem>
           <DropdownMenuSeparator v-if="canToggleMessageType || showSendButton" />
@@ -75,11 +74,14 @@
             :disabled="isGenerating"
             @click="emit('toggleMessageType')"
           >
-            <component :is="isPrivateNote ? IconChatBubble : IconStickyNote2" />
+            <component
+              :is="isPrivateNote ? IconChatBubble : IconStickyNote2"
+              :class="isPrivateNote ? 'text-brand' : 'text-[var(--attach-pink)]'"
+            />
             {{ isPrivateNote ? $t('globals.terms.reply', 1) : $t('globals.terms.privateNote', 1) }}
           </DropdownMenuItem>
           <DropdownMenuItem @click="emit('toggleFullscreen')">
-            <IconOpenInFull />
+            <IconOpenInFull class="text-[var(--attach-sky)]" />
             {{ $t('globals.terms.expand') }}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -88,9 +90,9 @@
       <div class="min-w-0 flex-1 self-center px-1.5 py-1.5">
         <slot />
       </div>
-      <IconProgressActivity
+      <SpinnerRing
         v-if="isGenerating"
-        class="mb-3 mr-1 size-4 shrink-0 animate-spin text-muted-foreground"
+        class="mb-3 mr-1 size-4 shrink-0 text-muted-foreground"
       />
       <!-- As in WhatsApp, an empty bar offers the microphone where the send button goes. -->
       <Tooltip v-if="showMic">
@@ -99,7 +101,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            :class="CHAT_ICON_BUTTON_CLASS"
+            class="shrink-0"
             :aria-label="$t('conversation.voice.record')"
             @click="voiceOpen = true"
           >
@@ -113,10 +115,10 @@
         v-else-if="showSendButton"
         type="button"
         size="icon"
-        class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+        :class="['shrink-0', { [EMPTY_SEND_CLASS]: !enableSend }]"
         :aria-label="$t('globals.messages.send')"
         :disabled="!enableSend"
-        :isLoading="isSending"
+        @mousedown.prevent
         @click="handleSend"
       >
         <IconSendFilled />
@@ -131,7 +133,7 @@
     class="relative flex min-h-14 shrink-0 flex-wrap justify-between gap-y-2"
     :class="{ 'items-end': isFullscreen, 'items-center': !isFullscreen }"
   >
-    <div class="flex items-center gap-1">
+    <div class="flex items-center">
       <input
         type="file"
         class="hidden"
@@ -140,96 +142,69 @@
         :accept="attachmentAccept"
         @change="handleFileUpload"
       />
-      <!-- <input
-        type="file"
-        class="hidden"
-        ref="inlineImageInput"
-        accept="image/*"
-        @change="handleInlineImageUpload"
-      /> -->
-      <!-- Editor buttons -->
       <Tooltip>
         <TooltipTrigger as-child>
-          <Toggle
-            :class="ICON_BUTTON_CLASS"
-            variant="outline"
-            size="icon-sm"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             :aria-label="$t('globals.messages.attachFile')"
             @click="triggerFileUpload"
-            :pressed="false"
           >
             <IconAttachFile />
-          </Toggle>
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.attachFile') }}</TooltipContent>
       </Tooltip>
-      <EmojiButton v-slot="{ open }" @select="(emoji) => emit('emojiSelect', emoji)">
-        <Toggle
-          :class="ICON_BUTTON_CLASS"
-          variant="outline"
-          size="icon-sm"
-          :aria-label="$t('globals.messages.addEmoji')"
-          :pressed="open"
-        >
-          <IconMood />
-        </Toggle>
-      </EmojiButton>
+      <EmojiButton @select="(emoji) => emit('emojiSelect', emoji)" />
       <Tooltip>
         <TooltipTrigger as-child>
-          <Toggle
-            :class="[ICON_BUTTON_CLASS, 'md:hidden']"
-            variant="outline"
-            size="icon-sm"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            class="md:hidden"
             :aria-label="$t('actions.applyMacro')"
             @click="openMacroPicker"
-            :pressed="false"
           >
-            <IconBolt />
-          </Toggle>
+            <IconBoltOutline />
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('actions.applyMacro') }}</TooltipContent>
       </Tooltip>
       <Tooltip v-if="showWhatsAppTemplate">
         <TooltipTrigger as-child>
-          <Toggle
-            :class="ICON_BUTTON_CLASS"
-            variant="outline"
-            size="icon-sm"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             :aria-label="$t('globals.messages.sendTemplate')"
             @click="openTemplatePicker"
-            :pressed="false"
           >
-            <WhatsAppIcon class="h-4 w-4" />
-          </Toggle>
+            <WhatsAppIcon />
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('globals.messages.sendTemplate') }}</TooltipContent>
       </Tooltip>
       <Tooltip v-if="showGenerateReply">
         <TooltipTrigger as-child>
-          <Toggle
-            :class="ICON_BUTTON_CLASS"
-            variant="outline"
-            size="icon-sm"
-            :pressed="false"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             :disabled="isGenerating"
             :aria-label="$t('replyBox.generateReply')"
             @click="emit('generateReply')"
           >
-            <IconProgressActivity v-if="isGenerating" class="animate-spin" />
+            <SpinnerRing v-if="isGenerating" />
             <IconAutoAwesome v-else />
-          </Toggle>
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('replyBox.generateReply') }}</TooltipContent>
       </Tooltip>
     </div>
-    <div class="ml-auto flex items-center rounded-md shadow-sm">
-      <Button
-        class="h-8 max-md:h-11 px-4"
-        @click="handleSend"
-        :disabled="!enableSend"
-        :isLoading="isSending"
-        v-if="showSendButton"
-      >
+    <div class="ml-auto flex items-center">
+      <Button v-if="showSendButton" :disabled="!enableSend" @click="handleSend">
         {{ $t('globals.messages.send') }}
       </Button>
     </div>
@@ -237,29 +212,24 @@
 </template>
 
 <script setup>
-const ICON_BUTTON_CLASS =
-  'border-border/70 bg-background text-muted-foreground shadow-none max-md:size-11'
-const CHAT_ICON_BUTTON_CLASS =
-  'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
-
 import { ref, computed } from 'vue'
-import { Button } from '@shared-ui/components/ui/button'
-import { Toggle } from '@shared-ui/components/ui/toggle'
+import { Button, EMPTY_SEND_CLASS } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline'
-import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline'
-import IconBolt from '~icons/material-symbols/bolt-outline'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconHeadphones from '~icons/material-symbols/headphones-outline'
-import IconMic from '~icons/material-symbols/mic-outline'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSendFilled from '~icons/material-symbols/send'
-import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconAutoAwesomeFilled from '~icons/material-symbols/auto-awesome-rounded'
+import IconBolt from '~icons/material-symbols/bolt-rounded'
+import IconBoltOutline from '~icons/material-symbols/bolt-outline-rounded'
+import IconChatBubble from '~icons/material-symbols/chat-rounded'
+import IconDescription from '~icons/material-symbols/description-rounded'
+import IconHeadphones from '~icons/material-symbols/headphones-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -293,7 +263,6 @@ const props = defineProps({
   isFullscreen: Boolean,
   isWhatsApp: Boolean,
   showWhatsAppTemplate: Boolean,
-  isSending: Boolean,
   isGenerating: Boolean,
   enableSend: Boolean,
   handleSend: Function,
@@ -306,7 +275,6 @@ const props = defineProps({
     default: true
   },
   handleFileUpload: Function,
-  handleInlineImageUpload: Function,
   // The chat bar records voice messages when the browser can and nothing is typed or attached.
   canRecordVoice: Boolean,
   isEmpty: Boolean,
@@ -316,7 +284,7 @@ const props = defineProps({
 
 const voiceOpen = ref(false)
 const showMic = computed(
-  () => props.canRecordVoice && !!props.sendVoice && props.isEmpty && !props.isSending && !props.isGenerating
+  () => props.canRecordVoice && !!props.sendVoice && props.isEmpty && !props.isGenerating
 )
 
 // The chat bar's menu picks the kind of file; the other buttons take any file the channel allows.

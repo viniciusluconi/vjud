@@ -1,6 +1,6 @@
 {
   "fill": {
-    "automatic-gradient": "srgb:0.12941,0.41961,0.83137,1.00000"
+    "automatic-gradient": "srgb:0.11373,0.66667,0.38039,1.00000"
   },
   "groups": [
     {
@@ -21,9 +21,7 @@
     }
   ],
   "supported-platforms": {
-    "circles": [
-      "watchOS"
-    ],
+    "circles": ["watchOS"],
     "squares": "shared"
   }
 }

@@ -4,12 +4,17 @@ Update this guide only for verified shared styles and component usage. Keep scre
 
 Styling and component usage for the agent dashboard and shared widget UI.
 
+The panel follows WhatsApp Web: its palette, measures, motion and way of doing things, read from the page in December 2026.
+When a new screen needs something this guide does not cover, look at how WhatsApp Web does it first.
+WhatsApp's own drawings (its icons and the wallpaper's art) are not used: the nearest open equivalent is.
+
 ## Sources
 
 Read these files before changing shared styles:
 
 - [Theme tokens and typography](shared-ui/assets/styles/main.scss)
 - [Tailwind mappings](tailwind.config.cjs)
+- [What menus, dialogs and fields share](shared-ui/lib/surfaces.js)
 - [UI primitives](shared-ui/components/ui/)
 
 Keep token values in their source files. Use the classes and components below when building UI.
@@ -22,30 +27,38 @@ Opacity modifiers such as `bg-success/10` work with these classes.
 
 | Token | Use |
 | --- | --- |
-| `canvas` | Tint mixed into the chat wallpaper |
 | `background` / `foreground` | Main surfaces and primary text |
 | `card` / `card-foreground` | Cards and raised panels |
-| `popover` / `popover-foreground` | Menus, popovers, and dropdowns |
-| `primary` / `primary-foreground` | Primary actions and active states |
-| `secondary` / `secondary-foreground` | Secondary controls and surfaces |
-| `muted` / `muted-foreground` | Subtle surfaces, descriptions, and metadata |
-| `accent` / `accent-foreground` | Hover and selected surfaces |
+| `popover` / `popover-foreground` | Menus, popovers, and dialogs |
+| `primary` / `primary-foreground` | WhatsApp's green: main actions, counts, what is on |
+| `text-primary` | The darker green of links and text buttons, readable on white |
+| `text-brand` | The fill's green in text: the app's name, the time of what is unread, some icons |
+| `tonal` / `tonal-foreground` | Pale green: the chosen filter, an inviting button, an icon's circle |
+| `secondary`, `muted` / `muted-foreground` | Subtle surfaces, descriptions, and metadata |
+| `accent` / `accent-foreground` | Selected surfaces |
+| `disabled` / `disabled-foreground` | What cannot be used now. It turns grey; it does not fade |
+| `rail` | The column with the icons, and the page behind the login card |
+| `inverse` / `inverse-foreground` | Tooltips |
 | `--chat-hover` | Rows, menu items, and icon buttons under the pointer |
+| `--chat-hover-strong` | The same over something already filled, and key caps |
 | `--chat-selected` | The open conversation and other selected rows |
-| `foreground-lighter` | Idle sidebar navigation text |
-| `destructive` / `destructive-foreground` | Errors, removal, and breached targets |
-| `success` / `success-foreground` | Successful, verified, or connected states |
-| `warning` / `warning-foreground` | Warning backgrounds |
-| `warning-600` | Warning text and icons |
-| `link` | Links inside rendered content |
-| `border` | Borders and dividers |
-| `input` | Field borders |
+| `destructive` | WhatsApp's red: removal, errors, and breached targets |
+| `success`, `warning` | Connected or done, and what asks for care |
+| `destructive-soft`, `success-soft`, `warning-soft` | The surface of a notice, under text of the same name |
+| `border` | Lines between rows and around panels |
+| `input` | The line of a field |
+| `outline` | The line of a pill or a chip |
 | `ring` | Keyboard focus indicators |
-| `private` | Private content tint |
+| `private` | Private notes |
+| `canvas` | The wallpaper under a conversation |
 
-Use `warning-600` for readable warning text in light mode.
+`bg-`, `border-`, `ring-` and `fill-` take the fill's shade of `primary`, `success`, `warning` and `destructive`.
+`text-` takes the shade that can be read on white, so `text-warning` needs no other name.
 Use `foreground` or `muted-foreground` for neutral counts and timestamps.
 Pair small status colors with text, an icon, or a shape.
+Notices sit on a `-soft` surface with 12px corners and no border.
+
+The colours of the attach menu are `--attach-purple`, `-blue`, `-pink`, `-orange`, `-sky`, `-yellow` and `-teal`, one for each kind of thing.
 
 Use `sidebar-*` tokens for navigation surfaces and states.
 Charts inherit `primary`, `success`, and `muted-foreground` through the shared Unovis variables.
@@ -55,16 +68,19 @@ Preserve authored colors in rendered email content. Use `.email-light-canvas` fo
 
 ## Typography
 
-Geist is the shared font. Use typography classes for these roles:
+Roboto is the shared font, as in WhatsApp Web. Use typography classes for these roles:
 
 | Role | Class | Size | Weight | Line height |
 | --- | --- | --- | --- | --- |
-| Page, card, sidebar, and form section headings | `ui-heading` | 16px | 600 | 24px |
+| Card and form section headings | `ui-heading` | 16px | 600 | 24px |
 | Nested headings and compact item titles | `ui-subheading` | 14px | 600 | 20px |
 | Descriptions and form hints | `ui-description` | 14px | 400 | 20px |
-| Dialog and sheet titles | `ui-dialog-heading` | 18px | 600 | 28px |
+| Dialog and sheet titles | `ui-dialog-heading` | 20px | 400 | 25px |
 | Large introductory headings | `ui-display-heading` | 24px | 600 | 32px |
 
+Labels, buttons and tabs are 14px semibold with `tracking-label` (0.16px). Labels stand over their field, in `muted-foreground`.
+The text beside a checkbox, radio or switch is regular and in `foreground`, and answers to clicks: `Label` and `FormLabel` do both by themselves.
+The title over a second column is 22px semibold; the conversation list's is 22px bold in `text-brand`.
 Keep heading levels semantic when applying these classes.
 `CardTitle`, `DialogTitle`, `SheetTitle`, and shared description components provide their default styles.
 Use `tabular-nums` for metrics and numeric columns. Use 12px text for compact metadata.
@@ -79,8 +95,20 @@ Follow WhatsApp Web's layout. Panels meet edge to edge and are split by 1px `bor
 The desktop rail is 64px wide, with 40px round buttons and 24px icons. Pages sit at the top.
 As in WhatsApp, the current item's icon is filled (the Material Symbol's filled version); the others stay outlines.
 Juno comes after a divider, where WhatsApp has Meta AI. Mídia, notifications, admin, and the agent's menu sit at the bottom.
-Page and list headers are 56px high with 20px bold titles. List rows are 72px high with 12px corners.
+Every header is 64px high: a page's title is 16px regular text. List rows are 72px high with 12px corners, 48px avatars and 4px between them.
 The list, conversation, contact panel and search headers use the `icon` button: 40px round with 24px icons, the same as the rail.
+The rail's chats icon carries a green count of the unread conversations, and the tab's title starts with it.
+
+Over the conversation list, a row of chips filters it, one at a time: "Tudo", "Não lidas" with its number, one for each inbox, and the list
+chosen in the round menu that ends the row, which holds the agent's own, mentions, what nobody took, teams and saved views.
+Chips are the Button's `chip` variant with `aria-pressed`. The open conversation stays under "Não lidas" after it is read.
+
+Typing in the list's search puts the results in the list itself, under "Conversas" and "Mensagens" (`ListSectionTitle`): people are found by name,
+e-mail or phone, and a message opens where it is in its conversation. A found message has no picture. What matched is `brand`, in bold, through
+`HighlightedText`; case and accents do not count. `usePagedSearch` asks the server, a page at a time.
+
+Before the text of the last message come its signs, from `lastLine.js`: 18px ticks (`chat-tick-read` once read), a clock while it is on its way or a red
+warning when it did not go, then the outline icon of its file. Only a voice message's microphone is filled and green. A private note has a lock instead of ticks.
 A conversation's tags show in its row as WhatsApp Business shows labels: a filled `primary` tag, two stacked for more than one, with the names on hover.
 
 Show phone numbers with `formatPhoneNumber`: "+55 11 91234 5678" for mobiles and "+55 11 3456 7890" for landlines.
@@ -88,6 +116,8 @@ Show phone numbers with `formatPhoneNumber`: "+55 11 91234 5678" for mobiles and
 Use [FormGrid](shared-ui/components/FormGrid.vue) for responsive form fields.
 Pass `compact` for narrower fields. Use container queries when columns need stable widths.
 Keep short fields compact and preserve room for names, URLs, and translated labels.
+A short field joins the grid of the ones beside it; one that stands alone takes the whole row. No field has a width of its own.
+A list inside a form (aliases, holidays) has a `ui-heading` title at the left and an `outline` `sm` button to add at the right.
 Group conditional controls with their related fields.
 
 Use [AdminSplitLayout](apps/main/src/layouts/admin/AdminSplitLayout.vue) for forms with help or a preview.
@@ -104,39 +134,61 @@ Use named Tailwind classes. The shared `--radius` value (12px) defines the radiu
 
 | Radius class | Use |
 | --- | --- |
+| `rounded-[4px]` | Tooltips, key caps, and checkboxes |
 | `rounded-sm` | Small insets (8px) |
-| `rounded-md` | Small controls and tooltips (10px) |
-| `rounded-lg` | Fields, cards, containers, and list rows (12px) |
-| `rounded-xl` | Large surfaces (16px) |
-| `rounded-2xl` | Widget frames |
-| `rounded-[18px]` | Menus, selects, and popovers |
-| `rounded-[24px]` | Dialogs |
-| `rounded-[7.5px]` | Chat bubbles and the chips in the thread |
-| `rounded-full` | Buttons, tabs, badges, avatars, dots, and pills |
+| `rounded-md` | Small controls (10px) |
+| `rounded-lg` | Fields, cards, containers, list and menu rows (12px) |
+| `rounded-2xl` | Menus, selects, popovers, and floating panels (16px) |
+| `rounded-[18px]` | Dialogs |
+| `rounded-[7.5px]` | Chat bubbles, quotes, and the chips in the thread |
+| `rounded-full` | Buttons, chips, badges, avatars, dots, and pills |
 
-Controls and cards are flat. Menus, selects, and popovers share one soft shadow.
-Dialogs and widget windows use `shadow-lg`.
+Controls and cards are flat. What floats has a named shadow: `shadow-menu`, `shadow-dialog`, `shadow-panel` (emoji, calendar) and
+`shadow-tooltip`; in a conversation, `shadow-header`, `shadow-bubble`, `shadow-composer` and `shadow-float`.
+
+## Motion
+
+Use the names in the Tailwind config, which are WhatsApp Web's own curves and times. Arbitrary `duration-[…]` and `ease-[…]` generate no CSS.
+
+| What | How |
+| --- | --- |
+| Menus and popovers | `MENU_MOTION`: they drop 8px and overshoot in 300ms, and fade out in 150ms |
+| Dialogs | `DIALOG_SURFACE`: the box grows in 200ms, its contents fade in, the page dims in 300ms |
+| Buttons | They shrink to 92% while pressed, with `ease-press` |
+| The panel at the right | It slides in over 200ms with `ease-panel`, and closes at once |
+| A screen over another | 300ms with `ease-push` |
+| Loading | `Spinner` and `SpinnerRing`, WhatsApp's turning arc |
+
+`prefers-reduced-motion` keeps the fades and stops everything that moves.
 
 ## Buttons and indicators
 
 Use the shared `Button` component for styled actions.
-Reserve `default` for primary actions. Use `outline`, `secondary`, or `ghost` for supporting actions.
-Use `destructive` for removal and `link` for text actions.
+Buttons are pills with 14px semibold labels.
 
-Buttons are pills.
+| Variant | Use |
+| --- | --- |
+| `default` | The one main action, in green |
+| `secondary` | An inviting action that is not the main one, in pale green |
+| `ghost` | The other actions of a dialog, as green text, and every icon button |
+| `outline` | An action that stands alone on a page |
+| `destructive` | The confirmation of a removal |
+| `link` | A text action inside text |
+| `chip` | One of a row of filters |
+| `field` | It opens a list or a calendar to fill a field, and looks like one |
 
 | Button size | Dimensions | Use |
 | --- | --- | --- |
 | `default` | 40px high | Standard controls |
-| `sm` | 32px high | Dense controls with 12px text |
-| `xs` | 28px high | Compact controls |
+| `sm` | 32px high | Dense controls and chips |
+| `xs` | 28px high | Compact controls with 12px text |
 | `lg` | 44px high | Prominent actions |
 | `icon-lg` | 48px round, 24px icon | Floating send and forward |
 | `icon` | 40px round, 24px icon | Headers, the composer, viewers, and actions beside 40px fields |
-| `icon-sm` | 32px round, 18px icon | Row, form, table, pagination, and editor toolbar actions |
-| `icon-xs` | 28px round, 16px icon | Inline actions such as copy, menus in notes, and reordering |
+| `icon-sm` | 32px round, 20px icon | Row, form, table, pagination, and editor toolbar actions |
+| `icon-xs` | 28px round, 18px icon | Inline actions such as copy, menus in notes, and reordering |
 
-Text buttons of every size use 16px icons. The Button sets every icon size: never size an icon inside a button,
+Text buttons have 20px icons, 18px in `sm` and 16px in `xs`. The Button sets every icon size: never size an icon inside a button,
 and pick the size that fits instead. `Toggle` has `icon-sm` too. Raw buttons that look like icon actions use
 `buttonVariants({ variant, size })`. Keep icons within a group consistent in size, fill, and color.
 Icons are Material Symbols, Rounded style at weight 400, imported one per file as components:
@@ -146,16 +198,19 @@ only where WhatsApp shows a solid icon, such as the current rail item, play and 
 Size icons with classes (`size-4`); they are 24px otherwise. Give icon actions an accessible label and hide decorative icons with `aria-hidden="true"`.
 Inside forms, give every supporting button `type="button"` and submit buttons `type="submit"`.
 
-Use `Badge` variants: `default`, `secondary`, `destructive`, `success`, or `outline`.
-Use `AlertDialogAction` with `variant="destructive"` for removal confirmations.
-Use the shared `Tooltip` for its inverted surface, 12px text, and `rounded-md` corners.
-Menus, context menus, selects, comboboxes, and the composer's lists follow WhatsApp Web: the surface has 6px padding, and rows are 36px with `rounded-xl` corners, 10px side padding, and 20px icons.
-The row under the pointer or keyboard gets `--chat-hover`, inset from the surface's edges, so row text sits 16px from the edge. Separators stop 8px short of the edges.
-Tabs are pills inside a pill track. Checkboxes are 18px squares with 4px corners.
+Use `Badge` variants: `default`, `secondary`, `destructive`, `outline`, for a state `success`, `warning`, or `danger`, and `info` (blue) for what is new.
+Name what the server sends as a code (a template's state, who sees a macro) with a text of its own; never show the code.
+A count is a 20px `primary` pill with 12px semibold text, "99+" at most.
+Use `AlertDialogAction` with `variant="destructive"` for removal confirmations. The menu item that asks for a removal is not red, as in WhatsApp.
+Tooltips are dark in the light theme and light in the dark one, with 12px text and 4px corners.
+Menus, context menus, selects, comboboxes, and the composer's lists share `MENU_SURFACE` and `MENU_ROW`: 16px corners, 4px padding, and 36px rows
+with 12px corners, an 18px icon and 14px text. The row under the pointer or keyboard gets `--chat-hover`.
+`Tabs` are a line of titles with a 3px `primary` mark under the open one. `variant="track"` is a small switch between two looks or views.
+Checkboxes are 18px, radios 20px and switches 40 by 24px. What turns a record or a setting on or off is a `SwitchField`; checkboxes choose items and extras of a form.
 
 A chat row's right-click menu, and its chevron menu, follow WhatsApp's order: pin or unpin, mark as unread,
-the label, agent and team submenus, select, then a separator and the destructive "Apagar conversa", which asks first.
-Pinned chats come first, up to three for each agent, with a 16px pin turned 45° before the unread badge.
+the label, agent and team submenus, select, then a separator and "Apagar conversa", which asks first.
+Pinned chats come first, up to three for each agent, with a 20px upright pin before the unread badge.
 
 ## Avatars
 
@@ -169,13 +224,18 @@ width, in whole pixels (18px on 40px, 22px on 48px, 54px on 120px). Pass `group`
 ## Fields and interaction states
 
 Use shared `Input`, `Select`, combobox, and `TimeField` components to inherit control styles.
-Standard fields use 40px height and 12px corners, with 16px text below `sm` and 14px above it.
-Use visible labels. Placeholders provide examples or format guidance.
+Standard fields use 40px height and 12px corners, with 16px text below `sm` and 14px above it. They have a line and no fill;
+the line turns `primary` and thickens to 1.6px while the field is in use (`FIELD_SURFACE` and `FIELD_FOCUS`).
+A search field is a 40px pill, filled and without a line until it is in use: use `SearchInput`.
+Use visible labels. Placeholders provide examples or format guidance, in the language of the app: only addresses, hosts and codes are written in the template.
 Use `text-muted-foreground` for empty prompts and 14px left padding for select and combobox text.
 
 Keep focus rings visible. Reveal hover actions on keyboard focus and keep touch actions visible.
 Use the existing `can-hover` variant for styles requiring a mouse or fine pointer.
 Use shared component transitions and preserve their reduced motion behavior.
+
+Notices (`SHOW_TOAST`) are dark, with 13px corners. One that offers something, such as "Tentar de novo", stays until it is answered.
+Errors come from the server's own words through `handleHTTPError` or `useErrorToast`; what the network or the browser breaks has a text of its own.
 
 Use `LoadingOverlay` for page loading and `Spinner` for inline feedback.
 Pass `reserve-height` when a page needs space for a centered loading indicator.
@@ -189,14 +249,14 @@ A box with 30px margins, 30px corners, a 2px dashed `primary` border, and a `--c
 
 Staged files open the send screen over the conversation, below its header. It has four parts:
 
-- The selected file, in a 60px header with the close button.
-- The caption, in a 650px `bg-muted` box with 8px corners and 17px text. The composer's editor moves into it.
-- The thumbnails, in a 99px bar with a top border. They are 54px with 5px corners, and the selected one is 58px with a 3px `primary` border.
-- The send button, a 60px `primary` circle 16px from the right. It carries a white count badge when more than one file is staged.
+- The selected file, in a 64px header with the close button.
+- The caption, in a pill like the composer's on `--chat-hover`, at most 650px wide. The composer's editor moves into it.
+- The thumbnails, in a 99px bar with a top border. They are 54px with 12px corners, and the selected one is 58px with a 3px `primary` border.
+- The send button, a 60px `primary` circle 16px from the right. It carries an `inverse` count when more than one file is staged.
 
-Closing the send screen asks "Deseja descartar a seleção?" in a 280px dialog with 28px corners and full-width pill buttons.
-A PDF on the send screen shows its first page, with a 1px border, 8px corners and a soft shadow, and "N páginas" under its name.
-Files that cannot be drawn show "Prévia indisponível" in a `bg-muted` card with 10px corners.
+Closing the send screen asks "Deseja descartar a seleção?" first.
+A PDF on the send screen shows its first page, with a 1px border, 12px corners and a soft shadow, and "N páginas" under its name.
+Files that cannot be drawn show "Prévia indisponível" in a `bg-muted` card with 16px corners.
 
 A document in a bubble is a 330px card with a 26 by 30px icon, the name on up to two lines, and "N páginas • PDF • size" in 11px muted text.
 A PDF card shows the top of its first page in a 100px strip above the name. The time sits under the card.
@@ -228,30 +288,39 @@ The strip shows no scrollbar: `icon-sm` arrows at its ends slide it while there 
 The arrow keys page through the strip. Escape closes the viewer, and so does a click beside the photo, but not one on the header or the strip.
 Stickers, private notes and deleted messages are left out.
 
+## Conversation
+
+The conversation sits on `chat-wallpaper`: the wallpaper's colour under a drawing of our own. Its 64px header has `shadow-header`.
+Bubbles have 7.5px corners, `shadow-bubble`, 14px text, and a tail on the first of a run. Notices and dates are chips over the wallpaper. While someone scrolls, the day of the messages at the top floats over them (`FloatingDate` with `useFloatingDate`) and fades 1.5s after the scrolling stops; every conversation uses it, Juno's too.
+The composer is a white pill, 52px high with 26px corners, floating 12px from the edges. It grows with the text.
+On a computer Enter sends and Shift+Enter breaks the line in every chat; e-mail and the full screen editor keep Ctrl+Enter.
+Messages leave in the order they were written, in the background: each shows a clock until it is out, and comes back to the draft if it cannot go.
+
 ## Contact panel
 
-Follow WhatsApp Web's contact info for the panel beside a conversation. It has no tabs.
+Follow WhatsApp Web's contact info for the panel beside a conversation. It has no tabs. The agent drags its edge to change its width.
 
-Its 56px header matches the conversation header. It holds a 40px round close button and "Dados do contato" in 16px text.
+Its 64px header matches the conversation header. It holds a 40px round close button and "Dados do contato" in 16px text.
 A list opened from the panel replaces the close button with a back arrow.
 On the right, a pencil opens "Editar contato" for agents who can change contacts: a centered dialog with the contact's fields.
 
-The contact sits in the middle: a 96px photo, the name in 20px medium text, and the number in 15px muted text.
-Under them are 48px round actions with a hairline border and a 12px label: Juno, and Contato when the agent can open contacts.
+The contact sits in the middle: a 120px photo, the name in 24px text, and the number in 16px muted text.
+Under them are 60 by 48px pills on `--chat-hover` over a 12px label: Juno, and Contato when the agent can open contacts.
 
-Sections are separated by 1px dividers, inset 16px.
-Rows are inset 8px from the panel and are 48px tall with `rounded-xl` corners. They have 16px side padding, a 20px muted icon, a 16px gap, and 16px text.
-Rows that open something get `--chat-hover`.
+The classes are in [panelStyles.js](apps/main/src/features/conversation/sidebar/panelStyles.js).
+Sections are separated by 1px dividers, inset 20px.
+Rows are 58px tall with 12px corners, a 24px muted icon, a 22px gap, and 16px text.
+Rows that open something get `--chat-hover`. A removal row is red.
 Assignment rows show the setting with its value under it in 14px muted text, and a chevron.
-Section headings are 14px muted text, 24px from the edge.
+Section headings are 14px semibold muted text, 20px from the edge.
 
 "Mídia, links e docs" shows its count and a chevron, then a strip of the newest files.
-The strip has three to six square tiles with 8px corners and 8px gaps, as many as fit at 80px or wider.
+The strip has three to six square tiles with 12px corners and 8px gaps, as many as fit at 80px or wider.
 The list has three tabs, Mídia, Documentos and Links, with a 3px `primary` underline on the open one.
 Items are newest first and grouped under "Este mês", "Mês passado", then the month and year.
 Media is a grid of square tiles at least 88px wide, with 4px gaps.
 Documents use the bubble's document card. Links use a card with the site and address over the message's text.
-Each document and link shows the sender in `primary` above it, the date under it, and "Ir para a mensagem" on hover.
+Each document and link shows the sender above it, the date under it, and "Ir para a mensagem" on hover.
 Pictures and videos open in the media viewer, PDFs and Word files in the document viewer, and other files download.
 On narrow screens the panel is a drawer, and it closes before a file opens.
 The lists include no private notes, voice messages, audio files or stickers, and no inline email images.
@@ -259,9 +328,9 @@ The lists include no private notes, voice messages, audio files or stickers, and
 ## Mídia window
 
 The rail's Mídia opens the photos, videos, documents and links of every conversation the agent can read, as WhatsApp Web's does.
-The window takes 80% of the width and height with 18px corners, over a blurred page; on phones it fills the screen.
+The window takes 80% of the width and height with 18px corners, over the dimmed page; on phones it fills the screen.
 Its 64px header has the title and what is listed, three 133px tabs with a 2px `primary` underline, and the `icon` buttons search, sort, select and close.
-The search takes the tabs' place as a 40px pill with a 2px `primary` ring.
+The search takes the tabs' place as a 40px pill.
 
 Photos are square tiles about 242px wide, 2px apart in a row and 4px between rows, with the sender in white over a dark fade.
 Documents and links are 72px rows in three columns, 1.5 to 1 to 1: the file, its caption, and who sent it and when.
@@ -273,9 +342,9 @@ Selecting shows 18px boxes on the items and a 64px bar with the total size, the 
 The conversation with Juno follows WhatsApp Web's Meta AI. Its texts, colours and marks are VJud's.
 
 It is a row of the conversation list from its first message until "Apagar conversa", under the pinned ones and by the time of its last message.
-It belongs to no inbox, so an inbox chip leaves it out. The rail's button is always there, with a dot while an answer was not seen.
+It is in no inbox or other list, so their chips leave it out, and "Não lidas" shows it only with an answer not seen. The rail's button is always there, with a dot while an answer was not seen.
 
-The header is 64px: a 40px avatar, the name in 16px text and a 14px `primary` badge, with search and the menu on the right.
+The header is 64px: a 40px avatar, the name in 16px text and WhatsApp's blue verified mark, with search and the menu on the right.
 Bubbles are the conversation's, 12px apart and up to 65% of the column or 480px wide, whichever is more, but never over 92%.
 There is no composer bar: a 52px pill floats over the wallpaper.
 An empty conversation shows the notice and, over the composer, 37px suggestion chips with 14px corners.
@@ -286,7 +355,7 @@ What Juno sent or changed is listed above its text with a `success`, `destructiv
 What needs a yes shows a card inside the bubble with exactly what will be sent or changed, a `default` or `destructive` button, and "Não fazer".
 
 The details, the contact page, the search and the files open in a drawer beside the conversation, at most 461px wide, or over it when the column is under 800px.
-Choosing messages puts an 18px box at the left of each row, shades the chosen rows from edge to edge, and replaces the composer with a 64px bar.
+Choosing messages puts an 18px box at the left of each row, shades the chosen rows from edge to edge, and replaces the composer with a 62px bar.
 
 ## Emoji
 
@@ -299,17 +368,26 @@ Emoji are drawn with Google's Noto Color Emoji, served by the panel, so they loo
 Apple devices draw their own. Text gets this from `font-sans`; use `font-emoji` where there are only emoji.
 The website's chat widget keeps its own picker.
 
+## Login
+
+The sign-in page is a white card with 28px corners in the middle of `bg-rail`, with labels over 40px fields and the button at the end.
+
 ## Shared utilities
 
 | Utility | Style |
 | --- | --- |
 | `.box` | Border and large radius |
 | `.sidebar-section-label` | 12px muted uppercase text with wider tracking |
-| `.link-style` | Muted underlined text with foreground hover color |
+| `.link-style` | Green text, underlined under the pointer |
+| `KEY_CAP` in `lib/surfaces.js` | A key of the keyboard: 20px, 4px corners |
 
 Use these utilities when their shared style fits the control.
 
 ## Admin tables
+
+A table sits in a 12px frame with a thin line. Its header is 48px high, without a fill, and pages are 32px round numbers under it.
+An empty one shows the `search-off-outline-rounded` icon at 32px over a line of 14px muted text.
+The button that creates a record names it: "Nova equipe", not only "Novo".
 
 Show timestamps as `28 Aug 2026, 3:46 AM`. Keep seconds and the timezone in the full timestamp on hover.
 

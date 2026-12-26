@@ -52,12 +52,12 @@ import WidgetConditions from './WidgetConditions.vue'
 import { createCampaignSchema, defaultCampaign, newCampaignId } from './livechatFormSchema.js'
 import { handleHTTPError } from '@shared-ui/utils/http'
 import { isGoDuration } from '@shared-ui/utils/string'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconBlock from '~icons/material-symbols/block-outline'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 
 const MAX_CAMPAIGNS = 50
 const STAT_KEYS = ['displayed', 'opened', 'dismissed', 'replied']
@@ -111,6 +111,17 @@ const senderName = (id) => {
   const agent = usersStore.options.find((item) => String(item.value) === String(id))
   return agent?.label || brandSenderName.value
 }
+
+// The server hides a message signed by someone who was deleted: without a word here, it would just stop showing.
+const goneSenders = ref([])
+watch(
+  () => props.modelValue.map((item) => item.sender_id).join(),
+  async (ids) => {
+    goneSenders.value = (await usersStore.ensureUserIDs(ids.split(','))) || []
+  },
+  { immediate: true }
+)
+const hasNoSender = (item) => goneSenders.value.includes(item.sender_id)
 
 const campaignErrors = computed(() => {
   if (!props.showErrors || !campaign.value) return []
@@ -348,7 +359,7 @@ onMounted(async () => {
         >
           <template #item="{ element: item, index }">
             <div
-              class="flex items-center gap-3 border rounded-md hover:bg-accent/50 transition-colors"
+              class="flex items-center gap-3 rounded-lg border transition-colors can-hover:hover:bg-[var(--chat-hover)]"
             >
               <div
                 v-if="modelValue.length > 1"
@@ -381,6 +392,9 @@ onMounted(async () => {
                     <Badge variant="secondary" class="gap-1 shrink-0">
                       <component :is="item.enabled ? IconCheckCircle : IconBlock" class="size-3" />
                       {{ item.enabled ? t('globals.terms.enabled') : t('globals.terms.paused') }}
+                    </Badge>
+                    <Badge v-if="hasNoSender(item)" variant="warning" class="shrink-0">
+                      {{ t('widget.campaignNoSender') }}
                     </Badge>
                   </div>
                   <p class="text-xs text-muted-foreground truncate mt-0.5">
@@ -571,6 +585,9 @@ onMounted(async () => {
               :prepend-items="[{ value: 'brand', label: brandSenderName }]"
               @update:model-value="update('sender_id', $event === 'brand' ? 0 : Number($event))"
             />
+            <p v-if="hasNoSender(campaign)" role="alert" class="text-sm text-warning">
+              {{ t('widget.campaignSenderGone') }}
+            </p>
           </div>
 
           <div class="space-y-2">
@@ -607,7 +624,7 @@ onMounted(async () => {
         </h4>
 
         <div data-campaign-devices class="space-y-3">
-          <p class="text-sm font-medium text-foreground">{{ t('globals.terms.device', 2) }}</p>
+          <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ t('globals.terms.device', 2) }}</p>
           <SwitchField
             v-for="device in DEVICES"
             :key="device"
@@ -621,7 +638,7 @@ onMounted(async () => {
         </div>
 
         <div data-campaign-conditions class="space-y-2">
-          <p class="text-sm font-medium text-foreground">{{ t('globals.messages.visibleWhen') }}</p>
+          <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ t('globals.messages.visibleWhen') }}</p>
           <WidgetConditions
             :model-value="campaign.conditions"
             @update:model-value="update('conditions', $event)"
@@ -686,7 +703,7 @@ onMounted(async () => {
             <Input
               id="campaign-event"
               :model-value="campaign.event"
-              placeholder="pricing_viewed"
+              :placeholder="t('widget.campaign.eventPlaceholder')"
               maxlength="128"
               aria-describedby="campaign-event-hint campaign-event-example"
               @update:model-value="update('event', $event)"
@@ -696,7 +713,7 @@ onMounted(async () => {
             </p>
             <code
               id="campaign-event-example"
-              class="block overflow-x-auto rounded-md border bg-muted px-3 py-2 text-xs"
+              class="block overflow-x-auto rounded-lg bg-muted px-4 py-3 text-xs"
               >{{ campaignEventExample }}</code
             >
           </div>

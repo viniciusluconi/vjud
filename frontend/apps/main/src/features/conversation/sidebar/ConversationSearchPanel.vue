@@ -25,8 +25,6 @@
         :placeholder="t('conversation.messageSearch.title')"
         :clear-label="t('globals.messages.clearSearch')"
         :loading="loading"
-        input-class="h-10 rounded-full pl-12 max-lg:h-11 focus-visible:ring-2 focus-visible:ring-primary"
-        icon-class="left-4"
       />
     </div>
 
@@ -40,33 +38,25 @@
       <p v-else-if="!trimmedTerm" :class="EMPTY_CLASS">
         {{ t('conversation.messageSearch.hint', { name: conversationStore.currentContactName }) }}
       </p>
-      <p v-else-if="searched && results.length === 0" :class="EMPTY_CLASS">
+      <p v-else-if="searchedTerm && results.length === 0" :class="EMPTY_CLASS">
         {{ t('conversation.messageSearch.empty') }}
       </p>
       <ul v-else class="px-2.5 pt-1">
-        <li v-for="message in results" :key="message.uuid">
+        <li v-for="{ message, signs, text } in lines" :key="message.uuid">
           <button
             type="button"
-            class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-xl px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            class="flex h-[72px] w-full flex-col justify-center gap-0.5 rounded-lg px-[15px] text-left outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             @click="goToMessage(message.uuid)"
           >
             <span class="text-xs leading-4 text-muted-foreground">
               {{ listTime(message.created_at, { now, locale, t }) }}
             </span>
-            <span class="flex w-full min-w-0 items-center gap-1 text-sm leading-5 text-muted-foreground">
-              <IconLock
-                v-if="message.private"
-                class="size-4 shrink-0"
-                role="img"
-                :aria-label="t('globals.terms.privateNote')"
-              />
-              <!-- Sent by the team: the same arrow as on the conversation list. -->
-              <IconReply v-else-if="message.type === 'outgoing'" class="size-3.5 shrink-0" aria-hidden="true" />
+            <span class="flex w-full min-w-0 items-center text-sm leading-5 text-muted-foreground">
+              <MessageSigns :signs="signs" />
               <HighlightedText
                 class="min-w-0 truncate"
-                :text="matchPreview(message.snippet || message.text_content, searchedTerm)"
+                :text="matchPreview(text, searchedTerm)"
                 :term="searchedTerm"
-                mark-class="bg-transparent font-bold text-primary"
               />
             </span>
           </button>
@@ -80,18 +70,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useIntersectionObserver, useNow, watchDebounced } from '@vueuse/core'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconLock from '~icons/material-symbols/lock-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
+import { useIntersectionObserver, useNow } from '@vueuse/core'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
 import HighlightedText from '@main/features/search/HighlightedText.vue'
 import { matchPreview } from '@main/features/search/highlight'
+import { usePagedSearch } from '@main/features/search/usePagedSearch'
 import { listTime } from '@main/features/aiThread/aiThread.js'
+import MessageSigns from '@main/features/conversation/list/MessageSigns.vue'
+import { foundLine } from '@main/features/conversation/list/lastLine'
 import { useConversationStore } from '@main/stores/conversation'
 import { useSharedFileOpener } from './useSharedFileOpener'
 import { PANEL_HEADER_BUTTON_CLASS } from './panelStyles'
@@ -116,85 +107,11 @@ const searchInput = ref(null)
 const sentinel = ref(null)
 const term = ref('')
 const trimmedTerm = computed(() => term.value.trim())
-// The term the shown results answer, so the highlight does not run ahead of them.
-const searchedTerm = ref('')
-const results = ref([])
-const cursor = ref('')
-const hasMore = ref(false)
-const searched = ref(false)
-const loading = ref(false)
-const loadingMore = ref(false)
-const failed = ref(false)
-
-// Only the latest search may write its answer.
-let latest = 0
-
-const fetchPage = async (query, after) => {
-  const response = await api.searchMessages({
-    query,
-    conversation_uuid: props.conversationUuid,
-    page_size: PAGE_SIZE,
-    ...(after ? { cursor: after } : {})
-  })
-  return response.data.data
-}
-
-const reset = () => {
-  latest++
-  results.value = []
-  cursor.value = ''
-  hasMore.value = false
-  searched.value = false
-  loading.value = false
-  loadingMore.value = false
-  failed.value = false
-}
-
-const search = async () => {
-  const query = trimmedTerm.value
-  if (!query) return reset()
-  const id = ++latest
-  loading.value = true
-  loadingMore.value = false
-  failed.value = false
-  try {
-    const page = await fetchPage(query)
-    if (id !== latest) return
-    results.value = page.results || []
-    cursor.value = page.next_cursor || ''
-    hasMore.value = !!page.has_more
-    searchedTerm.value = query
-    searched.value = true
-  } catch {
-    if (id === latest) failed.value = true
-  } finally {
-    if (id === latest) loading.value = false
-  }
-}
-
-const loadMore = async () => {
-  if (!hasMore.value || loading.value || loadingMore.value || failed.value) return
-  const id = latest
-  loadingMore.value = true
-  try {
-    const page = await fetchPage(searchedTerm.value, cursor.value)
-    if (id !== latest) return
-    results.value = [...results.value, ...(page.results || [])]
-    cursor.value = page.next_cursor || ''
-    hasMore.value = !!page.has_more
-  } catch {
-    // The matches already shown stay; a new search starts over.
-    if (id === latest) hasMore.value = false
-  } finally {
-    if (id === latest) loadingMore.value = false
-  }
-}
-
-// Clearing the field empties the list at once; typing waits for a pause.
-watch(trimmedTerm, (value) => {
-  if (!value) reset()
-})
-watchDebounced(trimmedTerm, (value) => value && search(), { debounce: 300 })
+const { results, searchedTerm, hasMore, loading, loadingMore, failed, search, loadMore } = usePagedSearch(
+  trimmedTerm,
+  (page) => api.searchMessages({ ...page, conversation_uuid: props.conversationUuid, page_size: PAGE_SIZE })
+)
+const lines = computed(() => results.value.map((message) => ({ message, ...foundLine(message, t) })))
 useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore())
 
 const onEscape = () => {

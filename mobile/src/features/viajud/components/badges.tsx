@@ -11,16 +11,16 @@ import {
   STATE_TONES,
   type Tone
 } from '@/shared/viajud'
-import { createStyles, greyFill, radius, space, withAlpha, type ColorName } from '@/theme'
+import { createStyles, greyFill, radius, space, type TextColor } from '@/theme'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 
-const TONE_TEXT: Record<Tone, ColorName> = {
-  new: 'primary',
+const TONE_TEXT: Record<Tone, TextColor> = {
+  new: 'tonalForeground',
   progress: 'foreground',
-  done: 'success',
-  attention: 'warning600',
-  error: 'destructive',
+  done: 'successText',
+  attention: 'warningText',
+  error: 'destructiveText',
   plain: 'mutedForeground'
 }
 
@@ -41,7 +41,7 @@ export const stateName = (state: string) =>
   tAny(`viajud.state.${state}`, undefined, undefined, state)
 
 /** stateColor is the colour of a state's name, where it is written without its badge. */
-export const stateColor = (state: CaseState): ColorName => TONE_TEXT[STATE_TONES[state] ?? 'plain']
+export const stateColor = (state: CaseState): TextColor => TONE_TEXT[STATE_TONES[state] ?? 'plain']
 
 /** CaseStateBadge says how a case, or one of its notices, is now. */
 export const CaseStateBadge = ({ state }: { state: CaseState }) => (
@@ -62,8 +62,9 @@ export function deadlineLook(value: string | null | undefined, live: boolean, to
   const day = courtDay(value)
   const days = live && day ? daysUntil(parseCourtDate(day), today) : null
   if (days === null || days > 2) return { day, note: '', color: undefined }
-  if (days < 0) return { day, note: t('viajud.deadline.overdue'), color: 'destructive' as const }
-  return { day, note: t(NEAR[days as 0 | 1 | 2]), color: 'warning600' as const }
+  if (days < 0)
+    return { day, note: t('viajud.deadline.overdue'), color: 'destructiveText' as const }
+  return { day, note: t(NEAR[days as 0 | 1 | 2]), color: 'warningText' as const }
 }
 
 /**
@@ -89,8 +90,8 @@ export function DeadlineBlock({
     <View
       style={[
         styles.deadline,
-        color === 'destructive' && styles.overdue,
-        color === 'warning600' && styles.near
+        color === 'destructiveText' && styles.overdue,
+        color === 'warningText' && styles.near
       ]}
       accessible
     >
@@ -119,7 +120,11 @@ export function FileTypeIcon({ name }: { name: string }) {
   const styles = useStyles()
   const extension = fileExtension(name).slice(0, 4)
   const look = extension === 'pdf' ? 'pdf' : extension === 'docx' ? 'docx' : 'otherFile'
-  const color = { pdf: 'destructive', docx: 'primary', otherFile: 'mutedForeground' } as const
+  const color = {
+    pdf: 'destructiveText',
+    docx: 'avatarCobaltContent',
+    otherFile: 'mutedForeground'
+  } as const
   return (
     <View style={[styles.file, styles[look]]} accessibilityElementsHidden>
       <Text
@@ -147,11 +152,11 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(2.5),
     borderRadius: 999
   },
-  new: { backgroundColor: withAlpha(colors.primary, 0.08) },
+  new: { backgroundColor: colors.tonal },
   progress: { backgroundColor: greyFill(colors) },
-  done: { backgroundColor: withAlpha(colors.success, 0.1) },
-  attention: { backgroundColor: withAlpha(colors.warning, 0.14) },
-  error: { backgroundColor: withAlpha(colors.destructive, 0.1) },
+  done: { backgroundColor: colors.successSoft },
+  attention: { backgroundColor: colors.warningSoft },
+  error: { backgroundColor: colors.destructiveSoft },
   plain: { backgroundColor: greyFill(colors) },
   deadline: {
     flexGrow: 1,
@@ -162,8 +167,8 @@ const useStyles = createStyles((colors) => ({
     borderCurve: 'continuous',
     backgroundColor: greyFill(colors)
   },
-  near: { backgroundColor: withAlpha(colors.warning, 0.14) },
-  overdue: { backgroundColor: withAlpha(colors.destructive, 0.1) },
+  near: { backgroundColor: colors.warningSoft },
+  overdue: { backgroundColor: colors.destructiveSoft },
   deadlineHead: { flexDirection: 'row', gap: space(2) },
   grow: { flexGrow: 1 },
   file: {
@@ -174,8 +179,8 @@ const useStyles = createStyles((colors) => ({
     borderRadius: radius.md,
     borderCurve: 'continuous'
   },
-  pdf: { backgroundColor: withAlpha(colors.destructive, 0.1) },
-  docx: { backgroundColor: withAlpha(colors.primary, 0.1) },
+  pdf: { backgroundColor: colors.destructiveSoft },
+  docx: { backgroundColor: colors.avatarCobaltSurface },
   otherFile: { backgroundColor: greyFill(colors) },
   extension: { fontSize: 10, letterSpacing: 0 }
 }))

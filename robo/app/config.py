@@ -73,7 +73,8 @@ for _id, _t in TRIBUNAIS_EPROC.items():
 SISTEMAS = ("projudi",) + tuple(TRIBUNAIS_EPROC)
 SOFTWARE = {"projudi": "projudi", **{s: "eproc" for s in TRIBUNAIS_EPROC}}
 TRIBUNAL = {"projudi": "TJPR", **{s: t["tribunal"] for s, t in TRIBUNAIS_EPROC.items()}}
-NOME_SISTEMA = {"projudi": "Projudi (TJPR)", **{s: f"eproc ({t['tribunal']})" for s, t in TRIBUNAIS_EPROC.items()}}
+NOME_SISTEMA = {"projudi": "Projudi (TJPR)", **{s: f"eproc {'2º grau ' if s in ORIGENS_2G else ''}({t['tribunal']})"
+                                                for s, t in TRIBUNAIS_EPROC.items()}}
 URL_SISTEMA = {"projudi": "https://projudi.tjpr.jus.br/projudi/", **{s: t["url"] for s, t in TRIBUNAIS_EPROC.items()}}
 SISTEMAS_EPROC = tuple(TRIBUNAIS_EPROC)
 

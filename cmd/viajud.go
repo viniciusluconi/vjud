@@ -206,13 +206,13 @@ func handleViajudState(r *fastglue.Request) error {
 	systems, up := app.viajud.Systems(r.RequestCtx)
 	out := make([]map[string]any, len(systems))
 	for i, s := range systems {
-		// The court already tells the systems apart, except in TJPR, which has both.
+		// Shown after the court's name, so it has to tell apart the systems of one court.
 		short, level := "eproc", 1
 		if s.Software == "projudi" {
 			short = "Projudi"
 		}
 		if s.SecondLevel {
-			level = 2
+			short, level = short+" 2º grau", 2
 		}
 		out[i] = map[string]any{"id": s.ID, "nome": s.Name, "curto": short, "tribunal": s.Court, "software": s.Software, "configurado": s.Configured, "grupo": s.Group, "grau": level}
 	}
@@ -397,7 +397,7 @@ func serveViajudFile(r *fastglue.Request, f viajud.OpenedFile, inline bool) erro
 		disposition = "inline"
 	}
 	r.RequestCtx.Response.SetBodyRaw(nil)
-	r.RequestCtx.SendFile(f.Path)
+	sendStoredFile(r.RequestCtx, f.Path)
 	h := &r.RequestCtx.Response.Header
 	h.SetContentType(f.ContentType)
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": f.Name}))

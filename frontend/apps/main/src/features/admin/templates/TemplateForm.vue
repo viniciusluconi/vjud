@@ -5,7 +5,7 @@
         <FormItem v-auto-animate>
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
-            <Input type="text" v-bind="componentField" :disabled="!isOutgoingTemplate" />
+            <Input maxlength="140" type="text" v-bind="componentField" :disabled="!isOutgoingTemplate" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -15,7 +15,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.subject') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="1000" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -41,12 +41,12 @@
 
     <FormField name="is_default" v-slot="{ value, handleChange }" v-if="isOutgoingTemplate">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2">
+          <FormControl>
             <Checkbox :checked="value" @update:checked="handleChange" />
-            <Label>{{ $t('globals.terms.isDefault') }}</Label>
-          </div>
-        </FormControl>
+          </FormControl>
+          <FormLabel>{{ $t('globals.terms.isDefault') }}</FormLabel>
+        </div>
         <FormDescription>{{ $t('admin.template.onlyOneDefaultOutgoingTemplate') }}</FormDescription>
         <FormMessage />
       </FormItem>
@@ -86,7 +86,6 @@ import {
 import { Input } from '@shared-ui/components/ui/input/index.js'
 import CodeEditor from '@main/components/editor/CodeEditor.vue'
 import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
-import { Label } from '@shared-ui/components/ui/label/index.js'
 import { useI18n } from 'vue-i18n'
 import { BUILT_IN_TEMPLATE_BODIES, DEFAULT_OUTGOING_TEMPLATE_BODY } from './defaults.js'
 

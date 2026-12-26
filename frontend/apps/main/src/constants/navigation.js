@@ -47,6 +47,7 @@ export const viajudNavItems = [
 export const adminNavItems = [
   {
     titleKey: 'globals.terms.workspace',
+    icon: 'settings',
     children: [
       {
         titleKey: 'globals.terms.general',
@@ -74,7 +75,8 @@ export const adminNavItems = [
   },
   {
     titleKey: 'globals.terms.helpCenter',
-    badge: 'BETA',
+    badgeKey: 'globals.terms.beta',
+    icon: 'menu_book',
     children: [
       {
         titleKey: 'globals.terms.helpCenter',
@@ -86,7 +88,8 @@ export const adminNavItems = [
   },
   {
     titleKey: 'admin.ai.title',
-    badge: 'BETA',
+    badgeKey: 'globals.terms.beta',
+    icon: 'auto_awesome',
     children: [
       {
         titleKey: 'globals.terms.provider',
@@ -137,6 +140,7 @@ export const adminNavItems = [
   {
     titleKey: 'globals.terms.channel',
     isTitleKeyPlural: true,
+    icon: 'inbox',
     children: [
       {
         titleKey: 'globals.terms.inbox',
@@ -157,6 +161,7 @@ export const adminNavItems = [
   {
     titleKey: 'globals.terms.conversation',
     isTitleKeyPlural: true,
+    icon: 'chat',
     children: [
       {
         titleKey: 'globals.terms.tag',
@@ -184,6 +189,7 @@ export const adminNavItems = [
   },
   {
     titleKey: 'globals.terms.productivity',
+    icon: 'bolt',
     children: [
       {
         titleKey: 'globals.terms.macro',
@@ -206,6 +212,7 @@ export const adminNavItems = [
   {
     titleKey: 'globals.terms.teammate',
     isTitleKeyPlural: true,
+    icon: 'group',
     children: [
       {
         titleKey: 'globals.terms.agent',
@@ -243,6 +250,7 @@ export const adminNavItems = [
   {
     titleKey: 'globals.terms.notification',
     isTitleKeyPlural: true,
+    icon: 'notifications',
     children: [
       {
         titleKey: 'globals.terms.email',
@@ -262,6 +270,7 @@ export const adminNavItems = [
   },
   {
     titleKey: 'globals.terms.security',
+    icon: 'lock',
     children: [
       {
         titleKey: 'globals.terms.sso',
@@ -274,6 +283,7 @@ export const adminNavItems = [
   },
   {
     titleKey: 'viajud.title',
+    icon: 'gavel',
     children: [
       {
         titleKey: 'viajud.admin.courts',
@@ -304,6 +314,7 @@ export const adminNavItems = [
   {
     titleKey: 'globals.terms.integration',
     isTitleKeyPlural: true,
+    icon: 'extension',
     children: [
       {
         titleKey: 'globals.terms.webhook',

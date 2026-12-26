@@ -99,7 +99,8 @@ func EncodeForLLM(content []byte) (data string, mediaType string, err error) {
 	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxDecodePixels/cfg.Height {
 		return "", "", fmt.Errorf("invalid or too-large image dimensions %dx%d", cfg.Width, cfg.Height)
 	}
-	img, err := imaging.Decode(bytes.NewReader(content))
+	// A photo taken on a phone is stored on its side, with the rotation in the metadata this drops.
+	img, err := imaging.Decode(bytes.NewReader(content), imaging.AutoOrientation(true))
 	if err != nil {
 		return "", "", err
 	}

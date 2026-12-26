@@ -3,7 +3,7 @@
     <AdminToolbar v-model:search="searchTerm" searchable class="mb-5">
       <template #actions>
         <router-link :to="{ name: 'new-team' }">
-          <Button> {{ $t('globals.messages.new') }} </Button>
+          <Button>{{ $t('team.new') }}</Button>
         </router-link>
       </template>
     </AdminToolbar>
@@ -23,7 +23,6 @@
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 
 import { ref, onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { columns } from '@/features/admin/teams/TeamsDataTableColumns.js'
 import { Button } from '@shared-ui/components/ui/button'
@@ -33,7 +32,6 @@ import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import DataTable from '@main/components/datatable/DataTable.vue'
 import api from '@/api'
 
-const { t } = useI18n()
 const searchTerm = ref('')
 const emitter = useEmitter()
 const data = ref([])
@@ -46,7 +44,6 @@ const getData = async () => {
     data.value = response.data.data
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      title: t('globals.terms.error', 1),
       variant: 'destructive',
       description: handleHTTPError(error).message
     })

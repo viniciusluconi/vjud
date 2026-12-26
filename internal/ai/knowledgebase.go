@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/abhinavxd/libredesk/internal/ai/models"
+	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 )
 
@@ -92,7 +93,7 @@ func (m *Manager) CreateKnowledgeBaseItem(title, content, source, sourceURL stri
 	var item models.KnowledgeBaseItem
 	if err := m.q.InsertKnowledgeBaseItem.Get(&item, models.KnowledgeTypeSnippet, title, content, enabled, source, sourceURL); err != nil {
 		m.lo.Error("error creating knowledge base item", "error", err)
-		return item, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return item, dbutil.WriteError(m.i18n, err)
 	}
 	m.reindexItem(snippetSource{m}, snippetItem(item))
 	return item, nil
@@ -111,7 +112,7 @@ func (m *Manager) UpdateKnowledgeBaseItem(id int, title, content string, enabled
 			return item, envelope.NewError(envelope.NotFoundError, m.i18n.T("globals.messages.notFound"), nil)
 		}
 		m.lo.Error("error updating knowledge base item", "error", err)
-		return item, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return item, dbutil.WriteError(m.i18n, err)
 	}
 	m.reindexItem(snippetSource{m}, snippetItem(item))
 	return item, nil

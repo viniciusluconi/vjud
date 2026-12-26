@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import Animated, { LayoutAnimationConfig, useSharedValue, ZoomIn } from 'react-native-reanimated'
 
 import type { UploadFile } from '@/api/multipart'
@@ -8,10 +8,11 @@ import { haptics } from '@/lib/haptics'
 import { createStyles, space } from '@/theme'
 import { useEmojiKeyboard } from '@/lib/useEmojiKeyboard'
 import { type } from '@/theme/typography'
+import { Glass, OnGlass } from '@/ui/Glass'
 import { MAX_FONT_SCALE } from '@/ui/Text'
 import type { FileSource } from './files'
 import { MessageField, type FieldHandle, type FieldProps } from './MessageField'
-import { FIELD, Round } from './Round'
+import { barPadding, CIRCLE, EDGE, FIELD, GAP, Round, SLOT } from './Round'
 import { Tray, useTray, type TrayItem } from './Tray'
 import { Microphone } from './voice/Microphone'
 import { VoiceRecorder, type RecorderHandle } from './voice/VoiceRecorder'
@@ -22,9 +23,9 @@ const LINE = 22
 const LINES = 6
 const PADDING = (FIELD - LINE) / 2
 /** What does not fit goes behind this much of the field's edge. */
-const EDGE = 2
+const RIM = 2
 /** What the four buttons and the room around them take of a line, and the word that waits in the field. */
-const BESIDE = 190
+const BESIDE = 2 * EDGE + 3 * (CIRCLE + GAP) + SLOT
 const WORD = 80
 const RADIUS = FIELD / 2
 
@@ -67,8 +68,9 @@ interface Props extends Pick<
 }
 
 /**
- * WritingBar is WhatsApp's: a field that grows with what is in it, between a "+", which opens a tray in the place of
- * the keyboard, and the camera and the microphone, which give their place to what sends.
+ * WritingBar is WhatsApp's: pieces of glass over the conversation. A field that grows with what is in it, between a "+",
+ * which opens a tray in the place of the keyboard, and the camera and the microphone, which give their place to what
+ * sends.
  */
 export function WritingBar({
   field,
@@ -96,7 +98,7 @@ export function WritingBar({
   const line = LINE * scale
   const height = Math.max(FIELD, line + 2 * PADDING)
   // Large letters leave the conversation in sight on a small iPhone too.
-  const maxHeight = Math.min(LINES * line, screen / 5) + 2 * (PADDING - EDGE)
+  const maxHeight = Math.min(LINES * line, screen / 5) + 2 * (PADDING - RIM)
   // The camera is also in the tray: it gives its place to a field that would have none.
   const hasCamera = onChoose !== undefined && width - BESIDE >= WORD * scale
   const beside = [styles.beside, { height }]
@@ -123,8 +125,8 @@ export function WritingBar({
           {voice ? null : (
             <View style={beside}>
               <Round
+                alone
                 icon={more.open ? 'keyboard-outline-rounded' : 'add-rounded'}
-                size={28}
                 label={more.open ? t('app.composer.keyboard') : t('globals.terms.more')}
                 loading={choosing}
                 onPress={() => (more.open ? field?.current?.focus() : more.show())}
@@ -140,65 +142,63 @@ export function WritingBar({
             </View>
           )}
 
-          <View
-            style={[
-              styles.field,
-              isNote && styles.private,
-              voice && styles.alone,
-              voice === 'locked' && styles.recorder
-            ]}
+          <Glass
+            tint={isNote ? 'private' : undefined}
+            style={[styles.field, voice === 'locked' && styles.recorder]}
           >
-            {quote}
-            {voice && onVoice ? (
-              <VoiceRecorder
-                ref={recorder}
-                composer={{ sendVoice: onVoice }}
-                held={voice === 'held'}
-                pulled={pulled}
-                height={height}
-                onLock={lock}
-                onClose={() => setVoice(null)}
-              />
-            ) : (
-              attached
-            )}
-            {voice === 'locked' ? null : (
-              // Under the recording that the finger holds it stays, and the keyboard with it.
-              <View style={[styles.writing, voice && styles.covered]}>
-                <MessageField
-                  ref={field}
-                  {...writing}
-                  onFocus={() => more.hide(true)}
-                  onBlur={() => {
-                    emoji.close()
-                    onBlur?.()
-                  }}
-                  style={[styles.text, { maxHeight }]}
+            <OnGlass value>
+              {quote}
+              {voice && onVoice ? (
+                <VoiceRecorder
+                  ref={recorder}
+                  composer={{ sendVoice: onVoice }}
+                  held={voice === 'held'}
+                  pulled={pulled}
+                  height={height}
+                  onLock={lock}
+                  onClose={() => setVoice(null)}
                 />
-                <View style={beside}>
-                  <Round
-                    icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
-                    size={24}
-                    label={
-                      emoji.isOpen ? t('app.composer.keyboard') : t('globals.messages.addEmoji')
-                    }
-                    onPress={() => {
-                      if (emoji.isOpen) return emoji.close()
-                      void emoji.open()
-                      field?.current?.focus()
+              ) : (
+                attached
+              )}
+              {voice === 'locked' ? null : (
+                // Under the recording that the finger holds it stays, and the keyboard with it.
+                <View style={[styles.writing, voice && styles.covered]}>
+                  <MessageField
+                    ref={field}
+                    {...writing}
+                    onFocus={() => more.hide(true)}
+                    onBlur={() => {
+                      emoji.close()
+                      onBlur?.()
                     }}
+                    style={[styles.text, { maxHeight }]}
                   />
+                  <View style={beside}>
+                    <Round
+                      icon={emoji.isOpen ? 'keyboard-outline-rounded' : 'mood-outline-rounded'}
+                      size={24}
+                      label={
+                        emoji.isOpen ? t('app.composer.keyboard') : t('globals.messages.addEmoji')
+                      }
+                      onPress={() => {
+                        if (emoji.isOpen) return emoji.close()
+                        void emoji.open()
+                        field?.current?.focus()
+                      }}
+                    />
+                  </View>
                 </View>
-              </View>
-            )}
-            {busy ? <Working radius={RADIUS} /> : null}
-          </View>
+              )}
+              {busy ? <Working radius={RADIUS} /> : null}
+            </OnGlass>
+          </Glass>
 
           {speaks && onChoose && hasCamera && !voice ? (
             <Animated.View key="camera" entering={ZoomIn.duration(150)} style={beside}>
               <Round
+                alone
                 icon="photo-camera-outline-rounded"
-                size={28}
                 label={t('app.composer.camera')}
                 disabled={choosing}
                 onPress={() => onChoose('camera')}
@@ -229,6 +229,7 @@ export function WritingBar({
             <Animated.View key="send" entering={ZoomIn.duration(150)} style={beside}>
               <Round
                 main
+                alone
                 icon="send-rounded"
                 label={t('globals.messages.send')}
                 disabled={!ready && !sending}
@@ -244,33 +245,21 @@ export function WritingBar({
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  bar: { gap: space(2), paddingTop: 10, paddingBottom: space(2) },
+const useStyles = createStyles(() => ({
+  bar: { gap: space(2), ...barPadding },
   // What is over the bar grows upwards, and its buttons stay by the last line.
-  row: { flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 2, paddingRight: 3 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, paddingHorizontal: EDGE },
   beside: { justifyContent: 'center' },
-  field: {
-    flex: 1,
-    minHeight: FIELD,
-    marginRight: 6,
-    borderRadius: RADIUS,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.input,
-    backgroundColor: colors.chatBubbleIn
-  },
-  private: { backgroundColor: colors.private },
-  // Without the "+" before it.
-  alone: { marginLeft: 14 },
-  recorder: { marginRight: 13, borderRadius: 24 },
+  field: { flex: 1, minHeight: FIELD, borderRadius: RADIUS },
+  recorder: { borderRadius: 26 },
   writing: { flexDirection: 'row', alignItems: 'flex-end' },
   covered: { opacity: 0, pointerEvents: 'none' },
   text: {
     ...TEXT,
     flex: 1,
     minWidth: 0,
-    marginVertical: EDGE,
+    marginVertical: RIM,
     paddingLeft: space(3),
-    paddingVertical: PADDING - EDGE
+    paddingVertical: PADDING - RIM
   }
 }))

@@ -216,6 +216,9 @@ func handleCreateHelpCenter(r *fastglue.Request) error {
 	if err := validateHelpCenter(app, &req); err != nil {
 		return sendErrorEnvelope(r, err)
 	}
+	if req.DefaultLocale == "" {
+		req.DefaultLocale = helpcenter.LocaleFor(ko.String("app.lang"))
+	}
 	helpCenter, err := app.helpcenter.CreateHelpCenter(req)
 	if err != nil {
 		return sendErrorEnvelope(r, err)

@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, greyFill, space, type ColorName } from '@/theme'
+import { createStyles, greyFill, space, type TextColor } from '@/theme'
 import { Tabs } from '@/ui/controls'
 import { Group as Block } from '@/ui/rows'
 import { Text } from '@/ui/Text'
@@ -82,7 +82,7 @@ export function FilterBuilder({ tree, onChange, checked }: Props) {
             )}
             <ActionRow
               icon="add-circle-rounded"
-              color="primary"
+              color="primaryText"
               label={t('actions.addCondition')}
               onPress={() =>
                 replace(group, { ...group, conditions: [...group.conditions, newCondition()] })
@@ -103,7 +103,7 @@ export function FilterBuilder({ tree, onChange, checked }: Props) {
         <Block>
           <ActionRow
             icon="add-circle-rounded"
-            color="primary"
+            color="primaryText"
             label={t('filter.addGroup')}
             onPress={() => onChange({ ...tree, groups: [...groups, newGroup()] })}
           />
@@ -185,7 +185,7 @@ function ActionRow({
   onPress
 }: {
   icon: IconName
-  color: ColorName
+  color: TextColor
   label: string
   onPress: () => void
 }) {
@@ -205,8 +205,9 @@ function ActionRow({
   )
 }
 
-const ICON = 22
-const GAP = space(3.5)
+// The text begins where the line of a group with icons does.
+const ICON = 24
+const GAP = space(4.5)
 
 const useStyles = createStyles((colors) => ({
   groups: { gap: space(5) },
@@ -215,8 +216,8 @@ const useStyles = createStyles((colors) => ({
   line: { flexDirection: 'row' },
   // The row after it has the same margin before its text.
   start: {
-    width: space(4) + ICON,
-    marginRight: GAP - space(4),
+    width: space(5) + ICON,
+    marginRight: GAP - space(5),
     alignItems: 'flex-end',
     justifyContent: 'center'
   },

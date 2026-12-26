@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { Api, businessDay, isoDay, officeDay, readArgs, sleep, waitFor } from './comum.mjs'
+import { addDays, Api, businessDay, isoDay, officeDay, readArgs, sleep, waitFor } from './comum.mjs'
 import {
   AGENTS,
   CONTACTS,
@@ -198,8 +198,14 @@ async function conversations() {
     tally(CONVERSATIONS.map((item) => item.status))
   )
   const find = (key) => all.results.find((row) => row.uuid === ids.conversas[key].uuid)
+  // Only what the contact wrote counts as unread.
+  const unread = ({ messages, unread: last = 0 }) =>
+    count(
+      messages.slice(messages.length - last),
+      ([, who, , options]) => who === 'c' && !options?.act
+    )
   for (const item of CONVERSATIONS) {
-    check(`não lidas em ${item.key}`, find(item.key).unread_message_count, item.unread || 0)
+    check(`não lidas em ${item.key}`, find(item.key).unread_message_count, unread(item))
   }
   check('a conversa longa está fixada', find('whatsapp-longa').pinned)
   const mine = (key) => (item) =>
@@ -364,7 +370,10 @@ async function shortcutsAndContacts() {
   const marcos = ids.contatos['marcos.antunes']
   check('anotações do contato', (await helena.get(`/api/v1/contacts/${marcos}/notes`)).length, 2)
   check('atributos', (await helena.get('/api/v1/custom-attributes?applies_to=contact')).length, 4)
-  const notifications = await helena.get('/api/v1/notifications?page=1&page_size=50')
+  // From 8 h of a working day, the server also reminds of the deadlines at hand.
+  const notifications = (await helena.get('/api/v1/notifications?page=1&page_size=50')).filter(
+    (row) => !/ prazos? vence/.test(row.title)
+  )
   check('avisos da Helena', notifications.length, NOTIFICATIONS.length)
   check(
     'avisos por ler',
@@ -385,8 +394,9 @@ async function shortcutsAndContacts() {
   )
 }
 
+// A petition does not take a case off the list while the court still lists its notice.
 const settled = (item) =>
-  item.filing?.estado === 'cumprido' ||
+  (item.filing?.estado === 'cumprido' && Boolean(item.filing.renuncia)) ||
   (item.waivers || []).filter(
     (waiver) => typeof waiver.notice === 'number' && waiver.estado === 'cumprido'
   ).length === item.notices.length
@@ -470,11 +480,8 @@ async function home(waiting) {
   const notices = waiting.reduce((sum, item) => sum + item.notices.length - waived(item), 0)
   check('pendentes no Início', summary.pendentes.todas.total, notices)
   check('há prazo vencido', summary.prazos.vencido.total, 1)
-  check('há prazo hoje', summary.prazos.hoje.total >= 1)
-  check(
-    'há prazo amanhã, se for dia útil',
-    summary.prazos.amanha.total >= (tomorrowIsBusiness() ? 1 : 0)
-  )
+  check('há prazo hoje, se for dia útil', summary.prazos.hoje.total >= (isBusiness(0) ? 1 : 0))
+  check('há prazo amanhã, se for dia útil', summary.prazos.amanha.total >= (isBusiness(1) ? 1 : 0))
   check('há erros', summary.pendentes.erro.total >= 5)
   check(
     'o gráfico tem dias com petições',
@@ -486,10 +493,8 @@ async function home(waiting) {
   )
 }
 
-const tomorrowIsBusiness = () => {
-  const tomorrow = new Date(officeDay().getTime() + 86_400_000)
-  return businessDay(1).getTime() === tomorrow.getTime()
-}
+/** isBusiness tells whether today (0) or tomorrow (1) is a working day. */
+const isBusiness = (days) => businessDay(days).getTime() === addDays(officeDay(), days).getTime()
 
 async function fullCases() {
   const { helena } = people
@@ -765,13 +770,20 @@ async function live(robot) {
   const arrived = (type) =>
     waitFor(`o evento ${type} não chegou`, () => events.some((event) => event.type === type))
 
-  const before = (await helena.get(`${VIAJUD}/fila?sistema=projudi`)).itens.length
+  // The court still shows the notices of the petitions just filed, so they come back to be checked.
+  const queue = async () => {
+    const { itens } = await helena.get(`${VIAJUD}/fila?sistema=projudi`)
+    const toCheck = itens.filter((item) => item.prazo_aberto)
+    return { notices: itens.length - toCheck.length, toCheck: toCheck.map((item) => item.numero) }
+  }
+  const before = await queue()
   await helena.post(`${VIAJUD}/listas/atualizar`, { sistemas: ['projudi'] })
   await arrived('viajud_novas')
+  const after = await queue()
+  check('a leitura traz uma intimação', after.notices, before.notices + 1)
   check(
-    'a leitura traz uma intimação',
-    (await helena.get(`${VIAJUD}/fila?sistema=projudi`)).itens.length,
-    before + 1
+    'a petição protocolada que o tribunal ainda mostra volta para conferir',
+    after.toCheck.includes(ids.processos['cenario-projudi-protocolo-sucesso'].numero)
   )
 
   const uuid = ids.conversas['whatsapp-longa'].uuid

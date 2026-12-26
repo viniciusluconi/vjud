@@ -12,6 +12,7 @@ import {
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { openLink } from '@/navigation/links'
+import { useBackOnline } from '@/realtime/network'
 import { createStyles, radius, space, useTheme, withAlpha, type Colors } from '@/theme'
 import { fonts, type, type TextSize } from '@/theme/typography'
 import { IconButton } from './Button'
@@ -224,7 +225,7 @@ function styleOf(run: Run, size: TextSize | undefined, colors: Colors): TextStyl
     ...(run.mention
       ? {
           ...fonts.semibold,
-          color: colors.primary
+          color: colors.link
         }
       : run.link
         ? { color: colors.link }
@@ -269,6 +270,7 @@ function TextPicture({ picture, onPress }: { picture: Picture; onPress: () => vo
   const styles = useStyles()
   const [loaded, setLoaded] = useState<{ width: number; height: number }>()
   const [broken, setBroken] = useState(false)
+  useBackOnline(() => setBroken(false))
   const source = pictureSource(picture.address)
   if (!source || broken) {
     return (
@@ -363,7 +365,7 @@ const useStyles = createStyles((colors) => ({
   code: {
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.input,
+    borderColor: colors.border,
     borderRadius: 8,
     borderCurve: 'continuous'
   },
@@ -373,7 +375,7 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'space-between',
     paddingLeft: space(3),
     borderBottomWidth: 1,
-    borderBottomColor: colors.input
+    borderBottomColor: colors.border
   },
   codeText: { paddingHorizontal: space(3), paddingVertical: space(2.5) },
   quote: { borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: space(3) },
@@ -388,7 +390,7 @@ const useStyles = createStyles((colors) => ({
   table: {
     borderRightWidth: 1,
     borderBottomWidth: 1,
-    borderColor: colors.input,
+    borderColor: colors.border,
     borderRadius: radius.sm / 2,
     overflow: 'hidden'
   },
@@ -396,7 +398,7 @@ const useStyles = createStyles((colors) => ({
   cell: {
     borderLeftWidth: 1,
     borderTopWidth: 1,
-    borderColor: colors.input,
+    borderColor: colors.border,
     paddingHorizontal: space(2),
     paddingVertical: space(1.5)
   },

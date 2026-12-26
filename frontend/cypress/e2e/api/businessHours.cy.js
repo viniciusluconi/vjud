@@ -29,8 +29,7 @@ describe('API: business hours', () => {
     })
   })
 
-  // Name over 140 chars hits the DB check constraint and 500s.
-  it.skip('rejects a name over the length limit', () => {
+  it('rejects a name over the length limit', () => {
     cy.api('POST', '/api/v1/business-hours', {
       name: 'x'.repeat(300), is_always_open: true
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -39,8 +38,7 @@ describe('API: business hours', () => {
     })
   })
 
-  // Nothing validates the hours payload, so garbage clock values are stored as is.
-  it.skip('rejects malformed opening hours', () => {
+  it('rejects malformed opening hours', () => {
     cy.api('POST', '/api/v1/business-hours', {
       name: `${name}-badhours`,
       is_always_open: false,
@@ -115,6 +113,18 @@ describe('API: business hours', () => {
     })
   })
 
+  it('keeps the default business hours until another is chosen', () => {
+    cy.setDefaultBusinessHours(String(bhId))
+    cy.api('DELETE', `/api/v1/business-hours/${bhId}`, null, { failOnStatusCode: false })
+      .then(({ status, body }) => {
+        expect(status).to.eq(409)
+        expect(body.error_type).to.eq('ConflictException')
+        expect(body.message).to.match(/default/i)
+      })
+    cy.api('GET', `/api/v1/business-hours/${bhId}`).its('status').should('eq', 200)
+    cy.setDefaultBusinessHours('')
+  })
+
   it('404s on business hours that do not exist', () => {
     cy.api('GET', '/api/v1/business-hours/99999999', null, { failOnStatusCode: false })
       .then(({ status, body }) => {
@@ -131,8 +141,7 @@ describe('API: business hours', () => {
       })
   })
 
-  // Update of a missing row 500s instead of reporting it as not found.
-  it.skip('404s on an update of business hours that do not exist', () => {
+  it('404s on an update of business hours that do not exist', () => {
     cy.api('PUT', '/api/v1/business-hours/99999999', {
       name: 'ghost', is_always_open: true
     }, { failOnStatusCode: false }).then(({ status, body }) => {

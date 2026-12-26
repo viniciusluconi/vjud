@@ -104,7 +104,8 @@ type SendMeta struct {
 
 // LinkedSender sends from a linked device of the number's WhatsApp Business app.
 type LinkedSender interface {
-	NewMessageID(inboxID int) (string, error)
+	// MessageID is the ID the message goes out with: the one of an earlier try WhatsApp did not confirm, or a new one.
+	MessageID(inboxID int, messageUUID string) (string, error)
 	SendText(ctx context.Context, inboxID int, id, messageUUID, toPhone, text string) error
 	SendMedia(ctx context.Context, inboxID int, id, messageUUID, toPhone string, media linked.Media) error
 }
@@ -201,6 +202,11 @@ func (w *WhatsApp) send(message models.OutboundMessage) error {
 		return fmt.Errorf("missing recipient phone number on outbound message")
 	}
 
+	if meta.ViaLinkedDevice {
+		// The device sends one message at a time, so it counts the time of each from its turn.
+		return w.sendLinked(context.Background(), meta, message)
+	}
+
 	timeout := MetaCallTimeout
 	if len(message.Attachments) > 0 {
 		timeout = attachmentSendTimeout
@@ -208,11 +214,7 @@ func (w *WhatsApp) send(message models.OutboundMessage) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	if meta.ViaLinkedDevice {
-		return w.sendLinked(ctx, meta, message)
-	}
-
-	acc := w.config.Account()
+	acc := w.config.Account().ForMessage(message.UUID)
 	var sourceID string
 
 	switch {
@@ -243,7 +245,7 @@ func (w *WhatsApp) sendLinked(ctx context.Context, meta SendMeta, message models
 	if w.linked == nil {
 		return linked.ErrNotReady
 	}
-	id, err := w.linked.NewMessageID(w.id)
+	id, err := w.linked.MessageID(w.id, message.UUID)
 	if err != nil {
 		return err
 	}
@@ -262,10 +264,10 @@ func (w *WhatsApp) sendLinked(ctx context.Context, meta SendMeta, message models
 	if len(message.Attachments) > 1 {
 		return fmt.Errorf("whatsapp accepts one attachment per message, got %d", len(message.Attachments))
 	}
-	if bad := rejectedAttachments(message.Attachments); len(bad) > 0 {
-		return fmt.Errorf("WhatsApp can't send these files: %s", strings.Join(bad, ", "))
-	}
 	att := message.Attachments[0]
+	if err := RejectMedia(att.Name, att.ContentType, att.Size); err != nil {
+		return err
+	}
 	media := linked.Media{
 		Type:     mediaTypeForAttachment(att),
 		Data:     att.Content,
@@ -311,11 +313,11 @@ func (w *WhatsApp) sendAttachment(ctx context.Context, acc whatsapp.Account, met
 	if len(message.Attachments) > 1 {
 		return "", fmt.Errorf("whatsapp accepts one attachment per message, got %d", len(message.Attachments))
 	}
-	if bad := rejectedAttachments(message.Attachments); len(bad) > 0 {
-		return "", fmt.Errorf("WhatsApp can't send these files: %s", strings.Join(bad, ", "))
+	att := message.Attachments[0]
+	if err := RejectMedia(att.Name, att.ContentType, att.Size); err != nil {
+		return "", err
 	}
 
-	att := message.Attachments[0]
 	contentType, mediaType := att.ContentType, mediaTypeForAttachment(att)
 	// Meta plays an Ogg Opus file sent with the voice flag as a voice message.
 	if _, ok := voiceNoteFor(att); ok {
@@ -333,13 +335,38 @@ func SupportsCaption(contentType string) bool {
 	return mediaTypeForAttachment(attachment.Attachment{ContentType: contentType}) != "audio"
 }
 
-// RejectMediaReason returns why WhatsApp won't accept the file, or an empty string when it will.
-func RejectMediaReason(name, contentType string, size int) string {
-	reasons := rejectedAttachments([]attachment.Attachment{{Name: name, ContentType: contentType, Size: size}})
-	if len(reasons) == 0 {
-		return ""
+// MediaError says why WhatsApp does not take a file. People read the text of Key, which takes the name and, for a
+// file too large, the size in MB it can have.
+type MediaError struct {
+	Key    string
+	Name   string
+	MaxMB  int
+	reason string
+}
+
+func (e *MediaError) Error() string {
+	return fmt.Sprintf("WhatsApp can't send %s: %s", e.Name, e.reason)
+}
+
+// RejectMedia returns a *MediaError when WhatsApp won't take the file.
+func RejectMedia(name, contentType string, size int) error {
+	mime := normalizeMIME(contentType)
+	if mime == "image/webp" {
+		return &MediaError{Key: "conversation.whatsapp.error.webp", Name: name, reason: "WebP images aren't supported. Convert to JPEG or PNG"}
 	}
-	return reasons[0]
+	if _, ok := supportedMediaMIMETypes[mime]; !ok {
+		return &MediaError{Key: "conversation.whatsapp.error.fileType", Name: name, reason: "unsupported type " + contentType}
+	}
+	mediaType := mediaTypeForAttachment(attachment.Attachment{ContentType: contentType})
+	if max := maxMediaBytes(mediaType); size > max {
+		return &MediaError{
+			Key:    "conversation.whatsapp.fileSizeExceeded",
+			Name:   name,
+			MaxMB:  max / (1024 * 1024),
+			reason: fmt.Sprintf("%s exceeds the %s %s limit", humanBytes(size), humanBytes(max), mediaType),
+		}
+	}
+	return nil
 }
 
 func parseSendMeta(raw json.RawMessage) (SendMeta, error) {
@@ -372,26 +399,6 @@ func textBody(m models.OutboundMessage) string {
 		return m.TextContent
 	}
 	return m.Content
-}
-
-func rejectedAttachments(atts []attachment.Attachment) []string {
-	var reasons []string
-	for _, att := range atts {
-		mime := normalizeMIME(att.ContentType)
-		if mime == "image/webp" {
-			reasons = append(reasons, fmt.Sprintf("%s (WebP images aren't supported. Convert to JPEG or PNG)", att.Name))
-			continue
-		}
-		if _, ok := supportedMediaMIMETypes[mime]; !ok {
-			reasons = append(reasons, fmt.Sprintf("%s (unsupported type %s)", att.Name, att.ContentType))
-			continue
-		}
-		mediaType := mediaTypeForAttachment(att)
-		if max := maxMediaBytes(mediaType); att.Size > max {
-			reasons = append(reasons, fmt.Sprintf("%s (%s exceeds the %s %s limit)", att.Name, humanBytes(att.Size), humanBytes(max), mediaType))
-		}
-	}
-	return reasons
 }
 
 func maxMediaBytes(mediaType string) int {

@@ -17,47 +17,46 @@
         />
       </div>
       <div
-        class="flex w-max min-w-[183px] max-w-[260px] flex-col rounded-2xl border border-black/10 bg-popover p-1 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
+        :class="[MENU_SURFACE, 'flex w-max min-w-[183px] flex-col p-1']"
       >
         <ContextMenuItem
           v-if="showWhatsAppActions"
-          :class="ITEM_CLASS"
           :disabled="!capabilities.reply"
           @select="emit('reply')"
         >
           <IconReply aria-hidden="true" />
           {{ t('conversation.message.reply') }}
         </ContextMenuItem>
-        <ContextMenuItem v-if="capabilities.copy" :class="ITEM_CLASS" @select="emit('copy')">
+        <ContextMenuItem v-if="capabilities.copy" @select="emit('copy')">
           <IconContentCopy aria-hidden="true" />
           {{ t('globals.terms.copy') }}
         </ContextMenuItem>
         <ContextMenuItem
           v-if="showWhatsAppActions"
-          :class="ITEM_CLASS"
           :disabled="!capabilities.react"
           @select="emit('moreReactions')"
         >
-          <IconAddReaction aria-hidden="true" />
+          <IconMood aria-hidden="true" />
           {{ t('conversation.message.react') }}
         </ContextMenuItem>
-        <ContextMenuItem v-if="capabilities.forward" :class="ITEM_CLASS" @select="emit('forward')">
+        <ContextMenuItem v-if="capabilities.download" @select="emit('download')">
+          <IconDownload aria-hidden="true" />
+          {{ t('conversation.document.downloadAction') }}
+        </ContextMenuItem>
+        <ContextMenuItem v-if="capabilities.forward" @select="emit('forward')">
           <IconForward aria-hidden="true" />
           {{ t('conversation.message.forward') }}
         </ContextMenuItem>
         <template v-if="canDeleteNote">
-          <ContextMenuSeparator class="mx-2 my-1" />
-          <ContextMenuItem
-            :class="[ITEM_CLASS, 'text-destructive focus:text-destructive']"
-            @select="emit('deleteNote')"
-          >
+          <ContextMenuSeparator />
+          <ContextMenuItem @select="emit('deleteNote')">
             <IconDelete aria-hidden="true" />
             {{ t('conversation.deletePrivateNote') }}
           </ContextMenuItem>
         </template>
         <p
           v-if="capabilities.blockedReason"
-          class="border-t border-border px-2.5 pb-1.5 pt-2 text-xs leading-4 text-muted-foreground"
+          class="mx-2 mt-1 max-w-[230px] border-t px-1 pb-1.5 pt-2 text-xs leading-4 text-muted-foreground"
         >
           {{ blockedHint }}
         </p>
@@ -69,11 +68,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
 import { ContextMenuItem as ContextMenuItemPrimitive } from 'reka-ui'
 import {
   ContextMenu,
@@ -83,16 +83,23 @@ import {
   ContextMenuTrigger
 } from '@shared-ui/components/ui/context-menu'
 import MessageReactionBar from './MessageReactionBar.vue'
-
-// WhatsApp's message menu: 36px rows with 12px corners inside a 16px-cornered panel, 18px icons.
-const ITEM_CLASS = 'cursor-pointer'
+import { MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   capabilities: { type: Object, required: true },
   currentReaction: { type: String, default: '' },
   canDeleteNote: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:open', 'reply', 'react', 'moreReactions', 'forward', 'copy', 'deleteNote'])
+const emit = defineEmits([
+  'update:open',
+  'reply',
+  'react',
+  'moreReactions',
+  'forward',
+  'copy',
+  'download',
+  'deleteNote'
+])
 
 const { t } = useI18n()
 
@@ -100,7 +107,12 @@ const { t } = useI18n()
 const showWhatsAppActions = computed(() => props.capabilities.reply || !!props.capabilities.blockedReason)
 
 const enabled = computed(
-  () => props.capabilities.menu || props.capabilities.copy || props.capabilities.forward || props.canDeleteNote
+  () =>
+    props.capabilities.menu ||
+    props.capabilities.copy ||
+    props.capabilities.download ||
+    props.capabilities.forward ||
+    props.canDeleteNote
 )
 
 const blockedHint = computed(() => {

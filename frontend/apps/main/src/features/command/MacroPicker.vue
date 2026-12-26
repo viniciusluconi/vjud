@@ -3,7 +3,7 @@
   <CommandGroup v-if="macros.length" class="flex h-full min-h-0 flex-col">
     <div class="min-h-0 flex-1">
       <div class="grid h-full min-h-0 grid-cols-12">
-        <div class="col-span-4 h-full min-h-0 overflow-y-auto border-r border-border/70 pr-2">
+        <div class="col-span-4 h-full min-h-0 overflow-y-auto border-r pr-2">
           <CommandItem
             v-for="macro in macros"
             :key="macro.value"
@@ -23,32 +23,32 @@
               <Spinner :absolute="false" />
             </div>
             <div v-else-if="replyContent" class="space-y-2">
-              <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <p class="text-sm font-semibold tracking-label text-muted-foreground">
                 {{ $t('command.replyPreview') }}
               </p>
               <Letter
                 :key="highlightedMacro?.value"
                 :html="replyContent"
                 :allowedSchemas="['cid', 'https', 'http', 'mailto']"
-                class="native-html min-h-[120px] w-full overflow-auto rounded-lg border bg-background p-4 shadow-sm"
+                class="native-html min-h-[120px] w-full overflow-auto rounded-lg bg-muted p-4"
               />
             </div>
 
             <div v-if="otherActions.length > 0" class="space-y-2">
-              <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <p class="text-sm font-semibold tracking-label text-muted-foreground">
                 {{ $t('globals.terms.action', 2) }}
               </p>
               <div class="grid gap-2 sm:grid-cols-2">
                 <div
                   v-for="action in otherActions"
                   :key="action.type"
-                  class="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm"
+                  class="flex min-w-0 items-center gap-3 rounded-lg bg-muted px-3 py-2.5 text-sm"
                 >
-                  <div
-                    class="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-background text-muted-foreground shadow-sm"
-                  >
-                    <component :is="ACTION_ICONS[action.type] || IconSell" class="size-3.5 shrink-0" />
-                  </div>
+                  <component
+                    :is="ACTION_ICONS[action.type] || IconSell"
+                    class="size-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span class="truncate">{{ actionLabel(action) }}</span>
                 </div>
               </div>
@@ -56,7 +56,7 @@
 
             <div
               v-if="!contentPending && !replyContent && otherActions.length === 0"
-              class="flex min-h-40 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/20"
+              class="flex min-h-40 flex-1 flex-col items-center justify-center gap-2"
             >
               <p class="text-sm text-muted-foreground">
                 {{ $t('command.selectAMacro') }}
@@ -77,11 +77,11 @@ import { computed, ref, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Letter } from 'vue-letter'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconKeep from '~icons/material-symbols/keep-outline'
-import IconPerson from '~icons/material-symbols/person-outline'
-import IconRocketLaunch from '~icons/material-symbols/rocket-launch-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconRocketLaunch from '~icons/material-symbols/rocket-launch-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { CommandGroup, CommandItem } from '@shared-ui/components/ui/command'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { handleHTTPError } from '@shared-ui/utils/http.js'

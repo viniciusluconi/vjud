@@ -75,7 +75,7 @@ func (m *Manager) Create(name, messageContent string, userID, teamID *int, visib
 	err := m.q.Create.Get(&createdMacro, name, messageContent, userID, teamID, visibility, pq.StringArray(visibleWhen), actions)
 	if err != nil {
 		m.lo.Error("error creating macro", "error", err)
-		return models.Macro{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Macro{}, dbutil.WriteError(m.i18n, err)
 	}
 	return createdMacro, nil
 }
@@ -86,7 +86,7 @@ func (m *Manager) Update(id int, name, messageContent string, userID, teamID *in
 	err := m.q.Update.Get(&updatedMacro, id, name, messageContent, userID, teamID, visibility, pq.StringArray(visibleWhen), actions)
 	if err != nil {
 		m.lo.Error("error updating macro", "error", err)
-		return models.Macro{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Macro{}, dbutil.WriteError(m.i18n, err)
 	}
 	return updatedMacro, nil
 }

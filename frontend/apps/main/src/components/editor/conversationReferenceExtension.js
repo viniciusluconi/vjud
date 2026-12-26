@@ -1,10 +1,12 @@
 import Mention from '@tiptap/extension-mention'
+import { SUGGESTION_PRIORITY } from './extensions/SendOnEnter'
 
 export const conversationReferenceHref = (uuid) =>
   `/inboxes/all/conversation/${encodeURIComponent(uuid)}`
 
 export const ConversationReference = Mention.extend({
   name: 'conversationReference',
+  priority: SUGGESTION_PRIORITY,
   // Link's a[href] mark rule is registered first at the default priority and would swallow the anchor.
   parseHTML: () => [{ tag: 'a.ld-conversation-reference', priority: 51 }],
   renderText: ({ node }) => `#${node.attrs.label}`,

@@ -69,12 +69,7 @@ save('abertura-escura.png', symbol(BRAND, { size: 448, share: 1, color: colors.d
 
 // The tabs, which the iPhone paints: an icon as it is and, while its tab is open, filled.
 const TAB = 28
-for (const name of [
-  'house',
-  'envelope-simple',
-  'chats-circle',
-  'dots-three-circle'
-]) {
+for (const name of ['house', 'envelope-simple', 'chats-circle', 'dots-three-circle']) {
   for (const [end, style] of Object.entries({ '': '', '-aberta': '-fill' })) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${phosphor[name + style].body}</svg>`
     for (const scale of [1, 2, 3])
@@ -198,5 +193,10 @@ const background =
 save('fundo-conversa.png', background, TILE.width)
 save('fundo-conversa@2x.png', background, TILE.width * 2)
 save('fundo-conversa@3x.png', background, TILE.width * 3)
+
+// The web paints the same drawing behind its conversations, as a mask (`.chat-wallpaper` in main.scss).
+const web = path.resolve(__dirname, '../../frontend/shared-ui/assets/images')
+fs.mkdirSync(web, { recursive: true })
+fs.writeFileSync(path.join(web, 'chat-doodle.svg'), `${background}\n`)
 
 console.log('Imagens gravadas em assets/images')

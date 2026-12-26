@@ -271,7 +271,7 @@ export function Chip({
   onLongPress?: () => void
 }) {
   const styles = useStyles()
-  const color = active ? 'primary' : 'mutedForeground'
+  const color = active ? 'chosenForeground' : 'mutedForeground'
   return (
     <Pressable
       onPress={(event) => {
@@ -362,6 +362,6 @@ const useStyles = createStyles((colors, { scheme }) => ({
     borderColor: colors.border
   },
   chipText: { flexShrink: 1 },
-  chipActive: { backgroundColor: colors.accent, borderColor: withAlpha(colors.primary, 0.25) },
+  chipActive: { backgroundColor: colors.chosen, borderColor: 'transparent' },
   chipPressed: { opacity: 0.6 }
 }))

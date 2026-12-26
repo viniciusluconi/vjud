@@ -24,6 +24,17 @@ export default class MessageCache {
         conv.pages.set(page, [...(conv.pages.get(page) || []), ...uniqueMsgs])
     }
 
+    // Forgets a conversation's history to load it again from the first page. Pending sends stay.
+    restart (convId) {
+        const conv = this._getOrCreateConversation(convId)
+        const pending = this._allMessages(convId).filter(message => message.uuid.startsWith('pending-'))
+        conv.snapshot = []
+        conv.pages.clear()
+        conv.recoveryUpdates.clear()
+        if (pending.length) conv.pages.set(1, pending)
+        conv.lastFetchedPage = 0
+    }
+
     // Pending sends stay live while cached history waits for a fresh first page.
     invalidate () {
         for (const [convId, conv] of this.cache) {

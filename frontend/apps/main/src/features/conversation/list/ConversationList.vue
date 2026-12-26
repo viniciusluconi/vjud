@@ -3,7 +3,7 @@
     <!-- Header, laid out as WhatsApp's chat list: title, then menu and new conversation. -->
     <div class="flex h-16 shrink-0 items-center gap-2 px-5 max-lg:pl-1 max-lg:pr-3">
       <SidebarTrigger v-if="isMobile" class="cursor-pointer" />
-      <h1 class="min-w-0 flex-1 truncate text-xl font-bold text-foreground" :title="title">
+      <h1 class="min-w-0 flex-1 truncate text-[22px] font-bold leading-7 text-brand" :title="title">
         {{ title }}
       </h1>
       <DropdownMenu>
@@ -12,7 +12,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            :class="HEADER_BUTTON_CLASS"
+            class="shrink-0 max-lg:size-11"
             :aria-label="t('globals.messages.moreActions')"
           >
             <IconMoreVert aria-hidden="true" />
@@ -34,7 +34,7 @@
           <Button
             type="button"
             size="icon"
-            class="shrink-0 shadow-none max-lg:size-11"
+            class="shrink-0 max-lg:size-11"
             :aria-label="t('conversation.newConversation')"
             @click="openNewConversation"
           >
@@ -45,48 +45,55 @@
       </Tooltip>
     </div>
 
-    <!-- Search: filters the conversations already loaded, as you type. -->
+    <!-- Search: filters the conversations already loaded as you type, then brings the server's results. -->
     <div class="shrink-0 px-5 pb-2.5 pt-0.5">
       <SearchInput
         v-model="searchTerm"
         :placeholder="t('conversation.search')"
         :clear-label="t('globals.messages.clearSearch')"
-        input-class="h-10 rounded-full pl-12 max-lg:h-11"
-        icon-class="left-4"
+        :loading="searching"
         @keydown.esc="searchTerm = ''"
+        @keydown.enter="openFirstResult"
       />
     </div>
 
-    <!-- WhatsApp's filter chips, one per inbox: the list shows only that inbox's conversations. -->
-    <div
-      v-if="inboxChips.length > 1"
-      role="group"
-      :aria-label="t('globals.terms.inbox', 2)"
-      class="-mt-0.5 flex shrink-0 gap-2 overflow-x-auto px-5 pb-1.5 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      <button
-        type="button"
-        :class="[CHIP_CLASS, !selectedInboxID ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS]"
-        :aria-pressed="!selectedInboxID"
-        @click="conversationStore.setListInbox(null)"
-      >
-        {{ t('globals.messages.all') }}
-      </button>
-      <button
-        v-for="inbox in inboxChips"
-        :key="inbox.id"
-        type="button"
-        :class="[CHIP_CLASS, selectedInboxID === inbox.id ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS]"
-        :aria-pressed="selectedInboxID === inbox.id"
-        @click="conversationStore.setListInbox(selectedInboxID === inbox.id ? null : inbox)"
-      >
-        <component
-          :is="chipIcon(inbox.channel).icon"
-          :class="['size-4 shrink-0', chipIcon(inbox.channel).class]"
-          aria-hidden="true"
-        />
-        {{ inbox.name }}
-      </button>
+    <!-- WhatsApp's filter chips, one at a time: everything, what is unread, one inbox's conversations, or the list
+         picked in the menu that ends the row. -->
+    <div role="group" :aria-label="t('globals.terms.filter', 2)" class="flex shrink-0 gap-2 px-5 pb-1.5">
+      <div class="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button type="button" :class="CHIP_CLASS" :aria-pressed="showsAll" @click="showAll">
+          {{ t('conversation.filter.all') }}
+        </button>
+        <button
+          type="button"
+          :class="CHIP_CLASS"
+          :aria-pressed="unreadOnly"
+          @click="unreadOnly ? showAll() : conversationStore.showUnreadOnly()"
+        >
+          {{ t('conversation.filter.unread') }}
+          <span v-if="unreadCount" class="text-xs font-normal tabular-nums">{{ unreadCount }}</span>
+        </button>
+        <button v-if="shownList" type="button" :class="CHIP_CLASS" aria-pressed="true" @click="showAll">
+          <component :is="shownList.icon" class="!size-4" aria-hidden="true" />
+          <span class="max-w-48 truncate">{{ shownList.name }}</span>
+        </button>
+        <button
+          v-for="inbox in inboxChips.length > 1 ? inboxChips : []"
+          :key="inbox.id"
+          type="button"
+          :class="CHIP_CLASS"
+          :aria-pressed="selectedInboxID === inbox.id"
+          @click="selectedInboxID === inbox.id ? showAll() : conversationStore.setListInbox(inbox)"
+        >
+          <component
+            :is="CHANNEL_ICONS[inbox.channel]"
+            :class="['!size-4', CHIP_ICON_CLASSES[inbox.channel]]"
+            aria-hidden="true"
+          />
+          {{ inbox.name }}
+        </button>
+      </div>
+      <ConversationListMenu />
     </div>
 
     <PushNotificationsBanner v-if="!isSearching" />
@@ -95,42 +102,31 @@
     <ConversationBulkActionToolbar v-if="hasSelection && canBulkAct && !isSearching" />
 
     <!-- Content -->
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2 pt-[7px]">
-      <!-- The AI assistants' conversations with the team stay pinned first. -->
-      <AIThreadRows v-if="!isSearching" />
-
-      <!-- The full search also finds conversations that are not loaded in the list. -->
-      <router-link
-        v-if="canSearchEverywhere"
-        :to="searchRoute"
-        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
-      >
-        <span
-          class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary"
-          aria-hidden="true"
-        >
-          <IconSearch class="size-5" />
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="block truncate font-medium">{{ t('conversation.searchEverywhere') }}</span>
-          <span class="block truncate text-muted-foreground">“{{ trimmedSearchTerm }}”</span>
-        </span>
-      </router-link>
+    <div
+      ref="listEl"
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2 pt-[7px]"
+      @scroll.passive="loadNearEnd"
+    >
+      <!-- The AI assistants' conversations with the team stay pinned first. They are in no inbox or other list. -->
+      <AIThreadRows v-if="!isSearching && (showsAll || unreadOnly)" :unread-only="unreadOnly" />
 
       <EmptyList
         v-if="showEmpty"
         key="empty"
         class="px-4 py-8"
-        :title="t('conversation.noConversationsFound')"
-        :icon="IconInbox"
-      />
+        :title="unreadOnly ? t('conversation.noUnread') : t('conversation.noConversationsFound')"
+        :icon="unreadOnly ? IconMarkChatRead : IconInbox"
+      >
+        <Button v-if="!showsAll" type="button" variant="link" class="mt-2" @click="showAll">
+          {{ t('conversation.seeAll') }}
+        </Button>
+      </EmptyList>
 
       <EmptyList
         v-if="showNoMatches"
         key="no-matches"
         class="px-4 py-8"
         :title="t('globals.messages.noResultsFor', { query: trimmedSearchTerm })"
-        message=""
         :icon="IconSearchOff"
       />
 
@@ -143,6 +139,10 @@
         :icon="IconFeedback"
       />
 
+      <ListSectionTitle v-if="isSearching && (rows.length || foundElsewhere.length)">
+        {{ t('globals.terms.conversation', 2) }}
+      </ListSectionTitle>
+
       <!-- 4px between the rounded cards, as in WhatsApp. -->
       <div v-if="!hasErrored && !conversationStore.conversations.loading" class="flex flex-col gap-1">
         <template v-for="conversation in rows" :key="conversation.uuid">
@@ -150,11 +150,19 @@
           <ConversationListItem
             v-else
             :conversation="conversation"
-            :currentConversation="noneOpen ? null : conversationStore.current"
+            :open-uuid="route.params.uuid"
             :contactFullName="conversationStore.getContactFullName(conversation.uuid)"
             :selectable="!isSearching"
+            :term="trimmedSearchTerm"
           />
         </template>
+        <ListSearchRow
+          v-for="conversation in foundElsewhere"
+          :key="conversation.uuid"
+          :item="conversation"
+          :term="foundConversations.searchedTerm"
+          :now="now"
+        />
       </div>
 
       <!-- A whole number typed in the search: write to it without going through "new conversation". -->
@@ -168,46 +176,72 @@
         @pick-number="openTyped(typedNumber.pickNumber())"
       />
 
+      <!-- Over a list that is only part of the conversations, the search stays in it; the full one looks in all of them. -->
+      <router-link
+        v-if="canSearchEverywhere"
+        :to="searchRoute"
+        class="flex h-[72px] items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] text-sm text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
+      >
+        <span
+          class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+          aria-hidden="true"
+        >
+          <IconSearch class="size-6" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-base leading-[21px]">{{ t('conversation.searchEverywhere') }}</span>
+          <span class="mt-0.5 block truncate text-sm leading-5 text-muted-foreground">“{{ trimmedSearchTerm }}”</span>
+        </span>
+      </router-link>
+
+      <template v-if="foundMessages.results.length">
+        <ListSectionTitle>{{ t('globals.terms.message', 2) }}</ListSectionTitle>
+        <div class="flex flex-col gap-1">
+          <ListSearchRow
+            v-for="message in foundMessages.results"
+            :key="message.uuid"
+            :item="message"
+            is-message
+            :term="foundMessages.searchedTerm"
+            :now="now"
+          />
+        </div>
+        <div v-if="foundMessages.hasMore" ref="moreMessages" class="flex h-14 items-center justify-center">
+          <Spinner v-if="foundMessages.loadingMore" size="sm" variant="muted" :absolute="false" />
+        </div>
+      </template>
+
+      <div
+        v-if="searchFailed"
+        class="flex flex-col items-center gap-3 px-6 py-8 text-center text-sm text-muted-foreground"
+        role="alert"
+      >
+        <p>{{ t('globals.messages.somethingWentWrong') }}</p>
+        <Button type="button" variant="outline" size="sm" @click="searchServer">
+          {{ t('globals.terms.tryAgain') }}
+        </Button>
+      </div>
+
       <div v-if="conversationStore.conversations.loading" class="flex flex-col gap-1">
         <ConversationListItemSkeleton v-for="i in 12" :key="i" :index="i - 1" />
       </div>
 
-      <!-- Load More -->
+      <!-- Older conversations come as the list is scrolled; the button is for when that fails. -->
       <div
-        v-if="
-          !isSearching &&
-          !hasErrored &&
-          (conversationStore.conversations.hasMore || hasConversations)
-        "
-        class="flex justify-center items-center p-5"
+        v-if="!isSearching && !hasErrored && conversationStore.conversations.hasMore"
+        class="flex h-14 items-center justify-center"
       >
+        <Spinner v-if="conversationStore.conversations.fetching" size="sm" variant="muted" :absolute="false" />
         <Button
-          v-if="conversationStore.conversations.hasMore"
+          v-else
           type="button"
           variant="ghost"
           size="sm"
+          class="max-md:h-11"
           @click="conversationStore.fetchNextConversations"
-          :disabled="conversationStore.conversations.fetching"
-          :aria-busy="conversationStore.conversations.fetching || undefined"
-          class="text-muted-foreground max-md:h-11"
         >
-          <IconProgressActivity
-            v-if="conversationStore.conversations.fetching"
-            class="animate-spin"
-            aria-hidden="true"
-          />
-          {{
-            conversationStore.conversations.fetching
-              ? t('globals.terms.loading')
-              : t('globals.terms.loadMore')
-          }}
+          {{ t('globals.terms.loadMore') }}
         </Button>
-        <p
-          class="text-sm text-muted-foreground"
-          v-else-if="conversationStore.conversationsList.length > 10"
-        >
-          {{ $t('conversation.allLoaded') }}
-        </p>
       </div>
     </div>
 
@@ -216,20 +250,19 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconFeedback from '~icons/material-symbols/feedback-outline'
-import IconInbox from '~icons/material-symbols/inbox-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconWebsite from '~icons/material-symbols/language'
-import IconKeyboard from '~icons/material-symbols/keyboard-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconSearchOff from '~icons/material-symbols/search-off-outline'
-import { Button } from '@shared-ui/components/ui/button'
+import { useIntersectionObserver, useNow } from '@vueuse/core'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
+import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
+import IconMarkChatRead from '~icons/material-symbols/mark-chat-read-outline-rounded'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
+import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -239,47 +272,46 @@ import {
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
+import { cn } from '@shared-ui/lib/utils'
 import { useIsMobile } from '@shared-ui/composables'
+import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useConversationStore } from '@/stores/conversation'
 import { useTeamStore } from '@/stores/team'
 import { useInboxStore } from '@/stores/inbox'
 import { useJunoStore } from '@/stores/juno'
-import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
+import { useConversationLists } from '@/composables/useConversationLists'
 import { useEmitter } from '@/composables/useEmitter'
 import { useKeyboardShortcutsDialog } from '@/composables/useKeyboardShortcutsDialog'
+import { CHANNEL_ICONS } from '@/constants/channelIcons'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents'
 import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
 import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
 import ConversationListItem from '@/features/conversation/list/ConversationListItem.vue'
+import ConversationListMenu from '@/features/conversation/list/ConversationListMenu.vue'
 import ConversationListItemSkeleton from '@/features/conversation/list/ConversationListItemSkeleton.vue'
 import PushNotificationsBanner from '@/features/conversation/list/PushNotificationsBanner.vue'
+import ListSearchRow from '@/features/conversation/list/ListSearchRow.vue'
+import ListSectionTitle from '@/features/conversation/list/ListSectionTitle.vue'
 import { conversationMatchesSearch } from '@/features/conversation/list/conversationSearch'
 import NewChatPanel from '@/features/conversation/newChat/NewChatPanel.vue'
 import TypedNumberResults from '@/features/conversation/newChat/TypedNumberResults.vue'
 import { useTypedNumberChat } from '@/features/conversation/newChat/useTypedNumberChat.js'
 import AIThreadRows from '@/features/aiThread/AIThreadRows.vue'
 import JunoListItem from '@/features/juno/JunoListItem.vue'
-import { previewText, withJunoRow } from '@/features/juno/junoMessages'
+import { withJunoRow } from '@/features/juno/junoMessages'
+import { emptyFilters, toFiltersJSON } from '@/features/search/searchFilters'
+import { usePagedSearch } from '@/features/search/usePagedSearch'
+import api from '@/api'
 
-const HEADER_BUTTON_CLASS =
-  'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground max-lg:size-11'
-// The full search page needs at least this many characters.
-const MIN_FULL_SEARCH_LENGTH = 3
+// The server needs at least this many characters.
+const MIN_SEARCH_LENGTH = 3
+const FOUND_PER_PAGE = 20
+const LOAD_MORE_DISTANCE = 400
 
-const CHIP_CLASS =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-9'
-const CHIP_IDLE_CLASS =
-  'border-input text-muted-foreground can-hover:hover:bg-[var(--chat-hover)]'
-const CHIP_ACTIVE_CLASS = 'border-primary/30 bg-accent text-primary'
+const CHIP_CLASS = cn(buttonVariants({ variant: 'chip', size: 'sm' }), 'shrink-0 gap-1.5 px-3 max-lg:h-9')
 
-// Each chip shows where its inbox's conversations come from: the website's chat, WhatsApp or e-mail.
-const CHIP_ICONS = {
-  livechat: { icon: IconWebsite, class: '' },
-  whatsapp: { icon: WhatsAppIcon, class: 'text-[#25D366]' },
-  email: { icon: IconMail, class: '' }
-}
-const chipIcon = (channel) => CHIP_ICONS[channel] || CHIP_ICONS.email
+const CHIP_ICON_CLASSES = { whatsapp: 'text-brand' }
 
 const conversationStore = useConversationStore()
 const inboxStore = useInboxStore()
@@ -287,10 +319,6 @@ const teamStore = useTeamStore()
 const junoStore = useJunoStore()
 const router = useRouter()
 const route = useRoute()
-// With Juno's or an AI assistant's conversation, or a chat not started yet, open, no customer's row is the current one.
-const noneOpen = computed(() =>
-  ['inbox-ai-conversation', 'inbox-juno-conversation', 'inbox-new-conversation'].includes(route.name)
-)
 const emitter = useEmitter()
 const isMobile = useIsMobile()
 const shortcutsDialog = useKeyboardShortcutsDialog()
@@ -315,6 +343,14 @@ const inboxChips = computed(() =>
     .map((inbox) => ({ id: inbox.id, name: inbox.name, channel: inbox.channel }))
     .sort((a, b) => a.id - b.id)
 )
+const unreadOnly = computed(() => conversationStore.conversations.unreadOnly)
+const { shown: shownList } = useConversationLists()
+const showsAll = computed(() => !selectedInboxID.value && !unreadOnly.value && !shownList.value)
+const showAll = () => conversationStore.setListInbox(null)
+const unreadCount = computed(() => {
+  const count = conversationStore.sidebarCounts.unread
+  return count > 99 ? '99+' : count
+})
 inboxStore.fetchInboxes()
 // A remembered chip can point at an inbox since deleted or renamed: drop it or refresh its name.
 watch(
@@ -323,7 +359,7 @@ watch(
     const selected = conversationStore.conversations.inbox
     if (!selected || !inboxes.length) return
     const inbox = inboxes.find((item) => item.id === selected.id)
-    if (!inbox) conversationStore.setListInbox(null)
+    if (!inbox) showAll()
     else if (inbox.name !== selected.name || inbox.channel !== selected.channel) {
       conversationStore.setListInbox(inbox, false)
     }
@@ -334,20 +370,68 @@ watch(
 const searchTerm = ref('')
 const trimmedSearchTerm = computed(() => searchTerm.value.trim())
 const isSearching = computed(() => trimmedSearchTerm.value.length > 0)
+
+// As in WhatsApp, the search brings conversations that are not loaded, and messages. In one inbox, only its own; the
+// other lists have no such filter on the server.
+const now = useNow({ interval: 60000 })
+const searchesServer = computed(() => showsAll.value || selectedInboxID.value > 0)
+const serverTerm = computed(() => (searchesServer.value ? trimmedSearchTerm.value : ''))
+const askServer = (search) => (page) =>
+  search({
+    ...page,
+    page_size: FOUND_PER_PAGE,
+    filters: toFiltersJSON({ ...emptyFilters(), inbox: selectedInboxID.value || '' }) || undefined
+  })
+const searchOptions = { minLength: MIN_SEARCH_LENGTH }
+const foundConversations = reactive(usePagedSearch(serverTerm, askServer(api.searchConversations), searchOptions))
+const foundMessages = reactive(usePagedSearch(serverTerm, askServer(api.searchMessages), searchOptions))
+const searching = computed(() => foundConversations.loading || foundMessages.loading)
+const searchFailed = computed(() => foundConversations.failed || foundMessages.failed)
+const searchServer = () => {
+  foundConversations.search()
+  foundMessages.search()
+}
+watch(selectedInboxID, searchServer)
+const moreMessages = ref(null)
+useIntersectionObserver(moreMessages, ([entry]) => entry?.isIntersecting && foundMessages.loadMore())
+
 const visibleConversations = computed(() => {
   const list = conversationStore.conversationsList
   if (!isSearching.value) return list
-  return list.filter((conversation) => conversationMatchesSearch(conversation, trimmedSearchTerm.value))
+  const found = new Set(foundConversations.results.map(({ uuid }) => uuid))
+  return list.filter(
+    (conversation) => found.has(conversation.uuid) || conversationMatchesSearch(conversation, trimmedSearchTerm.value)
+  )
+})
+const foundElsewhere = computed(() => {
+  const loaded = new Set(conversationStore.conversationsList.map(({ uuid }) => uuid))
+  return foundConversations.results.filter(({ uuid }) => !loaded.has(uuid))
 })
 
-// The conversation with Juno is a row from its first message until it is deleted. It belongs to no inbox.
+// Enter opens the first result, whatever it is. While the server looks, what shows may be of the text typed before.
+const listEl = ref(null)
+const openFirstResult = () => {
+  if (isSearching.value && !searching.value) listEl.value?.querySelector('a[href], button')?.click()
+}
+
+const loadNearEnd = () => {
+  const list = listEl.value
+  if (!list || isSearching.value || conversationStore.conversations.fetchFailed) return
+  if (list.scrollHeight - list.scrollTop - list.clientHeight < LOAD_MORE_DISTANCE) {
+    conversationStore.fetchNextConversations()
+  }
+}
+// A page may not fill a tall screen.
+onMounted(loadNearEnd)
+watch(() => conversationStore.conversationsList.length, loadNearEnd, { flush: 'post' })
+
+// The conversation with Juno is a row from its first message until it is deleted. It is in no inbox or other list.
 junoStore.ensureLoaded()
 const junoRow = computed(() => {
-  if (!junoStore.last || selectedInboxID.value) return null
+  if (!junoStore.last || !(unreadOnly.value ? junoStore.unread.size : showsAll.value)) return null
   const row = {
     uuid: 'juno',
     contact: { first_name: t('juno.name') },
-    last_message: previewText(junoStore.last, t),
     last_message_at: junoStore.last.created_at
   }
   return conversationMatchesSearch(row, trimmedSearchTerm.value) ? row : null
@@ -356,7 +440,7 @@ const rows = computed(() =>
   junoRow.value ? withJunoRow(visibleConversations.value, junoRow.value) : visibleConversations.value
 )
 const canSearchEverywhere = computed(
-  () => trimmedSearchTerm.value.length >= MIN_FULL_SEARCH_LENGTH && !hasErrored.value
+  () => trimmedSearchTerm.value.length >= MIN_SEARCH_LENGTH && !searchesServer.value && !hasErrored.value
 )
 const searchRoute = computed(() => ({
   name: 'search',
@@ -378,7 +462,6 @@ const openNewConversation = () => emitter.emit(EMITTER_EVENTS.OPEN_CREATE_CONVER
 
 const hasSelection = computed(() => conversationStore.selectedCount > 0)
 
-const hasConversations = computed(() => conversationStore.conversationsList.length !== 0)
 const hasErrored = computed(() => !!conversationStore.conversations.errorMessage)
 const showEmpty = computed(
   () =>
@@ -392,6 +475,10 @@ const showNoMatches = computed(
   () =>
     isSearching.value &&
     rows.value.length === 0 &&
+    foundElsewhere.value.length === 0 &&
+    foundMessages.results.length === 0 &&
+    !searching.value &&
+    !searchFailed.value &&
     !typedNumber.loading &&
     !typedNumber.hasResults &&
     !hasErrored.value &&

@@ -68,11 +68,11 @@ const submitForm = async (values) => {
 }
 
 const breadCrumLabel = () => {
-  return props.id ? t('globals.messages.edit') : t('globals.messages.new')
+  return props.id ? t('template.edit') : t('globals.messages.newTemplate')
 }
 
 const breadcrumbLinks = [
-  { path: 'template-list', label: t('globals.terms.template') },
+  { path: 'template-list', label: t('globals.terms.template', 2) },
   { path: '', label: breadCrumLabel() }
 ]
 
@@ -92,7 +92,8 @@ onMounted(async () => {
     }
   } else {
     template.value = {
-      type: route.query.type
+      // Only this kind can be added; the command that creates one does not say so in the address.
+      type: route.query.type || 'email_outgoing'
     }
   }
 })

@@ -35,22 +35,6 @@ export function useTextEditor({
     onOtherFiles
   })
 
-  const extractMentions = () => {
-    if (!editor.value) return []
-    const mentions = []
-    const json = editor.value.getJSON()
-
-    const traverse = (node) => {
-      if (node.type === 'mention' && node.attrs) {
-        mentions.push({ id: node.attrs.id, type: node.attrs.type })
-      }
-      if (node.content) node.content.forEach(traverse)
-    }
-
-    if (json.content) json.content.forEach(traverse)
-    return mentions
-  }
-
   const editor = useEditor({
     extensions,
     autofocus: autoFocus,
@@ -89,6 +73,10 @@ export function useTextEditor({
           return true
         }
       }
+    },
+    // A draft already in place when the editor opens, as when a collapsed composer expands.
+    onCreate: ({ editor }) => {
+      textContent.value = editor.getText()
     },
     onUpdate: ({ editor }) => {
       isInternalUpdate.value = true
@@ -139,5 +127,5 @@ export function useTextEditor({
     requestAnimationFrame(takeFocus)
   }
 
-  return { editor, insertImages, extractMentions, focus }
+  return { editor, insertImages, focus }
 }

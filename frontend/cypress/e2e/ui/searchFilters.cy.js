@@ -38,7 +38,7 @@ describe('Search filters', () => {
 
   it('keeps the applied date range until the new range is complete', () => {
     cy.visit(`${searchPath}&${appliedRange}`)
-    cy.contains('main button', 'Jan 01, 2026 - Jan 31, 2026').click()
+    cy.contains('main button', 'Jan 1, 2026 - Jan 31, 2026').click()
 
     dayCell('2026-01-10').click()
     cy.location('search').should('include', appliedRange)
@@ -50,7 +50,7 @@ describe('Search filters', () => {
 
   it('clears only the date range', () => {
     cy.visit(`${searchPath}&assignee=none&${appliedRange}`)
-    cy.contains('main button', 'Jan 01, 2026 - Jan 31, 2026').click()
+    cy.contains('main button', 'Jan 1, 2026 - Jan 31, 2026').click()
     cy.get('[role="dialog"]').contains('button', 'Clear').click()
     cy.location('search').should('not.include', 'created=')
     cy.location('search').should('include', 'assignee=none')

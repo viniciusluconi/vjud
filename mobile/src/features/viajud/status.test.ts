@@ -1,4 +1,5 @@
 import type { CourtList } from '@/api/types/viajud'
+import * as rules from '@/shared/viajud'
 import { COURTS, courtList } from '../../../testes/viajud'
 import { courtsOf } from './courts'
 import * as status from './status'
@@ -20,8 +21,6 @@ const failed = courtList({ mensagem: 'erro', avisos: ['O eproc está fora do ar.
 const NOW = new Date('2026-12-22T17:00:00Z')
 const { everyListIsBusy } = status
 const homeStatus = (all: Parameters<typeof status.homeStatus>[0]) => status.homeStatus(all, NOW)
-const courtStatus = (id: string, all: Parameters<typeof status.courtStatus>[1]) =>
-  status.courtStatus(id, all, NOW)
 const listStatus = (list: CourtList, system: string, who: { canWrite: boolean }) =>
   status.listStatus(list, system, who, NOW)
 
@@ -45,34 +44,33 @@ test('a list being read comes before one that waits, also when it is of an appea
     busy: true,
     text: 'Atualizando a lista do eproc (TJPR)…'
   })
-  expect(courtStatus('eproc', courts({ eproc: courtList(), eproc_tjpr_2g: reading }))).toEqual({
-    busy: true,
-    text: 'Atualizando…'
-  })
 })
 
 test('nothing is said of a list before it is known, nor of a court without an access', () => {
   expect(homeStatus(courts({}))).toBeNull()
   expect(homeStatus(courts({ eproc_tjrs: courtList() }))).toBeNull()
-  expect(courtStatus('projudi', courts({}))).toBeNull()
+  const without = courtList({
+    atualizado_em: '2026-01-02T12:00:00Z',
+    navegador: { configurado: false }
+  })
+  expect(homeStatus(courts({ projudi: courtList(), eproc: without }))?.text).toBe(
+    'Listas atualizadas hoje às 13:05'
+  )
 })
 
 test('a server that lost the courts is not taken for one without access', () => {
   const all = courts({ projudi: lost, eproc: lost, eproc_tjpr_2g: lost, eproc_tjsc: lost })
   const text = expect.stringContaining('sem comunicação com os tribunais')
   expect(homeStatus(all)).toEqual({
-    color: 'warning600',
+    color: 'warningText',
     text,
     more: 'Listas atualizadas hoje às 13:05'
   })
-  expect(courtStatus('projudi', all)).toEqual({
-    color: 'warning600',
-    text: 'Sem comunicação agora',
-    more: 'Atualizada hoje às 13:05'
-  })
-  expect(listStatus(lost, PROJUDI, writer)).toMatchObject({
+  expect(listStatus(lost, PROJUDI, writer)).toEqual({
+    color: 'warningText',
     text,
-    more: 'Lista do Projudi (TJPR) atualizada hoje às 13:05'
+    more: 'Última leitura completa: hoje às 13:05',
+    warnings: []
   })
 })
 
@@ -82,31 +80,49 @@ test('asking for every list only stops while all of them are busy', () => {
   expect(everyListIsBusy(courts({ projudi: reading, eproc: waiting }))).toBe(true)
 })
 
-test('a failed reading says why and when it is tried again, not when it last worked', () => {
-  expect(courtStatus('eproc_tjsc', courts({ eproc_tjsc: failed }))).toEqual({
-    color: 'destructive',
-    text: 'Falhou',
-    more: 'O eproc está fora do ar.',
-    next: 'às 14:05'
-  })
+test('a failed reading says why, how old the list is and when it is tried again', () => {
   expect(listStatus(failed, 'eproc (TJSC)', writer)).toEqual({
     color: 'destructive',
     text: 'Não foi possível atualizar a lista: O eproc está fora do ar.',
+    more: 'Última leitura completa: hoje às 13:05 · Próxima leitura automática às 14:05',
+    warnings: []
+  })
+})
+
+test('an incomplete reading says when and why, and keeps what else the court warned about', () => {
+  const partial = courtList({
+    mensagem: 'parcial',
+    tentativa_em: '2026-12-22T16:55:00Z',
+    avisos: ['O Projudi mostrou 100 de 240 intimações.', 'Um processo sem número.']
+  })
+  expect(listStatus(partial, PROJUDI, writer)).toEqual({
+    color: 'warningText',
+    text: 'Leitura incompleta hoje às 13:55: O Projudi mostrou 100 de 240 intimações.',
+    more: 'Última leitura completa: hoje às 13:05 · Próxima leitura automática às 14:05',
+    warnings: ['Um processo sem número.']
+  })
+  // The very first reading, and without a reason.
+  expect(listStatus({ ...partial, atualizado_em: null, avisos: [] }, PROJUDI, writer)).toEqual({
+    color: 'warningText',
+    text: 'Leitura incompleta hoje às 13:55: o tribunal não mostrou a lista inteira.',
     more: 'Próxima leitura automática às 14:05',
     warnings: []
   })
 })
 
+test('a state that the web gets first still tells how old the list is', () => {
+  jest.spyOn(rules, 'listState').mockReturnValueOnce('outro' as never)
+  expect(listStatus(courtList(), PROJUDI, writer).text).toBe(
+    'Lista do Projudi (TJPR) atualizada hoje às 13:05'
+  )
+})
+
 test('a stopped login says why, promises no reading and asks for the access to be fixed', () => {
-  expect(courtStatus('projudi', courts({ projudi: stopped }))).toEqual({
-    color: 'destructive',
-    text: 'O login precisa de atenção',
-    more: 'Senha recusada.'
-  })
   expect(listStatus(stopped, PROJUDI, writer)).toEqual({
     color: 'destructive',
     access: true,
     text: 'Senha recusada.',
+    more: 'Última leitura completa: hoje às 13:05',
     warnings: []
   })
 })

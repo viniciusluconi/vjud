@@ -89,7 +89,7 @@ const useStyles = createStyles(() => ({
     paddingTop: space(2),
     paddingBottom: space(6)
   },
-  about: { paddingHorizontal: space(4) },
+  about: { paddingHorizontal: space(5) },
   // The row is the field.
-  field: { minHeight: 52, paddingHorizontal: space(5), backgroundColor: 'transparent' }
+  field: { minHeight: 52, paddingLeft: space(5), backgroundColor: 'transparent' }
 }))

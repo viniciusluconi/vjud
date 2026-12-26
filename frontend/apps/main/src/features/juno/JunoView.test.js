@@ -14,10 +14,27 @@ const api = vi.hoisted(() => ({
   deleteJunoMessages: vi.fn(),
   decideJunoApproval: vi.fn(),
   getJunoFiles: vi.fn(),
-  stopJuno: vi.fn()
+  stopJuno: vi.fn(),
+  uploadMedia: vi.fn()
 }))
 vi.mock('@main/api', () => ({ default: api }))
+// There is no microphone here: the recorder hands over what it recorded at the click.
+vi.mock('@main/features/conversation/voice/useVoiceRecorder', () => ({ canRecordVoice: () => true }))
+vi.mock('@main/features/conversation/voice/VoiceRecorder.vue', async () => {
+  const { h } = await vi.importActual('vue')
+  return {
+    default: {
+      props: { send: { type: Function, required: true } },
+      emits: ['close'],
+      setup: (props, { emit }) => () => h('button', {
+        'aria-label': 'Enviar gravação',
+        onClick: async () => (await props.send(Promise.resolve(new File(['x'], 'voz.ogg')))) !== false && emit('close')
+      })
+    }
+  }
+})
 import { TooltipProvider } from '@shared-ui/components/ui/tooltip'
+import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useJunoStore } from '@main/stores/juno'
 import JunoView from './JunoView.vue'
 
@@ -42,6 +59,7 @@ const message = (id, fields = {}) => ({
 const page = (messages) => ({ data: { data: { messages, has_more: false } } })
 const t = (key) => texts[key].split(' | ').at(-1)
 
+const notices = vi.fn()
 let app
 let store
 const settle = async () => {
@@ -61,6 +79,7 @@ const open = async (messages) => {
   await router.push('/all')
   app = createApp({ components: { TooltipProvider, JunoView }, template: '<TooltipProvider><JunoView /></TooltipProvider>' })
   app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'pt-BR', messages: { 'pt-BR': texts } }))
+  app.config.globalProperties.emitter = { emit: notices, on() {}, off() {} }
   store = useJunoStore(pinia)
   app.mount(document.body.appendChild(document.createElement('div')))
   await settle()
@@ -128,6 +147,72 @@ it('shows a question as WhatsApp does and an answer with what it did', async () 
   await click(button(t('juno.showDetails')))
   expect(page$('aside').textContent).toContain('Procurou conversas')
   expect(document.activeElement).toBe(button(texts['globals.messages.close']))
+})
+
+describe('the composer', () => {
+  const box = () => page$('.chat-composer textarea')
+  const type = async (text) => {
+    box().value = text
+    box().dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+  }
+  const enter = async () => {
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle()
+  }
+  const answered = { data: { data: [message(8, { role: 'user', content: 'Oi' }), message(9, { status: 'queued' })] } }
+  // Quotes the message, as its menu does.
+  const quote = async (id) => {
+    row(id).querySelector('.message-bubble').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle()
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent.trim() === texts['conversation.message.reply']))
+  }
+
+  it('keeps for the next message what is typed after sending', async () => {
+    await open([message(1, { role: 'user', content: 'Um' })])
+    await quote(1)
+    let sent
+    api.sendJunoMessage.mockReturnValue(new Promise((resolve) => (sent = resolve)))
+    await type('  Oi ')
+    await enter()
+    expect(api.sendJunoMessage).toHaveBeenCalledWith({ content: 'Oi', attachments: [], reply_to: 'm1', voice: false })
+    expect(box().value).toBe('')
+    expect(button(texts['conversation.reply.cancel'])).toBeUndefined()
+    await type('E amanhã?')
+    await enter()
+    expect(api.sendJunoMessage).toHaveBeenCalledOnce()
+    sent(answered)
+    await settle()
+    expect(box().value).toBe('E amanhã?')
+    expect(row(8)).not.toBeNull()
+  })
+
+  it('gives back what did not go, before what was typed since', async () => {
+    await open([message(1, { role: 'user', content: 'Um' })])
+    await quote(1)
+    let fail
+    api.sendJunoMessage.mockReturnValue(new Promise((resolve, reject) => (fail = reject)))
+    await type('Oi')
+    await enter()
+    await type('E amanhã?')
+    fail(new Error('Sem conexão'))
+    await settle()
+    expect(box().value).toBe('Oi\nE amanhã?')
+    expect(button(texts['conversation.reply.cancel'])).toBeDefined()
+    expect(notices).toHaveBeenCalledExactlyOnceWith(EMITTER_EVENTS.SHOW_TOAST, expect.objectContaining({ variant: 'destructive' }))
+  })
+
+  it('asks with a recording made for Juno', async () => {
+    await open([message(1, { role: 'user', content: 'Um' })])
+    await click(button(texts['conversation.voice.record']))
+    api.uploadMedia.mockResolvedValue({ data: { data: { id: 7, uuid: 'f7' } } })
+    api.sendJunoMessage.mockRejectedValueOnce(new Error('Sem conexão')).mockResolvedValue(answered)
+    await click(button('Enviar gravação'))
+    expect(button('Enviar gravação')).toBeDefined()
+    await click(button('Enviar gravação'))
+    expect(api.sendJunoMessage).toHaveBeenLastCalledWith({ content: '', attachments: [7], reply_to: '', voice: true })
+    expect(button('Enviar gravação')).toBeUndefined()
+  })
 })
 
 it('asks before what needs a yes, and sends the answer', async () => {

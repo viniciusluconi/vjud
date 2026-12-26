@@ -17,7 +17,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import IconExpand from '~icons/material-symbols/expand-more'
+import IconExpand from '~icons/material-symbols/expand-more-rounded'
 import {
   Collapsible,
   CollapsibleContent,

@@ -10,7 +10,7 @@
         class="flex justify-center space-y-4 w-full"
         :class="{ 'loading-fade': formLoading }"
       >
-        <div class="flex flex-col w-full mt-12">
+        <div class="mt-6 flex w-full flex-col">
           <div class="flex flex-col space-y-2">
             <AvatarUpload
               @upload="onUpload"
@@ -21,7 +21,7 @@
             />
 
             <div class="flex gap-2 justify-start items-center">
-              <h2 class="ui-display-heading">
+              <h2 class="text-2xl font-normal leading-8">
                 {{ contact.first_name }} {{ contact.last_name }}
               </h2>
               <Badge v-if="contact.type" variant="secondary">
@@ -37,7 +37,7 @@
               </Badge>
               <DropdownMenu v-if="canOpenActionsMenu">
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-xs">
+                  <Button variant="ghost" size="icon">
                     <IconMoreVert />
                     <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
                   </Button>
@@ -45,28 +45,25 @@
                 <DropdownMenuContent align="start" class="w-[200px]">
                   <DropdownMenuItem
                     v-if="userStore.can('contacts:block')"
-                    class="cursor-pointer"
                     @click="showBlockConfirmation = true"
                   >
-                    <IconRemoveModerator v-if="contact.enabled" class="size-[15px] mr-2" />
-                    <IconVerifiedUser v-else class="size-[15px] mr-2" />
+                    <IconRemoveModerator v-if="contact.enabled" aria-hidden="true" />
+                    <IconVerifiedUser v-else aria-hidden="true" />
                     {{ t(contact.enabled ? 'globals.messages.block' : 'globals.messages.unblock') }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-if="userStore.can('contacts:export')"
-                    class="cursor-pointer"
                     @click="exportContact"
                   >
-                    <IconDownload class="size-[15px] mr-2" />
+                    <IconDownload aria-hidden="true" />
                     {{ t('globals.messages.exportData') }}
                   </DropdownMenuItem>
                   <template v-if="userStore.can('contacts:delete')">
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      class="text-destructive cursor-pointer"
                       @click="showDeleteConfirmation = true"
                     >
-                      <IconDelete class="size-[15px] mr-2" />
+                      <IconDelete aria-hidden="true" />
                       {{ t('contact.deleteContact') }}
                     </DropdownMenuItem>
                   </template>
@@ -76,27 +73,27 @@
 
             <div
               v-if="contact.external_user_id"
-              class="flex items-center gap-1.5 text-xs text-muted-foreground"
+              class="flex items-center gap-1.5 text-sm text-muted-foreground"
             >
-              <IconIdCard class="size-3.5 flex-shrink-0" />
+              <IconIdCard class="size-[18px] shrink-0" />
               {{ contact.external_user_id }}
             </div>
 
             <div
               v-for="identity in contact.channel_identities"
               :key="identity.channel + identity.identifier"
-              class="flex items-center gap-1.5 text-xs text-muted-foreground"
+              class="flex items-center gap-1.5 text-sm text-muted-foreground"
             >
               <WhatsAppIcon
                 v-if="identity.channel === 'whatsapp'"
-                class="size-3.5 flex-shrink-0"
+                class="size-[18px] shrink-0"
               />
-              <IconIdCard v-else class="size-3.5 flex-shrink-0" />
+              <IconIdCard v-else class="size-[18px] shrink-0" />
               {{ identity.channel === 'whatsapp' ? formatPhoneNumber(identity.identifier) : identity.identifier }}
             </div>
 
-            <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <IconCalendarToday class="size-3.5 flex-shrink-0" />
+            <div class="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <IconCalendarToday class="size-[18px] shrink-0" />
               {{ $t('globals.terms.createdOn') }}
               {{ contact.created_at ? format(new Date(contact.created_at), 'PPP') : 'N/A' }}
             </div>
@@ -183,13 +180,13 @@ import {
 } from '@shared-ui/components/ui/dropdown-menu'
 import { useUserStore } from '@/stores/user'
 import { useContactStore } from '@/stores/contact'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconIdCard from '~icons/material-symbols/id-card-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
-import IconRemoveModerator from '~icons/material-symbols/remove-moderator-outline'
-import IconVerifiedUser from '~icons/material-symbols/verified-user-outline'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconIdCard from '~icons/material-symbols/id-card-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
+import IconRemoveModerator from '~icons/material-symbols/remove-moderator-outline-rounded'
+import IconVerifiedUser from '~icons/material-symbols/verified-user-outline-rounded'
 import ContactDetail from '@/layouts/contact/ContactDetail.vue'
 import api from '@/api'
 import ContactForm from '@/features/contact/ContactForm.vue'
@@ -302,7 +299,7 @@ async function confirmDelete() {
 async function exportContact() {
   try {
     const response = await api.exportContact(contact.value.id)
-    downloadBlobResponse(response, `contact-${contact.value.id}-data.json`)
+    downloadBlobResponse(response, `${t('contact.exportFilename', { id: contact.value.id })}.json`)
   } catch (err) {
     showError(await parseBlobError(err))
   }

@@ -2,6 +2,7 @@
 import { reactiveOmit } from "@vueuse/core";
 import { ContextMenuItem, useForwardPropsEmits } from "reka-ui";
 import { cn } from "@shared-ui/lib/utils";
+import { MENU_ROW } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   disabled: { type: Boolean, required: false },
@@ -21,13 +22,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
 <template>
   <ContextMenuItem
     v-bind="forwarded"
-    :class="
-      cn(
-        'relative flex cursor-default select-none items-center min-h-9 gap-[11px] rounded-xl pl-[11px] pr-3 py-1.5 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:mr-0 outline-none focus:bg-[var(--chat-hover)] focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        inset && 'pl-10',
-        props.class,
-      )
-    "
+    :class="cn(MENU_ROW, 'cursor-pointer focus:bg-[var(--chat-hover)]', inset && 'pl-10', props.class)"
   >
     <slot />
   </ContextMenuItem>

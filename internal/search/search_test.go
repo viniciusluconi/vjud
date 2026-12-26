@@ -211,12 +211,12 @@ func TestConversationSearchFieldsAndRanking(t *testing.T) {
 		t.Fatalf("next started-last conversation page returned results %+v", results)
 	}
 
-	results, hasMore, cursor, err = manager.Conversations(models.Query{Term: "Needle", PageSize: 10}, scope)
+	results, hasMore, cursor, err = manager.Conversations(models.Query{Term: "recent subject", PageSize: 10}, scope)
 	if err != nil {
 		t.Fatalf("searching unsupported fields: %v", err)
 	}
 	if len(results) != 0 || hasMore || cursor != "" {
-		t.Fatalf("subject or name matched: results %d, has_more %t, cursor %q", len(results), hasMore, cursor)
+		t.Fatalf("subject matched: results %d, has_more %t, cursor %q", len(results), hasMore, cursor)
 	}
 
 	messages, hasMore, cursor, err := manager.Messages(models.Query{Term: "ordinary", PageSize: 10}, scope)
@@ -394,6 +394,109 @@ func insertSearchConversation(t *testing.T, db *sqlx.DB, reference, email, first
 		t.Fatalf("inserting conversation: %v", err)
 	}
 	return conversationID, contactID
+}
+
+// WhatsApp customers have a name and a number, rarely an e-mail.
+func TestSearchByNameAndPhone(t *testing.T) {
+	db := testutil.NewDB(t, "search_name_phone")
+	lo := logf.New(logf.Opts{})
+	manager, err := New(Opts{DB: db, Lo: &lo, I18n: testutil.NewI18n(t), FilterLocation: func() string { return "UTC" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.MustExec(`INSERT INTO inboxes (name, channel) VALUES ('WhatsApp', 'whatsapp')`)
+	now := time.Now()
+	_, joao := insertSearchConversation(t, db, "301", "a@example.com", "João", "Conceição", "", now)
+	_, maria := insertSearchConversation(t, db, "302", "b@example.com", "Maria", "Souza", "", now)
+	_, group := insertSearchConversation(t, db, "303", "c@example.com", "Sem Número", "", "", now)
+	db.MustExec(`UPDATE users SET phone_number = '(11) 98765-4321' WHERE id = $1`, joao)
+	db.MustExec(`UPDATE users SET phone_number = '552133334444' WHERE id = $1`, maria)
+	db.MustExec(`INSERT INTO contact_channel_identities (contact_id, channel, identifier) VALUES ($1, 'whatsapp', '554188887777')`, group)
+
+	scope := models.ReadScope{Read: true, ReadAll: true}
+	for term, want := range map[string]string{
+		"joao conceicao":    "301",
+		"JOÃO":              "301",
+		"11 98765-4321":     "301",
+		"98765":             "301",
+		"souza":             "302",
+		"+55 21 3333-4444":  "302",
+		"41 98888-7777":     "303",
+		"8888-7777":         "303",
+		"333":               "",
+		"joão que não tem":  "",
+		"55 11 90000-00000": "",
+	} {
+		t.Run(term, func(t *testing.T) {
+			conversations, _, _, err := manager.Conversations(models.Query{Term: term}, scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			for _, conversation := range conversations {
+				got += conversation.ReferenceNumber
+			}
+			if got != want {
+				t.Fatalf("conversations = %q, want %q", got, want)
+			}
+		})
+	}
+	for term, want := range map[string]string{"conceicao": "João", "98765-4321": "João", "2133334444": "Maria", "333": ""} {
+		contacts, err := manager.Contacts(term, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, contact := range contacts {
+			got += contact.FirstName
+		}
+		if got != want {
+			t.Fatalf("contacts for %q = %q, want %q", term, got, want)
+		}
+	}
+}
+
+// A message is found with or without its accents, and says how far it got, for the ticks of the list.
+func TestSearchMessages(t *testing.T) {
+	db := testutil.NewDB(t, "search_messages")
+	lo := logf.New(logf.Opts{})
+	manager, err := New(Opts{DB: db, Lo: &lo, I18n: testutil.NewI18n(t), FilterLocation: func() string { return "UTC" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.MustExec(`INSERT INTO inboxes (name, channel) VALUES ('WhatsApp', 'whatsapp')`)
+	now := time.Now()
+	conversation, contact := insertSearchConversation(t, db, "401", "a@example.com", "Ana", "Lima", "", now)
+	db.MustExec(`UPDATE conversations SET contact_last_seen_at = NOW() WHERE id = $1`, conversation)
+	far := strings.Repeat("Prazo é prazo. ", 20) + "A AUDIÊNCIA é amanhã."
+	db.MustExec(`INSERT INTO conversation_messages (type, status, conversation_id, text_content, sender_id, sender_type, created_at, meta) VALUES
+		('incoming', 'received', $1, 'Não recebi a intimação', $2, 'contact', NOW() - INTERVAL '2 minutes', '{}'),
+		('outgoing', 'sent', $1, $3, $2, 'agent', NOW() - INTERVAL '1 minute', '{"provider_status": "read"}'),
+		('activity', 'sent', $1, 'Intimação marcada', $2, 'agent', NOW(), '{}')`, conversation, contact, far)
+
+	scope := models.ReadScope{Read: true, ReadAll: true}
+	for _, term := range []string{"nao recebi", "NÃO RECEBI", "intimacao", "Intimação"} {
+		found, _, _, err := manager.Messages(models.Query{Term: term}, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != 1 || found[0].Snippet.String != "Não recebi a intimação" || found[0].Status != "received" || found[0].ProviderStatus != "" {
+			t.Fatalf("messages for %q = %+v", term, found)
+		}
+	}
+	found, _, _, err := manager.Messages(models.Query{Term: "audiencia"}, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || !found[0].ContactLastSeenAt.Valid || found[0].Status != "sent" || found[0].ProviderStatus != "read" {
+		t.Fatalf("messages = %+v", found)
+	}
+	if snippet := found[0].Snippet.String; !strings.HasPrefix(snippet, "…") || !strings.HasSuffix(snippet, "A AUDIÊNCIA é amanhã.") {
+		t.Fatalf("snippet = %q, want the text around the match", snippet)
+	}
+	if found, _, _, err := manager.Messages(models.Query{Term: "100%"}, scope); err != nil || len(found) != 0 {
+		t.Fatalf("messages for a sign = %+v, %v", found, err)
+	}
 }
 
 func TestConversationSearchFiltersBeforePagination(t *testing.T) {

@@ -11,7 +11,7 @@
         v-if="searchable"
         v-model="search"
         class="admin-toolbar-search max-w-full"
-        :class="search ? 'w-60' : 'w-32 focus-within:w-60'"
+        :class="search ? 'w-60' : 'w-36 focus-within:w-60 sm:w-32'"
         :data-pointer-opened="pointerOpened"
         @pointerdown.capture="pointerOpened = true"
         @keydown.capture="pointerOpened = false"

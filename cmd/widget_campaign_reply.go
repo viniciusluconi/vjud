@@ -28,8 +28,11 @@ func handleWidgetCampaignReply(r *fastglue.Request, req chatInitReq, inbox imode
 	if delivery.Replied && delivery.ConversationUUID == "" {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.NotFoundError, app.i18n.T("globals.messages.notFound"), nil))
 	}
+	// A reply proves that the invitation was shown, even when word of that never got here.
 	if !delivery.Displayed {
-		return sendErrorEnvelope(r, envelope.NewError(envelope.ConflictError, app.i18n.T("widget.invitationExpired"), nil))
+		if err := app.proactive.RecordEvent(delivery.ID, "displayed"); err != nil {
+			return sendErrorEnvelope(r, err)
+		}
 	}
 	var sessionToken string
 	var attrs map[string]any

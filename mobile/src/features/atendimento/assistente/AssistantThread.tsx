@@ -27,6 +27,7 @@ import { useArea } from '@/ui/area'
 import { Button } from '@/ui/Button'
 import { useSize } from '@/ui/Screen'
 import { Spinner } from '@/ui/Spinner'
+import { ThreadFade } from '@/ui/ThreadFade'
 import { ErrorNote } from '@/ui/states'
 import { Raised, useLift } from '../compositor/raised'
 import { DayChip, GAPS } from '../conversa/Bubble'
@@ -263,7 +264,8 @@ export function AssistantThread<M extends Listed>({
       <Animated.View style={[styles.over, lift.style]} pointerEvents="box-none">
         {atEnd ? null : <ToEnd count={arrived} onPress={scrollToEnd} />}
         {footer ? (
-          <View {...foot.view} style={[styles.bar, { paddingBottom: insets.bottom }]}>
+          <View {...foot.view} style={{ paddingBottom: insets.bottom }} pointerEvents="box-none">
+            <ThreadFade edge="bottom" />
             <Raised value={lift.raised}>{footer}</Raised>
           </View>
         ) : (
@@ -347,7 +349,6 @@ const useStyles = createStyles((colors) => ({
   same: { marginTop: GAPS.same },
   day: { marginTop: 36, marginBottom: 1 },
   over: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  bar: { backgroundColor: colors.chatWallpaper },
   start: { alignItems: 'center', gap: GAPS.other, paddingTop: GAPS.other },
   spinner: { padding: space(2), borderRadius: 999, backgroundColor: colors.chatBubbleIn },
   more: { backgroundColor: colors.chatBubbleIn },

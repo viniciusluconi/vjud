@@ -1,8 +1,9 @@
 import { useRouter } from 'vue-router'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconContactPage from '~icons/material-symbols/contact-page-outline'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
 import { useUserStore } from '@main/stores/user'
 import { permissions as perms } from '@main/constants/permissions'
+import { statusLabel } from '@main/utils/conversation-labels'
 import api from '@main/api'
 import { SECTIONS } from '../sections'
 
@@ -35,14 +36,14 @@ export function useEntitySearch() {
     const response = await api.searchConversations({ query: term, page_size: RESULT_LIMIT })
     return (response.data.data?.results || []).map((conversation) => ({
       id: `search.conversation.${conversation.uuid}`,
-      label: conversation.subject || `#${conversation.reference_number}`,
-      hint: `#${conversation.reference_number} · ${conversation.status}`,
+      label: contactLabel(conversation.contact) || conversation.subject || `#${conversation.reference_number}`,
+      hint: `#${conversation.reference_number} · ${statusLabel(conversation.status)}`,
       section: SECTIONS.CONVERSATION_RESULTS,
-      icon: IconChatBubble,
+      icon: IconChat,
       run: () =>
         router.push({
           name: 'inbox-conversation',
-          params: { type: 'assigned', uuid: conversation.uuid }
+          params: { type: 'all', uuid: conversation.uuid }
         })
     }))
   }

@@ -2,16 +2,7 @@
   <form novalidate class="webhook-form space-y-6 w-full">
     <FormField name="is_active" v-slot="{ value, handleChange }" v-if="!isNewForm">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
-            <Checkbox
-              :aria-label="$t('globals.terms.active')"
-              :checked="value"
-              @update:checked="handleChange"
-            />
-            <Label>{{ $t('globals.terms.active') }}</Label>
-          </div>
-        </FormControl>
+        <SwitchField :title="$t('globals.terms.active')" :checked="value" @update:checked="handleChange" />
         <FormMessage />
       </FormItem>
     </FormField>
@@ -22,6 +13,7 @@
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
             <Input
+              maxlength="255"
               type="text"
               :placeholder="t('admin.webhook.namePlaceholder')"
               v-bind="componentField"
@@ -35,7 +27,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.url') }}</FormLabel>
           <FormControl>
-            <Input type="url" placeholder="https://your-app.com/webhook" v-bind="componentField" />
+            <Input maxlength="2048" type="url" placeholder="https://example.com/webhook" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -53,9 +45,9 @@
             <div
               v-for="group in webhookEvents"
               :key="group.name"
-              class="rounded-md border border-border bg-card"
+              class="rounded-lg border bg-card"
             >
-              <div class="border-b border-border bg-muted/30 px-5 py-3">
+              <div class="border-b px-5 py-3">
                 <h4 class="ui-subheading">{{ group.name }}</h4>
               </div>
               <div class="p-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -96,7 +88,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.secret') }}</FormLabel>
           <FormControl>
-            <Input type="password" v-bind="componentField" />
+            <Input maxlength="150" type="password" v-bind="componentField" />
           </FormControl>
           <FormDescription>{{ $t('admin.webhook.secret.description') }}</FormDescription>
           <FormMessage />
@@ -115,6 +107,7 @@ import { Label } from '@shared-ui/components/ui/label'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { ref } from 'vue'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
+import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { useI18n } from 'vue-i18n'
 import {
   FormControl,

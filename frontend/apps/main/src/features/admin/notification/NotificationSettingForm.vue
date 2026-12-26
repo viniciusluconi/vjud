@@ -2,16 +2,7 @@
   <form @submit="onSmtpSubmit" novalidate class="space-y-6">
     <FormField name="enabled" v-slot="{ value, handleChange }">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
-            <Checkbox
-              :aria-label="$t('globals.terms.enabled')"
-              :checked="value"
-              @update:checked="handleChange"
-            />
-            <Label>{{ $t('globals.terms.enabled') }}</Label>
-          </div>
-        </FormControl>
+        <SwitchField :title="$t('globals.terms.enabled')" :checked="value" @update:checked="handleChange" />
         <FormMessage />
       </FormItem>
     </FormField>
@@ -63,7 +54,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.username') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="admin@yourcompany.com" v-bind="componentField" />
+            <Input type="text" placeholder="email@example.com" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -218,9 +209,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select/index.js'
-import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
-import { Label } from '@shared-ui/components/ui/label/index.js'
 import { Input } from '@shared-ui/components/ui/input/index.js'
 import { useI18n } from 'vue-i18n'
 

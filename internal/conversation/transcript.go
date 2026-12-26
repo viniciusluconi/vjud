@@ -9,10 +9,33 @@ import (
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 )
 
-const (
-	transcriptTimeFormat = "Jan 02, 2006 03:04 PM MST"
-	transcriptSeparator  = "------------------------------------------------------------"
-)
+const transcriptSeparator = "------------------------------------------------------------"
+
+// location is the time zone the office works in, set in the general settings.
+func (m *Manager) location() *time.Location {
+	if m.settingsStore == nil {
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(m.FilterLocation())
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
+
+// localTime writes a time the way the office reads it: in its time zone and in its language's order.
+func (m *Manager) localTime(t time.Time, withDate bool) string {
+	date, hour := "Jan 02, 2006 ", "03:04 PM MST"
+	if strings.HasPrefix(m.i18n.Code(), "pt") {
+		date, hour = "02/01/2006 ", "15:04"
+	} else if !withDate {
+		hour = "3:04 PM"
+	}
+	if !withDate {
+		date = ""
+	}
+	return t.In(m.location()).Format(date + hour)
+}
 
 func (m *Manager) BuildTranscript(conversation models.Conversation, messages []models.Message, downloadedAt time.Time) []byte {
 	var b strings.Builder
@@ -23,8 +46,8 @@ func (m *Manager) BuildTranscript(conversation models.Conversation, messages []m
 	if contact := conversation.Contact.FullName(); contact != "" {
 		fmt.Fprintf(&b, "%s: %s\n", m.i18n.T("globals.terms.contact"), contact)
 	}
-	fmt.Fprintf(&b, "%s: %s\n", m.i18n.T("globals.terms.createdAt"), conversation.CreatedAt.UTC().Format(transcriptTimeFormat))
-	fmt.Fprintf(&b, "%s: %s\n\n", m.i18n.T("globals.terms.downloadedAt"), downloadedAt.UTC().Format(transcriptTimeFormat))
+	fmt.Fprintf(&b, "%s: %s\n", m.i18n.T("globals.terms.createdAt"), m.localTime(conversation.CreatedAt, true))
+	fmt.Fprintf(&b, "%s: %s\n\n", m.i18n.T("globals.terms.downloadedAt"), m.localTime(downloadedAt, true))
 	b.WriteString(transcriptSeparator + "\n")
 
 	label := m.i18n.Tc("globals.terms.articleReference", 2 /* n */)
@@ -38,7 +61,7 @@ func (m *Manager) BuildTranscript(conversation models.Conversation, messages []m
 			content += "\n\n" + stringutil.HTML2TextMarkdownLinks(articleReferencesHTML(references[i], label))
 		}
 		fmt.Fprintf(&b, "\n[%s] %s (%s):\n%s\n",
-			message.CreatedAt.UTC().Format(transcriptTimeFormat),
+			m.localTime(message.CreatedAt, true),
 			transcriptAuthor(message),
 			m.senderTypeLabel(message.SenderType),
 			content,

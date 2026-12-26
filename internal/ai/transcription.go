@@ -244,7 +244,7 @@ func (m *Manager) transcriptionRequest(ctx context.Context, baseURL, apiKey, for
 
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxProviderResponseBytes))
 	if err != nil {
-		return "", 0, true, fmt.Errorf("reading response body: %w", err)
+		return "", 0, true, fmt.Errorf("%w: reading response body: %w", ErrProviderUnavailable, err)
 	}
 	switch {
 	case resp.StatusCode == http.StatusOK:
@@ -265,7 +265,7 @@ func (m *Manager) transcriptionRequest(ctx context.Context, baseURL, apiKey, for
 	case resp.StatusCode >= 500:
 		return "", 0, true, fmt.Errorf("%w: status %d: %s", ErrProviderUnavailable, resp.StatusCode, string(respBytes))
 	default:
-		return "", 0, false, fmt.Errorf("transcription API error: status %d: %s", resp.StatusCode, string(respBytes))
+		return "", 0, false, refusal(resp.StatusCode, respBytes)
 	}
 }
 

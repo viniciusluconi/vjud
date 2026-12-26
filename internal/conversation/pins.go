@@ -63,6 +63,16 @@ func (m *Manager) BroadcastConversationPin(userID int, state map[string]any) {
 	})
 }
 
+// ContactConversationUUIDs returns the conversations of a contact, newest first.
+func (m *Manager) ContactConversationUUIDs(contactID int) ([]string, error) {
+	var uuids []string
+	if err := m.q.GetConversationUUIDsByContact.Select(&uuids, contactID); err != nil {
+		m.lo.Error("error fetching contact's conversations", "contact_id", contactID, "error", err)
+		return nil, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+	}
+	return uuids, nil
+}
+
 // BroadcastConversationDeleted tells the agents showing a conversation in a list or open that it is gone.
 func (m *Manager) BroadcastConversationDeleted(uuid string) {
 	m.broadcastToConversationListSubs(uuid, wsmodels.Message{

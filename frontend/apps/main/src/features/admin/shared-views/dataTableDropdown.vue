@@ -9,7 +9,6 @@
       <DropdownMenuSeparator />
       <DropdownMenuItem
         @click="() => (isDeleteOpen = true)"
-        class="text-destructive focus:text-destructive"
       >
         <IconDelete class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.delete') }}
@@ -38,8 +37,8 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,6 +56,7 @@ import {
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
 import { useEmitter } from '@/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useRouter } from 'vue-router'
 import { useSharedViewStore } from '@/stores/sharedView'
@@ -64,6 +64,7 @@ import api from '@/api/index.js'
 
 const router = useRouter()
 const emit = useEmitter()
+const showError = useErrorToast()
 const sharedViewStore = useSharedViewStore()
 const isDeleteOpen = ref(false)
 
@@ -75,12 +76,15 @@ const props = defineProps({
 })
 
 const handleDelete = async () => {
-  await api.deleteSharedView(props.sharedView.id)
-
-  await sharedViewStore.refresh()
-
-  isDeleteOpen.value = false
-  emit.emit(EMITTER_EVENTS.REFRESH_LIST, { model: 'shared-views' })
+  try {
+    await api.deleteSharedView(props.sharedView.id)
+    await sharedViewStore.refresh()
+    emit.emit(EMITTER_EVENTS.REFRESH_LIST, { model: 'shared-views' })
+  } catch (error) {
+    showError(error)
+  } finally {
+    isDeleteOpen.value = false
+  }
 }
 
 const editSharedView = () => {

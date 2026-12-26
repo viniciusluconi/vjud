@@ -128,8 +128,8 @@ test('a drop right after signing in is tried again with the same session', async
 })
 
 test.each([
-  ['a page of another site', 200, '<!doctype html>', 'Não encontramos o Vjud neste endereço.'],
-  ['a page that does not exist', 404, 'Not Found', 'Não encontramos o Vjud neste endereço.'],
+  ['a page of another site', 200, '<!doctype html>', 'Não encontramos o VJud neste endereço.'],
+  ['a page that does not exist', 404, 'Not Found', 'Não encontramos o VJud neste endereço.'],
   ['a gateway that says it is down', 503, '<html></html>', t('app.error.server')]
 ])('the address of %s', async (_name, status, page, text) => {
   answers['GET /api/v1/config'] = () => new Response(page, { status })

@@ -3,7 +3,7 @@
   <TagsInput
     ref="rootRef"
     v-model="tags"
-    class="min-h-9 gap-1 px-2 py-0.5"
+    class="min-h-10 gap-1 px-2 py-1"
     :displayValue="getLabel"
   >
     <TagsInputItem
@@ -34,7 +34,7 @@
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="placeholder"
+          :aria-label="hint"
           class="shrink-0 text-muted-foreground"
           @blur="handleBlur"
         >
@@ -43,7 +43,7 @@
       </PopoverTrigger>
       <PopoverContent align="start" class="p-0">
         <Command v-model:search-term="searchTerm" :filter-function="filterFunc">
-          <CommandInput :placeholder="placeholder" :aria-label="placeholder" :loading="searching" />
+          <CommandInput :placeholder="hint" :aria-label="hint" :loading="searching" />
           <CommandEmpty v-if="!searching">{{ $t('globals.messages.noResultsFound') }}</CommandEmpty>
           <CommandList>
             <CommandGroup>
@@ -71,9 +71,9 @@
     >
       <ComboboxAnchor as-child>
         <div class="flex w-full items-center">
-          <ComboboxInput :placeholder="tags.length ? '' : placeholder" :aria-label="placeholder" as-child>
+          <ComboboxInput :placeholder="tags.length ? '' : hint" :aria-label="hint" as-child>
             <TagsInputInput
-              class="w-0 min-w-0 flex-1 px-1 placeholder:text-muted-foreground"
+              class="w-0 min-w-0"
               @keydown.enter.prevent
               @blur="handleBlur"
               @click="open = true"
@@ -96,7 +96,7 @@
         <ComboboxContent>
           <CommandList
             position="popper"
-            class="w-[--radix-popper-anchor-width] rounded-[18px] mt-2 border bg-popover text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2"
+            :class="[MENU_SURFACE, MENU_MOTION, 'mt-2 w-[--radix-popper-anchor-width]']"
           >
             <CommandEmpty v-if="!searching">{{
               $t('globals.messages.noResultsFound')
@@ -146,11 +146,14 @@ import {
 } from 'radix-vue'
 import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
 import { useField } from 'vee-validate'
-import IconAdd from '~icons/material-symbols/add-outline'
+import { useI18n } from 'vue-i18n'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import Spinner from '@shared-ui/components/ui/spinner/Spinner.vue'
 import { useRemoteSearch } from '@shared-ui/composables/useRemoteSearch'
+import { hasText } from '@shared-ui/utils/foldText'
+import { MENU_MOTION, MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 const RENDER_CAP = 200
 const SEARCH_DEBOUNCE_MS = 250
@@ -168,7 +171,7 @@ const props = defineProps({
   },
   placeholder: {
     type: String,
-    default: 'Select...'
+    default: ''
   },
   items: {
     type: Array,
@@ -189,6 +192,9 @@ const props = defineProps({
     default: false
   }
 })
+
+const { t } = useI18n()
+const hint = computed(() => props.placeholder || t('globals.terms.select'))
 
 const { handleBlur } = useField(() => props.name, undefined, {
   initialValue: tags.value
@@ -227,9 +233,7 @@ const filteredOptions = computed(() => {
 
   if (props.search || !searchTerm.value) return available
 
-  return available.filter((item) =>
-    item.label.toLowerCase().includes(searchTerm.value.toLowerCase())
-  )
+  return available.filter((item) => hasText(item.label, searchTerm.value))
 })
 
 const visibleOptions = computed(() => filteredOptions.value.slice(0, RENDER_CAP))
@@ -281,7 +285,7 @@ const filterFunc = (remainingItemValues, term) => {
   )
   if (props.search) return remainingItems.map((item) => item.value)
   return remainingItems
-    .filter((item) => item.label.toLowerCase().includes(term.toLowerCase()))
+    .filter((item) => hasText(item.label, term))
     .map((item) => item.value)
 }
 </script>

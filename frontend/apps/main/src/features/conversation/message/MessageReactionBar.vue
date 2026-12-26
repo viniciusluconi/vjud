@@ -1,7 +1,7 @@
 <template>
   <!-- WhatsApp's quick reactions: six emoji and a plus for the rest, on a white pill. -->
   <div
-    class="flex items-center gap-0.5 rounded-full border border-black/10 bg-popover p-1 shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
+    class="flex items-center gap-0.5 rounded-full border bg-popover p-1 shadow-menu"
     role="group"
     :aria-label="$t('conversation.message.react')"
   >
@@ -22,7 +22,7 @@
     <component
       :is="itemComponent"
       v-bind="itemProps"
-      class="flex size-8 items-center justify-center rounded-full bg-[var(--chat-hover)] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground data-[highlighted]:text-foreground"
+      class="flex size-8 items-center justify-center rounded-full text-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:bg-[var(--chat-hover)] data-[highlighted]:bg-[var(--chat-hover)]"
       :aria-label="$t('conversation.reactions.more')"
       @click="!menuItem && emit('more')"
       @select="emit('more')"
@@ -34,7 +34,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { QUICK_REACTIONS } from './messageActions.js'
 
 const props = defineProps({

@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { SelectIcon, SelectTrigger, useForwardProps } from 'radix-vue'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
+import IconExpandMore from '~icons/material-symbols/keyboard-arrow-down-rounded'
 import { cn } from '@shared-ui/lib/utils'
+import { FIELD_FOCUS, FIELD_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   disabled: { type: Boolean, required: false },
@@ -26,14 +27,16 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
     :class="
       cn(
-        'flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-input bg-transparent px-3.5 py-2 text-base sm:text-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        FIELD_SURFACE,
+        FIELD_FOCUS,
+        'flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap px-3 py-2 data-[state=open]:border-primary data-[placeholder]:text-muted-foreground data-[state=open]:shadow-field [&>span]:truncate',
         props.class
       )
     "
   >
     <slot />
     <SelectIcon as-child>
-      <IconUnfoldMore class="w-4 h-4 opacity-50" />
+      <IconExpandMore class="size-5 shrink-0 text-muted-foreground" />
     </SelectIcon>
   </SelectTrigger>
 </template>

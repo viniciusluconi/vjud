@@ -667,8 +667,13 @@ async function conversations(ctx) {
   // The pending message needs the highest id and must stay as it is (see canais.mjs).
   const stuck = all.find((message) => message.options.pending)
   const sql = [
-    `UPDATE conversation_messages SET id = ${STUCK_ID} WHERE id = ${stuck.id};`,
-    `CREATE OR REPLACE FUNCTION manter_pendente() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;`,
+    // The server may have begun to send it already.
+    `UPDATE conversation_messages SET id = ${STUCK_ID}, meta = meta - 'wa_send_started_at' WHERE id = ${stuck.id};`,
+    // The start of a try goes through without being kept, so the next one also waits for its answer.
+    `CREATE OR REPLACE FUNCTION manter_pendente() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.meta ? 'wa_send_started_at' THEN NEW.meta := OLD.meta; RETURN NEW; END IF;
+      RETURN NULL;
+    END $$;`,
     `CREATE TRIGGER manter_pendente BEFORE UPDATE ON conversation_messages FOR EACH ROW WHEN (OLD.id = ${STUCK_ID}) EXECUTE FUNCTION manter_pendente();`
   ]
   stuck.id = STUCK_ID
@@ -964,7 +969,7 @@ async function conversationExtras(ctx, built) {
         updated_at: row.updated_at
       })
     }
-    // Everything counts as unread after the last reading, the team's own messages included.
+    // What the contact wrote after the last reading counts as unread.
     const seen = messages.at(-1 - (item.unread || 0))
     if (seen) {
       for (const key of ['helena', 'rafael', 'camila']) {
@@ -1034,8 +1039,8 @@ function slaSql(item, row, policy) {
         ${state === 'violado' ? 'NULL' : met}, ${state === 'violado' ? deadline : 'NULL'}, ${resolution})
       RETURNING id
     )
-    INSERT INTO sla_events (applied_sla_id, sla_policy_id, status, type, deadline_at, breached_at, met_at)
-    SELECT id, ${policy}, '${status}', 'next_response', ${state === 'cumprido' ? met : deadline},
+    INSERT INTO sla_events (applied_sla_id, sla_policy_id, status, type, created_at, deadline_at, breached_at, met_at)
+    SELECT id, ${policy}, '${status}', 'next_response', ${start}, ${state === 'cumprido' ? met : deadline},
       ${state === 'violado' ? deadline : 'NULL'}, ${state === 'cumprido' ? met : 'NULL'} FROM novo;`
 }
 

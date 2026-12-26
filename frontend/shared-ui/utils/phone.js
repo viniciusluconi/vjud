@@ -1,14 +1,8 @@
-import { z } from 'zod'
 import { countryCallingOptions } from '../constants/countries.js'
 import { timezoneCountries } from '../constants/timezoneCountries.js'
 
 export const PHONE_COUNTRY_CODE_SUFFIX = '_country_code'
-export const PHONE_NUMBER_MAX = 20
-export const PHONE_COUNTRY_CODE_MAX = 10
 export const DEFAULT_COUNTRY_CODE = 'US'
-
-// Accepts a national number or a full E.164/formatted number (e.g. "+1 (555) 123-4567"); requires at least one digit.
-const PHONE_NUMBER_REGEX = /^\+?[\d\s()-]*\d[\d\s()-]*$/
 
 const VALID_COUNTRY_CODES = new Set(countryCallingOptions.map((c) => c.value))
 
@@ -16,28 +10,6 @@ export const countryCodeKey = (fieldKey) => `${fieldKey}${PHONE_COUNTRY_CODE_SUF
 
 export const defaultCountryCode = () => {
   return countryFromTimezone() || countryFromLanguage() || DEFAULT_COUNTRY_CODE
-}
-
-export const phoneNumberSchema = (t, required = false) => {
-  let schema = z.string().max(PHONE_NUMBER_MAX, {
-    message: t('globals.messages.maxLength', { max: PHONE_NUMBER_MAX })
-  })
-  if (required) {
-    schema = schema.min(1, { message: t('globals.messages.required') })
-  }
-  return schema.refine((val) => !val || PHONE_NUMBER_REGEX.test(val), {
-    message: t('validation.invalidPhone')
-  })
-}
-
-export const countryCodeSchema = (t, required = false) => {
-  let schema = z.string().max(PHONE_COUNTRY_CODE_MAX, {
-    message: t('globals.messages.maxLength', { max: PHONE_COUNTRY_CODE_MAX })
-  })
-  if (required) {
-    schema = schema.min(1, { message: t('globals.messages.required') })
-  }
-  return schema
 }
 
 const countryFromTimezone = () => {
@@ -71,6 +43,19 @@ const countryFromLanguage = () => {
 const CALLING_CODES = [...new Set(countryCallingOptions.map((c) => (c.calling_code || '').replace(/\D/g, '')))]
   .filter(Boolean)
   .sort((a, b) => b.length - a.length)
+
+/**
+ * What to look for among stored phone numbers when a phone is typed in a search: its digits and, as many numbers are
+ * stored without it, what follows the calling code. Nothing for what is not a phone.
+ */
+export const phoneSearchTerms = (term) => {
+  const raw = String(term ?? '').trim()
+  if (!/^\+?[\d\s().-]+$/.test(raw)) return []
+  const digits = raw.replace(/\D/g, '')
+  const callingCode =
+    raw.startsWith('+') || digits.length > 11 ? CALLING_CODES.find((code) => digits.startsWith(code)) : ''
+  return [...new Set([digits, digits.slice((callingCode || '').length)])].filter((part) => part.length >= 3)
+}
 
 // Groups a Brazilian national number as WhatsApp does: area code, then 5+4 digits for mobiles and 4+4 for landlines.
 const groupBrazil = (national) => {

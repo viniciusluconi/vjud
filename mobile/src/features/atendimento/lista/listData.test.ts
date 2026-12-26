@@ -3,6 +3,7 @@ import { queryClient } from '@/api/queries'
 import type { ConversationListItem } from '@/api/types/atendimento'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
 import {
+  hasMoreRows,
   joinFirstPage,
   joinNextPage,
   listQuery,
@@ -149,6 +150,27 @@ describe('reading more', () => {
     queryClient.clear()
   })
 
+  test('of what was not read, begins after the ones that still were not', async () => {
+    const open = { list: { kind: 'unread' as const }, inbox: null }
+    const { queryKey } = listQuery(open)
+    const [read, ...others] = numbered(1, 25).map((row) => ({ ...row, unread_message_count: 1 }))
+    queryClient.setQueryData(queryKey, list([{ ...read!, unread_message_count: 0 }, ...others], 30))
+    expect(hasMoreRows(queryClient.getQueryData(queryKey))).toBe(true)
+    // For the server, who was read is no longer there, and the others went one place up.
+    const rows = numbered(2, 30).map((row) => ({ ...row, unread_message_count: 1 }))
+    const get = jest.spyOn(api, 'get').mockImplementation(async (_, options) => {
+      const page = Number(options?.query?.page)
+      return conversationPage(rows.slice((page - 1) * 25, page * 25), 29, page)
+    })
+    await readMore(open, 24)
+    expect(get.mock.calls[0]?.[1]?.query).toMatchObject({ page: 1, unread: true })
+    await readMore(open, 25)
+    expect(uuids(queryClient.getQueryData(queryKey)!)).toEqual(uuids(list(rows)))
+    expect(hasMoreRows(queryClient.getQueryData(queryKey))).toBe(false)
+    get.mockRestore()
+    queryClient.clear()
+  })
+
   test('ends when nothing new comes, even if the total says otherwise', () => {
     const known = numbered(1, 30)
     expect(totalOf(joinNextPage(list(known, 60), conversationPage([], 0, 2)))).toBe(30)
@@ -162,13 +184,14 @@ describe('what a list shows', () => {
   const mine = conversationRow('minha', { assigned_user_id: 7, assigned_team_id: 2 })
   const other = conversationRow('de outra pessoa', { assigned_user_id: 8 })
   const free = conversationRow('livre')
-  const ofTeam = conversationRow('da equipe', { assigned_team_id: 2 })
+  const ofTeam = conversationRow('da equipe', { assigned_team_id: 2, unread_message_count: 3 })
   const data = list([mine, other, free, ofTeam])
   const names = (kind: Parameters<typeof shownRows>[1]) =>
     shownRows(data, kind, 7).map((row) => row.uuid)
 
   test('only what belongs to it, at once after a change', () => {
     expect(names({ kind: 'all' })).toHaveLength(4)
+    expect(names({ kind: 'unread' })).toEqual(['da equipe'])
     expect(names({ kind: 'assigned' })).toEqual(['minha'])
     expect(names({ kind: 'unassigned' })).toEqual(['livre'])
     expect(names({ kind: 'team', id: 2 })).toEqual(['da equipe'])

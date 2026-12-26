@@ -47,7 +47,7 @@
       </div>
       <!-- WhatsApp Web's home: a card with a drawing and one action, over a row of shortcuts. -->
       <div v-else class="m-auto flex w-full flex-col items-center gap-8 px-4 py-6">
-        <section class="flex w-full max-w-[352px] flex-col items-center rounded-3xl bg-card p-6 text-center">
+        <section class="flex w-full max-w-[352px] flex-col items-center rounded-[28px] bg-popover p-6 text-center">
           <HomeIllustration class="h-[120px] w-[180px]" />
           <h2 class="mt-6 text-[22px] font-normal leading-7">{{ $t('conversation.home.title') }}</h2>
           <p class="mt-2 text-sm leading-5 text-muted-foreground">
@@ -55,8 +55,9 @@
           </p>
           <Button
             type="button"
-            variant="ghost"
-            class="mt-6 h-8 rounded-full bg-accent px-4 font-semibold text-primary shadow-none hover:bg-[var(--chat-hover-strong)] hover:text-primary max-lg:h-11"
+            variant="secondary"
+            size="sm"
+            class="mt-6 max-lg:h-11"
             @click="openNewConversation"
           >
             {{ $t('conversation.newConversation') }}
@@ -67,11 +68,11 @@
             v-for="shortcut in shortcuts"
             :key="shortcut.key"
             type="button"
-            class="group flex min-w-20 flex-col items-center gap-2 rounded-lg px-2 text-xs leading-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="group flex min-w-20 flex-col items-center gap-2 rounded-lg px-2 text-xs leading-4 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             @click="router.push(shortcut.to)"
           >
             <span
-              class="flex h-12 w-[60px] items-center justify-center rounded-full bg-foreground/[0.06] can-hover:group-hover:bg-foreground/10"
+              class="flex h-12 w-[60px] items-center justify-center rounded-full bg-[var(--chat-hover)] text-foreground transition-[background-color,transform] ease-press can-hover:group-hover:bg-[var(--chat-hover-strong)] motion-safe:group-active:scale-[0.92]"
             >
               <component :is="shortcut.icon" class="size-6" aria-hidden="true" />
             </span>
@@ -87,13 +88,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconCalculate from '~icons/material-symbols/calculate-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconCalculate from '~icons/material-symbols/calculate-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useInboxStore } from '@/stores/inbox'
@@ -158,7 +159,7 @@ const shortcuts = computed(() => {
 
 <style scoped>
 .placeholder-container {
-  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center overflow-y-auto bg-[var(--chat-wallpaper)];
+  @apply relative flex h-full min-h-0 w-full min-w-0 items-center justify-center overflow-y-auto bg-rail;
 }
 
 .getting-started-wrapper {
@@ -166,11 +167,11 @@ const shortcuts = computed(() => {
 }
 
 .checklist-item {
-  @apply flex items-center justify-between py-3 px-4 rounded-lg border border-border;
+  @apply flex items-center justify-between rounded-lg bg-popover px-4 py-3;
 }
 
 .checklist-item.completed {
-  @apply bg-muted/50;
+  @apply bg-popover;
 }
 
 .checklist-item.disabled {

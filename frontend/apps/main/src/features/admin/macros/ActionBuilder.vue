@@ -3,7 +3,7 @@
     <!-- Empty State -->
     <div
       v-if="!model.length"
-      class="text-center py-12 px-6 border-2 border-dashed border-muted rounded-lg"
+      class="rounded-lg bg-muted px-6 py-12 text-center"
     >
       <h3 class="ui-heading mb-2">
         {{ $t('actions.noActions') }}
@@ -24,13 +24,13 @@
     <div v-else class="space-y-6">
       <div v-for="(action, index) in model" :key="index" class="relative">
         <!-- Action Card -->
-        <div class="border rounded-md p-6 shadow-sm hover:shadow-md transition-shadow">
+        <div class="rounded-lg border p-5">
           <div class="flex items-start justify-between gap-4">
             <div class="flex-1 space-y-4">
               <!-- Action Type Selection -->
               <div class="flex flex-col sm:flex-row gap-4">
                 <div class="flex-1 max-w-xs">
-                  <label class="block text-sm font-medium mb-2">{{
+                  <label class="mb-2 block text-sm font-semibold tracking-label text-muted-foreground">{{
                     $t('macro.actionType')
                   }}</label>
                   <Select
@@ -59,7 +59,7 @@
                   v-if="action.type && config.actions[action.type]?.type === 'select'"
                   class="flex-1 max-w-xs"
                 >
-                  <label class="block text-sm font-medium mb-2">{{ $t('globals.terms.value', 1) }}</label>
+                  <label class="mb-2 block text-sm font-semibold tracking-label text-muted-foreground">{{ $t('globals.terms.value', 1) }}</label>
 
                   <SelectAgentCombobox
                     v-if="action.type === 'assign_user'"
@@ -88,7 +88,7 @@
                 v-if="action.type && config.actions[action.type]?.type === 'tag'"
                 class="max-w-md"
               >
-                <label class="block text-sm font-medium mb-2">{{ $t('globals.terms.tag') }}</label>
+                <label class="mb-2 block text-sm font-semibold tracking-label text-muted-foreground">{{ $t('globals.terms.tag') }}</label>
                 <SelectTagCombobox multiple v-model="action.value" />
               </div>
             </div>
@@ -105,7 +105,7 @@
           type="button"
           variant="outline"
           @click="add"
-          class="inline-flex items-center gap-2 border-dashed hover:border-solid"
+          class="inline-flex items-center gap-2"
         >
           <IconAdd />
           {{ config.addButtonText }}
@@ -117,7 +117,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import {
   Select,
   SelectContent,

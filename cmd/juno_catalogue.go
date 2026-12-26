@@ -79,6 +79,7 @@ var panelActions = []panelAction{
 	{area: "conversations", method: "GET", path: "/conversations/{conversation}", does: "everything about one conversation: contact, custom attributes, SLA deadlines, CSAT.", outside: true},
 	{area: "conversations", method: "GET", path: "/conversations/{conversation}/participants", does: "the agents who took part."},
 	{area: "conversations", method: "GET", path: "/conversations/{conversation}/page-visits", does: "the pages the visitor of the site chat opened.", outside: true},
+	{area: "conversations", method: "GET", path: "/conversations/all", does: "the conversations the agent may read, newest first, with how many messages of each are unread.", query: paged + ", unread (true: only those with something unread)", outside: true},
 	{area: "conversations", method: "GET", path: "/conversations/sidebar-counts", does: "how many conversations are in each list of the agent."},
 	{area: "conversations", method: "DELETE", path: "/conversations/{conversation}", does: "deletes a conversation with its messages, for everyone."},
 	{area: "conversations", method: "PUT", path: "/conversations/{conversation}/custom-attributes", does: "sets the conversation's custom attributes, by key.", body: map[string]any{}, note: "Send only the ones that change; null clears one."},
@@ -138,7 +139,7 @@ var panelActions = []panelAction{
 	{area: "roles", method: "PUT", path: "/roles/{id}", does: "changes a role.", body: rmodels.Role{}, note: replacesAll},
 	{area: "roles", method: "DELETE", path: "/roles/{id}", does: "deletes a role."},
 
-	{area: "inboxes", method: "GET", path: "/inboxes", does: "the inboxes. New ones are added by the agent under Admin, since they need passwords or a QR code."},
+	{area: "inboxes", method: "GET", path: "/inboxes", does: "the inboxes. New ones are added by the agent under “Administração”, since they need passwords or a QR code."},
 	{area: "inboxes", method: "GET", path: "/inboxes/{id}", does: "one inbox. Its passwords come masked."},
 	{area: "inboxes", method: "PUT", path: "/inboxes/{id}", does: "changes an inbox.", body: imodels.Inbox{}, note: replacesAll + " Masked passwords go back as they came."},
 	{area: "inboxes", method: "PUT", path: "/inboxes/{id}/toggle", does: "enables or disables an inbox.", note: flips},
@@ -232,7 +233,7 @@ var panelActions = []panelAction{
 	{area: "ai", method: "POST", path: "/ai/prompts", does: "creates a writing command.", body: promptReq{}},
 	{area: "ai", method: "PUT", path: "/ai/prompts/{id}", does: "changes a writing command.", body: promptReq{}, note: replacesAll},
 	{area: "ai", method: "DELETE", path: "/ai/prompts/{id}", does: "deletes a writing command."},
-	{area: "ai", method: "GET", path: "/ai/tools", does: "the outside tools the assistants can use. The agent adds them under Admin, since they take keys."},
+	{area: "ai", method: "GET", path: "/ai/tools", does: "the outside tools the assistants can use. The agent adds them under “Administração”, since they take keys."},
 	{area: "ai", method: "DELETE", path: "/ai/tools/{id}", does: "deletes an outside tool."},
 
 	{area: "integrations", method: "GET", path: "/webhooks", does: "the webhooks."},
@@ -252,16 +253,16 @@ var panelActions = []panelAction{
 	{area: "settings", method: "GET", path: "/settings/general", does: "the panel's general settings."},
 	{area: "settings", method: "PUT", path: "/settings/general", does: "changes the general settings.", body: setmodels.General{}, note: replacesAll},
 
-	{area: "notifications", method: "GET", path: "/notifications", does: "the agent's notifications.", query: "limit, offset"},
+	{area: "notifications", method: "GET", path: "/notifications", does: "the agent's notifications.", query: "limit, offset", outside: true},
 	{area: "notifications", method: "PUT", path: "/notifications/read-all", does: "marks them all as read."},
 	{area: "notifications", method: "DELETE", path: "/notifications", does: "deletes them all."},
 
 	// ViaJud: the court cases. Bodies and answers are in Portuguese; see docs/viajud.md.
 	{area: "viajud", method: "GET", path: "/viajud/estado", does: "the court systems and whether the robot is working."},
-	{area: "viajud", method: "GET", path: "/viajud/inicio", does: "summary: new notices, deadlines, what is being processed."},
-	{area: "viajud", method: "GET", path: "/viajud/fila", does: "the court notices waiting, with deadlines.", query: "sistema"},
+	{area: "viajud", method: "GET", path: "/viajud/inicio", does: "summary: new notices, deadlines, what is being processed.", outside: true},
+	{area: "viajud", method: "GET", path: "/viajud/fila", does: "the court notices waiting, with deadlines.", query: "sistema", outside: true},
 	{area: "viajud", method: "GET", path: "/viajud/processos", does: "finds cases by number, party or client.", query: "q, filtro, pagina"},
-	{area: "viajud", method: "GET", path: "/viajud/processos/{id}", does: "one case: parties, deadlines, analysis, documents, drafted filing. Read a document with open_file. Its page is /viajud/processos/{id}."},
+	{area: "viajud", method: "GET", path: "/viajud/processos/{id}", does: "one case: parties, deadlines, analysis, documents, drafted filing. Read a document with open_file. Its page is /viajud/processos/{id}.", outside: true},
 	{area: "viajud", method: "POST", path: "/viajud/processos/cadastrar", does: "adds a case by its number.", body: junoCaseBody{}},
 	{area: "viajud", method: "POST", path: "/viajud/listas/atualizar", does: "has the robot read the notices again at the courts.", body: junoSystemsBody{}},
 	{area: "viajud", method: "POST", path: "/viajud/processar", does: "has cases collected, analysed or a filing drafted.", body: junoProcessBody{}, note: "modo: gerar (draft the filing), coletar (collect the documents) or analisar (only the analysis)."},

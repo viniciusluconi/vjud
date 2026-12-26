@@ -29,17 +29,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <Dialog v-bind="forwarded">
-    <DialogContent :class="['overflow-hidden p-0 shadow-lg !animate-none', props.class]" overlay-class="!animate-none">
+    <DialogContent :class="['gap-0 overflow-hidden p-0 !animate-none data-[state=open]:[&>*]:animate-none', props.class]" overlay-class="!animate-none">
       <Command
         :search-term="props.searchTerm"
         :selected-value="props.selectedValue"
         :filter-function="props.filterFunction"
         @update:search-term="$emit('update:searchTerm', $event)"
         @update:selected-value="$emit('update:selectedValue', $event)"
-        :class="[
-          '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5',
-          props.commandClass
-        ]"
+        :class="['[&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0', props.commandClass]"
       >
         <slot />
       </Command>

@@ -6,17 +6,15 @@ import type { MessageResult } from '@/api/types/atendimento'
 import { useScreenQuery } from '@/api/useScreenQuery'
 import { t } from '@/i18n'
 import { useToday } from '@/lib/clock'
-import { fullName, oneLine } from '@/lib/text'
+import { fullName } from '@/lib/text'
 import { useDebounced } from '@/lib/useDebounced'
 import { routes } from '@/navigation/routes'
 import { ListEnd } from '@/ui/states'
 import { officeName } from '../conversa/messageActions'
-import type { Sign } from '../lista/preview'
+import { foundLine } from '../lista/preview'
 import { conversationQuery, knownConversation } from '../queries'
 import { FoundList, FoundRow, MessageSearch, QuietNote } from './InConversation'
 import { searchInConversation } from './queries'
-
-const NOTE: Sign = { icon: 'lock-rounded', label: t('globals.terms.privateNote') }
 
 const authorOf = ({ type, sender, contact }: MessageResult) =>
   type === 'incoming'
@@ -59,9 +57,8 @@ export function ConversationSearchScreen() {
           <FoundRow
             author={authorOf(message)}
             date={message.created_at}
-            text={oneLine(message.snippet || message.text_content)}
+            {...foundLine(message)}
             term={term}
-            signs={message.private ? [NOTE] : undefined}
             today={today}
             onPress={() => router.dismissTo(routes.conversation(uuid, message.uuid))}
           />

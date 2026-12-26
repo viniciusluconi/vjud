@@ -3,9 +3,9 @@ describe('PWA notification preferences', () => {
     cy.request('/manifest.webmanifest').then(({ body, headers, status }) => {
       expect(status).to.eq(200)
       expect(headers['content-type']).to.include('application/manifest+json')
-      expect(body.name).to.eq('libredesk')
+      expect(body.name).to.eq('VJud')
       expect(body.display).to.eq('standalone')
-      expect(body.icons).to.have.length(2)
+      expect(body.icons).to.have.length(3)
     })
 
     cy.request('/sw.js').then(({ body, status }) => {

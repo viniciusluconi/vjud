@@ -18,7 +18,7 @@
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon-sm"
         :disabled="disabled"
         :aria-label="$t('globals.messages.delete')"
         @click="$emit('update:modelValue', null)"
@@ -43,9 +43,9 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAttach from '~icons/material-symbols/attach-file'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconPdf from '~icons/material-symbols/picture-as-pdf-outline'
+import IconAttach from '~icons/material-symbols/attach-file-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconPdf from '~icons/material-symbols/picture-as-pdf-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { useEmitter } from '@main/composables/useEmitter'
 import { useFileUpload } from '@main/composables/useFileUpload'

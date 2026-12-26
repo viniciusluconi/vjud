@@ -2,7 +2,7 @@ import type { Message } from '@/api/types/atendimento'
 import { openFile } from '@/features/arquivos/files'
 import { openMedia, type MediaItem } from '@/features/arquivos/media'
 import { t } from '@/i18n'
-import { isPicture, isVideo } from '@/shared/atendimento'
+import { isPicture, isVideo, messageSentAt } from '@/shared/atendimento'
 import { filePath, isMedia, listedFiles, thumbnailPath, type FileLike } from './attachments'
 import { authorName, isDeleted, messageText } from './messageActions'
 
@@ -23,7 +23,7 @@ function mediaItem(message: Message, file: FileLike, me: number | undefined): Me
     thumbnail: isPicture(file) ? thumbnailPath(file) : undefined,
     caption: messageText(message).trim() || undefined,
     author: senderName(message, me),
-    date: message.created_at
+    date: messageSentAt(message)
   }
 }
 

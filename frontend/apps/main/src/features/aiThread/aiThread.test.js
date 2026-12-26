@@ -147,9 +147,10 @@ describe('dates', () => {
     expect(formatWhen('', { now, locale: 'pt-BR', t })).toBe('')
   })
 
-  it('shows the clock today and the date after a week on list rows', () => {
+  it('shows the clock today, the weekday within a week and the date after it on list rows', () => {
     expect(listTime(new Date(2026, 11, 15, 9, 5), { now, locale: 'pt-BR', t })).toBe('09:05')
     expect(listTime(new Date(2026, 11, 14, 9, 5), { now, locale: 'pt-BR', t })).toBe('globals.terms.yesterday')
+    expect(listTime(new Date(2026, 11, 11, 9, 5), { now, locale: 'pt-BR', t })).toBe('sexta-feira')
     expect(listTime(new Date(2026, 11, 1, 9, 5), { now, locale: 'pt-BR', t })).toBe('01/12/2026')
   })
 })

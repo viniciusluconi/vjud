@@ -216,7 +216,7 @@ describe('Conversation lifecycle', () => {
       cy.wait('@saveAttribute').its('response.statusCode').should('eq', 200)
       cy.get('[role="dialog"]').should('not.exist')
       cy.get(editButton).should('have.attr', 'aria-label', `Edit: ${name}`)
-      cy.get(editButton).find('svg').should('have.css', 'width', '16px')
+      cy.get(editButton).find('svg').should('have.css', 'width', '18px')
       cy.get(editButton).parent().should(($row) => {
         expect($row.css('align-items')).to.eq('baseline')
         const button = $row.find('button')[0].getBoundingClientRect()
@@ -627,6 +627,9 @@ describe('Conversation lifecycle', () => {
     }).as('failedReply')
     cy.contains('button', /^Send$/).click()
     cy.wait('@failedReply').its('response.statusCode').should('eq', 500)
+    // The reply comes back to the composer. Until then the page asks before it is closed.
+    cy.contains('Reply failed').should('be.visible')
+    cy.get('.tiptap.ProseMirror').first().should('contain.text', content)
     cy.reload()
     cy.wait('@loadMessages')
     checkDraft()
@@ -708,7 +711,7 @@ describe('Conversation lifecycle', () => {
     let authorID
     const events = []
     const unreadCounts = []
-    const badgeSelector = '.bg-success.rounded-full'
+    const badgeSelector = '.bg-primary.rounded-full'
     cy.api('GET', '/api/v1/agents/me').then(({ body }) => { authorID = body.data.id })
     cy.api('GET', `/api/v1/conversations/${ccConversationUuid}/messages?page=1`).then(({ body }) => {
       cy.api('PUT', `/api/v1/conversations/${ccConversationUuid}/last-seen`, {
@@ -960,46 +963,44 @@ describe('Conversation lifecycle', () => {
     cy.get('@download').should('have.been.calledOnce')
   })
 
-  it('delays the private note spinner and cancels it when the note finishes', () => {
+  it('shows a clock on each message until the server takes it, and sends them in order', () => {
+    const notes = [`First on its way ${stamp}`, `Second on its way ${stamp}`]
+    const requests = []
+    const finish = []
     let author
     cy.api('GET', '/api/v1/agents/me').then(({ body }) => { author = body.data })
-    openConversation()
-    cy.clock(Date.now(), ['setTimeout', 'clearTimeout'])
-    cy.contains('button', 'Private note').click()
-    for (const duration of [20, 100]) {
-      let pendingRequest
-      let finishRequest
-      const content = `Spinner timing ${duration}ms`
-      cy.intercept('POST', `**/conversations/${conversationUuid}/messages`, (request) => {
-        pendingRequest = request
-        return new Cypress.Promise((resolve) => { finishRequest = resolve })
-      }).as('timedNote')
-      cy.get('.tiptap.ProseMirror').first().type(content)
-      cy.contains('button', /^Send$/).click()
-      cy.wrap(null).should(() => { expect(pendingRequest).to.exist })
-      cy.get('[data-message-uuid]').contains(content).closest('[data-message-uuid]').as('pendingNote')
-      cy.tick(duration === 100 ? 99 : duration)
-      cy.get('@pendingNote').find('[role="status"]').should('not.exist')
-      if (duration === 100) {
-        cy.tick(1)
-        cy.get('@pendingNote').find('[role="status"]').should('exist')
-      }
-      cy.then(() => {
-        pendingRequest.reply({ body: { data: {
-        id: 100000 + duration,
-        uuid: `${conversationUuid.slice(0, -12)}${String(duration).padStart(12, '0')}`,
-        conversation_uuid: conversationUuid,
-        type: 'outgoing', sender_type: 'agent', sender_id: author.id, author,
-        private: true, status: 'sent', content_type: 'html',
-        content: pendingRequest.body.message, created_at: new Date().toISOString(),
-        attachments: [], meta: {}
-        } } })
-        finishRequest()
+    cy.intercept('POST', `**/conversations/${conversationUuid}/messages`, (request) => {
+      requests.push(request.body.message)
+      return new Cypress.Promise((resolve) => {
+        finish.push(() => {
+          request.reply({ body: { data: {
+            id: 100000 + requests.length,
+            uuid: `${conversationUuid.slice(0, -12)}${String(requests.length).padStart(12, '0')}`,
+            conversation_uuid: conversationUuid,
+            type: 'outgoing', sender_type: 'agent', sender_id: author.id, author,
+            private: true, status: 'sent', content_type: 'html',
+            content: request.body.message, created_at: new Date().toISOString(),
+            attachments: [], meta: {}
+          } } })
+          resolve()
+        })
       })
-      cy.wait('@timedNote')
-      cy.get('[data-message-uuid]').contains(content).closest('[data-message-uuid]').find('[role="status"]').should('not.exist')
-      cy.tick(100)
-      cy.get('[data-message-uuid]').contains(content).closest('[data-message-uuid]').find('[role="status"]').should('not.exist')
-    }
+    })
+    const clockOn = (content) =>
+      cy.get('[data-message-uuid]').contains(content).closest('[data-message-uuid]').find('[aria-label="Sending"]')
+
+    openConversation()
+    cy.contains('button', 'Private note').click()
+    notes.forEach(sendReply)
+    notes.forEach((content) => clockOn(content).should('exist'))
+    cy.wrap(requests).should('have.length', 1)
+
+    notes.forEach((content, index) => {
+      cy.wrap(requests).should('have.length', index + 1).then(() => {
+        expect(requests[index]).to.contain(content)
+        finish[index]()
+      })
+      clockOn(content).should('not.exist')
+    })
   })
 })

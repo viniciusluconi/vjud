@@ -23,7 +23,7 @@ import { priorityLabel } from '@main/utils/conversation-labels'
 
 const PRIORITY_MARKERS = {
   low: { level: 1, class: 'text-muted-foreground' },
-  medium: { level: 2, class: 'text-warning-600' },
+  medium: { level: 2, class: 'text-warning' },
   high: { level: 3, class: 'text-destructive' }
 }
 const UNKNOWN_MARKER = { level: 0, class: 'text-muted-foreground' }

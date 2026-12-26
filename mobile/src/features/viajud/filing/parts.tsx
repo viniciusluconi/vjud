@@ -129,7 +129,7 @@ const useStyles = createStyles((colors) => ({
   // As round as the notes, which are also inside a block.
   inner: { gap: space(3), borderRadius: 20, backgroundColor: greyFill(colors) },
   start: { alignSelf: 'flex-start' },
-  excluded: { gap: 2, paddingHorizontal: space(4), paddingVertical: space(3) },
+  excluded: { gap: 2, paddingHorizontal: space(5), paddingVertical: space(3) },
   pdf: {
     flexDirection: 'row',
     alignItems: 'center',

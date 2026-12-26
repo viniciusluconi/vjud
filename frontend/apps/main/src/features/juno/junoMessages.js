@@ -60,6 +60,12 @@ export const plainAnswer = (text) =>
     .replace(/\*\*|__|~~|`/g, '')
     .trim()
 
+/** A message to paste elsewhere: an answer in plain text, with the bullets of its lists, or why it failed. */
+export const copiedText = (message) =>
+  isMine(message)
+    ? message.content
+    : plainAnswer(message.content?.replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')) || message.error || ''
+
 /** The conversation list with Juno's row in its place: under the pinned ones, newest first. */
 export function withJunoRow (conversations, row) {
   const at = Date.parse(row.last_message_at)
@@ -80,13 +86,15 @@ export function messageRows (messages) {
 }
 
 /** The conversation as WhatsApp exports one: a line per message, with its date and who wrote it. */
-export function exportText (messages, { locale, you, assistant, attached }) {
+export function exportText (messages, { locale, t }) {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' })
   return messages
     .map((message) => {
-      const files = (message.attachments || []).map((file) => `${file.name} (${attached})`)
-      const text = [...files, message.content].filter(Boolean).join('\n')
-      return `${format.format(new Date(message.created_at))} - ${isMine(message) ? you : assistant}: ${text}`
+      const files = (message.attachments || []).map((file) => `${file.name} (${t('juno.attached')})`)
+      const done = actionSteps(message).map((step) => step.label)
+      const text = [...files, copiedText(message), ...done].filter(Boolean).join('\n') || previewText(message, t)
+      const author = t(isMine(message) ? 'globals.terms.you' : 'juno.name')
+      return `${format.format(new Date(message.created_at))} - ${author}: ${text}`
     })
     .join('\n')
 }

@@ -1,12 +1,12 @@
 <template>
   <div
     v-if="items.length > 0"
-    class="mention-list max-h-60 overflow-y-auto rounded-[18px] border bg-popover p-1.5 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]"
+    :class="[MENU_SURFACE, 'mention-list max-h-60 overflow-y-auto p-1 text-sm']"
   >
     <button
       v-for="(item, index) in items"
       :key="item.id"
-      class="mention-item w-full rounded-xl text-left px-2.5 py-2 flex items-center gap-2"
+      class="mention-item flex min-h-9 w-full items-center gap-2 rounded-lg px-[11px] py-1.5 text-left"
       :class="index === selectedIndex ? 'is-selected bg-[var(--chat-hover)]' : 'can-hover:hover:bg-[var(--chat-hover)]'"
       @click="selectItem(index)"
     >
@@ -19,7 +19,7 @@
       <span class="text-xs text-muted-foreground">{{ getTypeLabel(item.type) }}</span>
     </button>
   </div>
-  <div v-else-if="query" class="mention-list rounded-[18px] border bg-popover px-4 py-3 text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]">
+  <div v-else-if="query" :class="[MENU_SURFACE, 'mention-list px-4 py-3']">
     <span class="text-sm text-muted-foreground">{{ $t('globals.messages.noResultsFound') }}</span>
   </div>
 </template>
@@ -28,6 +28,7 @@
 import { ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
+import { MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 const { t } = useI18n()
 

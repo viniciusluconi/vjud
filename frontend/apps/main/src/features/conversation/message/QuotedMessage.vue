@@ -8,7 +8,7 @@
     :aria-label="interactive ? ariaLabel : undefined"
     @click="interactive && emit('open', quote.uuid)"
   >
-    <span class="w-1 shrink-0" :class="isBusiness ? 'bg-primary' : 'bg-success'" aria-hidden="true" />
+    <span class="w-1 shrink-0" :style="{ backgroundColor: color }" aria-hidden="true" />
     <!-- WhatsApp's padding around a name line and up to three lines of text (82px). -->
     <span
       class="flex min-w-0 flex-1 flex-col justify-center pr-3"
@@ -20,15 +20,15 @@
       <span
         v-if="name"
         class="truncate text-[12.8px] font-medium leading-[22px]"
-        :class="isBusiness ? 'text-primary' : 'text-success'"
+        :style="{ color }"
       >
         {{ name }}
       </span>
       <span
-        class="flex min-w-0 items-start gap-1 text-[13.2px] leading-5 text-muted-foreground"
-        :class="{ italic: quote.missing }"
+        class="flex min-w-0 items-start gap-[3px] text-[13.2px] leading-5 text-muted-foreground"
+        :class="{ italic: isGone }"
       >
-        <component :is="mediaIcon" v-if="mediaIcon" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <component :is="mediaIcon" v-if="mediaIcon" class="size-5 shrink-0" aria-hidden="true" />
         <span
           class="min-w-0 break-words [overflow-wrap:anywhere]"
           :class="compact ? 'line-clamp-2' : 'line-clamp-3'"
@@ -51,11 +51,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconMic from '~icons/material-symbols/mic-outline'
-import IconImage from '~icons/material-symbols/image-outline'
-import IconSticker from '~icons/material-symbols/sticker-outline'
-import IconVideocam from '~icons/material-symbols/videocam-outline'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconImage from '~icons/material-symbols/image-outline-rounded'
+import IconSticker from '~icons/material-symbols/sticker-outline-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
+import { personColor } from '@shared-ui/utils/avatar'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { formatWhatsAppText } from './whatsappFormat.js'
@@ -90,18 +91,24 @@ const name = computed(() => {
   return ''
 })
 
+// WhatsApp's colours: blue for your own words, and for anyone else the one of their photo's placeholder.
+const color = computed(() => personColor(name.value, isBusiness.value && name.value === t('globals.terms.you')))
+
 const MEDIA_ICONS = { image: IconImage, video: IconVideocam, audio: IconMic, sticker: IconSticker, document: IconDescription }
-const mediaIcon = computed(() => (props.quote.missing ? null : MEDIA_ICONS[props.quote.media] || null))
+const isGone = computed(() => props.quote.missing || props.quote.deleted)
+const mediaIcon = computed(() => (isGone.value ? null : MEDIA_ICONS[props.quote.media] || null))
 
 const label = computed(() => {
-  if (props.quote.missing) return t('conversation.reply.missing')
-  if (props.quote.text) return props.quote.text
-  if (props.quote.media === 'document') return props.quote.file_name || t('conversation.media.document')
-  return props.quote.media ? t(`conversation.media.${props.quote.media}`) : ''
+  const { missing, deleted, text, media, file_name: fileName } = props.quote
+  if (missing) return t('conversation.reply.missing')
+  if (deleted) return t('conversation.message.deleted')
+  if (text) return text
+  if (media === 'document') return fileName || t('conversation.media.document')
+  return t(media ? `conversation.media.${media}` : 'conversation.whatsapp.unsupportedPreview')
 })
 
 // The text keeps WhatsApp's *bold* and _italic_, escaped before the marks are applied.
-const body = computed(() => (props.quote.text && !props.quote.missing ? formatWhatsAppText(label.value) : escapeHTML(label.value)))
+const body = computed(() => (props.quote.text && !isGone.value ? formatWhatsAppText(label.value) : escapeHTML(label.value)))
 
 const escapeHTML = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])

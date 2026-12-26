@@ -60,7 +60,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <IconAddReaction aria-hidden="true" />
+                    <IconMood aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -157,17 +157,17 @@
 
 <script setup>
 // Viewer actions are the shared 40px icon button with its 24px icon.
-const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground disabled:opacity-40')
+const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground')
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconReplyAll from '~icons/material-symbols/reply-all-outline'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import { cn } from '@shared-ui/lib/utils'

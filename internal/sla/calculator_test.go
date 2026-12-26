@@ -494,6 +494,45 @@ func TestCalculateDeadline(t *testing.T) {
 			timeZone:       "Asia/Kolkata",
 			expectedResult: time.Date(2025, 03, 27, 10, 10, 0, 0, locIST),
 		},
+		{
+			name:       "Through the Night",
+			startTime:  time.Date(2023, 10, 10, 23, 0, 0, 0, locUTC),
+			slaMinutes: 120,
+			businessHours: models.BusinessHours{
+				Hours: mustMarshalJSON(map[string]models.WorkingHours{
+					"Tuesday": {Open: "22:00", Close: "06:00"},
+				}),
+			},
+			timeZone:       "UTC",
+			expectedResult: time.Date(2023, 10, 11, 1, 0, 0, 0, locUTC),
+		},
+		{
+			name:       "Through the Night, Started in the Early Hours",
+			startTime:  time.Date(2023, 10, 11, 5, 0, 0, 0, locUTC),
+			slaMinutes: 120,
+			businessHours: models.BusinessHours{
+				Hours: mustMarshalJSON(map[string]models.WorkingHours{
+					"Tuesday":   {Open: "22:00", Close: "06:00"},
+					"Wednesday": {Open: "22:00", Close: "06:00"},
+				}),
+			},
+			timeZone:       "UTC",
+			expectedResult: time.Date(2023, 10, 11, 23, 0, 0, 0, locUTC),
+		},
+		{
+			name:       "Through the Night of a Holiday",
+			startTime:  time.Date(2023, 10, 10, 12, 0, 0, 0, locUTC),
+			slaMinutes: 60,
+			businessHours: models.BusinessHours{
+				Hours: mustMarshalJSON(map[string]models.WorkingHours{
+					"Tuesday":   {Open: "22:00", Close: "06:00"},
+					"Wednesday": {Open: "22:00", Close: "06:00"},
+				}),
+				Holidays: mustMarshalJSON([]models.Holiday{{Name: "Holiday", Date: "2023-10-10"}}),
+			},
+			timeZone:       "UTC",
+			expectedResult: time.Date(2023, 10, 11, 23, 0, 0, 0, locUTC),
+		},
 	}
 
 	for _, tt := range tests {

@@ -17,8 +17,8 @@
         type="button"
         variant="outline"
         size="icon"
-        class="bg-background text-primary"
-        :class="variant === 'chat' ? CHAT_BUTTON_CLASS : 'shadow-lg'"
+        class="bg-[var(--chat-composer)] text-muted-foreground"
+        :class="variant === 'chat' ? CHAT_BUTTON_CLASS : 'shadow-float'"
         :aria-label="$t('globals.messages.scrollToBottom')"
         @click="$emit('scroll-to-bottom')"
       >
@@ -26,7 +26,7 @@
       </Button>
       <span
         v-if="unreadCount > 0"
-        class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-medium flex items-center justify-center"
+        class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground"
       >
         {{ unreadCount }}
       </span>
@@ -35,12 +35,12 @@
 </template>
 
 <script setup>
-import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 
 // WhatsApp Web's button: 44px, without a border, over a short shadow.
 const CHAT_BUTTON_CLASS =
-  'size-11 border-0 shadow-[0_1px_1px_rgb(10_10_10/0.06),0_2px_5px_rgb(10_10_10/0.2)]'
+  'size-11 border-0 shadow-float'
 
 defineProps({
   // 'chat' is the agent's conversation, measured from WhatsApp Web.

@@ -3,11 +3,13 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"regexp"
@@ -23,6 +25,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/ssrf"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/go-i18n"
 	"github.com/zerodha/logf"
@@ -49,6 +52,11 @@ var (
 	ErrApiKeyNotSet        = errors.New("api Key not set")
 	ErrRateLimited         = errors.New("rate limited by AI provider")
 	ErrProviderUnavailable = errors.New("AI provider unavailable")
+	ErrNoCredit            = errors.New("the AI provider account is out of credit")
+	// ErrRequestRefused is what the provider will refuse again: something in the request is wrong.
+	ErrRequestRefused = errors.New("the AI provider refused the request")
+	ErrDeclined       = errors.New("the AI declined to answer")
+	ErrReplyTooLong   = errors.New("the AI reply hit the length limit")
 )
 
 type settingsStore interface {
@@ -287,7 +295,7 @@ func (m *Manager) CreatePrompt(title, content string) (models.Prompt, error) {
 			return p, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error creating prompt", "error", err)
-		return p, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return p, dbutil.WriteError(m.i18n, err)
 	}
 	return p, nil
 }
@@ -302,7 +310,7 @@ func (m *Manager) UpdatePrompt(id int, title, content string) (models.Prompt, er
 			return p, envelope.NewError(envelope.NotFoundError, m.i18n.T("globals.messages.notFound"), nil)
 		}
 		m.lo.Error("error updating prompt", "error", err)
-		return p, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return p, dbutil.WriteError(m.i18n, err)
 	}
 	return p, nil
 }
@@ -317,6 +325,9 @@ func (m *Manager) DeletePrompt(id int) error {
 
 // GetProviderConfig returns the sanitized config for a provider type (no API key).
 func (m *Manager) GetProviderConfig(providerType string) (ProviderConfigView, error) {
+	if !validProviderType(providerType) {
+		return ProviderConfigView{}, envelope.NewError(envelope.NotFoundError, m.i18n.T("globals.messages.notFound"), nil)
+	}
 	cfg, err := m.getProviderConfig(providerType)
 	if err != nil {
 		return ProviderConfigView{}, err
@@ -535,31 +546,36 @@ func (m *Manager) getProviderClient(providerType string) (ProviderClient, error)
 	return m.newProviderClient(cfg), nil
 }
 
+// providerErrors are the problems people read about in their own language, the first that fits.
+var providerErrors = []struct {
+	err        error
+	kind, text string
+}{
+	{context.Canceled, envelope.GeneralError, "ai.providerUnavailable"},
+	{ErrApiKeyNotSet, envelope.InputError, "ai.apiKeyNotSet"},
+	{ErrInvalidAPIKey, envelope.InputError, "ai.invalidAPIKey"},
+	{ErrInvalidSetupToken, envelope.InputError, "ai.invalidAPIKey"},
+	{ErrNoCredit, envelope.InputError, "ai.noCredit"},
+	{ErrRateLimited, envelope.RateLimitError, "ai.rateLimited"},
+	{context.DeadlineExceeded, envelope.GeneralError, "ai.providerTimeout"},
+	{ErrProviderUnavailable, envelope.GeneralError, "ai.providerUnavailable"},
+	{ErrDeclined, envelope.GeneralError, "ai.declined"},
+	{ErrReplyTooLong, envelope.GeneralError, "ai.replyTooLong"},
+}
+
 func (m *Manager) providerError(err error) error {
-	if errors.Is(err, context.Canceled) {
-		return envelope.NewError(envelope.GeneralError, m.i18n.T("ai.providerUnavailable"), nil)
+	if !errors.Is(err, context.Canceled) && !errors.Is(err, ErrApiKeyNotSet) {
+		m.lo.Error("error from AI provider", "error", err)
 	}
-	if errors.Is(err, ErrInvalidAPIKey) {
-		m.lo.Error("invalid provider API key")
-		return envelope.NewError(envelope.InputError, m.i18n.T("ai.invalidAPIKey"), nil)
+	for _, known := range providerErrors {
+		if errors.Is(err, known.err) {
+			return envelope.NewError(known.kind, m.i18n.T(known.text), nil)
+		}
 	}
-	if errors.Is(err, ErrApiKeyNotSet) {
-		return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
+	if said := providerWords(err); said != "" {
+		return envelope.NewError(envelope.GeneralError, m.i18n.Ts("ai.providerSaid", "error", said), nil)
 	}
-	if errors.Is(err, ErrRateLimited) {
-		m.lo.Error("rate limited by AI provider", "error", err)
-		return envelope.NewError(envelope.RateLimitError, m.i18n.T("ai.rateLimited"), nil)
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		m.lo.Error("AI provider request timed out", "error", err)
-		return envelope.NewError(envelope.GeneralError, m.i18n.T("ai.providerTimeout"), nil)
-	}
-	if errors.Is(err, ErrProviderUnavailable) {
-		m.lo.Error("AI provider unavailable", "error", err)
-		return envelope.NewError(envelope.GeneralError, m.i18n.T("ai.providerUnavailable"), nil)
-	}
-	m.lo.Error("error from AI provider", "error", err)
-	return envelope.NewError(envelope.GeneralError, capProviderErrorMessage(err), nil)
+	return envelope.NewError(envelope.GeneralError, m.i18n.T("ai.providerUnavailable"), nil)
 }
 
 // testProviderError surfaces the provider's own error message so the admin can act on it.
@@ -567,15 +583,58 @@ func (m *Manager) testProviderError(err error) error {
 	if errors.Is(err, ErrApiKeyNotSet) {
 		return envelope.NewError(envelope.InputError, m.i18n.T("ai.apiKeyNotSet"), nil)
 	}
-	return envelope.NewError(envelope.InputError, capProviderErrorMessage(err), nil)
+	return envelope.NewError(envelope.InputError, cmp.Or(providerWords(err), capProviderText(err.Error())), nil)
 }
 
-func capProviderErrorMessage(err error) string {
-	msg := err.Error()
-	if len(msg) > maxProviderErrorLen {
-		msg = trimToRuneBoundary(msg, maxProviderErrorLen) + "…"
+// refusedError is a request the provider did not take, with what it wrote about it.
+type refusedError struct {
+	status  int
+	message string
+}
+
+func (e *refusedError) Error() string {
+	return fmt.Sprintf("provider API error: status %d: %s", e.status, e.message)
+}
+
+// refusal reads what an OpenAI-compatible provider answered instead of a result.
+func refusal(status int, body []byte) error {
+	var answer struct {
+		Error   json.RawMessage `json:"error"`
+		Message string          `json:"message"`
 	}
-	return msg
+	var inner struct {
+		Message string `json:"message"`
+	}
+	said := ""
+	if json.Unmarshal(body, &answer) == nil {
+		if json.Unmarshal(answer.Error, &inner) != nil {
+			_ = json.Unmarshal(answer.Error, &said)
+		}
+		said = cmp.Or(inner.Message, said, answer.Message)
+	}
+	if said == "" {
+		// Not written for people, like the page of a proxy.
+		return fmt.Errorf("provider API error: status %d: %s", status, body)
+	}
+	return &refusedError{status: status, message: said}
+}
+
+// providerWords are what the provider wrote about a request it did not take, or empty when it wrote nothing.
+func providerWords(err error) string {
+	if apiErr, ok := errors.AsType[*anthropic.Error](err); ok {
+		return capProviderText(apiErr.Message)
+	}
+	if refused, ok := errors.AsType[*refusedError](err); ok {
+		return capProviderText(refused.message)
+	}
+	return ""
+}
+
+func capProviderText(s string) string {
+	if len(s) > maxProviderErrorLen {
+		return trimToRuneBoundary(s, maxProviderErrorLen) + "…"
+	}
+	return s
 }
 
 // ensureHTMLFragment converts a plain-text response to HTML, which models return despite being told to answer in HTML.

@@ -11,11 +11,12 @@ import { useLock } from '@/session/lock'
 import { useToasts } from '@/ui/toast'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
 import { renderUi, signInAs } from '../../../../testes/render'
-import { openWith, router } from '../../../../testes/router'
+import { cover, openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { useOutbox, type OutgoingMessage } from '../compositor/outbox'
 import { conversationKeys } from '../queries'
 import { ConversationScreen } from './ConversationScreen'
+import { conversationInFront } from './inFront'
 import { answer, attachment, conversation, CONVERSATION, ME, message } from './testMessages'
 
 jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(), setAudioModeAsync: jest.fn() }))
@@ -62,13 +63,16 @@ async function open(
     routes: more = {},
     permissions = ME.permissions,
     params = {},
-    listed = false
+    listed = false,
+    memory
   }: {
     routes?: Parameters<typeof serve>[0]
     permissions?: string[]
     params?: Record<string, string>
     /** It was opened from a list, which already knows who it is with. */
     listed?: boolean
+    /** What was read the last time it was open. */
+    memory?: Message[]
   } = {}
 ) {
   signInAs(permissions)
@@ -84,6 +88,10 @@ async function open(
   if (listed) {
     const pages = [conversationPage([conversationRow(CONVERSATION)])]
     queryClient.setQueryData(conversationKeys.lists, { pages, pageParams: [1] })
+  }
+  if (memory) {
+    const thread = { messages: memory, total: memory.length }
+    queryClient.setQueryData(conversationKeys.messages(CONVERSATION), thread)
   }
   await renderUi(<ConversationScreen />)
   return asked
@@ -161,6 +169,90 @@ test('opened at a message that is not here any more, it is at its end and is rea
   await waitFor(() => expect(lastToast()).toMatch(/não está mais/))
   await waitFor(() => expect(askedFor(asked, SEEN)).toHaveLength(1))
   expect(toEnd()).toBeNull()
+})
+
+test('from a notice, it waits for the message that memory does not have yet', async () => {
+  let arrive = () => {}
+  const messages = [message({ id: 2 }), message({ id: 1 })]
+  await open(messages, {
+    params: { mensagem: 'm2' },
+    memory: messages.slice(1),
+    routes: {
+      [MESSAGES]: (request: Asked) =>
+        new Promise((resolve) => (arrive = () => resolve(pages(messages)(request))))
+    }
+  })
+  await screen.findByText(/Mensagem 1/)
+  screen.getByLabelText('Carregando')
+  expect(useToasts.getState().items).toEqual([])
+  await act(async () => arrive())
+  expect(await screen.findByText(/Mensagem 2/)).toBeOnTheScreen()
+  await waitFor(() => expect(screen.queryByLabelText('Carregando')).toBeNull())
+  expect(useToasts.getState().items).toEqual([])
+})
+
+test('from a notice, the messages may come before the conversation they are of', async () => {
+  let arrive = () => {}
+  await open([message({ id: 2 }), message({ id: 1 })], {
+    params: { mensagem: 'm1' },
+    routes: {
+      [DETAIL]: () => new Promise((resolve) => (arrive = () => resolve(conversation())))
+    }
+  })
+  await waitFor(() =>
+    expect(queryClient.getQueryData(conversationKeys.messages(CONVERSATION))).toBeDefined()
+  )
+  await act(async () => {})
+  expect(useToasts.getState().items).toEqual([])
+  await act(async () => arrive())
+  expect(await screen.findByText(/Mensagem 1/)).toBeOnTheScreen()
+  expect(toEnd()).toBeOnTheScreen()
+  expect(useToasts.getState().items).toEqual([])
+})
+
+test('from a notice, a message that could not be brought says why, and the rest is read', async () => {
+  const asked = await open([], {
+    params: { mensagem: 'm2' },
+    memory: [message({ id: 1 })],
+    routes: {
+      [MESSAGES]: () => {
+        throw new Refusal(500, 'Algo deu errado.')
+      }
+    }
+  })
+  await waitFor(() => expect(lastToast()).toBe('Algo deu errado.'))
+  await waitFor(() => expect(askedFor(asked, SEEN)).toHaveLength(1))
+  expect(toEnd()).toBeNull()
+})
+
+test('the same message can be asked for again, after the person has gone to the end', async () => {
+  await open([message({ id: 2 }), message({ id: 1 })], { params: { mensagem: 'm1' } })
+  await screen.findByText(/Mensagem 1/)
+  // It is taken from the address as soon as it is used.
+  expect(router.setParams).toHaveBeenCalledWith({ mensagem: undefined })
+  openWith({ uuid: CONVERSATION })
+  await screen.rerender(<ConversationScreen />)
+  await userEvent.press(toEnd()!)
+  expect(toEnd()).toBeNull()
+  openWith({ uuid: CONVERSATION, mensagem: 'm1' })
+  await screen.rerender(<ConversationScreen />)
+  await waitFor(() => expect(toEnd()).toBeOnTheScreen())
+})
+
+test('it is before the eyes of the person only while no other screen, nor the lock, is over it', async () => {
+  await open([message({ id: 1 })])
+  await screen.findByText(/Mensagem 1/)
+  expect(conversationInFront()).toBe(CONVERSATION)
+  await act(() => cover(true))
+  expect(conversationInFront()).toBeNull()
+  await act(() => cover(false))
+  expect(conversationInFront()).toBe(CONVERSATION)
+  await act(() => useLock.setState({ locked: true }))
+  expect(conversationInFront()).toBeNull()
+  await act(() => useLock.setState({ locked: false }))
+  expect(conversationInFront()).toBe(CONVERSATION)
+  await screen.unmount()
+  expect(conversationInFront()).toBeNull()
 })
 
 test('a message that arrives is brought, shown and read', async () => {

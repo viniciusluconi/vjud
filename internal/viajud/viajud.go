@@ -62,6 +62,11 @@ type notifier interface {
 	Send(n nmodels.Notification) ([]nmodels.DeliveryResult, error)
 }
 
+// template puts a text inside the layout of the app's e-mails.
+type template interface {
+	RenderNotificationEmail(content string, data any) (string, error)
+}
+
 type hub interface {
 	BroadcastMessage(msg wmodels.BroadcastMessage)
 }
@@ -72,6 +77,7 @@ type Manager struct {
 	lo       *logf.Logger
 	ai       aiManager
 	notifier notifier
+	template template
 	hub      hub
 	robot    *robot
 	indices  *calculo.Indices
@@ -93,6 +99,8 @@ type Opts struct {
 	Lo       *logf.Logger
 	AI       aiManager
 	Notifier notifier
+	// Template writes the e-mails of the alerts. Without it they go out by the other channels only.
+	Template template
 	Hub      hub
 	// DSN opens the connection that listens for changes made by the robot.
 	DSN        string
@@ -118,6 +126,7 @@ func New(opts Opts) (*Manager, error) {
 		lo:       opts.Lo,
 		ai:       opts.AI,
 		notifier: opts.Notifier,
+		template: opts.Template,
 		hub:      opts.Hub,
 		robot:    newRobot(opts.RobotURL, opts.RobotToken),
 		indices:  idx,
@@ -125,7 +134,7 @@ func New(opts Opts) (*Manager, error) {
 		dsn:      opts.DSN,
 		dataDir:  dir,
 		queues:   newQueues(),
-		reading:  readingState{wake: make(chan struct{}, 1), requested: map[string]time.Time{}},
+		reading:  readingState{wake: make(chan struct{}, 1), requested: map[string]bool{}, since: time.Now()},
 	}, nil
 }
 
@@ -139,11 +148,13 @@ func (m *Manager) Run(ctx context.Context) {
 	wg.Wait()
 }
 
-// recoverInterrupted ends the work that was running when the app stopped. Filings are the robot's.
+// appWorking is a case the app is working on. Filings are the robot's.
+const appWorking = `status IN ('na_fila', 'coletando', 'analisando', 'calculando', 'corrigindo', 'gerando')`
+
+// recoverInterrupted ends the work that was running when the app stopped.
 func (m *Manager) recoverInterrupted() {
 	if _, err := m.db.Exec(`UPDATE viajud.processos SET status = 'erro', atualizado_em = now(),
-		mensagem = 'Interrompido: o servidor foi reiniciado. Tente de novo.'
-		WHERE status IN ('na_fila', 'coletando', 'analisando', 'calculando', 'corrigindo', 'gerando')`); err != nil {
+		mensagem = 'Interrompido: o servidor foi reiniciado. Tente de novo.' WHERE ` + appWorking); err != nil {
 		m.lo.Error("error recovering interrupted viajud work", "error", err)
 	}
 }

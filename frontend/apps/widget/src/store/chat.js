@@ -113,7 +113,14 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   const replaceMessage = (conversationUUID, msgID, actualMessage) => {
-    messageCache.updateMessage(conversationUUID, msgID, actualMessage)
+    // While a message was on its way, a refresh may already have brought it, or cleared the one shown in its place.
+    if (msgID !== actualMessage.uuid && messageCache.hasMessage(conversationUUID, actualMessage.uuid)) {
+      messageCache.removeMessage(conversationUUID, msgID)
+    } else if (messageCache.hasMessage(conversationUUID, msgID)) {
+      messageCache.updateMessage(conversationUUID, msgID, actualMessage)
+    } else {
+      messageCache.addMessage(conversationUUID, actualMessage)
+    }
     messageCacheVersion.value++ // Trigger reactivity
     updateConversationListLastMessage(conversationUUID, actualMessage)
   }
@@ -156,8 +163,12 @@ export const useChatStore = defineStore('chat', () => {
     const convId = currentConversation.value?.uuid
     if (!convId) return
     if (Array.isArray(newMessages) && newMessages.length > 0) {
+      const onTheirWay = messageCache
+        .getAllPagesMessages(convId)
+        .filter((message) => message.uuid.startsWith('pending-'))
       messageCache.purgeConversation(convId)
       messageCache.addMessages(convId, newMessages, 1, 1)
+      onTheirWay.forEach((message) => messageCache.addMessage(convId, message))
     }
     messageCacheVersion.value++ // Trigger reactivity
   }

@@ -27,14 +27,20 @@ export function accessState(state) {
   return { tone: 'attention', key: 'viajud.court.access.untested' }
 }
 
-/** listState sums up a court's list of notices, in the order the agent should hear about it. */
+/**
+ * listState sums up a court's list of notices, in the order the agent should hear about it. 'silent' is when
+ * what reads the courts did not answer the server: the list is the last one known, and nothing says whether
+ * the court has an access. 'partial' is a reading in which the court did not show everything.
+ */
 export function listState(list) {
+  if (list?.navegador === null) return 'silent'
   const browser = list?.navegador || {}
   if (!browser.configurado) return 'missing'
   if (list.atualizando) return 'reading'
   if (browser.suspenso) return 'suspended'
   if (list.auto?.na_fila) return 'queued'
   if (list.mensagem === 'erro') return 'failed'
+  if (list.mensagem === 'parcial') return 'partial'
   return list.atualizado_em ? 'read' : 'unread'
 }
 

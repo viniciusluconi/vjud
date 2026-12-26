@@ -19,7 +19,8 @@ self.addEventListener('push', (event) => {
     body: notification.body,
     tag: notification.tag,
     icon: '/images/pwa-icon-192.png',
-    badge: '/images/pwa-icon-192.png',
+    // Android draws only its shape.
+    badge: '/images/pwa-badge-96.png',
     data: { url: notification.url }
   }))
 })

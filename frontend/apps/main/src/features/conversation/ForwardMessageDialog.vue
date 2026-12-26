@@ -1,56 +1,47 @@
 <template>
   <Dialog :open="!!forwarding" @update:open="(open) => !open && close()">
     <DialogContent
-      class="flex max-h-[min(720px,calc(100dvh-2rem))] w-[436px] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[24px] p-0"
+      class="flex max-h-[min(720px,calc(100dvh-2rem))] w-[436px] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
       hide-close-button
-      @open-auto-focus.prevent="searchEl?.focus()"
+      @open-auto-focus.prevent="searchEl?.input?.$el?.focus()"
     >
       <!-- WhatsApp's forward dialog: close, title, a search field and the recent chats to tick. -->
-      <div class="flex items-center gap-4 px-4 pb-3 pt-4">
-        <DialogClose
-          class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          :aria-label="t('globals.messages.close')"
-        >
-          <IconClose class="size-6" aria-hidden="true" />
+      <div class="flex h-16 shrink-0 items-center gap-2 px-2.5">
+        <DialogClose as-child>
+          <Button type="button" variant="ghost" size="icon" :aria-label="t('globals.messages.close')">
+            <IconClose aria-hidden="true" />
+          </Button>
         </DialogClose>
-        <DialogTitle class="text-base font-medium leading-6 text-foreground">
+        <DialogTitle class="text-base leading-6">
           {{ t('conversation.forward.title') }}
         </DialogTitle>
         <DialogDescription class="sr-only">{{ t('conversation.forward.limit', { max: MAX_TARGETS }) }}</DialogDescription>
       </div>
 
-      <div class="px-4 pb-2">
-        <label
-          class="flex h-10 items-center gap-3 rounded-full bg-[var(--chat-hover)] px-3.5 transition-colors hover:bg-[var(--chat-hover-strong)] focus-within:bg-[var(--chat-hover-strong)]"
-        >
-          <IconSearch class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <input
-            ref="searchEl"
-            v-model="term"
-            type="search"
-            class="h-full min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-            :placeholder="t('conversation.forward.search')"
-            :aria-label="t('conversation.forward.search')"
-          />
-          <IconProgressActivity v-if="loading" class="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
-        </label>
-      </div>
+      <SearchInput
+        ref="searchEl"
+        v-model="term"
+        class="mx-5 mb-2 shrink-0"
+        :placeholder="t('conversation.forward.search')"
+        :clear-label="t('globals.messages.clearSearch')"
+        :loading="loading"
+      />
 
       <div class="min-h-[160px] flex-1 overflow-y-auto overscroll-contain">
-        <p class="px-6 pb-2 pt-3 text-[15px] leading-5 text-primary">
+        <p class="px-6 pb-2 pt-3 text-sm font-semibold tracking-label text-muted-foreground">
           {{ selected.length >= MAX_TARGETS ? t('conversation.forward.limit', { max: MAX_TARGETS }) : t('conversation.forward.recent') }}
         </p>
         <p v-if="!loading && targets.length === 0" class="px-6 py-8 text-center text-sm text-muted-foreground">
           {{ t('conversation.forward.noResults') }}
         </p>
-        <ul>
+        <ul class="px-2.5 pb-2.5">
           <li v-for="target in targets" :key="target.uuid">
             <button
               type="button"
               role="checkbox"
               :aria-checked="isSelected(target)"
               :disabled="!canPick(target)"
-              class="flex h-[72px] w-full items-center gap-4 px-6 text-left outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:bg-[var(--chat-hover)] disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              class="flex h-[72px] w-full items-center gap-[15px] rounded-lg px-[13px] text-left outline-none transition-colors can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:hover:bg-transparent"
               @click="toggle(target)"
             >
               <span
@@ -92,16 +83,15 @@
       </p>
       <div
         v-if="selected.length > 0"
-        class="flex items-center gap-3 bg-[var(--chat-hover)] py-3 pl-6 pr-4"
+        class="flex items-center gap-3 bg-secondary py-3 pl-6 pr-4"
       >
-        <p class="min-w-0 flex-1 truncate text-[15px] text-foreground">{{ selectedNames }}</p>
+        <p class="min-w-0 flex-1 truncate text-sm">{{ selectedNames }}</p>
         <Button
           type="button"
           size="icon-lg"
-          class="shrink-0 shadow-md"
+          class="shrink-0"
           :aria-label="t('globals.messages.send')"
           :isLoading="sending"
-          :disabled="sending"
           @click="send"
         >
           <IconSendFilled aria-hidden="true" />
@@ -116,19 +106,19 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconSendFilled from '~icons/material-symbols/send'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@shared-ui/components/ui/dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
+import SearchInput from '@shared-ui/components/SearchInput.vue'
 import api from '@main/api'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
+import { forwardMessages } from '@main/features/conversation/forwardMessages'
 import { isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate'
 import QuotedMessage from '@main/features/conversation/message/QuotedMessage.vue'
 import { buildReplyRef } from '@main/features/conversation/message/messageActions.js'
@@ -149,6 +139,8 @@ const selected = ref([])
 const loading = ref(false)
 const sending = ref(false)
 let requestSeq = 0
+// What already arrived while the dialog is open: trying again after a failure sends only the rest.
+let delivered = new Set()
 
 const messages = computed(() => forwarding.value?.messages || [])
 const previewRef = computed(() => (messages.value.length === 1 ? buildReplyRef(messages.value[0].message) : null))
@@ -199,6 +191,7 @@ watch(
     if (!value) return
     term.value = ''
     selected.value = []
+    delivered = new Set()
     targets.value = []
     fetchTargets()
   },
@@ -212,30 +205,26 @@ const close = () => {
 const send = async () => {
   if (messages.value.length === 0 || selected.value.length === 0) return
   sending.value = true
+  const total = selected.value.length
   try {
-    // One message after the other, so each chat gets them in order. A chat counts when all arrived.
-    let results = []
-    for (const { conversationUUID, message } of messages.value) {
-      const response = await api.forwardMessage(conversationUUID, message.uuid, selected.value.map((s) => s.uuid))
-      const round = response.data.data || []
-      results = results.length
-        ? results.map((before) => (before.ok ? round.find((r) => r.conversation_uuid === before.conversation_uuid) || before : before))
-        : round
-    }
-    const sent = results.filter((r) => r.ok).length
-    const firstError = results.find((r) => !r.ok)?.error
+    const { sent, error } = await forwardMessages(
+      messages.value,
+      selected.value.map((s) => s.uuid),
+      delivered,
+      async (...args) => (await api.forwardMessage(...args)).data.data || []
+    )
     if (sent === 0) {
       emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
         variant: 'destructive',
-        description: firstError || t('conversation.forward.failed')
+        description: error || t('conversation.forward.failed')
       })
       return
     }
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: sent < results.length ? 'destructive' : undefined,
+      variant: sent < total ? 'destructive' : undefined,
       description:
-        sent < results.length
-          ? `${t('conversation.forward.partial', { ok: sent, total: results.length })}. ${firstError || ''}`.trim()
+        sent < total
+          ? `${t('conversation.forward.partial', { ok: sent, total })}. ${error || ''}`.trim()
           : t('conversation.forward.sent', sent)
     })
     sending.value = false

@@ -1,8 +1,18 @@
-export const splitHighlight = (text, term) => {
-  if (!text) return []
-  const needle = term.trim().toLowerCase()
+/**
+ * A text without case or accents, letter by letter: what is found in it is in the same place of the original.
+ */
+export const foldText = (text) =>
+  text.replace(/[A-Z\u0080-\uffff]/g, (letter) => {
+    const base = letter.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    return base.length === 1 ? base : letter
+  })
+
+export const splitHighlight = (value, term) => {
+  if (!value) return []
+  const text = value.normalize('NFC')
+  const needle = foldText(term.normalize('NFC').trim())
   if (!needle) return [{ text, match: false }]
-  const haystack = text.toLowerCase()
+  const haystack = foldText(text)
   const parts = []
   let cursor = 0
   let index = haystack.indexOf(needle)
@@ -22,8 +32,8 @@ const PREVIEW_LEAD = 24
 /** One line of a message that starts near its first match, as WhatsApp's search results do. */
 export const matchPreview = (text, term) => {
   const line = (text || '').replace(/\s+/g, ' ').trim()
-  const needle = (term || '').trim().replace(/\s+/g, ' ').toLowerCase()
-  const index = needle ? line.toLowerCase().indexOf(needle) : -1
+  const needle = foldText((term || '').trim().replace(/\s+/g, ' '))
+  const index = needle ? foldText(line).indexOf(needle) : -1
   if (index <= PREVIEW_LEAD) return line
   const from = index - PREVIEW_LEAD
   const space = line.indexOf(' ', from)

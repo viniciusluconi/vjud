@@ -5,7 +5,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormDescription />
           <FormMessage />
@@ -17,6 +17,7 @@
           <FormLabel>{{ $t('globals.terms.key') }}</FormLabel>
           <FormControl>
             <Input
+              maxlength="140"
               type="text"
               v-bind="componentField"
               :readonly="form.values.id && form.values.id > 0"
@@ -85,7 +86,7 @@
         <FormItem class="col-span-full">
           <FormLabel>{{ $t('globals.terms.description') }}</FormLabel>
           <FormControl>
-            <Input type="text" v-bind="componentField" />
+            <Input maxlength="300" type="text" v-bind="componentField" />
           </FormControl>
           <FormDescription />
           <FormMessage />
@@ -116,10 +117,10 @@
       <FormField name="regex" v-slot="{ componentField }">
         <FormItem v-show="form.values.data_type === 'text'">
           <FormLabel>
-            {{ $t('globals.terms.regex') }} ({{ $t('globals.terms.optional') }})
+            {{ $t('globals.terms.regex') }} ({{ $t('globals.terms.optional').toLowerCase() }})
           </FormLabel>
           <FormControl>
-            <Input type="text" v-bind="componentField" />
+            <Input maxlength="1000" type="text" v-bind="componentField" />
           </FormControl>
           <FormDescription>
             {{ $t('admin.customAttributes.regex.description') }}
@@ -132,10 +133,10 @@
       <FormField name="regex_hint" v-slot="{ componentField }">
         <FormItem v-show="form.values.data_type === 'text'">
           <FormLabel>
-            {{ $t('globals.terms.regexHint') }} ({{ $t('globals.terms.optional') }})
+            {{ $t('globals.terms.regexHint') }} ({{ $t('globals.terms.optional').toLowerCase() }})
           </FormLabel>
           <FormControl>
-            <Input type="text" v-bind="componentField" />
+            <Input maxlength="1000" type="text" v-bind="componentField" />
           </FormControl>
           <FormDescription>
             {{ $t('admin.customAttributes.regexHint.description') }}

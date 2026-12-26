@@ -123,6 +123,8 @@ type queries struct {
 	GetChannelIdentity               *sqlx.Stmt `query:"get-channel-identity"`
 	InsertChannelIdentity            *sqlx.Stmt `query:"insert-channel-identity"`
 	UpdateChannelIdentity            *sqlx.Stmt `query:"update-channel-identity"`
+	MoveChannelIdentity              *sqlx.Stmt `query:"move-channel-identity"`
+	DeleteWhatsAppNumbers            *sqlx.Stmt `query:"delete-whatsapp-numbers"`
 	UpsertContactWithChannelIdentity *sqlx.Stmt `query:"upsert-contact-with-channel-identity"`
 	DeleteOrphanedContact            *sqlx.Stmt `query:"delete-orphaned-contact"`
 	InsertNote                       *sqlx.Stmt `query:"insert-note"`
@@ -184,7 +186,7 @@ func (u *Manager) GetAllUsers(page, pageSize int, userTypes []string, order, ord
 	query, qArgs, err := u.makeUserListQuery(page, pageSize, userTypes, order, orderBy, filtersJSON, location)
 	if err != nil {
 		u.lo.Error("error creating user list query", "error", err)
-		return nil, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return nil, envelope.NewError(envelope.InputError, u.i18n.T("globals.messages.invalidFilters"), nil)
 	}
 
 	// Start a read-only txn.
@@ -201,6 +203,9 @@ func (u *Manager) GetAllUsers(page, pageSize int, userTypes []string, order, ord
 	var users = make([]models.UserCompact, 0)
 	if err := tx.Select(&users, query, qArgs...); err != nil {
 		u.lo.Error("error fetching users", "error", err)
+		if dbutil.IsInvalidValueError(err) {
+			return nil, envelope.NewError(envelope.InputError, u.i18n.T("globals.messages.invalidFilters"), nil)
+		}
 		return nil, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 
@@ -380,7 +385,7 @@ func (u *Manager) ResetPassword(token, password string) (int, error) {
 func (u *Manager) UpdateAvailability(id int, status string) error {
 	if _, err := u.q.UpdateAvailability.Exec(id, status); err != nil {
 		u.lo.Error("error updating user availability", "error", err)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, err)
 	}
 	return nil
 }
@@ -416,7 +421,7 @@ func (u *Manager) IsOffline(id int) bool {
 }
 
 // SaveCustomAttributes sets or merges custom attributes for a user.
-// If replace is true, existing attributes are overwritten. Otherwise, attributes are merged.
+// If replace is true, existing attributes are overwritten. Otherwise, attributes are merged, and those sent as nil removed.
 func (u *Manager) SaveCustomAttributes(id int, customAttributes map[string]any, replace bool) error {
 	jsonb, err := json.Marshal(customAttributes)
 	if err != nil {
@@ -431,7 +436,7 @@ func (u *Manager) SaveCustomAttributes(id int, customAttributes map[string]any, 
 	}
 	if execErr != nil {
 		u.lo.Error("error saving custom attributes", "error", execErr)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, execErr)
 	}
 	return nil
 }
@@ -440,7 +445,7 @@ func (u *Manager) SaveCustomAttributes(id int, customAttributes map[string]any, 
 func (u *Manager) ToggleEnabled(id int, typ string, enabled bool) error {
 	if _, err := u.q.ToggleEnable.Exec(id, typ, enabled); err != nil {
 		u.lo.Error("error toggling user enabled status", "error", err)
-		return envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(u.i18n, err)
 	}
 	return nil
 }

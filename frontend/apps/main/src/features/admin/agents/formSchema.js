@@ -46,6 +46,7 @@ export const createFormSchema = (t) => z.object({
     .refine(val => /[A-Z]/.test(val), t('globals.messages.strongPassword', { min: 10, max: 72 }))
     .refine(val => /\d/.test(val), t('globals.messages.strongPassword', { min: 10, max: 72 }))
     .refine(val => /[\W_]/.test(val), t('globals.messages.strongPassword', { min: 10, max: 72 }))
+    .or(z.literal(''))
     .optional(),
   enabled: z.boolean().optional().default(true),
   availability_status: z.string().optional().default('offline'),

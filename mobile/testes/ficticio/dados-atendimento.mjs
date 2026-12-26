@@ -625,7 +625,7 @@ const MAIL_CHAT = [
   ['-130m', 'c', '', { html: outlookReply, mail: { from: 'beatriz', cc: true } }]
 ]
 
-/** Every conversation: who, where, how it stands and its messages. `unread` counts from the end, for Helena. */
+/** Every conversation: who, where, how it stands and its messages. Helena read all but the last `unread` ones. */
 export const CONVERSATIONS = [
   {
     key: 'whatsapp-longa',

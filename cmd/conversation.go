@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"mime"
 	"strconv"
 	"strings"
@@ -83,19 +82,29 @@ type whatsAppOpenConversationResponse struct {
 	UUID   string `json:"uuid"`
 }
 
-// handleGetAllConversations retrieves all conversations.
+// handleGetAllConversations retrieves every conversation the agent may read, or only the ones with something unread.
 func handleGetAllConversations(r *fastglue.Request) error {
 	var (
 		app     = r.Context.(*App)
-		user    = r.RequestCtx.UserValue("user").(amodels.User)
+		auser   = r.RequestCtx.UserValue("user").(amodels.User)
 		order   = string(r.RequestCtx.QueryArgs().Peek("order"))
 		orderBy = string(r.RequestCtx.QueryArgs().Peek("order_by"))
 		filters = string(r.RequestCtx.QueryArgs().Peek("filters"))
+		unread  = r.RequestCtx.QueryArgs().GetBool("unread")
 		total   = 0
 	)
 	page, pageSize := getPagination(r)
 
-	conversations, err := app.conversation.GetAllConversationsList(user.ID, order, orderBy, filters, page, pageSize)
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	lists := conversation.ListsForUserPermissions(user.Permissions)
+	if len(lists) == 0 {
+		return r.SendErrorEnvelope(fasthttp.StatusForbidden, app.i18n.T("status.deniedPermission"), nil, envelope.PermissionError)
+	}
+
+	conversations, err := app.conversation.GetReadableConversationsList(user.ID, user.Teams.IDs(), lists, unread, order, orderBy, filters, page, pageSize)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
@@ -415,13 +424,17 @@ func handleDownloadConversationTranscript(r *fastglue.Request) error {
 	}
 
 	transcript := app.conversation.BuildTranscript(*conv, messages, time.Now() /* downloadedAt */)
-	safeRef := stringutil.SanitizeFilename(conv.ReferenceNumber)
-	filename := fmt.Sprintf("transcript-%s.txt", safeRef)
+	filename := transcriptFilename(app, conv.ReferenceNumber)
 	r.RequestCtx.Response.Header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	r.RequestCtx.Response.Header.Set("X-Content-Type-Options", "nosniff")
 	r.RequestCtx.SetContentType("text/plain; charset=utf-8")
 	r.RequestCtx.SetBody(transcript)
 	return nil
+}
+
+// transcriptFilename names a downloaded conversation, in the language of the app.
+func transcriptFilename(app *App, reference string) string {
+	return app.i18n.Ts("conversation.transcriptFilename", "reference", stringutil.SanitizeFilename(reference)) + ".txt"
 }
 
 // handleGetContactPageVisits returns the recent page visits for the contact of a conversation.
@@ -751,7 +764,7 @@ func handleUpdateConversationCustomAttributes(r *fastglue.Request) error {
 	)
 	if err := r.Decode(&attributes, ""); err != nil {
 		app.lo.Error("error unmarshalling custom attributes JSON", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
 	// Enforce conversation access.
@@ -781,7 +794,7 @@ func handleUpdateContactCustomAttributes(r *fastglue.Request) error {
 	)
 	if err := r.Decode(&attributes, ""); err != nil {
 		app.lo.Error("error unmarshalling custom attributes JSON", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
 	// Enforce conversation access.
@@ -796,8 +809,12 @@ func handleUpdateContactCustomAttributes(r *fastglue.Request) error {
 	if err := app.user.SaveCustomAttributes(conversation.ContactID, attributes, false); err != nil {
 		return sendErrorEnvelope(r, err)
 	}
-	// Broadcast update.
-	app.conversation.BroadcastContactUpdate(conversation.ContactID, map[string]any{"custom_attributes": attributes})
+	// The other screens replace what they show, so they need the ones that did not change too.
+	contact, err := app.user.GetContactOrVisitor(conversation.ContactID, "")
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	app.conversation.BroadcastContactUpdate(conversation.ContactID, map[string]any{"custom_attributes": contact.CustomAttributes})
 	return r.SendEnvelope(true)
 }
 
@@ -1177,15 +1194,20 @@ func resolveWhatsAppContact(app *App, req createConversationRequest) (int, error
 		return 0, err
 	}
 	waID := dialCode + local
-	contact := umodels.User{
-		Type:             umodels.UserTypeContact,
-		FirstName:        req.FirstName,
-		LastName:         req.LastName,
-		CustomAttributes: json.RawMessage(`{}`),
-	}
-	id, err := app.user.UpsertContactByChannelIdentity(whatsappChannel.ChannelWhatsApp, waID, &contact)
+	id, _, err := contactWithNumber(app, waID)
 	if err != nil {
 		return 0, err
+	}
+	if id == 0 {
+		contact := umodels.User{
+			Type:             umodels.UserTypeContact,
+			FirstName:        req.FirstName,
+			LastName:         req.LastName,
+			CustomAttributes: json.RawMessage(`{}`),
+		}
+		if id, err = app.user.UpsertContactByChannelIdentity(whatsappChannel.ChannelWhatsApp, waID, &contact); err != nil {
+			return 0, err
+		}
 	}
 	if err := app.user.SetContactPhoneIfMissing(id, local, req.PhoneNumberCountryCode); err != nil {
 		app.lo.Error("error setting whatsapp contact phone", "user_id", id, "error", err)

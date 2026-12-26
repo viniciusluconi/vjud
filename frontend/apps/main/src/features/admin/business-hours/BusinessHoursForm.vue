@@ -7,7 +7,7 @@
             {{ t('globals.terms.name') }}
           </FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -19,7 +19,7 @@
             {{ t('globals.terms.description') }}
           </FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="300" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -64,7 +64,9 @@
                   :checked="!!selectedDays[day]"
                   @update:checked="handleDayToggle(day, $event)"
                 />
-                <Label :id="`${day}-label`" :for="day" class="font-medium">{{ day }}</Label>
+                <Label :id="`${day}-label`" :for="day" class="inline-block first-letter:uppercase">
+                  {{ weekdayName(day) }}
+                </Label>
               </div>
               <div
                 class="grid min-w-0 max-w-56 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
@@ -100,22 +102,31 @@
     </FormField>
 
     <Dialog :open="openHolidayForm" @update:open="openHolidayForm = false">
-      <div>
-        <div class="flex justify-between items-center mb-4">
-          <div></div>
+      <section class="space-y-4" aria-labelledby="holidays-heading">
+        <div class="flex items-center justify-between gap-4">
+          <h3 id="holidays-heading" class="ui-heading">{{ t('businessHour.holidays') }}</h3>
           <DialogTrigger as-child>
-            <Button type="button" @click="openHolidayForm = true">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="shrink-0"
+              @click="openHolidayForm = true"
+            >
+              <IconAdd aria-hidden="true" />
               {{ t('businessHour.newHoliday') }}
             </Button>
           </DialogTrigger>
         </div>
-      </div>
-      <SimpleTable
-        :headers="[t('globals.terms.name'), t('globals.terms.date')]"
-        :keys="['name', 'date']"
-        :data="holidays"
-        @deleteItem="deleteHoliday"
-      />
+        <SimpleTable
+          :headers="[t('globals.terms.name'), t('globals.terms.date')]"
+          :keys="['name', 'date']"
+          :data="holidays"
+          @deleteItem="deleteHoliday"
+        >
+          <template #cell-date="{ value }">{{ longDate(value) }}</template>
+        </SimpleTable>
+      </section>
       <DialogContent class="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>
@@ -123,37 +134,23 @@
           </DialogTitle>
           <DialogDescription />
         </DialogHeader>
-        <div class="grid gap-4 py-4">
-          <div class="grid items-center gap-2 sm:grid-cols-4 sm:gap-4">
-            <Label for="holiday_name" class="sm:text-right"> {{ t('globals.terms.name') }} </Label>
-            <Input
-              id="holiday_name"
-              ref="holidayNameRef"
-              v-model="holidayName"
-              class="min-w-0 sm:col-span-3"
-            />
+        <div class="grid gap-4">
+          <div class="space-y-2">
+            <Label for="holiday_name">{{ t('globals.terms.name') }}</Label>
+            <Input id="holiday_name" ref="holidayNameRef" v-model="holidayName" />
           </div>
-          <div class="grid items-center gap-2 sm:grid-cols-4 sm:gap-4">
-            <Label for="date" class="sm:text-right"> {{ t('globals.terms.date') }} </Label>
+          <div class="space-y-2">
+            <Label for="date">{{ t('globals.terms.date') }}</Label>
             <Popover :open="datePickerOpen" @update:open="datePickerOpen = $event">
               <PopoverTrigger as-child>
                 <Button
                   type="button"
                   id="date"
-                  variant="outline"
-                  :class="
-                    cn(
-                      'w-full min-w-0 justify-start text-left font-normal sm:col-span-3',
-                      !holidayDate && 'text-muted-foreground'
-                    )
-                  "
+                  variant="field"
+                  :class="cn('w-full min-w-0 justify-start', !holidayDate && 'text-muted-foreground')"
                 >
-                  <IconCalendarToday class="mr-2" />
-                  {{
-                    holidayDate && !isNaN(new Date(holidayDate).getTime())
-                      ? format(new Date(holidayDate), 'MMMM dd, yyyy')
-                      : t('globals.terms.pickDate')
-                  }}
+                  <IconCalendarToday class="text-muted-foreground" />
+                  {{ holidayDate ? longDate(holidayDate.toString()) : t('globals.terms.pickDate') }}
                 </Button>
               </PopoverTrigger>
               <PopoverContent class="w-auto p-0">
@@ -195,9 +192,10 @@ import { Input } from '@shared-ui/components/ui/input/index.js'
 import TimeField from '@shared-ui/components/TimeField.vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover/index.js'
 import { cn } from '@shared-ui/lib/utils.js'
-import { format } from 'date-fns'
-import { WEEKDAYS } from '@main/constants/date.js'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
+import { format, parseISO } from 'date-fns'
+import { WEEKDAYS, weekdayName } from '@main/constants/date.js'
+import IconAdd from '~icons/material-symbols/add-rounded'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import SimpleTable from '@main/components/table/SimpleTable.vue'
 import {
@@ -273,7 +271,7 @@ const syncHoursToForm = () => {
 const saveHoliday = () => {
   holidays.push({
     name: holidayName.value,
-    date: new Date(holidayDate.value).toISOString().split('T')[0]
+    date: holidayDate.value.toString()
   })
   holidayName.value = ''
   holidayDate.value = null
@@ -281,11 +279,11 @@ const saveHoliday = () => {
 }
 
 const deleteHoliday = (item) => {
-  holidays.splice(
-    holidays.findIndex((h) => h.name === item.name),
-    1
-  )
+  holidays.splice(holidays.indexOf(item), 1)
 }
+
+// A holiday is a day, "2026-12-25", without a time zone.
+const longDate = (day) => format(parseISO(day), 'PPP')
 
 const handleDayToggle = (day, checked) => {
   selectedDays.value[day] = checked

@@ -3,10 +3,7 @@
     <span class="h-px w-8 bg-border" aria-hidden="true"></span>
     <button
       type="button"
-      :class="[
-        'inline-flex cursor-pointer items-center rounded-md border border-border bg-background font-semibold uppercase tracking-wide text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        props.variant === 'group' ? 'min-h-8 px-3 text-sm' : 'min-h-7 px-2.5 text-xs'
-      ]"
+      :class="buttonVariants({ variant: 'chip', size: props.variant === 'group' ? 'sm' : 'xs' })"
       :title="t('filter.toggleConnector')"
       @click.stop="toggle"
     >
@@ -19,6 +16,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { buttonVariants } from '@shared-ui/components/ui/button'
 import { LOGIC } from '@/constants/filterConfig'
 
 const modelValue = defineModel('modelValue', { required: true })

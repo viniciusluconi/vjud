@@ -82,8 +82,8 @@ const onSubmit = form.handleSubmit(async (values) => {
 const isNewForm = computed(() => !props.id)
 
 const breadcrumbLinks = [
-  { path: 'context-link-list', label: t('globals.terms.contextLink') },
-  { path: '', label: props.id ? t('globals.messages.edit') : t('globals.messages.new') }
+  { path: 'context-link-list', label: t('globals.terms.contextLink', 2) },
+  { path: '', label: props.id ? t('contextLink.edit') : t('contextLink.new') }
 ]
 
 onMounted(async () => {

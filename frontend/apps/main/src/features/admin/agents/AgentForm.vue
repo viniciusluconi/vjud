@@ -1,7 +1,7 @@
 <template>
   <form @submit.prevent="onSubmit" novalidate class="space-y-8">
     <!-- Summary Section -->
-    <div class="bg-muted/30 box py-6 px-3" v-if="!isNewForm">
+    <div class="box px-5 py-6" v-if="!isNewForm">
       <div class="flex items-start gap-6">
         <Avatar class="w-20 h-20">
           <AvatarImage :src="props.initialValues.avatar_url || ''" :alt="Avatar" />
@@ -15,7 +15,7 @@
             <h3 class="ui-heading">
               {{ props.initialValues.first_name }} {{ props.initialValues.last_name }}
             </h3>
-            <Badge :class="['px-2 rounded-full text-xs font-medium', availabilityStatus.color]">
+            <Badge :class="['shrink-0', availabilityStatus.color]">
               {{ availabilityStatus.text }}
             </Badge>
           </div>
@@ -25,7 +25,7 @@
               <IconSchedule class="w-5 h-5 text-muted-foreground" />
               <div>
                 <p class="ui-description">{{ $t('globals.terms.lastActive') }}</p>
-                <p class="text-sm font-medium text-foreground">
+                <p class="text-sm text-foreground">
                   {{
                     props.initialValues.last_active_at
                       ? format(new Date(props.initialValues.last_active_at), 'PPpp')
@@ -38,7 +38,7 @@
               <IconLogin class="w-5 h-5 text-muted-foreground" />
               <div>
                 <p class="ui-description">{{ $t('globals.terms.lastLogin') }}</p>
-                <p class="text-sm font-medium text-foreground">
+                <p class="text-sm text-foreground">
                   {{
                     props.initialValues.last_login_at
                       ? format(new Date(props.initialValues.last_login_at), 'PPpp')
@@ -52,15 +52,10 @@
       </div>
     </div>
 
-    <FormField v-slot="{ value, handleChange }" type="checkbox" name="enabled" v-if="!isNewForm">
-      <FormItem class="flex flex-row items-start gap-x-3 space-y-0">
-        <FormControl>
-          <Checkbox :checked="value" @update:checked="handleChange" />
-        </FormControl>
-        <div class="space-y-1 leading-none">
-          <FormLabel> {{ $t('globals.terms.enabled') }} </FormLabel>
-          <FormMessage />
-        </div>
+    <FormField v-slot="{ value, handleChange }" name="enabled" v-if="!isNewForm">
+      <FormItem>
+        <SwitchField :title="$t('globals.terms.enabled')" :checked="value" @update:checked="handleChange" />
+        <FormMessage />
       </FormItem>
     </FormField>
 
@@ -70,7 +65,7 @@
         <FormItem v-auto-animate>
           <FormLabel>{{ $t('globals.terms.firstName') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="field" />
+            <Input maxlength="50" type="text" placeholder="" v-bind="field" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -79,7 +74,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.lastName') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="field" />
+            <Input maxlength="140" type="text" placeholder="" v-bind="field" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -88,7 +83,7 @@
         <FormItem v-auto-animate>
           <FormLabel>{{ $t('globals.terms.email') }}</FormLabel>
           <FormControl>
-            <Input type="email" placeholder="" v-bind="field" />
+            <Input maxlength="320" type="email" placeholder="" v-bind="field" />
           </FormControl>
           <FormMessage />
         </FormItem> </FormField
@@ -142,24 +137,25 @@
             </Select>
           </FormControl>
           <FormMessage />
-        </FormItem> </FormField
-    ></FormGrid>
-    <FormField v-slot="{ field }" name="new_password" v-if="!isNewForm">
-      <FormItem class="max-w-xl">
-        <FormLabel>{{ t('globals.terms.setPassword') }}</FormLabel>
-        <FormControl>
-          <Input type="password" placeholder="" v-bind="field" />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    </FormField>
+        </FormItem>
+      </FormField>
+      <FormField v-slot="{ field }" name="new_password" v-if="!isNewForm">
+        <FormItem>
+          <FormLabel>{{ t('globals.terms.setPassword') }}</FormLabel>
+          <FormControl>
+            <Input type="password" autocomplete="new-password" placeholder="" v-bind="field" />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      </FormField>
+    </FormGrid>
 
     <!-- API Key Management Section -->
-    <div class="bg-muted/30 box p-4 space-y-4" v-if="!isNewForm">
+    <div class="box space-y-4 p-5" v-if="!isNewForm">
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
-          <p class="text-base font-semibold text-foreground">
+          <p class="ui-heading">
             {{ $t('globals.terms.apiKey', 2) }}
           </p>
           <p class="ui-description">
@@ -170,11 +166,11 @@
 
       <!-- API Key Display -->
       <div v-if="apiKeyData.api_key" class="space-y-3">
-        <div class="flex items-center justify-between p-3 bg-background border rounded-md">
+        <div class="flex items-center justify-between rounded-lg bg-muted px-4 py-3">
           <div class="flex items-center gap-3">
             <IconKey class="w-4 h-4 text-muted-foreground" />
             <div>
-              <p class="text-sm font-medium">{{ $t('globals.terms.apiKey') }}</p>
+              <p class="text-sm font-semibold">{{ $t('globals.terms.apiKey') }}</p>
               <p class="text-xs text-muted-foreground font-mono">{{ apiKeyData.api_key }}</p>
             </div>
           </div>
@@ -231,7 +227,7 @@
         </DialogHeader>
         <div class="space-y-4">
           <div>
-            <Label class="text-sm font-medium">{{ $t('globals.terms.apiKey') }}</Label>
+            <Label>{{ $t('globals.terms.apiKey') }}</Label>
             <div class="flex items-center gap-2 mt-1">
               <Input v-model="newAPIKeyData.api_key" readonly class="font-mono text-sm" />
               <CopyButton
@@ -243,7 +239,7 @@
             </div>
           </div>
           <div>
-            <Label class="text-sm font-medium">{{ $t('globals.terms.secret') }}</Label>
+            <Label>{{ $t('globals.terms.secret') }}</Label>
             <div class="flex items-center gap-2 mt-1">
               <Input v-model="newAPIKeyData.api_secret" readonly class="font-mono text-sm" />
               <CopyButton
@@ -272,12 +268,12 @@
 
     <FormField name="send_welcome_email" v-slot="{ value, handleChange }" v-if="isNewForm">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2">
+          <FormControl>
             <Checkbox :checked="value" @update:checked="handleChange" />
-            <Label>{{ $t('globals.terms.sendWelcomeEmail') }}</Label>
-          </div>
-        </FormControl>
+          </FormControl>
+          <FormLabel>{{ $t('globals.terms.sendWelcomeEmail') }}</FormLabel>
+        </div>
         <FormMessage />
       </FormItem>
     </FormField>
@@ -295,16 +291,17 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
+import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { Label } from '@shared-ui/components/ui/label/index.js'
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
 import { Badge } from '@shared-ui/components/ui/badge/index.js'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconKey from '~icons/material-symbols/key-outline'
-import IconLogin from '~icons/material-symbols/login-outline'
-import IconReplay from '~icons/material-symbols/replay-outline'
-import IconSchedule from '~icons/material-symbols/schedule-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconKey from '~icons/material-symbols/key-outline-rounded'
+import IconLogin from '~icons/material-symbols/login-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import {
   FormControl,
   FormField,

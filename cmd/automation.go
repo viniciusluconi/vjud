@@ -2,6 +2,7 @@ package main
 
 import (
 	"strconv"
+	"strings"
 
 	amodels "github.com/abhinavxd/libredesk/internal/automation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
@@ -67,6 +68,10 @@ func handleUpdateAutomationRule(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
+	if err := validateAutomationRule(app, rule); err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+
 	updatedRule, err := app.automation.UpdateRule(id, rule)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
@@ -74,20 +79,35 @@ func handleUpdateAutomationRule(r *fastglue.Request) error {
 	return r.SendEnvelope(updatedRule)
 }
 
-// handleCreateAutomationRule creates a new automation rule
+// handleCreateAutomationRule creates a new automation rule, on unless asked otherwise.
 func handleCreateAutomationRule(r *fastglue.Request) error {
 	var (
 		app  = r.Context.(*App)
-		rule = amodels.RuleRecord{}
+		rule = amodels.RuleRecord{Enabled: true}
 	)
 	if err := r.Decode(&rule, "json"); err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+	}
+	if err := validateAutomationRule(app, rule); err != nil {
+		return sendErrorEnvelope(r, err)
 	}
 	createdRule, err := app.automation.CreateRule(rule)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(createdRule)
+}
+
+// validateAutomationRule refuses a rule without a name, or of a type the engine never runs.
+func validateAutomationRule(app *App, rule amodels.RuleRecord) error {
+	if strings.TrimSpace(rule.Name) == "" {
+		return envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.empty", "name", "`name`"), nil)
+	}
+	switch rule.Type {
+	case amodels.RuleTypeNewConversation, amodels.RuleTypeConversationUpdate, amodels.RuleTypeTimeTrigger:
+		return nil
+	}
+	return envelope.NewError(envelope.InputError, app.i18n.Ts("validation.invalidFields", "name", "`type`"), nil)
 }
 
 // handleDeleteAutomationRule deletes an automation rule

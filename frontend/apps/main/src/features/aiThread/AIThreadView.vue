@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col bg-card" data-testid="ai-thread-view">
     <!-- Header, as a conversation's: the assistant's photo, name and what waits. -->
-    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
+    <div class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-2 px-4 shadow-header">
       <div class="flex min-w-0 items-center gap-1">
         <Button
           v-if="isMobile"
@@ -11,7 +11,7 @@
           :aria-label="t('globals.messages.back')"
           @click="goBackToList"
         >
-          <IconChevronLeft />
+          <IconArrowBack />
         </Button>
         <div class="flex min-w-0 items-center gap-[15px] py-1 pr-2">
           <AIThreadAvatar :url="thread?.avatar_url || ''" :name="thread?.name || ''" size="md" />
@@ -30,7 +30,7 @@
         class="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
         @scroll="onScroll"
       >
-        <div class="min-h-full px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
+        <div ref="contentEl" class="relative min-h-full px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
           <div v-if="page.loading" class="flex justify-center py-16">
             <Spinner />
           </div>
@@ -53,7 +53,7 @@
                 :disabled="page.loadingOlder"
                 @click="loadOlder"
               >
-                <IconProgressActivity v-if="page.loadingOlder" class="animate-spin" aria-hidden="true" />
+                <SpinnerRing v-if="page.loadingOlder" />
                 {{ page.loadingOlder ? t('globals.terms.loading') : t('aiThread.loadOlder') }}
               </Button>
             </div>
@@ -64,7 +64,13 @@
               </p>
             </div>
 
-            <div v-for="row in rows" :key="row.message.uuid" :class="row.spacing">
+            <div
+              v-for="row in rows"
+              :key="row.message.uuid"
+              :data-created-at="row.message.created_at"
+              :data-day-start="row.day || null"
+              :class="row.spacing"
+            >
               <DaySeparator v-if="row.day" :date="row.message.created_at" variant="pill" class="mb-3" />
               <div v-if="row.unread" class="mb-3 flex justify-center" data-testid="ai-thread-unread">
                 <span class="chat-chip rounded-full px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -92,12 +98,13 @@
         </div>
       </div>
 
+      <FloatingDate :date="floatingDate" />
+
       <AIThreadComposer
         v-if="canWrite && !unavailable && !page.loading"
         :assistant-id="id"
         :assistant-name="thread?.name || ''"
-        :reply-to="replyTo"
-        @cancel-reply="replyTo = null"
+        v-model:reply-to="replyTo"
         @sent="onSent"
         @jump="jumpTo"
       />
@@ -110,20 +117,21 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDocumentVisibility } from '@vueuse/core'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSmartToy from '~icons/material-symbols/smart-toy-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
-import { Spinner } from '@shared-ui/components/ui/spinner'
+import { Spinner, SpinnerRing } from '@shared-ui/components/ui/spinner'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import { useIsMobile } from '@shared-ui/composables'
 import { useEmitter } from '@main/composables/useEmitter'
+import { useFloatingDate } from '@main/composables/useFloatingDate'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { permissions as perms } from '@main/constants/permissions.js'
 import { useAIThreadStore } from '@main/stores/aiThread'
 import { useUserStore } from '@main/stores/user'
 import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
+import FloatingDate from '@main/features/conversation/message/FloatingDate.vue'
 import AIThreadAvatar from './AIThreadAvatar.vue'
 import AIThreadBubble from './AIThreadBubble.vue'
 import AIThreadComposer from './AIThreadComposer.vue'
@@ -163,6 +171,8 @@ const subtitle = computed(() => {
 })
 
 const scrollEl = ref(null)
+const contentEl = ref(null)
+const { floatingDate, showFloatingDate, hideFloatingDate } = useFloatingDate(scrollEl, contentEl)
 const replyTo = ref(null)
 const highlighted = ref('')
 const nearBottom = ref(true)
@@ -205,6 +215,7 @@ function onScroll () {
   const el = scrollEl.value
   if (!el) return
   nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM
+  if (!nearBottom.value) showFloatingDate()
   if (el.scrollTop < 80 && page.value.hasMore && !page.value.loadingOlder) loadOlder()
 }
 
@@ -219,6 +230,7 @@ async function loadOlder () {
 }
 
 async function open (assistantID) {
+  hideFloatingDate()
   replyTo.value = null
   highlighted.value = ''
   // Not marked as viewed until the unread messages are found: reading would clear them first.
@@ -268,7 +280,6 @@ function startReply (message) {
 }
 
 function onSent () {
-  replyTo.value = null
   unreadFromID.value = 0
   nextTick(() => scrollToBottom(true))
 }

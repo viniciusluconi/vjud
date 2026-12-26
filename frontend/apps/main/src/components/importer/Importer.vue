@@ -1,7 +1,7 @@
 <template>
   <div>
-    <Button variant="secondary" @click="openDialog">
-      {{ $t('globals.terms.import') }}
+    <Button variant="outline" @click="openDialog">
+      {{ $t('globals.messages.import') }}
     </Button>
 
     <Dialog v-model:open="showDialog">
@@ -12,19 +12,17 @@
 
         <div class="space-y-4 py-4">
           <div v-if="!loading && !status" class="space-y-4">
-            <div
+            <Button
+              type="button"
+              variant="field"
+              class="w-full justify-between"
               @click="$refs.fileInput.click()"
-              class="flex items-center h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground"
             >
-              <span class="flex-1 truncate" :class="!file && 'text-muted-foreground'">
-                {{
-                  file
-                    ? file.name
-                    : $t('placeholders.selectCsvFile')
-                }}
+              <span class="min-w-0 truncate" :class="{ 'text-muted-foreground': !file }">
+                {{ file ? file.name : $t('placeholders.selectCsvFile') }}
               </span>
-              <IconUpload class="h-4 w-4 text-muted-foreground flex-shrink-0" />
-            </div>
+              <IconUpload aria-hidden="true" />
+            </Button>
             <input
               type="file"
               accept=".csv"
@@ -49,7 +47,7 @@
           <!-- Logs -->
           <div v-if="status?.logs?.some((l) => l && l.trim())" class="space-y-4">
             <div class="space-y-2">
-              <p class="text-sm font-medium">{{ $t('globals.terms.log', 2) }}</p>
+              <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ $t('globals.terms.log', 2) }}</p>
               <Card class="p-0 overflow-hidden">
                 <div class="relative">
                   <CopyButton :text="status.logs.join('\n')" class="absolute top-2 right-2 z-10" />
@@ -80,7 +78,7 @@
               {{ $t('globals.messages.cancel') }}
             </Button>
             <Button @click="startImport" :disabled="!file || loading || status?.running">
-              {{ $t('globals.terms.import') }}
+              {{ $t('globals.messages.import') }}
             </Button>
           </template>
         </DialogFooter>
@@ -91,7 +89,6 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
 import { Card } from '@shared-ui/components/ui/card'
 import { Alert, AlertTitle, AlertDescription } from '@shared-ui/components/ui/alert'
@@ -102,14 +99,13 @@ import {
   DialogTitle,
   DialogFooter
 } from '@shared-ui/components/ui/dialog'
-import IconUpload from '~icons/material-symbols/upload-outline'
+import IconUpload from '~icons/material-symbols/upload-outline-rounded'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import CopyButton from '@/components/button/CopyButton.vue'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 
-const { t } = useI18n()
 const emitter = useEmitter()
 
 const props = defineProps({

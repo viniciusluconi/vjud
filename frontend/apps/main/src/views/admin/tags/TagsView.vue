@@ -12,14 +12,10 @@
                 @import-complete="getTags"
               >
                 <template #csv-example>
-                  <div
-                    class="bg-muted p-3 rounded-md text-xs font-mono overflow-x-auto leading-relaxed"
+                  <pre
+                    class="overflow-x-auto rounded-lg bg-muted px-4 py-3 font-mono text-xs leading-relaxed"
+                    >{{ $t('importer.tagExample') }}</pre
                   >
-                    <div>name</div>
-                    <div>Bug</div>
-                    <div>Feature Request</div>
-                    <div>Billing</div>
-                  </div>
                 </template>
               </Importer>
               <Dialog v-model:open="dialogOpen">
@@ -95,8 +91,8 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from '@/features/admin/tags/formSchema.js'
 import { useEmitter } from '@/composables/useEmitter.js'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
-import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useI18n } from 'vue-i18n'
 import Importer from '@/components/importer/Importer.vue'
 import api from '@/api/index.js'
@@ -106,6 +102,7 @@ const { t } = useI18n()
 const isLoading = ref(false)
 const tags = ref([])
 const emitter = useEmitter()
+const showError = useErrorToast()
 const dialogOpen = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
@@ -150,9 +147,14 @@ const newTag = () => {
 
 const getTags = async () => {
   isLoading.value = true
-  const resp = await api.getTags()
-  tags.value = resp.data.data
-  isLoading.value = false
+  try {
+    const resp = await api.getTags()
+    tags.value = resp.data.data
+  } catch (error) {
+    showError(error)
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const onSubmit = form.handleSubmit(async (values) => {
@@ -169,10 +171,7 @@ const onSubmit = form.handleSubmit(async (values) => {
       description: t('globals.messages.savedSuccessfully')
     })
   } catch (error) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: handleHTTPError(error).message
-    })
+    showError(error)
   } finally {
     isLoading.value = false
   }

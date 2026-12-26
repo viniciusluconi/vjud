@@ -123,6 +123,11 @@ export function EprocFilingItem({
               onChange={(incluido) => onChange((draft) => ({ ...draft, incluido }))}
             />
           ) : null}
+          {item.jaProtocolada ? (
+            <NoteBox tone="warning">
+              {t('viajud.filing.eproc.alreadyFiled', { receipt: item.jaProtocolada })}
+            </NoteBox>
+          ) : null}
           {item.abrir ? (
             <NoteBox tone="warning">{t('viajud.filing.eproc.willOpen')}</NoteBox>
           ) : null}
@@ -159,7 +164,7 @@ export function EprocFilingItem({
               />
             </NoteBox>
           ) : hint ? (
-            <Text color="warning600">{hint}</Text>
+            <Text color="warningText">{hint}</Text>
           ) : null}
         </View>
 

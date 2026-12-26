@@ -163,8 +163,7 @@ describe('API: context links', () => {
       })
   })
 
-  // Updating a missing row returns 500 GeneralException, not a 404.
-  it.skip('404s when updating a context link that does not exist', () => {
+  it('404s when updating a context link that does not exist', () => {
     cy.api('PUT', '/api/v1/context-links/99999999', {
       name: 'ghost', url_template: 'https://example.com'
     }, { failOnStatusCode: false }).then(({ status, body }) => {

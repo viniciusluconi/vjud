@@ -5,7 +5,7 @@
       <FormItem>
         <FormLabel>{{ t('globals.terms.name') }}</FormLabel>
         <FormControl>
-          <Input type="text" placeholder="" v-bind="componentField" />
+          <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
         </FormControl>
         <FormDescription>{{ t('view.form.name.description') }}</FormDescription>
         <FormMessage />

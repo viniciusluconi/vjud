@@ -70,12 +70,12 @@ export function Suggestion({
         <Icon
           name={accepted ? 'check-circle-outline-rounded' : 'cancel-outline-rounded'}
           size={16}
-          color={accepted ? 'primary' : 'mutedForeground'}
+          color={accepted ? 'primaryText' : 'mutedForeground'}
         />
         <Text
           size="xs"
           weight="medium"
-          color={accepted ? 'primary' : 'mutedForeground'}
+          color={accepted ? 'primaryText' : 'mutedForeground'}
           style={styles.text}
         >
           {t(

@@ -36,6 +36,7 @@ export function JunoHeader({ empty, onSelect }: { empty: boolean; onSelect: () =
         {
           label: t('juno.clear'),
           icon: 'do-not-disturb-on-outline-rounded',
+          destructive: true,
           disabled: empty,
           onPress: () => void askToClear()
         },

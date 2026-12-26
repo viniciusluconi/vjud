@@ -107,6 +107,8 @@ export function eprocItem(preview, { eventos, tipos, sigilos }) {
     assinatura: preview.assinatura,
     providencia: preview.providencia || '',
     abrir: Boolean(preview.abrir),
+    // The receipt of a petition already filed for these notices, which left a deadline open.
+    jaProtocolada: preview.ja_protocolada || '',
     previstos: preview.previstos || [],
     prazos: preview.prazos || [],
     incluido: true,

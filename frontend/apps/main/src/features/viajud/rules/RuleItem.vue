@@ -46,7 +46,7 @@
         <DropdownMenuItem @select="edit"
           ><IconEdit aria-hidden="true" />{{ t('globals.messages.edit') }}</DropdownMenuItem
         >
-        <DropdownMenuItem class="text-destructive focus:text-destructive" @select="remove">
+        <DropdownMenuItem @select="remove">
           <IconDelete aria-hidden="true" />{{ t('globals.messages.delete') }}
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -57,9 +57,9 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import {

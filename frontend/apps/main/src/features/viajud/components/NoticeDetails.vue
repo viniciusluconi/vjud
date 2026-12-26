@@ -1,6 +1,6 @@
 <template>
   <div class="min-w-0 space-y-2 text-sm">
-    <p class="font-medium [overflow-wrap:anywhere]">
+    <p class="font-semibold [overflow-wrap:anywhere]">
       {{ notice.evento || t('viajud.notice.noDescription') }}
     </p>
     <p v-if="lines" class="text-muted-foreground [overflow-wrap:anywhere]">{{ lines }}</p>

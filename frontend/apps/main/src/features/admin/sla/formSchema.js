@@ -7,10 +7,10 @@ export const createFormSchema = (t) =>
             name: z
                 .string()
                 .min(1, { message: t('admin.sla.name.valid') })
-                .max(255, { message: t('admin.sla.name.valid') }),
+                .max(140, { message: t('admin.sla.name.valid') }),
             description: z
                 .string()
-                .max(255, { message: t('admin.sla.description.valid') })
+                .max(300, { message: t('admin.sla.description.valid') })
                 .nullable()
                 .optional()
                 .transform(v => v ?? ''),

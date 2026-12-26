@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { countryCodeKey, phoneNumberSchema, countryCodeSchema } from '@shared-ui/utils/phone.js'
+import { countryCodeKey } from '@shared-ui/utils/phone.js'
+import { phoneNumberSchema, countryCodeSchema } from '@shared-ui/utils/phoneSchema.js'
 
 export const createPreChatFormSchema = (t, fields = []) => {
   const schemaFields = {}

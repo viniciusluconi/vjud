@@ -165,7 +165,7 @@ export function EmailForm({ inboxes, onSearch, goesOn, onShowTop, onSending, onO
           inboxes={inboxes}
           inbox={inbox}
           error={shown.inbox}
-          onChange={(id) => editEmail({ inbox: id })}
+          onChange={(id) => id !== inbox?.id && editEmail({ inbox: id })}
         />
         <SenderRow
           label=""

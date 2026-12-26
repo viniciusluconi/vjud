@@ -207,6 +207,8 @@ export interface Request {
   /** What the server calls each file sent ahead. */
   files: { id: number; uuid: string }[]
   replyTo?: string
+  /** The file is what the person said here: it is the question itself, and not something to be read with it. */
+  voice?: boolean
 }
 
 interface Attempt extends Request {
@@ -231,11 +233,12 @@ export async function ask(request: Request) {
   if (again && (await arrived(again))) return
   const attempt = again ?? { ...request, after: known()?.messages.at(-1)?.id ?? 0 }
   try {
-    const { content, files, replyTo } = request
+    const { content, files, replyTo, voice } = request
     const messages = await api.post<JunoMessage[] | null>(MESSAGES, {
       content,
       attachments: files.map(({ id }) => id),
-      reply_to: replyTo ?? ''
+      reply_to: replyTo ?? '',
+      voice
     })
     doubt = undefined
     receive(messages ?? [])

@@ -79,7 +79,7 @@ const Write = ({ busy }: { busy: boolean }) =>
   busy ? (
     <Spinner size={20} color="mutedForeground" />
   ) : (
-    <Text weight="semibold" color="primary">
+    <Text weight="semibold" color="primaryText">
       {t('conversation.newChat.message')}
     </Text>
   )

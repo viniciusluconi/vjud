@@ -107,6 +107,22 @@ describe('opening', () => {
     expect(activeTab()).toBe('Peça')
   })
 
+  test("the court's own deadline comes before the one the analysis worked out", async () => {
+    const prazo = { termo_final_estimado: '15/01/2027', base_legal: 'CPC, art. 1.003, § 5º.' }
+    const resultado = { ...ready.resultado, prazo }
+    await open({ ...ready, resultado }, { tab: 'analise' })
+    expect(await screen.findByText(/^Data informada pelo tribunal\./)).toBeVisible()
+    expect(screen.queryByText('Prazo estimado')).toBeNull()
+    expect(screen.queryByText('15/01/2027')).toBeNull()
+    expect(screen.getByText(/CPC, art\. 1\.003/)).toBeVisible()
+    await screen.unmount()
+
+    const intimacoes = [notice({ final_prazo: '', ultimo_dia_ciencia: '28/12/2026' })]
+    await open({ ...ready, intimacoes, resultado }, { tab: 'analise' })
+    expect(await screen.findByText('15/01/2027')).toBeVisible()
+    expect(screen.getByText('Confira sempre o prazo no sistema do tribunal.')).toBeVisible()
+  })
+
   test('an update never changes the open tab', async () => {
     let status: CaseDetail['status'] = 'analisando'
     await open(() => ({ ...ready, status }))

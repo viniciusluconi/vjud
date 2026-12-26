@@ -406,6 +406,19 @@ func TestSanitizeUTF8(t *testing.T) {
 	}
 }
 
+func TestSanitizeJSON(t *testing.T) {
+	for input, want := range map[string]string{
+		`{"a":"b"}`:                            `{"a":"b"}`,
+		`{"a":"b\u0000c\n\u0000","d\u0000":1}`: `{"a":"bc\n","d":1}`,
+		`{"a":"b\\u0000c"}`:                    `{"a":"b\\u0000c"}`,
+		`{"a":"\\\u0000c"}`:                    `{"a":"\\c"}`,
+	} {
+		if got := string(SanitizeJSON([]byte(input))); got != want {
+			t.Errorf("SanitizeJSON(%s) = %s, want %s", input, got, want)
+		}
+	}
+}
+
 func TestSanitizeFilename(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -20,7 +20,7 @@
           :aria-label="t('globals.messages.uploadImage')"
           @click="fileInput?.click()"
         >
-          <IconProgressActivity v-if="uploading" class="animate-spin" aria-hidden="true" />
+          <SpinnerRing v-if="uploading" />
           <IconUpload v-else aria-hidden="true" />
         </Button>
       </TooltipTrigger>
@@ -49,8 +49,8 @@ import { handleHTTPError } from '@shared-ui/utils/http'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconUpload from '~icons/material-symbols/upload'
-import IconProgressActivity from '~icons/material-symbols/progress-activity'
+import IconUpload from '~icons/material-symbols/upload-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 defineOptions({ inheritAttrs: false })
 

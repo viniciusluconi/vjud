@@ -3,21 +3,20 @@
     <SearchHeader />
     <div ref="scrollRef" class="flex-1 min-h-0 overflow-y-auto">
       <div class="mx-auto max-w-6xl px-4 pb-6">
-        <div class="search-toolbar sticky top-0 z-20 space-y-3 border-b border-border bg-card py-4">
+        <div class="search-toolbar sticky top-0 z-20 space-y-3 bg-card py-3">
           <SearchInput
             ref="inputRef"
             v-model="term"
             :placeholder="$t('search.searchBy')"
             :aria-label="$t('globals.terms.search')"
             :clear-label="$t('globals.messages.clearSearch')"
-            input-class="h-12 text-base"
             :loading="loading"
           />
 
           <SearchFilters :filters="filters" @update:filters="filters = $event" />
         </div>
 
-        <div class="pt-4">
+        <div class="pt-1">
           <div v-if="error" class="py-16 text-center space-y-4">
             <p class="text-destructive">{{ error }}</p>
             <Button type="button" @click="search"> {{ $t('globals.terms.tryAgain') }} </Button>

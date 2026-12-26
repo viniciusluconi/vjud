@@ -23,6 +23,13 @@ test('what was edited says so beside the time, and a deleted one no longer does'
   expect(room(message(deleted))).toBe(room(message()))
 })
 
+test('one from another day, which took long to arrive, has room for its day', () => {
+  const sent = (sent_at: string) =>
+    room(message({ created_at: '2026-12-22T15:00:00Z', meta: { sent_at } }))
+  expect(sent('2026-12-22T14:50:00Z')).toBe(room(message()))
+  expect(sent('2026-12-20T14:50:00Z')).toBeGreaterThan(room(message()))
+})
+
 test('what was not sent has its mark beside the bubble, and only the time in it', () => {
   expect(room(answer({ status: 'failed' }))).toBe(room(message()))
 })

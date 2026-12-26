@@ -22,15 +22,17 @@ const config: ExpoConfig = {
     config: { usesNonExemptEncryption: false },
     // Why the iPhone asks for each permission is only written here: the plugins below find it.
     infoPlist: {
+      // The name under the icon. `name` above also names the native project, which stays as it was made.
+      CFBundleDisplayName: 'VJud',
       CFBundleDevelopmentRegion: 'pt-BR',
       CFBundleLocalizations: ['pt-BR'],
-      NSFaceIDUsageDescription: 'O Face ID protege a sua entrada no Vjud.',
+      NSFaceIDUsageDescription: 'O Face ID protege a sua entrada no VJud.',
       NSCameraUsageDescription:
         'A câmera é usada para tirar as fotos que você envia nas conversas e as dos contatos.',
       NSPhotoLibraryUsageDescription:
         'As fotos são usadas nas conversas, no seu perfil e nos contatos.',
       NSPhotoLibraryAddUsageDescription:
-        'O Vjud salva em Fotos as imagens e os vídeos que você escolher.',
+        'O VJud salva em Fotos as imagens e os vídeos que você escolher.',
       NSMicrophoneUsageDescription: 'O microfone é usado para gravar mensagens de voz.'
     },
     entitlements: { 'aps-environment': 'production' },

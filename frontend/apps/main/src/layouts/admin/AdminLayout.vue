@@ -8,11 +8,23 @@
         <div>{{ $t('admin.empty') }}</div>
       </div>
       <div class="flex-grow flex flex-col">
-        <router-view />
+        <router-view :key="pageKey" />
       </div>
     </div>
   </div>
 </template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+// The same page serves the new record and each saved one: a page of its own for each, so that no form opens
+// with what another one had.
+const pageKey = computed(() =>
+  [route.name, route.params.id, route.params.system].filter(Boolean).join('/')
+)
+</script>
 
 <style scoped>
 .admin-content {

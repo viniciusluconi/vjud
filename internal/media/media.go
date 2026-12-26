@@ -212,9 +212,9 @@ func (m *Manager) LinkHelpArticleMedia(articleID int, content string) error {
 	return nil
 }
 
-// LinkJunoMedia attaches the agent's own uploads to a message they sent to Juno.
-func (m *Manager) LinkJunoMedia(messageID int, ids []int, userID int) error {
-	if _, err := m.queries.LinkJunoMedia.Exec(messageID, pq.Array(ids), userID); err != nil {
+// LinkJunoMedia attaches the agent's own uploads to a message they sent to Juno. dictated marks what the agent recorded there to say it.
+func (m *Manager) LinkJunoMedia(messageID int, ids []int, userID int, dictated bool) error {
+	if _, err := m.queries.LinkJunoMedia.Exec(messageID, pq.Array(ids), userID, dictated); err != nil {
 		m.lo.Error("error linking juno media", "message_id", messageID, "error", err)
 		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}

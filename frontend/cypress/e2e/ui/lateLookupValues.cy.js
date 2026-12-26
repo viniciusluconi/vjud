@@ -181,7 +181,6 @@ describe('Saved lookup values outside the first page', () => {
   })
 
   describe('user view filters', () => {
-    // Personal views are only ever created, from the command palette: no screen reopens a saved one.
     // The label of a saved agent is checked on the shared view, which uses the same filter builder.
     const pickFilter = (part, option) => {
       cy.get(`[data-cy="filter-${part}"] button[role="combobox"]`).click()

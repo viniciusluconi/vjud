@@ -1,8 +1,8 @@
 <template>
   <div class="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
     <section v-for="card in cards" :key="card.title" class="box min-w-0 bg-card p-4 sm:p-5">
-      <h2 class="text-sm font-medium text-muted-foreground">{{ card.title }}</h2>
-      <p class="mt-1 text-3xl font-bold tracking-tight tabular-nums">
+      <h2 class="text-sm font-semibold tracking-label text-muted-foreground">{{ card.title }}</h2>
+      <p class="mt-1 text-[32px] leading-10 tabular-nums">
         {{ format.count(card.value) }}
       </p>
       <p v-for="line in card.lines" :key="line" class="text-xs tabular-nums text-muted-foreground">

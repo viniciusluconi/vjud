@@ -13,7 +13,9 @@ import { playNotificationSound } from '@shared-ui/composables/useNotificationSou
 import MessageCache from '@main/utils/conversation-message-cache'
 import { getI18n } from '@main/i18n'
 import { statusLabel, priorityLabel } from '@main/utils/conversation-labels'
+import { fileText } from '@main/features/conversation/message/attachment/attachmentKinds'
 import { CONVERSATION_LIST_TYPE, CONVERSATION_DEFAULT_STATUSES, TAG_ACTION } from '@/constants/conversation'
+import { permissions as perms } from '@/constants/permissions'
 import { useThrottleFn, useStorage } from '@vueuse/core'
 import { useUserStore } from '@/stores/user'
 import { useUsersStore } from '@/stores/users'
@@ -24,6 +26,8 @@ import api from '@main/api'
 export const useConversationStore = defineStore('conversation', () => {
   const CONV_LIST_PAGE_SIZE = 25
   const MESSAGE_LIST_PAGE_SIZE = 30
+  // The server stops counting here too.
+  const MAX_UNREAD_COUNT = 100
   const priorities = ref([])
   const statuses = ref([])
   const currentTo = ref([])
@@ -51,6 +55,8 @@ export const useConversationStore = defineStore('conversation', () => {
     mentioned: 0,
     unassigned: 0,
     all: 0,
+    // Conversations with something the agent has not read.
+    unread: 0,
     views: {}
   })
 
@@ -78,6 +84,7 @@ export const useConversationStore = defineStore('conversation', () => {
         sidebarCounts.mentioned = data.mentioned || 0
         sidebarCounts.unassigned = data.unassigned || 0
         sidebarCounts.all = data.all || 0
+        sidebarCounts.unread = data.unread || 0
         sidebarCounts.views = data.views || {}
         sidebarCountsFetchedAt = Date.now()
       } catch {
@@ -99,15 +106,6 @@ export const useConversationStore = defineStore('conversation', () => {
     SIDEBAR_COUNTS_NOTIFICATION_THROTTLE,
     true /** trailing **/
   )
-
-  async function fetchViewCount (viewID) {
-    try {
-      const resp = await api.getViewCount(viewID)
-      sidebarCounts.views[viewID] = resp?.data?.data?.count || 0
-    } catch {
-      // The sidebar works without counts.
-    }
-  }
 
   const priorityOptions = computed(() => {
     return priorities.value.map(p => ({ label: priorityLabel(p.name), name: p.name, value: p.id }))
@@ -235,8 +233,10 @@ export const useConversationStore = defineStore('conversation', () => {
     listType: null,
     // One flat list like WhatsApp: every status, latest activity first.
     status: '',
-    // The inbox chip, { id, name, channel }, or null for every inbox.
+    // The chip above the list, one at a time as in WhatsApp: an inbox, { id, name, channel }, only what is unread, or
+    // the list of listType, teamID and viewID.
     inbox: persistedListInbox.value,
+    unreadOnly: false,
     sortField: 'newest',
     listFilters: [],
     viewID: 0,
@@ -247,7 +247,9 @@ export const useConversationStore = defineStore('conversation', () => {
     page: 1,
     hasMore: false,
     total: 0,
-    errorMessage: ''
+    errorMessage: '',
+    // The last request failed with rows already shown: scrolling does not ask again by itself.
+    fetchFailed: false
   })
 
   const conversation = reactive({
@@ -267,6 +269,9 @@ export const useConversationStore = defineStore('conversation', () => {
     // To trigger reactivity on the messages cache, simpler than making MessageCache reactive.
     version: 0,
   })
+
+  // The messages on their way of each conversation, the newest last.
+  const sending = reactive(new Map())
 
   // Convos whose message cache is stale; drained lazily by fetchMessages on next open.
   let staleConversationUUIDs = new Set()
@@ -297,10 +302,7 @@ export const useConversationStore = defineStore('conversation', () => {
     if (status) {
       persistedListStatus.value = status
     }
-    if (fetch) {
-      resetConversations()
-      reFetchConversationsList()
-    }
+    if (fetch) reloadConversationsList()
   }
 
   const getListStatus = computed(() => {
@@ -311,8 +313,7 @@ export const useConversationStore = defineStore('conversation', () => {
     if (conversations.sortField === field) return
     conversations.sortField = field
     persistedListSortField.value = field
-    resetConversations()
-    reFetchConversationsList()
+    reloadConversationsList()
   }
 
   const getListSortField = computed(() => {
@@ -366,14 +367,35 @@ export const useConversationStore = defineStore('conversation', () => {
         return !conv.assigned_user_id && !conv.assigned_team_id
       case CONVERSATION_LIST_TYPE.TEAM_UNASSIGNED:
         return Number(conv.assigned_team_id) === Number(conversations.teamID) && !conv.assigned_user_id
+      case CONVERSATION_LIST_TYPE.ALL:
+        return canRead(conv)
       default:
         return null
     }
   }
 
+  // The server's rule. It also tells who loses sight of a conversation given to someone else, which then leaves the list.
+  function canRead ({ assigned_user_id: agentID, assigned_team_id: teamID }) {
+    const { can, teams, userID } = userStore
+    if (can(perms.CONVERSATIONS_READ_ALL)) return true
+    if (agentID && agentID === userID && can(perms.CONVERSATIONS_READ_ASSIGNED)) return true
+    if (!teamID) return !agentID && can(perms.CONVERSATIONS_READ_UNASSIGNED)
+    return teams.some((team) => team.id === teamID) &&
+      (can(perms.CONVERSATIONS_READ_TEAM_ALL) || (!agentID && can(perms.CONVERSATIONS_READ_TEAM_INBOX)))
+  }
+
+  // Only the server knows what a saved view or the mentions hold.
+  const isServerList = () =>
+    [CONVERSATION_LIST_TYPE.VIEW, CONVERSATION_LIST_TYPE.MENTIONED].includes(conversations.listType)
+
   function belongsToList (conv) {
     const matched = matchesAssignmentScope(conv)
-    return (matched === null ? true : matched) && matchesListInbox(conv)
+    return (matched === null ? true : matched) && matchesListInbox(conv) && matchesListUnread(conv)
+  }
+
+  // The open conversation stays in the list of the unread ones after it is read, as in WhatsApp.
+  function matchesListUnread (conv) {
+    return !conversations.unreadOnly || conv.unread_message_count > 0 || conv.uuid === conversation.data?.uuid
   }
 
   // List rows and live pushes carry the inbox's name and channel, not its id.
@@ -391,38 +413,56 @@ export const useConversationStore = defineStore('conversation', () => {
     value: String(inbox.id)
   })
 
-  // inbox: { id, name, channel } or null. Changing it reloads the list from the first page.
+  // inbox: { id, name, channel } or null for every conversation. Changing it reloads the list from the first page.
   function setListInbox (inbox, fetch = true) {
+    setListChip({ inbox }, fetch)
+  }
+
+  function showUnreadOnly () {
+    setListChip({ unreadOnly: true })
+  }
+
+  // One of the lists of useConversationLists: { type, teamID, viewID }, its type one of CONVERSATION_LIST_TYPE.
+  function showList ({ type, teamID, viewID }) {
+    setListChip({ listType: type, teamID, viewID })
+  }
+
+  // What the chips above the list choose is one thing at a time, as in WhatsApp: whatever is not given goes back to all.
+  function setListChip (
+    { inbox = null, unreadOnly = false, listType = CONVERSATION_LIST_TYPE.ALL, teamID = 0, viewID = 0 },
+    fetch = true
+  ) {
     const next = inbox ? { id: Number(inbox.id), name: inbox.name, channel: inbox.channel } : null
-    const changed = Number(conversations.inbox?.id || 0) !== Number(next?.id || 0)
-    conversations.inbox = next
+    const chosen = { unreadOnly, listType, teamID: Number(teamID), viewID: Number(viewID) }
+    const changed =
+      Number(conversations.inbox?.id || 0) !== Number(next?.id || 0) ||
+      Object.entries(chosen).some(([key, value]) => conversations[key] !== value)
+    Object.assign(conversations, chosen, { inbox: next })
     persistedListInbox.value = next
-    if (fetch && changed) {
-      resetConversations()
-      reFetchConversationsList()
-    }
+    if (fetch && changed) reloadConversationsList()
+  }
+
+  function reloadConversationsList () {
+    resetConversations()
+    reFetchConversationsList()
+  }
+
+  function compareRows (a, b) {
+    // The agent's pinned conversations stay on top, as WhatsApp keeps pinned chats.
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
+    const field = sortFieldMap[conversations.sortField]?.field
+    if (!a[field] && !b[field]) return 0
+    if (!a[field]) return 1       // null goes last
+    if (!b[field]) return -1
+    const order = sortFieldMap[conversations.sortField]?.order
+    return order === 'asc'
+      ? new Date(a[field]) - new Date(b[field])
+      : new Date(b[field]) - new Date(a[field])
   }
 
   const conversationsList = computed(() => {
     if (!conversations.data) return []
-    let filteredConversations = conversations.data
-    if (conversations.status !== "") {
-      filteredConversations = filteredConversations.filter(conv => conv.status === conversations.status)
-    }
-    filteredConversations = filteredConversations.filter(belongsToList)
-
-    return [...filteredConversations].sort((a, b) => {
-      // The agent's pinned conversations stay on top, as WhatsApp keeps pinned chats.
-      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
-      const field = sortFieldMap[conversations.sortField]?.field
-      if (!a[field] && !b[field]) return 0
-      if (!a[field]) return 1       // null goes last
-      if (!b[field]) return -1
-      const order = sortFieldMap[conversations.sortField]?.order
-      return order === 'asc'
-        ? new Date(a[field]) - new Date(b[field])
-        : new Date(b[field]) - new Date(a[field])
-    })
+    return conversations.data.filter(isInCurrentList).sort(compareRows)
   })
 
   const currentConversationHasMoreMessages = computed(() => {
@@ -441,18 +481,29 @@ export const useConversationStore = defineStore('conversation', () => {
     notificationStore.refreshConversationRead(uuid)
     const row = conversations.data.find(conv => conv.uuid === uuid)
     if (row && isUnread) {
-      row.unread_message_count = Math.max(1, row.unread_message_count || 0)
+      setRowUnread(row, Math.max(1, row.unread_message_count || 0))
     } else if (row && Date.parse(row.last_message_at) <= Date.parse(lastSeenAt)) {
-      row.unread_message_count = 0
+      setRowUnread(row, 0)
     }
+    refreshSidebarCounts()
+  }
+
+  // The count of unread conversations follows at once what is on screen. The server's own count comes right after.
+  function setRowUnread (row, count) {
+    const rose = Math.sign(count) - Math.sign(row.unread_message_count || 0)
+    row.unread_message_count = count
+    sidebarCounts.unread = Math.max(0, sidebarCounts.unread + rose)
   }
 
   async function markAsUnread (uuid) {
     try {
       const response = await api.markConversationAsUnread(uuid)
       applyConversationRead(response.data.data)
-    } catch (err) {
-      handleHTTPError(err)
+    } catch (error) {
+      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+        variant: 'destructive',
+        description: handleHTTPError(error).message
+      })
     }
   }
 
@@ -533,9 +584,10 @@ export const useConversationStore = defineStore('conversation', () => {
   }
 
   function incrementUnread (uuid, createdAt) {
+    if (Date.parse(createdAt) <= Date.parse(readStates.get(uuid)?.last_seen_at)) return
     const row = conversations.data.find(c => c.uuid === uuid)
-    if (!row || Date.parse(createdAt) <= Date.parse(readStates.get(uuid)?.last_seen_at)) return
-    row.unread_message_count = Math.min((row.unread_message_count || 0) + 1, 10)
+    if (row) setRowUnread(row, Math.min((row.unread_message_count || 0) + 1, MAX_UNREAD_COUNT))
+    refreshSidebarCounts()
   }
 
   const currentContactName = computed(() => {
@@ -554,8 +606,9 @@ export const useConversationStore = defineStore('conversation', () => {
     return conversation.data || {}
   })
 
+  // The last conversation stays loaded after it is left: open is the one on screen, which shortcuts and commands act on.
   const isConversationOpen = computed(() => {
-    return Object.keys(conversation.data || {}).length > 0
+    return !!conversation.data?.uuid && isViewingConversation(conversation.data.uuid)
   })
 
   watchEffect(async () => {
@@ -623,11 +676,13 @@ export const useConversationStore = defineStore('conversation', () => {
     const cached = conversationDataCache.get(uuid)
     if (cached) {
       conversation.data = cached
+      conversation.errorMessage = ''
       resetTypingState()
       subscribeToConversation(uuid)
       silentRefetchConversation(uuid)
       return
     }
+    conversation.errorMessage = ''
     const guard = delayedLoading(conversation, 'loading')
     try {
       const resp = await api.getConversation(uuid)
@@ -637,11 +692,12 @@ export const useConversationStore = defineStore('conversation', () => {
       subscribeToConversation(uuid)
       cacheConversationData(uuid, conversation.data)
     } catch (error) {
-      conversation.errorMessage = handleHTTPError(error).message
-      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-        variant: 'destructive',
-        description: conversation.errorMessage
-      })
+      const { message, canceled } = handleHTTPError(error)
+      // Leaving the previous conversation on screen would have the agent answer the wrong person.
+      if (!canceled) {
+        conversation.data = null
+        conversation.errorMessage = message
+      }
     } finally {
       guard.release()
     }
@@ -675,14 +731,16 @@ export const useConversationStore = defineStore('conversation', () => {
       try {
         const response = await api.getConversationMessages(uuid, { page: 1, page_size: MESSAGE_LIST_PAGE_SIZE })
         if (generation !== messageCacheGeneration) return
-        const newMessages = response.data?.data?.results || []
-        let lastAdded = null
-        for (const m of newMessages) {
-          if (!messages.data.hasMessage(uuid, m.uuid)) {
-            messages.data.addMessage(uuid, m)
-            lastAdded = m
-          }
+        const { results = [], total_pages: totalPages } = response.data?.data || {}
+        const missed = results.filter(m => !messages.data.hasMessage(uuid, m.uuid))
+        if (missed.length === MESSAGE_LIST_PAGE_SIZE) {
+          // There may be more between this page and the cached messages: the history starts over from here.
+          messages.data.restart(uuid)
+          messages.data.addMessages(uuid, results, 1, totalPages)
+        } else {
+          missed.forEach(m => messages.data.addMessage(uuid, m))
         }
+        const lastAdded = missed.at(-1)
         staleConversationUUIDs.delete(uuid)
         clearPendingMessages(uuid)
         if (lastAdded) {
@@ -812,7 +870,11 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function fetchNextConversations () {
     if (conversations.fetching || !conversations.hasMore) return
-    fetchConversationsList(false, conversations.listType, conversations.teamID, conversations.listFilters, conversations.viewID, conversations.page + 1)
+    // What was read since then left the server's list of the unread ones, and the rest moved up.
+    const page = conversations.unreadOnly
+      ? Math.floor(conversations.data.filter(conv => conv.unread_message_count > 0).length / CONV_LIST_PAGE_SIZE) + 1
+      : conversations.page + 1
+    fetchConversationsList(false, conversations.listType, conversations.teamID, conversations.listFilters, conversations.viewID, page)
   }
 
   function reFetchConversationsList (showLoader = true) {
@@ -843,6 +905,7 @@ export const useConversationStore = defineStore('conversation', () => {
     conversations.listFilters = filters
     const guard = showLoader ? delayedLoading(conversations, 'loading') : null
     conversations.fetching = true
+    conversations.fetchFailed = false
     if (page === 0) page = conversations.page
     const seq = contextSeq
     const isStale = () => seq !== contextSeq
@@ -858,6 +921,8 @@ export const useConversationStore = defineStore('conversation', () => {
       if (conversations.data.length === 0) {
         conversations.errorMessage = handleHTTPError(error).message
         conversations.total = 0
+      } else {
+        conversations.fetchFailed = true
       }
     } finally {
       if (guard) {
@@ -896,7 +961,8 @@ export const useConversationStore = defineStore('conversation', () => {
           page_size: CONV_LIST_PAGE_SIZE,
           order_by: sortFieldMap[conversations.sortField].model + "." + sortFieldMap[conversations.sortField].field,
           order: sortFieldMap[conversations.sortField].order,
-          filters
+          filters,
+          ...(conversations.unreadOnly && { unread: true })
         })
       case CONVERSATION_LIST_TYPE.TEAM_UNASSIGNED:
         return await api.getTeamUnassignedConversations(teamID, {
@@ -926,11 +992,20 @@ export const useConversationStore = defineStore('conversation', () => {
     }
   }
 
+  // Drops the rows past the pages loaded so far: the last ones as the list shows them, which scrolling loads again.
   function trimListToCurrentPage () {
-    const maxLen = conversations.page * CONV_LIST_PAGE_SIZE
-    if (conversations.data.length > maxLen) {
-      conversations.data.splice(maxLen)
-    }
+    // The open conversation stays among the unread ones after it is read, but is not in the pages of the server.
+    const extra = conversations.unreadOnly
+      ? conversations.data.filter(conv => !(conv.unread_message_count > 0) && isInCurrentList(conv)).length
+      : 0
+    const maxLen = conversations.page * CONV_LIST_PAGE_SIZE + extra
+    if (conversations.data.length <= maxLen) return
+    const ordered = [...conversations.data].sort(
+      (a, b) => isInCurrentList(b) - isInCurrentList(a) || compareRows(a, b)
+    )
+    const kept = new Set(ordered.slice(0, maxLen).map(conv => conv.uuid))
+    conversations.data = conversations.data.filter(conv => kept.has(conv.uuid))
+    conversations.hasMore = true
   }
 
   function mergeIntoList (uuid, payload) {
@@ -945,6 +1020,11 @@ export const useConversationStore = defineStore('conversation', () => {
     for (const conv of apiResponse.results) {
       rememberAssignee(conv)
       if (!mergeIntoList(conv.uuid, conv)) newConversations.push(conv)
+    }
+    // On its only page loaded, what no longer comes has left a list that the server decides.
+    if (isServerList() && apiResponse.page === 1 && conversations.page === 1) {
+      const listed = new Set(apiResponse.results.map(conv => conv.uuid))
+      conversations.data = conversations.data.filter(conv => listed.has(conv.uuid) || conv.uuid === conversation.data?.uuid)
     }
     conversations.page = Math.max(conversations.page, apiResponse.page)
     conversations.hasMore = apiResponse.total_pages > conversations.page
@@ -973,15 +1053,30 @@ export const useConversationStore = defineStore('conversation', () => {
     }
   }
 
-  async function updatePriority (v) {
+  // Resolve to whether the server took the change, so that the field that asked for it can go back.
+  // Shows a change to the open conversation at once, and takes it back if the server refuses it.
+  async function changeOpenConversation (changes, save) {
+    const conv = conversation.data
+    const previous = Object.fromEntries(Object.keys(changes).map(field => [field, conv[field]]))
+    Object.assign(conv, changes)
     try {
-      await api.updateConversationPriority(conversation.data.uuid, { priority: v })
+      await save(conv.uuid)
+      return true
     } catch (error) {
+      Object.assign(conv, previous)
       emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
         variant: 'destructive',
         description: handleHTTPError(error).message
       })
+      return false
     }
+  }
+
+  // Takes one of priorityOptions.
+  function updatePriority ({ name, value }) {
+    return changeOpenConversation({ priority: name, priority_id: value }, uuid =>
+      api.updateConversationPriority(uuid, { priority: name })
+    )
   }
 
   async function updateStatus (uuid, v) {
@@ -1052,36 +1147,21 @@ export const useConversationStore = defineStore('conversation', () => {
     }
   }
 
-  async function updateAssignee (type, v) {
-    const conv = conversation.data
-    try {
-      const teamChanged =
-        type === 'team' && Number(conv.assigned_team_id) !== Number(v.assignee_id)
-      await api.updateAssignee(conv.uuid, type, v)
-      conv[`assigned_${type}_id`] = v.assignee_id
-      // Backend clears the user assignee when the team changes.
-      if (teamChanged) conv.assigned_user_id = null
-      fetchSidebarCounts({ force: true })
-    } catch (error) {
-      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-        variant: 'destructive',
-        description: handleHTTPError(error).message
-      })
+  async function updateAssignee (type, { assignee_id }) {
+    const changes = { [`assigned_${type}_id`]: assignee_id }
+    // Backend clears the user assignee when the team changes.
+    if (type === 'team' && Number(conversation.data.assigned_team_id) !== Number(assignee_id)) {
+      changes.assigned_user_id = null
     }
+    const saved = await changeOpenConversation(changes, uuid => api.updateAssignee(uuid, type, { assignee_id }))
+    if (saved) fetchSidebarCounts({ force: true })
+    return saved
   }
 
   async function removeAssignee (type) {
-    const conv = conversation.data
-    try {
-      await api.removeAssignee(conv.uuid, type)
-      conv[`assigned_${type}_id`] = null
-      fetchSidebarCounts({ force: true })
-    } catch (error) {
-      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-        variant: 'destructive',
-        description: handleHTTPError(error).message
-      })
-    }
+    const saved = await changeOpenConversation({ [`assigned_${type}_id`]: null }, uuid => api.removeAssignee(uuid, type))
+    if (saved) fetchSidebarCounts({ force: true })
+    return saved
   }
 
   async function updateAssigneeLastSeen (uuid, messageUUID) {
@@ -1107,23 +1187,42 @@ export const useConversationStore = defineStore('conversation', () => {
     throttledFetchFirstPage()
   }
 
-  function updateConversationLastMessage (uuid, message) {
-    const conv = conversations.data?.find(c => c.uuid === uuid)
-    if (!conv) return
-    conv.last_message = message.text_content || message.content || getMediaPreview(message.attachments)
-    conv.last_message_at = message.created_at
-    conv.last_message_sender = message.sender_type
+  // What the row of a conversation shows of a message written here, until the server's own row comes.
+  function lastMessageFields (message) {
+    const [file] = message.attachments || []
+    return {
+      last_message: messagePreview(message),
+      last_message_at: message.created_at,
+      last_message_sender: message.sender_type,
+      last_message_info: {
+        uuid: message.uuid,
+        type: message.type,
+        private: message.private,
+        status: 'pending',
+        provider_status: '',
+        content_type: file?.content_type || '',
+        file_name: file?.name || '',
+        files: message.attachments?.length || 0
+      }
+    }
+  }
+
+  // As in WhatsApp, a message is already the last one of its conversation while it is on its way.
+  function withSending (row) {
+    const message = sending.get(row.uuid)?.at(-1)
+    return message ? { ...row, ...lastMessageFields(message) } : row
+  }
+
+  // The message left the queue: the server has it, or it did not go.
+  function stopSending (conversationUUID, tempUUID) {
+    const waiting = sending.get(conversationUUID) || []
+    const rest = waiting.filter(message => message.uuid !== tempUUID)
+    if (rest.length > 0) sending.set(conversationUUID, rest)
+    else sending.delete(conversationUUID)
+    return waiting.find(message => message.uuid === tempUUID)
   }
 
   async function updateConversationMessage (message) {
-    if (conversation.data?.uuid !== message.conversation_uuid) {
-      // Lazy invalidation: refresh the cache when the user next opens this convo, not on every WS event.
-      if (messages.data.hasConversation(message.conversation_uuid)) {
-        staleConversationUUIDs.add(message.conversation_uuid)
-      }
-      return
-    }
-
     const echoId = message.echo_id
     if (echoId && messages.data.hasMessage(message.conversation_uuid, echoId)) {
       replacePendingMessage(message.conversation_uuid, echoId, {
@@ -1131,6 +1230,14 @@ export const useConversationStore = defineStore('conversation', () => {
         id: message.id,
         created_at: message.created_at
       })
+      return
+    }
+
+    if (conversation.data?.uuid !== message.conversation_uuid) {
+      // Lazy invalidation: refresh the cache when the user next opens this convo, not on every WS event.
+      if (messages.data.hasConversation(message.conversation_uuid)) {
+        staleConversationUUIDs.add(message.conversation_uuid)
+      }
       return
     }
 
@@ -1159,7 +1266,6 @@ export const useConversationStore = defineStore('conversation', () => {
 
       const fetchedMessage = await fetchMessage(message.conversation_uuid, message.uuid)
       if (fetchedMessage) {
-        updateConversationLastMessage(message.conversation_uuid, fetchedMessage)
         setTimeout(() => {
           emitter.emit(EMITTER_EVENTS.NEW_MESSAGE, {
             conversation_uuid: message.conversation_uuid,
@@ -1171,7 +1277,22 @@ export const useConversationStore = defineStore('conversation', () => {
   }
 
   let pendingMessageSeq = 0
+  // The temporary UUIDs whose message the server is known to have.
+  const confirmedPending = new Set()
 
+  // What a bubble needs of a file. uploading: still on its way to the server, shown from this computer.
+  const pendingAttachment = (file) => ({
+    uuid: file.uuid,
+    render_key: file.render_key,
+    name: file.filename || file.name,
+    size: file.size,
+    content_type: file.content_type,
+    url: file.url,
+    disposition: file.disposition,
+    uploading: Boolean(file.uploading)
+  })
+
+  // The bubble of a message being sent. Whoever sends it takes it away with replacePendingMessage or removePendingMessage.
   function addPendingMessage (conversationUUID, content, isPrivate, author, attachments = [], textContent = '', meta = {}) {
     const tempUUID = `pending-${Date.now()}-${++pendingMessageSeq}`
     const pendingMessage = {
@@ -1189,17 +1310,11 @@ export const useConversationStore = defineStore('conversation', () => {
       conversation_uuid: conversationUUID,
       created_at: new Date().toISOString(),
       author,
-      attachments: attachments.map(a => ({
-        uuid: a.uuid,
-        name: a.filename || a.name,
-        size: a.size,
-        content_type: a.content_type,
-        url: a.url,
-        disposition: a.disposition
-      })),
+      attachments: attachments.map(pendingAttachment),
       meta
     }
     messages.data.addMessage(conversationUUID, pendingMessage)
+    sending.set(conversationUUID, [...(sending.get(conversationUUID) || []), pendingMessage])
     incrementMessageVersion()
     setTimeout(() => {
       emitter.emit(EMITTER_EVENTS.NEW_MESSAGE, {
@@ -1208,21 +1323,22 @@ export const useConversationStore = defineStore('conversation', () => {
       })
     }, 0)
 
-    // Safety net: auto-remove after 10 seconds if still pending.
-    const tempId = pendingMessage.uuid
-    setTimeout(() => {
-      if (messages.data.hasMessage(conversationUUID, tempId)) {
-        messages.data.removeMessage(conversationUUID, tempId)
-        incrementMessageVersion()
-      }
-    }, 10000)
-
     return pendingMessage.uuid
   }
 
   function replacePendingMessage (conversationUUID, tempUUID, realMessage) {
+    confirmedPending.add(tempUUID)
+    const sent = stopSending(conversationUUID, tempUUID)
+    const row = sent && conversations.data?.find(c => c.uuid === conversationUUID)
+    // The server's own row may have come first.
+    if (row && !(Date.parse(row.last_message_at) >= Date.parse(realMessage.created_at))) {
+      const { uuid, created_at } = realMessage
+      Object.assign(row, lastMessageFields({ ...sent, uuid, created_at }))
+    }
     if (messages.data.hasMessage(conversationUUID, realMessage.uuid)) {
       messages.data.removeMessage(conversationUUID, tempUUID)
+      // Its live event came first and only gave it a name: the answer has the rest, such as that a note was kept.
+      messages.data.updateMessage(conversationUUID, realMessage.uuid, realMessage)
     } else {
       messages.data.updateMessage(conversationUUID, tempUUID, realMessage)
     }
@@ -1230,8 +1346,23 @@ export const useConversationStore = defineStore('conversation', () => {
   }
 
   function removePendingMessage (conversationUUID, tempUUID) {
+    stopSending(conversationUUID, tempUUID)
     messages.data.removeMessage(conversationUUID, tempUUID)
     incrementMessageVersion()
+  }
+
+  // Whether the server has a message being sent whose answer never came: the live connection showed it, or its history has it.
+  async function wasPendingDelivered (conversationUUID, tempUUID) {
+    if (confirmedPending.has(tempUUID)) return true
+    try {
+      const response = await api.getConversationMessages(conversationUUID, { page: 1, page_size: MESSAGE_LIST_PAGE_SIZE })
+      const stored = response.data?.data?.results?.find(m => m.meta?.echo_id === tempUUID)
+      if (!stored) return false
+      replacePendingMessage(conversationUUID, tempUUID, stored)
+      return true
+    } catch {
+      return false
+    }
   }
 
   function addNewConversation (conversation) {
@@ -1242,6 +1373,12 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function mergeMessageUpdate (data) {
     const { conversation_uuid, uuid, ...fields } = data
+    // How far it got shows in the list too, with the conversation open or not.
+    const info = conversations.data?.find(c => c.uuid === conversation_uuid)?.last_message_info
+    if (info?.uuid === uuid) {
+      info.status = fields.status ?? info.status
+      info.provider_status = fields.meta?.provider_status ?? info.provider_status
+    }
     if (!messages.data.hasMessage(conversation_uuid, uuid)) return false
     messages.data.updateMessage(conversation_uuid, uuid, fields)
     incrementMessageVersion()
@@ -1249,9 +1386,7 @@ export const useConversationStore = defineStore('conversation', () => {
   }
 
   function canPushInsert (conv) {
-    const matched = matchesAssignmentScope(conv)
-    if (matched !== null) return matched
-    return conversations.listType === CONVERSATION_LIST_TYPE.ALL
+    return matchesAssignmentScope(conv) === true
   }
 
   function isInCurrentList (conv) {
@@ -1273,6 +1408,7 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function handleConvPush (payload) {
     if (!payload || !payload.uuid) return
+    if (isServerList()) refreshConversationList()
     rememberAssignee(payload)
     if (mergeLiveUpdate(payload.uuid, payload)) {
       if (conversation.data?.uuid === payload.uuid) {
@@ -1314,6 +1450,8 @@ export const useConversationStore = defineStore('conversation', () => {
     conversations.data = []
     conversations.page = 1
     conversations.initialized = false
+    conversations.fetching = false
+    conversations.fetchFailed = false
     conversations.hasMore = false
     conversations.total = 0
     contextSeq++
@@ -1445,17 +1583,12 @@ export const useConversationStore = defineStore('conversation', () => {
     return getDraft(uuid, resolveDraftType(uuid))
   }
 
-
-  function getMediaPreview (attachments) {
-    if (!attachments?.length) return ''
-    const contentType = attachments[0].content_type || ''
-    const i18n = getI18n()
-    const t = i18n?.global?.t || ((key) => key.split('.').pop())
-
-    if (contentType.startsWith('image/')) return t('globals.terms.image')
-    if (contentType.startsWith('video/')) return t('globals.terms.video')
-    if (contentType.startsWith('audio/')) return t('globals.terms.audio')
-    return t('globals.terms.file')
+  // The text of a message or a draft in the list: what is written in it, or what kind of file it has.
+  function messagePreview ({ text_content: text, content, attachments }) {
+    const written = (text || (content || '').replace(/<[^>]*>/g, '')).trim()
+    if (written) return written
+    if (attachments?.length) return fileText(attachments[0].content_type, getI18n().global.t)
+    return /<img\b/i.test(content || '') ? fileText('image/', getI18n().global.t) : ''
   }
 
   // On new conversation uuids, subscribere user to those conversations.
@@ -1512,13 +1645,16 @@ export const useConversationStore = defineStore('conversation', () => {
     updateStatus,
     refreshConversationList,
     resetConversations,
-    updateConversationLastMessage,
+    withSending,
     fetchFirstPageConversations,
     fetchStatuses,
     fetchPriorities,
     setListSortField,
     setListStatus,
     setListInbox,
+    showUnreadOnly,
+    showList,
+    reloadConversationsList,
     removeMacroAction,
     getMacro,
     setMacro,
@@ -1546,12 +1682,14 @@ export const useConversationStore = defineStore('conversation', () => {
     deleteMessage,
     conversationHasDraft,
     conversationDraftPreview,
-    getMediaPreview,
+    messagePreview,
     setSelectedDraftType,
     resolveDraftType,
     addPendingMessage,
+    pendingAttachment,
     replacePendingMessage,
     removePendingMessage,
+    wasPendingDelivered,
     selectedUUIDs,
     selectedCount,
     allSelected,
@@ -1561,7 +1699,6 @@ export const useConversationStore = defineStore('conversation', () => {
     isSelected,
     sidebarCounts,
     fetchSidebarCounts,
-    refreshSidebarCounts,
-    fetchViewCount
+    refreshSidebarCounts
   }
 })

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"html/template"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	goredis "github.com/zerodha/fastcache/stores/goredis/v9"
 	"github.com/zerodha/fastcache/v4"
 	"github.com/zerodha/fastglue"
+	"github.com/zerodha/logf"
 	"golang.org/x/text/language"
 )
 
@@ -262,6 +264,31 @@ func TestMatchLangFile(t *testing.T) {
 				t.Errorf("matchLangFile(%q) = %q, want %q", tt.requested, got, tt.want)
 			}
 		})
+	}
+}
+
+// The server's dates follow the code of its language, which the default language loaded first must not keep.
+func TestLoadI18nLangKeepsTheCodeOfTheChosenLanguage(t *testing.T) {
+	fs, err := stuffbin.NewLocalFS("/", "../i18n:i18n")
+	if err != nil {
+		t.Fatalf("creating test filesystem: %v", err)
+	}
+	lo := logf.New(logf.Opts{Writer: io.Discard})
+	for _, lang := range []string{"en-US", "pt-BR"} {
+		i, err := loadI18nLang(lang, fs, &lo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := i.Code(); got != lang {
+			t.Errorf("code of %s = %q", lang, got)
+		}
+	}
+	i, err := loadI18nLang("xx", fs, &lo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := i.Code(); got != defLang {
+		t.Errorf("code of a missing language = %q, want the default", got)
 	}
 }
 

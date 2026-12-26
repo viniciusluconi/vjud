@@ -59,8 +59,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconHideImage from '~icons/material-symbols/hide-image-outline'
-import IconVideocam from '~icons/material-symbols/videocam-outline'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
 import DocumentIcon from '@main/features/conversation/message/attachment/DocumentIcon.vue'
 import {
   formatDuration,

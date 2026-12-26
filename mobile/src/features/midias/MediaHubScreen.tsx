@@ -371,5 +371,5 @@ const useStyles = createStyles((colors) => ({
     borderCurve: 'continuous',
     backgroundColor: greyFill(colors)
   },
-  line: { height: 0.5, marginLeft: 72, marginRight: space(4), backgroundColor: colors.input }
+  line: { height: 0.5, marginLeft: 72, marginRight: space(4), backgroundColor: colors.border }
 }))

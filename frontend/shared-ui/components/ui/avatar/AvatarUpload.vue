@@ -1,29 +1,32 @@
 <template>
-  <div
-    class="relative group w-28 h-28"
-    :class="disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'"
-    @click="triggerFileInput"
-  >
-    <Avatar class="size-28">
-      <AvatarImage :src="src || ''" />
-      <AvatarFallback :name="name" />
-    </Avatar>
-
-    <!-- Hover Overlay -->
-    <div
-      class="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-full"
+  <div class="group relative size-[120px]" :class="{ 'opacity-70': disabled }">
+    <button
+      type="button"
+      class="group/photo relative block size-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed"
+      :disabled="disabled"
+      :aria-label="label"
+      @click="triggerFileInput"
     >
-      <span class="text-white font-semibold">{{ label }}</span>
-    </div>
+      <Avatar class="size-[120px]">
+        <AvatarImage :src="src || ''" />
+        <AvatarFallback :name="name" />
+      </Avatar>
+      <span
+        class="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 font-semibold text-white opacity-0 transition-opacity can-hover:group-hover:opacity-100 group-focus-visible/photo:opacity-100"
+        aria-hidden="true"
+      >
+        {{ label }}
+      </span>
+    </button>
 
     <!-- Delete Icon -->
     <button
       v-if="src"
       type="button"
       :disabled="disabled"
-      class="absolute top-1 right-1 rounded-full p-0.5 bg-destructive text-destructive-foreground shadow-md z-10 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
+      class="absolute right-1 top-1 rounded-full bg-inverse p-1 text-inverse-foreground transition-opacity can-hover:opacity-0 can-hover:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
       :aria-label="t('globals.messages.removeAvatar')"
-      @click.stop="emit('remove')"
+      @click="emit('remove')"
     >
       <IconClose class="size-3.5" />
     </button>
@@ -41,7 +44,7 @@
     <Dialog :open="showCropper" @update:open="!$event && closeCropper()">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-xl">{{ t('account.cropAvatar') }}</DialogTitle>
+          <DialogTitle>{{ t('account.cropAvatar') }}</DialogTitle>
           <DialogDescription />
         </DialogHeader>
 
@@ -71,7 +74,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarImage, AvatarFallback } from '.'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import VuePictureCropper, { cropper } from 'vue-picture-cropper'
 import { Button } from '../button'
 import {

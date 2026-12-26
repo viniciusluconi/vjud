@@ -13,7 +13,19 @@ var (
 	pdfPageCount = regexp.MustCompile(`/Count\s+(\d+)`)
 	// The objects of newer files come packed in compressed streams.
 	pdfObjectStream = regexp.MustCompile(`/Type\s*/ObjStm\b[^>]*>>\s*stream\r?\n`)
+	pdfEncrypted    = regexp.MustCompile(`/Encrypt\s*(\d+\s+\d+\s+R\b|<<)`)
 )
+
+// The start of a PDF may come after some other bytes, but not after many.
+const pdfHeaderWithin = 1024
+
+// IsPDF reports whether the file is a PDF whatever its name says.
+func IsPDF(blob []byte) bool {
+	return bytes.Contains(blob[:min(len(blob), pdfHeaderWithin)], []byte("%PDF-"))
+}
+
+// PDFEncrypted reports whether the PDF has a password, be it to open or only to change it.
+func PDFEncrypted(blob []byte) bool { return pdfEncrypted.Match(blob) }
 
 // PDFPages returns how many pages a PDF has, or 0 when that cannot be told.
 func PDFPages(blob []byte) int {

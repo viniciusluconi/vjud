@@ -1,5 +1,7 @@
+import { h, render } from 'vue'
 import Image from '@tiptap/extension-image'
 import { getI18n } from '@main/i18n'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 // Styles for `.image-resizer`, `.image-resize-handle*`, `.image-size-toolbar`,
 // and `.image-upload-placeholder*` are in TextEditor.vue's global <style>
@@ -62,7 +64,8 @@ export const ResizableImage = Image.extend({
       const placeholderRow = document.createElement('div')
       placeholderRow.classList.add('image-upload-placeholder-row')
       const spinner = document.createElement('div')
-      spinner.className = 'w-7 h-7 border-2 border-muted-foreground border-t-primary rounded-full animate-spin'
+      spinner.className = 'text-brand'
+      render(h(SpinnerRing, { class: 'size-7' }), spinner)
       const nameEl = document.createElement('span')
       nameEl.classList.add('image-upload-placeholder-name')
       placeholderRow.appendChild(spinner)

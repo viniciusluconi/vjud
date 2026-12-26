@@ -2,7 +2,7 @@
   <div ref="rootEl" class="relative h-full min-h-0 bg-card" data-testid="juno-view">
     <ConversationWithPanel v-model:open="panelBeside">
       <section class="flex h-full flex-col">
-        <header class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-[0_1px_4px_rgb(10_10_10/0.12)]">
+        <header class="relative z-10 flex h-16 shrink-0 items-center gap-1 px-4 shadow-header">
           <Button
             v-if="isMobile"
             variant="ghost"
@@ -11,7 +11,7 @@
             :aria-label="t('globals.messages.back')"
             @click="closeConversation"
           >
-            <IconChevronLeft aria-hidden="true" />
+            <IconArrowBack aria-hidden="true" />
           </Button>
           <button
             type="button"
@@ -22,7 +22,7 @@
             <JunoAvatar />
             <span class="flex min-w-0 items-center gap-1">
               <h1 class="truncate text-base font-normal leading-[21px]">{{ t('juno.name') }}</h1>
-              <IconVerifiedFilled class="size-3.5 shrink-0 text-primary" role="img" :aria-label="t('juno.badge')" />
+              <IconVerifiedFilled class="size-3.5 shrink-0 text-[var(--attach-blue)]" role="img" :aria-label="t('juno.badge')" />
             </span>
           </button>
           <Tooltip>
@@ -61,11 +61,11 @@
                 {{ t('juno.close') }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="clearing = true">
+              <DropdownMenuItem :disabled="empty" @select="clearing = true">
                 <IconDoNotDisturbOn aria-hidden="true" />
                 {{ t('juno.clear') }}
               </DropdownMenuItem>
-              <DropdownMenuItem :disabled="empty" class="text-destructive focus:text-destructive" @select="deletingChat = true">
+              <DropdownMenuItem :disabled="empty" @select="deletingChat = true">
                 <IconDelete aria-hidden="true" />
                 {{ t('conversation.deleteChat') }}
               </DropdownMenuItem>
@@ -80,7 +80,7 @@
               class="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
               @scroll.passive="onScroll"
             >
-              <div ref="contentEl" class="flex min-h-full flex-col px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
+              <div ref="contentEl" class="relative flex min-h-full flex-col px-4 pb-6 pt-3 lg:pl-[62px] lg:pr-[57px]">
                 <Spinner v-if="!store.loaded && store.loading" class="py-16" />
                 <div v-else-if="!store.loaded && store.failed" class="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
                   <p>{{ t('globals.messages.somethingWentWrong') }}</p>
@@ -94,35 +94,42 @@
                   <DaySeparator v-if="empty" :date="new Date()" variant="pill" class="mb-3" />
                   <p v-if="!store.hasMore && empty" :class="NOTICE_CLASS">{{ t('juno.notice') }}</p>
 
-                  <section v-for="(day, index) in days" :key="day.key" class="pt-3 first:pt-0">
-                    <DaySeparator :date="day.date" variant="pill" class="pointer-events-none sticky top-2 z-[5] mb-3" />
-                    <p v-if="index === 0 && !store.hasMore" :class="[NOTICE_CLASS, 'mb-3']">{{ t('juno.notice') }}</p>
-                    <JunoMessage
-                      v-for="row in day.rows"
+                  <!-- One block, so the space between two messages is the larger of their margins. -->
+                  <div>
+                    <div
+                      v-for="(row, index) in rows"
                       :key="row.message.uuid"
-                      :message="row.message"
-                      :tail="row.tail"
-                      :class="row.day ? '' : row.spacing"
-                      :highlighted="highlighted === row.message.uuid"
-                      :selecting="selecting"
-                      :selected="selected.has(row.message.uuid)"
-                      @reply="replyTo = row.message"
-                      @jump="jumpTo"
-                      @details="openDetails(row.message)"
-                      @select="startSelecting(row.message)"
-                      @toggle="toggle(row.message)"
-                      @delete="askToDelete([row.message.uuid])"
-                    />
-                  </section>
+                      :data-created-at="row.message.created_at"
+                      :data-day-start="row.day || null"
+                      :class="row.day ? 'pt-3 first:pt-0' : row.spacing"
+                    >
+                      <DaySeparator v-if="row.day" :date="row.message.created_at" variant="pill" class="mb-3" />
+                      <p v-if="index === 0 && !store.hasMore" :class="[NOTICE_CLASS, 'mb-3']">{{ t('juno.notice') }}</p>
+                      <JunoMessage
+                        :message="row.message"
+                        :tail="row.tail"
+                        :highlighted="highlighted === row.message.uuid"
+                        :selecting="selecting"
+                        :selected="selected.has(row.message.uuid)"
+                        @reply="replyTo = row.message"
+                        @jump="jumpTo"
+                        @details="openDetails(row.message)"
+                        @select="startSelecting(row.message)"
+                        @toggle="toggle(row.message)"
+                        @delete="askToDelete([row.message.uuid])"
+                      />
+                    </div>
+                  </div>
                 </template>
               </div>
             </div>
+            <FloatingDate :date="floatingDate" />
             <ScrollToBottomButton variant="chat" :is-at-bottom="!hasUserScrolled" @scroll-to-bottom="backToEnd" />
           </div>
 
           <JunoSuggestions v-if="empty && !selecting" @pick="ask" />
 
-          <div v-if="selecting" class="flex h-16 shrink-0 items-center gap-2 border-t border-border bg-card px-4">
+          <div v-if="selecting" class="flex h-[62px] shrink-0 items-center gap-2 border-t border-border bg-secondary px-4">
             <Button variant="ghost" size="icon" :aria-label="t('globals.messages.cancel')" @click="stopSelecting">
               <IconClose aria-hidden="true" />
             </Button>
@@ -136,7 +143,6 @@
             <Button
               variant="ghost"
               size="icon"
-              class="text-destructive hover:text-destructive"
               :disabled="!selected.size"
               :aria-label="t('globals.messages.delete')"
               @click="askToDelete([...selected])"
@@ -147,8 +153,7 @@
           <JunoComposer
             v-show="!selecting"
             ref="composerEl"
-            :reply-to="replyTo"
-            @cancel-reply="replyTo = null"
+            v-model:reply-to="replyTo"
             @sent="onSent"
             @jump="jumpTo"
           />
@@ -211,19 +216,19 @@ import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMoun
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import IconCancel from '~icons/material-symbols/cancel-outline'
-import IconCheckBox from '~icons/material-symbols/check-box-outline'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconDoNotDisturbOn from '~icons/material-symbols/do-not-disturb-on-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconStar from '~icons/material-symbols/star-outline'
-import IconVerifiedFilled from '~icons/material-symbols/verified'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDoNotDisturbOn from '~icons/material-symbols/do-not-disturb-on-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconStar from '~icons/material-symbols/star-outline-rounded'
+import IconVerifiedFilled from '~icons/material-symbols/verified-rounded'
 import DaySeparator from '@shared-ui/components/DaySeparator'
 import ScrollToBottomButton from '@shared-ui/components/ScrollToBottomButton'
 import {
@@ -250,9 +255,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/u
 import { useIsMobile, useStickyScroll } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
+import { useFloatingDate } from '@main/composables/useFloatingDate'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import ConversationWithPanel, { PANEL_BESIDE_MIN_PX } from '@main/features/conversation/ConversationWithPanel.vue'
 import FileDropMask from '@main/features/conversation/FileDropMask.vue'
+import FloatingDate from '@main/features/conversation/message/FloatingDate.vue'
 import { useFileDrop } from '@main/features/conversation/useFileDrop'
 import { copyText } from '@main/features/viajud/lib/clipboard'
 import { useJunoStore } from '@main/stores/juno'
@@ -266,7 +273,7 @@ import JunoInfo from './JunoInfo.vue'
 import JunoMessage from './JunoMessage.vue'
 import JunoPanel from './JunoPanel.vue'
 import JunoSuggestions from './JunoSuggestions.vue'
-import { exportText, messageRows } from './junoMessages'
+import { copiedText, exportText, messageRows } from './junoMessages'
 
 const NOTICE_CLASS =
   'chat-chip mx-auto w-fit max-w-[480px] rounded-[7.5px] px-3 pb-1.5 pt-[5px] text-center text-[12.5px] leading-[21px] text-muted-foreground'
@@ -306,17 +313,10 @@ const attempt = async (action) => {
 }
 
 const empty = computed(() => store.loaded && store.messages.length === 0)
-// Each day is a section of its own, so its date stays in sight while it is read.
-const days = computed(() => {
-  const list = []
-  for (const row of messageRows(store.messages)) {
-    if (row.day) list.push({ key: row.message.uuid, date: row.message.created_at, rows: [] })
-    list.at(-1).rows.push(row)
-  }
-  return list
-})
+const rows = computed(() => messageRows(store.messages))
 
-const { hasUserScrolled, scrollToBottom, handleScroll } = useStickyScroll(scrollEl, contentEl)
+const { hasUserScrolled, scrollToBottom, handleScroll, isAutoScrolling } = useStickyScroll(scrollEl, contentEl)
+const { floatingDate, showFloatingDate } = useFloatingDate(scrollEl, contentEl)
 const backToEnd = () => {
   hasUserScrolled.value = false
   scrollToBottom()
@@ -332,6 +332,8 @@ const loadOlder = async () => {
 let lastTop = 0
 const onScroll = () => {
   lastTop = scrollEl.value.scrollTop
+  // Opening the conversation or a new message scrolls it too; only someone's own scrolling shows the date.
+  if (!isAutoScrolling()) showFloatingDate()
   handleScroll()
   if (hasUserScrolled.value && scrollEl.value.scrollTop < LOAD_OLDER_PX) loadOlder()
 }
@@ -368,10 +370,7 @@ const jumpTo = async (uuid) => {
   }, HIGHLIGHT_MS)
 }
 
-const onSent = () => {
-  replyTo.value = null
-  nextTick(backToEnd)
-}
+const onSent = () => nextTick(backToEnd)
 const ask = (content) => attempt(() => store.send({ content })).then((sent) => sent && onSent())
 
 const closeConversation = () => router.push({ name: 'inbox', params: { type: 'all' } })
@@ -435,16 +434,10 @@ const chosen = () => store.messages.filter((message) => selected.value.has(messa
 const starSelected = async () => {
   if (await attempt(() => Promise.all(chosen().map((message) => store.mark(message, { starred: true }))))) stopSelecting()
 }
-const asText = (messages) =>
-  exportText(messages, {
-    locale: locale.value,
-    you: t('globals.terms.you'),
-    assistant: t('juno.name'),
-    attached: t('juno.attached')
-  })
+const asText = (messages) => exportText(messages, { locale: locale.value, t })
 const copySelected = async () => {
   const messages = chosen()
-  if (await copyText(messages.length === 1 ? messages[0].content : asText(messages))) toast(t('globals.messages.copied'))
+  if (await copyText((messages.length === 1 && copiedText(messages[0])) || asText(messages))) toast(t('globals.messages.copied'))
   stopSelecting()
 }
 

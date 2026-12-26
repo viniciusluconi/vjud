@@ -7,7 +7,7 @@
       <div
         v-if="editor"
         :inert="disabled"
-        class="editor-toolbar sticky top-0 z-10 mx-auto w-fit max-w-full rounded-xl border bg-background p-1 shadow-sm"
+        class="editor-toolbar sticky top-0 z-10 mx-auto w-fit max-w-full rounded-lg border bg-popover p-1 shadow-menu"
       >
         <EditorToolbar
           :editor="editor"

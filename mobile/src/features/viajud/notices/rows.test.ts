@@ -1,3 +1,4 @@
+import type { Notice } from '@/api/types/viajud'
 import { courtCase, notice, waiver } from '../../../../testes/viajud'
 import { describeCase, describeNotice, receiptsOf, stateMessage } from './rows'
 
@@ -46,7 +47,11 @@ test('under the state goes the advice, or how the case is going', () => {
     tem_regra_sugerida: false,
     termo: '24/12/2026'
   }
-  expect(stateMessage(courtCase(1, { status: 'concluido', resumo }), waiver())).toBe(
+  const advised = (intimacoes: Notice[]) =>
+    stateMessage(courtCase(1, { status: 'concluido', resumo, intimacoes }), waiver())
+  // The court's own date shows beside it, and comes before the estimate.
+  expect(advised([notice()])).toBe('Juntar procuração')
+  expect(advised([notice({ final_prazo: '' })])).toBe(
     'Juntar procuração · prazo estimado 24/12/2026'
   )
   const running = courtCase(1, {

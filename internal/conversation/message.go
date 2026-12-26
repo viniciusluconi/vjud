@@ -176,10 +176,18 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 	handleError := func(err error, errorMsg string) bool {
 		if err != nil {
 			m.lo.Error(errorMsg, "error", err, "message_id", message.ID, "message_uuid", message.UUID, "conversation_uuid", message.ConversationUUID, "inbox_id", message.InboxID)
-			m.UpdateMessageStatus(message.UUID, models.MessageStatusFailed)
+			if m.UpdateMessageStatus(message.UUID, models.MessageStatusFailed) != nil {
+				// The message stays in the queue, and would come back at once.
+				time.Sleep(sendRetryPause)
+			}
 			return true
 		}
 		return false
+	}
+
+	if _, accepted := m.acceptedMessages.Load(message.ID); accepted {
+		m.finishSend(message)
+		return
 	}
 
 	// Get inbox
@@ -230,8 +238,14 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 		outbound.References, outbound.InReplyTo = m.BuildEmailThreadingHeaders(message.ConversationID, outbound.SourceID)
 	}
 
-	// Send message
-	err = inb.Send(outbound)
+	if inb.Channel() == inbox.ChannelWhatsApp {
+		err = m.sendWhatsApp(inb, message, outbound)
+		if errors.Is(err, errSendNotStarted) {
+			return
+		}
+	} else {
+		err = inb.Send(outbound)
+	}
 	if err != nil && err != livechat.ErrClientNotConnected {
 		if inb.Channel() == inbox.ChannelWhatsApp {
 			m.RecordWhatsAppSendFailure(message.UUID, m.reportWhatsAppSendError(message.InboxID, err))
@@ -245,8 +259,18 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 	} else {
 		m.lo.Info("outgoing message accepted by channel", "message_uuid", message.UUID, "conversation_uuid", message.ConversationUUID, "inbox_id", message.InboxID, "channel", inb.Channel())
 	}
-	// Update status as sent.
-	m.UpdateMessageStatus(message.UUID, models.MessageStatusSent)
+	m.finishSend(message)
+}
+
+// finishSend marks a message its channel took as sent, and what a reply changes in the conversation.
+func (m *Manager) finishSend(message models.Message) {
+	if err := m.UpdateMessageStatus(message.UUID, models.MessageStatusSent); err != nil {
+		// It is still pending in the database, and the next scan must not send it again.
+		m.acceptedMessages.Store(message.ID, struct{}{})
+		time.Sleep(sendRetryPause)
+		return
+	}
+	m.acceptedMessages.Delete(message.ID)
 
 	// Skip system user replies since we only update timestamps and SLA for human replies.
 	systemUser, err := m.userStore.GetSystemUser()
@@ -255,41 +279,45 @@ func (m *Manager) sendOutgoingMessage(message models.Message) {
 		return
 	}
 	if message.SenderID != systemUser.ID {
-		conversation, err := m.GetConversation(message.ConversationID, "", "")
-		if err != nil {
-			m.lo.Error("error fetching conversation", "conversation_id", message.ConversationID, "error", err)
-			return
-		}
-
-		now := time.Now()
-		nowStr := now.Format(time.RFC3339)
-		wsData := map[string]any{"last_reply_at": nowStr, "waiting_since": nil}
-
-		var isFirstReply bool
-		if err := m.q.UpdateConversationReplyTimestamps.QueryRow(message.ConversationID, now).Scan(&isFirstReply); err != nil {
-			m.lo.Error("error updating conversation reply timestamps", "error", err)
-		} else if isFirstReply {
-			wsData["first_reply_at"] = nowStr
-			// Stamp the first-response SLA immediately.
-			if err := m.slaStore.EvaluateConversationSLA(message.ConversationID); err != nil {
-				m.lo.Error("error evaluating SLA after first reply", "conversation_id", message.ConversationID, "error", err)
-			}
-		}
-
-		// Mark latest SLA event for next response metric as met.
-		metAt, err := m.slaStore.SetLatestSLAEventMetAt(conversation.AppliedSLAID.Int, sla.MetricNextResponse)
-		if err != nil && !errors.Is(err, sla.ErrLatestSLAEventNotFound) {
-			m.lo.Error("error setting next response SLA event `met_at`", "conversation_id", conversation.ID, "metric", sla.MetricNextResponse, "applied_sla_id", conversation.AppliedSLAID.Int, "error", err)
-		} else if !metAt.IsZero() {
-			wsData["next_response_met_at"] = metAt.Format(time.RFC3339)
-		}
-
-		m.BroadcastConversationUpdate(message.ConversationUUID, wsData)
-
+		m.markReplied(message)
 		if message.ShouldEvaluateAutomation(systemUser.ID) {
 			m.automation.EvaluateConversationUpdateRulesByID(message.ConversationID, "", amodels.EventConversationMessageOutgoing, umodels.User{ID: message.SenderID})
 		}
 	}
+}
+
+// markReplied ends the customer's wait, and what the SLA counts of it, once a reply went out.
+func (m *Manager) markReplied(message models.Message) {
+	conversation, err := m.GetConversation(message.ConversationID, "", "")
+	if err != nil {
+		m.lo.Error("error fetching conversation", "conversation_id", message.ConversationID, "error", err)
+		return
+	}
+
+	now := time.Now()
+	nowStr := now.Format(time.RFC3339)
+	wsData := map[string]any{"last_reply_at": nowStr, "waiting_since": nil}
+
+	var isFirstReply bool
+	if err := m.q.UpdateConversationReplyTimestamps.QueryRow(message.ConversationID, now).Scan(&isFirstReply); err != nil {
+		m.lo.Error("error updating conversation reply timestamps", "error", err)
+	} else if isFirstReply {
+		wsData["first_reply_at"] = nowStr
+		// Stamp the first-response SLA immediately.
+		if err := m.slaStore.EvaluateConversationSLA(message.ConversationID); err != nil {
+			m.lo.Error("error evaluating SLA after first reply", "conversation_id", message.ConversationID, "error", err)
+		}
+	}
+
+	// Mark latest SLA event for next response metric as met.
+	metAt, err := m.slaStore.SetLatestSLAEventMetAt(conversation.AppliedSLAID.Int, sla.MetricNextResponse)
+	if err != nil && !errors.Is(err, sla.ErrLatestSLAEventNotFound) {
+		m.lo.Error("error setting next response SLA event `met_at`", "conversation_id", conversation.ID, "metric", sla.MetricNextResponse, "applied_sla_id", conversation.AppliedSLAID.Int, "error", err)
+	} else if !metAt.IsZero() {
+		wsData["next_response_met_at"] = metAt.Format(time.RFC3339)
+	}
+
+	m.BroadcastConversationUpdate(message.ConversationUUID, wsData)
 }
 
 // BuildTemplateData builds the common template data map for rendering message content variables.
@@ -528,8 +556,8 @@ func (m *Manager) GetLatestOpenConversationForContact(contactID, inboxID int) (i
 	return row.ID, row.UUID, nil
 }
 
-func (m *Manager) MarkMessageAsPending(uuid string) error {
-	if _, err := m.q.MarkMessagePendingForRetry.Exec(uuid); err != nil {
+func (m *Manager) markMessageAsPending(uuid string, meta json.RawMessage) error {
+	if _, err := m.q.MarkMessagePendingForRetry.Exec(uuid, meta); err != nil {
 		m.lo.Error("error marking message as pending", "uuid", uuid, "error", err)
 		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.errorSendingMessage"), nil)
 	}
@@ -679,8 +707,8 @@ func (m *Manager) QueueReply(media []mmodels.Media, inboxID, senderID, contactID
 		}
 		// Reject unsendable media here. Meta's upload endpoint enforces the same caps and would only fail after the message is queued.
 		for _, md := range media {
-			if reason := whatsappChannel.RejectMediaReason(md.Filename, md.ContentType, md.Size); reason != "" {
-				return models.Message{}, envelope.NewError(envelope.InputError, reason, nil)
+			if err := whatsappChannel.RejectMedia(md.Filename, md.ContentType, md.Size); err != nil {
+				return models.Message{}, envelope.NewError(envelope.InputError, m.whatsAppSendFailure(err), nil)
 			}
 		}
 		rendered, err := m.prepareWhatsAppOutbound(inboxRecord, conversationUUID, content, media, metaMap)
@@ -761,6 +789,10 @@ func (m *Manager) InsertMessageTx(tx *sqlx.Tx, message *models.Message) ([]strin
 	if message.ContentType == "" {
 		message.ContentType = models.ContentTypeText
 	}
+
+	// PostgreSQL takes no NUL, and one in what a client typed or a customer sent would lose the whole message.
+	message.Content = stringutil.SanitizeUTF8(message.Content)
+	message.Meta = stringutil.SanitizeJSON(message.Meta)
 
 	inlineUUIDs := extractInlineImageUUIDs(message.Content)
 
@@ -1653,6 +1685,7 @@ func (m *Manager) ProcessIncomingMessageHooks(message models.Message, isNewConve
 			conversation.IncomingTo = recipients.To
 			m.webhookStore.TriggerEvent(wmodels.EventConversationCreated, conversation)
 			m.automation.EvaluateNewConversationRules(conversation)
+			go m.NotifyNewReply(conversation, message, false /** reopened **/)
 		}
 		return nil
 	}
@@ -1673,6 +1706,7 @@ func (m *Manager) ProcessIncomingMessageHooks(message models.Message, isNewConve
 		if reopened, err = m.ReOpenConversation(conversationUUID, systemUser); err != nil {
 			m.lo.Error("error reopening conversation", "error", err)
 		}
+		m.unassignIfReassigning(conversationUUID, systemUser)
 	}
 
 	// Create SLA event for next response if a SLA is applied and has next response time set, subsequent agent replies will mark this event as met.
@@ -1890,11 +1924,11 @@ func (m *Manager) getConversationMessages(conversationUUID string, page, pageSiz
 	tx, err := m.db.BeginTxx(context.Background(), &sql.TxOptions{
 		ReadOnly: true,
 	})
-	defer tx.Rollback()
 	if err != nil {
 		m.lo.Error("error preparing get messages query", "error", err)
 		return messages, pageSize, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
+	defer tx.Rollback()
 
 	if err := tx.Select(&messages, query, qArgs...); err != nil {
 		m.lo.Error("error fetching conversations", "error", err)

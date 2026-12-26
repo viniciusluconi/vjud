@@ -4,12 +4,13 @@ import * as Application from 'expo-application'
 import * as Notifications from 'expo-notifications'
 import { AppState, Linking } from 'react-native'
 
-import { followConversation, useConnection } from '@/realtime/socket'
+import { useConnection } from '@/realtime/socket'
 import { endSession, signOut, useSession } from '@/session'
 import { useLock } from '@/session/lock'
 import { renderUi, signInAs } from '../../../testes/render'
 import { openWith, router } from '../../../testes/router'
 import { Refusal, serve, type Asked } from '../../../testes/server'
+import { setInFront } from '../atendimento/conversa/inFront'
 import { Bell } from './Bell'
 import { MissingPush } from './PhoneNotices'
 import {
@@ -46,9 +47,12 @@ type Touch = Notifications.NotificationResponse
 
 const permission = (status: string) => ({ status }) as Permission
 /** A notification as Apple hands it over: the address comes beside Apple's own fields. */
-const notification = (url: string) =>
+const notification = (url: string, title = 'Nova mensagem') =>
   ({
-    request: { content: { data: null }, trigger: { type: 'push', payload: { aps: {}, url } } }
+    request: {
+      content: { title, data: null },
+      trigger: { type: 'push', payload: { aps: {}, url } }
+    }
   }) as unknown as Notifications.Notification
 const touch = (url: string) => ({ notification: notification(url) }) as Touch
 
@@ -87,7 +91,7 @@ beforeEach(async () => {
   native.addNotificationResponseReceivedListener.mockReturnValue(subscription)
   native.addPushTokenListener.mockReturnValue(subscription)
   jest.mocked(Application.getIosPushNotificationServiceEnvironmentAsync).mockResolvedValue(null)
-  followConversation(null)
+  setInFront(null)
   useLock.setState({ locked: false })
   asked = serve({
     [`PUT ${DEVICES}`]: true,
@@ -302,17 +306,31 @@ test('nothing opens behind the lock, only once it is gone', async () => {
 test('with the app open there is no alert for the conversation on the screen', async () => {
   await start()
   const handler = native.setNotificationHandler.mock.calls.at(-1)![0]!
-  const shows = async (url: string) =>
-    (await handler.handleNotification(notification(url))).shouldShowBanner
+  const shows = async (url: string, title?: string) =>
+    (await handler.handleNotification(notification(url, title))).shouldShowBanner
   expect(await shows(CONVERSATION)).toBe(true)
-  followConversation('abc')
+  setInFront('abc')
   expect(await shows(CONVERSATION)).toBe(false)
   expect(await shows('/inboxes/assigned/conversation/outra')).toBe(true)
-  // New court notices already have a message of the app itself while it is connected.
+})
+
+test('of a court, only the new notices have a message of the app itself while it is connected', async () => {
+  await start()
+  const handler = native.setNotificationHandler.mock.calls.at(-1)![0]!
+  const shows = async (title: string) =>
+    (await handler.handleNotification(notification('/viajud/intimacoes/eproc', title)))
+      .shouldShowBanner
+  const news = ['1 nova intimação', '2 novas intimações']
+  const others = [
+    '2 prazos vencem hoje e 1 amanhã',
+    'eproc (TJPR): intimações sem leitura',
+    'eproc (TJPR): a lista voltou a ser lida'
+  ]
   useConnection.setState({ connected: true })
-  expect(await shows('/viajud/intimacoes/eproc')).toBe(false)
+  for (const title of news) expect(await shows(title)).toBe(false)
+  for (const title of others) expect(await shows(title)).toBe(true)
   useConnection.setState({ connected: false })
-  expect(await shows('/viajud/intimacoes/eproc')).toBe(true)
+  for (const title of [...news, ...others]) expect(await shows(title)).toBe(true)
 })
 
 test('signing out tells the server, and the iPhone stops listening whatever else fails', async () => {

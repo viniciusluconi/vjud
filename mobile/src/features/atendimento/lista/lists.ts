@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { create } from 'zustand'
 
 import type { CurrentAgent } from '@/api/types/account'
-import type { View } from '@/api/types/atendimento'
+import type { PushedConversation, View } from '@/api/types/atendimento'
 import { t, type TextKey } from '@/i18n'
 import { teamLabel } from '../labels'
 
 // Which lists of conversations the person may open, and which one is on the screen.
 
-export type ListKind = 'all' | 'assigned' | 'unassigned' | 'mentioned' | 'team' | 'view'
+export type ListKind = 'all' | 'unread' | 'assigned' | 'unassigned' | 'mentioned' | 'team' | 'view'
 
 /** Names a list. A team's and a view's have its id. */
 export interface ListRef {
@@ -25,7 +25,9 @@ export interface ListOption {
 }
 
 const INBOXES: { kind: ListKind; permission: string; name: TextKey; short?: TextKey }[] = [
-  { kind: 'all', permission: 'conversations:read_all', name: 'globals.messages.all' },
+  // Everything the person may read, whoever takes care of it.
+  { kind: 'all', permission: 'conversations:read', name: 'conversation.filter.all' },
+  { kind: 'unread', permission: 'conversations:read', name: 'conversation.filter.unread' },
   {
     kind: 'assigned',
     permission: 'conversations:read_assigned',
@@ -65,6 +67,20 @@ export const viewLists = (views: View[] = []): ListOption[] =>
   }))
 
 export const isSameList = (a: ListRef, b: ListRef) => a.kind === b.kind && a.id === b.id
+
+/** mayRead tells whether the person may read a conversation, by the server's rule: it depends on who takes care of it. */
+export function mayRead(
+  { id: me, permissions, teams }: CurrentAgent,
+  {
+    assigned_user_id: user,
+    assigned_team_id: team
+  }: Pick<PushedConversation, 'assigned_user_id' | 'assigned_team_id'>
+): boolean {
+  const may = (which: string) => permissions.includes(`conversations:read_${which}`)
+  if (may('all') || (may('assigned') && user === me)) return true
+  if (!user && !team) return may('unassigned')
+  return teams.some(({ id }) => id === team) && (may('team_all') || (!user && may('team_inbox')))
+}
 
 // ---------------------------------------------------------------- the choice
 

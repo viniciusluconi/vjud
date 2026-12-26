@@ -24,6 +24,6 @@ const forwardedProps = useForwardProps(delegatedProps)
 <template>
   <TagsInputInput
     v-bind="forwardedProps"
-    :class="cn('text-sm min-h-5 focus:outline-none flex-1 bg-transparent px-1', props.class)"
+    :class="cn('min-h-5 flex-1 bg-transparent px-1 text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm', props.class)"
   />
 </template>

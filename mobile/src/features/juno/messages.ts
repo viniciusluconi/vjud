@@ -116,13 +116,9 @@ export function withJunoRow<R extends Pick<RowItem, 'pinned' | 'last_message_at'
   return [...rows.slice(0, older), message, ...rows.slice(older)]
 }
 
-/** isFoundBy tells whether what was typed is in Juno's row, by the rule of the others. */
-export const isFoundBy = (term: string, last: JunoMessage) =>
-  term !== '' &&
-  conversationMatchesSearch(
-    { contact: { first_name: t('juno.name') }, last_message: previewOf(last) },
-    term
-  )
+/** isFoundBy tells whether what was typed is in Juno's name, by the rule of the other conversations. */
+export const isFoundBy = (term: string) =>
+  term !== '' && conversationMatchesSearch({ contact: { first_name: t('juno.name') } }, term)
 
 // ---------------------------------------------------------------- in words
 
@@ -161,26 +157,30 @@ export const quoteOf = ({ uuid, role, content }: JunoMessage): JunoQuote => ({
   text: content
 })
 
-/** quoteText is a quote without the marks of the Markdown Juno writes in. */
-export const quoteText = ({ role, text }: JunoQuote) =>
-  role === 'user'
-    ? text
-    : text
-        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/^[ \t]*(?:#{1,6}|>|[-*+]|```.*)(?:[ \t]+|$)/gm, '')
-        .replace(/\*\*|__|~~|`/g, '')
-        .trim()
+/** plainAnswer is an answer without the marks of the Markdown Juno writes in. */
+const plainAnswer = (text: string) =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t]*(?:#{1,6}|>|[-*+]|```.*)(?:[ \t]+|$)/gm, '')
+    .replace(/\*\*|__|~~|`/g, '')
+    .trim()
 
-/** textOf is what is copied of a message: what the person typed, or the answer as WhatsApp would write it. */
+export const quoteText = ({ role, text }: JunoQuote) => (role === 'user' ? text : plainAnswer(text))
+
+/** textOf is a message to paste elsewhere: an answer in plain text, with the bullets of its lists, or why it failed. */
 export const textOf = (message: JunoMessage) =>
-  isMine(message) ? message.content.trim() : htmlToText(message.html)
+  isMine(message)
+    ? message.content.trim()
+    : plainAnswer(message.content.replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')) || message.error
 
 /** exportText is the conversation as WhatsApp exports one: a line per message, with its date and who wrote it. */
 export const exportText = (messages: JunoMessage[]) =>
   messages
     .map((message) => {
       const files = filesOf(message).map(({ name }) => `${name} (${t('juno.attached')})`)
-      const text = [...files, message.content].filter(Boolean).join('\n')
+      const done = actionSteps(message).map(({ label }) => label)
+      const text =
+        [...files, textOf(message), ...done].filter(Boolean).join('\n') || previewOf(message)
       return `${formatDay(message.created_at, 'dd/MM/yyyy, HH:mm')} - ${authorOf(message)}: ${text}`
     })
     .join('\n')

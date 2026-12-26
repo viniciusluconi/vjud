@@ -10,9 +10,10 @@
             :class="railButtonClass(item.isActive)"
           >
             <component :is="item.isActive ? item.activeIcon : item.icon" aria-hidden="true" />
+            <span v-if="item.count" :class="RAIL_BADGE_CLASS" aria-hidden="true">{{ item.count }}</span>
             <span
-              v-if="item.news"
-              class="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-sidebar"
+              v-else-if="item.news"
+              class="absolute right-0.5 top-0.5 size-2 rounded-full bg-primary ring-2 ring-rail"
               aria-hidden="true"
             />
           </component>
@@ -27,10 +28,12 @@
     <SidebarMenuItem v-for="item in shownItems" :key="item.key">
       <SidebarMenuButton asChild :isActive="item.isActive">
         <component :is="item.to ? RouterLink : 'button'" v-bind="targetOf(item)">
-          <!-- Filled, like the rail and the other side menus. -->
-          <component :is="item.activeIcon || item.icon" aria-hidden="true" />
+          <component :is="item.isActive ? item.activeIcon : item.icon" aria-hidden="true" />
           <span>{{ item.label }}</span>
-          <span v-if="item.news" class="ml-auto size-2.5 rounded-full bg-primary" role="img" :aria-label="item.news" />
+          <span v-if="item.count" :class="[COUNT_BADGE_CLASS, 'ml-auto']" role="img" :aria-label="item.news">
+            {{ item.count }}
+          </span>
+          <span v-else-if="item.news" class="ml-auto size-2 rounded-full bg-primary" role="img" :aria-label="item.news" />
         </component>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -42,26 +45,27 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import IconBarChart from '~icons/material-symbols/bar-chart'
-import IconChat from '~icons/material-symbols/chat-outline'
-import IconChatFilled from '~icons/material-symbols/chat'
-import IconGavel from '~icons/material-symbols/gavel-outline'
-import IconGavelFilled from '~icons/material-symbols/gavel'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconGroupFilled from '~icons/material-symbols/group'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
-import IconPhotoLibraryFilled from '~icons/material-symbols/photo-library'
-import IconSettings from '~icons/material-symbols/settings-outline'
-import IconSettingsFilled from '~icons/material-symbols/settings'
+import IconBarChart from '~icons/material-symbols/bar-chart-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChatFilled from '~icons/material-symbols/chat-rounded'
+import IconGavel from '~icons/material-symbols/gavel-outline-rounded'
+import IconGavelFilled from '~icons/material-symbols/gavel-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconGroupFilled from '~icons/material-symbols/group-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
+import IconPhotoLibraryFilled from '~icons/material-symbols/photo-library-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
+import IconSettingsFilled from '~icons/material-symbols/settings-rounded'
 import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
 import { permissions as perms } from '@main/constants/permissions.js'
 import JunoIcon from '@main/features/conversation/sidebar/JunoIcon.vue'
+import { useConversationStore } from '@main/stores/conversation'
 import { useJunoStore } from '@main/stores/juno'
 import { useMediaHubStore } from '@main/stores/mediaHub'
 import { useUserStore } from '@main/stores/user'
-import { railButtonClass } from './railButton'
+import { COUNT_BADGE_CLASS, RAIL_BADGE_CLASS, railButtonClass } from './railButton'
 
 const props = defineProps({
   // 'rail' (desktop icon rail) or 'drawer' (mobile nav drawer).
@@ -75,6 +79,7 @@ const { t } = useI18n()
 const userStore = useUserStore()
 const mediaHub = useMediaHubStore()
 const junoStore = useJunoStore()
+const conversationStore = useConversationStore()
 const isMobile = useIsMobile()
 
 const lastInboxPath = useStorage('lastInboxPath', '')
@@ -85,6 +90,8 @@ const inboxTarget = computed(() => {
   return lastInboxPath.value.replace(/\/conversation\/[^/]+$/, '') || { name: 'inboxes' }
 })
 
+const conversationsLabel = t('globals.terms.conversation', 2)
+const unreadCount = computed(() => conversationStore.sidebarCounts.unread)
 const onJuno = computed(() => route.name === 'inbox-juno-conversation')
 const items = computed(() =>
   [
@@ -92,7 +99,11 @@ const items = computed(() =>
       key: 'inboxes',
       icon: IconChat,
       activeIcon: IconChatFilled,
-      label: t('globals.terms.inbox', 2),
+      label: conversationsLabel,
+      news: unreadCount.value
+        ? `${conversationsLabel}: ${t('conversation.unreadConversations', unreadCount.value)}`
+        : '',
+      count: unreadCount.value > 99 ? '99+' : unreadCount.value,
       to: inboxTarget.value,
       isActive: route.path.startsWith('/inboxes') && !onJuno.value,
       show: true

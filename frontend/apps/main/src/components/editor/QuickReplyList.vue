@@ -2,17 +2,17 @@
   <!-- WhatsApp Business style: "/shortcut" in bold with the message under it. The mousedown guard keeps the editor focused. -->
   <div
     v-if="items.length > 0 || !query"
-    class="flex max-h-[min(22rem,var(--suggestion-room,22rem))] w-full min-w-72 flex-col overflow-hidden rounded-[18px] border border-border bg-popover text-popover-foreground shadow-[0_6px_18px_rgb(0_0_0/0.1),0_1px_3px_rgb(0_0_0/0.05)]"
+    :class="[MENU_SURFACE, 'flex max-h-[min(22rem,var(--suggestion-room,22rem))] w-full min-w-72 flex-col overflow-hidden']"
     @mousedown.prevent
   >
     <div class="flex shrink-0 items-center justify-between gap-3 px-4 pb-1 pt-2.5">
-      <span id="quick-reply-title" class="text-[13px] font-medium text-muted-foreground">
+      <span id="quick-reply-title" class="text-sm font-semibold tracking-label text-muted-foreground">
         {{ $t('quickReply.title') }}
       </span>
       <router-link
         v-if="canManage && items.length > 0"
         :to="{ name: 'macro-list' }"
-        class="rounded-full text-[13px] font-medium text-primary hover:underline"
+        class="rounded-full text-sm font-semibold tracking-label text-primary hover:underline"
       >
         {{ $t('quickReply.manage') }}
       </router-link>
@@ -23,7 +23,7 @@
       ref="listRef"
       role="listbox"
       aria-labelledby="quick-reply-title"
-      class="min-h-0 overflow-y-auto px-1.5 pb-1.5"
+      class="min-h-0 overflow-y-auto px-1 pb-1"
     >
       <button
         v-for="(reply, index) in items"
@@ -31,7 +31,7 @@
         type="button"
         role="option"
         :aria-selected="index === selectedIndex"
-        class="flex w-full flex-col items-start rounded-xl px-2.5 py-2 text-left"
+        class="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left"
         :class="
           index === selectedIndex
             ? 'bg-[var(--chat-hover)]'
@@ -39,7 +39,7 @@
         "
         @click="selectItem(index)"
       >
-        <span class="max-w-full truncate text-[15px] font-semibold leading-5 text-foreground">
+        <span class="max-w-full truncate text-sm font-semibold leading-5 text-foreground">
           /{{ shortcutName(reply) }}
         </span>
         <span class="min-h-5 max-w-full truncate text-sm leading-5 text-muted-foreground">
@@ -54,7 +54,7 @@
       <router-link
         v-if="canManage"
         :to="{ name: 'new-macro' }"
-        class="mt-3 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        :class="[buttonVariants({ size: 'sm' }), 'mt-3']"
       >
         {{ $t('quickReply.create') }}
       </router-link>
@@ -69,6 +69,8 @@ import { useMacroStore } from '@main/stores/macro'
 import { useUserStore } from '@main/stores/user'
 import { permissions as perms } from '@main/constants/permissions.js'
 import { shortcutName } from '@main/features/conversation/quickReplies'
+import { buttonVariants } from '@shared-ui/components/ui/button'
+import { MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },

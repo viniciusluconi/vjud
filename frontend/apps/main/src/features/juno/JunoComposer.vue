@@ -1,10 +1,10 @@
 <template>
   <!-- WhatsApp Web's composer: add, emoji, the text and, at its end, the microphone, send or stop. -->
-  <div class="shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3" @keydown.escape.exact="replyTo && emit('cancelReply')">
+  <div class="shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3" @keydown.escape.exact="replyTo = null">
     <input ref="fileInput" type="file" class="hidden" multiple @change="handleFileUpload" />
     <div
-      class="relative flex min-h-[52px] min-w-0 flex-col bg-card p-1.5 shadow-[0_1px_6px_rgb(0_0_0/0.12)]"
-      :class="replyTo || hasFiles ? 'rounded-[20px]' : 'rounded-[26px]'"
+      class="chat-composer relative flex min-h-[52px] min-w-0 flex-col rounded-b-[26px] p-1.5"
+      :class="replyTo || hasFiles ? 'rounded-t-[14px]' : 'rounded-t-[26px]'"
     >
       <div v-if="replyTo" class="flex items-center gap-1 pb-1.5">
         <JunoQuote :quote="{ uuid: replyTo.uuid, role: replyTo.role, text: replyTo.content }" compact class="flex-1" @open="(uuid) => emit('jump', uuid)" />
@@ -14,7 +14,7 @@
           size="icon"
           class="shrink-0"
           :aria-label="t('conversation.reply.cancel')"
-          @click="emit('cancelReply')"
+          @click="replyTo = null"
         >
           <IconClose aria-hidden="true" />
         </Button>
@@ -40,15 +40,15 @@
                     class="shrink-0 [&[data-state=open]>svg]:rotate-45"
                     :aria-label="t('globals.messages.attachFile')"
                   >
-                    <IconAdd class="transition-transform" aria-hidden="true" />
+                    <IconAdd class="transition-transform duration-150 ease-press" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent>{{ t('globals.messages.attachFile') }}</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent side="top" align="start" :side-offset="10">
+            <DropdownMenuContent side="top" align="start" :side-offset="14">
               <DropdownMenuItem v-for="kind in ATTACH" :key="kind.key" @select="pickFiles(kind.accept)">
-                <component :is="kind.icon" aria-hidden="true" />
+                <component :is="kind.icon" :class="kind.color" aria-hidden="true" />
                 {{ t(`conversation.attach.${kind.key}`) }}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -66,13 +66,13 @@
           />
           <Tooltip v-if="canStop">
             <TooltipTrigger as-child>
-              <Button type="button" size="icon" class="shrink-0 shadow-none" :aria-label="t('juno.stop')" @click="stop">
+              <Button type="button" size="icon" class="shrink-0" :aria-label="t('juno.stop')" @click="stop">
                 <IconStopFilled aria-hidden="true" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>{{ t('juno.stop') }}</TooltipContent>
           </Tooltip>
-          <Tooltip v-else-if="isEmpty && canRecord">
+          <Tooltip v-else-if="isEmpty && canRecord && !sending">
             <TooltipTrigger as-child>
               <Button
                 type="button"
@@ -91,7 +91,7 @@
             v-else
             type="button"
             size="icon"
-            class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+            :class="['shrink-0', { [EMPTY_SEND_CLASS]: !sending }]"
             :aria-label="t('globals.messages.send')"
             :disabled="isEmpty || isUploading || sending"
             :is-loading="sending"
@@ -109,14 +109,14 @@
 import { computed, nextTick, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconHeadphones from '~icons/material-symbols/headphones-outline'
-import IconMic from '~icons/material-symbols/mic-outline'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
-import IconStopFilled from '~icons/material-symbols/stop'
-import { Button } from '@shared-ui/components/ui/button'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-rounded'
+import IconHeadphones from '~icons/material-symbols/headphones-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-rounded'
+import IconStopFilled from '~icons/material-symbols/stop-rounded'
+import { Button, EMPTY_SEND_CLASS } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,23 +139,21 @@ import JunoSendIcon from './JunoSendIcon.vue'
 
 const MAX_INPUT_PX = 160
 const ATTACH = [
-  { key: 'document', icon: IconDescription, accept: '' },
-  { key: 'media', icon: IconPhotoLibrary, accept: 'image/*,video/*' },
-  { key: 'audio', icon: IconHeadphones, accept: 'audio/*' }
+  { key: 'document', icon: IconDescription, color: 'text-[var(--attach-purple)]', accept: '' },
+  { key: 'media', icon: IconPhotoLibrary, color: 'text-[var(--attach-blue)]', accept: 'image/*,video/*' },
+  { key: 'audio', icon: IconHeadphones, color: 'text-[var(--attach-orange)]', accept: 'audio/*' }
 ]
 
-const props = defineProps({
-  // The message being answered, or null.
-  replyTo: { type: Object, default: null }
-})
-const emit = defineEmits(['cancelReply', 'sent', 'jump'])
+// The message being answered, or null.
+const replyTo = defineModel('replyTo', { type: Object, default: null })
+const emit = defineEmits(['sent', 'jump'])
 
 const { t } = useI18n()
 const emitter = useEmitter()
 const isMobile = useIsMobile()
 const store = useJunoStore()
 const {
-  mediaFiles, uploadingFiles, isUploading, upload, uploadFiles, handleFileUpload, handleFileDelete, clearMediaFiles
+  mediaFiles, uploadingFiles, isUploading, upload, uploadFiles, handleFileUpload, handleFileDelete, setMediaFiles
 } = useFileUpload({ linkedModel: 'juno' })
 
 const inputEl = ref(null)
@@ -190,7 +188,7 @@ onMounted(() => {
 // The microphone does not stay on behind another page.
 onDeactivated(() => (recording.value = false))
 // Answering a message puts the cursor in the box, as WhatsApp does.
-watch(() => props.replyTo?.uuid, (uuid) => uuid && inputEl.value?.focus())
+watch(() => replyTo.value?.uuid, (uuid) => uuid && inputEl.value?.focus())
 
 const insert = async (text) => {
   const el = inputEl.value
@@ -214,24 +212,35 @@ const onPaste = (event) => {
   uploadFiles(files)
 }
 
+// The quote goes with the message at once, and comes back when the message does not go.
 const post = async (message) => {
-  await store.send({ ...message, replyTo: props.replyTo?.uuid })
-  emit('sent')
+  const quote = replyTo.value
+  replyTo.value = null
+  try {
+    await store.send({ ...message, replyTo: quote?.uuid })
+    emit('sent')
+    return true
+  } catch (error) {
+    replyTo.value ??= quote
+    toastError(error)
+    return false
+  }
 }
 
 const submit = async () => {
   if (isEmpty.value || isUploading.value || sending.value) return
+  const content = store.draft.trim()
+  const files = mediaFiles.value
+  // What is typed or attached from here on is the next message.
+  store.draft = ''
+  setMediaFiles([])
   sending.value = true
-  try {
-    await post({ content: store.draft.trim(), attachments: mediaFiles.value.map((file) => file.id) })
-    store.draft = ''
-    clearMediaFiles()
-  } catch (error) {
-    toastError(error)
-  } finally {
-    sending.value = false
-    focus()
+  focus()
+  if (!(await post({ content, attachments: files.map((file) => file.id) }))) {
+    store.draft = [content, store.draft].filter(Boolean).join('\n')
+    setMediaFiles([...files, ...mediaFiles.value])
   }
+  sending.value = false
 }
 
 // Enter sends on a computer; on a phone it starts a new line, as in WhatsApp.
@@ -241,17 +250,13 @@ const onEnter = (event) => {
   submit()
 }
 
-// The recorder keeps what it recorded when this resolves to false.
-const sendVoice = async (file) => {
+// The recorder hands over a promise of the file, null when nothing was recorded, and keeps the recording when this
+// resolves to false.
+const sendVoice = async (recording) => {
+  const file = await recording
+  if (!file) return
   const uploaded = await upload(file)
-  if (!uploaded) return false
-  try {
-    await post({ content: '', attachments: [uploaded.id] })
-    return true
-  } catch (error) {
-    toastError(error)
-    return false
-  }
+  return !!uploaded && post({ content: '', attachments: [uploaded.id], voice: true })
 }
 
 const stop = () => store.stop().catch(toastError)

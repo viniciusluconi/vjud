@@ -1,5 +1,5 @@
-import { describe, test, expect } from 'vitest'
-import { downloadUrl, getThumbFilepath } from './file'
+import { afterEach, describe, test, expect, vi } from 'vitest'
+import { downloadUrl, getThumbFilepath, startDownloads } from './file'
 
 describe('downloadUrl', () => {
     test('returns falsy input unchanged', () => {
@@ -63,6 +63,24 @@ describe('downloadUrl', () => {
         const url = 'https://s3.example.com/bucket/9A4F0A03-7B36-4E05-AACD-4EB04947A79D'
         expect(downloadUrl(url))
             .toBe('/uploads/9A4F0A03-7B36-4E05-AACD-4EB04947A79D?download=1')
+    })
+})
+
+describe('startDownloads', () => {
+    afterEach(() => {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+    })
+
+    test('starts one file after the other', async () => {
+        vi.useFakeTimers()
+        const started = []
+        const link = { click () { started.push(this.download) }, remove () {} }
+        vi.stubGlobal('document', { createElement: () => ({ ...link }), body: { appendChild () {} } })
+        startDownloads([{ url: '/uploads/a', name: 'a.pdf' }, { url: '/uploads/b', name: 'b.pdf' }])
+        expect(started).toEqual(['a.pdf'])
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(started).toEqual(['a.pdf', 'b.pdf'])
     })
 })
 

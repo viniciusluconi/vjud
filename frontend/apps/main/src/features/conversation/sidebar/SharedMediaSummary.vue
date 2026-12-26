@@ -6,7 +6,7 @@
       <IconPhotoLibrary :class="PANEL_ICON_CLASS" aria-hidden="true" />
       <span class="min-w-0 flex-1 truncate">{{ t('conversation.sidebar.sharedMedia') }}</span>
       <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
-        <IconProgressActivity v-if="loadingFirst" class="size-4 animate-spin" aria-hidden="true" />
+        <SpinnerRing v-if="loadingFirst" class="size-4" />
         <template v-else>{{ sharedMedia.total }}</template>
       </span>
       <IconChevronRight class="-mr-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -30,9 +30,9 @@
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconPhotoLibrary from '~icons/material-symbols/photo-library-outline-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { useSharedMediaStore } from '@main/stores/sharedMedia'
 import SharedMediaThumb from './SharedMediaThumb.vue'
 import { isListedFile } from './sharedMedia'

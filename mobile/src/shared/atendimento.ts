@@ -24,6 +24,8 @@ import * as files from '@main/features/conversation/message/attachment/attachmen
 import * as documents from '@main/features/conversation/message/attachment/documentKinds'
 import * as transcript from '@main/features/conversation/message/attachment/transcript'
 import * as delivery from '@main/features/conversation/message/messageDeliveryStatus'
+import * as messageTime from '@main/features/conversation/message/messageTime'
+import * as whatsappFormat from '@main/features/conversation/message/whatsappFormat'
 import * as newChat from '@main/features/conversation/newChat/newChat'
 import * as quickReplies from '@main/features/conversation/quickReplies'
 import * as sharedMedia from '@main/features/conversation/sidebar/sharedMedia'
@@ -32,6 +34,7 @@ import * as linkedBlock from '@main/features/conversation/whatsappLinkedBlock'
 import * as template from '@main/features/conversation/whatsappTemplate'
 import * as hub from '@main/features/mediaHub/hubItems'
 import * as sentDates from '@main/features/mediaHub/sentDates'
+import * as highlight from '@main/features/search/highlight'
 import * as recipients from '@main/utils/email-recipients'
 import * as sender from '@main/utils/email-sender'
 import * as avatar from '@shared-ui/utils/avatar'
@@ -41,14 +44,24 @@ type Locale = 'pt-BR'
 
 // ---------------------------------------------------------------- lists and quick replies
 
-/** Looks for what was typed in what the list knows about a conversation. */
+/** Looks for what was typed in who a conversation is with, its subject and its number, and never in what was said. */
 export const conversationMatchesSearch = search.conversationMatchesSearch as (
-  conversation:
-    | ConversationListItem
-    // Juno's, which is no conversation of the office, has only what its row says.
-    | { contact: Pick<ConversationListItem['contact'], 'first_name'>; last_message: string },
+  // Juno's, which is no conversation of the office, only has a name.
+  conversation: ConversationListItem | { contact: { first_name: string } },
   term: string
 ) => boolean
+
+/** Cuts a text around every place where the term is, whatever its case and its accents. */
+export const splitHighlight = highlight.splitHighlight as (
+  text: string,
+  term: string
+) => { text: string; match: boolean }[]
+
+/** A long text in one line that starts a few words before the term, to have it in sight. */
+export const matchPreview = highlight.matchPreview as (text: string, term: string) => string
+
+/** What was written on WhatsApp in one line, without the marks of its formatting. */
+export const plainWhatsAppText = whatsappFormat.plainWhatsAppText as (text: string) => string
 
 /** What is typed after "/": some are already named "/acordo". */
 export const shortcutName = quickReplies.shortcutName as (
@@ -140,6 +153,11 @@ export const placeholderLabel = template.placeholderLabel as (name: string) => s
 // ---------------------------------------------------------------- messages
 
 export type DeliveryStatus = 'sent' | 'delivered' | 'read'
+
+/** When a message was sent: one that took long to get here is listed by its arrival, and says the time it has on WhatsApp. */
+export const messageSentAt = messageTime.messageSentAt as (
+  message: Pick<Message, 'created_at' | 'meta'>
+) => ISODate
 
 /** How far a message of the office got, or null when that is not known of it. */
 export const getMessageDeliveryStatus = delivery.getMessageDeliveryStatus as (

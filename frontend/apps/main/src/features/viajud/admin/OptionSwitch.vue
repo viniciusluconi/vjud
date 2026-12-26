@@ -8,7 +8,7 @@
       @update:checked="(on) => (model = on ? '1' : '0')"
     />
     <div class="min-w-0 space-y-1">
-      <label :for="id" class="block cursor-pointer text-sm font-medium">{{ label }}</label>
+      <label :for="id" class="block cursor-pointer text-sm font-semibold">{{ label }}</label>
       <p v-if="hint" :id="`${id}-hint`" class="text-sm text-muted-foreground">{{ hint }}</p>
     </div>
   </div>

@@ -1,39 +1,39 @@
 <template>
   <router-link
-    :to="{ name: 'inbox-conversation', params: { uuid: conversationUUID, type: 'assigned' } }"
-    class="flex gap-4 px-5 py-4 hover:bg-accent/40 transition-colors"
+    :to="target"
+    class="flex gap-[15px] rounded-lg px-[13px] py-3 outline-none transition-colors can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
   >
-    <Avatar class="w-10 h-10 rounded-full shrink-0 mt-0.5">
+    <Avatar class="size-12 shrink-0">
       <AvatarImage :src="item.contact.avatar_url || ''" class="object-cover" />
       <AvatarFallback :name="`${item.contact.first_name || ''} ${item.contact.last_name || ''}`" />
     </Avatar>
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline justify-between gap-4">
-        <div class="flex items-baseline gap-2 min-w-0 text-sm">
-          <span class="font-medium text-foreground truncate">
+        <div class="flex min-w-0 items-baseline gap-2">
+          <span class="truncate text-base leading-[21px] text-foreground">
             <HighlightedText :text="contactName" :term="term" />
           </span>
-          <span v-if="item.contact.email" class="text-muted-foreground truncate hidden sm:inline">
+          <span v-if="item.contact.email" class="hidden truncate text-sm text-muted-foreground sm:inline">
             <HighlightedText :text="item.contact.email" :term="term" />
           </span>
         </div>
         <time
           :datetime="timestamp"
-          :title="format(new Date(timestamp), 'MMM d, yyyy HH:mm')"
+          :title="formatFullTimestamp(new Date(timestamp))"
           class="text-xs text-muted-foreground whitespace-nowrap tabular-nums shrink-0"
         >
           {{ getRelativeTime(timestamp) }}
         </time>
       </div>
 
-      <p v-if="subject" class="mt-1 truncate text-base font-medium leading-snug text-foreground">
+      <p v-if="subject" class="mt-0.5 truncate text-sm leading-5 text-foreground">
         <HighlightedText :text="subject" :term="term" />
       </p>
 
       <p
         v-if="snippet"
-        class="mt-1 text-sm leading-relaxed text-muted-foreground break-words"
+        class="mt-0.5 break-words text-sm leading-5 text-muted-foreground"
         :class="isConversation ? 'truncate' : 'line-clamp-2'"
       >
         <template v-if="!isConversation">
@@ -44,7 +44,7 @@
       </p>
 
       <div
-        class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground"
+        class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground"
       >
         <span v-if="item.priority" class="inline-flex items-center gap-1">
           <PriorityMarker :priority="item.priority" />
@@ -72,7 +72,7 @@
           <span
             v-for="tag in item.tags"
             :key="tag"
-            class="rounded-md bg-secondary px-1.5 py-0.5 text-secondary-foreground"
+            class="rounded-full bg-[var(--chat-hover-strong)] px-2 py-0.5"
           >
             {{ tag }}
           </span>
@@ -85,19 +85,18 @@
 <script setup>
 import { computed } from 'vue'
 import { priorityLabel } from '@main/utils/conversation-labels'
-import { format } from 'date-fns'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconPerson from '~icons/material-symbols/person-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
-import { getRelativeTime } from '@shared-ui/utils/datetime.js'
+import { formatFullTimestamp, getRelativeTime } from '@shared-ui/utils/datetime.js'
 import PriorityMarker from '@main/features/conversation/PriorityMarker.vue'
+import { plainWhatsAppText } from '@main/features/conversation/message/whatsappFormat'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import HighlightedText from './HighlightedText.vue'
 
-const METADATA_ICON_CLASS = 'w-3.5 h-3.5 shrink-0'
+const METADATA_ICON_CLASS = 'size-4 shrink-0'
 
 const props = defineProps({
   item: { type: Object, required: true },
@@ -113,19 +112,26 @@ const isConversation = computed(() => props.type === 'conversations')
 const conversationUUID = computed(() =>
   isConversation.value ? props.item.uuid : props.item.conversation_uuid
 )
+// A message opens where it is in the conversation.
+const target = computed(() => ({
+  name: 'inbox-conversation',
+  params: { type: 'all', uuid: conversationUUID.value },
+  query: isConversation.value ? {} : { scrollTo: props.item.uuid }
+}))
 const referenceNumber = computed(() =>
   isConversation.value ? props.item.reference_number : props.item.conversation_reference_number
 )
 const subject = computed(
   () => (isConversation.value ? props.item.subject : props.item.conversation_subject) || ''
 )
-const snippet = computed(
-  () => (isConversation.value ? props.item.last_message : props.item.snippet) || ''
-)
+const snippet = computed(() => {
+  const text = (isConversation.value ? props.item.last_message : props.item.snippet) || ''
+  return props.item.inbox_channel === 'whatsapp' ? plainWhatsAppText(text) : text
+})
 const timestamp = computed(() =>
   isConversation.value ? props.item.last_message_at || props.item.created_at : props.item.created_at
 )
-const channelIcon = computed(() => CHANNEL_ICONS[props.item.inbox_channel] || IconMail)
+const channelIcon = computed(() => CHANNEL_ICONS[props.item.inbox_channel] || CHANNEL_ICONS.email)
 const contactName = computed(() => fullName(props.item.contact))
 const senderName = computed(() => fullName(props.item.sender) || contactName.value)
 const assigneeName = computed(() => fullName(props.item.assignee))

@@ -5,7 +5,7 @@
       <FormItem>
         <FormLabel>{{ t('globals.terms.name') }} </FormLabel>
         <FormControl>
-          <Input type="text" placeholder="" v-bind="componentField" />
+          <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
         </FormControl>
         <FormDescription>{{ t('admin.macro.nameHelp') }}</FormDescription>
         <FormMessage />
@@ -16,7 +16,7 @@
       <FormItem>
         <FormLabel>{{ t('admin.macro.messageContent') }}</FormLabel>
         <FormControl>
-          <div class="box p-2 h-96 min-h-96">
+          <div class="h-96 min-h-96 rounded-lg border border-input p-2 focus-within:border-primary focus-within:shadow-field">
             <Editor
               v-model:htmlContent="componentField.modelValue"
               @update:htmlContent="(value) => componentField.onChange(value)"
@@ -36,7 +36,7 @@
     >
       <FormItem>
         <FormLabel>
-          {{ t('globals.terms.action', 2) }} ({{ t('globals.terms.optional', 1) }})
+          {{ t('globals.terms.action', 2) }} ({{ t('globals.terms.optional', 1).toLowerCase() }})
         </FormLabel>
         <FormControl>
           <ActionBuilder

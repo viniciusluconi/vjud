@@ -91,8 +91,32 @@ func TestIndices(t *testing.T) {
 		t.Fatal(err)
 	}
 	inicio, fim, valor, sgs := "2024-07", "2024-08", Num(-0.02), "BCB/SGS 433"
-	igual(t, "state", st.Series[3], EstadoSerie{"ipca", "IPCA (IBGE)", 2, &inicio, &fim, &valor, &sgs})
+	igual(t, "state", st.Series[3], EstadoSerie{"ipca", "IPCA (IBGE)", 2, &inicio, &fim, &valor, &sgs, false})
 	igual(t, "update time", *st.AtualizadoEm, "2024-11-30T22:00:00-03:00")
+
+	// One series down: only it is out of date, and the update is not taken for a complete one.
+	estado := func() (falhas []string, em string) {
+		st, err := i.Status()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range st.Series {
+			if s.Falhou {
+				falhas = append(falhas, s.Serie)
+			}
+		}
+		return falhas, *st.AtualizadoEm
+	}
+	i.agora = func() time.Time { return time.Date(2024, 12, 1, 14, 0, 0, 0, time.UTC) }
+	ipca := fonte.corpos["sgs.433/"]
+	delete(fonte.corpos, "sgs.433/")
+	i.Atualizar(context.Background())
+	falhas, em := estado()
+	igual(t, "one down", []any{falhas, em}, []any{[]string{"ipca"}, "2024-11-30T22:00:00-03:00"})
+	fonte.corpos["sgs.433/"] = ipca
+	i.Atualizar(context.Background())
+	falhas, em = estado()
+	igual(t, "back", []any{falhas, em}, []any{[]string(nil), "2024-12-01T11:00:00-03:00"})
 
 	// With everything down, each series says so and keeps its values.
 	fonte.corpos = nil
@@ -102,9 +126,9 @@ func TestIndices(t *testing.T) {
 		t.Errorf("values lost in a failed update: %v", s)
 	}
 
-	i.mu.Lock()
+	i.atualizando.Store(true)
 	igual(t, "at the same time", i.Atualizar(context.Background()), ResumoAtualizacao{Erro: "Atualização já em andamento."})
-	i.mu.Unlock()
+	i.atualizando.Store(false)
 
 	// The Python version stored the time in UTC without saying so.
 	db.MustExec(`UPDATE viajud.config SET valor = '2024-11-30 10:00:00' WHERE chave = 'indices_atualizados_em'`)

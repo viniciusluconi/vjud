@@ -4,6 +4,7 @@ package role
 import (
 	"database/sql"
 	"embed"
+	"strings"
 
 	amodels "github.com/abhinavxd/libredesk/internal/authz/models"
 	"github.com/abhinavxd/libredesk/internal/dbutil"
@@ -100,14 +101,20 @@ func (u *Manager) Delete(id int) error {
 	return nil
 }
 
-// Create creates a new role.
+// Create creates a new role. Naming a permission that does not exist is refused, so that no one believes it was given.
 func (u *Manager) Create(r models.Role) (models.Role, error) {
+	if err := u.validateName(r.Name); err != nil {
+		return models.Role{}, err
+	}
 	validPermissions, err := u.filterValidPermissions(r.Permissions)
 	if err != nil {
 		return models.Role{}, err
 	}
 	if len(validPermissions) == 0 {
-		return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.Ts("globals.messages.empty", "name", u.i18n.P("globals.terms.permission")), nil)
+		return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.T("admin.role.permissionRequired"), nil)
+	}
+	if len(validPermissions) != len(r.Permissions) {
+		return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.T("validation.invalidPermission"), nil)
 	}
 	var result models.Role
 	if err := u.q.Insert.Get(&result, r.Name, r.Description, pq.Array(validPermissions)); err != nil {
@@ -115,19 +122,22 @@ func (u *Manager) Create(r models.Role) (models.Role, error) {
 			return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.T("errors.alreadyExistsRole"), nil)
 		}
 		u.lo.Error("error inserting role", "error", err)
-		return models.Role{}, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Role{}, dbutil.WriteError(u.i18n, err)
 	}
 	return result, nil
 }
 
-// Update updates an existing role.
+// Update updates an existing role. A permission that no longer exists is dropped: an older version may have saved it.
 func (u *Manager) Update(id int, r models.Role) (models.Role, error) {
+	if err := u.validateName(r.Name); err != nil {
+		return models.Role{}, err
+	}
 	validPermissions, err := u.filterValidPermissions(r.Permissions)
 	if err != nil {
 		return models.Role{}, err
 	}
 	if len(validPermissions) == 0 {
-		return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.Ts("globals.messages.empty", "name", u.i18n.P("globals.terms.permission")), nil)
+		return models.Role{}, envelope.NewError(envelope.InputError, u.i18n.T("admin.role.permissionRequired"), nil)
 	}
 	// Disallow updating `Admin` role, as the main System login requires it.
 	role, err := u.Get(id)
@@ -140,10 +150,20 @@ func (u *Manager) Update(id int, r models.Role) (models.Role, error) {
 
 	var result models.Role
 	if err := u.q.Update.Get(&result, id, r.Name, r.Description, pq.Array(validPermissions)); err != nil {
+		if dbutil.IsUniqueViolationError(err) {
+			return models.Role{}, envelope.NewError(envelope.ConflictError, u.i18n.T("errors.alreadyExistsRole"), nil)
+		}
 		u.lo.Error("error updating role", "error", err)
-		return models.Role{}, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Role{}, dbutil.WriteError(u.i18n, err)
 	}
 	return result, nil
+}
+
+func (u *Manager) validateName(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return envelope.NewError(envelope.InputError, u.i18n.Ts("globals.messages.empty", "name", "`name`"), nil)
+	}
+	return nil
 }
 
 // filterValidPermissions filters out invalid permissions, logs warnings for unknown permissions.

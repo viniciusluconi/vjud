@@ -1,21 +1,21 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline'
-import IconBolt from '~icons/material-symbols/bolt-outline'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconContactPage from '~icons/material-symbols/contact-page-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconDrafts from '~icons/material-symbols/drafts-outline'
-import IconEditNote from '~icons/material-symbols/edit-note-outline'
-import IconFlag from '~icons/material-symbols/flag-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconHowToReg from '~icons/material-symbols/how-to-reg-outline'
-import IconLink from '~icons/material-symbols/link-outline'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline'
-import IconPersonRemove from '~icons/material-symbols/person-remove-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
-import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconBolt from '~icons/material-symbols/bolt-outline-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconContactPage from '~icons/material-symbols/contact-page-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconDrafts from '~icons/material-symbols/drafts-outline-rounded'
+import IconEditNote from '~icons/material-symbols/edit-note-outline-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useUsersStore } from '@main/stores/users'
@@ -58,18 +58,11 @@ export function useConversationCommands() {
         label: priority.label,
         parent: 'conv.priority',
         icon: IconFlag,
-        run: () => {
-          conv.priority = priority.name
-          conv.priority_id = priority.value
-          return conversationStore.updatePriority(priority.name)
-        }
+        run: () => conversationStore.updatePriority(priority)
       }))
   ]
 
-  const assignAgent = (id) => {
-    conversationStore.current.assigned_user_id = id
-    return conversationStore.updateAssignee('user', { assignee_id: parseInt(id) })
-  }
+  const assignAgent = (id) => conversationStore.updateAssignee('user', { assignee_id: parseInt(id) })
 
   const agentCommands = (conv) => {
     const commands = []
@@ -221,7 +214,7 @@ export function useConversationCommands() {
       label: t('command.switchToReply'),
       keywords: [t('globals.terms.reply')],
       section,
-      icon: IconChatBubble,
+      icon: IconChat,
       permission: perms.MESSAGES_WRITE,
       shortcut: ['Alt', 'R'],
       run: () => emitter.emit(EMITTER_EVENTS.REPLY_BOX_SET_TYPE, 'reply')
@@ -330,7 +323,6 @@ export function useConversationCommands() {
   return computed(() => {
     if (!conversationStore.isConversationOpen) return []
     const conv = conversationStore.current
-    if (!conv) return []
     return [
       ...priorityCommands(conv),
       ...agentCommands(conv),

@@ -3,6 +3,12 @@ import { RouterLink } from 'vue-router'
 import dropdown from './dataTableDropdown.vue'
 import TableDate from '@main/components/table/TableDate.vue'
 
+const VISIBILITY_KEYS = {
+  all: 'sharedView.allAgents',
+  team: 'globals.terms.team',
+  user: 'globals.terms.agent'
+}
+
 export const createColumns = (t) => [
   {
     accessorKey: 'name',
@@ -22,7 +28,8 @@ export const createColumns = (t) => [
     }
   },
   {
-    accessorKey: 'visibility',
+    id: 'visibility',
+    accessorFn: ({ visibility }) => (VISIBILITY_KEYS[visibility] ? t(VISIBILITY_KEYS[visibility]) : visibility),
     meta: { compact: true },
     header: function () {
       return h('div', null, t('globals.terms.visibility'))

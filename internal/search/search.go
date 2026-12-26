@@ -141,10 +141,7 @@ func (s *Manager) ForwardTargets(term string, scope models.ReadScope, limit int)
 // FindConversations returns the conversations an agent can read that match every condition given, and how many there are.
 func (s *Manager) FindConversations(q models.ConversationQuery, scope models.ReadScope) ([]models.FoundConversation, int, error) {
 	term := strings.TrimSpace(q.Term)
-	digits, variant := phoneTerm(term)
-	if len(digits) < 4 {
-		digits, variant = "", ""
-	}
+	digits, variant := phoneDigits(term)
 	limit := q.Limit
 	if limit < 1 || limit > maxPageSize {
 		limit = defaultFoundConversations
@@ -184,7 +181,8 @@ func digitsOf(term string) string {
 // Contacts searches contacts based on the query
 func (s *Manager) Contacts(query string, limit int) ([]models.ContactResult, error) {
 	var results = make([]models.ContactResult, 0)
-	if err := s.q.SearchContacts.Select(&results, dbutil.ContainsPattern(query), limit); err != nil {
+	digits, variant := phoneDigits(query)
+	if err := s.q.SearchContacts.Select(&results, dbutil.ContainsPattern(query), limit, digits, variant); err != nil {
 		s.lo.Error("error searching contacts", "error", err)
 		return nil, envelope.NewError(envelope.GeneralError, s.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
@@ -231,6 +229,15 @@ func phoneTerm(term string) (string, string) {
 	return national, variant[2:]
 }
 
+// phoneDigits is phoneTerm for searches that also match text: a few digits would match half of the numbers.
+func phoneDigits(term string) (string, string) {
+	digits, variant := phoneTerm(term)
+	if len(digits) < 4 {
+		return "", ""
+	}
+	return digits, variant
+}
+
 func NormalizeQuery(query models.Query) models.Query {
 	return normalizeQuery(query, maxPageSize)
 }
@@ -241,7 +248,8 @@ func (s *Manager) searchConversations(query models.Query, scope models.ReadScope
 	if err != nil {
 		return nil, false, "", envelope.NewError(envelope.InputError, s.i18n.T("globals.messages.invalidFilters"), nil)
 	}
-	sql, args, err := s.buildQuery(s.q.SearchConversationsPage, query, scope, orderBy, s.filterFields, conversationCursorCondition)
+	digits, variant := phoneDigits(query.Term)
+	sql, args, err := s.buildQuery(s.q.SearchConversationsPage, query, scope, orderBy, s.filterFields, conversationCursorCondition, digits, variant)
 	if err != nil {
 		return nil, false, "", err
 	}
@@ -312,9 +320,11 @@ func (s *Manager) searchMessages(query models.Query, scope models.ReadScope, pag
 	return results, true, nextCursor, nil
 }
 
-func (s *Manager) buildQuery(base string, query models.Query, scope models.ReadScope, orderBy string, fields dbutil.AllowedFields, cursorWhere cursorCondition) (string, []any, error) {
+// buildQuery fills base, whose first arguments are the term, the scope, the term's pattern and then the extra ones.
+func (s *Manager) buildQuery(base string, query models.Query, scope models.ReadScope, orderBy string, fields dbutil.AllowedFields, cursorWhere cursorCondition, extra ...any) (string, []any, error) {
 	baseArgs := append([]any{query.Term}, scopeArgs(scope)...)
 	baseArgs = append(baseArgs, dbutil.ContainsPattern(query.Term))
+	baseArgs = append(baseArgs, extra...)
 	sql, args, err := dbutil.BuildFilterQuery(base, baseArgs, query.Filters, fields, s.filterRenderers, s.filterLocation())
 	if err != nil {
 		s.lo.Debug("error building search query", "error", err)

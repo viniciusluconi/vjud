@@ -1,4 +1,4 @@
-# App do Vjud para iPhone
+# App do VJud para iPhone
 
 React Native com Expo e TypeScript. O que entra no app e as decisões estão no [PLANO.md](PLANO.md).
 
@@ -38,24 +38,29 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 
 ## Onde fica cada coisa em `src/`
 
-| Pasta | O quê |
-|---|---|
-| `app/` | as rotas. Cada arquivo só aponta para a tela em `features/`. O que está em `app/(app)/` só abre para quem entrou |
-| `features/` | as telas, por área |
-| `ui/` | componentes: barras, listas, botão, campo, folha, menu, aviso, estados. Não conhecem as áreas |
-| `theme/` | cores, geradas do web, e os tamanhos de letra do iPhone |
-| `icons/` | os ícones (Phosphor) e o símbolo do iPhone de cada um, para os menus do sistema |
-| `api/` | cliente HTTP, tipos e pedidos de cada área |
-| `shared/` | as regras do web, com tipos: `viajud.ts` e `atendimento.ts` |
-| `session/` | entrada, credencial no Keychain, permissões, bloqueio |
-| `realtime/` | WebSocket, eventos do servidor e estado da rede |
-| `navigation/` | endereço de cada tela (`routes`), permissão e jeito de abrir (`screens`) e abas |
-| `i18n/` | textos |
+| Pasta         | O quê                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `app/`        | as rotas. Cada arquivo só aponta para a tela em `features/`. O que está em `app/(app)/` só abre para quem entrou |
+| `features/`   | as telas, por área                                                                                               |
+| `ui/`         | componentes: barras, listas, botão, campo, folha, menu, aviso, estados. Não conhecem as áreas                    |
+| `theme/`      | cores, geradas do web (a paleta do WhatsApp), sombras e os tamanhos de letra do iPhone                           |
+| `icons/`      | os ícones (Phosphor) e o símbolo do iPhone de cada um, para os menus do sistema                                  |
+| `api/`        | cliente HTTP, tipos e pedidos de cada área                                                                       |
+| `shared/`     | as regras do web, com tipos: `viajud.ts` e `atendimento.ts`                                                      |
+| `session/`    | entrada, credencial no Keychain, permissões, bloqueio                                                            |
+| `realtime/`   | WebSocket, eventos do servidor e estado da rede                                                                  |
+| `navigation/` | endereço de cada tela (`routes`), permissão e jeito de abrir (`screens`) e abas                                  |
+| `i18n/`       | textos                                                                                                           |
 
 ## Convenções
 
 - **Textos**: `t('chave')`. Procure primeiro em `i18n/pt-BR.json`; o que só o app diz vai em `src/i18n/textos/`.
 - **Cores e medidas**: `createStyles((colors) => ({…}))` e `space(4)`. Cor escrita à mão não passa no lint.
+  - `primary`, `success` e `warning` são para fundos. Em texto, `primaryText`, `successText` e `warningText`, que se leem sobre a página.
+  - O que está escolhido entre outros (aba, filtro, segmento) usa `chosen`, que é cinza, nunca o verde.
+  - Avisos e estados usam as cores claras (`warningSoft`, `destructiveSoft`, `successSoft`), sem borda.
+  - Uma cor que só o iPhone tem entra em `PHONE`, em `scripts/gerar-tema.js`; as outras mudam no web, seguidas de `npm run tema`. Se a principal
+    mudar, `npm run imagens` refaz o ícone do app e a abertura.
 - **Letra**: `<Text size="base" weight="medium" color="mutedForeground">`. Os nomes são os do Tailwind, e os tamanhos, os do iPhone
   (`base` é o de uma linha de lista).
 - **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web; `scripts/icones.json` diz qual desenho do Phosphor ele é, e

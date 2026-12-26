@@ -4,7 +4,7 @@
       <div
         v-for="action in actions"
         :key="action.type"
-        class="flex items-center border bg-background rounded-md transition-colors duration-150 hover:bg-accent/50 group gap-2"
+        class="flex items-center gap-1 rounded-full bg-[var(--chat-composer)] pl-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
       >
         <div class="flex items-center space-x-2 px-2">
           <component
@@ -26,7 +26,7 @@
         <button
           type="button"
           @click.prevent="onRemove(action)"
-          class="p-2 text-muted-foreground hover:text-destructive focus:outline-none rounded-full transition-colors duration-150"
+          class="rounded-full p-2 text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           :title="$t('globals.messages.removeAction')"
         >
           <IconClose class="size-3.5" />
@@ -37,12 +37,12 @@
 </template>
 
 <script setup>
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconFlag from '~icons/material-symbols/flag-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconPerson from '~icons/material-symbols/person-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useI18n } from 'vue-i18n'
 
@@ -62,7 +62,7 @@ const getIcon = (type) =>
   ({
     assign_team: IconGroup,
     assign_user: IconPerson,
-    set_status: IconChatBubble,
+    set_status: IconChat,
     set_priority: IconFlag,
     add_tags: IconSell,
     set_tags: IconSell,

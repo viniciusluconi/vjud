@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -101,8 +102,11 @@ func widgetAuth(next func(*fastglue.Request) error) func(*fastglue.Request) erro
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 
 		session, err := loadSession(app, token, config)
-		if err != nil {
+		if errors.Is(err, errWidgetSessionNotFound) {
 			return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, app.i18n.T("globals.terms.unAuthorized"), nil, envelope.UnauthorizedError)
+		}
+		if err != nil {
+			return r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
 		}
 
 		// Verify session belongs to this inbox.
@@ -112,8 +116,11 @@ func widgetAuth(next func(*fastglue.Request) error) func(*fastglue.Request) erro
 
 		// Verify user exists, is enabled, and is a contact or visitor.
 		u, err := app.user.Get(session.UserID, "", []string{umodels.UserTypeContact, umodels.UserTypeVisitor})
-		if err != nil || !u.Enabled {
+		if e, ok := err.(envelope.Error); (ok && e.ErrorType == envelope.NotFoundError) || (err == nil && !u.Enabled) {
 			return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, app.i18n.T("globals.terms.unAuthorized"), nil, envelope.UnauthorizedError)
+		}
+		if err != nil {
+			return r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
 		}
 
 		r.RequestCtx.SetUserValue(ctxWidgetContactID, session.UserID)

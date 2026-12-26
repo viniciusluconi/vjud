@@ -231,6 +231,54 @@ func TestNotifyNewReplyChecksAssigneeAccess(t *testing.T) {
 	}
 }
 
+type replyAgents struct {
+	userStore
+	agents map[int]umodels.User
+}
+
+func (s replyAgents) GetAgentCachedOrLoad(id int) (umodels.User, error) { return s.agents[id], nil }
+
+// Nobody answers for the conversation yet, so everyone who can read it is told.
+func TestReplyInUnassignedConversationReachesWhoCanReadIt(t *testing.T) {
+	db := testutil.NewDB(t, "reply_unassigned")
+	lo := logf.New(logf.Opts{})
+	m := &Manager{lo: &lo}
+	if err := dbutil.ScanSQLFile("queries.sql", &m.q, db, efs); err != nil {
+		t.Fatal(err)
+	}
+	agents, want := map[int]umodels.User{}, []int{}
+	for _, tt := range []struct {
+		kind        string
+		enabled     bool
+		permissions []string
+		want        bool
+	}{
+		{"agent", true, []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadAll}, true},
+		{"agent", true, []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadUnassigned}, true},
+		{"agent", true, []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadAssigned}, false},
+		{"agent", false, []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadAll}, false},
+		{"contact", true, []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadAll}, false},
+	} {
+		var id int
+		if err := db.Get(&id, `INSERT INTO users (type, first_name, last_name, enabled) VALUES ($1, 'Agent', '', $2) RETURNING id`, tt.kind, tt.enabled); err != nil {
+			t.Fatal(err)
+		}
+		agents[id] = umodels.User{ID: id, Enabled: tt.enabled, Permissions: tt.permissions}
+		if tt.want {
+			want = append(want, id)
+		}
+	}
+	m.userStore = replyAgents{agents: agents}
+	var got []int
+	for _, agent := range m.replyNotificationAssignee(models.Conversation{}, 0 /** senderID **/, nmodels.NotificationTypeNewReply) {
+		got = append(got, agent.ID)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("told = %v, want %v", got, want)
+	}
+}
+
 func TestReplyParticipantsRequireAgentMessage(t *testing.T) {
 	db := testutil.NewDB(t, "reply_participant_messages")
 	var agentID, inboxID int
@@ -324,7 +372,8 @@ func TestReplyNotificationsAlertForEveryMessage(t *testing.T) {
 	}
 
 	var q struct {
-		Participants *sqlx.Stmt `query:"get-conversation-participant-agents"`
+		Participants  *sqlx.Stmt `query:"get-conversation-participant-agents"`
+		EnabledAgents *sqlx.Stmt `query:"get-enabled-agent-ids"`
 	}
 	if err := dbutil.ScanSQLFile("queries.sql", &q, db, efs); err != nil {
 		t.Fatal(err)
@@ -479,6 +528,29 @@ func TestReplyNotificationsAlertForEveryMessage(t *testing.T) {
 		m.NotifyNewReply(conv, message, false)
 		if push.count != 2 {
 			t.Fatalf("push notifications = %d, want 2", push.count)
+		}
+	})
+
+	t.Run("who took part in a conversation nobody answers for is told once", func(t *testing.T) {
+		m := newManager(nmodels.NotificationChannelInApp, nmodels.NotificationChannelEmail)
+		m.q.GetEnabledAgentIDs = q.EnabledAgents
+		m.userStore = replyUserStore{agent: umodels.User{ID: userID, Email: null.StringFrom("history@example.com"), Enabled: true,
+			Permissions: []string{authzmodels.PermConversationsRead, authzmodels.PermConversationsReadAll}}}
+		db.MustExec(`INSERT INTO conversation_participants (conversation_id, user_id) VALUES ($1, $2)`, conv.ID, userID)
+		db.MustExec(`INSERT INTO conversation_messages (conversation_id, sender_id, sender_type, type, status) VALUES ($1, $2, 'agent', 'outgoing', 'sent')`, conv.ID, userID)
+		unassigned := conv
+		unassigned.AssignedUserID = null.Int{}
+		if len(m.replyNotificationAssignee(unassigned, message.SenderID, nmodels.NotificationTypeNewReply)) != 1 ||
+			len(m.replyNotificationParticipants(unassigned, message.SenderID)) != 1 {
+			t.Fatal("the agent must be in both groups")
+		}
+		m.NotifyNewReply(unassigned, message, false)
+		var emails int
+		if err := db.Get(&emails, `SELECT COUNT(*) FROM notification_email_queue`); err != nil {
+			t.Fatal(err)
+		}
+		if notifications() != 1 || emails != 1 {
+			t.Fatalf("told in the app %d times and by email %d, want once each", notifications(), emails)
 		}
 	})
 

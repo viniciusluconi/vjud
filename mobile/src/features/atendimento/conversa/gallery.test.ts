@@ -30,3 +30,10 @@ test('any other file opens in the viewer of documents', () => {
   openAttachment(message({ attachments: [contract] }), contract, { messages: [], me: ME.id })
   expect(openFile).toHaveBeenCalledWith({ name: 'c.pdf', path: '/uploads/d1' })
 })
+
+test('a photo that took long to arrive has the time of its bubble', () => {
+  const sent_at = '2026-12-21T12:00:00Z'
+  const late = message({ attachments: [photo('p9')], meta: { sent_at } })
+  openAttachment(late, photo('p9'), { messages: [late], me: ME.id })
+  expect(jest.mocked(openMedia).mock.lastCall![0]).toMatchObject([{ date: sent_at }])
+})

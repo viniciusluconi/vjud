@@ -57,8 +57,7 @@ describe('API: macros', () => {
     })
   })
 
-  // An unknown visibility reaches the macro_visibility enum insert and 500s.
-  it.skip('rejects an unknown visibility', () => {
+  it('rejects an unknown visibility', () => {
     cy.api('POST', '/api/v1/macros', {
       name: `${name}-badvis`,
       message_content: 'hi',
@@ -71,8 +70,7 @@ describe('API: macros', () => {
     })
   })
 
-  // An unknown visible_when reaches the macro_visible_when enum insert and 500s.
-  it.skip('rejects an unknown visible_when', () => {
+  it('rejects an unknown visible_when', () => {
     cy.api('POST', '/api/v1/macros', {
       name: `${name}-badvw`,
       message_content: 'hi',
@@ -85,8 +83,7 @@ describe('API: macros', () => {
     })
   })
 
-  // A user_id with no matching user trips the foreign key and 500s.
-  it.skip('rejects a user_id that does not exist', () => {
+  it('rejects a user_id that does not exist', () => {
     cy.api('POST', '/api/v1/macros', {
       name: `${name}-ghostuser`,
       message_content: 'hi',
@@ -100,8 +97,7 @@ describe('API: macros', () => {
     })
   })
 
-  // Name over 140 chars hits the DB check constraint and 500s.
-  it.skip('rejects a name over the length limit', () => {
+  it('rejects a name over the length limit', () => {
     cy.api('POST', '/api/v1/macros', {
       name: 'x'.repeat(200),
       message_content: 'hi',
@@ -202,8 +198,7 @@ describe('API: macros', () => {
       })
   })
 
-  // Update of a missing row 500s instead of reporting it as not found.
-  it.skip('404s on an update of a macro that does not exist', () => {
+  it('404s on an update of a macro that does not exist', () => {
     cy.api('PUT', '/api/v1/macros/99999999', {
       name: 'ghost',
       message_content: 'hi',

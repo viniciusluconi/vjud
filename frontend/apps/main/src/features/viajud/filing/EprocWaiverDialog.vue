@@ -5,7 +5,7 @@
     :error="error"
     @close="$emit('close')"
   >
-    <p v-if="preview?.motivo" class="text-sm font-medium tabular-nums">{{ preview.numero }}</p>
+    <p v-if="preview?.motivo" class="text-sm font-semibold tabular-nums">{{ preview.numero }}</p>
     <template v-else-if="preview">
       <section class="space-y-3 text-sm">
         <h3 class="ui-subheading tabular-nums">{{ preview.numero }}</h3>
@@ -24,7 +24,7 @@
             :key="deadline.seq"
             class="rounded-lg border border-border px-3.5 py-2.5 [overflow-wrap:anywhere]"
           >
-            <span class="font-medium">{{
+            <span class="font-semibold">{{
               t('viajud.filing.eproc.eventNumber', { number: deadline.seq })
             }}</span>
             <template v-for="detail in details(deadline)" :key="detail"> · {{ detail }}</template>

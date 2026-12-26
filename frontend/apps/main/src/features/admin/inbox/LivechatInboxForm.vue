@@ -3,7 +3,7 @@
     <Tabs v-model="activeTab" class="w-full">
       <AdminToolbar>
         <template #left>
-          <TabsList class="w-max justify-start">
+          <TabsList>
             <TabsTrigger value="general">{{ $t('globals.terms.general') }}</TabsTrigger>
             <TabsTrigger value="appearance">{{ $t('globals.terms.appearance') }}</TabsTrigger>
             <TabsTrigger value="content">{{ $t('globals.terms.content', 1) }}</TabsTrigger>
@@ -75,7 +75,7 @@
                   </FormField>
 
                   <FormGrid v-if="form.values.config?.fictitious_agents?.enabled" compact>
-                    <FormField v-slot="{ componentField }" name="config.fictitious_agents.count">
+                    <FormField v-slot="{ componentField }" name="config.fictitious_agents.count" keep-value>
                       <FormItem>
                         <FormLabel>{{ $t('admin.inbox.livechat.fictitiousAgents.count') }}</FormLabel>
                         <FormControl>
@@ -95,7 +95,7 @@
                     <FormItem>
                       <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
                       <FormControl>
-                        <Input type="text" placeholder="" v-bind="componentField" />
+                        <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -371,12 +371,12 @@
                   <Tabs :model-value="editingTheme" @update:model-value="editingTheme = $event">
                     <AdminToolbar>
                       <template #left>
-                        <TabsList class="w-max justify-start">
-                          <TabsTrigger value="light" class="gap-2 h-8">
+                        <TabsList variant="track">
+                          <TabsTrigger value="light" class="gap-2">
                             <IconLightMode class="size-4" />
                             {{ $t('globals.terms.light') }}
                           </TabsTrigger>
-                          <TabsTrigger value="dark" class="gap-2 h-8">
+                          <TabsTrigger value="dark" class="gap-2">
                             <IconDarkMode class="size-4" />
                             {{ $t('globals.terms.dark') }}
                           </TabsTrigger>
@@ -580,12 +580,12 @@
                   <Tabs :model-value="editingTheme" @update:model-value="editingTheme = $event">
                     <AdminToolbar>
                       <template #left>
-                        <TabsList class="w-max justify-start">
-                          <TabsTrigger value="light" class="gap-2 h-8">
+                        <TabsList variant="track">
+                          <TabsTrigger value="light" class="gap-2">
                             <IconLightMode class="size-4" />
                             {{ $t('globals.terms.light') }}
                           </TabsTrigger>
-                          <TabsTrigger value="dark" class="gap-2 h-8">
+                          <TabsTrigger value="dark" class="gap-2">
                             <IconDarkMode class="size-4" />
                             {{ $t('globals.terms.dark') }}
                           </TabsTrigger>
@@ -901,7 +901,7 @@
                           @change="updateHomeApps"
                         >
                           <template #item="{ element: item, index }">
-                            <div class="flex min-w-0 items-start gap-2 p-3 border rounded-md">
+                            <div class="flex min-w-0 items-start gap-2 rounded-lg border p-3">
                               <div
                                 class="drag-handle shrink-0 cursor-move text-muted-foreground pt-2"
                               >
@@ -1149,7 +1149,7 @@
                         :title="$t('admin.inbox.livechat.showOfficeHoursInChat')"
                         :description="$t('admin.inbox.livechat.showOfficeHoursInChat.description')"
                         :checked="componentField.modelValue"
-                        @update:checked="handleChange"
+                        @update:checked="(shown) => showOfficeHours(shown, handleChange)"
                       />
                     </FormItem>
                   </FormField>
@@ -1206,7 +1206,7 @@
                 <Tabs :model-value="selectedUserTab" @update:model-value="selectedUserTab = $event">
                   <AdminToolbar>
                     <template #left>
-                      <TabsList class="w-max justify-start">
+                      <TabsList variant="track">
                         <TabsTrigger value="visitors">
                           {{ $t('admin.inbox.livechat.userSettings.visitors') }}
                         </TabsTrigger>
@@ -1663,13 +1663,13 @@ import {
 } from '@shared-ui/components/ui/accordion'
 import { RadioGroup, RadioGroupItem } from '@shared-ui/components/ui/radio-group'
 import { Label } from '@shared-ui/components/ui/label'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
-import IconLightMode from '~icons/material-symbols/light-mode-outline'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import Draggable from 'vuedraggable'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -1687,8 +1687,8 @@ const MIN_CONTRAST = 2
 const HEX_COLOR = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i
 // Widget page background shown when no explicit header color is set (mirrors --background in main.scss).
 const WIDGET_BG = { light: '#ffffff', dark: '#1a1a1e' }
-const DEFAULT_GRADIENT_START = '#2563eb'
-const DEFAULT_GRADIENT_END = '#1e40af'
+const DEFAULT_COLOR = '#1DAA61'
+const DEFAULT_GRADIENT_END = '#15603E'
 const DEFAULT_LAUNCHER_ICON_SCALE = 100
 const MASKED_SECRET = '••••••••••'
 
@@ -1931,7 +1931,7 @@ function normalizeMessenger(messenger = {}) {
 // Both modes start from the same branding; each can then be edited on its own.
 function defaultBranding() {
   return {
-    colors: { primary: '#2563eb' },
+    colors: { primary: DEFAULT_COLOR },
     logo_url: '',
     launcher: { logo_url: '', color: '#000000' },
     // The home header starts in the primary colour with white text, fading into the page.
@@ -1939,8 +1939,8 @@ function defaultBranding() {
       header_text_color: 'white',
       background: {
         type: 'solid',
-        color: '#2563eb',
-        gradient_start: DEFAULT_GRADIENT_START,
+        color: DEFAULT_COLOR,
+        gradient_start: DEFAULT_COLOR,
         gradient_end: DEFAULT_GRADIENT_END,
         image_url: ''
       },
@@ -2158,7 +2158,7 @@ const onBackgroundTypeChange = (type) => {
   if (!bg.gradient_start) {
     form.setFieldValue(
       `${brandingPath.value}.home_screen.background.gradient_start`,
-      DEFAULT_GRADIENT_START
+      DEFAULT_COLOR
     )
   }
   if (!bg.gradient_end) {
@@ -2242,6 +2242,12 @@ onMounted(async () => {
     helpFailed.value = true
   }
 })
+
+// Office hours after the assignment depend on the ones in the chat, and their switch is out of reach once those are off.
+const showOfficeHours = (shown, handleChange) => {
+  handleChange(shown)
+  if (!shown) form.setFieldValue('config.show_office_hours_after_assignment', false)
+}
 
 const onSubmit = form.handleSubmit(
   async (values) => {

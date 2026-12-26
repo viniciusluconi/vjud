@@ -25,7 +25,7 @@
           >
             <!-- WhatsApp's chevron in the top corner opens the same menu as a right-click. -->
             <div
-              class="pointer-events-none absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] transition-opacity duration-150 can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 focus-within:!opacity-100"
+              class="pointer-events-none absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] transition-opacity duration-75 ease-reveal can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 focus-within:!opacity-100"
               :class="{ '!opacity-100': menuOpen }"
               :style="{ background: `radial-gradient(at 100% 0%, var(--${bubbleColorClass}) 60%, transparent 80%)` }"
             >
@@ -42,7 +42,7 @@
             </div>
 
             <!-- Who wrote it, when someone else of the team did. -->
-            <p v-if="authorLine" class="mb-0.5 truncate text-[13px] font-medium leading-5 text-primary">
+            <p v-if="authorLine" class="truncate text-[12.8px] font-medium leading-[22px]" :style="{ color: personColor(authorLine) }">
               {{ authorLine }}
             </p>
 
@@ -83,7 +83,7 @@
                   <div
                     v-for="(part, index) in meta.parts || []"
                     :key="index"
-                    class="chat-bubble-out whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(11_20_26/0.13)]"
+                    class="chat-bubble-out whitespace-pre-wrap rounded-[7.5px] px-2.5 py-1.5 shadow-bubble"
                     v-html="formatWhatsAppText(part)"
                   />
                 </div>
@@ -197,17 +197,17 @@
         @close-auto-focus="onMenuClosed"
       >
         <div
-          class="flex w-[217px] flex-col gap-0.5 rounded-2xl border border-black/10 bg-popover p-1.5 text-popover-foreground shadow-[0_12px_16px_-4px_rgba(10,10,10,0.1),0_4px_6px_-2px_rgba(10,10,10,0.05)] dark:border-white/10"
+          :class="[MENU_SURFACE, 'flex w-max min-w-[183px] flex-col p-1']"
         >
-          <ContextMenuItem v-if="canWrite" :class="ITEM_CLASS" @select="replyPicked = true">
+          <ContextMenuItem v-if="canWrite" @select="replyPicked = true">
             <IconReply aria-hidden="true" />
             {{ t('conversation.message.reply') }}
           </ContextMenuItem>
-          <ContextMenuItem :class="ITEM_CLASS" @select="copy">
+          <ContextMenuItem @select="copy">
             <IconContentCopy aria-hidden="true" />
             {{ t('globals.terms.copy') }}
           </ContextMenuItem>
-          <ContextMenuItem v-if="contactRoute" :class="ITEM_CLASS" @select="router.push(contactRoute)">
+          <ContextMenuItem v-if="contactRoute" @select="router.push(contactRoute)">
             <IconChatBubble aria-hidden="true" />
             {{ t('aiThread.menu.openConversation') }}
           </ContextMenuItem>
@@ -221,15 +221,15 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconSchedule from '~icons/material-symbols/schedule-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconChatBubble from '~icons/material-symbols/chat-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import {
@@ -243,6 +243,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useAIThreadStore } from '@main/stores/aiThread'
 import { useUserStore } from '@main/stores/user'
+import { personColor } from '@shared-ui/utils/avatar'
 import { formatWhatsAppText } from '@main/features/conversation/message/whatsappFormat.js'
 import AIThreadQuote from './AIThreadQuote.vue'
 import {
@@ -256,14 +257,14 @@ import {
   threadMeta,
   threadOutcome
 } from './aiThread.js'
+import { MENU_SURFACE } from '@shared-ui/lib/surfaces'
 
 // WhatsApp's message menu: 36px rows with 12px corners inside a 16px-cornered panel, 18px icons.
-const ITEM_CLASS = 'min-h-9 gap-3 rounded-xl px-2.5 text-sm [&>svg]:size-[18px] cursor-pointer'
 const TONE_CLASSES = {
   done: 'font-medium text-primary',
   waiting: 'font-medium text-foreground',
   muted: 'text-muted-foreground',
-  warning: 'font-medium text-warning-600'
+  warning: 'font-medium text-warning'
 }
 const TONE_ICONS = { done: IconCheckCircle, waiting: IconSchedule, muted: IconInfo, warning: IconWarning }
 // The buttons that move things forward; cancelling and forgetting stay quiet.

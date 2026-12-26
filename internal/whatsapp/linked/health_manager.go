@@ -1,6 +1,7 @@
 package linked
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -50,8 +51,11 @@ func (m *Manager) connectionVerdict(inboxID int) Verdict {
 		return allowed
 	}
 	m.mu.Lock()
-	detail := s.err
+	detail, stopped := s.err, s.stopped
 	m.mu.Unlock()
+	if stopped {
+		return Verdict{Code: BlockAwaitingConfirmation, Kind: ConnectionStopped, Detail: detail}
+	}
 	return Verdict{Code: BlockNotConnected, Detail: detail, AutoResume: true}
 }
 
@@ -61,7 +65,7 @@ func (m *Manager) Health(inboxID int) Health {
 }
 
 // ConfirmResume lets the linked device send again after restrictions that are
-// over, and reconnects a device a ban left disconnected. by names the admin.
+// over, and reconnects a device a ban or WhatsApp left disconnected. by names the admin.
 func (m *Manager) ConfirmResume(inboxID int, by string) error {
 	if err := m.health.confirm(inboxID, by); err != nil {
 		return err
@@ -71,11 +75,7 @@ func (m *Manager) ConfirmResume(inboxID int, by string) error {
 	m.mu.Unlock()
 	if ok && !s.client.IsConnected() && s.client.Store.ID != nil {
 		m.setState(s, StateConnecting, "")
-		go func() {
-			if err := s.client.Connect(); err != nil {
-				m.lo.Error("error reconnecting whatsapp linked device after resuming", "inbox_id", inboxID, "error", err)
-			}
-		}()
+		go m.connect(inboxID, s)
 	}
 	return nil
 }
@@ -110,12 +110,12 @@ func (m *Manager) ReportWebhook(inboxID int, field, event, detail string, until 
 
 // watchHealth checks the delivery rate of every linked number and releases
 // expired throttles, so both are logged when they happen and not at the next send.
-func (m *Manager) watchHealth() {
+func (m *Manager) watchHealth(stop context.Context) {
 	t := time.NewTicker(healthCheckInterval)
 	defer t.Stop()
 	for {
 		select {
-		case <-m.ctx.Done():
+		case <-stop.Done():
 			return
 		case <-t.C:
 		}
@@ -128,7 +128,7 @@ func (m *Manager) watchHealth() {
 		for _, id := range ids {
 			total, undelivered, err := deliveryCounts(m.ctx, m.db, id)
 			if err != nil {
-				if m.ctx.Err() == nil {
+				if stop.Err() == nil {
 					m.lo.Error("error counting whatsapp linked device deliveries", "inbox_id", id, "error", err)
 				}
 				continue

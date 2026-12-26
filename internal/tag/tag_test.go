@@ -1,8 +1,10 @@
 package tag
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	"github.com/zerodha/logf"
 )
@@ -122,5 +124,32 @@ func TestGetByIDs(t *testing.T) {
 	}
 	if len(empty) != 0 {
 		t.Fatalf("GetByIDs with no ids returned %d tags, want none", len(empty))
+	}
+}
+
+func TestRenameRefusals(t *testing.T) {
+	mgr := newTestManager(t)
+	taken, err := mgr.Create("taken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := mgr.Create("other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		id   int
+		want string
+	}{
+		"another tag's name": {other.ID, envelope.ConflictError},
+		"tag that is gone":   {99999999, envelope.NotFoundError},
+	} {
+		var got envelope.Error
+		if _, err := mgr.Update(tc.id, taken.Name); tc.id == other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if _, err := mgr.Update(tc.id, "free"); tc.id != other.ID && (!errors.As(err, &got) || got.ErrorType != tc.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
 	}
 }

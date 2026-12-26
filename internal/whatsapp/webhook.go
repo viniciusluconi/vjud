@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 )
 
 type WebhookPayload struct {
@@ -107,9 +109,28 @@ type WebhookMetadata struct {
 
 type WebhookContact struct {
 	Profile struct {
-		Name string `json:"name"`
+		Name     string `json:"name"`
+		Username string `json:"username"`
 	} `json:"profile"`
-	WAID string `json:"wa_id"`
+	WAID   string `json:"wa_id"`
+	UserID string `json:"user_id"`
+}
+
+// contactNames is the name of each contact of a delivery, by number and by user ID.
+func contactNames(contacts []WebhookContact) map[string]string {
+	names := make(map[string]string, 2*len(contacts))
+	for _, ct := range contacts {
+		for _, id := range []string{ct.WAID, ct.UserID} {
+			if id != "" {
+				names[id] = ct.name()
+			}
+		}
+	}
+	return names
+}
+
+func (c WebhookContact) name() string {
+	return firstNonEmptyStr(c.Profile.Name, c.Profile.Username)
 }
 
 type WebhookMessage struct {
@@ -118,7 +139,7 @@ type WebhookMessage struct {
 	Timestamp string `json:"timestamp"`
 	Type      string `json:"type"`
 
-	// Coexistence: echoes carry the recipient, history the sender's user ID.
+	// Coexistence: echoes carry the recipient. The user IDs also come alone, when the contact's number is hidden.
 	To         string `json:"to,omitempty"`
 	ToUserID   string `json:"to_user_id,omitempty"`
 	FromUserID string `json:"from_user_id,omitempty"`
@@ -183,6 +204,9 @@ type WebhookMessage struct {
 		WAID     string `json:"wa_id,omitempty"`
 		NewWAID  string `json:"new_wa_id,omitempty"`
 		Customer string `json:"customer,omitempty"`
+
+		UserID         string `json:"user_id,omitempty"`
+		PreviousUserID string `json:"previous_user_id,omitempty"`
 	} `json:"system,omitempty"`
 
 	Reaction *struct {
@@ -212,6 +236,7 @@ type WebhookStatus struct {
 	Status       string         `json:"status"`
 	Timestamp    string         `json:"timestamp"`
 	RecipientID  string         `json:"recipient_id"`
+	CallbackData string         `json:"biz_opaque_callback_data"`
 	Errors       []WebhookError `json:"errors,omitempty"`
 	Conversation any            `json:"conversation,omitempty"`
 	Pricing      any            `json:"pricing,omitempty"`
@@ -246,16 +271,15 @@ func (p *WebhookPayload) ExtractMessages() []ParsedMessage {
 			if c.Field != "messages" {
 				continue
 			}
-			namesByWAID := make(map[string]string, len(c.Value.Contacts))
-			for _, ct := range c.Value.Contacts {
-				namesByWAID[ct.WAID] = ct.Profile.Name
-			}
+			names := contactNames(c.Value.Contacts)
 			for _, m := range c.Value.Messages {
-				contactName, ok := namesByWAID[m.From]
+				contactName, ok := names[firstNonEmptyStr(m.From, m.FromUserID)]
 				if !ok && len(c.Value.Contacts) == 1 {
-					contactName = c.Value.Contacts[0].Profile.Name
+					contactName = c.Value.Contacts[0].name()
 				}
-				out = append(out, parseWebhookMessage(m, contactName, c.Value.Metadata.PhoneNumberID))
+				pm := parseWebhookMessage(m, contactName, c.Value.Metadata.PhoneNumberID)
+				pm.ContactUserID = m.FromUserID
+				out = append(out, pm)
 			}
 		}
 	}
@@ -271,12 +295,9 @@ func (p *WebhookPayload) ExtractEchoes() []ParsedMessage {
 			if c.Field != "smb_message_echoes" {
 				continue
 			}
-			namesByWAID := make(map[string]string, len(c.Value.Contacts))
-			for _, ct := range c.Value.Contacts {
-				namesByWAID[ct.WAID] = ct.Profile.Name
-			}
+			names := contactNames(c.Value.Contacts)
 			for _, m := range c.Value.MessageEchoes {
-				pm := parseWebhookMessage(m, namesByWAID[m.To], c.Value.Metadata.PhoneNumberID)
+				pm := parseWebhookMessage(m, names[firstNonEmptyStr(m.To, m.ToUserID)], c.Value.Metadata.PhoneNumberID)
 				pm.From = m.To
 				pm.ContactUserID = m.ToUserID
 				pm.Outgoing = true
@@ -314,7 +335,8 @@ func (p *WebhookPayload) ExtractHistory() ([]ParsedMessage, []ParsedHistoryError
 						pm.ContactUserID = th.Context.UserID
 						// Only messages from the contact carry from_user_id.
 						pm.Outgoing = m.FromUserID == "" && (m.From == businessNumber || (contact != "" && m.From != contact))
-						if contact != "" {
+						// The thread names the contact. Without a number, From would be the business's own.
+						if contact != "" || pm.Outgoing {
 							pm.From = contact
 						}
 						out = append(out, pm)
@@ -473,6 +495,8 @@ func parseWebhookMessage(m WebhookMessage, contactName, phoneNumberID string) Pa
 		if m.System != nil {
 			pm.SystemType = m.System.Type
 			pm.SystemNewWAID = firstNonEmptyStr(m.System.NewWAID, m.System.WAID)
+			pm.SystemNewUserID = m.System.UserID
+			pm.SystemPreviousUserID = m.System.PreviousUserID
 			pm.Text = m.System.Body
 		}
 	case "edit":
@@ -488,7 +512,21 @@ func parseWebhookMessage(m WebhookMessage, contactName, phoneNumberID string) Pa
 			pm.RevokeOfID = m.Revoke.OriginalMessageID
 		}
 	}
+	// PostgreSQL refuses a NUL, which would keep the message out of the app for good.
+	for _, text := range []*string{&pm.Text, &pm.Caption, &pm.Filename, &pm.ContactName, &pm.ReactionEmoji} {
+		*text = stringutil.SanitizeUTF8(*text)
+	}
 	return pm
+}
+
+// ContactID is what identifies the contact: the number or, when WhatsApp hides it, the user ID.
+func (m ParsedMessage) ContactID() string {
+	return firstNonEmptyStr(m.From, m.ContactUserID)
+}
+
+// IsUserID reports whether a contact's identifier is a WhatsApp user ID ("BR.1349…") and not a number.
+func IsUserID(identifier string) bool {
+	return strings.Contains(identifier, ".")
 }
 
 func (p *WebhookPayload) ExtractStatuses() []ParsedStatus {
@@ -500,9 +538,10 @@ func (p *WebhookPayload) ExtractStatuses() []ParsedStatus {
 			}
 			for _, s := range c.Value.Statuses {
 				ps := ParsedStatus{
-					MessageID: s.ID,
-					Status:    s.Status,
-					Timestamp: parseUnixSeconds(s.Timestamp),
+					MessageID:   s.ID,
+					MessageUUID: s.CallbackData,
+					Status:      s.Status,
+					Timestamp:   parseUnixSeconds(s.Timestamp),
 				}
 				if len(s.Errors) > 0 {
 					err := s.Errors[0]

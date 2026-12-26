@@ -28,6 +28,7 @@ const REFRESH = 120_000
 
 const PATHS: Record<ListKind, (id?: number) => string> = {
   all: () => '/conversations/all',
+  unread: () => '/conversations/all',
   assigned: () => '/conversations/assigned',
   unassigned: () => '/conversations/unassigned',
   mentioned: () => '/conversations/mentioned',
@@ -60,6 +61,7 @@ async function readPage({ list, inbox }: OpenList, page: number, signal?: AbortS
       page_size: PAGE_SIZE,
       order_by: 'conversations.last_message_at',
       order: 'desc',
+      unread: list.kind === 'unread' || undefined,
       filters: inbox ? JSON.stringify([filter]) : undefined
     },
     signal
@@ -73,9 +75,10 @@ export const listQuery = (open: OpenList) =>
   queryOptions<ListData>({
     queryKey: listKey(open),
     queryFn: async ({ signal, queryKey }) => {
-      const before = queryClient.getQueryData<ListData>(queryKey)
+      const known = () => withoutGone(queryClient.getQueryData<ListData>(queryKey), open)
+      const before = known()
       const page = await readPage(open, 1, signal)
-      return joinFirstPage(page, before, queryClient.getQueryData<ListData>(queryKey))
+      return joinFirstPage(page, before, known())
     },
     placeholderData: () => startingRows(open),
     refetchInterval: REFRESH,
@@ -100,8 +103,19 @@ export async function readMore(open: OpenList, loaded: number) {
   while (page.results.length >= PAGE_SIZE && isKnown(open, page.results)) {
     page = await readPage(open, ++number)
   }
-  queryClient.setQueryData<ListData>(listKey(open), (data) => data && joinNextPage(data, page))
+  queryClient.setQueryData<ListData>(listKey(open), (data) => {
+    const known = withoutGone(data, open)
+    return known && joinNextPage(known, page)
+  })
 }
+
+/** How many conversations have something not read, up to 100. An older server does not say it. */
+export const countsQuery = queryOptions({
+  queryKey: ['contagens'],
+  queryFn: ({ signal }) =>
+    api.get<{ unread?: number }>('/api/v1/conversations/sidebar-counts', { signal }),
+  refetchInterval: REFRESH
+})
 
 /** startOver keeps only the first page, just read, so what left the list further down goes too. */
 export const startOver = (open: OpenList) =>
@@ -183,14 +197,18 @@ export const inOrder = (rows: ConversationListItem[]): ConversationListItem[] =>
  * belongs tells whether a conversation is part of a list, as far as the app can know: only the server
  * decides on the mentions and on the filters of a view.
  */
-export function belongs(row: Assignment, list: ListRef, me: number | undefined): boolean {
+export function belongs(row: Belonging, list: ListRef, me: number | undefined): boolean {
+  if (list.kind === 'unread') return row.unread_message_count > 0
   if (list.kind === 'assigned') return row.assigned_user_id === me
   if (list.kind === 'unassigned') return !row.assigned_user_id && !row.assigned_team_id
   if (list.kind === 'team') return row.assigned_team_id === list.id && !row.assigned_user_id
   return true
 }
 
-type Assignment = Pick<ConversationListItem, 'assigned_user_id' | 'assigned_team_id'>
+type Belonging = Pick<
+  ConversationListItem,
+  'assigned_user_id' | 'assigned_team_id' | 'unread_message_count'
+>
 
 /** cameBy tells whether a conversation is of an inbox: a row brings the inbox's name and channel, and not its id. */
 export function cameBy(row: ConversationListItem, inbox: number): boolean {
@@ -210,6 +228,20 @@ export const shownRows = (
   list: ListRef,
   me: number | undefined
 ): ConversationListItem[] => inOrder(rowsOf(data).filter((row) => belongs(row, list, me)))
+
+/**
+ * hasMoreRows tells whether the server has others. What left the list since it was read, as a conversation given to
+ * someone else, is out of sight but still in the total: it goes when the server is asked again.
+ */
+export const hasMoreRows = (data: ListData | undefined) => rowsOf(data).length < totalOf(data)
+
+/** withoutGone takes out what left the list since it was read, before something new is joined to it. */
+function withoutGone(data: ListData | undefined, { list }: OpenList): ListData | undefined {
+  const me = useSession.getState().agent?.id
+  const rows = rowsOf(data)
+  const there = rows.filter((row) => belongs(row, list, me))
+  return data && there.length < rows.length ? withRows(data, there) : data
+}
 
 /** loadedRows are the conversations of every list in memory, each once. */
 export function loadedRows(): ConversationListItem[] {

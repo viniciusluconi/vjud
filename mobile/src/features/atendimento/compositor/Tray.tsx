@@ -35,26 +35,26 @@ export interface TrayItem {
 export const fileItems = (onChoose: TrayActions['onChoose']): TrayItem[] => [
   {
     icon: 'photo-library-rounded',
-    color: 'primary',
+    color: 'attachBlue',
     label: t('app.composer.photos'),
     name: t('conversation.attach.media'),
     onPress: () => onChoose('media')
   },
   {
     icon: 'photo-camera-rounded',
-    color: 'foreground',
+    color: 'attachPink',
     label: t('app.composer.camera'),
     onPress: () => onChoose('camera')
   },
   {
     icon: 'draft-rounded',
-    color: 'avatarSkyBlueContent',
+    color: 'attachPurple',
     label: t('conversation.attach.document'),
     onPress: () => onChoose('document')
   },
   {
     icon: 'headphones-rounded',
-    color: 'avatarOrangeContent',
+    color: 'attachOrange',
     label: t('conversation.attach.audio'),
     onPress: () => onChoose('audio')
   }
@@ -63,7 +63,7 @@ export const fileItems = (onChoose: TrayActions['onChoose']): TrayItem[] => [
 /** templateItem sends a template approved by Meta, which goes when nothing else does. */
 export const templateItem = (onTemplate: () => void): TrayItem => ({
   icon: 'chat-rounded',
-  color: 'avatarGreenContent',
+  color: 'attachTeal',
   label: t('globals.terms.template', 1),
   name: t('globals.messages.sendTemplate'),
   onPress: onTemplate
@@ -80,7 +80,7 @@ export function itemsOf(
     isWhatsAppReply && onTemplate !== undefined && templateItem(onTemplate),
     {
       icon: 'bolt-rounded',
-      color: 'avatarYellowContent',
+      color: 'attachYellow',
       label: t('globals.terms.macro', 1),
       name: t('actions.applyMacro'),
       onPress: () => void composer.askMacro()
@@ -88,14 +88,14 @@ export function itemsOf(
     canReply &&
       canNote && {
         icon: isNote ? 'chat-bubble-rounded' : 'lock-rounded',
-        color: isNote ? 'primary' : 'warning',
+        color: isNote ? 'attachTeal' : 'warning',
         label: isNote ? t('globals.terms.reply', 1) : t('globals.terms.privateNote', 1),
         disabled: generating,
         onPress: () => composer.switchTo(isNote ? 'reply' : 'private_note')
       },
     !isNote && {
       icon: 'auto-awesome-rounded',
-      color: 'avatarPurpleContent',
+      color: 'attachSky',
       label: t('app.composer.aiReply'),
       name: t('replyBox.generateReply'),
       disabled: generating,
@@ -209,8 +209,8 @@ export function Tray({
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  // The colour and the corners of the iPhone's keyboard, whose place it takes.
+const useStyles = createStyles((colors, { scheme }) => ({
+  // It takes the place of the iPhone's keyboard, with its corners, and nothing is seen through it.
   tray: {
     position: 'absolute',
     top: '100%',
@@ -220,7 +220,7 @@ const useStyles = createStyles((colors) => ({
     borderTopLeftRadius: 27,
     borderTopRightRadius: 27,
     borderCurve: 'continuous',
-    backgroundColor: colors.chatHoverStrong
+    backgroundColor: scheme === 'dark' ? colors.card : colors.page
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: space(6), rowGap: 22 },
   item: { alignItems: 'center', gap: 9, paddingHorizontal: 2 },
@@ -230,7 +230,7 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: CIRCLE / 2,
-    backgroundColor: colors.card
+    backgroundColor: scheme === 'dark' ? colors.accent : colors.card
   },
   pressed: { opacity: 0.5 },
   disabled: { opacity: 0.4 }

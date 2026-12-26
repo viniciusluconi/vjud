@@ -119,13 +119,13 @@ def testar_listas_e_prazo(pid, usuario_id):
     db.executar("UPDATE processos SET bloqueado_por=NULL, status='concluido' WHERE id=?", (pid,))   # livre e fora da Mesa
     assert NUM not in {i["numero"] for i in telas.listar_fila("projudi")}
     # Intimação aberta pelo app e protocolo que falhou depois: o prazo corre. A fila reproduz o tribunal (no Projudi, o
-    # processo aparece em Aguardando cumprimento); fora da lista do tribunal, ele não aparece, mas o aviso continua.
+    # processo aparece em Aguardando cumprimento); fora da lista do tribunal, a intimação já foi cumprida e não há aviso.
     r = pipeline.carregar(pid)
     db.executar("INSERT INTO protocolos_projudi(processo_id, assinatura, versao, usuario_id, titular, digital, tipo, estado, "
                 "ciencia, mensagem, atualizado_em) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, r["assinatura"], 1, usuario_id, "T", "d", "manifestacao", "falhou", 1, "Falhou.", db.agora()))
     assert NUM not in {i["numero"] for i in telas.listar_fila("projudi")}
-    assert telas.detalhe(pid)["prazo_correndo"]
+    assert not telas.detalhe(pid)["prazo_correndo"]
     assert telas.estado_listas()["projudi"]["total"] == 1
     pipeline.gravar_lista("projudi", [{"numero": NUM, "intimacoes": [{"evento": "Despacho", "situacao": "cumprimento"}]},
                                       {"numero": outro, "intimacoes": [{"evento": "Decisão"}]}], [], "ok")

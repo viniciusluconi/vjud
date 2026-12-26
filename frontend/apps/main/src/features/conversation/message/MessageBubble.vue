@@ -18,6 +18,7 @@
           @more-reactions="openReactionPicker"
           @forward="startForward"
           @copy="copyText"
+          @download="downloadFiles"
           @delete-note="alertOpen = true"
         >
         <!-- As in WhatsApp, the first bubble of a run has a tail at its top corner. -->
@@ -25,7 +26,6 @@
           ref="frameEl"
           class="relative w-fit max-w-full"
           :class="{
-            'opacity-50 animate-pulse': isOutgoing && message.status === 'pending',
             'mb-5': reactions.length > 0
           }"
           @contextmenu.capture="keepNativeMenuForSelection"
@@ -45,7 +45,7 @@
             <!-- WhatsApp's chevron in the top corner, over a fade of the bubble's colour. -->
             <div
               v-if="showMenuButton"
-              class="pointer-events-none absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] transition-opacity duration-150 can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 focus-within:!opacity-100"
+              class="pointer-events-none absolute right-[3px] top-[3px] z-10 flex h-[27px] w-[42px] items-start justify-end rounded-tr-[5px] transition-opacity duration-75 ease-reveal can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 focus-within:!opacity-100"
               :class="{ '!opacity-100': menuOpen }"
               :style="chevronBackdrop"
             >
@@ -65,8 +65,9 @@
             <!-- Who wrote it, named inside the bubble as WhatsApp does in groups; not the contact. -->
             <p
               v-if="showAuthor"
-              class="mb-0.5 truncate text-[13px] font-medium leading-5 text-primary"
-              :class="{ 'px-1 pt-0.5': hasMedia }"
+              class="truncate text-[12.8px] font-medium leading-[22px]"
+              :class="{ 'px-1': hasMedia }"
+              :style="{ color: authorColor }"
             >
               <router-link v-if="authorRoute" :to="authorRoute" class="hover:underline">
                 {{ getFullName }}
@@ -116,6 +117,12 @@
                 @resize="layoutStatus"
               />
 
+              <MissingMedia
+                v-if="message.meta?.wa_media_missing"
+                :missing="message.meta.wa_media_missing"
+                :class="{ 'mb-1': !hasText }"
+              />
+
               <!-- Message Content -->
               <div
                 v-if="message.meta?.wa_unsupported"
@@ -124,7 +131,7 @@
                 {{ isOutgoing ? message.content : t('conversation.whatsapp.unsupportedMessage') }}
               </div>
               <div
-                v-else
+                v-else-if="!message.meta?.wa_media_missing?.notice"
                 ref="contentWrapperEl"
                 class="relative"
                 :class="{
@@ -165,22 +172,23 @@
                   <button
                     type="button"
                     @click="isExpanded = true"
-                    class="pointer-events-auto flex items-center gap-1.5 text-xs font-medium text-foreground bg-accent hover:bg-accent/80 border border-border rounded-full px-3 py-1 mb-1 transition-colors duration-200"
+                    class="pointer-events-auto mb-1 flex h-7 items-center gap-1.5 rounded-full bg-popover px-3 text-xs font-semibold text-primary shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <IconOpenInFull class="size-3" />
+                    <IconOpenInFull class="size-3.5" aria-hidden="true" />
                     {{ t('globals.terms.expand') }}
                   </button>
                 </div>
               </div>
 
               <!-- Quoted Text Toggle (incoming only) -->
-              <div
+              <button
                 v-if="!isOutgoing && hasQuotedContent"
+                type="button"
                 @click="toggleQuote"
-                class="text-xs cursor-pointer text-muted-foreground px-2 py-1 w-max hover:bg-muted hover:text-foreground rounded-full transition-colors duration-200"
+                class="w-max rounded-full px-2 py-1 text-xs text-muted-foreground outline-none can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {{ showQuotedText ? t('conversation.hideQuotedText') : t('conversation.showQuotedText') }}
-              </div>
+              </button>
 
               <!-- Email keeps its files below the text. -->
               <BubbleAttachmentPreview
@@ -202,9 +210,6 @@
 
               <!-- CSAT Response -->
               <CSATResponseDisplay :message="message" />
-
-              <!-- Spinner for Pending Messages (outgoing only) -->
-              <Spinner v-if="pendingSpinner" size="sm" />
             </template>
 
             <!-- Time, then status icons on outgoing messages: on the last text line when it has room,
@@ -219,12 +224,19 @@
               <span v-if="isEdited">{{ t('conversation.message.edited') }}</span>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <time :datetime="message.created_at" class="tabular-nums">{{ messageTime }}</time>
+                  <time :datetime="messageSentAt(message)" class="tabular-nums">{{ messageTime }}</time>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>{{ formatFullTimestamp(message.created_at) }}</p>
+                  <p>{{ fullTime }}</p>
                 </TooltipContent>
               </Tooltip>
+              <!-- Until the server takes it, WhatsApp shows a clock where the ticks go. -->
+              <IconSchedule
+                v-if="showsClock"
+                class="size-4"
+                role="img"
+                :aria-label="t('conversation.message.sending')"
+              />
               <Tooltip v-if="deliveryStatus">
                 <TooltipTrigger :aria-label="deliveryStatusLabel">
                   <IconDoneAll class="size-4"
@@ -271,11 +283,16 @@
                   <p class="max-w-xs break-words">{{ sendFailureReason }}</p>
                 </TooltipContent>
               </Tooltip>
-              <IconReplay
-                @click="retryMessage(message)"
-                class="size-3 cursor-pointer text-muted-foreground hover:text-foreground transition-colors duration-200"
+              <button
                 v-if="showRetry"
-              />
+                type="button"
+                class="rounded-full text-muted-foreground outline-none can-hover:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="t('globals.terms.tryAgain')"
+                :title="t('globals.terms.tryAgain')"
+                @click="retryMessage(message)"
+              >
+                <IconReplay class="size-3" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -289,7 +306,7 @@
                 <PopoverTrigger as-child>
                   <button
                     type="button"
-                    class="invisible flex size-[26px] items-center justify-center rounded-full bg-card text-muted-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none transition-opacity duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring can-hover:visible can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 can-hover:focus-visible:opacity-100"
+                    class="invisible flex size-[26px] items-center justify-center rounded-full bg-[var(--chat-composer)] text-muted-foreground shadow-[0_1px_4px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.1)] outline-none transition-opacity duration-75 focus-visible:ring-2 focus-visible:ring-ring can-hover:visible can-hover:opacity-0 can-hover:group-hover/msg:opacity-100 can-hover:focus-visible:opacity-100"
                     :class="{ '!visible !opacity-100': reactOpen }"
                     :aria-label="t('conversation.message.react')"
                     @click="reactPicker = false"
@@ -316,11 +333,11 @@
             </PopoverContent>
           </Popover>
 
-          <!-- Reactions hang off the bubble's bottom edge, 6px in from its outer corner. -->
+          <!-- Reactions hang off the bubble's bottom edge, 8px in from its outer corner. -->
           <div
             v-if="reactions.length > 0"
-            class="absolute top-full z-[1] -mt-[5px]"
-            :class="isOutgoing ? 'right-1.5' : 'left-1.5'"
+            class="absolute top-full z-[1] -mt-1"
+            :class="isOutgoing ? 'right-2' : 'left-2'"
           >
             <MessageReactions
               :reactions="reactions"
@@ -357,19 +374,20 @@ import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch, inject } fr
 import { useConversationStore } from '@main/stores/conversation'
 import { useUserStore } from '@main/stores/user'
 import { useI18n } from 'vue-i18n'
-import IconBlock from '~icons/material-symbols/block-outline'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconDoneAll from '~icons/material-symbols/done-all-outline'
-import IconError from '~icons/material-symbols/error-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline'
-import IconLock from '~icons/material-symbols/lock-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
-import IconReplay from '~icons/material-symbols/replay-outline'
-import IconSmartphone from '~icons/material-symbols/smartphone-outline'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
+import IconLock from '~icons/material-symbols/lock-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/mobile-outline-rounded'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import {
   AlertDialog,
@@ -382,13 +400,15 @@ import {
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { Spinner } from '@shared-ui/components/ui/spinner'
+import { personColor } from '@shared-ui/utils/avatar'
 import { formatFullTimestamp } from '@shared-ui/utils/datetime.js'
+import { startDownloads } from '@shared-ui/utils/file'
 import { Letter } from 'vue-letter'
 import { allowedCssProperties } from 'lettersanitizer'
 import { mediaEntry } from '@main/features/conversation/media/mediaGallery'
 import { useMediaViewerStore } from '@main/stores/mediaViewer'
 import BubbleAttachmentPreview from '@main/features/conversation/message/attachment/BubbleAttachmentPreview.vue'
+import MissingMedia from '@main/features/conversation/message/attachment/MissingMedia.vue'
 import MessageEnvelope from './MessageEnvelope.vue'
 import CSATResponseDisplay from './CSATResponseDisplay.vue'
 import AISuggestionActions from './AISuggestionActions.vue'
@@ -396,12 +416,13 @@ import { hasAISuggestion } from './aiSuggestion.js'
 import api from '@main/api'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { getMessageDeliveryStatus } from './messageDeliveryStatus.js'
+import { bubbleTime, messageSentAt } from './messageTime.js'
 import { formatWhatsAppText } from './whatsappFormat.js'
 import { groupAttachments, isStickerMessage } from './attachment/attachmentKinds.js'
-import { delayedLoading } from '@main/utils/delayed-loading'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
+import { handleHTTPError } from '@shared-ui/utils/http.js'
 import MessageContextMenu from './MessageContextMenu.vue'
 import MessageReactionBar from './MessageReactionBar.vue'
 import MessageReactions from './MessageReactions.vue'
@@ -479,20 +500,7 @@ const aiAssistantRoute = computed(() => {
 })
 
 const isOutgoing = computed(() => props.direction === 'outgoing')
-const pendingSpinner = ref(false)
-
-watch(
-  () => isOutgoing.value && props.message.status === 'pending',
-  (pending, _, onCleanup) => {
-    if (!pending) {
-      pendingSpinner.value = false
-      return
-    }
-    const guard = delayedLoading(pendingSpinner, 'value', 100 /** delayMs **/, 0 /** minVisibleMs **/)
-    onCleanup(guard.cancel)
-  },
-  { immediate: true }
-)
+const showsClock = computed(() => isOutgoing.value && props.message.status === 'pending' && !isDeleted.value)
 
 const getFullName = computed(() => {
   const author = props.message.author ?? {}
@@ -500,6 +508,9 @@ const getFullName = computed(() => {
   const lastName = author.last_name ?? ''
   return `${firstName} ${lastName}`.trim()
 })
+
+// Their name has the colour of their photo's placeholder, as in WhatsApp.
+const authorColor = computed(() => personColor(getFullName.value))
 
 // As in a one-to-one WhatsApp chat the header names the contact, so only other authors are named.
 const isFromContact = computed(() => {
@@ -526,10 +537,11 @@ const authorRoute = computed(() => {
   return null
 })
 
-const messageTime = computed(() => {
-  const date = new Date(props.message.created_at)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+const messageTime = computed(() => bubbleTime(props.message, locale.value))
+const fullTime = computed(() => {
+  const arrived = formatFullTimestamp(props.message.created_at)
+  const sent = props.message.meta?.sent_at
+  return sent ? t('conversation.message.sentLate', { sent: formatFullTimestamp(sent), arrived }) : arrived
 })
 
 const allowedSchemas = ['cid', 'https', 'http', 'mailto']
@@ -557,7 +569,7 @@ const nonInlineAttachments = computed(() =>
 
 const formattedText = computed(() => formatWhatsAppText(sanitizedContent.value))
 const hasText = computed(() => {
-  if (props.message.meta?.wa_unsupported) return false
+  if (props.message.meta?.wa_unsupported || props.message.meta?.wa_media_missing?.notice) return false
   const content = sanitizedContent.value
   if (props.message.content_type === 'text' || props.message.meta?.is_csat) return !!content.trim()
   // The editor sends an empty paragraph when only a file goes out.
@@ -649,7 +661,7 @@ const statusClasses = computed(() => {
   if (statusOnMedia.value) return 'chat-media-meta absolute bottom-[7px] right-[9px] mt-0 text-white'
   return ['text-muted-foreground', hasMedia.value ? 'mb-0.5 mr-1' : '-mb-[5px]']
 })
-const readTickClass = computed(() => (statusOnMedia.value ? 'chat-tick-read-on-media' : 'text-primary'))
+const readTickClass = computed(() => (statusOnMedia.value ? 'chat-tick-read-on-media' : 'chat-tick-read'))
 const isDeleted = computed(() => !!props.message.meta?.deleted_at)
 const canDeleteNote = computed(
   () =>
@@ -671,8 +683,12 @@ const sendFailureReason = computed(() =>
   props.message.status === 'failed' ? props.message.meta?.provider_failure_reason : null
 )
 
-const retryMessage = (msg) => {
-  api.retryMessage(convStore.current.uuid, msg.uuid)
+const retryMessage = async (msg) => {
+  try {
+    await api.retryMessage(msg.conversation_uuid || convStore.current.uuid, msg.uuid)
+  } catch (error) {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { variant: 'destructive', description: handleHTTPError(error).message })
+  }
 }
 
 // What WhatsApp lets the agent do with this message: reply quoting it, react, forward, copy.
@@ -691,7 +707,9 @@ const reactOpen = ref(false)
 const reactPicker = ref(false)
 
 const showMenuButton = computed(
-  () => !isDeleted.value && (capabilities.value.menu || capabilities.value.forward || canDeleteNote.value)
+  () =>
+    !isDeleted.value &&
+    (capabilities.value.menu || capabilities.value.download || capabilities.value.forward || canDeleteNote.value)
 )
 // Over a picture at the top of the bubble the chevron is white on a dark fade, as in WhatsApp.
 const chevronOnMedia = computed(
@@ -739,6 +757,8 @@ const startReply = () => messageActions.startReply(convStore.current?.uuid, prop
 
 // The dialog opens once the menu has closed: the menu's focus trap would otherwise
 // take focus back from the dialog's search field.
+const downloadFiles = () => startDownloads(nonInlineAttachments.value)
+
 const startForward = () => {
   const conversationUUID = convStore.current?.uuid
   setTimeout(() => messageActions.startForward(conversationUUID, props.message), 0)
@@ -859,10 +879,14 @@ const columnEl = ref(null)
 const bubbleEl = ref(null)
 const statusEl = ref(null)
 const statusMarginTop = ref(null)
+// What stands beside the last line, at its right: the photo of a received voice message.
+const statusInset = ref(0)
 const bubbleMinWidth = ref(null)
 
 const statusStyle = computed(() =>
-  statusMarginTop.value === null ? {} : { marginTop: `${statusMarginTop.value}px` }
+  statusMarginTop.value === null
+    ? {}
+    : { marginTop: `${statusMarginTop.value}px`, marginRight: statusInset.value ? `${statusInset.value}px` : undefined }
 )
 // Pulling the icons up leaves the content's bottom margin past the bubble's end;
 // hiding vertical overflow keeps that from showing a scrollbar.
@@ -881,7 +905,6 @@ const canInlineStatus = computed(
     !props.message.meta?.is_csat &&
     !isSticker.value &&
     !statusOnMedia.value &&
-    !pendingSpinner.value &&
     !(isExpandable.value && !isExpanded.value) &&
     // The suggestion buttons sit between the text and the time.
     !showAISuggestion.value &&
@@ -901,8 +924,8 @@ const isStatusLineText = (node) =>
   !node.parentElement?.classList.contains(STATUS_SPACER_CLASS) &&
   !node.parentElement?.closest('[data-status-ignore]')
 
-// lastLineRect returns the box of the last rendered line of text in root.
-const lastLineRect = (root) => {
+// lastLine returns the box of the last rendered line of text in root, and how much of its right is taken.
+const lastLine = (root) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => (isStatusLineText(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
   })
@@ -912,18 +935,21 @@ const lastLineRect = (root) => {
   const range = document.createRange()
   range.selectNodeContents(last)
   const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0)
-  return rects[rects.length - 1] || null
+  const line = rects[rects.length - 1]
+  if (!line) return null
+  return { line, inset: Number(last.parentElement?.closest('[data-status-inset]')?.dataset.statusInset) || 0 }
 }
 
 // roomOnLastLine returns the free width right of the last text line, or null
 // when the last line is not the bottom of the content.
 const roomOnLastLine = (content) => {
-  const line = lastLineRect(content)
-  if (!line) return null
+  const last = lastLine(content)
+  if (!last) return null
+  const { line, inset } = last
   const box = content.getBoundingClientRect()
   // A clamped text still measures the lines it hides, which end past the bottom of the content.
   if (Math.abs(box.bottom - line.bottom) > STATUS_LAST_LINE_TOLERANCE_PX) return null
-  return { line, room: box.right - line.right }
+  return { line, inset, room: box.right - line.right - inset }
 }
 
 const removeStatusSpacer = (root) => {
@@ -954,6 +980,7 @@ const layoutStatus = async () => {
   const token = ++layoutToken
   removeStatusSpacer(bubbleEl.value)
   statusMarginTop.value = null
+  statusInset.value = 0
   bubbleMinWidth.value = null
   if (!canInlineStatus.value) return
   await nextTick()
@@ -999,6 +1026,7 @@ const layoutStatus = async () => {
     }
   }
 
+  statusInset.value = fit.inset
   const statusBox = status.getBoundingClientRect()
   const marginTop = parseFloat(getComputedStyle(status).marginTop) || 0
   statusMarginTop.value = marginTop - (statusBox.bottom - fit.line.bottom) +

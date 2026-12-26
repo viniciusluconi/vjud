@@ -20,7 +20,7 @@ const forwardedProps = useForwardProps(delegatedProps)
 
 <template>
   <CalendarHeadCell
-    :class="cn('w-8 rounded-md text-[0.8rem] font-normal text-muted-foreground', props.class)"
+    :class="cn('w-[46px] max-sm:w-10 py-2 text-xs font-normal text-muted-foreground', props.class)"
     v-bind="forwardedProps"
   >
     <slot />

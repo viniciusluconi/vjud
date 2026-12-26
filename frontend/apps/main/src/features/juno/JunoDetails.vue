@@ -1,14 +1,14 @@
 <template>
   <!-- WhatsApp's "Sources" drawer: here, what Juno looked up and did for an answer, in order. -->
-  <ol class="space-y-2 px-3 pb-8 pt-3">
+  <ol class="px-2.5 pb-8 pt-3">
     <li v-for="step in toolSteps(message)" :key="step.id">
       <component
         :is="stepRoute(step) ? RouterLink : 'div'"
         :to="stepRoute(step) || undefined"
-        class="flex min-h-[72px] items-center gap-4 rounded-lg p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        class="flex min-h-[60px] items-center gap-4 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         :class="{ 'can-hover:hover:bg-[var(--chat-hover)]': stepRoute(step) }"
       >
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--chat-hover)] text-muted-foreground">
           <component :is="ICONS[step.tool] || IconSettings" class="size-5" aria-hidden="true" />
         </span>
         <span class="min-w-0 flex-1">
@@ -25,17 +25,17 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconEditNote from '~icons/material-symbols/edit-note-outline'
-import IconFolderOpen from '~icons/material-symbols/folder-open-outline'
-import IconForum from '~icons/material-symbols/forum-outline'
-import IconMenuBook from '~icons/material-symbols/menu-book-outline'
-import IconPersonSearch from '~icons/material-symbols/person-search-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconSend from '~icons/material-symbols/send-outline'
-import IconSettings from '~icons/material-symbols/settings-outline'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconEditNote from '~icons/material-symbols/edit-note-outline-rounded'
+import IconFolderOpen from '~icons/material-symbols/folder-open-outline-rounded'
+import IconForum from '~icons/material-symbols/forum-outline-rounded'
+import IconMenuBook from '~icons/material-symbols/menu-book-outline-rounded'
+import IconPersonSearch from '~icons/material-symbols/person-search-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconSend from '~icons/material-symbols/send-outline-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
 import { stepRoute, toolSteps } from './junoMessages'
 
 const ICONS = {
@@ -51,7 +51,7 @@ const ICONS = {
   send_message: IconSend,
   send_template: IconSend,
   write_note: IconEditNote,
-  act_on_message: IconAddReaction
+  act_on_message: IconMood
 }
 const FAILED = { failed: 'juno.stepFailed', declined: 'juno.stepDeclined' }
 

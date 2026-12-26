@@ -21,7 +21,6 @@
       <DropdownMenuSeparator />
       <DropdownMenuItem
         @click="() => (alertOpen = true)"
-        class="text-destructive focus:text-destructive"
       >
         <IconDelete class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.delete') }}
@@ -50,12 +49,12 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
-import IconToggleOff from '~icons/material-symbols/toggle-off-outline'
-import IconToggleOn from '~icons/material-symbols/toggle-on-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,

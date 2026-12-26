@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -96,14 +97,23 @@ func (c *Client) checkPhoneNumberInWABA(ctx context.Context, acc Account) error 
 		}
 		endpoint = resp.Paging.Next
 	}
-	return fmt.Errorf("phone number ID %s does not belong to WhatsApp business account %s", acc.PhoneNumberID, acc.WABAID)
+	return fmt.Errorf("%w: phone number ID %s, WhatsApp business account %s", ErrPhoneNumberNotInWABA, acc.PhoneNumberID, acc.WABAID)
 }
 
-func (c *Client) SendText(ctx context.Context, acc Account, toPhone, body, replyToID string) (string, error) {
+// recipientField is where a send names the contact: by number, or by user ID when the number is hidden.
+func recipientField(to string) string {
+	if IsUserID(to) {
+		return "recipient"
+	}
+	return "to"
+}
+
+// SendText sends a text to a contact's number or user ID.
+func (c *Client) SendText(ctx context.Context, acc Account, to, body, replyToID string) (string, error) {
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"recipient_type":    "individual",
-		"to":                toPhone,
+		recipientField(to):  to,
 		"type":              "text",
 		"text":              map[string]any{"body": body, "preview_url": false},
 	}
@@ -114,11 +124,11 @@ func (c *Client) SendText(ctx context.Context, acc Account, toPhone, body, reply
 }
 
 // SendReaction reacts to a message with an emoji. An empty emoji takes the reaction back.
-func (c *Client) SendReaction(ctx context.Context, acc Account, toPhone, messageID, emoji string) (string, error) {
+func (c *Client) SendReaction(ctx context.Context, acc Account, to, messageID, emoji string) (string, error) {
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"recipient_type":    "individual",
-		"to":                toPhone,
+		recipientField(to):  to,
 		"type":              "reaction",
 		"reaction":          map[string]string{"message_id": messageID, "emoji": emoji},
 	}
@@ -127,7 +137,7 @@ func (c *Client) SendReaction(ctx context.Context, acc Account, toPhone, message
 
 // SendMedia sends a media message. MediaType is one of image, video, audio, document, sticker,
 // or voice: an Ogg Opus audio WhatsApp plays as a voice message.
-func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType, mediaID, caption, filename, replyToID string) (string, error) {
+func (c *Client) SendMedia(ctx context.Context, acc Account, to, mediaType, mediaID, caption, filename, replyToID string) (string, error) {
 	media := map[string]any{"id": mediaID}
 	if mediaType == "voice" {
 		mediaType = "audio"
@@ -142,7 +152,7 @@ func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType,
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"recipient_type":    "individual",
-		"to":                toPhone,
+		recipientField(to):  to,
 		"type":              mediaType,
 		mediaType:           media,
 	}
@@ -152,7 +162,7 @@ func (c *Client) SendMedia(ctx context.Context, acc Account, toPhone, mediaType,
 	return c.sendMessage(ctx, acc, payload)
 }
 
-func (c *Client) SendTemplate(ctx context.Context, acc Account, toPhone, name, language string, components []map[string]any) (string, error) {
+func (c *Client) SendTemplate(ctx context.Context, acc Account, to, name, language string, components []map[string]any) (string, error) {
 	tmpl := map[string]any{
 		"name":     name,
 		"language": map[string]string{"code": language},
@@ -163,7 +173,7 @@ func (c *Client) SendTemplate(ctx context.Context, acc Account, toPhone, name, l
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"recipient_type":    "individual",
-		"to":                toPhone,
+		recipientField(to):  to,
 		"type":              "template",
 		"template":          tmpl,
 	}
@@ -442,20 +452,36 @@ func (c *Client) EditTemplate(ctx context.Context, acc Account, metaTemplateID s
 	return err
 }
 
-func (c *Client) sendMessage(ctx context.Context, acc Account, payload any) (string, error) {
+func (c *Client) sendMessage(ctx context.Context, acc Account, payload map[string]any) (string, error) {
+	if acc.messageUUID != "" {
+		payload["biz_opaque_callback_data"] = acc.messageUUID
+	}
 	endpoint := fmt.Sprintf("%s/%s/%s/messages", c.baseURL, acc.Version(), acc.PhoneNumberID)
 	body, err := c.doRequest(ctx, http.MethodPost, endpoint, payload, acc)
+	if unanswered(err) {
+		return "", fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
 	if err != nil {
 		return "", err
 	}
 	var resp SendResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return "", fmt.Errorf("decoding send response: %w", err)
+		return "", fmt.Errorf("%w: decoding send response: %w", ErrUnconfirmed, err)
 	}
 	if len(resp.Messages) == 0 {
-		return "", fmt.Errorf("no message id in send response")
+		return "", fmt.Errorf("%w: no message id in send response", ErrUnconfirmed)
 	}
 	return resp.Messages[0].ID, nil
+}
+
+// unanswered reports whether a request failed after it may have reached Meta.
+func unanswered(err error) bool {
+	var refused *MetaAPIError
+	if err == nil || errors.As(err, &refused) {
+		return false
+	}
+	var network *net.OpError
+	return !errors.As(err, &network) || network.Op != "dial"
 }
 
 func (c *Client) doRequest(ctx context.Context, method, endpoint string, body any, acc Account) ([]byte, error) {

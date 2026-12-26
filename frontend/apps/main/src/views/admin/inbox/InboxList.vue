@@ -28,14 +28,14 @@ import { onMounted, ref } from 'vue'
 import { h } from 'vue'
 import { RouterLink } from 'vue-router'
 import InboxDataTableDropDown from '@main/features/admin/inbox/InboxDataTableDropDown.vue'
-import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Badge } from '@shared-ui/components/ui/badge/index.js'
 import DataTable from '@main/components/datatable/DataTable.vue'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useEmitter } from '@main/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import TableDate from '@main/components/table/TableDate.vue'
@@ -48,6 +48,7 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const emitter = useEmitter()
+const showError = useErrorToast()
 const inboxStore = useInboxStore()
 const isLoading = ref(false)
 const data = ref([])
@@ -93,10 +94,7 @@ const getInboxes = async () => {
     await inboxStore.fetchInboxes(true)
     data.value = inboxStore.inboxes
   } catch (error) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: handleHTTPError(error).message
-    })
+    showError(error)
   } finally {
     isLoading.value = false
   }
@@ -215,13 +213,14 @@ const handleEditInbox = (id) => {
   router.push({ path: `/admin/inboxes/${id}/edit` })
 }
 
-const handleDeleteInbox = async (id) => {
-  await api.deleteInbox(id)
+const changeInboxes = async (change) => {
+  try {
+    await change
+  } catch (error) {
+    showError(error)
+  }
   getInboxes()
 }
-
-const handleToggleInbox = async (id) => {
-  await api.toggleInbox(id)
-  getInboxes()
-}
+const handleDeleteInbox = (id) => changeInboxes(api.deleteInbox(id))
+const handleToggleInbox = (id) => changeInboxes(api.toggleInbox(id))
 </script>

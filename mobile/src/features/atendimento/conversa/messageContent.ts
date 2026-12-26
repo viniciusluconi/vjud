@@ -4,9 +4,14 @@ import type { Message } from '@/api/types/atendimento'
 
 // What the text of a message is made of, before it is drawn.
 
+/** isNotice tells whether the content is the app's own words about something WhatsApp sent that is not here. */
+export const isNotice = ({ meta }: Message) =>
+  Boolean(meta.wa_unsupported || meta.wa_media_missing?.notice)
+
 /** hasText: a file may go without a caption, and then the editor sends an empty paragraph. */
-export function hasText({ content, content_type: type, meta }: Message) {
-  if (meta.wa_unsupported) return false
+export function hasText(message: Message) {
+  const { content, content_type: type, meta } = message
+  if (isNotice(message)) return false
   if (type === 'text' || meta.is_csat) return content.trim() !== ''
   return /<img\b/i.test(content) || content.replace(/<[^>]*>|&nbsp;/g, '').trim() !== ''
 }

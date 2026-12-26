@@ -3,7 +3,7 @@ import { View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, space, withAlpha } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Text } from '@/ui/Text'
 import { slaOf } from './sla'
 
@@ -22,8 +22,8 @@ export function SlaBadge({ due, done }: { due: string; done: string | null }) {
   if (state === 'met') {
     return (
       <View style={styles.met}>
-        <Icon name="check-circle-outline-rounded" size={14} color="success" />
-        <Text size="xs" color="success">
+        <Icon name="check-circle-outline-rounded" size={14} color="successText" />
+        <Text size="xs" color="successText">
           {t('sla.met')}
         </Text>
       </View>
@@ -35,9 +35,9 @@ export function SlaBadge({ due, done }: { due: string; done: string | null }) {
       <Icon
         name={late ? 'error-outline-rounded' : 'schedule-outline-rounded'}
         size={12}
-        color={late ? 'destructive' : 'warning600'}
+        color={late ? 'destructiveText' : 'warningText'}
       />
-      <Text size="xs" weight="medium" color={late ? 'destructive' : 'warning600'} tabular>
+      <Text size="xs" weight="medium" color={late ? 'destructiveText' : 'warningText'} tabular>
         {late ? `${t('sla.overdueBy')} ${time}` : t('app.sla.left', { time })}
       </Text>
     </View>
@@ -55,6 +55,6 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(2),
     borderRadius: 999
   },
-  late: { backgroundColor: withAlpha(colors.destructive, 0.12) },
-  left: { backgroundColor: withAlpha(colors.warning, 0.14) }
+  late: { backgroundColor: colors.destructiveSoft },
+  left: { backgroundColor: colors.warningSoft }
 }))

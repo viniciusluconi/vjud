@@ -6,6 +6,7 @@ import { tellFailure } from '@/api/failure'
 import type { CopilotMessage, ToolApproval, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { personColor } from '@/lib/avatar'
 import { routes } from '@/navigation/routes'
 import { useCan } from '@/session/store'
 import { createStyles, space } from '@/theme'
@@ -70,7 +71,7 @@ export function JunoBubble({ message, uuid, busy }: Props) {
 
 /** Name says who speaks, as in any bubble of the AI. */
 const Name = () => (
-  <Text weight="semibold" color="primary">
+  <Text weight="semibold" color={personColor(JUNO)}>
     {JUNO}
   </Text>
 )

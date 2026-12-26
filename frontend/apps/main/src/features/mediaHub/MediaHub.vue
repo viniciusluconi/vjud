@@ -4,7 +4,7 @@
   <Teleport to="body">
     <div class="fixed inset-0 z-50 flex items-center justify-center">
       <div
-        class="absolute inset-0 bg-background/70 backdrop-blur-sm animate-in fade-in-0"
+        class="absolute inset-0 animate-dimmer-in bg-dimmer"
         aria-hidden="true"
         @click="hub.close()"
       />
@@ -15,7 +15,7 @@
         aria-modal="true"
         aria-labelledby="media-hub-title"
         tabindex="-1"
-        class="relative flex size-full flex-col overflow-hidden bg-card text-card-foreground shadow-[0_2px_18px_rgb(0_0_0/0.26),0_8px_10px_rgb(0_0_0/0.1)] outline-none duration-200 animate-in fade-in-0 zoom-in-95 sm:h-[80dvh] sm:w-[80vw] sm:rounded-[18px] max-lg:sm:h-[90dvh] max-lg:sm:w-[94vw]"
+        class="relative flex size-full flex-col overflow-hidden animate-dialog-in bg-popover text-popover-foreground shadow-dialog outline-none sm:h-[80dvh] [&>*]:animate-dialog-content-in sm:w-[80vw] sm:rounded-[18px] max-lg:sm:h-[90dvh] max-lg:sm:w-[94vw]"
       >
         <header
           class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-border lg:h-16 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
@@ -28,7 +28,7 @@
           <div class="max-lg:order-last max-lg:col-span-2 max-lg:border-t max-lg:border-border">
             <label
               v-if="searching"
-              class="flex h-10 w-[454px] max-w-full items-center rounded-full bg-card ring-2 ring-inset ring-primary max-lg:m-2 max-lg:w-auto"
+              class="flex h-10 w-[454px] max-w-full items-center rounded-full border border-primary bg-background shadow-field max-lg:m-2 max-lg:w-auto"
             >
               <IconSearch class="ml-4 mr-3 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <input
@@ -141,7 +141,7 @@
           <template v-else>
             <div
               v-if="kind !== 'media'"
-              class="sticky top-0 z-[1] flex h-11 items-center gap-3 border-b border-border bg-card px-5 text-sm font-semibold max-md:hidden"
+              class="sticky top-0 z-[1] flex h-11 items-center gap-3 border-b border-border bg-popover px-5 text-sm font-semibold max-md:hidden"
               aria-hidden="true"
             >
               <span v-if="selecting" class="w-[18px]" />
@@ -286,17 +286,17 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useInfiniteScroll } from '@vueuse/core'
-import IconCheckBox from '~icons/material-symbols/check-box-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new'
-import IconSearch from '~icons/material-symbols/search-outline'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { startDownload } from '@shared-ui/utils/file'
+import { startDownload, startDownloads } from '@shared-ui/utils/file'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { permissions as perms } from '@main/constants/permissions.js'
 import { useEmitter } from '@main/composables/useEmitter'
@@ -326,8 +326,6 @@ const NOTICE_CLASS = 'flex h-full flex-col items-center justify-center px-6 text
 const TILE_MENU_CLASS =
   'absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/30 text-white opacity-0 outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white group-hover/tile:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100'
 const LOAD_DISTANCE_PX = 800
-// Browsers drop downloads that start together.
-const DOWNLOAD_GAP_MS = 400
 
 const { t, locale } = useI18n()
 const emitter = useEmitter()
@@ -427,13 +425,9 @@ const selectedSize = computed(() => {
   const bytes = [...selected.value.values()].reduce((sum, item) => sum + (item.attachment?.size || 0), 0)
   return formatFileSize(bytes, locale.value)
 })
-const downloadSelected = async () => {
-  const files = [...selected.value.values()].map((item) => item.attachment)
+const downloadSelected = () => {
+  startDownloads([...selected.value.values()].map((item) => item.attachment))
   stopSelecting()
-  for (const file of files) {
-    startDownload(file)
-    await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP_MS))
-  }
 }
 // Another tab lists other things.
 watch(kind, stopSelecting)

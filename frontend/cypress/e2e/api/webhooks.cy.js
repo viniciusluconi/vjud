@@ -37,8 +37,7 @@ describe('API: webhooks', () => {
     })
   })
 
-  // An event outside the webhook_event enum surfaces as a 500 GeneralException, not a 400.
-  it.skip('rejects a create with an unknown event', () => {
+  it('rejects a create with an unknown event', () => {
     cy.api('POST', '/api/v1/webhooks', {
       name: `${name}-badevent`, url, events: ['no.such.event']
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -145,8 +144,7 @@ describe('API: webhooks', () => {
       })
   })
 
-  // Updating a missing row returns 500 GeneralException, not a 404.
-  it.skip('404s when updating a webhook that does not exist', () => {
+  it('404s when updating a webhook that does not exist', () => {
     cy.api('PUT', '/api/v1/webhooks/99999999', {
       name: 'ghost', url: 'https://example.com', events: ['conversation.created']
     }, { failOnStatusCode: false }).then(({ status, body }) => {

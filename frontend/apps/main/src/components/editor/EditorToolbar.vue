@@ -6,7 +6,7 @@
           type="button"
           size="sm"
           variant="ghost"
-          class="flex items-center justify-center"
+          class="text-foreground"
           :disabled="isGenerating"
         >
           <span class="flex items-center">
@@ -28,7 +28,7 @@
     </DropdownMenu>
     <DropdownMenu v-if="showArticleTools">
       <DropdownMenuTrigger as-child>
-        <Button type="button" size="sm" variant="ghost" class="flex items-center justify-center">
+        <Button type="button" size="sm" variant="ghost" class="text-foreground">
           <span class="flex items-center">
             <IconTextFields />
             <span class="ml-1 text-xs font-medium">{{ getCurrentHeadingText() }}</span>
@@ -41,7 +41,7 @@
           <span class="font-normal">{{ $t('editor.paragraph') }}</span>
         </DropdownMenuItem>
         <DropdownMenuItem @select="() => setHeading(2)">
-          <span class="text-xl font-bold">{{ $t('editor.heading', { level: 2 }) }}</span>
+          <span class="text-xl font-semibold">{{ $t('editor.heading', { level: 2 }) }}</span>
         </DropdownMenuItem>
         <DropdownMenuItem @select="() => setHeading(3)">
           <span class="text-base font-semibold">{{ $t('editor.heading', { level: 3 }) }}</span>
@@ -168,7 +168,7 @@
                 type="button"
                 size="sm"
                 variant="ghost"
-                class="bg-secondary flex items-center"
+                class="bg-secondary text-foreground"
                 :aria-label="$t('editor.tooltip.codeBlock')"
               >
                 <IconCode />
@@ -181,7 +181,6 @@
         </Tooltip>
         <DropdownMenuContent>
           <DropdownMenuItem
-            class="text-destructive"
             @select="editor?.chain().focus().toggleCodeBlock().run()"
           >
             {{ $t('globals.terms.remove') }}
@@ -246,7 +245,7 @@
         <Tooltip>
           <TooltipTrigger as-child>
             <DropdownMenuTrigger as-child>
-              <Button type="button" size="sm" variant="ghost" class="bg-secondary flex items-center" :aria-label="$t('editor.tooltip.table')">
+              <Button type="button" size="sm" variant="ghost" class="bg-secondary text-foreground" :aria-label="$t('editor.tooltip.table')">
                 <IconTable />
                 <IconExpandMore class="ml-1" />
               </Button>
@@ -262,7 +261,7 @@
           <DropdownMenuItem @select="editor?.chain().focus().deleteRow().run()">{{ $t('editor.table.deleteRow') }}</DropdownMenuItem>
           <DropdownMenuItem @select="editor?.chain().focus().deleteColumn().run()">{{ $t('editor.table.deleteColumn') }}</DropdownMenuItem>
           <DropdownMenuItem @select="editor?.chain().focus().toggleHeaderRow().run()">{{ $t('editor.table.toggleHeaderRow') }}</DropdownMenuItem>
-          <DropdownMenuItem class="text-destructive" @select="editor?.chain().focus().deleteTable().run()">{{ $t('editor.table.deleteTable') }}</DropdownMenuItem>
+          <DropdownMenuItem @select="editor?.chain().focus().deleteTable().run()">{{ $t('editor.table.deleteTable') }}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Tooltip v-else>
@@ -305,7 +304,7 @@
                 type="button"
                 size="sm"
                 variant="ghost"
-                class="flex items-center"
+                class="text-foreground"
                 :aria-label="$t('editor.tooltip.callout')"
                 :class="{ 'bg-secondary': editor?.isActive('callout') }"
               >
@@ -318,7 +317,7 @@
         </Tooltip>
         <DropdownMenuContent>
           <template v-if="editor?.isActive('callout')">
-            <DropdownMenuItem class="text-destructive" @select="editor?.chain().focus().unsetCallout().run()">{{ $t('globals.terms.remove') }}</DropdownMenuItem>
+            <DropdownMenuItem @select="editor?.chain().focus().unsetCallout().run()">{{ $t('globals.terms.remove') }}</DropdownMenuItem>
             <DropdownMenuSeparator />
           </template>
           <DropdownMenuItem @select="editor?.chain().focus().toggleCallout('info').run()">{{ $t('globals.terms.info') }}</DropdownMenuItem>
@@ -341,27 +340,27 @@
 
 <script setup>
 import { ref } from 'vue'
-import IconCode from '~icons/material-symbols/code-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconFormatAlignCenter from '~icons/material-symbols/format-align-center-outline'
-import IconFormatAlignLeft from '~icons/material-symbols/format-align-left-outline'
-import IconFormatAlignRight from '~icons/material-symbols/format-align-right-outline'
-import IconFormatBold from '~icons/material-symbols/format-bold-outline'
-import IconFormatItalic from '~icons/material-symbols/format-italic-outline'
-import IconFormatListBulleted from '~icons/material-symbols/format-list-bulleted-outline'
-import IconFormatListNumbered from '~icons/material-symbols/format-list-numbered-outline'
-import IconFormatQuote from '~icons/material-symbols/format-quote-outline'
-import IconFormatStrikethrough from '~icons/material-symbols/format-strikethrough-outline'
-import IconFormatUnderlined from '~icons/material-symbols/format-underlined-outline'
-import IconImage from '~icons/material-symbols/image-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconLink from '~icons/material-symbols/link-outline'
-import IconRemove from '~icons/material-symbols/remove-outline'
-import IconSmartDisplay from '~icons/material-symbols/smart-display-outline'
-import IconSmartToy from '~icons/material-symbols/smart-toy-outline'
-import IconTable from '~icons/material-symbols/table-outline'
-import IconTextFields from '~icons/material-symbols/text-fields-outline'
-import IconUnfoldLess from '~icons/material-symbols/unfold-less-outline'
+import IconCode from '~icons/material-symbols/code-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconFormatAlignCenter from '~icons/material-symbols/format-align-center-outline-rounded'
+import IconFormatAlignLeft from '~icons/material-symbols/format-align-left-outline-rounded'
+import IconFormatAlignRight from '~icons/material-symbols/format-align-right-outline-rounded'
+import IconFormatBold from '~icons/material-symbols/format-bold-outline-rounded'
+import IconFormatItalic from '~icons/material-symbols/format-italic-outline-rounded'
+import IconFormatListBulleted from '~icons/material-symbols/format-list-bulleted-outline-rounded'
+import IconFormatListNumbered from '~icons/material-symbols/format-list-numbered-outline-rounded'
+import IconFormatQuote from '~icons/material-symbols/format-quote-outline-rounded'
+import IconFormatStrikethrough from '~icons/material-symbols/format-strikethrough-outline-rounded'
+import IconFormatUnderlined from '~icons/material-symbols/format-underlined-outline-rounded'
+import IconImage from '~icons/material-symbols/image-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import IconSmartDisplay from '~icons/material-symbols/smart-display-outline-rounded'
+import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
+import IconTable from '~icons/material-symbols/table-outline-rounded'
+import IconTextFields from '~icons/material-symbols/text-fields-outline-rounded'
+import IconUnfoldLess from '~icons/material-symbols/unfold-less-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

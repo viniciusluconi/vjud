@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { use, useState, type ReactNode } from 'react'
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated from 'react-native-reanimated'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { createStyles, greyFill, radius, space, withAlpha } from '@/theme'
+import { createStyles, greyFill, radius, space } from '@/theme'
 import { useAnnounce } from './announce'
-import { OnBlock } from './Glass'
+import { OnBlock, OnGlass } from './Glass'
 import { Spinner } from './Spinner'
 import { Text } from './Text'
 import { usePulse } from './usePulse'
@@ -91,22 +91,10 @@ export function FoldingCard({
   )
 }
 
-/** Separator is a thin line. `soft` is the lighter one, between the entries of a card. */
-export function Separator({
-  inset = 0,
-  soft,
-  style
-}: {
-  inset?: number
-  soft?: boolean
-  style?: StyleProp<ViewStyle>
-}) {
+/** Separator is a thin line. */
+export function Separator({ inset = 0, style }: { inset?: number; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles()
-  return (
-    <View
-      style={[styles.separator, soft && styles.separatorSoft, { marginHorizontal: inset }, style]}
-    />
-  )
+  return <View style={[styles.separator, { marginHorizontal: inset }, style]} />
 }
 
 /** Skeleton holds the place of what is still loading. */
@@ -144,7 +132,7 @@ export type NoteTone = 'info' | 'progress' | 'warning' | 'error'
 
 const NOTE_LOOK = {
   info: { icon: 'info-outline-rounded', color: 'mutedForeground' },
-  warning: { icon: 'warning-outline-rounded', color: 'warning600' },
+  warning: { icon: 'warning-outline-rounded', color: 'warningText' },
   error: { icon: 'error-outline-rounded', color: 'destructive' }
 } as const
 
@@ -159,11 +147,14 @@ export function NoteBox({
   style?: StyleProp<ViewStyle>
 }) {
   const styles = useStyles()
+  // On a page it is a block like the others. On one of them, or on a sheet, it is told apart by its grey.
+  const isInside = [use(OnBlock), use(OnGlass)].some(Boolean)
   useAnnounce((tone === 'error' || tone === 'progress') && typeof children === 'string' && children)
   return (
     <View
       style={[
         styles.note,
+        isInside && styles.noteInside,
         tone === 'warning' && styles.noteWarning,
         tone === 'error' && styles.noteError,
         style
@@ -217,20 +208,20 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: space(4),
     paddingVertical: space(2)
   },
-  separator: { height: 0.5, backgroundColor: colors.input },
-  separatorSoft: { backgroundColor: colors.border },
-  skeleton: { backgroundColor: withAlpha(colors.primary, 0.1), borderRadius: radius.md },
+  separator: { height: 0.5, backgroundColor: colors.border },
+  skeleton: { backgroundColor: greyFill(colors), borderRadius: radius.md },
   skeletons: { gap: space(3) },
   note: {
     flexDirection: 'row',
     gap: space(3),
     padding: space(4),
-    borderRadius: 20,
+    borderRadius: radius.lg,
     borderCurve: 'continuous',
-    backgroundColor: greyFill(colors)
+    backgroundColor: colors.card
   },
-  noteWarning: { backgroundColor: withAlpha(colors.warning, 0.14) },
-  noteError: { backgroundColor: withAlpha(colors.destructive, 0.12) },
+  noteInside: { backgroundColor: greyFill(colors) },
+  noteWarning: { backgroundColor: colors.warningSoft },
+  noteError: { backgroundColor: colors.destructiveSoft },
   noteIcon: { marginTop: 1 },
   noteBody: { flex: 1, gap: space(2), alignItems: 'flex-start' }
 }))

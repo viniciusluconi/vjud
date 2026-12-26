@@ -1,7 +1,7 @@
 <template>
   <DropdownMenu :modal="false">
     <DropdownMenuTrigger as-child>
-      <Button variant="ghost" class="h-6 w-6 p-0" @click.stop>
+      <Button variant="ghost" size="icon-xs" @click.stop>
         <span class="sr-only">{{ t('globals.terms.openMenu') }}</span>
         <IconMoreHoriz />
       </Button>
@@ -61,7 +61,6 @@
 
       <DropdownMenuItem
         @click="emit('delete', item)"
-        class="text-destructive focus:text-destructive"
       >
         <IconDelete class="mr-2 h-4 w-4" />
         {{ t('globals.messages.delete') }}
@@ -79,15 +78,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@shared-ui/components/ui/dropdown-menu'
-import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline'
-import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline'
-import IconCreateNewFolder from '~icons/material-symbols/create-new-folder-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
-import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline'
-import IconNoteAdd from '~icons/material-symbols/note-add-outline'
-import IconVisibility from '~icons/material-symbols/visibility-outline'
-import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline'
+import IconArrowDownward from '~icons/material-symbols/arrow-downward-outline-rounded'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
+import IconCreateNewFolder from '~icons/material-symbols/create-new-folder-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-outline-rounded'
+import IconNoteAdd from '~icons/material-symbols/note-add-outline-rounded'
+import IconVisibility from '~icons/material-symbols/visibility-outline-rounded'
+import IconVisibilityOff from '~icons/material-symbols/visibility-off-outline-rounded'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

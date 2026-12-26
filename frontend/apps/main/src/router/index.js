@@ -387,7 +387,7 @@ const routes = [
           {
             path: 'sla',
             component: () => import('@main/views/admin/sla/SLA.vue'),
-            meta: { titleKey: 'globals.terms.sla' },
+            meta: { titleKey: 'globals.terms.slaPolicy', titleCount: 2 },
             children: [
               {
                 path: '',

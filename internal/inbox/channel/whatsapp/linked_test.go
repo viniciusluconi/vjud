@@ -19,7 +19,7 @@ type fakeLinked struct {
 	sendErr error
 }
 
-func (f *fakeLinked) NewMessageID(int) (string, error) {
+func (f *fakeLinked) MessageID(int, string) (string, error) {
 	if !f.ready {
 		return "", linked.ErrNotReady
 	}

@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { DropdownMenuSubTrigger, useForwardProps } from 'radix-vue'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { cn } from '../../../lib/utils'
+import { MENU_ROW } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   disabled: { type: Boolean, required: false },
@@ -26,12 +27,13 @@ const forwardedProps = useForwardProps(delegatedProps)
     v-bind="forwardedProps"
     :class="
       cn(
-        'flex cursor-default select-none items-center min-h-9 gap-[11px] rounded-xl pl-[11px] pr-3 py-1.5 text-sm [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:mr-0 outline-none focus:bg-[var(--chat-hover)] data-[state=open]:bg-[var(--chat-hover)]',
+        MENU_ROW,
+        'cursor-pointer focus:bg-[var(--chat-hover)] data-[state=open]:bg-[var(--chat-hover)]',
         props.class
       )
     "
   >
     <slot />
-    <IconChevronRight class="ml-auto h-4 w-4" />
+    <IconChevronRight class="ml-auto text-muted-foreground" />
   </DropdownMenuSubTrigger>
 </template>

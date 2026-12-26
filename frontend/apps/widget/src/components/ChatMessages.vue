@@ -173,9 +173,7 @@
                     v-if="message.status === 'sending' || message.status === 'uploading'"
                     class="flex items-center gap-1"
                   >
-                    <div
-                      class="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin"
-                    ></div>
+                    <SpinnerRing class="size-3" />
                     <span v-if="message.status === 'sending'">
                       {{ $t('globals.messages.sending') }}
                     </span>
@@ -234,6 +232,7 @@ import { Spinner } from '@shared-ui/components/ui/spinner'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { useStickyScroll } from '@shared-ui/composables'
 import { messageTimeline } from '@widget/utils/messageTimeline.js'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 const extendedCssProperties = [...allowedCssProperties, 'transform', 'transform-origin']
 

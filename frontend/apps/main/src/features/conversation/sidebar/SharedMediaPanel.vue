@@ -1,8 +1,8 @@
 <template>
   <!-- WhatsApp's "Media, links and docs" list: three tabs, newest first, grouped by month. -->
   <Tabs v-model="tab" class="flex min-h-0 flex-1 flex-col">
-    <TabsList class="grid h-12 w-full shrink-0 grid-cols-3 rounded-none border-b border-border bg-transparent p-0">
-      <TabsTrigger v-for="item in TABS" :key="item.value" :value="item.value" :class="TAB_CLASS">
+    <TabsList class="grid w-full shrink-0 grid-cols-3 border-b">
+      <TabsTrigger v-for="item in TABS" :key="item.value" :value="item.value" class="focus-visible:ring-inset">
         {{ t(item.label) }}
       </TabsTrigger>
     </TabsList>
@@ -48,10 +48,10 @@
             <li
               v-for="file in group.items"
               :key="file.attachment.uuid"
-              class="group/shared relative rounded-xl px-2 py-2 can-hover:hover:bg-[var(--chat-hover)]"
+              class="group/shared relative rounded-lg px-2 py-2 can-hover:hover:bg-[var(--chat-hover)]"
             >
               <div class="mb-1 flex items-center gap-2 pr-9">
-                <span class="min-w-0 truncate text-[13px] font-medium leading-5 text-primary">
+                <span class="min-w-0 truncate text-[13px] font-medium leading-5">
                   {{ senderName(file) }}
                 </span>
               </div>
@@ -78,10 +78,10 @@
             <li
               v-for="(link, index) in group.items"
               :key="`${link.message_uuid}-${index}`"
-              class="group/shared relative rounded-xl px-2 py-2 can-hover:hover:bg-[var(--chat-hover)]"
+              class="group/shared relative rounded-lg px-2 py-2 can-hover:hover:bg-[var(--chat-hover)]"
             >
               <div class="mb-1 flex items-center gap-2 pr-9">
-                <span class="min-w-0 truncate text-[13px] font-medium leading-5 text-primary">
+                <span class="min-w-0 truncate text-[13px] font-medium leading-5">
                   {{ senderName(link) }}
                 </span>
               </div>
@@ -90,7 +90,7 @@
                 :href="link.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex items-center gap-3 rounded-[6px] bg-black/[0.04] p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.06]"
+                class="flex items-center gap-3 rounded-lg bg-[var(--chat-hover)] p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span class="flex size-12 shrink-0 items-center justify-center rounded-[4px] bg-foreground/[0.06] text-muted-foreground">
                   <IconLink class="size-5" aria-hidden="true" />
@@ -124,8 +124,8 @@
 <script setup>
 import { computed, h, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconLink from '~icons/material-symbols/link-outline'
-import IconReplyAll from '~icons/material-symbols/reply-all-outline'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
@@ -143,8 +143,6 @@ const TABS = [
   { value: 'links', label: 'conversation.sidebar.linksTab' }
 ]
 // WhatsApp's tabs: the open one in the accent colour, underlined across its whole width.
-const TAB_CLASS =
-  'h-full rounded-none border-b-[3px] border-transparent text-sm font-normal text-muted-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-primary data-[state=active]:shadow-none'
 // Month headings line up with the tiles and cards below them.
 const LIST_HEADING_CLASS = 'px-4 pb-1.5 pt-4 text-sm text-muted-foreground'
 const EMPTY_CLASS = 'px-6 py-12 text-center text-sm text-muted-foreground'

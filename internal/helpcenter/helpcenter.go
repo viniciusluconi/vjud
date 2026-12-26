@@ -31,7 +31,7 @@ import (
 const (
 	maxCollectionDepth  = 3
 	defaultLocale       = "en"
-	defaultAccentColor  = "#1f93ff"
+	defaultAccentColor  = "#1DAA61"
 	maxCardAuthors      = 3
 	maxSearchQueryLen   = 200
 	maxSearchExcerptLen = 240
@@ -319,7 +319,7 @@ func (m *Manager) CreateHelpCenter(req HelpCenterRequest) (models.HelpCenter, er
 			return hc, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error creating help center", "error", err)
-		return hc, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return hc, dbutil.WriteError(m.i18n, err)
 	}
 	return hc, nil
 }
@@ -375,7 +375,7 @@ func (m *Manager) UpdateHelpCenter(id int, req HelpCenterRequest) (models.HelpCe
 			return hc, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error updating help center", "error", err, "id", id)
-		return hc, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return hc, dbutil.WriteError(m.i18n, err)
 	}
 	return hc, nil
 }
@@ -385,7 +385,7 @@ func (m *Manager) ToggleHelpCenterActive(id int) (models.HelpCenter, error) {
 	var hc models.HelpCenter
 	if err := m.q.ToggleHelpCenter.Get(&hc, id); err != nil {
 		m.lo.Error("error toggling help center active status", "error", err, "id", id)
-		return hc, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return hc, dbutil.WriteError(m.i18n, err)
 	}
 	// A paused help center 404s publicly, so its articles must leave the AI index too.
 	m.reindexHelpCenterArticles(id)
@@ -496,7 +496,7 @@ func (m *Manager) CreateCollection(helpCenterID int, req CollectionRequest) (mod
 			return collection, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error creating collection", "error", err)
-		return collection, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return collection, dbutil.WriteError(m.i18n, err)
 	}
 	if err := tx.Commit(); err != nil {
 		m.lo.Error("error committing collection create", "error", err)
@@ -554,7 +554,7 @@ func (m *Manager) UpdateCollection(id int, req CollectionRequest) (models.Collec
 			return collection, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error updating collection", "error", err, "id", id)
-		return collection, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return collection, dbutil.WriteError(m.i18n, err)
 	}
 	if err := tx.Commit(); err != nil {
 		m.lo.Error("error committing collection update", "error", err, "id", id)
@@ -577,7 +577,7 @@ func (m *Manager) UpdateCollectionSortOrders(helpCenterID int, orders map[int]in
 	for id, order := range orders {
 		if _, err := tx.Stmtx(m.q.UpdateCollectionSortOrder).Exec(id, helpCenterID, order); err != nil {
 			m.lo.Error("error updating collection sort order", "error", err, "id", id)
-			return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(m.i18n, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -592,7 +592,7 @@ func (m *Manager) ToggleCollectionPublished(id int) (models.Collection, error) {
 	var collection models.Collection
 	if err := m.q.ToggleCollectionPublished.Get(&collection, id); err != nil {
 		m.lo.Error("error toggling collection published status", "error", err, "id", id)
-		return collection, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return collection, dbutil.WriteError(m.i18n, err)
 	}
 	// Publishing state decides whether the articles below are reachable, and only reachable
 	// articles may be indexed for the AI agent.
@@ -732,7 +732,7 @@ func (m *Manager) CreateArticle(collectionID int, req ArticleRequest) (models.Ar
 			return article, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error creating article", "error", err)
-		return article, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return article, dbutil.WriteError(m.i18n, err)
 	}
 	if err := tx.Commit(); err != nil {
 		m.lo.Error("error committing article create", "error", err)
@@ -797,7 +797,7 @@ func (m *Manager) UpdateArticle(id int, req ArticleRequest) (models.Article, err
 			return article, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error updating article", "error", err, "id", id)
-		return article, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return article, dbutil.WriteError(m.i18n, err)
 	}
 	if err := tx.Commit(); err != nil {
 		m.lo.Error("error committing article update", "error", err, "id", id)
@@ -875,7 +875,7 @@ func (m *Manager) UpdateArticleSortOrders(collectionID int, orders map[int]int) 
 	for id, order := range orders {
 		if _, err := tx.Stmtx(m.q.UpdateArticleSortOrder).Exec(id, collectionID, order); err != nil {
 			m.lo.Error("error updating article sort order", "error", err, "id", id)
-			return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(m.i18n, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -893,7 +893,7 @@ func (m *Manager) UpdateArticleStatus(id int, status string) (models.Article, er
 	}
 	if err := m.q.UpdateArticleStatus.Get(&article, id, status); err != nil {
 		m.lo.Error("error updating article status", "error", err, "id", id)
-		return article, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return article, dbutil.WriteError(m.i18n, err)
 	}
 	m.reindexArticle(article.ID)
 	return article, nil

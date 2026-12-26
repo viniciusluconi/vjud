@@ -204,7 +204,7 @@ func handleRetryMessage(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 
-	if err = app.conversation.MarkMessageAsPending(uuid); err != nil {
+	if err = app.conversation.RetryMessage(msg); err != nil {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(true)
@@ -232,7 +232,7 @@ func handleSendMessage(r *fastglue.Request) error {
 
 	if err := r.Decode(&req, "json"); err != nil {
 		app.lo.Debug("error unmarshalling message request", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
 	if !canCreateConversationMessage(user, req) {
@@ -305,11 +305,21 @@ func handleSendMessage(r *fastglue.Request) error {
 		return r.SendEnvelope(message)
 	}
 
+	// The sender's screen already shows the message under its echo ID, and recognizes it by it.
+	meta := map[string]any{}
+	if req.EchoID != "" {
+		meta["echo_id"] = req.EchoID
+	}
+	if replyRef != nil {
+		meta["reply_to"] = *replyRef
+	}
+
 	// Send private note.
 	if req.Private {
-		var noteMeta json.RawMessage
-		if replyRef != nil {
-			noteMeta, _ = json.Marshal(map[string]any{"reply_to": replyRef})
+		noteMeta, err := json.Marshal(meta)
+		if err != nil {
+			app.lo.Error("error encoding private note meta", "error", err)
+			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 		}
 		message, err := app.conversation.SendPrivateNoteWithMeta(media, user.ID, cuuid, app.conversation.RenderStaffTemplate(cuuid, user.ID, req.Message), req.Mentions, noteMeta)
 		if err != nil {
@@ -320,13 +330,6 @@ func handleSendMessage(r *fastglue.Request) error {
 	}
 
 	// Queue outgoing reply.
-	meta := map[string]any{}
-	if req.EchoID != "" {
-		meta["echo_id"] = req.EchoID
-	}
-	if replyRef != nil {
-		meta["reply_to"] = *replyRef
-	}
 	content := req.Message
 	if req.WhatsAppTemplateID > 0 {
 		meta["whatsapp_template_id"] = req.WhatsAppTemplateID

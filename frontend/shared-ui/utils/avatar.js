@@ -27,3 +27,7 @@ export function avatarColor (name) {
   }
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
 }
+
+// The colour a person's name is written in, in a quote or over a bubble: the one of their placeholder, and blue for
+// your own words, as in WhatsApp.
+export const personColor = (name, own = false) => `var(--avatar-${own ? 'cobalt' : avatarColor(name)}-content)`

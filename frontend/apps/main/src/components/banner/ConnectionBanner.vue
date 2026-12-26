@@ -12,7 +12,7 @@
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm shadow-md"
+      class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm shadow-panel"
       :class="banner.colorClass"
     >
       <div class="w-2 h-2 rounded-full bg-current animate-pulse"></div>

@@ -4,7 +4,7 @@
       <AdminToolbar class="mb-5">
         <template #left>
           <Tabs v-model="days">
-            <TabsList :aria-label="t('viajud.usage.period')">
+            <TabsList variant="track" :aria-label="t('viajud.usage.period')">
               <TabsTrigger v-for="period in PERIODS" :key="period" :value="period">
                 {{ t('viajud.usage.days', { count: period }) }}
               </TabsTrigger>
@@ -15,13 +15,13 @@
       <ConfigState :loading="loading" :error="error" :ready="Boolean(usage)" @retry="load">
         <div class="space-y-5">
           <dl class="grid grid-cols-2 gap-3">
-            <div class="box bg-card p-4">
+            <div class="box p-4">
               <dt class="text-sm text-muted-foreground">{{ t('viajud.usage.calls') }}</dt>
-              <dd class="text-2xl font-bold tabular-nums">{{ format.count(usage.chamadas) }}</dd>
+              <dd class="text-[32px] leading-10 tabular-nums">{{ format.count(usage.chamadas) }}</dd>
             </div>
-            <div class="box bg-card p-4">
+            <div class="box p-4">
               <dt class="text-sm text-muted-foreground">{{ t('viajud.usage.estimatedCost') }}</dt>
-              <dd class="text-2xl font-bold tabular-nums">
+              <dd class="text-[32px] leading-10 tabular-nums">
                 {{ format.money(usage.custo_usd, 'USD') }}
               </dd>
             </div>
@@ -31,8 +31,8 @@
             class="overflow-x-auto rounded-lg border border-border bg-card"
           >
             <table class="w-full min-w-[46rem] text-left text-sm">
-              <thead class="border-b border-border bg-muted/40 text-muted-foreground">
-                <tr class="[&>th]:h-11 [&>th]:px-3 [&>th]:font-medium">
+              <thead class="border-b text-muted-foreground">
+                <tr class="[&>th]:h-12 [&>th]:px-3 [&>th]:font-semibold [&>th]:tracking-label">
                   <th scope="col">{{ t('viajud.usage.task') }}</th>
                   <th scope="col">{{ t('viajud.usage.level') }}</th>
                   <th scope="col">{{ t('globals.terms.model') }}</th>
@@ -45,7 +45,7 @@
                 <tr
                   v-for="(row, index) in usage.linhas"
                   :key="index"
-                  class="border-b border-border/60 last:border-0 [&>td]:px-3 [&>td]:py-2.5"
+                  class="border-b last:border-0 [&>td]:px-3 [&>td]:py-2.5"
                 >
                   <td>
                     {{
@@ -90,7 +90,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconChart from '~icons/material-symbols/bar-chart-outline'
+import IconChart from '~icons/material-symbols/bar-chart-outline-rounded'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'

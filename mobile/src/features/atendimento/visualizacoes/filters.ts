@@ -91,15 +91,15 @@ const OPERATORS: Record<FieldKind, FilterOperator[]> = {
 }
 
 const OPERATOR_NAMES: Partial<Record<FilterOperator, TextKey>> = {
-  equals: 'app.filter.equals',
-  'not equals': 'app.filter.notEquals',
-  set: 'app.filter.set',
-  'not set': 'app.filter.notSet',
-  contains: 'app.filter.contains',
-  'not contains': 'app.filter.notContains',
+  equals: 'filter.operator.equals',
+  'not equals': 'filter.operator.notEquals',
+  set: 'filter.operator.set',
+  'not set': 'filter.operator.notSet',
+  contains: 'filter.operator.contains',
+  'not contains': 'filter.operator.notContains',
   'greater than': 'app.filter.after',
   'less than': 'app.filter.before',
-  between: 'app.filter.between'
+  between: 'filter.operator.between'
 }
 
 const TAG_OPERATOR_NAMES: Partial<Record<FilterOperator, TextKey>> = {

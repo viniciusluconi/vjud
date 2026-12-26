@@ -2,16 +2,16 @@
   <div
     role="toolbar"
     :aria-label="t('conversation.bulkActions.toolbar')"
-    class="p-2 flex flex-wrap items-center gap-1 bg-muted/30"
+    class="mx-2.5 mb-1 flex min-h-12 shrink-0 flex-wrap items-center gap-1 rounded-lg bg-[var(--chat-hover)] py-1 pl-[13px] pr-1.5"
   >
     <Checkbox
       :checked="conversationStore.allSelected"
       @update:checked="toggleSelectAll"
       :aria-label="t('conversation.bulkActions.selectAll')"
-      class="ml-1 mr-1"
+      class="mx-[15px]"
     />
     <span
-      class="text-xs font-medium whitespace-nowrap tabular-nums inline-block min-w-20 mr-1"
+      class="mr-1 inline-block min-w-20 whitespace-nowrap text-sm tabular-nums"
       aria-live="polite"
     >
       {{ t('conversation.bulkActions.selected', conversationStore.selectedCount, { count: conversationStore.selectedCount }) }}
@@ -77,7 +77,7 @@
       </template>
     </SelectTagCombobox>
 
-    <IconProgressActivity v-if="bulkLoading" class="w-4 h-4 animate-spin text-muted-foreground ml-2" />
+    <Spinner v-if="bulkLoading" size="sm" :absolute="false" :center="false" class="ml-2" />
 
     <Button
       variant="ghost"
@@ -93,11 +93,10 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.vue'
@@ -106,6 +105,7 @@ import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
 import { useConversationStore } from '@/stores/conversation'
 import { useBulkActionPermissions } from '@/composables/useBulkActionPermissions'
 import { useBulkActions } from '@/composables/useBulkActions'
+import { Spinner } from '@shared-ui/components/ui/spinner'
 
 const conversationStore = useConversationStore()
 const { t } = useI18n()

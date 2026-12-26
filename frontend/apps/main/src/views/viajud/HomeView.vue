@@ -20,16 +20,19 @@
         <Button size="sm" variant="outline" @click="load">{{ t('viajud.action.tryAgain') }}</Button>
       </NoteBox>
       <template v-if="home">
+        <NoteBox v-if="silent" tone="warning" role="status">
+          <p>{{ t('viajud.list.silent') }}</p>
+          <p v-if="readAt">{{ readAt }}</p>
+        </NoteBox>
         <p
           v-if="status"
           class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground"
           role="status"
         >
           <span class="inline-flex items-center gap-1.5">
-            <IconProgress
+            <SpinnerRing
               v-if="status.busy"
-              class="size-4 animate-spin text-primary"
-              aria-hidden="true"
+              class="size-4 text-brand"
             />
             {{ status.text }}
           </span>
@@ -71,9 +74,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconCourt from '~icons/material-symbols/account-balance-outline'
-import IconProgress from '~icons/material-symbols/progress-activity-outline'
-import IconRefresh from '~icons/material-symbols/refresh-outline'
+import IconCourt from '~icons/material-symbols/account-balance-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useViajudStore } from '@main/stores/viajud'
@@ -92,8 +94,9 @@ import HomeErrors from '@main/features/viajud/home/HomeErrors.vue'
 import HomeNumbers from '@main/features/viajud/home/HomeNumbers.vue'
 import HomePending from '@main/features/viajud/home/HomePending.vue'
 import HomeTeam from '@main/features/viajud/home/HomeTeam.vue'
-import { automaticReading, listIsBusy } from '@main/features/viajud/lib/courts'
+import { automaticReading, listIsBusy, listState } from '@main/features/viajud/lib/courts'
 import { sortInstants } from '@main/features/viajud/lib/dates'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 const { t } = useI18n()
 const store = useViajudStore()
@@ -103,12 +106,22 @@ const error = ref('')
 
 // The last summary shows at once and is made again behind it.
 const home = computed(() => store.home)
-const lists = computed(() =>
+const known = computed(() =>
   store.activeDesks
     .flatMap((system) => store.originsOf(system.id))
     .map((id) => store.lists[id])
-    .filter((list) => list?.navegador?.configurado)
+    .filter(Boolean)
 )
+const lists = computed(() => known.value.filter((list) => list.navegador?.configurado))
+const silent = computed(
+  () => known.value.length > 0 && known.value.every((list) => listState(list) === 'silent')
+)
+// The oldest: the summary is only as current as the list read longest ago.
+const readAt = computed(() => {
+  const read = silent.value ? known.value : lists.value
+  const [oldest] = sortInstants(read.map((list) => list.atualizado_em))
+  return oldest ? t('viajud.list.allReadAt', { when: format.when(oldest) }) : ''
+})
 const allBusy = computed(() => lists.value.length > 0 && lists.value.every(listIsBusy))
 
 const status = computed(() => {
@@ -122,13 +135,7 @@ const status = computed(() => {
   if (lists.value.some((list) => list.auto?.na_fila)) {
     return { busy: true, text: t('viajud.list.allQueued') }
   }
-  // The oldest: the summary is only as current as the list read longest ago.
-  const [oldest] = sortInstants(lists.value.map((list) => list.atualizado_em))
-  return {
-    text: oldest
-      ? t('viajud.list.allReadAt', { when: format.when(oldest) })
-      : t('viajud.list.noneRead')
-  }
+  return { text: readAt.value || t('viajud.list.noneRead') }
 })
 const automatic = computed(() => {
   const next = automaticReading(lists.value)

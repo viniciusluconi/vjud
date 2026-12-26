@@ -6,8 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abhinavxd/libredesk/internal/ai"
 	aimodels "github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/orvya"
+	"github.com/abhinavxd/libredesk/internal/testutil"
+	"github.com/zerodha/logf"
 )
 
 func TestPickAgreementForNote(t *testing.T) {
@@ -83,6 +86,28 @@ func TestDescribeAgreementsIncompleteIsPrecise(t *testing.T) {
 	}
 	if strings.Contains(out, "R$ 300,00") {
 		t.Fatalf("installments of an unreadable agreement must not be given:\n%s", out)
+	}
+}
+
+type saoPaulo struct{}
+
+func (saoPaulo) GetAppTimezone() string { return "America/Sao_Paulo" }
+
+// At 22h in São Paulo it is already tomorrow in UTC.
+func TestInstallmentOfTheDayIsNotOverdueAtNight(t *testing.T) {
+	lo := logf.New(logf.Opts{})
+	settings, err := ai.New(ai.Opts{DB: testutil.NewDB(t, "aiagent"), Lo: &lo, I18n: testutil.NewI18n(t), Settings: saoPaulo{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := orvyaEnv{m: &Manager{ai: settings}}
+	in, _ := orvya.ParseInstallments("PARCELA 01 - VENCIMENTO: 14/12/2026 - VALOR: R$ 300,00 - STATUS: PENDENTE")
+	ags := []orvya.Agreement{{ID: "a", LawsuitID: "p1", Status: "OPEN", Installments: in}}
+	for hour, overdue := range map[int]bool{22: false, 25: true} {
+		now := env.now(ai.WithNow(t.Context(), time.Date(2026, 12, 14, hour+3, 0, 0, 0, time.UTC)))
+		if out := describeAgreements(ags, nil, now, nil); strings.Contains(out, "vencida(s)") != overdue {
+			t.Fatalf("at %s:\n%s", now, out)
+		}
 	}
 }
 

@@ -52,11 +52,18 @@ func (m *Manager) WhatsAppHistoryConversation(contactID, inboxID int) (int, stri
 
 // InsertWhatsAppCopy stores a live copy of a message sent from the WhatsApp
 // Business app. It is broadcast like any message but runs no incoming hooks.
+// One the office wrote there is a reply like those of the panel.
 func (m *Manager) InsertWhatsAppCopy(msg *models.Message) error {
 	if err := m.uploadMessageAttachments(msg); err != nil {
 		return fmt.Errorf("uploading whatsapp attachments: %w", err)
 	}
-	return m.InsertMessage(msg)
+	if err := m.InsertMessage(msg); err != nil {
+		return err
+	}
+	if msg.Type == models.MessageOutgoing {
+		m.markReplied(*msg)
+	}
+	return nil
 }
 
 // ImportWhatsAppMessage stores a history message with its original time. It runs

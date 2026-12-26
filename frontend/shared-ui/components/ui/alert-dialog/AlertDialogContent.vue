@@ -7,6 +7,7 @@ import {
   useForwardPropsEmits
 } from 'radix-vue'
 import { cn } from '@shared-ui/lib/utils'
+import { DIALOG_SURFACE, DIMMER } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   forceMount: { type: Boolean, required: false },
@@ -36,14 +37,13 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <AlertDialogPortal>
-    <AlertDialogOverlay
-      class="fixed inset-0 z-50 bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-    />
+    <AlertDialogOverlay :class="DIMMER" />
     <AlertDialogContent
       v-bind="forwarded"
       :class="
         cn(
-          'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 border bg-card p-6 shadow-lg duration-200 ease-out data-[state=closed]:duration-100 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-[24px]',
+          DIALOG_SURFACE,
+          'fixed left-1/2 top-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto [translate:-50%_-50%]',
           props.class
         )
       "

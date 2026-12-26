@@ -6,7 +6,7 @@ vi.mock('./useFileUpload', () => ({
     })
 }))
 
-const { useInlineImageUpload, hasInlineImage, hasPendingInlineUpload } =
+const { useInlineImageUpload, hasInlineImage, hasPendingInlineUpload, withoutPendingInlineUploads } =
     await import('./useInlineImageUpload')
 
 describe('hasInlineImage', () => {
@@ -22,6 +22,14 @@ describe('hasInlineImage', () => {
         expect(hasInlineImage(null)).toBe(false)
         expect(hasInlineImage(undefined)).toBe(false)
         expect(hasInlineImage('')).toBe(false)
+    })
+})
+
+describe('withoutPendingInlineUploads', () => {
+    test('takes away what is still going up and leaves the rest', () => {
+        const html = '<p>oi <span data-upload-placeholder=""></span><img class="inline-image" src="/x"></p>'
+        expect(withoutPendingInlineUploads(html)).toBe('<p>oi <img class="inline-image" src="/x"></p>')
+        expect(withoutPendingInlineUploads(null)).toBe('')
     })
 })
 

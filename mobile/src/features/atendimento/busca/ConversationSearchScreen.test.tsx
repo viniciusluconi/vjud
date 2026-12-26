@@ -18,6 +18,9 @@ const found = (uuid: string, change: Partial<MessageResult> = {}): MessageResult
   created_at: '2026-12-02T12:00:00Z',
   type: 'incoming',
   private: false,
+  status: 'received',
+  provider_status: '',
+  contact_last_seen_at: null,
   text_content: 'Quer fazer o acordo',
   snippet: 'Quer fazer o acordo',
   sender: { first_name: 'Marcos', last_name: 'Antunes' },
@@ -73,15 +76,26 @@ test('says whose messages it looks in, and one letter is enough', async () => {
   expect(router.dismissTo).toHaveBeenCalledWith(routes.conversation('do-marcos', 'm1'))
 })
 
-test('says who wrote each one, and which are only for the team', async () => {
+test('says who wrote each one, how far it got and which are only for the team', async () => {
   await open(
     page([
       found('m1'),
-      found('m2', { type: 'outgoing', sender: { first_name: 'Bruno', last_name: 'Alves' } }),
-      found('m3', { type: 'outgoing', sender: { first_name: 'System', last_name: '' } }),
+      found('m2', {
+        type: 'outgoing',
+        status: 'sent',
+        provider_status: 'read',
+        sender: { first_name: 'Bruno', last_name: 'Alves' }
+      }),
+      found('m3', {
+        type: 'outgoing',
+        status: 'sent',
+        provider_status: 'delivered',
+        sender: { first_name: 'System', last_name: '' }
+      }),
       found('m4', {
         type: 'outgoing',
         private: true,
+        status: 'sent',
         sender: { first_name: 'Bruno', last_name: '' }
       })
     ])
@@ -90,8 +104,8 @@ test('says who wrote each one, and which are only for the team', async () => {
   await screen.findByRole('button', { name: /^Bruno Alves/ })
   expect(rows()).toEqual([
     'Marcos Antunes, 02/12/2026, Quer fazer o acordo',
-    'Bruno Alves, 02/12/2026, Quer fazer o acordo',
-    'WhatsApp Business, 02/12/2026, Quer fazer o acordo',
+    'Bruno Alves, 02/12/2026, Lida, Quer fazer o acordo',
+    'WhatsApp Business, 02/12/2026, Entregue, Quer fazer o acordo',
     'Bruno, 02/12/2026, Nota privada, Quer fazer o acordo'
   ])
 })

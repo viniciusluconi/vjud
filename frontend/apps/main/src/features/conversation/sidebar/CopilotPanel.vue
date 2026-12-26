@@ -2,7 +2,7 @@
   <div class="flex flex-col h-full min-h-0">
     <div
       v-if="assistants.length || messages.length"
-      class="flex min-w-0 items-center justify-between gap-2 border-b border-border px-3 py-2"
+      class="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5"
     >
       <Select
         v-if="assistants.length"
@@ -10,7 +10,7 @@
         @update:model-value="persistAssistant"
       >
         <SelectTrigger
-          class="h-7 min-w-0 w-auto max-w-full gap-1.5 border-0 px-2 py-1 text-xs sm:text-xs shadow-none text-muted-foreground"
+          class="h-8 w-auto min-w-0 max-w-full gap-1.5 rounded-full border-0 px-3 py-1 text-muted-foreground"
         >
           <SelectValue class="min-w-0 truncate" :placeholder="COPILOT_NAME" />
         </SelectTrigger>
@@ -31,15 +31,12 @@
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
-            class="group shrink-0 text-muted-foreground"
+            size="icon-sm"
+            class="shrink-0"
             :aria-label="$t('copilot.clearChat')"
             @click="clearChat"
           >
-            <IconInkEraser
-              class="opacity-50 transition-opacity can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
-              aria-hidden="true"
-            />
+            <IconInkEraser aria-hidden="true" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>{{ $t('copilot.clearChat') }}</TooltipContent>
@@ -55,7 +52,7 @@
         class="h-full flex flex-col items-center justify-center gap-4 text-center px-4"
       >
         <div class="juno-avatar h-12 w-12 rounded-full flex items-center justify-center">
-          <JunoIcon class="size-8 text-primary" />
+          <JunoIcon class="size-8 text-brand" />
         </div>
         <div class="space-y-1">
           <p class="ui-heading">{{ COPILOT_NAME }}</p>
@@ -70,7 +67,7 @@
             type="button"
             variant="outline"
             size="default"
-            class="h-auto min-h-9 w-full justify-start whitespace-normal rounded-[18px] text-left font-normal"
+            class="h-auto min-h-10 w-full justify-start whitespace-normal rounded-[20px] px-4 py-2 text-left font-normal tracking-normal text-foreground"
             @click="send(preset)"
           >
             {{ preset }}
@@ -84,7 +81,7 @@
         :class="msg.isUser ? 'justify-end' : 'justify-start'"
       >
         <div v-if="!msg.isUser" :class="JUNO_ICON_CLASS">
-          <JunoIcon class="size-4 text-primary" />
+          <JunoIcon class="size-4 text-brand" />
         </div>
         <div
           class="flex flex-col gap-1 max-w-[85%]"
@@ -92,7 +89,7 @@
         >
           <div
             v-if="msg.approval"
-            class="w-full space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground"
+            class="w-full space-y-3 rounded-lg border bg-card p-3 text-card-foreground"
             role="group"
             aria-live="polite"
             :aria-label="$t('ai.toolApprovalTitle')"
@@ -121,10 +118,10 @@
           </div>
           <div
             v-else
-            class="rounded-lg px-3 py-2 text-sm [overflow-wrap:anywhere]"
+            class="rounded-lg px-3 py-2 text-sm leading-5 [overflow-wrap:anywhere]"
             :class="
               msg.isUser
-                ? 'bg-primary text-primary-foreground whitespace-pre-wrap'
+                ? 'chat-bubble-out whitespace-pre-wrap'
                 : 'bg-muted text-foreground'
             "
           >
@@ -137,8 +134,7 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-xs"
-                  class="text-muted-foreground"
+                  size="icon-sm"
                   @click="copyAnswer(msg.content)"
                 >
                   <IconContentCopy />
@@ -151,8 +147,7 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-xs"
-                  class="text-muted-foreground"
+                  size="icon-sm"
                   @click="insertIntoReply(msg.content)"
                 >
                   <IconReply />
@@ -165,8 +160,7 @@
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-xs"
-                  class="text-muted-foreground"
+                  size="icon-sm"
                   @click="addAsPrivateNote(msg.content)"
                 >
                   <IconStickyNote2 />
@@ -179,7 +173,7 @@
       </div>
       <div v-if="isThinking" class="flex gap-2 justify-start" role="status">
         <div :class="JUNO_ICON_CLASS">
-          <JunoIcon class="size-4 text-primary" />
+          <JunoIcon class="size-4 text-brand" />
         </div>
         <div class="min-w-0 flex-1 max-w-[85%] space-y-3 py-2.5" aria-hidden="true">
           <Skeleton
@@ -193,15 +187,15 @@
       </div>
     </div>
 
-    <form class="border-t border-border p-3" @submit.prevent="send">
+    <form class="p-3" @submit.prevent="send">
       <div
-        class="rounded-lg border border-input bg-background shadow-sm transition-colors focus-within:ring-1 focus-within:ring-ring"
+        class="rounded-[26px] bg-[var(--chat-hover)] px-2 transition-colors"
       >
         <Textarea
           v-model="input"
           :placeholder="$t('copilot.placeholder')"
           rows="2"
-          class="min-h-[44px] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+          class="min-h-[44px] resize-none border-0 bg-transparent shadow-none focus-visible:shadow-none"
           @keydown.enter.exact.prevent="send"
         />
       </div>
@@ -229,10 +223,10 @@ import { Skeleton } from '@shared-ui/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { Letter } from 'vue-letter'
 import { DotLoader } from '@shared-ui/components/ui/loader'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
-import IconInkEraser from '~icons/material-symbols/ink-eraser-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconInkEraser from '~icons/material-symbols/ink-eraser-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import JunoIcon from './JunoIcon.vue'
 import { useConversationStore } from '@/stores/conversation'
 import { useCopilotStore } from '@/stores/copilot'

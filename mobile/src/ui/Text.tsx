@@ -1,12 +1,12 @@
 import { Text as NativeText, type TextProps as NativeProps, type TextStyle } from 'react-native'
 
-import { useTheme, type ColorName } from '@/theme'
+import { useTheme, type TextColor } from '@/theme'
 import { type, type TextSize, type Weight } from '@/theme/typography'
 
 export interface TextProps extends NativeProps {
   size?: TextSize
   weight?: Weight
-  color?: ColorName
+  color?: TextColor
   align?: TextStyle['textAlign']
   /** Digits of the same width, for numbers in columns. */
   tabular?: boolean

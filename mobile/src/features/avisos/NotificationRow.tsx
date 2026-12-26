@@ -99,7 +99,7 @@ function Layout({ item, age, pressed }: { item: AppNotification; age: string; pr
           <Text size="base" weight={unread ? 'semibold' : 'normal'} style={styles.title}>
             {item.title}
           </Text>
-          <Text color={unread ? 'success' : 'mutedForeground'}>{age}</Text>
+          <Text color={unread ? 'primaryText' : 'mutedForeground'}>{age}</Text>
         </View>
         <View style={styles.second}>
           <Text color="mutedForeground" numberOfLines={2} style={styles.title}>
@@ -175,7 +175,7 @@ const useStyles = createStyles((colors) => ({
     paddingBottom: space(3)
   },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.success },
-  line: { height: 0.5, marginRight: space(4), backgroundColor: colors.input },
+  line: { height: 0.5, marginRight: space(4), backgroundColor: colors.border },
   hidden: { opacity: 0 },
   bars: { gap: space(2.5), paddingTop: space(4), paddingBottom: space(4) },
   bar: { height: 13 },

@@ -27,7 +27,7 @@
           <Badge v-if="advancedFilterCount" variant="secondary" class="tabular-nums">
             {{ advancedFilterCount }}
           </Badge>
-          <IconExpandMore :class="['size-4', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
+          <IconExpandMore :class="['transition-transform', { 'rotate-180': advancedOpen }]" aria-hidden="true" />
         </Button>
       </CollapsibleTrigger>
       <Button
@@ -97,9 +97,9 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconTune from '~icons/material-symbols/tune-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconTune from '~icons/material-symbols/tune-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import {

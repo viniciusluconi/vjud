@@ -2,6 +2,7 @@
 import { useChatStore } from './store/chat.js'
 import { useWidgetStore } from './store/widget.js'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound.js'
+import { socketURL } from '@shared-ui/utils/http.js'
 
 export const WS_EVENT = {
   JOIN: 'join',
@@ -15,10 +16,12 @@ export const WS_EVENT = {
   CONVERSATION_UPDATE: 'conversation_update',
 }
 
-// sync retries ~5 min (100 × 3s); WS reconnects every 2s up to ~5 min (150 attempts).
+// sync retries ~5 min (100 × 3s); WS reconnects every 2s for ~5 min (150 attempts), then tells the visitor and goes on
+// trying at a slower pace.
 const SYNC_MAX_RETRIES = 100
 const SYNC_RETRY_DELAY_MS = 3000
 const RECONNECT_INTERVAL_MS = 2000
+const SLOW_RECONNECT_INTERVAL_MS = 30000
 
 let widgetWSClient
 let _syncOnFirstConnect = true
@@ -35,6 +38,7 @@ export class WidgetWebSocketClient {
     this.lastSyncAt = 0
     this.lastPong = Date.now()
     this.wsInitiated = false
+    this.joined = false
     this.token = null
     this.inboxId = null
     this.syncRetryTimer = null
@@ -55,9 +59,10 @@ export class WidgetWebSocketClient {
     if (this.isReconnecting || this.manualClose) return
 
     if (this.socket) this.socket.close()
+    this.joined = false
 
     try {
-      this.socket = new WebSocket('/widget/ws')
+      this.socket = new WebSocket(socketURL('/widget/ws'))
       this.socket.addEventListener('open', this.handleOpen.bind(this))
       this.socket.addEventListener('message', this.handleMessage.bind(this))
       this.socket.addEventListener('error', this.handleError.bind(this))
@@ -70,16 +75,22 @@ export class WidgetWebSocketClient {
 
   handleOpen (event) {
     if (event.target !== this.socket) return
-    this.reconnectAttempts = 0
     this.isReconnecting = false
     this.lastPong = Date.now()
-    useWidgetStore().setConnectionFailed(false)
     this.setupPing()
 
     // Auto-join inbox after connection if inbox_id is set.
     if (this.inboxId && this.token) {
       this.joinInbox()
     }
+  }
+
+  // An open connection brings nothing until the inbox lets it in, so only then does it count as recovered.
+  handleJoined () {
+    if (this.joined) return
+    this.joined = true
+    this.reconnectAttempts = 0
+    useWidgetStore().setConnectionFailed(false)
 
     // Reconnect: always sync to catch missed messages.
     // First connect: sync only for new visitors (no pre-existing session).
@@ -100,6 +111,7 @@ export class WidgetWebSocketClient {
       const data = JSON.parse(event.data)
       const handlers = {
         [WS_EVENT.JOINED]: () => {
+          this.handleJoined()
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: 'REQUEST_PAGE_INFO' }, '*')
           }
@@ -167,13 +179,13 @@ export class WidgetWebSocketClient {
 
   reconnect () {
     if (this.isReconnecting) return
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+    const givingUp = this.reconnectAttempts >= this.maxReconnectAttempts
+    if (givingUp) {
       const widgetStore = useWidgetStore()
       widgetStore.setConnectionFailed(true)
       widgetStore.setConnecting(false)
       widgetStore.setConnected(false)
       this.recovering = false
-      return
     }
 
     this.isReconnecting = true
@@ -183,7 +195,7 @@ export class WidgetWebSocketClient {
       this.isReconnecting = false
       this.reconnectTimer = null
       this.connect()
-    }, RECONNECT_INTERVAL_MS)
+    }, givingUp ? SLOW_RECONNECT_INTERVAL_MS : RECONNECT_INTERVAL_MS)
   }
 
   beginRecovery () {
@@ -230,6 +242,11 @@ export class WidgetWebSocketClient {
     document.addEventListener('visibilitychange', () => {
       if (this.manualClose) return
       if (document.visibilityState === 'visible' && this.socket?.readyState !== WebSocket.OPEN) {
+        clearTimeout(this.reconnectTimer)
+        this.reconnectTimer = null
+        this.isReconnecting = false
+        this.reconnectAttempts = 0
+        useWidgetStore().setConnectionFailed(false)
         this.syncMissedMessages()
         this.reconnect()
       }

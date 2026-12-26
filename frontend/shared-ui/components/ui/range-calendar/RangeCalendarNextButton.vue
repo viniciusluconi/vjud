@@ -1,6 +1,6 @@
 <script setup>
 import { reactiveOmit } from "@vueuse/core";
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { RangeCalendarNext, useForwardProps } from "reka-ui";
 import { cn } from '@shared-ui/lib/utils';
 import { buttonVariants } from '@shared-ui/components/ui/button';
@@ -19,17 +19,11 @@ const forwardedProps = useForwardProps(delegatedProps);
 
 <template>
   <RangeCalendarNext
-    :class="
-      cn(
-        buttonVariants({ variant: 'outline' }),
-        'h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100',
-        props.class,
-      )
-    "
+    :class="cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'data-[disabled]:text-disabled-foreground', props.class)"
     v-bind="forwardedProps"
   >
     <slot>
-      <IconChevronRight class="h-4 w-4" />
+      <IconChevronRight />
     </slot>
   </RangeCalendarNext>
 </template>

@@ -2,16 +2,7 @@
   <form class="space-y-6 w-full">
     <FormField name="is_active" v-slot="{ value, handleChange }" v-if="!isNewForm">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
-            <Checkbox
-              :aria-label="$t('globals.terms.active')"
-              :checked="value"
-              @update:checked="handleChange"
-            />
-            <Label>{{ $t('globals.terms.active') }}</Label>
-          </div>
-        </FormControl>
+        <SwitchField :title="$t('globals.terms.active')" :checked="value" @update:checked="handleChange" />
         <FormMessage />
       </FormItem>
     </FormField>
@@ -22,6 +13,7 @@
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
             <Input
+              maxlength="255"
               type="text"
               :placeholder="t('contextLink.namePlaceholder')"
               v-bind="componentField"
@@ -36,6 +28,7 @@
           <FormLabel>{{ $t('contextLink.urlTemplate') }}</FormLabel>
           <FormControl>
             <Input
+              maxlength="2048"
               type="text"
               placeholder="https://tools.example.com/lookup?token={{token}}"
               v-bind="componentField"
@@ -52,7 +45,7 @@
         <FormItem>
           <FormLabel>{{ $t('contextLink.secret') }}</FormLabel>
           <FormControl>
-            <Input type="password" v-bind="componentField" />
+            <Input maxlength="300" type="password" v-bind="componentField" />
           </FormControl>
           <FormDescription>{{ $t('contextLink.secretHelp') }}</FormDescription>
           <FormMessage />
@@ -77,8 +70,7 @@
 
 <script setup>
 import FormGrid from '@shared-ui/components/FormGrid.vue'
-import { Checkbox } from '@shared-ui/components/ui/checkbox'
-import { Label } from '@shared-ui/components/ui/label'
+import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { useI18n } from 'vue-i18n'
 import {
   FormControl,

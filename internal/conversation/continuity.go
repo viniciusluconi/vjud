@@ -321,7 +321,7 @@ func (m *Manager) buildContinuityEmailContent(unreadMessages []models.Continuity
 			senderName += " (AI)"
 		}
 
-		timestamp := msg.CreatedAt.Format("3:04 PM")
+		timestamp := m.localTime(msg.CreatedAt, false)
 		marginTop := ""
 		if i == 0 {
 			marginTop = "margin-top:8px;"
@@ -350,7 +350,7 @@ func (m *Manager) buildContinuityEmailContent(unreadMessages []models.Continuity
 	footerText := m.i18n.T("admin.inbox.livechat.continuityEmailFooter")
 	if websiteURL != "" {
 		footerText = m.i18n.Ts("admin.inbox.livechat.continuityEmailFooterWithLink",
-			"link", fmt.Sprintf(`<a href="%s" style="color:#2563eb">`, html.EscapeString(websiteURL)),
+			"link", fmt.Sprintf(`<a href="%s" style="color:#1B8755">`, html.EscapeString(websiteURL)),
 			"endlink", "</a>")
 	}
 	fmt.Fprintf(&content, `<div style="border-top:1px solid #e0e0e0;margin-top:12px;padding-top:8px">`+

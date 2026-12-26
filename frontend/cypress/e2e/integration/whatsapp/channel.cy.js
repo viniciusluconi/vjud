@@ -233,7 +233,7 @@ describe('WhatsApp channel', () => {
         () => messages().then((list) => list.find((m) => m.uuid === uuid) ?? null),
         (message) => message?.status === 'failed'
       ).then((failed) => {
-        expect(failed.meta.provider_failure_reason).to.contain('24 hours')
+        expect(failed.meta.provider_failure_reason).to.contain('24-hour reply window')
       })
 
       cy.api('PUT', `/api/v1/conversations/${conversationUUID}/messages/${uuid}/retry`)

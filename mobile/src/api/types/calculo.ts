@@ -31,11 +31,15 @@ export interface SeriesStatus {
   fim: string | null
   ultimo_valor: number | null
   fonte: string | null
+  /** The last update did not get it: its values are the ones from before. */
+  falhou: boolean
 }
 
 export interface IndexStatus {
   series: SeriesStatus[]
   atualizado_em: string | null
+  /** The server is reading the official sources now. */
+  atualizando: boolean
 }
 
 export interface CalculationOptions {

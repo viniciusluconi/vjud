@@ -17,7 +17,7 @@ func handleGetSLAs(r *fastglue.Request) error {
 	)
 	slas, err := app.sla.GetAll()
 	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, err.Error(), nil, "")
+		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(slas)
 }

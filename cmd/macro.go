@@ -6,20 +6,30 @@ import (
 	"strconv"
 
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
+	authzmodels "github.com/abhinavxd/libredesk/internal/authz/models"
 	autoModels "github.com/abhinavxd/libredesk/internal/automation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/macro/models"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
 )
 
 // handleGetMacros returns all macros.
 func handleGetMacros(r *fastglue.Request) error {
-	var app = r.Context.(*App)
+	var (
+		app   = r.Context.(*App)
+		auser = r.RequestCtx.UserValue("user").(amodels.User)
+	)
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
 	macros, err := app.macro.GetAll()
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}
+	macros = slices.DeleteFunc(macros, func(m models.Macro) bool { return !canReadMacro(user, m) })
 	for i, m := range macros {
 		if macros[i].Actions, err = decorateMacroActions(app, m.Actions); err != nil {
 			app.lo.Error("error decorating macro actions", "macro_id", m.ID, "error", err)
@@ -79,19 +89,40 @@ func handleSearchMacros(r *fastglue.Request) error {
 	return r.SendEnvelope(macros)
 }
 
+// canReadMacro reports whether a macro is one of those the user is offered, or one they can edit.
+func canReadMacro(user umodels.User, macro models.Macro) bool {
+	switch {
+	case slices.Contains(user.Permissions, authzmodels.PermMacrosManage):
+		return true
+	case macro.Visibility == models.VisibilityUser:
+		return macro.UserID != nil && *macro.UserID == user.ID
+	case macro.Visibility == models.VisibilityTeam:
+		return macro.TeamID != nil && slices.Contains(user.Teams.IDs(), *macro.TeamID)
+	}
+	return true
+}
+
 // handleGetMacro returns a macro.
 func handleGetMacro(r *fastglue.Request) error {
 	var (
 		app     = r.Context.(*App)
+		auser   = r.RequestCtx.UserValue("user").(amodels.User)
 		id, err = strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	)
 	if err != nil || id == 0 {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.InputError)
 	}
 
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
 	macro, err := app.macro.Get(id)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
+	}
+	if !canReadMacro(user, macro) {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.PermissionError, app.i18n.T("status.deniedPermission"), nil))
 	}
 
 	if macro.Actions, err = decorateMacroActions(app, macro.Actions); err != nil {
@@ -134,12 +165,11 @@ func handleUpdateMacro(r *fastglue.Request) error {
 
 	id, err := strconv.Atoi(r.RequestCtx.UserValue("id").(string))
 	if err != nil || id == 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest,
-			"Invalid macro `id`.", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 
 	if err := r.Decode(&macro, "json"); err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "decode failed", err.Error(), envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
 	if err := validateMacro(app, macro); err != nil {

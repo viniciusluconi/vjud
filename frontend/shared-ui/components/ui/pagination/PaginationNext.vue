@@ -1,6 +1,6 @@
 <script setup>
 import { Button } from '../button';
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { PaginationNext } from 'reka-ui';
 import { computed } from 'vue';
 

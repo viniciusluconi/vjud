@@ -14,6 +14,7 @@ import { AppState } from 'react-native'
 import type { UploadFile } from '@/api/multipart'
 import { deleteFile } from '@/lib/files'
 import { LEVEL_INTERVAL_MS, levelOf } from '@/shared/atendimento'
+import { usePlayback } from '../../conversa/player'
 import { clearRecordings } from '../upload'
 import { joinPieces } from './join'
 
@@ -82,16 +83,21 @@ export function useRecorder() {
     }
   }
 
-  /** Begins, or goes on after a pause. */
+  /** Begins, or goes on after a pause. One that cannot go on, as during a call, is as it was: paused. */
   const record = async () => {
     setState('starting')
-    const { granted } = await requestRecordingPermissionsAsync()
-    if (!granted) throw new MicrophoneDenied()
-    await setAudioModeAsync({ ...LISTENING, allowsRecording: true })
-    await prepare()
-    // The conversation was closed meanwhile.
-    if (!present.current) return
-    recorder.record()
+    try {
+      const { granted } = await requestRecordingPermissionsAsync()
+      if (!granted) throw new MicrophoneDenied()
+      await setAudioModeAsync({ ...LISTENING, allowsRecording: true })
+      await prepare()
+      // The conversation was closed meanwhile.
+      if (!present.current) return
+      recorder.record()
+    } catch (error) {
+      if (pieces.current.seconds) setState('paused')
+      throw error
+    }
     ended.current = null
     setState('recording')
   }
@@ -102,7 +108,8 @@ export function useRecorder() {
     setSeconds(pieces.current.seconds)
     await recorder.stop()
     if (recorder.uri) pieces.current.uris.push(recorder.uri)
-    await setAudioModeAsync(LISTENING)
+    // A call that took the microphone also refuses this, and the piece is already kept.
+    await setAudioModeAsync(LISTENING).catch(() => undefined)
   }
 
   const pause = () => (ended.current ??= endPiece())
@@ -129,9 +136,14 @@ export function useRecorder() {
     const app = AppState.addEventListener('change', (next) => {
       if (next === 'background') stop()
     })
+    // Nor what the person hears meanwhile: a recording of the conversation takes the place of the microphone.
+    const quiet = usePlayback.subscribe((now) => {
+      if (now.state === 'loading') stop()
+    })
     return () => {
       clearInterval(timer)
       app.remove()
+      quiet()
       deactivateKeepAwake('microfone').catch(() => undefined)
     }
     // `pause` only depends on what is kept outside the drawing.

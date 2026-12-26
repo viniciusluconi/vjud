@@ -51,7 +51,20 @@ const missingRecipientTTL = 6 * time.Hour
 // How often the number's delivery rate and expired throttles are checked.
 const healthCheckInterval = 5 * time.Minute
 
+// How long one send may take, counted from its turn. A file needs time to upload.
+const (
+	textSendTimeout  = 30 * time.Second
+	mediaSendTimeout = 5*time.Minute + textSendTimeout
+)
+
+// How long a send waits for a dropped connection to come back.
+const reconnectWait = 20 * time.Second
+
 var ErrNotReady = errors.New("the WhatsApp linked device is not connected")
+
+// ErrUnconfirmed means the message left and WhatsApp did not answer: it may have arrived.
+// A copy or a receipt that comes later tells, and a new try goes out under the same ID.
+var ErrUnconfirmed = errors.New("whatsapp did not confirm the message")
 
 // ErrNotOnWhatsApp means no WhatsApp account has the number.
 var ErrNotOnWhatsApp = errors.New("is not on WhatsApp")
@@ -83,10 +96,14 @@ type Media struct {
 
 type session struct {
 	client *whatsmeow.Client
-	state  string
-	qr     string
-	err    string
-	cancel context.CancelFunc
+	// deliver is the client's SendMessage, or a fake in the tests.
+	deliver func(ctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
+	state   string
+	qr      string
+	err     string
+	// stopped means WhatsApp closed the connection for good: it only comes back when an admin resumes.
+	stopped bool
+	cancel  context.CancelFunc
 	// Recipients resolved to their WhatsApp user ID, by phone number.
 	jids map[string]types.JID
 	// The number each of those accounts is registered under: Brazilian ones may lack the ninth digit.
@@ -100,6 +117,7 @@ type session struct {
 }
 
 type Manager struct {
+	// ctx outlives the shutdown signal, so a send in progress is still recorded.
 	ctx       context.Context
 	db        *sqlx.DB
 	container *sqlstore.Container
@@ -130,7 +148,8 @@ CREATE INDEX IF NOT EXISTS index_whatsapp_linked_sends_on_to_phone ON whatsapp_l
 `
 
 // New prepares the device store and reconnects every paired device.
-func New(ctx context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
+func New(stop context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
+	ctx := context.WithoutCancel(stop)
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return nil, fmt.Errorf("creating linked device tables: %w", err)
 	}
@@ -169,8 +188,8 @@ func New(ctx context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 			lo.Error("error reconnecting whatsapp linked device", "inbox_id", r.InboxID, "error", err)
 		}
 	}
-	go m.pruneSends()
-	go m.watchHealth()
+	go m.pruneSends(stop)
+	go m.watchHealth(stop)
 	return m, nil
 }
 
@@ -205,12 +224,16 @@ func (m *Manager) restore(inboxID int, rawJID string) error {
 		m.lo.Warn("whatsapp linked device not reconnected: the number has an open ban restriction", "inbox_id", inboxID)
 		return nil
 	}
-	go func() {
-		if err := s.client.Connect(); err != nil {
-			m.lo.Error("error connecting whatsapp linked device", "inbox_id", inboxID, "error", err)
-		}
-	}()
+	go m.connect(inboxID, s)
 	return nil
+}
+
+// connect connects a paired device, and keeps trying when the network is not there yet.
+func (m *Manager) connect(inboxID int, s *session) {
+	s.client.InitialAutoReconnect = true
+	if err := s.client.Connect(); err != nil {
+		m.lo.Error("error connecting whatsapp linked device", "inbox_id", inboxID, "error", err)
+	}
 }
 
 func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
@@ -218,7 +241,7 @@ func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
 	cli.EnableAutoReconnect = true
 	// Messages reach Libredesk through Meta's webhooks; the device only sends.
 	cli.ManualHistorySyncDownload = true
-	s := &session{client: cli, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
+	s := &session{client: cli, deliver: cli.SendMessage, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
 	cli.AddEventHandler(func(evt any) { m.handleEvent(inboxID, s, evt) })
 	return s
 }
@@ -264,18 +287,18 @@ func (m *Manager) handleEvent(inboxID int, s *session, evt any) {
 		}
 	case *events.ClientOutdated:
 		m.lo.Error("whatsapp refused the linked device as outdated, update the whatsmeow library", "inbox_id", inboxID)
-		m.setState(s, StateConnecting, "client outdated")
+		m.stop(s, "client outdated")
 	case *events.StreamReplaced:
 		// Another process connected with this device's keys, e.g. a second Libredesk on the same database.
 		// Two clients fighting over one device looks like abuse; this one stops.
 		m.lo.Error("whatsapp linked device was replaced by another connection with the same keys, not reconnecting", "inbox_id", inboxID)
-		m.setState(s, StateConnecting, "stream replaced by another connection")
+		m.stop(s, "stream replaced by another connection")
 	case *events.ConnectFailure:
 		m.lo.Error("whatsapp refused the linked device connection", "inbox_id", inboxID, "reason", e.Reason.String(), "message", e.Message)
-		m.setState(s, StateConnecting, "connect failure "+e.Reason.String())
+		m.stop(s, "connect failure "+e.Reason.String())
 	case *events.CATRefreshError:
 		m.lo.Error("whatsapp linked device auth token refresh failed", "inbox_id", inboxID, "error", e.Error)
-		m.setState(s, StateConnecting, "auth token refresh failed")
+		m.stop(s, "auth token refresh failed")
 	case *events.Receipt:
 		m.handleReceipt(e)
 	}
@@ -319,9 +342,18 @@ func (m *Manager) setState(s *session, state, errMsg string) {
 	m.mu.Lock()
 	s.state = state
 	s.err = errMsg
+	s.stopped = false
 	if state != StatePairing {
 		s.qr = ""
 	}
+	m.mu.Unlock()
+}
+
+// stop notes a disconnection the client does not come back from by itself.
+func (m *Manager) stop(s *session, reason string) {
+	m.setState(s, StateConnecting, reason)
+	m.mu.Lock()
+	s.stopped = true
 	m.mu.Unlock()
 }
 
@@ -494,14 +526,35 @@ func (m *Manager) readySession(inboxID int) (*session, error) {
 	return s, nil
 }
 
-// NewMessageID returns the ID the next message will carry, so the sender can
-// store it before the send and match the echo Meta's webhook sends back.
-func (m *Manager) NewMessageID(inboxID int) (string, error) {
-	s, err := m.readySession(inboxID)
-	if err != nil {
-		return "", err
+// MessageID returns the WhatsApp ID a message will carry, so the sender can store it before
+// the send and match the echo Meta's webhook sends back. A message whose earlier send was not
+// confirmed keeps its ID: WhatsApp shows two messages with the same ID once.
+func (m *Manager) MessageID(inboxID int, messageUUID string) (string, error) {
+	var id string
+	err := m.db.GetContext(m.ctx, &id, `SELECT wa_message_id FROM whatsapp_linked_sends
+		WHERE message_uuid = $1 AND inbox_id = $2 ORDER BY created_at DESC LIMIT 1`, messageUUID, inboxID)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("looking up an earlier send: %w", err)
+	}
+	m.mu.Lock()
+	s, ok := m.sessions[inboxID]
+	m.mu.Unlock()
+	if !ok {
+		return "", ErrNotReady
 	}
 	return s.client.GenerateMessageID(), nil
+}
+
+// Unconfirmed reports whether the device already sent the message without hearing back from WhatsApp.
+func (m *Manager) Unconfirmed(messageUUID string) bool {
+	var unconfirmed bool
+	if err := m.db.GetContext(m.ctx, &unconfirmed, `SELECT EXISTS (SELECT 1 FROM whatsapp_linked_sends WHERE message_uuid = $1)`, messageUUID); err != nil {
+		m.lo.Error("error looking up a linked device send", "message_uuid", messageUUID, "error", err)
+	}
+	return unconfirmed
 }
 
 // recipient resolves a phone number to the WhatsApp user that owns it.
@@ -562,10 +615,25 @@ func (m *Manager) RegisteredNumber(ctx context.Context, inboxID int, phone strin
 	return s.numbers[phone], nil
 }
 
-func (m *Manager) recordSend(id string, inboxID int, messageUUID, toPhone, text string) error {
-	_, err := m.db.ExecContext(m.ctx, `INSERT INTO whatsapp_linked_sends (wa_message_id, inbox_id, message_uuid, to_phone, text_content)
+// recordSend reports whether this is the ID's first send.
+func (m *Manager) recordSend(id string, inboxID int, messageUUID, toPhone, text string) (bool, error) {
+	res, err := m.db.ExecContext(m.ctx, `INSERT INTO whatsapp_linked_sends (wa_message_id, inbox_id, message_uuid, to_phone, text_content)
 		VALUES ($1, $2, $3, $4, $5) ON CONFLICT (wa_message_id) DO NOTHING`, id, inboxID, messageUUID, normalizePhone(toPhone), text)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// confirmed reports whether a copy or a receipt of the message came back.
+func (m *Manager) confirmed(id string) bool {
+	var ok bool
+	err := m.db.GetContext(m.ctx, &ok, `SELECT echoed OR delivered_at IS NOT NULL FROM whatsapp_linked_sends WHERE wa_message_id = $1`, id)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		m.lo.Error("error looking up a linked device send", "wa_message_id", id, "error", err)
+	}
+	return ok
 }
 
 func (m *Manager) dropSend(id string) {
@@ -577,18 +645,35 @@ func (m *Manager) dropSend(id string) {
 // SendText sends a text message under the given ID.
 func (m *Manager) SendText(ctx context.Context, inboxID int, id, messageUUID, toPhone, text string) error {
 	msg := &waE2E.Message{Conversation: proto.String(text)}
-	return m.send(ctx, inboxID, id, messageUUID, toPhone, text, msg, nil)
+	return m.send(ctx, textSendTimeout, inboxID, id, messageUUID, toPhone, text, msg, nil)
 }
 
 // SendMedia uploads a file and sends it under the given ID.
 func (m *Manager) SendMedia(ctx context.Context, inboxID int, id, messageUUID, toPhone string, media Media) error {
-	return m.send(ctx, inboxID, id, messageUUID, toPhone, media.Caption, nil, &media)
+	return m.send(ctx, mediaSendTimeout, inboxID, id, messageUUID, toPhone, media.Caption, nil, &media)
 }
 
-func (m *Manager) send(ctx context.Context, inboxID int, id, messageUUID, toPhone, text string, msg *waE2E.Message, media *Media) error {
-	if v := m.SendCheck(inboxID, toPhone); !v.Allowed {
+// check refuses a send the number's state does not allow. A dropped connection gets a moment to come back.
+func (m *Manager) check(inboxID int, messageUUID, toPhone string) error {
+	v := m.SendCheck(inboxID, toPhone)
+	if v.Code == BlockNotConnected {
+		m.mu.Lock()
+		s := m.sessions[inboxID]
+		m.mu.Unlock()
+		if s != nil && s.client.WaitForConnection(reconnectWait) {
+			v = m.SendCheck(inboxID, toPhone)
+		}
+	}
+	if !v.Allowed {
 		m.lo.Warn("whatsapp linked device send blocked", "inbox_id", inboxID, "message_uuid", messageUUID, "code", v.Code, "kind", v.Kind, "detail", v.Detail)
 		return &BlockedError{Verdict: v}
+	}
+	return nil
+}
+
+func (m *Manager) send(ctx context.Context, timeout time.Duration, inboxID int, id, messageUUID, toPhone, text string, msg *waE2E.Message, media *Media) error {
+	if err := m.check(inboxID, messageUUID, toPhone); err != nil {
+		return err
 	}
 	s, err := m.readySession(inboxID)
 	if err != nil {
@@ -606,6 +691,12 @@ func (m *Manager) send(ctx context.Context, inboxID int, id, messageUUID, toPhon
 		case <-t.C:
 		}
 	}
+	// Again: the number may have been restricted while the message waited its turn.
+	if err := m.check(inboxID, messageUUID, toPhone); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	defer func() { s.lastSend = time.Now() }()
 	err = m.deliver(ctx, s, inboxID, id, messageUUID, toPhone, text, msg, media)
 	m.health.recordOutcome(inboxID, err != nil)
@@ -616,6 +707,10 @@ func (m *Manager) send(ctx context.Context, inboxID int, id, messageUUID, toPhon
 }
 
 func (m *Manager) deliver(ctx context.Context, s *session, inboxID int, id, messageUUID, toPhone, text string, msg *waE2E.Message, media *Media) error {
+	// An earlier try may have arrived after all.
+	if m.confirmed(id) {
+		return nil
+	}
 	to, err := m.recipient(ctx, s, toPhone)
 	if err != nil {
 		return err
@@ -626,12 +721,21 @@ func (m *Manager) deliver(ctx context.Context, s *session, inboxID int, id, mess
 		}
 	}
 	// Recorded first: Meta's echo of the message can arrive before SendMessage returns.
-	if err := m.recordSend(id, inboxID, messageUUID, toPhone, text); err != nil {
+	first, err := m.recordSend(id, inboxID, messageUUID, toPhone, text)
+	if err != nil {
 		return fmt.Errorf("recording linked device send: %w", err)
 	}
-	resp, err := s.client.SendMessage(ctx, to, msg, whatsmeow.SendRequestExtra{ID: id})
+	resp, err := s.deliver(ctx, to, msg, whatsmeow.SendRequestExtra{ID: id})
+	if unanswered(err) {
+		if m.confirmed(id) {
+			return nil
+		}
+		return fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
 	if err != nil {
-		m.dropSend(id)
+		if first {
+			m.dropSend(id)
+		}
 		return fmt.Errorf("sending from the linked device: %w", err)
 	}
 	m.mu.Lock()
@@ -641,6 +745,13 @@ func (m *Manager) deliver(ctx context.Context, s *session, inboxID int, id, mess
 		fn(messageUUID, "sent", resp.Timestamp)
 	}
 	return nil
+}
+
+// unanswered reports whether a send failed without WhatsApp refusing it, so the message may have arrived.
+func unanswered(err error) bool {
+	var dropped *whatsmeow.DisconnectedError
+	return errors.Is(err, whatsmeow.ErrMessageTimedOut) || errors.Is(err, whatsmeow.ErrNotConnected) ||
+		errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &dropped)
 }
 
 func (m *Manager) buildMedia(ctx context.Context, s *session, media *Media) (*waE2E.Message, error) {
@@ -726,15 +837,15 @@ func (m *Manager) MatchEcho(wamid, toPhone, text string) (string, error) {
 }
 
 // pruneSends drops old send records once a day. Receipts stop matching after that.
-func (m *Manager) pruneSends() {
+func (m *Manager) pruneSends(stop context.Context) {
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()
 	for {
-		if _, err := m.db.ExecContext(m.ctx, `DELETE FROM whatsapp_linked_sends WHERE created_at < NOW() - INTERVAL '30 days'`); err != nil && m.ctx.Err() == nil {
+		if _, err := m.db.ExecContext(m.ctx, `DELETE FROM whatsapp_linked_sends WHERE created_at < NOW() - INTERVAL '30 days'`); err != nil && stop.Err() == nil {
 			m.lo.Error("error pruning linked device sends", "error", err)
 		}
 		select {
-		case <-m.ctx.Done():
+		case <-stop.Done():
 			return
 		case <-t.C:
 		}

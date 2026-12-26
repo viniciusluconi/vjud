@@ -13,11 +13,10 @@
       :items="mediaItems"
       :captionTarget="captionTargetId"
       :privateNote="messageType === 'private_note'"
-      :sending="isSending || sendWhenUploaded"
       :accept="attachAccept"
       @send="handleSend"
       @remove="(item) => emit('removeMedia', item)"
-      @discard="discardMedia"
+      @discard="emit('discardMedia')"
       @addFiles="handleFilesDropped"
       @emojiSelect="handleEmojiSelect"
     >
@@ -35,7 +34,7 @@
       <button
         v-if="canSendReply"
         type="button"
-        class="ml-auto rounded-full p-1 hover:bg-background/60 hover:text-foreground max-md:p-2"
+        class="ml-auto rounded-full p-1 hover:bg-[var(--chat-hover)] hover:text-foreground max-md:p-2"
         :aria-label="$t('globals.terms.reply', 1)"
         @click="toggleMessageType"
       >
@@ -58,7 +57,6 @@
       :isWhatsApp="isWhatsAppReply"
       :showWhatsAppTemplate="isWhatsAppReply"
       :handleFileUpload="handleFileUpload"
-      :isSending="isSending"
       :enableSend="enableSend"
       :handleSend="handleSend"
       :isGenerating="isGenerating"
@@ -104,7 +102,7 @@
       :class="{ 'mb-4': !isFullscreen, 'border-b border-border pb-4': isFullscreen }"
     >
       <Tabs v-model="messageType" class="rounded-lg">
-        <TabsList>
+        <TabsList variant="track">
           <TabsTrigger
             v-if="canSendReply"
             value="reply"
@@ -251,7 +249,7 @@
       <!-- email errors -->
       <div
         v-if="emailErrors.length > 0"
-        class="mb-3 rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-destructive"
+        class="mb-3 rounded-lg bg-destructive-soft px-4 py-3 text-destructive"
       >
         <p v-for="error in emailErrors" :key="error" class="text-sm">{{ error }}</p>
       </div>
@@ -293,7 +291,6 @@
       :isWhatsApp="isWhatsAppReply"
       :showWhatsAppTemplate="isWhatsAppReply"
       :handleFileUpload="handleFileUpload"
-      :isSending="isSending"
       :enableSend="enableSend"
       :handleSend="handleSend"
       :isGenerating="isGenerating"
@@ -307,24 +304,24 @@
 <script setup>
 const RECIPIENT_ROW_CLASS = 'col-span-2 grid grid-cols-subgrid items-center gap-x-2'
 const RECIPIENT_LABEL_CLASS = 'whitespace-nowrap text-right text-sm text-muted-foreground'
-const RECIPIENT_INPUT_CLASS =
-  'min-w-0 flex-1 border-input bg-card px-2 py-2 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-ring'
+const RECIPIENT_INPUT_CLASS = 'min-w-0 flex-1'
 const RECIPIENT_TOGGLE_CLASS = 'shrink-0 px-2 text-muted-foreground'
 
 import { ref, computed, nextTick, watch, useId } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
-import IconRemove from '~icons/material-symbols/remove-outline'
-import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import IconStickyNote2 from '~icons/material-symbols/sticky-note-2-outline-rounded'
 import Editor from '@main/components/editor/ConversationEditor.vue'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import { useConversationStore } from '@main/stores/conversation'
 import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
 import { useIsComposerCramped } from '@main/composables/useIsComposerCramped'
+import { useIsMobile } from '@shared-ui/composables'
 import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
@@ -363,7 +360,6 @@ const showBcc = defineModel('showBcc', { default: false })
 const emailErrors = defineModel('emailErrors', { default: () => [] })
 const htmlContent = defineModel('htmlContent', { default: '' })
 const textContent = defineModel('textContent', { default: '' })
-const mentions = defineModel('mentions', { default: () => [] })
 const macroStore = useMacroStore()
 
 // Get suggestions for the mention dropdown
@@ -444,11 +440,6 @@ const stageQuickReply = (reply) => {
   )
 }
 
-// Handle mentions changed from editor
-const handleMentionsChanged = (newMentions) => {
-  mentions.value = newMentions
-}
-
 const toggleMessageType = () => {
   if (props.isGenerating || !props.canSendReply || !props.canSendPrivateNote) return
   messageType.value = messageType.value === 'private_note' ? 'reply' : 'private_note'
@@ -472,10 +463,6 @@ const props = defineProps({
   isFullscreen: {
     type: Boolean,
     default: false
-  },
-  isSending: {
-    type: Boolean,
-    required: true
   },
   uploadingFiles: {
     type: Array,
@@ -508,7 +495,7 @@ const props = defineProps({
     type: Boolean,
     required: true
   },
-  // Uploads and sends a recorded voice message; resolves to false when it could not.
+  // Sends a recorded voice message, as VoiceRecorder takes it.
   sendVoice: {
     type: Function,
     default: undefined
@@ -539,41 +526,15 @@ const isChatLayout = computed(
   () => !props.isFullscreen && conversationStore.current?.inbox_channel !== 'email'
 )
 const isCramped = useIsComposerCramped()
+const isMobile = useIsMobile()
 const emitter = useEmitter()
 const { t } = useI18n()
 const recipientId = useId()
 
-// WhatsApp's send screen opens over the conversation while files are staged, and steps aside
-// while the message goes out.
-const mediaPreviewOpen = computed(
-  () => isChatLayout.value && props.mediaItems.length > 0 && !props.isSending
-)
+// WhatsApp's send screen covers the conversation while files are staged.
+const mediaPreviewOpen = computed(() => isChatLayout.value && props.mediaItems.length > 0)
 const captionTargetId = `media-caption-${useId().replace(/[^\w-]/g, '')}`
 const attachAccept = computed(() => (isWhatsAppReply.value ? WHATSAPP_MEDIA_ACCEPT : undefined))
-
-// Sent before its files finish uploading, the message waits for them, as WhatsApp never makes
-// the agent wait to press send.
-const sendWhenUploaded = ref(false)
-watch(
-  () => props.uploadingFiles.length,
-  (count) => {
-    if (count > 0 || !sendWhenUploaded.value) return
-    sendWhenUploaded.value = false
-    // Nothing left to send when every waiting file was taken back or failed.
-    if (props.uploadedFiles.length > 0) handleSend()
-  }
-)
-watch(
-  () => [props.mediaItems.length, conversationStore.current?.uuid],
-  ([count], [, previousUUID] = []) => {
-    if (count === 0 || conversationStore.current?.uuid !== previousUUID) sendWhenUploaded.value = false
-  }
-)
-
-const discardMedia = () => {
-  sendWhenUploaded.value = false
-  emit('discardMedia')
-}
 
 // The caption takes the focus when the send screen opens, the bar gets it back when it closes.
 watch(mediaPreviewOpen, async () => {
@@ -594,7 +555,7 @@ const showRecipientField = async (field) => {
 }
 
 // A hidden field must stay empty, its address would still be sent otherwise.
-const hideRecipientField = async (field) => {
+const hideRecipientField = (field) => {
   if (field === 'cc') {
     showCc.value = false
     cc.value = ''
@@ -602,7 +563,6 @@ const hideRecipientField = async (field) => {
     showBcc.value = false
     bcc.value = ''
   }
-  await nextTick()
   validateEmails()
 }
 
@@ -617,6 +577,8 @@ const editorProps = computed(() => ({
   enableInlineImages: conversationStore.current.inbox_channel === 'email',
   whatsappFormatting: isWhatsAppReply.value,
   enableQuickReplies: true,
+  // A phone's keyboard has no other key for a line break.
+  sendOnEnter: isChatLayout.value && !isMobile.value,
   getSuggestions,
   getConversationSuggestions,
   getQuickReplies,
@@ -626,7 +588,6 @@ const editorProps = computed(() => ({
 const editorListeners = {
   aiGenerationChange: (value) => emit('aiGenerationChange', value),
   send: () => handleSend(),
-  mentionsChanged: (value) => handleMentionsChanged(value),
   filesDropped: (files) => handleFilesDropped(files),
   toggleMessageType: () => toggleMessageType(),
   quickReplyPicked: (reply) => stageQuickReply(reply)
@@ -648,66 +609,47 @@ const composerEmpty = computed(
     !(conversationStore.getMacro('reply')?.actions?.length > 0)
 )
 
-const enableSend = computed(() => {
-  const html = htmlContent.value
-  return (
-    !hasPendingInlineUpload(html) &&
-    (textContent.value.trim().length > 0 ||
-      hasInlineImage(html) ||
-      conversationStore.getMacro('reply')?.actions?.length > 0 ||
-      props.uploadedFiles.length > 0) &&
+const enableSend = computed(
+  () =>
+    !composerEmpty.value &&
+    !hasPendingInlineUpload(htmlContent.value) &&
     emailErrors.value.length === 0 &&
-    !props.uploadingFiles.length &&
     !props.isDraftLoading
-  )
-})
+)
 
-/**
- * Validates email addresses in To, CC, and BCC fields.
- * Populates `emailErrors` with invalid emails grouped by field.
- */
-const validateEmails = async () => {
-  emailErrors.value = []
-  await nextTick()
-
-  const fields = ['to', 'cc', 'bcc']
-  const values = { to: to.value, cc: cc.value, bcc: bcc.value }
-
-  fields.forEach((field) => {
-    const invalid = values[field]
+// What is wrong with the addresses, one line per recipient field.
+const findEmailErrors = () =>
+  [
+    [t('globals.terms.to'), to.value],
+    [t('replyBox.cc'), cc.value],
+    [t('replyBox.bcc'), bcc.value]
+  ].flatMap(([field, value]) => {
+    const invalid = value
       .split(',')
-      .map((e) => e.trim())
-      .filter((e) => e && !validateEmail(e))
-
-    if (invalid.length)
-      emailErrors.value.push(`${t('replyBox.invalidEmailsIn')} '${field}': ${invalid.join(', ')}`)
+      .map((address) => address.trim())
+      .filter((address) => address && !validateEmail(address))
+    return invalid.length ? [`${t('replyBox.invalidEmailsIn')} '${field}': ${invalid.join(', ')}`] : []
   })
+
+const validateEmails = async () => {
+  await nextTick()
+  emailErrors.value = findEmailErrors()
 }
 
-const validateBeforeSend = async () => {
-  await validateEmails()
-  if (emailErrors.value.length > 0) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: t('globals.messages.correctEmailErrors')
-    })
-    return false
+const handleSend = () => {
+  if (!isChatLayout.value && messageType.value === 'reply') {
+    const errors = findEmailErrors()
+    emailErrors.value = errors
+    if (errors.length > 0) {
+      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+        variant: 'destructive',
+        description: t('globals.messages.correctEmailErrors')
+      })
+      return
+    }
   }
-  return true
-}
-
-/**
- * Send the reply or private note
- */
-const handleSend = async () => {
-  if (isChatLayout.value && props.uploadingFiles.length > 0) {
-    sendWhenUploaded.value = true
-    return
-  }
-  if (!(await validateBeforeSend())) return
   emit('send')
 }
-
 
 const handleFileUpload = (event) => {
   emit('fileUpload', event)

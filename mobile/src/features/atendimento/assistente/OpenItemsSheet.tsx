@@ -6,7 +6,7 @@ import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { useToday } from '@/lib/clock'
-import { isAwaitingTeam, kindTone, quoteText, threadMeta } from '@/shared/atendimento'
+import { isAwaitingTeam, quoteText, threadMeta } from '@/shared/atendimento'
 import { createStyles, greyFill, space } from '@/theme'
 import { BLOCK_RADIUS } from '@/ui/Card'
 import { present, type OverlayProps } from '@/ui/overlay'
@@ -15,7 +15,7 @@ import { Sheet } from '@/ui/Sheet'
 import { SheetScroll } from '@/ui/SheetFrame'
 import { EmptyState, QueryView } from '@/ui/states'
 import { Text } from '@/ui/Text'
-import { kindLabel, whenText } from './thread'
+import { kindColor, kindLabel, whenText } from './thread'
 import { openItemsQuery } from './threads'
 
 /** chooseOpenItem lists what waits in a thread. It gives the message to go to, or undefined. */
@@ -102,7 +102,7 @@ function Item({ item, onPress }: { item: AIThreadMessage; onPress: () => void })
       accessibilityRole="button"
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
-      <Icon name={ICONS[item.kind] ?? 'chat-outline-rounded'} size={22} color={kindTone(item)} />
+      <Icon name={ICONS[item.kind] ?? 'chat-outline-rounded'} size={22} color={kindColor(item)} />
       <View style={styles.body}>
         <Text size="base" numberOfLines={1}>
           {name || kind}
@@ -110,7 +110,7 @@ function Item({ item, onPress }: { item: AIThreadMessage; onPress: () => void })
         <Text size="xs" color="mutedForeground" tabular>
           {name && kind ? (
             <>
-              <Text size="xs" weight="semibold" color={kindTone(item)}>
+              <Text size="xs" weight="semibold" color={kindColor(item)}>
                 {kind}
               </Text>
               {' · '}
@@ -146,6 +146,6 @@ const useStyles = createStyles((colors) => ({
     height: 0.5,
     marginLeft: space(4) + 22 + space(3.5),
     marginRight: space(4),
-    backgroundColor: colors.input
+    backgroundColor: colors.border
   }
 }))

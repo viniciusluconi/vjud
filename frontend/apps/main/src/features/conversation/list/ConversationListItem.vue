@@ -34,16 +34,16 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline justify-between gap-2">
             <h3
-              class="min-w-0 truncate text-base font-normal leading-6 text-foreground"
+              class="min-w-0 truncate text-base font-normal leading-[21px] text-foreground"
               :title="contactFullName"
             >
-              {{ contactFullName }}
+              <HighlightedText :text="contactFullName" :term="term" />
             </h3>
             <span
-              v-if="conversation.last_message_at"
-              class="shrink-0 whitespace-nowrap text-xs tabular-nums"
-              :class="isUnread ? 'font-semibold text-success' : 'text-muted-foreground'"
-              :title="formatFullTimestamp(conversation.last_message_at)"
+              v-if="shown.last_message_at"
+              class="shrink-0 whitespace-nowrap text-xs leading-4 tabular-nums"
+              :class="isUnread ? 'font-semibold text-brand' : 'text-muted-foreground'"
+              :title="formatFullTimestamp(shown.last_message_at)"
             >
               {{ lastMessageTime }}
             </span>
@@ -57,22 +57,23 @@
           </p>
 
           <div class="mt-0.5 flex h-5 items-center gap-1">
-            <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
-              <template v-if="isTyping">
-                <span class="text-success">{{ $t('globals.terms.typing') }}</span>
-              </template>
-              <template v-else-if="hasDraftForConversation && !isCurrent">
-                <span class="font-semibold text-success">{{ $t('globals.terms.draft') }}:</span>
+            <div class="flex min-w-0 flex-1 items-center text-sm leading-5 text-muted-foreground">
+              <span v-if="isTyping" class="truncate text-brand">{{ $t('globals.terms.typing') }}</span>
+              <span v-else-if="hasDraftForConversation && !isCurrent" class="truncate">
+                <span class="text-brand">{{ $t('globals.terms.draft') }}:</span>
                 {{ draftPreview }}
-              </template>
+              </span>
+              <!-- How far the message got and the kind of its file go before its text. -->
               <template v-else>
-                <IconReply
-                  v-if="conversation.last_message_sender === 'agent'"
-                  class="mr-0.5 inline-block size-3.5 align-[-2px]"
-                  aria-hidden="true"
-                />{{ trimmedLastMessage }}
+                <MessageSigns :signs="lastMessage.signs" />
+                <span
+                  v-if="conversation.inbox_channel === 'whatsapp'"
+                  class="truncate [&_strong]:font-semibold"
+                  v-html="formatWhatsAppPreview(lastMessage.text)"
+                />
+                <span v-else class="truncate">{{ lastMessage.text.slice(0, 200) }}</span>
               </template>
-            </p>
+            </div>
             <!-- WhatsApp Business's labels: a tag on the row, stacked when there are more; the
                  names show on hover and are read out. -->
             <Tooltip v-if="tagNames.length">
@@ -142,19 +143,19 @@
             />
             <span
               v-if="isUnread"
-              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1 text-xs font-semibold text-white"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
             >
               {{ conversation.unread_message_count > 99 ? '99+' : conversation.unread_message_count }}
             </span>
             <!-- As in WhatsApp, the chevron slides in under the pointer and opens the row's menu.
-                 Nothing clips it: the slot widens while the chevron fades in. -->
+                 Nothing clips it: the slot widens while the chevron fades in. Closed, it takes back the row's
+                 gap, so the unread count ends where the time does. -->
             <div
-              v-if="hasRowMenu"
-              class="flex shrink-0 justify-end transition-[width,opacity] duration-150"
+              class="-ml-1 flex shrink-0 justify-end transition-[width,opacity] duration-75"
               :class="
                 menuOpen
-                  ? 'w-6 opacity-100'
-                  : 'pointer-events-none w-0 opacity-0 can-hover:group-hover:pointer-events-auto can-hover:group-hover:w-6 can-hover:group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-6 group-focus-within:opacity-100'
+                  ? 'w-7 opacity-100'
+                  : 'pointer-events-none w-0 opacity-0 can-hover:group-hover:pointer-events-auto can-hover:group-hover:w-7 can-hover:group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:w-7 group-focus-within:opacity-100'
               "
               @click.prevent.stop
             >
@@ -165,7 +166,7 @@
                     class="flex size-6 shrink-0 items-center justify-end text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :aria-label="t('globals.messages.moreActions')"
                   >
-                    <IconExpandMore class="size-5" aria-hidden="true" />
+                    <IconExpandMore class="size-6" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" class="min-w-56">
@@ -182,7 +183,7 @@
         </div>
       </router-link>
     </ContextMenuTrigger>
-    <ContextMenuContent v-if="hasRowMenu" class="min-w-56">
+    <ContextMenuContent class="min-w-56">
       <!-- Long press is the only way to reach the menu on touch. -->
       <ConversationRowMenu
         :conversation="conversation"
@@ -213,16 +214,12 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { getRelativeTime, formatFullTimestamp } from '@shared-ui/utils/datetime.js'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconHowToReg from '~icons/material-symbols/how-to-reg-outline'
-import IconKeep from '~icons/material-symbols/keep-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconSellFilled from '~icons/material-symbols/sell'
-import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
+import { formatFullTimestamp } from '@shared-ui/utils/datetime.js'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
   ContextMenu,
@@ -244,7 +241,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
+import { listTime } from '@main/features/aiThread/aiThread.js'
+import { formatWhatsAppPreview } from '@main/features/conversation/message/whatsappFormat.js'
+import HighlightedText from '@main/features/search/HighlightedText.vue'
 import ConversationRowMenu from './ConversationRowMenu.vue'
+import MessageSigns from './MessageSigns.vue'
+import { lastLine } from './lastLine'
 import AIThreadAvatar from '@main/features/aiThread/AIThreadAvatar.vue'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -260,7 +262,6 @@ import { useI18n } from 'vue-i18n'
 
 let timer = null
 const now = ref(new Date())
-const route = useRoute()
 const conversationStore = useConversationStore()
 const usersStore = useUsersStore()
 const teamStore = useTeamStore()
@@ -270,10 +271,12 @@ const { t, locale } = useI18n()
 
 const props = defineProps({
   conversation: Object,
-  currentConversation: Object,
+  openUuid: { type: String, default: '' },
   contactFullName: String,
   // Off while the list is filtered by a search: bulk actions would reach hidden rows too.
-  selectable: { type: Boolean, default: true }
+  selectable: { type: Boolean, default: true },
+  // What was searched, marked in the name.
+  term: { type: String, default: '' }
 })
 
 const canSelect = computed(() => canBulkAct.value && props.selectable)
@@ -297,26 +300,13 @@ const handleDelete = async () => {
   }
 }
 
-const channelIcon = computed(() => CHANNEL_ICONS[props.conversation.inbox_channel] || IconMail)
-
-const conversationRoute = computed(() => {
-  const baseRoute = route.params.teamID
-    ? 'team-inbox-conversation'
-    : route.params.viewID
-      ? 'view-inbox-conversation'
-      : 'inbox-conversation'
-  return {
-    name: baseRoute,
-    params: {
-      uuid: props.conversation.uuid,
-      ...(baseRoute === 'team-inbox-conversation' && { teamID: route.params.teamID }),
-      ...(baseRoute === 'view-inbox-conversation' && { viewID: route.params.viewID })
-    },
-    query: props.conversation.mentioned_message_uuid
-      ? { scrollTo: props.conversation.mentioned_message_uuid }
-      : {}
-  }
-})
+const conversationRoute = computed(() => ({
+  name: 'inbox-conversation',
+  params: { type: 'all', uuid: props.conversation.uuid },
+  query: props.conversation.mentioned_message_uuid
+    ? { scrollTo: props.conversation.mentioned_message_uuid }
+    : {}
+}))
 
 onMounted(() => {
   timer = setInterval(() => {
@@ -328,31 +318,13 @@ onUnmounted(() => {
   if (timer) clearInterval(timer)
 })
 
-const trimmedLastMessage = computed(() => {
-  const message = props.conversation.last_message || ''
-  return message.length > 120 ? message.slice(0, 120) + '...' : message
-})
+// The row with a message on its way already in it.
+const shown = computed(() => conversationStore.withSending(props.conversation))
+const lastMessage = computed(() => lastLine(shown.value, t))
 
-const conversationStatus = computed(() => conversationStore.statuses.find((status) => status.name === props.conversation.status))
-const isAwaitingResponse = computed(() => !!props.conversation.waiting_since && conversationStatus.value?.category === 'open')
-// WhatsApp-style time: clock time today, "Yesterday", the weekday within a week, else the date.
-const lastMessageTime = computed(() => {
-  const at = props.conversation.last_message_at
-  if (!at) return ''
-  const date = new Date(at)
-  if (Number.isNaN(date.getTime())) return ''
-  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  const days = Math.round((startOfDay(now.value) - startOfDay(date)) / 86400000)
-  if (days <= 0) return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
-  if (days === 1) return t('globals.terms.yesterday')
-  if (days < 7) {
-    const weekday = date.toLocaleDateString(locale.value, { weekday: 'long' })
-    return weekday.charAt(0).toUpperCase() + weekday.slice(1)
-  }
-  return date.toLocaleDateString(locale.value, { day: '2-digit', month: '2-digit', year: 'numeric' })
-})
-const relativeWaitingTime = computed(() => props.conversation.waiting_since
-  ? getRelativeTime(props.conversation.waiting_since, now.value) : '')
+const lastMessageTime = computed(() =>
+  listTime(shown.value.last_message_at, { now: now.value, locale: locale.value, t })
+)
 const assignedAgent = computed(() => usersStore.users.find((agent) =>
   String(agent.id) === String(props.conversation.assigned_user_id)))
 const assignedTeam = computed(() => teamStore.teams.find((team) =>
@@ -369,18 +341,6 @@ const ownerIcon = computed(() => props.conversation.assigned_user_id
   ? IconHowToReg
   : IconGroup)
 
-const pendingSlaDeadlines = computed(() => {
-  const c = props.conversation
-  if (conversationStatus.value?.category === 'resolved') return []
-  return [
-    { label: 'FRD', title: 'admin.sla.firstResponseTime', dueAt: c.first_response_deadline_at, actualAt: c.first_reply_at },
-    { label: 'RD', title: 'admin.sla.resolutionTime', dueAt: c.resolution_deadline_at, actualAt: c.resolved_at },
-    { label: 'NRD', title: 'admin.sla.nextResponseTime', dueAt: c.next_response_deadline_at, actualAt: c.next_response_met_at }
-  ].filter((deadline) => deadline.dueAt && !deadline.actualAt)
-    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
-})
-const nearestSlaDeadline = computed(() => pendingSlaDeadlines.value[0])
-
 const hasDraftForConversation = computed(() => {
   return conversationStore.conversationHasDraft(props.conversation.uuid)
 })
@@ -389,12 +349,10 @@ const isTyping = computed(() => conversationStore.typingByUUID[props.conversatio
 
 const draftPreview = computed(() => {
   const draft = conversationStore.conversationDraftPreview(props.conversation.uuid)
-  if (!draft?.content && !draft?.meta?.attachments?.length) return ''
-  const text = (draft.content || '').replace(/<[^>]*>/g, '').trim()
-  if (text) return text.length > 120 ? text.slice(0, 120) + '...' : text
-  if (draft.meta?.attachments?.length) return conversationStore.getMediaPreview(draft.meta.attachments)
-  if (/<img\b/i.test(draft.content || '')) return t('globals.terms.image', 1)
-  return ''
+  if (!draft) return ''
+  return conversationStore
+    .messagePreview({ content: draft.content, attachments: draft.meta?.attachments })
+    .slice(0, 200)
 })
 
 const showSubject = computed(
@@ -410,7 +368,7 @@ const tagsLabel = computed(
   () => `${t('globals.terms.tag', tagNames.value.length)}: ${tagNames.value.join(', ')}`
 )
 
-const isCurrent = computed(() => props.conversation.uuid === props.currentConversation?.uuid)
+const isCurrent = computed(() => props.conversation.uuid === props.openUuid)
 
 const isItemSelected = computed(() => {
   return conversationStore.isSelected(props.conversation.uuid)
@@ -423,12 +381,9 @@ const showCheckbox = computed(() => {
 
 const menuOpen = ref(false)
 
-// Pinning is always there, so every row has its menu.
-const hasRowMenu = true
-
 const rowClass = computed(() => {
   if (isCurrent.value) return 'bg-[var(--chat-selected)]'
-  if (isItemSelected.value) return 'bg-primary/5 can-hover:hover:bg-primary/10'
+  if (isItemSelected.value) return 'bg-[var(--chat-selected)]'
   if (menuOpen.value) return 'bg-[var(--chat-hover)]'
   return 'can-hover:hover:bg-[var(--chat-hover)]'
 })

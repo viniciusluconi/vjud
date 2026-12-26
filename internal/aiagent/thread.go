@@ -19,6 +19,7 @@ import (
 
 	"github.com/abhinavxd/libredesk/internal/aiagent/models"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
+	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/volatiletech/null/v9"
 )
@@ -217,6 +218,9 @@ WHERE conversation_id = $1 AND ((kind = 'schedule' AND status = 'preparing') OR 
 ORDER BY id
 LIMIT 1`
 
+	sqlInterruptedSends = `
+SELECT uuid FROM ai_thread_messages WHERE kind = 'confirm' AND status = 'sending'`
+
 	sqlThreadsToPrepare = `
 SELECT uuid FROM ai_thread_messages
 WHERE (kind = 'schedule' AND status = 'preparing') OR (kind = 'confirm' AND status = 'revising')
@@ -294,7 +298,7 @@ func (m *Manager) GetOpenThreadMessages(assistantID int) ([]models.ThreadMessage
 func (m *Manager) MarkThreadRead(assistantID, userID, lastID int) error {
 	if _, err := m.q.UpsertThreadRead.Exec(assistantID, userID, lastID); err != nil {
 		m.lo.Error("error marking ai thread read", "assistant_id", assistantID, "user_id", userID, "error", err)
-		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(m.i18n, err)
 	}
 	return nil
 }

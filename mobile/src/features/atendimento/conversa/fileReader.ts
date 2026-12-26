@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { useNetwork } from '@/realtime/network'
 import { onSignOut } from '@/session'
 import { fileKey, type FileLike } from './attachments'
 
@@ -24,6 +25,8 @@ export function fileReader<T>(read: (file: FileLike) => Promise<T>, kept = Infin
   function useRead(file: FileLike, wanted = true) {
     const [found, setFound] = useState<T | null>()
     const key = fileKey(file)
+    // What could not be read without a network is read again with one.
+    const online = useNetwork((state) => state.online)
     useEffect(() => {
       if (!wanted) return
       let current = true
@@ -36,7 +39,7 @@ export function fileReader<T>(read: (file: FileLike) => Promise<T>, kept = Infin
       }
       // The file is the same while its key is.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key, wanted])
+    }, [key, wanted, online])
     return found
   }
 

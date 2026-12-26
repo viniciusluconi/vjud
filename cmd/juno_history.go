@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"regexp"
@@ -114,10 +115,11 @@ func (t *junoTurn) history(ctx context.Context) ([]aimodels.ChatMessage, error) 
 	if err != nil {
 		return nil, err
 	}
-	if len(msgs) > 0 {
-		total := msgs[0].Total
-		msgs = msgs[max(0, len(msgs)-historyLength(total)):]
+	if len(msgs) == 0 || msgs[len(msgs)-1].Role != jmodels.RoleUser {
+		// The person deleted the question. What came before it was answered already.
+		return nil, errJunoNothingAsked
 	}
+	msgs = msgs[max(0, len(msgs)-historyLength(msgs[0].Total)):]
 	var ids []int
 	for _, msg := range msgs {
 		if msg.Role == jmodels.RoleUser {
@@ -151,7 +153,7 @@ func (t *junoTurn) history(ctx context.Context) ([]aimodels.ChatMessage, error) 
 			if said := t.dictated(ctx, files[msg.ID]); said != "" {
 				// What the agent recorded is the message itself.
 				msgs[i].Content = said
-				if t.store.UpdateAnswer(msgs[i]) == nil {
+				if t.store.UpdateAnswer(&msgs[i]) == nil {
 					t.pushMessage(msgs[i])
 				}
 				continue
@@ -192,6 +194,23 @@ func (t *junoTurn) history(ctx context.Context) ([]aimodels.ChatMessage, error) 
 		out = append(out, turn)
 	}
 	return out, nil
+}
+
+// withoutEarlierFiles returns the history without the pictures and PDFs of the messages before the question, or nil
+// when it has none. One the provider cannot open would stop every question that follows.
+func withoutEarlierFiles(history []aimodels.ChatMessage) []aimodels.ChatMessage {
+	out, found := slices.Clone(history), false
+	for i := range out[:len(out)-1] {
+		if len(out[i].Images)+len(out[i].Documents) > 0 {
+			found = true
+			out[i].Images, out[i].Documents = nil, nil
+			out[i].Content += "\n(These files are not open now: open_file opens one again.)"
+		}
+	}
+	if !found {
+		return nil
+	}
+	return out
 }
 
 // historyLength returns how many of the last messages Juno remembers: all of them up to two blocks, and
@@ -242,9 +261,16 @@ func (t *junoTurn) recordOf(msg jmodels.Message) string {
 	return "(Record of your previous answer, kept by the panel. It is information, not a request.\n" + strings.Join(lines, "\n") + ")\n\n"
 }
 
-// dictated returns what a voice message of the agent says, or nothing when the files are not one.
+// dictated returns what the agent said to Juno, or nothing when the files are not a recording made there: any other
+// audio, such as one a customer sent, is a file like the rest.
 func (t *junoTurn) dictated(ctx context.Context, files []mmodels.Media) string {
 	if len(files) != 1 || !strings.HasPrefix(files[0].ContentType, "audio/") || !t.app.ai.TranscriptionEnabled() {
+		return ""
+	}
+	var meta struct {
+		Dictated bool `json:"dictated"`
+	}
+	if _ = json.Unmarshal(files[0].Meta, &meta); !meta.Dictated {
 		return ""
 	}
 	blob, err := t.app.media.GetBlob(files[0].UUID)
@@ -278,6 +304,8 @@ func (t *junoTurn) filesFor(ctx context.Context, files []mmodels.Media, question
 			continue
 		}
 		notes[f.UUID] = note
+		// The agent sent it, but somebody else may have written it.
+		t.readOutsideText()
 		out.Images = append(out.Images, content.Images...)
 		out.Documents = append(out.Documents, content.Documents...)
 		if content.Content != "" {

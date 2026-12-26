@@ -93,7 +93,7 @@ export async function getPublicConfig(server: string, signal?: AbortSignal): Pro
     const config = readEnvelope<PublicConfig>(answer)
     if (config && typeof config === 'object') return config
   } catch (error) {
-    // Only the Vjud gives a type to its errors. With a 5xx it may be there, behind a gateway that says it is down.
+    // Only the VJud gives a type to its errors. With a 5xx it may be there, behind a gateway that says it is down.
     if (answer.status >= 500 || (isApiError(error) && error.type)) throw error
   }
   throw new ApiError('server', t('app.server.notVjud'))
@@ -221,7 +221,7 @@ export async function setLockEnabled(enabled: boolean) {
   useSession.setState({ lockEnabled: enabled })
 }
 
-// What stays for the next person: where the office's Vjud is, how the app looks, and an order to a court without an
+// What stays for the next person: where the office's VJud is, how the app looks, and an order to a court without an
 // answer, which is only shown to who made it.
 const KEPT = new Set(['vjud.instalado', 'vjud.servidor', 'vjud.tema', 'vjud.pedido'])
 

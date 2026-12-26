@@ -86,7 +86,7 @@ export function ChipRow<T extends string>({
             {quiet ? <View style={[styles.fill, active && styles.thumb]} /> : null}
             <Text
               weight={quiet ? 'medium' : 'semibold'}
-              color={active ? (quiet ? 'foreground' : 'primary') : 'mutedForeground'}
+              color={active ? (quiet ? 'foreground' : 'chosenForeground') : 'mutedForeground'}
               numberOfLines={1}
             >
               {item.label}
@@ -94,7 +94,7 @@ export function ChipRow<T extends string>({
             {item.count === undefined ? null : (
               <Text
                 weight="medium"
-                color={active && !quiet ? 'primary' : 'mutedForeground'}
+                color={active && !quiet ? 'chosenForeground' : 'mutedForeground'}
                 tabular
               >
                 {item.count}
@@ -108,8 +108,9 @@ export function ChipRow<T extends string>({
 }
 
 const useStyles = createStyles((colors, { scheme }) => ({
-  row: { flexGrow: 0, marginHorizontal: -space(4) },
-  chips: { gap: space(2), paddingHorizontal: space(4) },
+  // Room for the shadow of the chosen one, which the line would cut.
+  row: { flexGrow: 0, marginHorizontal: -space(4), marginVertical: -space(1) },
+  chips: { gap: space(2), paddingHorizontal: space(4), paddingVertical: space(1) },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -120,9 +121,9 @@ const useStyles = createStyles((colors, { scheme }) => ({
   },
   outlined: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   // The fill is a veil over the page's own colour, or what goes under a line that stays would be read through it.
-  quiet: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
+  quiet: { backgroundColor: colors.page },
   fill: { ...StyleSheet.absoluteFill, borderRadius: 999, backgroundColor: greyFill(colors) },
-  active: { backgroundColor: colors.accent, borderColor: withAlpha(colors.primary, 0.25) },
+  active: { backgroundColor: colors.chosen, borderColor: 'transparent' },
   // As the piece that moves in the iPhone's segmented control.
   thumb: {
     backgroundColor: scheme === 'dark' ? withAlpha(colors.mutedForeground, 0.35) : colors.card,

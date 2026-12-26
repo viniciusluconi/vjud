@@ -88,9 +88,7 @@ func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.
 		patch["provider_read_at"] = ts
 	case WhatsAppStatusFailed:
 		patch["provider_failed_at"] = ts
-		if errorMsg != "" {
-			patch["provider_failure_reason"] = errorMsg
-		}
+		patch["provider_failure_reason"] = m.whatsAppFailure(errorCode)
 	}
 	patchBytes, err := json.Marshal(patch)
 	if err != nil {
@@ -117,7 +115,7 @@ func (m *Manager) ApplyWhatsAppStatus(sourceID, metaStatus string, eventAt time.
 		return err
 	}
 	if metaStatus == WhatsAppStatusFailed {
-		m.lo.Error("whatsapp message delivery failed", "conversation_uuid", row.ConversationUUID, "message_uuid", row.UUID, "source_id", sourceID, "provider_status", metaStatus, "provider_error_code", errorCode)
+		m.lo.Error("whatsapp message delivery failed", "conversation_uuid", row.ConversationUUID, "message_uuid", row.UUID, "source_id", sourceID, "provider_status", metaStatus, "provider_error_code", errorCode, "provider_error", errorMsg)
 	}
 	// A status names the message by its WhatsApp ID, so the message can now be quoted and reacted to.
 	m.BroadcastMessageUpdate(row.ConversationUUID, row.UUID, map[string]any{"status": row.Status, "meta": stripCSATUUID(row.Meta), "wa_linked": IsWhatsAppMessageID(sourceID)})
@@ -267,10 +265,20 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 		if toPhone == "" {
 			return content, envelope.NewError(envelope.InputError, m.i18n.T("conversation.whatsapp.error.contactNoPhone"), nil)
 		}
+		// The contact who has the number may have it written the other way.
+		linkedID := 0
+		if variant := stringutil.BrazilMobileVariant(toPhone); variant != "" {
+			var notFound envelope.Error
+			linkedID, err = m.userStore.GetContactIDByChannelIdentity(whatsappChannel.ChannelWhatsApp, variant)
+			if err != nil && (!errors.As(err, &notFound) || notFound.ErrorType != envelope.NotFoundError) {
+				return content, err
+			}
+		}
 		// Link the wa_id now so the contact's reply threads back to this contact instead of forking a duplicate.
-		linkedID, err := m.userStore.LinkChannelIdentity(conv.ContactID, whatsappChannel.ChannelWhatsApp, toPhone)
-		if err != nil {
-			return content, err
+		if linkedID == 0 {
+			if linkedID, err = m.userStore.LinkChannelIdentity(conv.ContactID, whatsappChannel.ChannelWhatsApp, toPhone); err != nil {
+				return content, err
+			}
 		}
 		if linkedID != conv.ContactID {
 			return content, envelope.NewError(envelope.ConflictError, m.i18n.T("conversation.whatsapp.error.numberLinkedToAnotherContact"), nil)
@@ -334,7 +342,8 @@ func (m *Manager) prepareWhatsAppOutbound(inboxRecord imodels.Inbox, conversatio
 			// Outside the window only the WhatsApp Business app, through its linked device, sends free-form messages,
 			// and only while the number shows no sign of a restriction.
 			v := linked.Verdict{Code: linked.BlockUnlinked}
-			if m.whatsappLinked != nil {
+			// The linked device reaches numbers only.
+			if m.whatsappLinked != nil && !whatsapp.IsUserID(toPhone) {
 				v = m.whatsappLinked.SendCheck(conv.InboxID, toPhone)
 			}
 			if !v.Allowed {

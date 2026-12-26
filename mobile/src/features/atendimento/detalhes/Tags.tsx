@@ -69,14 +69,14 @@ export function Tags({ uuid, tags, canChange }: Props) {
             <View style={styles.buttons}>
               <IconButton
                 icon="auto-awesome-outline-rounded"
-                color="primary"
+                color="primaryText"
                 label={t('conversation.sidebar.suggestTags')}
                 loading={thinking}
                 onPress={() => void suggest()}
               />
               <IconButton
                 icon="add-rounded"
-                color="primary"
+                color="primaryText"
                 label={t('placeholders.selectTags')}
                 onPress={() => void choose()}
               />

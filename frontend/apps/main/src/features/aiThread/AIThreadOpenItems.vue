@@ -36,7 +36,7 @@
           v-for="item in group.items"
           :key="item.uuid"
           type="button"
-          class="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:bg-[var(--chat-hover)]"
+          class="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:bg-[var(--chat-hover)]"
           @click="jump(item)"
         >
           <component :is="iconOf(item)" class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
@@ -60,10 +60,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconChat from '~icons/material-symbols/chat-outline'
-import IconChecklist from '~icons/material-symbols/checklist-outline'
-import IconEventUpcoming from '~icons/material-symbols/event-upcoming-outline'
-import IconSend from '~icons/material-symbols/send-outline'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChecklist from '~icons/material-symbols/checklist-outline-rounded'
+import IconEventUpcoming from '~icons/material-symbols/event-upcoming-outline-rounded'
+import IconSend from '~icons/material-symbols/send-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'

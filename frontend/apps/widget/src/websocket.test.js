@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 
-const chatStore = { addMessageToConversation: vi.fn(), currentConversation: null }
+const chatStore = {
+  addMessageToConversation: vi.fn(),
+  fetchConversations: vi.fn().mockResolvedValue(true),
+  currentConversation: null
+}
 const widgetStore = {
   setConnectionFailed: vi.fn(),
   setConnecting: vi.fn(),
@@ -126,6 +130,44 @@ describe('Widget websocket client', () => {
     first.emit('open')
 
     expect(widgetStore.setConnectionFailed).not.toHaveBeenCalled()
+  })
+
+  const joined = JSON.stringify({ type: 'joined' })
+
+  test('only counts as connected once the inbox lets it in', () => {
+    connected()
+    sockets[0].readyState = FakeSocket.OPEN
+    sockets[0].emit('open')
+    expect(widgetStore.setConnectionFailed).not.toHaveBeenCalled()
+    expect(chatStore.fetchConversations).not.toHaveBeenCalled()
+
+    sockets[0].emit('message', joined)
+    sockets[0].emit('message', joined)
+    expect(widgetStore.setConnectionFailed).toHaveBeenCalledWith(false)
+    expect(chatStore.fetchConversations).toHaveBeenCalledTimes(1)
+  })
+
+  test('a refused join does not restart the count of attempts', () => {
+    const client = connected()
+    for (let i = 0; i < 3; i++) {
+      sockets.at(-1).emit('open')
+      sockets.at(-1).emit('close')
+      vi.advanceTimersByTime(2000)
+    }
+    expect(sockets).toHaveLength(4)
+    expect(client.reconnectAttempts).toBe(3)
+  })
+
+  test('goes on trying, slowly, after telling the visitor it failed', () => {
+    const client = connected()
+    client.reconnectAttempts = client.maxReconnectAttempts
+    sockets[0].emit('close')
+    expect(widgetStore.setConnectionFailed).toHaveBeenCalledWith(true)
+
+    vi.advanceTimersByTime(2000)
+    expect(sockets).toHaveLength(1)
+    vi.advanceTimersByTime(28000)
+    expect(sockets).toHaveLength(2)
   })
 
   test('page visits wait for an open socket', () => {

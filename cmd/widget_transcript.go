@@ -1,13 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"mime"
 	"time"
 
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
-	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/zerodha/fastglue"
 )
 
@@ -33,7 +31,7 @@ func handleWidgetTranscript(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 	app.conversation.MaskMessages(uuid, conversation.InboxID, messages)
-	filename := fmt.Sprintf("transcript-%s.txt", stringutil.SanitizeFilename(conversation.ReferenceNumber))
+	filename := transcriptFilename(app, conversation.ReferenceNumber)
 	r.RequestCtx.Response.Header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	r.RequestCtx.Response.Header.Set("Cache-Control", "private, no-store")
 	r.RequestCtx.Response.Header.Set("X-Content-Type-Options", "nosniff")

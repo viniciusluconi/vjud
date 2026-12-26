@@ -1,7 +1,7 @@
 <template>
   <div v-if="dueAt" class="flex justify-start items-center space-x-2">
     <span v-if="sla?.status === 'overdue'" key="overdue" :class="compact ? 'sla-compact text-destructive' : 'sla-badge sla-overdue'">
-      <IconError class="size-3 shrink-0 text-destructive" />
+      <IconError class="size-3.5 shrink-0" aria-hidden="true" />
       <span class="sla-text">
         <span v-if="compact">{{ label ? `${label} ${sla.value}` : sla.value }}</span>
         <span v-else-if="!showExtra">{{ label }}</span>
@@ -19,8 +19,8 @@
       <TooltipContent>{{ label }} {{ $t('sla.met') }}</TooltipContent>
     </Tooltip>
 
-    <span v-else-if="sla?.status === 'remaining'" key="remaining" :class="compact ? 'sla-compact text-warning-600' : 'sla-badge sla-remaining'">
-      <component :is="compact ? IconTimer : IconSchedule" class="size-3 shrink-0 text-warning-600" />
+    <span v-else-if="sla?.status === 'remaining'" key="remaining" :class="compact ? 'sla-compact text-warning' : 'sla-badge sla-remaining'">
+      <component :is="compact ? IconTimer : IconSchedule" class="size-3.5 shrink-0" aria-hidden="true" />
       <span class="sla-text">{{ label ? `${label} ${sla.value}` : sla.value }}</span>
     </span>
   </div>
@@ -29,10 +29,10 @@
 <script setup>
 import { toRef, watch } from 'vue'
 import { useSla } from '@main/composables/useSla'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconError from '~icons/material-symbols/error-outline'
-import IconSchedule from '~icons/material-symbols/schedule-outline'
-import IconTimer from '~icons/material-symbols/timer-outline'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconTimer from '~icons/material-symbols/timer-outline-rounded'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@shared-ui/components/ui/tooltip'
 const props = defineProps({
   dueAt: String,
@@ -59,8 +59,7 @@ watch(
 
 <style scoped>
 .sla-badge {
-  @apply inline-flex items-center px-1.5 py-0.5 rounded-md border transition-colors
-         text-xs font-medium tracking-tight space-x-1 hover:shadow-sm;
+  @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold;
 }
 
 .sla-compact {
@@ -68,15 +67,11 @@ watch(
 }
 
 .sla-overdue {
-  background-color: hsl(var(--destructive) / 0.1);
-  border-color: hsl(var(--destructive) / 0.2);
-  color: hsl(var(--destructive));
+  @apply bg-[var(--avatar-red-surface)] text-destructive;
 }
 
 .sla-remaining {
-  background-color: hsl(var(--warning) / 0.1);
-  border-color: hsl(var(--warning) / 0.2);
-  color: hsl(var(--warning));
+  @apply bg-[var(--avatar-yellow-surface)] text-warning;
 }
 
 .sla-text {

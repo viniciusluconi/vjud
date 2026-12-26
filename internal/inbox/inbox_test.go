@@ -213,6 +213,48 @@ func TestLivechatSecretStaysEncryptedOnUpdate(t *testing.T) {
 	require.Equal(t, "widget-secret", record.Secret.String)
 }
 
+// stubInbox is a running inbox that remembers whether it was closed.
+type stubInbox struct {
+	Inbox
+	id     int
+	closed bool
+}
+
+func (s *stubInbox) Identifier() int               { return s.id }
+func (s *stubInbox) Close() error                  { s.closed = true; return nil }
+func (s *stubInbox) Receive(context.Context) error { return nil }
+
+func TestReloadInboxKeepsItRunningWhileTheDatabaseIsAway(t *testing.T) {
+	db := testutil.NewDB(t, "inbox_reload")
+	lo := logf.New(logf.Opts{})
+	mgr, err := New(&lo, db, testutil.NewI18n(t), "01234567890123456789012345678901")
+	require.NoError(t, err)
+	created, err := mgr.Create(imodels.Inbox{Name: "Chat", Channel: ChannelLiveChat, Enabled: true, Config: json.RawMessage(`{}`)})
+	require.NoError(t, err)
+	running := &stubInbox{id: created.ID}
+	mgr.inboxes[created.ID] = running
+	start := func(record imodels.Inbox, _ MessageStore, _ UserStore) (Inbox, error) {
+		return &stubInbox{id: record.ID}, nil
+	}
+
+	require.NoError(t, mgr.ReloadInbox(t.Context(), created.ID, start))
+	require.True(t, running.closed)
+	running = mgr.inboxes[created.ID].(*stubInbox)
+
+	_, err = db.Exec(`ALTER TABLE inboxes RENAME TO inboxes_away`)
+	require.NoError(t, err)
+	require.Error(t, mgr.ReloadInbox(t.Context(), created.ID, start))
+	require.False(t, running.closed)
+	require.Same(t, running, mgr.inboxes[created.ID])
+	_, err = db.Exec(`ALTER TABLE inboxes_away RENAME TO inboxes`)
+	require.NoError(t, err)
+
+	require.NoError(t, mgr.SoftDelete(created.ID))
+	require.NoError(t, mgr.ReloadInbox(t.Context(), created.ID, start))
+	require.True(t, running.closed)
+	require.Empty(t, mgr.inboxes)
+}
+
 func TestEmailSendingConfigChanged(t *testing.T) {
 	base := imodels.Config{
 		AuthType: imodels.AuthTypeOAuth2,

@@ -1,19 +1,19 @@
 <template>
   <!-- WhatsApp Web's composer: one rounded bar; replying, it opens into a box with the quote. -->
-  <div class="shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5" @keydown.escape.exact="replyTo && emit('cancelReply')">
+  <div class="shrink-0 px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5" @keydown.escape.exact="replyTo = null">
     <div
-      class="relative flex min-h-[52px] min-w-0 flex-col bg-card p-1.5 shadow-[0_0_3px_rgba(0,0,0,0.06),0_2px_6px_rgba(0,0,0,0.05)]"
-      :class="replyQuote ? 'rounded-[20px]' : 'rounded-[26px]'"
+      class="chat-composer relative flex min-h-[52px] min-w-0 flex-col rounded-b-[26px] p-1.5"
+      :class="replyQuote ? 'rounded-t-[14px]' : 'rounded-t-[26px]'"
     >
       <div v-if="replyQuote" class="flex items-center gap-1 pb-1 pl-0.5 pt-0.5">
         <AIThreadQuote :quote="replyQuote" compact class="flex-1" @open="emit('jump', $event)" />
         <button
           type="button"
-          class="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          class="flex size-10 shrink-0 items-center justify-center rounded-full text-foreground outline-none transition-[background-color,transform] duration-150 ease-press can-hover:hover:bg-[var(--chat-hover)] motion-safe:active:scale-[0.92] focus-visible:ring-2 focus-visible:ring-ring"
           :aria-label="t('conversation.reply.cancel')"
-          @click="emit('cancelReply')"
+          @click="replyTo = null"
         >
-          <IconClose class="size-5" aria-hidden="true" />
+          <IconClose class="size-6" aria-hidden="true" />
         </button>
       </div>
       <div class="flex min-w-0 items-end">
@@ -24,14 +24,12 @@
           class="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground lg:text-[15px]"
           :placeholder="placeholder"
           :aria-label="placeholder"
-          :disabled="sending"
-          @input="autosize"
           @keydown.enter.exact="onEnter"
         />
         <Button
           type="button"
           size="icon"
-          class="shrink-0 shadow-none transition-colors disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100"
+          :class="['shrink-0', { [EMPTY_SEND_CLASS]: !sending }]"
           :aria-label="t('globals.messages.send')"
           :disabled="!canSend"
           :isLoading="sending"
@@ -45,11 +43,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconSendFilled from '~icons/material-symbols/send'
-import { Button } from '@shared-ui/components/ui/button'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
+import { Button, EMPTY_SEND_CLASS } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useEmitter } from '@main/composables/useEmitter'
@@ -60,11 +58,11 @@ import { AUTHOR_AI, quoteText } from './aiThread.js'
 
 const props = defineProps({
   assistantId: { type: Number, required: true },
-  assistantName: { type: String, default: '' },
-  // The thread message being answered, or null.
-  replyTo: { type: Object, default: null }
+  assistantName: { type: String, default: '' }
 })
-const emit = defineEmits(['cancelReply', 'sent', 'jump'])
+// The thread message being answered, or null.
+const replyTo = defineModel('replyTo', { type: Object, default: null })
+const emit = defineEmits(['sent', 'jump'])
 
 const { t } = useI18n()
 const store = useAIThreadStore()
@@ -72,16 +70,21 @@ const emitter = useEmitter()
 const isMobile = useIsMobile()
 
 const inputEl = ref(null)
-const text = ref('')
-const sending = ref(false)
+// What is being written stays with its assistant, whichever is on screen.
+const text = computed({
+  get: () => store.drafts[props.assistantId] || '',
+  set: (value) => (store.drafts[props.assistantId] = value)
+})
+const sendingTo = reactive(new Set())
+const sending = computed(() => sendingTo.has(props.assistantId))
 
 const canSend = computed(() => text.value.trim().length > 0 && !sending.value)
 const placeholder = computed(() =>
-  props.replyTo ? t('aiThread.composer.replyPlaceholder') : t('aiThread.composer.placeholder')
+  replyTo.value ? t('aiThread.composer.replyPlaceholder') : t('aiThread.composer.placeholder')
 )
 
 const replyQuote = computed(() => {
-  const msg = props.replyTo
+  const msg = replyTo.value
   if (!msg) return null
   return {
     uuid: msg.uuid,
@@ -98,6 +101,8 @@ function autosize () {
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, 160)}px`
 }
+watch(text, () => nextTick(autosize))
+onMounted(autosize)
 
 // Enter sends on a computer; on a phone it starts a new line, as in WhatsApp.
 function onEnter (event) {
@@ -108,19 +113,23 @@ function onEnter (event) {
 
 async function submit () {
   if (!canSend.value) return
-  sending.value = true
+  const id = props.assistantId
+  const content = text.value.trim()
+  const quote = replyTo.value
+  // What is typed from here on is the next message.
+  text.value = ''
+  replyTo.value = null
+  sendingTo.add(id)
+  focus()
   try {
-    await store.send(props.assistantId, text.value.trim(), props.replyTo?.uuid)
-    text.value = ''
-    await nextTick()
-    autosize()
-    emit('sent')
+    await store.send(id, content, quote?.uuid)
+    if (id === props.assistantId) emit('sent')
   } catch (err) {
+    store.drafts[id] = [content, store.drafts[id]].filter(Boolean).join('\n')
+    if (id === props.assistantId) replyTo.value ??= quote
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { variant: 'destructive', description: handleHTTPError(err).message })
   } finally {
-    sending.value = false
-    await nextTick()
-    inputEl.value?.focus()
+    sendingTo.delete(id)
   }
 }
 
@@ -130,7 +139,7 @@ function focus () {
 
 // Starting a reply puts the cursor in the box, as WhatsApp does.
 watch(
-  () => props.replyTo?.uuid,
+  () => replyTo.value?.uuid,
   (uuid) => {
     if (uuid) nextTick(focus)
   }

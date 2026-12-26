@@ -15,8 +15,8 @@
     <div :class="[COLUMNS_CLASS, 'min-w-0 flex-1 items-center']">
       <div class="flex min-w-0 items-center gap-2">
         <span
-          class="flex size-12 shrink-0 items-center justify-center rounded-[4px] border border-black/10 dark:border-white/10"
-          :class="item.url ? 'bg-foreground/[0.05] text-muted-foreground' : tileColor(item.attachment)"
+          class="flex size-12 shrink-0 items-center justify-center rounded-[4px] border"
+          :class="item.url ? 'bg-[var(--chat-hover)] text-muted-foreground' : tileColor(item.attachment)"
           aria-hidden="true"
         >
           <IconLink v-if="item.url" class="size-5" />
@@ -40,7 +40,7 @@
       </div>
       <p
         class="line-clamp-2 break-words text-xs max-md:hidden"
-        :class="caption ? 'text-muted-foreground' : 'text-muted-foreground/60'"
+        :class="caption ? 'text-muted-foreground' : 'text-disabled-foreground'"
         :title="caption || undefined"
       >
         {{ caption ? `“${caption}”` : t('mediaHub.noCaption') }}
@@ -65,8 +65,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconLink from '~icons/material-symbols/link-outline'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconLink from '~icons/material-symbols/link-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import DocumentIcon from '@main/features/conversation/message/attachment/DocumentIcon.vue'
 import { documentLabel, documentViewerKind } from '@main/features/conversation/message/attachment/documentKinds'

@@ -4,7 +4,6 @@ import { cn } from '../../../lib/utils';
 import { sidebarMenuButtonVariants } from '.';
 
 const props = defineProps({
-  variant: { type: null, required: false, default: 'default' },
   size: { type: null, required: false, default: 'default' },
   isActive: { type: Boolean, required: false },
   class: { type: null, required: false },
@@ -18,7 +17,7 @@ const props = defineProps({
     data-sidebar="menu-button"
     :data-size="size"
     :data-active="isActive"
-    :class="cn(sidebarMenuButtonVariants({ variant, size }), props.class)"
+    :class="cn(sidebarMenuButtonVariants({ size }), props.class)"
     :as="as"
     :as-child="asChild"
     v-bind="$attrs"

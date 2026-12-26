@@ -29,6 +29,7 @@ import DataTable from '@main/components/datatable/DataTable.vue'
 import { createColumns } from '@/features/admin/sla/dataTableColumns.js'
 import { Button } from '@shared-ui/components/ui/button'
 import { useEmitter } from '@/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { useI18n } from 'vue-i18n'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
@@ -39,6 +40,7 @@ const { t } = useI18n()
 const slas = ref([])
 const isLoading = ref(false)
 const emit = useEmitter()
+const showError = useErrorToast()
 
 onMounted(() => {
   fetchAll()
@@ -58,6 +60,8 @@ const fetchAll = async () => {
     isLoading.value = true
     const resp = await api.getAllSLAs()
     slas.value = resp.data.data
+  } catch (error) {
+    showError(error)
   } finally {
     isLoading.value = false
   }

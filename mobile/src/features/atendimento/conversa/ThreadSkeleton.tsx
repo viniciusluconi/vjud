@@ -5,6 +5,7 @@ import { t } from '@/i18n'
 import { createStyles, greyFill, space } from '@/theme'
 import { useArea } from '@/ui/area'
 import { usePulse } from '@/ui/usePulse'
+import { BAR_HEIGHT } from '../compositor/Round'
 import { bubble, Bubble, GAPS } from './Bubble'
 
 // Runs of bubbles from each side, from the top to the end of the screen.
@@ -21,9 +22,6 @@ const BUBBLES: { sent: boolean; first: boolean; width: number; lines: DimensionV
   { sent: false, first: false, width: 140, lines: ['100%'] }
 ]
 
-/** What the composer takes, over what the phone does. */
-const COMPOSER = 48
-
 /** ThreadSkeleton holds the place of the messages while they come for the first time. */
 export function ThreadSkeleton() {
   const styles = useStyles()
@@ -31,7 +29,7 @@ export function ThreadSkeleton() {
   const pulsing = usePulse(1, 0.55, 1200)
   return (
     <View
-      style={[styles.skeleton, { paddingBottom: bottom + COMPOSER + 18 }]}
+      style={[styles.skeleton, { paddingBottom: bottom + BAR_HEIGHT + 18 }]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('globals.terms.loading')}

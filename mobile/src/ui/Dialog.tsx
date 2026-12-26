@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { createStyles, easing, space } from '@/theme'
-import { shadows, veil } from '@/theme/effects'
+import { shadows } from '@/theme/effects'
 import { Button, type ButtonVariant } from './Button'
 import { OnGlass } from './Glass'
 import { ModalFrame } from './ModalFrame'
@@ -114,7 +114,7 @@ function Content({
 }
 
 const useStyles = createStyles((colors) => ({
-  veil: { ...StyleSheet.absoluteFill, backgroundColor: veil },
+  veil: { ...StyleSheet.absoluteFill, backgroundColor: colors.dimmer },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: space(4) },
   box: {
     flexShrink: 1,

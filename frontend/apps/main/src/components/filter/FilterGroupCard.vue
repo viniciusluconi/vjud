@@ -1,7 +1,7 @@
 <template>
-  <div class="space-y-3 rounded-lg border border-border bg-muted/30 p-3" data-cy="filter-group">
-    <div class="flex items-center justify-between gap-3 border-b border-border pb-2">
-      <div class="flex items-center gap-2 text-sm font-medium text-foreground">
+  <div class="space-y-3 rounded-lg border p-3" data-cy="filter-group">
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-sm font-semibold tracking-label text-muted-foreground">
         <span>{{ t('admin.automation.matchTheseRules') }}</span>
         <ConnectorToggle :modelValue="group.logic" mode="all-any" @update:modelValue="setLogic" />
       </div>
@@ -10,7 +10,7 @@
         :aria-label="t('filter.removeGroup')"
         :onClose="() => emit('remove')"
       >
-        <IconDelete class="w-4 h-4" />
+        <IconDelete aria-hidden="true" />
       </CloseButton>
     </div>
 
@@ -27,10 +27,9 @@
       type="button"
       variant="ghost"
       size="sm"
-      class="text-foreground"
       @click.stop="addCondition"
     >
-      <IconAdd class="mr-1" />
+      <IconAdd />
       {{ t('actions.addCondition') }}
     </Button>
   </div>
@@ -38,8 +37,8 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import CloseButton from '@/components/button/CloseButton.vue'
 import FilterRow from '@/components/filter/FilterRow.vue'

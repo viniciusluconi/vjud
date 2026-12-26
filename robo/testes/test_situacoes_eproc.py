@@ -36,6 +36,7 @@ class Painel:
                         ato(LEGADO, "04/11/2026 11:24:33", "17/11/2026 00:00:00", "08/12/2026 23:59:59")]
         self.pendentes = [ato(MISTO, "20/11/2026 10:00:00"), ato(PENDENTE, "21/11/2026 09:30:00")]
         self.modo = "normal"
+        self.homologacao = 0
         self.inesperadas = []
         self.pedidos = []
 
@@ -44,7 +45,8 @@ class Painel:
                   ("Processos com prazo em aberto - urgente", "?acao=citacao_intimacao_prazo_aberto_listar&urgente=1", 0),
                   ("Processos pendentes de citação/intimação - Urgentes", f"?acao={PENDENTES}&urgente=1", 0),
                   ("Processos pendentes de citação/intimação", f"?acao={PENDENTES}&hash=2", len(self.pendentes)),
-                  ("Processos pendentes de intimação de homologação de acordo", "?acao=citacao_intimacao_acordo_listar", 0),
+                  ("Processos pendentes de intimação de homologação de acordo", "?acao=citacao_intimacao_acordo_listar",
+                   self.homologacao),
                   ("Processos pendentes de citação - art 334 CPC", "?acao=citacao_334_listar", 0)]
         if self.modo == "sem_linha":
             linhas = [l for l in linhas if l[0] != "Processos pendentes de citação/intimação"]
@@ -151,7 +153,7 @@ def main_teste():
     eu = {"id": admin.usuario, "nome": "Equipe", "admin": True}
 
     # Intimação do prazo em aberto sem `situacao`, peça gerada e protocolo já registrado com a mesma assinatura: a releitura
-    # da lista não muda nada.
+    # da lista não muda nada. Se o tribunal ainda a mostra, algum prazo ficou em aberto e ela continua na lista.
     legado = {"juizo": "CAS17VJ01", "classe": "EXECUÇÃO DE TÍTULO EXTRAJUDICIAL", "assunto": "Nota promissória",
               "evento": ENVIO, "data_envio": "04/11/2026 11:24:33", "inicio_prazo": "17/11/2026 00:00:00",
               "final_prazo": "08/12/2026 23:59:59"}
@@ -187,14 +189,14 @@ def main_teste():
         assert all("situacao" not in i for p in so_abertos for i in p["intimacoes"])
 
         r, itens = atualizar()
-        assert sorted(itens) == sorted([ABERTO, MISTO, PENDENTE])      # LEGADO já protocolado: fora da lista
+        assert sorted(itens) == sorted([ABERTO, MISTO, PENDENTE, LEGADO])
+        assert itens[LEGADO]["prazo_aberto"] and itens[LEGADO]["protocolo"] == "Evento 9", itens[LEGADO]
         assert [i["situacao"] for i in itens[ABERTO]["intimacoes"]] == ["cumprimento"]
         assert sorted(i["situacao"] for i in itens[MISTO]["intimacoes"]) == ["ciencia", "cumprimento"]
         pend = itens[PENDENTE]["intimacoes"][0]
         assert pend["situacao"] == "ciencia" and pend["prazo"] == "15 dias" and pend["ultimo_dia_ciencia"] == "01/12/2026", pend
         assert not pend["inicio_prazo"] and not pend["final_prazo"]
-        # Processo protocolado na versão anterior: mesma assinatura e o protocolo continua reconhecido (por isso ele
-        # sai da lista; o protocolo fica na página do processo).
+        # Processo protocolado na versão anterior: mesma assinatura e o protocolo continua reconhecido.
         legado_atual = admin.get(f"/api/processos/{lid}").json()
         assert pipeline.carregar(lid)["assinatura"] == nova and legado_atual["protocolo"] == "Evento 9", legado_atual
         assert not legado_atual["nova_intimacao"] and legado_atual["presente"]
@@ -232,6 +234,12 @@ def main_teste():
         painel.modo = "normal"
         painel.pendentes = [ato(MISTO, "20/11/2026 10:00:00")]
         atualizar()
+        # Intimação que só aparece numa linha do painel que o Viajud não lê: a leitura continua completa, com o aviso.
+        painel.homologacao = 2
+        r, _ = atualizar(esperar_completa=False)
+        assert not r["incompleta"] and len(r["avisos"]) == 1, r
+        assert "mostra 2 em \"Processos pendentes de intimação de homologação de acordo\"" in r["avisos"][0], r["avisos"]
+        assert not nav.executar("listar", {"incluirPendentes": True})["avisos"]      # no protocolo, sem essa conferência
         assert not painel.inesperadas, painel.inesperadas
     finally:
         nav.executar("sair")

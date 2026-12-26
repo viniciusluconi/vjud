@@ -51,9 +51,9 @@
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem v-for="c in TEMPLATE_CATEGORIES" :key="c" :value="c">{{
-                        c
-                      }}</SelectItem>
+                      <SelectItem v-for="c in TEMPLATE_CATEGORIES" :key="c" :value="c">
+                        {{ templateCategoryLabel(t, c) }}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </FormControl>
@@ -70,7 +70,7 @@
                 <FormControl>
                   <Input
                     type="text"
-                    placeholder="order_status"
+                    :placeholder="$t('admin.whatsappTemplates.namePlaceholder')"
                     :modelValue="componentField.modelValue"
                     @update:modelValue="(v) => handleChange(v, meta.validated)"
                     :disabled="isEditing"
@@ -106,29 +106,27 @@
           <div :class="SECTION_CLASS">
             <h3 class="ui-heading">{{ $t('globals.terms.header') }}</h3>
 
-            <div class="max-w-xl">
-              <FormField v-slot="{ componentField, handleChange, meta }" name="header_type">
-                <FormItem>
-                  <FormLabel>{{ $t('globals.terms.headerType') }}</FormLabel>
-                  <FormControl>
-                    <Select
-                      :modelValue="componentField.modelValue"
-                      @update:modelValue="(v) => handleChange(v, meta.validated)"
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem v-for="h in HEADER_TYPES" :key="h" :value="h">{{
-                          h
-                        }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-            </div>
+            <FormField v-slot="{ componentField, handleChange, meta }" name="header_type">
+              <FormItem>
+                <FormLabel>{{ $t('globals.terms.headerType') }}</FormLabel>
+                <FormControl>
+                  <Select
+                    :modelValue="componentField.modelValue"
+                    @update:modelValue="(v) => handleChange(v, meta.validated)"
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem v-for="h in HEADER_TYPES" :key="h" :value="h">
+                        {{ templateHeaderLabel(t, h) }}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            </FormField>
 
             <FormField
               v-if="form.values.header_type === 'TEXT'"
@@ -152,7 +150,9 @@
             </FormField>
 
             <div v-if="form.values.header_type === 'DOCUMENT'" class="space-y-2">
-              <p class="text-sm font-medium">{{ $t('admin.whatsappTemplates.headerDocument') }}</p>
+              <p class="text-sm font-semibold tracking-label text-muted-foreground">
+                {{ $t('admin.whatsappTemplates.headerDocument') }}
+              </p>
               <PdfFileInput v-model="headerDocument" />
               <p class="ui-description">
                 {{ $t('admin.whatsappTemplates.headerDocument.description') }}
@@ -249,7 +249,9 @@
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem v-for="t in BUTTON_TYPES" :key="t" :value="t">{{ t }}</SelectItem>
+                  <SelectItem v-for="type in BUTTON_TYPES" :key="type" :value="type">
+                    {{ templateButtonLabel(t, type) }}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <Input
@@ -276,7 +278,7 @@
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 class="col-span-1"
                 :aria-label="$t('globals.messages.delete')"
                 @click="removeButton(idx)"
@@ -333,8 +335,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import {
   FormControl,
   FormField,
@@ -363,7 +365,15 @@ import {
   HEADER_TYPES,
   BUTTON_TYPES
 } from '@/features/admin/whatsapp/whatsappTemplateSchema.js'
-import { whatsappTemplateLanguages } from '@/features/admin/whatsapp/whatsappLanguages.js'
+import {
+  templateButtonLabel,
+  templateCategoryLabel,
+  templateHeaderLabel
+} from '@/features/admin/whatsapp/whatsappTemplateLabels.js'
+import {
+  templateLanguageFor,
+  whatsappTemplateLanguages
+} from '@/features/admin/whatsapp/whatsappLanguages.js'
 import { useInboxStore } from '@main/stores/inbox'
 import { useEmitter } from '@main/composables/useEmitter'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -401,7 +411,7 @@ const breadcrumbLinks = computed(() => [
   { path: 'whatsapp-templates', label: t('admin.whatsappTemplates.title') },
   {
     path: '',
-    label: isEditing.value ? t('globals.messages.edit') : t('globals.messages.newTemplate')
+    label: isEditing.value ? t('template.edit') : t('globals.messages.newTemplate')
   }
 ])
 
@@ -414,7 +424,7 @@ const form = useForm({
   initialValues: {
     inbox_id: Number(route.query.inbox_id) || null,
     name: '',
-    language: 'en_US',
+    language: templateLanguageFor(locale.value),
     category: 'UTILITY',
     header_type: 'NONE',
     header_content: '',

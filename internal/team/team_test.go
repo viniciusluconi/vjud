@@ -1,10 +1,13 @@
 package team
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	"github.com/jmoiron/sqlx"
+	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/logf"
 )
 
@@ -152,5 +155,39 @@ func TestGetAllCompactByIDs(t *testing.T) {
 	}
 	if len(empty) != 0 {
 		t.Fatalf("GetAllCompactByIDs with no ids returned %d teams, want none", len(empty))
+	}
+}
+
+func TestTeamRefusals(t *testing.T) {
+	mgr, db := newTestManager(t)
+	ids := seedTeams(t, db, "alpha", "bravo")
+	create := func(name, timezone, assignment string) error {
+		_, err := mgr.Create(name, timezone, assignment, null.Int{}, null.Int{}, "", 0, false)
+		return err
+	}
+	update := func(id int, name, timezone string) error {
+		_, err := mgr.Update(id, name, timezone, "Manual", null.Int{}, null.Int{}, "", 0, false)
+		return err
+	}
+	if err := create("charlie", "America/Sao_Paulo", "Round robin"); err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"no name":               {create("", "America/Sao_Paulo", "Manual"), envelope.InputError},
+		"no timezone":           {create("delta", "", "Manual"), envelope.InputError},
+		"unknown timezone":      {create("delta", "Not/AZone", "Manual"), envelope.InputError},
+		"unknown assignment":    {create("delta", "America/Sao_Paulo", "Nonsense"), envelope.InputError},
+		"a name in use":         {create("alpha", "America/Sao_Paulo", "Manual"), envelope.ConflictError},
+		"renamed to one in use": {update(ids["bravo"], "alpha", "America/Sao_Paulo"), envelope.ConflictError},
+		"changed without zone":  {update(ids["bravo"], "bravo", ""), envelope.InputError},
+		"team that is gone":     {update(99999999, "echo", "America/Sao_Paulo"), envelope.NotFoundError},
+	} {
+		var got envelope.Error
+		if !errors.As(tc.err, &got) || got.ErrorType != tc.want {
+			t.Errorf("%s: got %v, want %s", name, tc.err, tc.want)
+		}
 	}
 }

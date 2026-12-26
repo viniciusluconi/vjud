@@ -3,9 +3,9 @@
     type="button"
     variant="ghost"
     @click.stop="onClose"
-    size="xs"
-    class="text-muted-foreground hover:text-foreground hover:bg-accent w-6 h-6 p-0"
-    :aria-label="ariaLabel"
+    size="icon-xs"
+    class="text-muted-foreground hover:text-foreground"
+    :aria-label="ariaLabel || $t('globals.messages.close')"
   >
     <slot>
       <IconClose />
@@ -15,7 +15,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 
 defineProps({
   onClose: {
@@ -24,7 +24,7 @@ defineProps({
   },
   ariaLabel: {
     type: String,
-    default: 'Close'
+    default: ''
   }
 })
 </script>

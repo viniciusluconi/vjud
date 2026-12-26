@@ -12,6 +12,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/setting/models"
 	"github.com/jmoiron/sqlx"
 	"github.com/jmoiron/sqlx/types"
+	"github.com/knadh/go-i18n"
 	"github.com/zerodha/logf"
 )
 
@@ -24,6 +25,7 @@ var (
 type Manager struct {
 	q               queries
 	lo              *logf.Logger
+	i18n            *i18n.I18n
 	encryptionKey   string
 	encryptedFields map[string]bool
 }
@@ -65,6 +67,20 @@ func New(opts Opts) (*Manager, error) {
 		encryptionKey:   opts.EncryptionKey,
 		encryptedFields: encryptedFields,
 	}, nil
+}
+
+// SetI18n gives the language of the errors. It comes after New because the settings say which language it is.
+func (m *Manager) SetI18n(i *i18n.I18n) {
+	m.i18n = i
+}
+
+// failed is what a person sees when the settings could not be read or saved. The log has the reason.
+func (m *Manager) failed() error {
+	message := "Something went wrong"
+	if m.i18n != nil {
+		message = m.i18n.T("globals.messages.somethingWentWrong")
+	}
+	return envelope.NewError(envelope.GeneralError, message, nil)
 }
 
 // GetAll retrieves all settings as a models.Settings struct.
@@ -116,32 +132,20 @@ func (m *Manager) Update(s any) error {
 	b, err := json.Marshal(s)
 	if err != nil {
 		m.lo.Error("error marshalling settings", "error", err)
-		return envelope.NewError(
-			envelope.GeneralError,
-			"Error marshalling settings",
-			nil,
-		)
+		return m.failed()
 	}
 
 	// Encrypt sensitive fields.
 	encryptedData, err := m.encryptSettings(b)
 	if err != nil {
 		m.lo.Error("error encrypting settings", "error", err)
-		return envelope.NewError(
-			envelope.GeneralError,
-			"Error encrypting settings",
-			nil,
-		)
+		return m.failed()
 	}
 
 	// Update the settings in the DB.
 	if _, err := m.q.Update.Exec(encryptedData); err != nil {
 		m.lo.Error("error updating settings", "error", err)
-		return envelope.NewError(
-			envelope.GeneralError,
-			"Error updating settings",
-			nil,
-		)
+		return m.failed()
 	}
 	return nil
 }
@@ -151,16 +155,16 @@ func (m *Manager) Upsert(s any) error {
 	b, err := json.Marshal(s)
 	if err != nil {
 		m.lo.Error("error marshalling settings", "error", err)
-		return envelope.NewError(envelope.GeneralError, "Error marshalling settings", nil)
+		return m.failed()
 	}
 	encryptedData, err := m.encryptSettings(b)
 	if err != nil {
 		m.lo.Error("error encrypting settings", "error", err)
-		return envelope.NewError(envelope.GeneralError, "Error encrypting settings", nil)
+		return m.failed()
 	}
 	if _, err := m.q.Upsert.Exec(encryptedData); err != nil {
 		m.lo.Error("error upserting settings", "error", err)
-		return envelope.NewError(envelope.GeneralError, "Error updating settings", nil)
+		return m.failed()
 	}
 	return nil
 }
@@ -170,22 +174,14 @@ func (m *Manager) GetByPrefix(prefix string) (types.JSONText, error) {
 	var b types.JSONText
 	if err := m.q.GetByPrefix.Get(&b, prefix+"%"); err != nil {
 		m.lo.Error("error fetching settings", "prefix", prefix, "error", err)
-		return b, envelope.NewError(
-			envelope.GeneralError,
-			"Error fetching settings",
-			nil,
-		)
+		return b, m.failed()
 	}
 
 	// Decrypt sensitive fields.
 	decryptedData, err := m.decryptSettings(b)
 	if err != nil {
 		m.lo.Error("error decrypting settings", "prefix", prefix, "error", err)
-		return b, envelope.NewError(
-			envelope.GeneralError,
-			"Error decrypting settings",
-			nil,
-		)
+		return b, m.failed()
 	}
 
 	return decryptedData, nil
@@ -196,11 +192,7 @@ func (m *Manager) Get(key string) (types.JSONText, error) {
 	var b types.JSONText
 	if err := m.q.Get.Get(&b, key); err != nil {
 		m.lo.Error("error fetching setting", "key", key, "error", err)
-		return b, envelope.NewError(
-			envelope.GeneralError,
-			"Error fetching settings",
-			nil,
-		)
+		return b, m.failed()
 	}
 
 	// Decrypt if this is an encrypted field
@@ -209,19 +201,11 @@ func (m *Manager) Get(key string) (types.JSONText, error) {
 		if err := json.Unmarshal(b, &valueStr); err == nil && valueStr != "" {
 			decrypted, err := m.decryptIfNeeded(key, valueStr)
 			if err != nil {
-				return b, envelope.NewError(
-					envelope.GeneralError,
-					"Error decrypting setting",
-					nil,
-				)
+				return b, m.failed()
 			}
 			b, err = json.Marshal(decrypted)
 			if err != nil {
-				return b, envelope.NewError(
-					envelope.GeneralError,
-					"Error marshalling decrypted setting",
-					nil,
-				)
+				return b, m.failed()
 			}
 		}
 	}
@@ -234,11 +218,7 @@ func (m *Manager) GetAppRootURL() (string, error) {
 	rootURL, err := m.Get("app.root_url")
 	if err != nil {
 		m.lo.Error("error fetching root URL", "error", err)
-		return "", envelope.NewError(
-			envelope.GeneralError,
-			"Error fetching root URL",
-			nil,
-		)
+		return "", m.failed()
 	}
 	return strings.Trim(string(rootURL), "\""), nil
 }

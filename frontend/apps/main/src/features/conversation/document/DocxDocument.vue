@@ -10,15 +10,15 @@
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     />
     <div v-if="state === 'loading'" class="absolute inset-0 flex items-center justify-center">
-      <IconProgressActivity class="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
+      <SpinnerRing class="size-7 text-muted-foreground" />
     </div>
   </div>
 </template>
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { clickBeside } from './clickBeside'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 const props = defineProps({
   // The Word file's address.

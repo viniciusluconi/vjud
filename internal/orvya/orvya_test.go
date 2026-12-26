@@ -1,6 +1,9 @@
 package orvya
 
-import "testing"
+import (
+	"sync"
+	"testing"
+)
 
 func TestPhoneKey(t *testing.T) {
 	same := []string{"+55 (45) 99876-5432", "5545998765432", "45998765432", "(45) 9876-5432", "4598765432", "554598765432"}
@@ -115,6 +118,22 @@ func TestContactName(t *testing.T) {
 	if got := ContactName("  Ana   Paula  Souza "); got != "Ana Paula Souza" {
 		t.Fatal(got)
 	}
+}
+
+// Several conversations look names up at the same time.
+func TestNamesAtOnce(t *testing.T) {
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 500 {
+				if got := NormalizeName("João  Conceição de Araújo"); got != "joao conceicao de araujo" {
+					t.Errorf("got %q", got)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
 }
 
 func TestNames(t *testing.T) {

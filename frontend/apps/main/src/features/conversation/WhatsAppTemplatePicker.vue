@@ -8,23 +8,13 @@
     </p>
 
     <div v-else-if="!selectedTemplate" :class="fill ? 'flex flex-col flex-1 min-h-0' : ''">
-      <div class="relative mb-2 shrink-0">
-        <IconSearch class="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          ref="searchInputRef"
-          v-model="search"
-          :placeholder="$t('globals.terms.search')"
-          class="pl-10 pr-8 border-transparent bg-[var(--chat-hover)] shadow-none hover:bg-[var(--chat-hover-strong)] focus-visible:bg-[var(--chat-hover-strong)] focus-visible:ring-0"
-        />
-        <button
-          v-if="search"
-          type="button"
-          class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-          @click="search = ''"
-        >
-          <IconClose class="h-4 w-4" />
-        </button>
-      </div>
+      <SearchInput
+        ref="searchInputRef"
+        v-model="search"
+        class="mb-2 shrink-0"
+        :placeholder="$t('globals.terms.search')"
+        :clear-label="$t('globals.messages.clearSearch')"
+      />
 
       <div class="overflow-y-auto pr-1" :class="fill ? 'flex-1 min-h-0' : 'h-80'">
         <p
@@ -33,33 +23,39 @@
         >
           {{ $t('globals.messages.noResultsFound') }}
         </p>
-        <div v-else class="space-y-2">
-          <button
-            v-for="tmpl in filteredTemplates"
-            :key="tmpl.id"
-            type="button"
-            class="w-full text-left box p-3 hover:bg-accent transition-colors"
-            @click="$emit('pick', tmpl)"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <div class="font-mono text-sm">{{ tmpl.name }}</div>
-              <Badge variant="outline">{{ tmpl.language }}</Badge>
-            </div>
-            <div class="text-xs text-muted-foreground mt-1 line-clamp-2">{{ tmpl.body_content }}</div>
-          </button>
-        </div>
+        <ul v-else>
+          <li v-for="tmpl in filteredTemplates" :key="tmpl.id">
+            <button
+              type="button"
+              class="w-full rounded-lg px-3 py-2.5 text-left text-sm leading-5 outline-none transition-colors can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              @click="$emit('pick', tmpl)"
+            >
+              <span class="flex items-baseline justify-between gap-3">
+                <span class="min-w-0 truncate font-semibold">{{ tmpl.name }}</span>
+                <span class="shrink-0 text-xs text-muted-foreground">{{ tmpl.language }}</span>
+              </span>
+              <span class="mt-0.5 line-clamp-2 text-muted-foreground">{{ tmpl.body_content }}</span>
+            </button>
+          </li>
+        </ul>
       </div>
     </div>
 
     <div v-else class="space-y-4" :class="{ 'flex-1 min-h-0 overflow-y-auto': fill }">
-      <div class="box p-3">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <div class="font-mono text-sm">{{ selectedTemplate.name }}</div>
+      <div>
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <p class="min-w-0 truncate text-sm font-semibold">{{ selectedTemplate.name }}</p>
           <Button type="button" variant="ghost" size="sm" @click="$emit('back')">
             {{ $t('globals.messages.back') }}
           </Button>
         </div>
-        <div class="text-sm whitespace-pre-wrap text-muted-foreground">{{ renderedPreview }}</div>
+        <!-- As the customer will read it. -->
+        <div class="chat-wallpaper relative isolate overflow-hidden rounded-lg px-4 py-5">
+          <div
+            class="chat-bubble-out ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[7.5px] px-[9px] pb-2 pt-1.5 text-sm leading-5 shadow-bubble"
+            v-html="formatWhatsAppText(renderedPreview)"
+          />
+        </div>
       </div>
 
       <PdfFileInput
@@ -69,9 +65,9 @@
       />
 
       <div v-for="ph in placeholders" :key="ph.key" class="grid grid-cols-3 gap-3 items-center">
-        <label class="text-sm font-mono flex items-center gap-2">
+        <label class="flex items-center gap-2 text-sm">
           {{ placeholderLabel(ph.name) }}
-          <span class="text-xs text-muted-foreground font-sans">{{ ph.partLabel }}</span>
+          <span class="text-xs text-muted-foreground">{{ ph.partLabel }}</span>
         </label>
         <Input
           :model-value="templateParams[ph.key]"
@@ -95,12 +91,12 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
 import { Button } from '@shared-ui/components/ui/button'
-import { Badge } from '@shared-ui/components/ui/badge'
 import { Input } from '@shared-ui/components/ui/input'
+import SearchInput from '@shared-ui/components/SearchInput.vue'
+import { hasText } from '@shared-ui/utils/foldText'
 import PdfFileInput from '@main/components/PdfFileInput.vue'
+import { formatWhatsAppText } from './message/whatsappFormat.js'
 import { placeholderLabel } from './whatsappTemplate.js'
 
 const props = defineProps({
@@ -123,16 +119,12 @@ const search = ref('')
 const searchInputRef = ref(null)
 
 watch(searchInputRef, (input) => {
-  if (props.autofocus) input?.$el?.focus()
+  if (props.autofocus) input?.input?.$el?.focus()
 })
 
 const filteredTemplates = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return props.approvedTemplates
-  return props.approvedTemplates.filter(
-    (t) =>
-      (t.name || '').toLowerCase().includes(q) ||
-      (t.body_content || '').toLowerCase().includes(q)
+  return props.approvedTemplates.filter((template) =>
+    [template.name, template.body_content].some((text) => hasText(text, search.value))
   )
 })
 </script>

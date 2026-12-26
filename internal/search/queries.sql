@@ -1,4 +1,6 @@
 -- name: search-conversations-page
+-- By reference, or by the contact's e-mail, name (accents or not) or number: $11 and $12 are the term's digits, the second
+-- with the ninth digit of a Brazilian mobile added or removed.
 WITH matched_conversations AS (
     SELECT id
     FROM conversations
@@ -10,6 +12,20 @@ WITH matched_conversations AS (
     FROM users
     JOIN conversations ON conversations.contact_id = users.id
     WHERE users.email ILIKE $10 ESCAPE '\'
+
+    UNION ALL
+
+    SELECT conversations.id
+    FROM users
+    JOIN conversations ON conversations.contact_id = users.id
+    WHERE translate(lower(users.first_name || ' ' || COALESCE(users.last_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+          LIKE translate(lower($10), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+       OR ($11 != '' AND (
+              regexp_replace(COALESCE(users.phone_number, ''), '\D', '', 'g') LIKE '%' || $11 || '%'
+           OR EXISTS (SELECT 1 FROM contact_channel_identities cci WHERE cci.contact_id = users.id AND cci.identifier LIKE '%' || $11 || '%')))
+       OR ($12 != '' AND (
+              regexp_replace(COALESCE(users.phone_number, ''), '\D', '', 'g') LIKE '%' || $12 || '%'
+           OR EXISTS (SELECT 1 FROM contact_channel_identities cci WHERE cci.contact_id = users.id AND cci.identifier LIKE '%' || $12 || '%')))
 )
 SELECT conversations.id
 FROM conversations
@@ -68,25 +84,25 @@ LEFT JOIN conversation_priorities ON conversations.priority_id = conversation_pr
 ORDER BY %s
 
 -- name: search-messages
+-- Case and accents do not count, as in the search by name.
 SELECT
     conversation_messages.id,
     conversation_messages.uuid,
     conversation_messages.created_at,
     conversation_messages.type,
     conversation_messages.private,
+    conversation_messages.status,
+    COALESCE(conversation_messages.meta->>'provider_status', '') AS provider_status,
     LEFT(conversation_messages.text_content, 200) AS text_content,
-    CASE WHEN POSITION(LOWER($1) IN LOWER(conversation_messages.text_content)) > 81 THEN '…' ELSE '' END
-        || SUBSTRING(
-            conversation_messages.text_content
-            FROM GREATEST(POSITION(LOWER($1) IN LOWER(conversation_messages.text_content)) - 80, 1)
-            FOR 300
-        ) AS snippet,
+    CASE WHEN match.position > 81 THEN '…' ELSE '' END
+        || SUBSTRING(conversation_messages.text_content FROM GREATEST(match.position - 80, 1) FOR 300) AS snippet,
     sender.first_name AS "sender.first_name",
     sender.last_name AS "sender.last_name",
     conversations.created_at AS conversation_created_at,
     conversations.uuid AS conversation_uuid,
     conversations.reference_number AS conversation_reference_number,
     conversations.subject AS conversation_subject,
+    conversations.contact_last_seen_at,
     conversations.assigned_user_id,
     conversations.assigned_team_id,
     assignee.first_name AS "assignee.first_name",
@@ -110,8 +126,12 @@ LEFT JOIN teams ON conversations.assigned_team_id = teams.id
 LEFT JOIN inboxes ON conversations.inbox_id = inboxes.id
 LEFT JOIN conversation_statuses ON conversations.status_id = conversation_statuses.id
 LEFT JOIN conversation_priorities ON conversations.priority_id = conversation_priorities.id
+CROSS JOIN LATERAL (
+    SELECT POSITION(translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') IN translate(lower(conversation_messages.text_content), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')) AS position
+) match
 WHERE conversation_messages.type != 'activity'
-  AND conversation_messages.text_content ILIKE $10 ESCAPE '\'
+  AND translate(lower(conversation_messages.text_content), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+      LIKE translate(lower($10), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
   AND $3
   AND (
        $4
@@ -134,8 +154,12 @@ SELECT
 FROM users
 WHERE type = 'contact'
 AND deleted_at IS NULL
-AND (email ILIKE $1 ESCAPE '\' OR phone_number ILIKE $1 ESCAPE '\'
-     OR (first_name || ' ' || COALESCE(last_name, '')) ILIKE $1 ESCAPE '\')
+AND (email ILIKE $1 ESCAPE '\'
+     OR translate(lower(first_name || ' ' || COALESCE(last_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+        LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc') ESCAPE '\'
+     OR ($3 != '' AND regexp_replace(COALESCE(phone_number, ''), '\D', '', 'g') LIKE '%' || $3 || '%')
+     OR ($4 != '' AND regexp_replace(COALESCE(phone_number, ''), '\D', '', 'g') LIKE '%' || $4 || '%'))
+ORDER BY lower(first_name || ' ' || COALESCE(last_name, '')), id
 LIMIT $2;
 
 -- name: whatsapp-contacts
@@ -151,7 +175,7 @@ SELECT
 FROM users
 LEFT JOIN LATERAL (
     SELECT identifier FROM contact_channel_identities
-    WHERE contact_id = users.id AND channel = 'whatsapp' ORDER BY id LIMIT 1
+    WHERE contact_id = users.id AND channel = 'whatsapp' AND identifier NOT LIKE '%.%' ORDER BY id LIMIT 1
 ) wa ON TRUE
 WHERE users.type = 'contact'
   AND users.deleted_at IS NULL
@@ -185,7 +209,7 @@ SELECT
     contact.id AS contact_id,
     TRIM(contact.first_name || ' ' || COALESCE(contact.last_name, '')) AS contact_name,
     COALESCE(contact.email, '') AS contact_email,
-    COALESCE((SELECT identifier FROM contact_channel_identities WHERE contact_id = contact.id AND channel = 'whatsapp' ORDER BY id LIMIT 1), contact.phone_number, '') AS contact_phone,
+    COALESCE((SELECT identifier FROM contact_channel_identities WHERE contact_id = contact.id AND channel = 'whatsapp' AND identifier NOT LIKE '%.%' ORDER BY id LIMIT 1), contact.phone_number, '') AS contact_phone,
     TRIM(COALESCE(assignee.first_name, '') || ' ' || COALESCE(assignee.last_name, '')) AS assignee_name,
     COALESCE(teams.name, '') AS team_name,
     COALESCE((SELECT ARRAY_AGG(tags.name ORDER BY tags.name) FROM conversation_tags JOIN tags ON tags.id = conversation_tags.tag_id WHERE conversation_tags.conversation_id = conversations.id), '{}') AS tags,

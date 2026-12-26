@@ -19,7 +19,7 @@ O robô não tem tela nem login. Só o app fala com ele, em `127.0.0.1`, com um 
 
 | Função | Método único | Sai do Viajud antigo |
 |---|---|---|
-| Conexão com a IA | Admin › IA › Provedores (`internal/ai`): API da Anthropic, assinatura do Claude ou compatível com OpenAI | tela de IA própria, OAuth do Claude, Codex CLI, cliente da OpenAI |
+| Conexão com a IA | Administração › IA › Provedores (`internal/ai`): API da Anthropic, assinatura do Claude ou compatível com OpenAI | tela de IA própria, OAuth do Claude, Codex CLI, cliente da OpenAI |
 | Login, equipe, perfil e sessões | agentes e papéis do libredesk | usuários e sessões próprios |
 | Permissões | `viajud:read`, `viajud:write`, `viajud:file`, `viajud:manage` | administrador sim/não |
 | Avisos | notificações do libredesk (app, e-mail e push da web) | APNs e app Swift |
@@ -51,6 +51,47 @@ Instantes são `TIMESTAMPTZ`. Marcas 0/1 são `SMALLINT`. `dados`, `resultado` e
 
 Mudanças em `processos` e `listas` saem no canal `viajud` do Postgres (`processo:<id>`, `lista:<sistema>`).
 
+## Leitura das listas
+
+O app pede a lista de um tribunal por vez, no intervalo e no horário das opções. A que está na hora, ou foi pedida em "Atualizar listas",
+passa na frente dos autos que ainda esperam na fila daquele tribunal. O pedido espera o tempo que for preciso.
+
+Cada leitura termina de um destes jeitos, em `listas.mensagem`:
+
+| `mensagem` | O que aconteceu | O que o robô grava |
+|---|---|---|
+| `N processo(s)` | leu tudo | a lista passa a ser exatamente a do tribunal; `atualizado_em` = agora |
+| `parcial` | o tribunal não mostrou tudo | acrescenta o que veio e não tira ninguém; o motivo fica em `avisos` |
+| `erro` | não conseguiu ler | nada muda; o motivo fica em `avisos` |
+
+- `atualizado_em` é sempre o da última leitura **completa**, e `tentativa_em`, o da última tentativa.
+- Depois de `parcial` ou `erro`, a próxima leitura vem em 2, 5, 10 e 20 minutos (`falhas` conta as seguidas).
+- É parcial a leitura em que uma das listas não abre ou a paginação para antes do total. A lista do Projudi que vem vazia e sem a quantidade
+  também é, enquanto houver intimações guardadas que deviam estar nela. Depois de 6 vezes seguidas a leitura vale, com um aviso, e essas
+  intimações continuam na lista até o tribunal informar a quantidade ou o prazo delas passar.
+- Os processos que o painel do eproc conta e o Viajud não lê viram um aviso na lista.
+
+## Prazo que continua aberto
+
+A petição protocolada tira a intimação da lista. Se uma leitura completa feita **depois** do protocolo ainda mostra a intimação, algum prazo
+ficou aberto no tribunal: o processo volta à lista com `prazo_aberto`, entra em "Conferir" e nas contas de prazo. No eproc dá para gerar a peça
+de novo e protocolar outra petição (`ja_protocolada`, na prévia, traz o recibo da primeira). No Projudi, só pelo site do tribunal.
+
+`prazo_correndo` é outra coisa: o Viajud abriu a intimação, e o protocolo ou a renúncia não terminou.
+
+A data do tribunal (`final_prazo`) vale mais que a estimada pela análise: a estimativa só aparece enquanto o tribunal não informa a dele.
+
+## Avisos à equipe
+
+Vão para quem tem `viajud:read`, pelos canais que cada um escolheu (no aplicativo, e-mail e iPhone ou navegador), todos na preferência "Novas
+intimações dos tribunais". O texto aparece em telas bloqueadas: diz o tribunal, as quantidades e as datas, nunca o processo nem as partes.
+
+| Aviso | Quando |
+|---|---|
+| Novas intimações | ao fim da leitura que as trouxe. Só depois de enviado o aviso elas são marcadas (`avisada_em`) |
+| Intimações sem leitura | a lista está há 3 horas sem leitura completa, contando só o horário de leitura; 30 minutos se o tribunal recusou o acesso ou o robô não responde. Repete a cada 24 horas e avisa quando a lista volta |
+| Prazos de hoje e do próximo dia útil | uma vez por dia, de segunda a sexta, a partir das 8h, se há intimação na lista com prazo vencendo |
+
 ## API do app
 
 Base `/api/v1/viajud`, no envelope do libredesk (`{"status": "success", "data": …}`). Os formatos dos corpos e das respostas são os do
@@ -60,7 +101,7 @@ Viajud (nomes em português); instantes em ISO 8601.
 |---|---|---|
 | GET `/estado` | read | → `{robo, sistemas:[{id, nome, curto, tribunal, software, configurado, grupo, grau}]}` |
 | GET `/inicio` | read | → resumo da tela Início |
-| GET `/fila?sistema=` | read | → `{itens, listas}` |
+| GET `/fila?sistema=` | read | → `{itens, listas}`; em cada lista, `navegador` é `null` quando o robô não responde |
 | POST `/listas/atualizar` | write | `{sistemas:[id]}` ou `{todas:true}` → `{iniciados, situacao}` |
 | POST `/processar` | write | `{ids, modo: gerar\|coletar\|analisar, orientacao?}` → `{enfileirados, bloqueados, ignorados}` |
 | GET `/processos?q=&filtro=&pagina=` | read | → `{processos, total, pagina, paginas, por_pagina, contagem}` |
@@ -75,13 +116,13 @@ Viajud (nomes em português); instantes em ISO 8601.
 | GET `/arquivos?caminho=&ver=` | read | → arquivo (`ver=1`: inline) |
 | POST `/zip` | read | `{ids, somente_pdf?}` → zip |
 | GET `/calculo/opcoes`, POST `/calculo`, POST `/calculo/documento` | read | |
-| GET `/indices?serie=`, POST `/indices/atualizar` | read / write | |
+| GET `/indices?serie=`, POST `/indices/atualizar` | read / write | → `{status: {series, atualizado_em, atualizando}, tabela}`; `falhou` marca a série que a última atualização não trouxe, e `atualizado_em` é o da última completa |
 | GET `/regras`, POST `/regras`, PUT/DELETE `/regras/{id}`, GET `/regras/exportar` | read / write | POST `{texto}` → `{regras, substituidas, resumo}`; PUT `{texto?, ativo?}` |
 | POST `/protocolos/projudi/previa` | file | `{ids}` → `{itens, tipos_documento, certificado}` |
 | POST `/protocolos/projudi/catalogo` | file | `{id}` → `{tipos, sugestao, token, assinatura, versao, sem_ciencia?}` |
 | POST `/protocolos/projudi` | file | `{itens:[{id, versao, assinatura, tipo, catalogo_token, urgente, anexos:[{token, descricao}]}], digital}` → `{enfileirados, recusados}` |
 | POST `/processos/{id}/protocolo/anexos` | file | multipart `arquivo` → `{token, nome, bytes}` |
-| POST `/protocolos/eproc/previa` | file | `{ids}` → `{itens, eventos, tipos, sigilos}` |
+| POST `/protocolos/eproc/previa` | file | `{ids}` → `{itens, eventos, tipos, sigilos}`; `ja_protocolada` traz o recibo de uma petição anterior para a mesma intimação |
 | POST `/processos/{id}/eproc/opcoes` | file | `{versao, assinatura, evento}` → `{eventos, prazos, tipos, sigilos, pendentes, obrigatorio, tipo_peca, tipo_exigido}` |
 | POST `/processos/{id}/eproc/protocolar` | file | multipart `pedido` (JSON) e `anexos` |
 | POST `/processos/{id}/eproc/renuncia/previa`, `/eproc/renunciar` | file | |

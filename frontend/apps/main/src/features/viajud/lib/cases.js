@@ -1,4 +1,4 @@
-import { parseCourtDate } from './dates'
+import { courtDay, parseCourtDate } from './dates'
 import { foldText } from './text'
 
 // The rules of a case on the lists of court notices: what state it is in, what can be done with it now
@@ -139,19 +139,28 @@ export function inSituation(item, situations) {
   return notices.some((notice) => situations.includes(noticeSituation(notice, item)))
 }
 
-/** noticeDue is the notice's deadline in milliseconds; on Projudi, the last day to read it before that. */
-export const noticeDue = (notice, system) =>
-  parseCourtDate(notice.final_prazo) ??
-  (isProjudi(system) ? parseCourtDate(notice.ultimo_dia_ciencia) : null)
+/** noticeDue is the notice's deadline in milliseconds; while it is unread, the last day to read it. */
+export const noticeDue = (notice) =>
+  parseCourtDate(notice.final_prazo) ?? parseCourtDate(notice.ultimo_dia_ciencia)
 
 /** mainNotice is the case's notice that is due first. */
 export function mainNotice(item) {
   const notices = item.intimacoes || []
   if (!notices.length) return {}
   return [...notices].sort(
-    (a, b) => (noticeDue(a, item.sistema) ?? Infinity) - (noticeDue(b, item.sistema) ?? Infinity)
+    (a, b) => (noticeDue(a) ?? Infinity) - (noticeDue(b) ?? Infinity)
   )[0]
 }
+
+/** courtDeadline is the nearest deadline the court itself gives for the case ("dd/mm/yyyy"), or ''. */
+export const courtDeadline = (item) =>
+  (item.intimacoes || [])
+    .map((notice) => courtDay(notice.final_prazo))
+    .filter(Boolean)
+    .sort((a, b) => parseCourtDate(a) - parseCourtDate(b))[0] || ''
+
+/** estimatedDeadline is the one the analysis worked out. It gives way to any date from the court. */
+export const estimatedDeadline = (item) => (courtDeadline(item) ? '' : item.resumo?.termo || '')
 
 /**
  * noticeRows gives the notices of a case in the chosen situations, each with its own deadline and
@@ -214,7 +223,12 @@ export const FILTERS = [
   {
     id: 'conferir',
     test: (item) =>
-      Boolean(item.prazo_correndo || item.tem_protocolo_incerto || item.tem_renuncia_incerta) ||
+      Boolean(
+        item.prazo_correndo ||
+          item.prazo_aberto ||
+          item.tem_protocolo_incerto ||
+          item.tem_renuncia_incerta
+      ) ||
       inState('incerto', 'renuncia_incerta', 'renuncia_parcial')(item)
   },
   { id: 'erro', test: inState('erro', 'cancelado', 'falhou', 'renuncia_falhou') },
@@ -270,7 +284,7 @@ export function listCases(
   const { test } = filterById(filter)
   const term = foldText(search.trim())
   const sign = direction === 'desc' ? -1 : 1
-  const due = (item, row) => noticeDue(row.notice, item.sistema)
+  const due = (item, row) => noticeDue(row.notice)
   const valueOf = {
     prazo: due,
     processo: (item) => String(item.numero || ''),
@@ -467,7 +481,8 @@ export function rowMessage(item, act) {
     return { text: item.mensagem_renuncia }
   if (item.status === 'concluido' && item.mensagem_protocolo)
     return { text: item.mensagem_protocolo }
-  const { providencia, termo } = item.resumo || {}
+  const { providencia } = item.resumo || {}
+  const termo = estimatedDeadline(item)
   if (
     !IN_PROGRESS.has(item.status) &&
     !['erro', 'cancelado'].includes(item.status) &&
@@ -485,5 +500,6 @@ export const deadlineIsLive = (item, act) =>
   Boolean(
     item.presente &&
     (!isProjudi(item.sistema) ||
-      (!item.protocolo && (act === undefined ? item.estado_renuncia : act?.estado) !== 'cumprido'))
+      ((!item.protocolo || item.prazo_aberto) &&
+        (act === undefined ? item.estado_renuncia : act?.estado) !== 'cumprido'))
   )

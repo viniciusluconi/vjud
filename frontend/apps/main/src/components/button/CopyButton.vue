@@ -14,8 +14,8 @@
 <script setup>
 import { ref } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
 
 const props = defineProps({
   text: { type: String, required: true }

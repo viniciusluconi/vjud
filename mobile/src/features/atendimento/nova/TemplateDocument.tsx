@@ -74,7 +74,7 @@ export function TemplateDocument({
         ) : (
           <Spinner size={22} />
         )}
-        <Text size="base" color="primary" numberOfLines={1} style={styles.text}>
+        <Text size="base" color="primaryText" numberOfLines={1} style={styles.text}>
           {sending ?? label}
         </Text>
       </Pressable>

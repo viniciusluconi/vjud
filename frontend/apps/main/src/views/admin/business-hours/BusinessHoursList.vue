@@ -28,6 +28,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import DataTable from '@main/components/datatable/DataTable.vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { useEmitter } from '@/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
 import { useI18n } from 'vue-i18n'
 import { createColumns } from '@/features/admin/business-hours/dataTableColumns.js'
@@ -39,6 +40,7 @@ const { t } = useI18n()
 const businessHours = ref([])
 const isLoading = ref(false)
 const emit = useEmitter()
+const showError = useErrorToast()
 
 onMounted(() => {
   fetchAll()
@@ -58,6 +60,8 @@ const fetchAll = async () => {
     isLoading.value = true
     const resp = await api.getAllBusinessHours()
     businessHours.value = resp.data.data
+  } catch (error) {
+    showError(error)
   } finally {
     isLoading.value = false
   }

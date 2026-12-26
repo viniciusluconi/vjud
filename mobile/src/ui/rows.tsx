@@ -257,7 +257,7 @@ export async function copyText(text: string, message: string) {
 
 const PRIORITIES: Record<string, { icon: IconName; color: ColorName } | undefined> = {
   low: { icon: 'signal-cellular-alt-1-bar-rounded', color: 'mutedForeground' },
-  medium: { icon: 'signal-cellular-alt-2-bar-rounded', color: 'warning600' },
+  medium: { icon: 'signal-cellular-alt-2-bar-rounded', color: 'warningText' },
   high: { icon: 'signal-cellular-alt-rounded', color: 'destructive' }
 }
 

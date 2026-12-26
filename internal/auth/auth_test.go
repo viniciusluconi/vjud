@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -171,6 +172,40 @@ func TestOIDCEmailVerification(t *testing.T) {
 				t.Fatalf("userinfo calls = %d, want call %v", userInfoCalls, tt.wantUserInfo)
 			}
 		})
+	}
+}
+
+func TestProviderDownAtStartComesBack(t *testing.T) {
+	up := false
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !up {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintf(w, `{"issuer":%[1]q,"authorization_endpoint":%[1]q,"token_endpoint":%[1]q,"jwks_uri":%[1]q}`, server.URL)
+	}))
+	defer server.Close()
+	lo := logf.New(logf.Opts{})
+	a := &Auth{
+		logger:       &lo,
+		i18n:         testutil.NewI18n(t),
+		oidcClient:   server.Client(),
+		cfg:          Config{Providers: []Provider{{ID: 1, ProviderURL: server.URL, RedirectURL: func() (string, error) { return "https://app.example.com/finish", nil }}}},
+		oauthCfgs:    map[int]oauth2.Config{},
+		providers:    map[int]oidcProvider{},
+		redirectURLs: map[int]func() (string, error){},
+	}
+	if _, err := a.LoginURL(1, "state"); err == nil {
+		t.Fatal("a provider that does not answer accepted a login")
+	}
+	up = true
+	if _, err := a.LoginURL(1, "state"); err != nil {
+		t.Fatalf("the provider answers again, but login fails: %v", err)
+	}
+	a.RemoveProvider(1)
+	if _, err := a.LoginURL(1, "state"); err == nil {
+		t.Fatal("a removed provider came back")
 	}
 }
 

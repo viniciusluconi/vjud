@@ -89,3 +89,18 @@ func SupportedLocales() []models.Locale {
 	})
 	return locales
 }
+
+// LocaleFor returns the locale a new help center starts in when the app is in lang: the same one, its language
+// without the region, or English.
+func LocaleFor(lang string) string {
+	base, _, _ := strings.Cut(lang, "-")
+	if base == defaultLocale {
+		return defaultLocale
+	}
+	for _, code := range []string{lang, base} {
+		if _, ok := supportedLocales[code]; ok {
+			return code
+		}
+	}
+	return defaultLocale
+}

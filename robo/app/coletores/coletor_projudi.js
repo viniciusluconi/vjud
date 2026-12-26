@@ -164,6 +164,16 @@
     return out;
   }
 
+  // "Nenhum registro encontrado" e variações: a lista está mesmo vazia.
+  const LISTA_VAZIA = /\b(?:nenhuma?|n[ãa]o (?:h[áa]|existem?|foram encontrad[ao]s|foi encontrad[ao]))(?: \S+){0,2} (?:registro|intima|processo|resultado|dado|ite[mn])/i;
+  // Linhas com cara de intimação: o número do processo num link da primeira coluna, seja qual for o endereço.
+  const linhasComProcesso = (doc) => [...doc.querySelectorAll('tr')].filter((tr) => {
+    const tds = tr.querySelectorAll(':scope > td');
+    return tds.length >= 4 && [...tds[0].querySelectorAll('a')].some((a) => VIAJUD.CNJ.test(a.textContent));
+  }).length;
+
+  const semMesa = () => new Error('O Projudi não devolveu a Mesa do Advogado (a sessão pode ter expirado). A lista não foi alterada; tente atualizar de novo.');
+
   async function listar({ opcoes = {} }) {
     if (!logado()) throw new Error('O Projudi não está logado nesta aba.');
     const mesa = await garantirAbaIntimacoes();
@@ -173,10 +183,12 @@
     const situacoes = typeof opcoes.jaLidas === 'boolean' ? [opcoes.jaLidas] : opcoes.incluirLidas ? [false, true] : [false];
     const mapa = new Map();
     const avisos = [];
-    let incompleta = false;
+    const naoLidas = new Set();        // situações cuja lista não foi lida até o fim
+    const semQuantidade = [];          // listas que vieram vazias, sem a quantidade e sem dizer que estão vazias
     for (const lidas of situacoes) for (const destino of destinos) {
       const situacao = lidas ? 'cumprimento' : 'ciencia';
-      const rotuloDestino = (destino === '1' ? 'Advogado' : 'Sociedade de advogados') +
+      const nomeDestino = destino === '1' ? 'Advogado' : 'Sociedade de advogados';
+      const rotuloDestino = nomeDestino +
         (situacoes.length > 1 ? (lidas ? ', aguardando cumprimento' : ', aguardando ciência') : '');
       let docAtual = mesa;
       let base = mesa.location.href;
@@ -186,6 +198,9 @@
       let total = null;
       let lidos = 0;
       let ajustes = 0;
+      let anterior = '';
+      let vazia = false;               // a página disse que não há intimações
+      let completa = false;            // sem a quantidade: chegou ao fim e reconheceu todas as linhas
       for (let volta = 0; volta < 40; volta++) {
         const form = docAtual.forms.mesaAdvogadoForm || docAtual.querySelector('form[name=mesaAdvogadoForm]');
         if (!form) break;
@@ -203,9 +218,7 @@
         });
         // Uma página de login ou de manutenção (HTTP 200) não pode virar "nenhuma intimação": isso tiraria todos
         // os processos da lista do escritório.
-        if (new URL(r.url).pathname !== PAGINA_LISTA || !r.doc.querySelector('form[name=mesaAdvogadoForm]')) {
-          throw new Error('O Projudi não devolveu a Mesa do Advogado (a sessão pode ter expirado). A lista não foi alterada; tente atualizar de novo.');
-        }
+        if (new URL(r.url).pathname !== PAGINA_LISTA || !r.doc.querySelector('form[name=mesaAdvogadoForm]')) throw semMesa();
         const texto = VIAJUD.norm(r.doc.body ? r.doc.body.textContent : '');
         const mt = /(\d+)\s*registro\(s\)\s*encontrado/i.exec(texto);
         const me = /exibindo de\s*(\d+)/i.exec(texto);
@@ -214,7 +227,17 @@
           pagina--; ajustes++; docAtual = r.doc; base = r.url; continue; // começou no meio: volta uma página
         }
         const linhas = lerLinhas(r.doc, r.url, opcoes.incluirGrau === true);
-        let novos = 0;
+        // Outra aba da Mesa tem o mesmo formulário, sem o filtro das intimações: vazia, ela não diz nada sobre elas.
+        if (!linhas.length && total === null && !r.doc.querySelector('form[name=mesaAdvogadoForm] input[name=lidas]')) throw semMesa();
+        const reconhecida = linhasComProcesso(r.doc) <= linhas.length;
+        // Sem mais nada a ler: página vazia ou, depois da última, a mesma de novo (só o endereço dos autos muda).
+        const conteudo = JSON.stringify(linhas.map(({ url, ...l }) => l));
+        if (!linhas.length || conteudo === anterior) {
+          vazia = LISTA_VAZIA.test(texto);
+          completa = reconhecida;
+          break;
+        }
+        anterior = conteudo;
         for (const l of linhas) {
           const chave = l.numero;
           if (!mapa.has(chave)) mapa.set(chave, { numero: l.numero, url: l.url, sistema: 'projudi', intimacoes: [] });
@@ -225,26 +248,32 @@
           }
           const assinatura = `${l.evento}|${l.data_envio}|${l.parte_juizo}${l.recurso ? '|recurso' : l.grau === 2 ? '|2g' : ''}`;
           if (!reg.intimacoes.some((x) => x._k === assinatura)) {
-            reg.intimacoes.push({ _k: assinatura, situacao, destino: destino === '1' ? 'Advogado' : 'Sociedade de advogados', parte_juizo: l.parte_juizo, linhas: l.linhas, evento: l.evento,
+            reg.intimacoes.push({ _k: assinatura, situacao, destino: nomeDestino, parte_juizo: l.parte_juizo, linhas: l.linhas, evento: l.evento,
               ...(l.recurso ? { origem_ato: 'recurso' } : {}), ...(l.grau === 2 ? { grau: 2 } : {}), data_envio: l.data_envio, ultimo_dia_ciencia: l.ultimo_dia_ciencia, inicio_prazo: l.inicio_prazo, final_prazo: l.final_prazo });
-            novos++;
           }
         }
         lidos += linhas.length;
         VIAJUD.progresso(`Projudi (${rotuloDestino}): ${lidos}${total !== null ? ' de ' + total : ''} intimações carregadas…`);
-        if (!linhas.length || !novos || total === null || lidos >= total) break;
+        // Uma página inteira pode repetir o que já foi lido (a Sociedade traz as do Advogado) e haver outras depois dela.
+        if (total === null ? linhas.length < 100 : lidos >= total) {
+          completa = reconhecida;
+          break;
+        }
         pagina++;
         docAtual = r.doc;
         base = r.url;
         await VIAJUD.sleep(400);
       }
-      if (total !== null && lidos < total) {
-        avisos.push(`Projudi (${rotuloDestino}): carregadas ${lidos} de ${total} intimações.`);
-        incompleta = true;
+      if (total !== null ? lidos < total : !completa) {
+        avisos.push(total !== null ? `Projudi (${rotuloDestino}): carregadas ${lidos} de ${total} intimações.`
+          : `Projudi (${rotuloDestino}): a página veio sem a quantidade de intimações, e parte delas pode não ter sido lida.`);
+        naoLidas.add(situacao);
+      } else if (total === null && !lidos && !vazia) {
+        semQuantidade.push({ situacao, destino: nomeDestino });
       }
     }
     const processos = [...mapa.values()].map((p) => ({ ...p, intimacoes: p.intimacoes.map(({ _k, ...x }) => x) }));
-    return { processos, avisos, incompleta };
+    return { processos, avisos, incompleta: naoLidas.size > 0, naoLidas: [...naoLidas], semQuantidade };
   }
 
   // --------------------------------------------------------------- processo

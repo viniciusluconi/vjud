@@ -1,4 +1,4 @@
-import { createStyles, space, withAlpha } from '@/theme'
+import { createStyles, space } from '@/theme'
 import { Input, PasswordInput, type InputProps } from '@/ui/Input'
 
 /** EntryField is a row of a group that is written in, with what goes there in the place of the text. */
@@ -35,5 +35,5 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 0,
     backgroundColor: 'transparent'
   },
-  wrong: { backgroundColor: withAlpha(colors.destructive, 0.12) }
+  wrong: { backgroundColor: colors.destructiveSoft }
 }))

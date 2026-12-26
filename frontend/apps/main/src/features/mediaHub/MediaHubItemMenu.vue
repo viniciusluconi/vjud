@@ -4,29 +4,29 @@
     <DropdownMenuTrigger as-child>
       <slot />
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" :side-offset="4" class="min-w-[219px] p-2.5">
-      <DropdownMenuItem :class="ITEM_CLASS" @select="emit('select')">
+    <DropdownMenuContent align="end" :side-offset="4" class="min-w-[183px]">
+      <DropdownMenuItem @select="emit('select')">
         <IconCheckBox aria-hidden="true" />
         {{ t('globals.terms.select') }}
       </DropdownMenuItem>
-      <DropdownMenuSeparator class="mx-2 my-1.5" />
-      <DropdownMenuItem :class="ITEM_CLASS" @select="emit('goToMessage')">
+      <DropdownMenuSeparator />
+      <DropdownMenuItem @select="emit('goToMessage')">
         <IconReplyAll aria-hidden="true" />
         {{ t('conversation.document.goToMessage') }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="capabilities.reply" :class="ITEM_CLASS" @select="emit('reply')">
+      <DropdownMenuItem v-if="capabilities.reply" @select="emit('reply')">
         <IconReply aria-hidden="true" />
         {{ t('conversation.message.reply') }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="!item.url" :class="ITEM_CLASS" @select="emit('download')">
+      <DropdownMenuItem v-if="!item.url" @select="emit('download')">
         <IconDownload aria-hidden="true" />
         {{ t('conversation.document.downloadAction') }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="copyable" :class="ITEM_CLASS" @select="emit('copy')">
+      <DropdownMenuItem v-if="copyable" @select="emit('copy')">
         <IconContentCopy aria-hidden="true" />
         {{ t('globals.terms.copy') }}
       </DropdownMenuItem>
-      <DropdownMenuItem v-if="capabilities.forward" :class="ITEM_CLASS" @select="emit('forward')">
+      <DropdownMenuItem v-if="capabilities.forward" @select="emit('forward')">
         <IconForward aria-hidden="true" />
         {{ t('conversation.message.forward') }}
       </DropdownMenuItem>
@@ -37,12 +37,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheckBox from '~icons/material-symbols/check-box-outline'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconReplyAll from '~icons/material-symbols/reply-all-outline'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,8 +52,6 @@ import {
 } from '@shared-ui/components/ui/dropdown-menu'
 import { isPicture } from '@main/features/conversation/message/attachment/attachmentKinds'
 import { canCopyPictures } from './hubItems'
-
-const ITEM_CLASS = 'h-10 gap-2.5 rounded-lg px-2 text-[15px] leading-6 text-muted-foreground [&>svg]:!size-6'
 
 const props = defineProps({
   item: { type: Object, required: true },

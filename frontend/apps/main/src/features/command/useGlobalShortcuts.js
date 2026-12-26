@@ -25,7 +25,7 @@ export function useGlobalShortcuts() {
   const shortcutsDialog = useKeyboardShortcutsDialog()
   const { canBulkAct } = useBulkActionPermissions()
 
-  const conversationOpen = () => conversationStore.isConversationOpen && conversationStore.current
+  const conversationOpen = () => conversationStore.isConversationOpen
 
   const openMacros = () => {
     const inNewConversation = palette.macroContext.value === MACRO_CONTEXT.NEW_CONVERSATION
@@ -41,7 +41,6 @@ export function useGlobalShortcuts() {
   }
 
   const stepConversation = (step) => () => {
-    if (!conversationOpen() || !String(route.name).endsWith('-conversation')) return false
     const list = conversationStore.conversationsList
     const index = list.findIndex((c) => c.uuid === route.params.uuid)
     if (index === -1) return false

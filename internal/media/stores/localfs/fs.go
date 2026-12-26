@@ -27,11 +27,25 @@ type Client struct {
 	opts Opts
 }
 
+// compressedCopies are the names fasthttp gave to the compressed copies it used to keep beside a file it had sent.
+var compressedCopies = []string{".fasthttp.gz", ".fasthttp.br", ".fasthttp.zst"}
+
 // New initialises store for Filesystem provider.
 func New(opts Opts) (media.Store, error) {
+	removeCompressedCopies(getDir(opts.UploadPath))
 	return &Client{
 		opts: opts,
 	}, nil
+}
+
+// removeCompressedCopies deletes the copies left by earlier versions: some belong to files deleted since.
+func removeCompressedCopies(dir string) {
+	for _, ext := range compressedCopies {
+		copies, _ := filepath.Glob(filepath.Join(dir, "*"+ext))
+		for _, name := range copies {
+			_ = os.Remove(name)
+		}
+	}
 }
 
 // Put accepts the filename, the content type and file object itself and stores the file in disk.

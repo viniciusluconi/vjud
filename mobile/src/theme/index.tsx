@@ -18,6 +18,9 @@ export type Scheme = 'light' | 'dark'
 export type ColorName = keyof (typeof colors)['light']
 export type Colors = Record<ColorName, string>
 
+/** What may be written in. The colours of the fills are too light to be read, and each has a shade for that. */
+export type TextColor = Exclude<ColorName, 'primary' | 'success' | 'warning'>
+
 export interface Theme {
   scheme: Scheme
   colors: Colors
@@ -25,6 +28,9 @@ export interface Theme {
 
 /** space is Tailwind's 4-point step: space(4) is the web's `p-4`. */
 export const space = (steps: number) => steps * 4
+
+/** The margin of what goes from side to side, as in WhatsApp: the rows of a list, its title and the buttons over it. */
+export const MARGIN = 18
 
 export { easing, radius }
 

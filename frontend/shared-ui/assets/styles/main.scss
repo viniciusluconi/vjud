@@ -21,6 +21,10 @@
     --tw-exit-scale: 1 !important;
     --tw-exit-translate-x: 0 !important;
     --tw-exit-translate-y: 0 !important;
+    --menu-shift: 0px !important;
+    --menu-scale: 1 !important;
+    --menu-overshoot: 1 !important;
+    --dialog-scale: 1 !important;
   }
 
   .animate-swing-in {
@@ -78,6 +82,12 @@
   .bg-secondary::selection {
     background: hsl(var(--secondary-foreground) / 0.25);
     color: hsl(var(--secondary-foreground));
+  }
+
+  .bg-tonal ::selection,
+  .bg-tonal::selection {
+    background: hsl(var(--tonal-foreground) / 0.25);
+    color: hsl(var(--tonal-foreground));
   }
 
   @media (max-width: 768px) {
@@ -151,31 +161,35 @@
       background-color: hsl(var(--primary) / 0.1);
       border-radius: 0.25rem;
       padding: 0 0.25rem;
-      color: hsl(var(--primary));
+      color: hsl(var(--link));
       font-weight: 500;
     }
   }
-  // Paleta Orvya (identidade visual): Azul Orvya #2781F6, Azul Profundo #216BD4 (botões e links), Marinho #0B2236,
-  // Céu #7AC0FF (destaques sobre Marinho), Bruma #EBF3FD (superfícies e seleção), Grafite #56626E (texto secundário).
+  // WhatsApp Web's own palette, read from the page on 2026-12-25, light and dark. Each colour keeps the role it has
+  // there: the accent fills buttons and badges (--primary), a darker green writes links and text buttons
+  // (--primary-text), and a pale one is the tonal button and the chosen filter (--tonal).
   :root {
-    --sidebar-background: 0 0% 99.2%;
-    --sidebar-foreground: 207.9 66.2% 12.7%;
-    --sidebar-primary: 215.2 73.1% 48%;
+    // The column with the icons. The lists beside it are white, as the conversation list is.
+    --rail-background: 30 20% 96%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 4%;
+    --sidebar-primary: 149 71% 39%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 213.3 81.8% 95.7%;
-    --sidebar-accent-foreground: 207.9 66.2% 12.7%;
-    --sidebar-border: 213 25% 90%;
-    --sidebar-ring: 213.9 92% 55.9%;
+    --sidebar-accent: 30 10% 96%;
+    --sidebar-accent-foreground: 0 0% 4%;
+    --sidebar-border: 0 0% 90%;
+    --sidebar-ring: 149 71% 39%;
   }
   .dark {
-    --sidebar-background: 207.9 66.2% 10%;
-    --sidebar-foreground: 213.3 81.8% 95.7%;
-    --sidebar-primary: 208.4 100% 73.9%;
-    --sidebar-primary-foreground: 207.9 66.2% 12.7%;
-    --sidebar-accent: 208 40% 20%;
-    --sidebar-accent-foreground: 213.3 81.8% 95.7%;
-    --sidebar-border: 208 35% 22%;
-    --sidebar-ring: 208.4 100% 73.9%;
+    --rail-background: 180 3.3% 11.8%;
+    --sidebar-background: 180 2% 9%;
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 145 71% 44%;
+    --sidebar-primary-foreground: 0 0% 4%;
+    --sidebar-accent: 180 1% 18%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 180 1% 18%;
+    --sidebar-ring: 145 71% 44%;
   }
 
   :root {
@@ -186,67 +200,102 @@
     --vis-tooltip-backdrop-filter: none !important;
     --vis-tooltip-padding: none !important;
     --vis-primary-color: var(--primary);
-    --vis-secondary-color: var(--success);
+    --vis-secondary-color: 211 100% 49%;
     --vis-text-color: var(--muted-foreground);
   }
 
   :root,
   .light {
-    --background: 0 0% 99.2%;
-    --foreground: 207.9 66.2% 12.7%;
-    --foreground-lighter: 210 12.2% 38.4%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 4%;
+    --foreground-lighter: 0 0% 40%;
 
     --card: 0 0% 100%;
-    --card-foreground: 207.9 66.2% 12.7%;
+    --card-foreground: 0 0% 4%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 207.9 66.2% 12.7%;
+    --popover-foreground: 0 0% 4%;
 
-    --primary: 215.2 73.1% 48%;
+    --primary: 149 71% 39%;
     --primary-foreground: 0 0% 100%;
+    --primary-text: 152.2 66.7% 31.8%;
 
-    --secondary: 213 30% 96%;
-    --secondary-foreground: 207.9 66.2% 12.7%;
+    --tonal: 111 91% 91%;
+    --tonal-foreground: 153 64% 23%;
 
-    --muted: 213 30% 96%;
-    --muted-foreground: 210 12.2% 38.4%;
+    --secondary: 30 20% 96%;
+    --secondary-foreground: 0 0% 4%;
 
-    --accent: 213.3 81.8% 95.7%;
-    --accent-foreground: 207.9 66.2% 12.7%;
+    --muted: 30 20% 96%;
+    --muted-foreground: 0 0% 40%;
+    // What cannot be used now: a button waiting for the form, a day out of the month.
+    --disabled: 30 10% 96%;
+    --disabled-foreground: 0 0% 74%;
 
-    --destructive: 2.6 59% 45.9%;
+    --accent: 30 10% 96%;
+    --accent-foreground: 0 0% 4%;
+
+    --destructive: 345.6 100% 45.9%;
     --destructive-foreground: 0 0% 100%;
+    --destructive-text: 345.3 94.7% 37.1%;
+    --destructive-soft: 351 84% 95%;
 
-    --success: 155.8 90.8% 25.7%;
+    --success: 149 71% 39%;
     --success-foreground: 0 0% 100%;
+    --success-text: 152.2 66.7% 31.8%;
+    --success-soft: 110 81% 94%;
 
-    --warning: 33.9 100% 32%;
-    --warning-foreground: 0 0% 100%;
-    --warning-600: 33.9 100% 26%;
+    --warning: 39 100% 61%;
+    --warning-foreground: 0 0% 4%;
+    --warning-text: 34 53% 34%;
+    --warning-soft: 42 100% 95%;
 
-    --link: 215.2 73.1% 48%;
+    --link: 152.2 66.7% 31.8%;
 
-    --border: 213 25% 90%;
-    --input: 213 20% 84%;
-    --ring: 213.9 92% 55.9%;
+    // Tooltips: dark on white, light on black.
+    --inverse: 180 2.7% 14.5%;
+    --inverse-foreground: 0 0% 100%;
+
+    // Lines: between rows (--border), around a field (--input), around a pill or a chip (--outline).
+    --border: 0 0% 90%;
+    --input: 0 1% 58%;
+    --outline: rgb(0 0 0 / 0.2);
+    --ring: 149 71% 39%;
     // WhatsApp Web's softer corners: 12px containers and fields, 10px controls.
     --radius: 0.75rem;
-    --private: 35 90% 94%;
-    --canvas: 213 20% 85%;
+    --private: 42 100% 95%;
+    --canvas: 36 33% 94%;
+    // What dims the screen behind a dialog.
+    --dimmer: rgb(0 0 0 / 0.32);
 
-    // The conversation in WhatsApp's roles (wallpaper, received and sent bubbles), mixed from the palette.
-    --chat-wallpaper: color-mix(in srgb, hsl(var(--canvas)) 40%, hsl(var(--card)));
-    --chat-bubble-in: hsl(var(--card));
-    // Sent bubbles: a light blue, the primary colour mixed into the received bubble's white.
-    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 14%, hsl(var(--card)));
-    // WhatsApp Web's roles in the app's palette: a row under the pointer, the open conversation, scrollbars.
-    --chat-hover: hsl(var(--muted));
-    // Search fields: this fill, a little stronger under the pointer and while typing.
-    --chat-hover-strong: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--muted)));
-    --chat-selected: hsl(var(--accent));
-    // A quoted message inside a bubble or above the composer: the surface a shade darker.
-    --chat-quote: hsl(var(--foreground) / 0.05);
+    // The conversation: wallpaper and its drawing, received and sent bubbles, notices, read ticks.
+    --chat-wallpaper: hsl(var(--canvas));
+    --chat-doodle: #EAE0D3;
+    --chat-bubble-in: #FFFFFF;
+    --chat-bubble-out: #D9FDD3;
+    --chat-notice: rgb(255 255 255 / 0.9);
+    --chat-tick-read: #007BFC;
+    // A voice message: the microphone of one already heard, and the dot on its waveform.
+    --chat-audio-played: #29AFDF;
+    --chat-audio-dot: #4FC3F7;
+    // The composer and what floats over the wallpaper.
+    --chat-composer: #FFFFFF;
+    // A row under the pointer and the open conversation have the same fill, laid over any surface.
+    --chat-hover: rgb(194 189 184 / 0.15);
+    // Search fields under the pointer.
+    --chat-hover-strong: rgb(194 189 184 / 0.25);
+    --chat-selected: rgb(194 189 184 / 0.15);
+    // A quoted message or a document inside a bubble: the surface a shade darker.
+    --chat-quote: rgb(194 189 184 / 0.15);
     --scrollbar-thumb: #cccccc;
+    // The colours of WhatsApp's attach menu, the same in the dark: each kind of thing has its own.
+    --attach-purple: #7F66FF;
+    --attach-blue: #007BFC;
+    --attach-pink: #FF2E74;
+    --attach-orange: #FA6533;
+    --attach-sky: #009DE2;
+    --attach-yellow: #FFB938;
+    --attach-teal: #06CF9C;
     // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
     --avatar-brown-surface: #F4DED1;
     --avatar-brown-content: #855538;
@@ -274,54 +323,75 @@
   }
 
   .dark {
-    --background: 207.9 66.2% 12.7%;
-    --foreground: 213.3 81.8% 95.7%;
-    --foreground-lighter: 210 20% 70%;
+    --background: 180 2% 9%;
+    --foreground: 0 0% 98%;
+    --foreground-lighter: 0 0% 63.5%;
 
-    --card: 208 50% 15%;
-    --card-foreground: 213.3 81.8% 95.7%;
+    --card: 180 2% 9%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 208 45% 17%;
-    --popover-foreground: 213.3 81.8% 95.7%;
+    --popover: 180 3.3% 11.8%;
+    --popover-foreground: 0 0% 98%;
 
-    --primary: 208.4 100% 73.9%;
-    --primary-foreground: 207.9 66.2% 12.7%;
+    --primary: 145 71% 44%;
+    --primary-foreground: 0 0% 4%;
+    --primary-text: 145 71% 44%;
 
-    --secondary: 208 40% 18%;
-    --secondary-foreground: 213.3 81.8% 95.7%;
+    --tonal: 160.5 53.6% 13.5%;
+    --tonal-foreground: 111 91% 91%;
 
-    --muted: 208 40% 17%;
-    --muted-foreground: 210 25% 72%;
+    --secondary: 180 2.7% 14.5%;
+    --secondary-foreground: 0 0% 98%;
 
-    --accent: 208 40% 20%;
-    --accent-foreground: 213.3 81.8% 95.7%;
+    --muted: 180 2.7% 14.5%;
+    --muted-foreground: 0 0% 63.5%;
+    --disabled: 180 1% 18%;
+    --disabled-foreground: 200 2.2% 26.5%;
 
-    --destructive: 4 92% 74%;
-    --destructive-foreground: 207.9 66.2% 12.7%;
+    --accent: 180 1% 18%;
+    --accent-foreground: 0 0% 98%;
 
-    --success: 155 60% 55%;
-    --success-foreground: 207.9 66.2% 12.7%;
+    --destructive: 354 96% 65%;
+    --destructive-foreground: 0 0% 4%;
+    --destructive-text: 353 91% 79%;
+    --destructive-soft: 334 39% 14%;
 
-    --warning: 36 87% 62%;
-    --warning-foreground: 207.9 66.2% 12.7%;
-    --warning-600: 36 87% 62%;
+    --success: 145 71% 44%;
+    --success-foreground: 0 0% 4%;
+    --success-text: 129.8 75.3% 68.2%;
+    --success-soft: 160.5 53.6% 13.5%;
 
-    --link: 208.4 100% 73.9%;
+    --warning: 39.9 100% 73.7%;
+    --warning-foreground: 0 0% 4%;
+    --warning-text: 40 100% 79%;
 
-    --border: 208 35% 22%;
-    --input: 208 35% 26%;
-    --ring: 208.4 100% 73.9%;
-    --private: 30 35% 18%;
-    --canvas: 208 70% 8%;
+    --vis-secondary-color: 211 98% 66%;
+    --warning-soft: 33.9 27.1% 16.7%;
 
-    --chat-wallpaper: hsl(var(--background));
-    --chat-bubble-in: hsl(var(--accent));
-    --chat-bubble-out: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(var(--card)));
-    --chat-hover: hsl(var(--muted));
-    // Search fields: this fill, a little stronger under the pointer and while typing.
-    --chat-hover-strong: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--muted)));
-    --chat-selected: hsl(var(--accent));
-    --chat-quote: rgb(0 0 0 / 0.18);
+    --link: 145 71% 44%;
+
+    --inverse: 0 0% 93.3%;
+    --inverse-foreground: 0 0% 4%;
+
+    --border: 180 1% 18%;
+    --input: 200 1.3% 46.5%;
+    --outline: rgb(255 255 255 / 0.15);
+    --ring: 145 71% 44%;
+    --private: 33.9 27.1% 16.7%;
+    --canvas: 180 2% 9%;
+
+    --chat-doodle: rgb(255 255 255 / 0.1);
+    --chat-bubble-in: #242626;
+    --chat-bubble-out: #144D37;
+    --chat-notice: #1D1F1F;
+    --chat-tick-read: #53BDEB;
+    --chat-audio-played: #53BDEB;
+    --chat-audio-dot: #53BDEB;
+    --chat-composer: #242626;
+    --chat-hover: rgb(255 255 255 / 0.1);
+    --chat-hover-strong: rgb(255 255 255 / 0.15);
+    --chat-selected: rgb(255 255 255 / 0.1);
+    --chat-quote: rgb(0 0 0 / 0.2);
     --scrollbar-thumb: hsl(var(--foreground) / 0.22);
     // WhatsApp Web's photo placeholders: a surface and a darker letter or icon per colour.
     --avatar-brown-surface: #35271E;
@@ -416,9 +486,13 @@
   text-shadow: 0 1px 1px rgb(0 0 0 / 0.4);
 }
 
-// The read ticks' primary colour, lightened to stand out on a dark picture.
+// The read ticks: WhatsApp's blue, and its lighter one over a picture.
+.chat-tick-read {
+  color: var(--chat-tick-read);
+}
+
 .chat-tick-read-on-media {
-  color: color-mix(in srgb, hsl(var(--primary)) 45%, white);
+  color: #53BDEB;
 }
 
 // WhatsApp's text formatting inside a message, and under a link in the contact panel's list.
@@ -445,11 +519,22 @@
   }
 }
 
-// A faint dot grid rather than a picture: some texture behind the bubbles without competing with them.
+// WhatsApp's wallpaper: a plain colour with outlines a shade darker. The drawing is ours, of what a law office works
+// with, and the phone app has the same one: mobile/scripts/gerar-imagens.js writes both.
 .chat-wallpaper {
+  isolation: isolate;
   background-color: var(--chat-wallpaper);
-  background-image: radial-gradient(hsl(var(--foreground) / 0.05) 1px, transparent 1px);
-  background-size: 16px 16px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--chat-doodle);
+    -webkit-mask: url('../images/chat-doodle.svg') 0 0 / 440px 480px;
+    mask: url('../images/chat-doodle.svg') 0 0 / 440px 480px;
+    pointer-events: none;
+  }
 }
 
 .chat-bubble-in {
@@ -464,10 +549,18 @@
   background-color: var(--chat-quote);
 }
 
+// What floats over the wallpaper: the composer and the button back to the last message.
+.chat-composer {
+  background-color: var(--chat-composer);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.12);
+}
+
 // Date and system notices, centred over the wallpaper.
 .chat-chip {
-  background-color: var(--chat-bubble-in);
-  box-shadow: 0 1px 0.5px rgb(11 20 26 / 0.13);
+  background-color: var(--chat-notice);
+  box-shadow:
+    0 0 1px 1px rgb(0 0 0 / 0.06),
+    0 1px 0 rgb(0 0 0 / 0.05);
 }
 
 // The tail of the first bubble of a run, just outside its top corner. Takes the bubble's colour class.
@@ -498,7 +591,7 @@
 }
 
 .overlay {
-  background: hsl(var(--foreground) / 0.5);
+  background: var(--dimmer);
 }
 
 @layer components {
@@ -514,8 +607,9 @@
     @apply text-sm font-normal leading-5 text-muted-foreground;
   }
 
+  // WhatsApp's dialogs ask in regular weight: 20px over 25px.
   .ui-dialog-heading {
-    @apply text-lg font-semibold leading-7 text-foreground;
+    @apply text-xl font-normal leading-[25px] text-foreground;
   }
 
   .ui-display-heading {
@@ -609,7 +703,7 @@
   --v3-picker-bg: hsl(var(--popover)) !important;
   --v3-picker-fg: hsl(var(--popover-foreground)) !important;
   --v3-picker-border: hsl(var(--border)) !important;
-  --v3-picker-input-bg: hsl(var(--input)) !important;
+  --v3-picker-input-bg: hsl(var(--muted)) !important;
   --v3-picker-input-border: hsl(var(--border)) !important;
   --v3-picker-input-focus-border: hsl(var(--ring)) !important;
   --v3-picker-emoji-hover: hsl(var(--muted)) !important;
@@ -639,7 +733,7 @@
 // Components
 @layer components {
   .link-style {
-    @apply text-muted-foreground underline underline-offset-4 hover:text-foreground transition-colors;
+    @apply text-primary underline-offset-4 hover:underline;
   }
 
   .drag-ghost {

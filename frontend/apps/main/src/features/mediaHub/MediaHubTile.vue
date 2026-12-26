@@ -64,9 +64,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconHideImage from '~icons/material-symbols/hide-image-outline'
-import IconVideocamFilled from '~icons/material-symbols/videocam'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconVideocamFilled from '~icons/material-symbols/videocam-rounded'
 import { formatDuration, isVideo } from '@main/features/conversation/message/attachment/attachmentKinds'
 
 const props = defineProps({

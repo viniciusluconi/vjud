@@ -5,7 +5,7 @@
         <component
           :is="row.links.length === 1 ? RouterLink : 'div'"
           :to="row.links[0]?.to"
-          class="flex min-h-10 items-center gap-2.5 rounded-xl px-2 text-sm"
+          class="flex min-h-10 items-center gap-2.5 rounded-lg px-2 text-sm"
           :class="[
             row.links.length === 1 &&
               'outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring',
@@ -34,7 +34,7 @@
             :aria-label="`${t(`viajud.filter.${row.filter}`)}, ${store.labelOf(link.system)}: ${link.count}`"
           >
             {{ store.labelOf(link.system) }}
-            <span class="tabular-nums text-muted-foreground">{{ format.count(link.count) }}</span>
+            <span class="tabular-nums">{{ format.count(link.count) }}</span>
           </router-link>
         </div>
       </li>
@@ -46,7 +46,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { buttonVariants } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'
 import SectionCard from '../components/SectionCard.vue'
@@ -56,7 +56,7 @@ import { useViajudFormat } from '../composables/useViajudFormat'
 const ROWS = [
   ['erro', 'bg-destructive'],
   ['conferir', 'bg-warning'],
-  ['novas', 'bg-primary'],
+  ['novas', 'bg-[var(--attach-blue)]'],
   ['andamento', 'bg-muted-foreground'],
   ['prontas', 'bg-success'],
   ['sem_peca', 'bg-muted-foreground'],

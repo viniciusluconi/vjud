@@ -54,8 +54,8 @@ test('leaving the account from here asks first', async () => {
 
 test('coming back after a while covers the app until Face ID agrees', async () => {
   await renderUi(<LockCover />)
-  expect(screen.queryByText('Vjud bloqueado')).toBeNull()
+  expect(screen.queryByText('VJud bloqueado')).toBeNull()
   await act(async () => useLock.setState({ locked: true }))
   await fireEvent.press(screen.getByRole('button', { name: 'Desbloquear' }))
-  expect(screen.queryByText('Vjud bloqueado')).toBeNull()
+  expect(screen.queryByText('VJud bloqueado')).toBeNull()
 })

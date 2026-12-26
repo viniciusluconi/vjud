@@ -1,7 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react-native'
+import { act, fireEvent, screen } from '@testing-library/react-native'
 
 import type { SharedFile, SharedLink } from '@/api/types/atendimento'
 import { openFile } from '@/features/arquivos/files'
+import { useNetwork } from '@/realtime/network'
 import { renderUi, signInAs } from '../../../../testes/render'
 import { openWith, router } from '../../../../testes/router'
 import { Refusal, serve } from '../../../../testes/server'
@@ -81,6 +82,18 @@ test('photos, links and documents are each in their place, by month and with how
     pathname: '/conversa/[uuid]',
     params: { uuid: UUID, mensagem: 'm-link' }
   })
+})
+
+test('a photo that did not come, small nor whole, is tried again when the network is back', async () => {
+  await open({ files: [file('casa.jpg', 'image/jpeg')], links: [] })
+  await screen.findByText('1 foto')
+  const picture = () => screen.queryByTestId('foto', { includeHiddenElements: true })
+  await act(() => useNetwork.setState({ online: false }))
+  await fireEvent(picture()!, 'error', { nativeEvent: { error: 'offline' } })
+  await fireEvent(picture()!, 'error', { nativeEvent: { error: 'offline' } })
+  expect(picture()).toBeNull()
+  await act(() => useNetwork.setState({ online: true }))
+  expect(picture()).not.toBeNull()
 })
 
 test('nothing shared is said for each kind', async () => {

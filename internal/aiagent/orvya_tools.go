@@ -141,6 +141,12 @@ type orvyaEnv struct {
 	hooks   orvyaHooks
 }
 
+// now is the moment in the office's time zone: in the evening it is already tomorrow in UTC, and an
+// installment due today would look overdue.
+func (e *orvyaEnv) now(ctx context.Context) time.Time {
+	return ai.NowFrom(ctx, time.Now()).In(e.m.ai.WorkspaceLocation())
+}
+
 func (e *orvyaEnv) trace(s string) {
 	if e.outcome != nil {
 		e.outcome.trace = append(e.outcome.trace, s)
@@ -264,7 +270,7 @@ func (t *orvyaConfirmTool) Execute(ctx context.Context, args string) (string, er
 	if st.ConfirmedID != "" {
 		return "Identidade já confirmada nesta conversa: " + st.ConfirmedName + ".", nil
 	}
-	today := time.Now().Format("2006-01-02")
+	today := t.now(ctx).Format("2006-01-02")
 	if st.TriesDay != today {
 		st.Tries, st.TriesDay = 0, today
 	}
@@ -553,7 +559,7 @@ func (t *orvyaAgreementTool) Execute(ctx context.Context, args string) (string, 
 		t.trace("buscar_acordo: sem acordo registrado")
 		return "Sem acordo registrado para este processo. Você não faz proposta, acordo nem renegociação: se ele quiser fazer acordo, diga que vai pedir para a equipe enviar a proposta e use acionar_equipe (execucao).", nil
 	}
-	return describeAgreements(ags, numberOf, time.Now(), t.trace), nil
+	return describeAgreements(ags, numberOf, t.now(ctx), t.trace), nil
 }
 
 func describeAgreements(ags []orvya.Agreement, numberOf map[string]string, now time.Time, trace func(string)) string {
@@ -675,7 +681,7 @@ func (t *orvyaNoteTool) Execute(ctx context.Context, args string) (string, error
 	}
 
 	st := t.store.load()
-	today := time.Now().Format("2006-01-02")
+	today := t.now(ctx).Format("2006-01-02")
 	if st.NotesDay != today {
 		st.Notes, st.NotesDay, st.NoteTexts = 0, today, nil
 	}

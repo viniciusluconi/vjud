@@ -3,9 +3,9 @@
     <PopoverTrigger as-child>
       <Button
         type="button"
-        variant="outline"
+        variant="field"
         role="combobox"
-        class="w-full justify-between bg-transparent font-normal"
+        class="w-full"
         :aria-expanded="open"
         :disabled="disabled"
       >
@@ -18,11 +18,11 @@
         <span class="ml-auto flex shrink-0 items-center gap-1.5">
           <span
             v-if="modelValue.length"
-            class="rounded bg-secondary px-1.5 py-0.5 text-xs tabular-nums text-secondary-foreground"
+            class="rounded-full bg-tonal px-2 py-0.5 text-xs font-semibold tabular-nums text-tonal-foreground"
           >
             {{ modelValue.length }}
           </span>
-          <IconUnfoldMore class="h-4 w-4 opacity-50" aria-hidden="true" />
+          <IconExpandMore class="text-muted-foreground" aria-hidden="true" />
         </span>
       </Button>
     </PopoverTrigger>
@@ -43,14 +43,10 @@
               :value="item.value"
               @select.prevent="toggle(item.value)"
             >
+              <IconCheck :class="isSelected(item.value) ? '' : 'opacity-0'" aria-hidden="true" />
               <slot name="item" :item="item">
                 <span class="truncate">{{ item.label }}</span>
               </slot>
-              <IconCheck
-                class="ml-auto h-4 w-4 shrink-0"
-                :class="isSelected(item.value) ? 'opacity-100' : 'opacity-0'"
-                aria-hidden="true"
-              />
             </CommandItem>
           </CommandGroup>
         </CommandList>
@@ -61,8 +57,8 @@
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/keyboard-arrow-down-rounded'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
 import {
@@ -75,6 +71,7 @@ import {
 } from '@shared-ui/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { useRemoteSearch } from '@shared-ui/composables/useRemoteSearch'
+import { hasText } from '@shared-ui/utils/foldText'
 
 const RENDER_CAP = 200
 const SEARCH_DEBOUNCE_MS = 250
@@ -120,8 +117,7 @@ const {
 const displayedItems = computed(() => searchResults.value ?? props.items)
 const filteredItems = computed(() => {
   if (props.search || !searchTerm.value) return displayedItems.value
-  const term = searchTerm.value.trim().toLowerCase()
-  return displayedItems.value.filter((item) => item.label.toLowerCase().includes(term))
+  return displayedItems.value.filter((item) => hasText(item.label, searchTerm.value))
 })
 const visibleItems = computed(() => filteredItems.value.slice(0, RENDER_CAP))
 

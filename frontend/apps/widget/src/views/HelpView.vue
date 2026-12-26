@@ -200,7 +200,7 @@ onMounted(async () => {
       </div>
       <div v-if="error || help.failed" role="alert" class="p-4 text-sm">
         <p>{{ error || t('globals.messages.helpLoadError') }}</p>
-        <Button type="button" variant="outline" class="mt-2" @click="retry">{{
+        <Button type="button" variant="outline" class="mt-2 text-foreground" @click="retry">{{
           t('globals.terms.tryAgain')
         }}</Button>
       </div>
@@ -212,7 +212,6 @@ onMounted(async () => {
       <template v-else>
         <form class="shrink-0 border-b border-border px-[13px] pb-2.5" @submit.prevent="search">
           <SearchInput
-            input-class="h-[42px] rounded-xl border-0 bg-muted shadow-none text-sm focus-visible:ring-1 focus-visible:ring-ring"
             ref="searchInput"
             v-model="help.query"
             :placeholder="t('widget.searchArticles')"

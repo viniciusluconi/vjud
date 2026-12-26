@@ -1,7 +1,7 @@
 <template>
-  <SidebarHeader class="h-14 shrink-0 flex-row items-center justify-between gap-2 px-3">
+  <SidebarHeader class="h-16 shrink-0 flex-row items-center justify-between gap-2 px-5 py-0">
     <div class="flex min-w-0 items-baseline gap-1.5">
-      <h2 class="ui-heading truncate">{{ title }}</h2>
+      <h2 class="truncate text-[22px] font-semibold leading-7">{{ title }}</h2>
       <div v-if="$slots.suffix" class="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
         <slot name="suffix" />
       </div>

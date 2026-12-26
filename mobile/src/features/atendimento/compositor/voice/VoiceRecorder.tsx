@@ -74,7 +74,8 @@ export function VoiceRecorder({ ref, composer, held, pulled, height, onLock, onC
       await recorder.record()
       haptics.light()
     } catch (error) {
-      onClose()
+      // What was already said stays, paused, to be heard, sent or gone on with.
+      if (!seconds) onClose()
       if (error instanceof MicrophoneDenied) {
         await offerSettings(t('app.composer.micTitle'), t('app.composer.micDescription'))
       } else toast.error(t('conversation.voice.micUnavailable'))

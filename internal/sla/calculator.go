@@ -65,61 +65,70 @@ func (m *Manager) CalculateDeadline(start time.Time, slaMinutes int, businessHou
 			return time.Time{}, ErrMaxIterations
 		}
 
-		// Move to next day if current day is a holiday.
-		dateStr := currentTime.Format(time.DateOnly)
-		if _, isHoliday := holidaysMap[dateStr]; isHoliday {
-			currentTime = nextDay(currentTime, loc)
-			continue
-		}
-
-		// Get working hours for the current day.
-		dayOfWeek := currentTime.Weekday().String()
-		workHours, exists := workingHours[dayOfWeek]
-
-		// Not a working day, move to next day.
-		if !exists {
-			currentTime = nextDay(currentTime, loc)
-			continue
-		}
-
-		// Parse open and close times for the current day in the specified time zone.
-		var startOfWork, endOfWork time.Time
-		var err error
-		startOfWork, err = parseTime(currentTime, workHours.Open, loc)
+		shifts, err := openShifts(currentTime, workingHours, holidaysMap, loc)
 		if err != nil {
-			return time.Time{}, fmt.Errorf("invalid open time %s for %s: %v", workHours.Open, dayOfWeek, err)
+			return time.Time{}, err
 		}
-		endOfWork, err = parseTime(currentTime, workHours.Close, loc)
-		if err != nil {
-			return time.Time{}, fmt.Errorf("invalid close time %s for %s: %v", workHours.Close, dayOfWeek, err)
+		for _, shift := range shifts {
+			// Adjust to start of work if current time is before it.
+			if currentTime.Before(shift.open) {
+				currentTime = shift.open
+			}
+
+			// Deduct minutes worked in this shift from remaining SLA time.
+			workMinutesLeft := int(shift.close.Sub(currentTime).Minutes())
+			if workMinutesLeft <= 0 {
+				continue
+			}
+			if workMinutesLeft >= remainingMinutes {
+				return currentTime.Add(time.Duration(remainingMinutes) * time.Minute), nil
+			}
+			remainingMinutes -= workMinutesLeft
 		}
 
-		// Adjust to start of work if current time is before it.
-		if currentTime.Before(startOfWork) {
-			currentTime = startOfWork
-		}
-
-		// Move to next day if current time is after end of work.
-		if currentTime.After(endOfWork) {
-			currentTime = nextDay(startOfWork, loc)
-			continue
-		}
-
-		// Deduct minutes worked today from remaining SLA time.
-		workMinutesLeft := int(endOfWork.Sub(currentTime).Minutes())
-		if workMinutesLeft >= remainingMinutes {
-			return currentTime.Add(time.Duration(remainingMinutes) * time.Minute), nil
-		}
-
-		remainingMinutes -= workMinutesLeft
-		if remainingMinutes == 0 {
-			return endOfWork, nil
-		}
-
-		currentTime = nextDay(startOfWork, loc)
+		currentTime = nextDay(currentTime, loc)
 	}
 
 	return currentTime, nil
+}
+
+type shift struct{ open, close time.Time }
+
+// openShifts returns when the office is open on the given day, a holiday being closed from midnight to midnight.
+// Hours that close before they open go through the night: the rest of them belongs to the next day.
+func openShifts(day time.Time, workingHours map[string]models.WorkingHours, holidays map[string]struct{}, loc *time.Location) ([]shift, error) {
+	if _, isHoliday := holidays[day.Format(time.DateOnly)]; isHoliday {
+		return nil, nil
+	}
+	var shifts []shift
+
+	midnight := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc)
+	yesterday := time.Date(day.Year(), day.Month(), day.Day()-1, 0, 0, 0, 0, loc)
+	_, wasHoliday := holidays[yesterday.Format(time.DateOnly)]
+	if hours, exists := workingHours[yesterday.Weekday().String()]; exists && !wasHoliday && hours.Close < hours.Open {
+		endOfWork, err := parseTime(day, hours.Close, loc)
+		if err != nil {
+			return nil, fmt.Errorf("invalid close time %s for %s: %v", hours.Close, yesterday.Weekday(), err)
+		}
+		shifts = append(shifts, shift{midnight, endOfWork})
+	}
+
+	hours, exists := workingHours[day.Weekday().String()]
+	if !exists {
+		return shifts, nil
+	}
+	startOfWork, err := parseTime(day, hours.Open, loc)
+	if err != nil {
+		return nil, fmt.Errorf("invalid open time %s for %s: %v", hours.Open, day.Weekday(), err)
+	}
+	endOfWork, err := parseTime(day, hours.Close, loc)
+	if err != nil {
+		return nil, fmt.Errorf("invalid close time %s for %s: %v", hours.Close, day.Weekday(), err)
+	}
+	if endOfWork.Before(startOfWork) {
+		endOfWork = nextDay(day, loc)
+	}
+	return append(shifts, shift{startOfWork, endOfWork}), nil
 }
 
 // nextDay advances the time to the start of the next day in the specified time zone.

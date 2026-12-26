@@ -70,7 +70,7 @@
       :loading="conversationStore.conversation.loading"
       :attributes="customAttributeStore.conversationAttributeOptions"
       :custom-attributes="conversation.custom_attributes || {}"
-      @update:setattributes="updateCustomAttributes"
+      @change="updateCustomAttributes"
     />
 
     <dl
@@ -118,7 +118,6 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { format } from 'date-fns'
-import IconMail from '~icons/material-symbols/mail-outline'
 import { CHANNEL_ICONS } from '@main/constants/channelIcons.js'
 import SlaBadge from '@/features/sla/SlaBadge.vue'
 import { useConversationStore } from '@main/stores/conversation'
@@ -140,18 +139,18 @@ const customAttributeStore = useCustomAttributeStore()
 const conversationStore = useConversationStore()
 const conversation = computed(() => conversationStore.current)
 
-const channelIcon = computed(() => CHANNEL_ICONS[conversation.value?.inbox_channel] || IconMail)
+const channelIcon = computed(() => CHANNEL_ICONS[conversation.value?.inbox_channel] || CHANNEL_ICONS.email)
 customAttributeStore.fetchCustomAttributes()
 
 const feedbackExpanded = ref(false)
 const isFeedbackLong = computed(() => (conversation.value?.csat_feedback?.length || 0) > 160)
 
-const updateCustomAttributes = async (attributes) => {
+const updateCustomAttributes = async (change) => {
   const conv = conversationStore.current
-  let previousAttributes = conv.custom_attributes
+  const previousAttributes = conv.custom_attributes
   try {
-    conv.custom_attributes = attributes
-    await api.updateConversationCustomAttribute(conv.uuid, attributes)
+    conv.custom_attributes = { ...previousAttributes, ...change }
+    await api.updateConversationCustomAttribute(conv.uuid, change)
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       description: t('globals.messages.savedSuccessfully')
     })

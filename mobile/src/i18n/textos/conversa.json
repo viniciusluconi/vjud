@@ -9,7 +9,6 @@
   "app.shared.photos": "{count} foto | {count} fotos",
   "app.shared.videos": "{count} vídeo | {count} vídeos",
   "app.thread.deleted": "Esta conversa foi excluída.",
-  "app.thread.notSent": "Mensagem não enviada",
   "app.thread.touchToRemove": "Toque para remover",
   "app.thread.transcriptFile": "transcricao-{reference}.txt",
   "app.thread.uncertain": "Envio não confirmado",

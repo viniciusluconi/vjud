@@ -8,14 +8,15 @@ import { useUsersStore } from '@main/stores/users'
 import { useNotificationStore } from '@main/stores/notification'
 import { WebSocketClient } from '@main/websocket'
 
-const { api, route } = vi.hoisted(() => ({ route: { value: { params: { uuid: 'conversation-a' } } }, api: {
+const { api, me, route } = vi.hoisted(() => ({ me: { userID: 7, user: {}, teams: [], can: () => true }, route: { value: { params: { uuid: 'conversation-a' } } }, api: {
   getConversationMessage: vi.fn(), getConversationMessages: vi.fn(), updateAssigneeLastSeen: vi.fn(),
   markConversationAsUnread: vi.fn(), getConversation: vi.fn(), getAllConversations: vi.fn(), getUsersCompact: vi.fn(),
-  updateConversationStatus: vi.fn(), updateAssignee: vi.fn(), removeAssignee: vi.fn(), getSidebarCounts: vi.fn(), deleteMessage: vi.fn()
+  getViewConversations: vi.fn(), getAssignedConversations: vi.fn(),
+  updateConversationStatus: vi.fn(), updateConversationPriority: vi.fn(), updateAssignee: vi.fn(), removeAssignee: vi.fn(), getSidebarCounts: vi.fn(), deleteMessage: vi.fn()
 } }))
 vi.mock('@main/api', () => ({ default: api }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ currentRoute: route }) }))
-vi.mock('@main/stores/user', () => ({ useUserStore: () => ({ userID: 7, user: {}, can: () => true }) }))
+vi.mock('@main/stores/user', () => ({ useUserStore: () => me }))
 vi.mock('@main/composables/useEmitter', () => ({ useEmitter: () => ({ emit: vi.fn() }) }))
 vi.mock('@main/websocket', async importOriginal => ({
   ...await importOriginal(),
@@ -445,6 +446,17 @@ describe('message recovery after reconnect', () => {
   })
 })
 
+describe('the open conversation', () => {
+  it('is the one on screen, not the last one that was left', () => {
+    const store = setup()
+    expect(store.isConversationOpen).toBe(true)
+
+    setActivePinia(createPinia())
+    route.value = { params: {} }
+    expect(setup().isConversationOpen).toBe(false)
+  })
+})
+
 describe('sidebar count refreshes', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -634,6 +646,35 @@ describe('conversation assignees', () => {
     expect(api.getUsersCompact).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['conversations:read_assigned', {}, false],
+    ['conversations:read_assigned', { assigned_user_id: 7 }, true],
+    ['conversations:read_assigned', { assigned_user_id: 8, assigned_team_id: 3 }, false],
+    ['conversations:read_unassigned', {}, true],
+    ['conversations:read_unassigned', { assigned_team_id: 3 }, false],
+    ['conversations:read_team_inbox', { assigned_team_id: 3 }, true],
+    ['conversations:read_team_inbox', { assigned_team_id: 3, assigned_user_id: 8 }, false],
+    ['conversations:read_team_all', { assigned_team_id: 3, assigned_user_id: 8 }, true],
+    ['conversations:read_team_all', { assigned_team_id: 4, assigned_user_id: 8 }, false],
+    ['conversations:read_all', { assigned_team_id: 4, assigned_user_id: 8 }, true]
+  ])('with only %s, a conversation given to %o is in the list of all: %s', (permission, assignment, stays) => {
+    const before = { ...me }
+    Object.assign(me, { teams: [{ id: 3 }], can: (asked) => asked === permission })
+    try {
+      const store = setup()
+      store.setListStatus('', false)
+      store.conversations.listType = 'all'
+      store.conversations.total = 1
+      store.conversations.data = [{ uuid: 'conversation-b', assigned_user_id: 7, assigned_team_id: 3 }]
+      const listed = store.conversationsList.length
+      store.handleConvPush({ uuid: 'conversation-b', assigned_user_id: null, assigned_team_id: null, ...assignment })
+      expect(store.conversationsList).toHaveLength(stays ? 1 : 0)
+      expect(store.conversations.total).toBe(1 + (stays ? 1 : 0) - listed)
+    } finally {
+      Object.assign(me, before)
+    }
+  })
+
   it('handles unassignment without adding an empty agent or changing another agent', () => {
     const store = setup()
     const users = useUsersStore()
@@ -736,6 +777,29 @@ describe('conversation changes during navigation', () => {
     expect(api.removeAssignee).toHaveBeenCalledExactlyOnceWith('conversation-a', type)
     expect(original[`assigned_${type}_id`]).toBeNull()
     expect(store.conversation.data).toEqual({ uuid: 'conversation-b', assigned_user_id: 8, assigned_team_id: 4 })
+  })
+
+  it('shows a new assignee and priority at once and takes back what the server refuses', async () => {
+    const store = setup()
+    const before = { assigned_user_id: 7, assigned_team_id: 3, priority: 'Low', priority_id: 1 }
+    store.conversation.data = { uuid: 'conversation-a', ...before }
+    for (const call of [api.updateAssignee, api.removeAssignee, api.updateConversationPriority]) {
+      call.mockRejectedValueOnce(new Error('sem permissão'))
+    }
+
+    const team = store.updateAssignee('team', { assignee_id: 12 })
+    expect(store.conversation.data).toMatchObject({ assigned_team_id: 12, assigned_user_id: null })
+    await expect(team).resolves.toBe(false)
+    expect(store.conversation.data).toMatchObject(before)
+
+    const removal = store.removeAssignee('user')
+    expect(store.conversation.data.assigned_user_id).toBeNull()
+    await expect(removal).resolves.toBe(false)
+
+    const priority = store.updatePriority({ name: 'High', value: 3 })
+    expect(store.conversation.data).toMatchObject({ priority: 'High', priority_id: 3 })
+    await expect(priority).resolves.toBe(false)
+    expect(store.conversation.data).toMatchObject(before)
   })
 })
 
@@ -982,5 +1046,290 @@ describe('inbox chip', () => {
     store.setListInbox(null, false)
     store.handleConvPush({ uuid: 'from-livechat', inbox_name: 'Orvya', inbox_channel: 'livechat', status: 'Open' })
     expect(store.conversationsList.map((c) => c.uuid).sort()).toEqual(['from-livechat', 'from-whatsapp'])
+  })
+})
+
+describe('unread chip', () => {
+  beforeEach(() => localStorage.clear())
+
+  const page = (results, total = results.length) =>
+    ({ data: { data: { results, page: 1, total_pages: Math.ceil(total / 25), total } } })
+  const row = (uuid, unread) => ({ uuid, status: 'Open', unread_message_count: unread, last_message_at: oldMessage.created_at })
+  const listed = (store) => store.conversationsList.map((conv) => conv.uuid).sort()
+  const read = (store, uuid) => store.applyConversationRead(
+    { conversation_uuid: uuid, last_seen_at: reply.created_at, read_version: 1 }
+  )
+
+  it('asks the server for the unread ones only, and leaves the inbox chip', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page([]))
+    await store.fetchConversationsList(false, 'all')
+    expect(api.getAllConversations.mock.calls[0][0]).not.toHaveProperty('unread')
+    store.setListInbox({ id: 3, name: 'WhatsApp Orvya', channel: 'whatsapp' }, false)
+
+    store.showUnreadOnly()
+    await vi.waitFor(() => expect(api.getAllConversations).toHaveBeenCalledTimes(2))
+    expect(api.getAllConversations.mock.calls[1][0].unread).toBe(true)
+    expect(store.conversations.inbox).toBeNull()
+
+    store.setListInbox(null)
+    await vi.waitFor(() => expect(api.getAllConversations).toHaveBeenCalledTimes(3))
+    expect(api.getAllConversations.mock.calls[2][0]).not.toHaveProperty('unread')
+    expect(store.conversations.unreadOnly).toBe(false)
+  })
+
+  it('drops a conversation read here, but not while it is open', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page([row('a', 2), row('b', 1)]))
+    store.showUnreadOnly()
+    await store.fetchConversationsList(false, 'all')
+
+    store.conversation.data = { uuid: 'a' }
+    read(store, 'a')
+    expect(listed(store)).toEqual(['a', 'b'])
+    store.conversation.data = { uuid: 'b' }
+    expect(listed(store)).toEqual(['b'])
+  })
+
+  it('counts them as they are read and written to', async () => {
+    const store = useConversationStore()
+    api.getSidebarCounts.mockResolvedValue({ data: { data: { unread: 7 } } })
+    api.getAllConversations.mockResolvedValue(page([row('a', 2), row('b', 0)]))
+    await store.fetchConversationsList(false, 'all')
+    await store.fetchSidebarCounts()
+    expect(store.sidebarCounts.unread).toBe(7)
+
+    api.getSidebarCounts.mockImplementation(() => new Promise(() => {}))
+    read(store, 'a')
+    expect(store.sidebarCounts.unread).toBe(6)
+    store.incrementUnread('b', reply.created_at)
+    store.incrementUnread('b', reply.created_at)
+    expect(store.sidebarCounts.unread).toBe(7)
+  })
+
+  it('asks again for the page that moved up as conversations were read', async () => {
+    const store = useConversationStore()
+    const rows = Array.from({ length: 25 }, (_, i) => row(`c${i}`, 1))
+    api.getAllConversations.mockResolvedValue(page(rows, 60))
+    store.showUnreadOnly()
+    await store.fetchConversationsList(false, 'all')
+    read(store, 'c0')
+    await store.fetchNextConversations()
+    expect(api.getAllConversations.mock.calls.at(-1)[0].page).toBe(1)
+  })
+
+  it('keeps what that page brings while one that was read is still open', async () => {
+    const store = useConversationStore()
+    const rows = Array.from({ length: 26 }, (_, i) => row(`c${i}`, 1))
+    api.getAllConversations.mockResolvedValueOnce(page(rows.slice(0, 25), 60))
+    store.showUnreadOnly()
+    await store.fetchConversationsList(false, 'all')
+    store.conversation.data = { uuid: 'c0' }
+    read(store, 'c0')
+    api.getAllConversations.mockResolvedValueOnce(page(rows.slice(1), 59))
+    store.fetchNextConversations()
+    await vi.waitFor(() => expect(store.conversationsList).toHaveLength(26))
+    api.getAllConversations.mockResolvedValueOnce(page([], 59))
+    store.fetchNextConversations()
+    expect(api.getAllConversations.mock.calls.at(-1)[0].page).toBe(2)
+  })
+})
+
+describe('older conversations', () => {
+  beforeEach(() => localStorage.clear())
+
+  const page = (number, uuids) => ({ data: { data: {
+    results: uuids.map((uuid) => ({ uuid, status: 'Open', last_message_at: oldMessage.created_at })),
+    page: number, total_pages: 2, total: uuids.length * 2
+  } } })
+
+  it('come after the ones shown, and a failure keeps these until another try', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValueOnce(page(1, ['a', 'b']))
+    await store.fetchConversationsList(false, 'all')
+
+    api.getAllConversations.mockRejectedValueOnce(new Error('offline'))
+    store.fetchNextConversations()
+    await vi.waitFor(() => expect(store.conversations.fetchFailed).toBe(true))
+    expect(store.conversations).toMatchObject({ fetching: false, hasMore: true, errorMessage: '' })
+    expect(store.conversationsList).toHaveLength(2)
+
+    api.getAllConversations.mockResolvedValueOnce(page(2, ['c', 'd']))
+    store.fetchNextConversations()
+    await vi.waitFor(() => expect(store.conversationsList).toHaveLength(4))
+    expect(store.conversations).toMatchObject({ fetchFailed: false, hasMore: false })
+    expect(api.getAllConversations.mock.calls.at(-1)[0].page).toBe(2)
+  })
+})
+
+describe('list menu', () => {
+  beforeEach(() => localStorage.clear())
+
+  const page = (...uuids) => ({
+    data: {
+      data: {
+        results: uuids.map((uuid) => ({ uuid, status: 'Open', assigned_user_id: 7, last_message_at: oldMessage.created_at })),
+        page: 1,
+        total_pages: 1,
+        total: uuids.length
+      }
+    }
+  })
+  const listed = (store) => store.conversationsList.map((conv) => conv.uuid).sort()
+
+  it('shows one list at a time and goes back to every conversation', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page('a', 'b'))
+    api.getAssignedConversations.mockResolvedValue(page('a'))
+    api.getViewConversations.mockResolvedValue(page('b'))
+    await store.fetchConversationsList(false, 'all')
+    store.setListInbox({ id: 3, name: 'WhatsApp Orvya', channel: 'whatsapp' }, false)
+
+    store.showList({ type: 'assigned' })
+    await vi.waitFor(() => expect(listed(store)).toEqual(['a']))
+    expect(store.conversations.inbox).toBeNull()
+
+    store.showList({ type: 'view', viewID: 5 })
+    await vi.waitFor(() => expect(listed(store)).toEqual(['b']))
+    expect(api.getViewConversations.mock.calls[0][0]).toBe(5)
+
+    store.setListInbox(null)
+    await vi.waitFor(() => expect(listed(store)).toEqual(['a', 'b']))
+    expect(store.conversations).toMatchObject({ listType: 'all', viewID: 0, teamID: 0 })
+  })
+
+  it('lets the server say what a view holds, but keeps the open conversation', async () => {
+    const store = useConversationStore()
+    api.getViewConversations.mockResolvedValue(page('a', 'b', 'c'))
+    store.showList({ type: 'view', viewID: 5 })
+    await vi.waitFor(() => expect(listed(store)).toEqual(['a', 'b', 'c']))
+
+    store.conversation.data = { uuid: 'b' }
+    api.getViewConversations.mockResolvedValue(page('c', 'd'))
+    store.handleConvPush({ uuid: 'd', status: 'Open' })
+    await vi.waitFor(() => expect(listed(store)).toEqual(['b', 'c', 'd']))
+  })
+})
+
+it('a note whose live event came before its answer is no longer on its way', async () => {
+  const store = setup()
+  const bubble = store.addPendingMessage('conversation-a', '<p>Olá {{nome}}</p>', true, { id: 7 })
+  const { uuid, id, created_at } = { ...reply, uuid: 'note' }
+  await store.updateConversationMessage({ conversation_uuid: 'conversation-a', echo_id: bubble, uuid, id, created_at })
+  store.replacePendingMessage('conversation-a', bubble, { uuid, id, created_at, status: 'sent', content: '<p>Olá Ana</p>' })
+  const notes = store.conversationMessages.filter(message => message.private)
+  expect(notes).toEqual([expect.objectContaining({ uuid, status: 'sent', content: '<p>Olá Ana</p>', render_key: bubble })])
+})
+
+describe('sent messages whose answer was lost', () => {
+  const author = { id: 7, first_name: 'Bia' }
+
+  it('finds one the server has by its bubble', async () => {
+    const store = setup()
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi</p>', false, author)
+    api.getConversationMessages.mockResolvedValueOnce({
+      data: { data: { results: [{ ...reply, uuid: 'sent', meta: { echo_id: bubble } }] } }
+    })
+    await expect(store.wasPendingDelivered('conversation-a', bubble)).resolves.toBe(true)
+    expect(store.conversationMessages.map(message => message.uuid)).toContain('sent')
+    expect(store.conversationMessages.map(message => message.uuid)).not.toContain(bubble)
+  })
+
+  it('does not look one up that the live connection already showed', async () => {
+    const store = setup()
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi</p>', false, author)
+    store.replacePendingMessage('conversation-a', bubble, { uuid: 'sent' })
+    await expect(store.wasPendingDelivered('conversation-a', bubble)).resolves.toBe(true)
+    expect(api.getConversationMessages).not.toHaveBeenCalled()
+  })
+
+  it('counts one the server does not have, or cannot tell, as not sent', async () => {
+    const store = setup()
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi</p>', false, author)
+    api.getConversationMessages.mockResolvedValueOnce({ data: { data: { results: [reply] } } })
+    await expect(store.wasPendingDelivered('conversation-a', bubble)).resolves.toBe(false)
+    api.getConversationMessages.mockRejectedValueOnce(new Error('offline'))
+    await expect(store.wasPendingDelivered('conversation-a', bubble)).resolves.toBe(false)
+  })
+})
+
+describe('the last message of a row', () => {
+  const author = { id: 7, first_name: 'Bia' }
+  const later = '2030-01-01T00:00:00Z'
+  const row = (store) => store.withSending(store.conversations.data[0])
+  const info = (uuid) => ({ uuid, type: 'outgoing', private: false, status: 'sent', provider_status: '' })
+
+  it('is the one on its way, which goes back when it does not leave', () => {
+    const store = setup()
+    store.conversations.data[0].last_message = 'antes'
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi <b>Ana</b></p>', false, author)
+    expect(row(store)).toMatchObject({ last_message: 'oi Ana', last_message_info: { uuid: bubble, type: 'outgoing', status: 'pending' } })
+    // The row itself waits for the server.
+    expect(store.conversations.data[0].last_message).toBe('antes')
+    store.removePendingMessage('conversation-a', bubble)
+    expect(row(store)).toEqual(store.conversations.data[0])
+    expect(row(store).last_message).toBe('antes')
+  })
+
+  it('is the newest of the ones on their way', () => {
+    const store = setup()
+    const first = store.addPendingMessage('conversation-a', '<p>um</p>', false, author)
+    store.addPendingMessage('conversation-a', '<p>dois</p>', true, author)
+    expect(row(store)).toMatchObject({ last_message: 'dois', last_message_info: { private: true } })
+    store.replacePendingMessage('conversation-a', first, { uuid: 'sent', created_at: later })
+    expect(row(store).last_message).toBe('dois')
+  })
+
+  it('stays once the server has it, without going back to the previous one', () => {
+    const store = setup()
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi</p>', false, author)
+    store.replacePendingMessage('conversation-a', bubble, { uuid: 'sent', created_at: later })
+    expect(store.conversations.data[0]).toMatchObject({
+      last_message: 'oi', last_message_at: later, last_message_info: { uuid: 'sent', status: 'pending' }
+    })
+  })
+
+  it('leaves the row the server already sent as it is', () => {
+    const store = setup()
+    const bubble = store.addPendingMessage('conversation-a', '<p>oi</p>', false, author)
+    Object.assign(store.conversations.data[0], { last_message: 'oi', last_message_at: later, last_message_info: info('sent') })
+    store.replacePendingMessage('conversation-a', bubble, { uuid: 'sent', created_at: later })
+    expect(store.conversations.data[0].last_message_info.status).toBe('sent')
+  })
+
+  it('follows how far it got, with the conversation open or not', () => {
+    const store = setup()
+    store.conversations.data.push({ uuid: 'conversation-b', last_message_info: info('far') })
+    store.mergeMessageUpdate({ conversation_uuid: 'conversation-b', uuid: 'far', meta: { provider_status: 'read' } })
+    expect(store.conversations.data[1].last_message_info).toEqual({ ...info('far'), provider_status: 'read' })
+    store.mergeMessageUpdate({ conversation_uuid: 'conversation-b', uuid: 'far', status: 'failed' })
+    expect(store.conversations.data[1].last_message_info.status).toBe('failed')
+    // Another message of the conversation is not the last one.
+    store.mergeMessageUpdate({ conversation_uuid: 'conversation-b', uuid: 'older', status: 'sent' })
+    expect(store.conversations.data[1].last_message_info.status).toBe('failed')
+  })
+
+  it('names the file of a message or a draft without a text', () => {
+    const store = setup()
+    expect(store.messagePreview({ content: '<p> </p>', attachments: [{ content_type: 'audio/ogg' }] })).toBe('globals.terms.audio')
+    expect(store.messagePreview({ content: '<p><img src="x"></p>' })).toBe('globals.terms.image')
+    expect(store.messagePreview({ content: '<p>oi</p>', attachments: [{ content_type: 'image/png' }] })).toBe('oi')
+    expect(store.messagePreview({})).toBe('')
+  })
+})
+
+describe('a conversation that does not open', () => {
+  it('leaves nothing of the previous one on screen and keeps the reason', async () => {
+    const store = setup()
+    store.conversation.data = { uuid: 'conversation-b' }
+    api.getConversation.mockRejectedValueOnce(new Error('sem acesso'))
+    await store.fetchConversation('conversation-x')
+    expect(store.conversation.data).toBeNull()
+    expect(store.conversation.errorMessage).toBe('sem acesso')
+
+    api.getConversation.mockResolvedValueOnce({ data: { data: { uuid: 'conversation-x' } } })
+    await store.fetchConversation('conversation-x')
+    expect(store.conversation.data.uuid).toBe('conversation-x')
+    expect(store.conversation.errorMessage).toBe('')
   })
 })

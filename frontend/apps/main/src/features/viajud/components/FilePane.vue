@@ -42,8 +42,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconUnavailable from '~icons/material-symbols/scan-delete-outline'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconUnavailable from '~icons/material-symbols/scan-delete-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { clickBeside } from '@main/features/conversation/document/clickBeside'

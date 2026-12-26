@@ -12,7 +12,7 @@
                   :to="item.href"
                   :aria-current="isActive(item.href) ? 'page' : undefined"
                 >
-                  <component :is="navIconFilledMap[item.icon]" aria-hidden="true" />
+                  <component :is="navIconMap[item.icon]" aria-hidden="true" />
                   <span>{{ t(item.titleKey) }}</span>
                 </router-link>
               </SidebarMenuButton>
@@ -22,11 +22,11 @@
             <SidebarMenuItem v-else>
               <SidebarMenuButton asChild>
                 <router-link :to="{ name: 'viajud-notices' }">
-                  <component :is="navIconFilledMap[item.icon]" aria-hidden="true" />
+                  <component :is="navIconMap[item.icon]" aria-hidden="true" />
                   <span>{{ t(item.titleKey) }}</span>
                 </router-link>
               </SidebarMenuButton>
-              <SidebarMenuSub class="gap-0.5">
+              <SidebarMenuSub>
                 <SidebarMenuSubItem v-for="system in store.activeDesks" :key="system.id">
                   <SidebarMenuButton size="sm" :isActive="isOpenDesk(system.id)" asChild>
                     <router-link
@@ -53,7 +53,7 @@
                       <span>{{ t('viajud.court.register') }}</span>
                     </router-link>
                   </SidebarMenuButton>
-                  <p v-else class="px-2 py-1.5 text-xs text-muted-foreground">
+                  <p v-else class="py-2 pl-[52px] pr-3 text-sm text-muted-foreground">
                     {{ t('viajud.home.noCourt') }}
                   </p>
                 </SidebarMenuSubItem>
@@ -81,7 +81,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem
 } from '@shared-ui/components/ui/sidebar'
-import { navIconFilledMap } from '@main/constants/navIcons'
+import { navIconMap } from '@main/constants/navIcons'
 import { viajudNavItems } from '@main/constants/navigation'
 import { useUserStore } from '@main/stores/user'
 import { useViajudStore } from '@main/stores/viajud'

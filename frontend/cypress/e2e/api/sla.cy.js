@@ -87,8 +87,7 @@ describe('API: sla', () => {
     })
   })
 
-  // first_response_time and resolution_time are both NOT NULL in sla_policies, so this 500s.
-  it.skip('rejects a create that omits resolution time', () => {
+  it('rejects a create that omits resolution time', () => {
     cy.api('POST', '/api/v1/sla', {
       name: `${name}-onlyfrt`, first_response_time: '1h'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -97,8 +96,7 @@ describe('API: sla', () => {
     })
   })
 
-  // Name over 140 chars hits the DB check constraint and 500s.
-  it.skip('rejects a name over the length limit', () => {
+  it('rejects a name over the length limit', () => {
     cy.api('POST', '/api/v1/sla', {
       name: 'x'.repeat(200), first_response_time: '1h', resolution_time: '2h'
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -197,8 +195,7 @@ describe('API: sla', () => {
       })
   })
 
-  // Update of a missing row 500s instead of reporting it as not found.
-  it.skip('404s on an update of an sla that does not exist', () => {
+  it('404s on an update of an sla that does not exist', () => {
     cy.api('PUT', '/api/v1/sla/99999999', {
       name: 'ghost', first_response_time: '1h', resolution_time: '2h'
     }, { failOnStatusCode: false }).then(({ status, body }) => {

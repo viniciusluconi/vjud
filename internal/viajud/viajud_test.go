@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	htmltemplate "html/template"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,9 +19,11 @@ import (
 
 	"github.com/abhinavxd/libredesk/internal/ai"
 	nmodels "github.com/abhinavxd/libredesk/internal/notification/models"
+	tmpl "github.com/abhinavxd/libredesk/internal/template"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	wmodels "github.com/abhinavxd/libredesk/internal/ws/models"
 	"github.com/jmoiron/sqlx"
+	"github.com/knadh/go-i18n"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zerodha/logf"
@@ -75,11 +78,15 @@ func (f *fakeAI) calls() []ai.DocumentRun {
 type fakeNotifier struct {
 	mu   sync.Mutex
 	sent []nmodels.Notification
+	err  error
 }
 
 func (f *fakeNotifier) Send(n nmodels.Notification) ([]nmodels.DeliveryResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
 	f.sent = append(f.sent, n)
 	return nil, nil
 }
@@ -88,6 +95,38 @@ func (f *fakeNotifier) all() []nmodels.Notification {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]nmodels.Notification(nil), f.sent...)
+}
+
+// taken returns what was sent since the last call, as "title | body".
+func (f *fakeNotifier) taken() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := []string{}
+	for _, n := range f.sent {
+		out = append(out, n.Title+" | "+n.Body.String)
+	}
+	f.sent = nil
+	return out
+}
+
+// emailTemplate is the app's own layout.
+func emailTemplate(t *testing.T) *tmpl.Manager {
+	t.Helper()
+	raw, err := os.ReadFile("../../i18n/pt-BR.json")
+	require.NoError(t, err)
+	lang, err := i18n.New(raw)
+	require.NoError(t, err)
+	funcs := htmltemplate.FuncMap{
+		"RootURL":  func() string { return "https://escritorio.example.com" },
+		"SiteName": func() string { return "Escritório" },
+		"LogoURL":  func() string { return "" },
+		"L":        func() any { return lang },
+	}
+	layout, err := htmltemplate.New("emails").Option("missingkey=error").Funcs(funcs).ParseFiles("../../static/email-templates/base.html")
+	require.NoError(t, err)
+	m := &tmpl.Manager{}
+	require.NoError(t, m.Reload(nil, layout, funcs))
+	return m
 }
 
 type fakeHub struct {
@@ -140,7 +179,7 @@ func newEnv(t *testing.T, name string) *env {
 	t.Cleanup(srv.Close)
 	dsn := testDSN(t, db)
 	lo := logf.New(logf.Opts{Level: logf.FatalLevel})
-	m, err := New(Opts{DB: db, Lo: &lo, AI: e.ai, Notifier: e.notifier, Hub: e.hub, DSN: dsn, DataDir: t.TempDir(), RobotURL: srv.URL, RobotToken: testToken})
+	m, err := New(Opts{DB: db, Lo: &lo, AI: e.ai, Notifier: e.notifier, Template: emailTemplate(t), Hub: e.hub, DSN: dsn, DataDir: t.TempDir(), RobotURL: srv.URL, RobotToken: testToken})
 	require.NoError(t, err)
 	e.Manager = m
 	add := func(name, role string) int {
@@ -458,6 +497,93 @@ func TestQueueHidesWhatWasFiled(t *testing.T) {
 	assert.JSONEq(t, `{"total": 0, "por_sistema": {}}`, string(raw))
 }
 
+// A petition that leaves a deadline open at the court must not take the notice off the list.
+func TestOpenDeadlineAfterFiling(t *testing.T) {
+	e := newEnv(t, "open_deadline")
+	filed, waived, projudi := e.addCase(t, "eproc", "1"), e.addCase(t, "eproc", "2"), e.addCase(t, "projudi", "3")
+	e.db.MustExec(`UPDATE viajud.processos SET status = 'concluido', versao = 1, assinatura_gerada = 'aaaa'`)
+	e.db.MustExec(`INSERT INTO viajud.protocolos_eproc (processo_id, assinatura, versao, usuario_id, evento, prazos, documentos, pasta, estado, renuncia, recibo, mensagem, atualizado_em) VALUES
+		($1, 'aaaa', 1, $3, 'PETIÇÃO', '[]', '[]', '', 'cumprido', 0, 'Evento 9', 'ok', now() - interval '1 hour'),
+		($2, 'aaaa', 1, $3, 'RENÚNCIA', '[]', '[]', '', 'cumprido', 1, 'Evento 8', 'ok', now() - interval '1 hour')`, filed, waived, e.user)
+	e.db.MustExec(`INSERT INTO viajud.protocolos_projudi (processo_id, assinatura, versao, usuario_id, titular, digital, tipo, estado, recibo, mensagem, atualizado_em)
+		VALUES ($1, 'aaaa', 1, $2, 't', 'd', 'manifestacao', 'cumprido', '123', 'ok', now() - interval '1 hour')`, projudi, e.user)
+	e.db.MustExec(`INSERT INTO viajud.listas (sistema, atualizado_em) VALUES ('eproc', now() - interval '2 hours'), ('projudi', now() - interval '2 hours')`)
+	listed := func(system string) []*Case {
+		q, err := e.GetQueue(t.Context(), system)
+		require.NoError(t, err)
+		return q.Items
+	}
+	assert.Empty(t, listed("eproc"), "the list has not been read since the filing")
+	assert.Empty(t, listed("projudi"))
+
+	e.db.MustExec(`UPDATE viajud.listas SET atualizado_em = now()`)
+	items := listed("eproc")
+	require.Len(t, items, 1, "a waived deadline does not come back")
+	c := items[0]
+	assert.Equal(t, filed, c.ID)
+	assert.True(t, c.DeadlineOpen)
+	assert.Equal(t, "protocolado", c.situation())
+	assert.Equal(t, "Evento 9", *c.FilingReceipt)
+	assert.Contains(t, c.filters(c.situation(), e.user), "conferir")
+	assert.False(t, c.EprocWaiver.Can)
+	require.Len(t, listed("projudi"), 1)
+	h, err := e.GetHome(t.Context(), User{ID: e.user})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"eproc": 1, "projudi": 1}, h.Pending["conferir"].BySystem)
+	assert.Len(t, h.Next, 2)
+
+	// Work on another petition shows its own state, and the one already filed stays in the history.
+	for status, version := range map[string]int{statusAnalisando: 1, statusErro: 1, statusConcluido: 2} {
+		e.db.MustExec(`UPDATE viajud.processos SET status = $2, versao = $3 WHERE id = $1`, filed, status, version)
+		d, err := e.GetCase(filed)
+		require.NoError(t, err)
+		assert.Equal(t, status, d.situation())
+		assert.Nil(t, d.FilingReceipt)
+		assert.True(t, d.DeadlineOpen)
+		assert.False(t, d.EprocWaiver.Can, "the petition was filed: waiving is up to the lawyer, at the court")
+		require.Len(t, d.Filings, 1)
+		assert.Equal(t, "Evento 9", *d.Filings[0].Receipt)
+	}
+	// The app files a single petition for a Projudi notice.
+	e.db.MustExec(`UPDATE viajud.processos SET versao = 2 WHERE id = $1`, projudi)
+	assert.Equal(t, "cumprido", listed("projudi")[0].situation())
+
+	e.db.MustExec(`UPDATE viajud.processos SET presente = 0`)
+	d, err := e.GetCase(projudi)
+	require.NoError(t, err)
+	assert.False(t, d.DeadlineOpen)
+}
+
+// The app opened the notice and what it was doing did not finish: the deadline runs while the court shows the notice.
+func TestRunningDeadline(t *testing.T) {
+	e := newEnv(t, "running_deadline")
+	filing, waiver := e.addCase(t, "projudi", "1"), e.addCase(t, "projudi", "2")
+	e.db.MustExec(`UPDATE viajud.processos SET status = 'concluido', versao = 1, assinatura_gerada = 'aaaa'`)
+	e.db.MustExec(`INSERT INTO viajud.protocolos_projudi (processo_id, assinatura, versao, usuario_id, titular, digital, tipo, estado, ciencia, mensagem, atualizado_em)
+		VALUES ($1, 'aaaa', 1, $2, 't', 'd', 'manifestacao', 'falhou', 1, 'caiu', now())`, filing, e.user)
+	c, err := e.loadCase(waiver)
+	require.NoError(t, err)
+	key := noticeKey(parseObject(c.Data).objects("intimacoes")[0])
+	e.db.MustExec(`INSERT INTO viajud.renuncias_projudi (processo_id, chave, assinatura, versao, ato, usuario_id, estado, ciencia, mensagem, atualizado_em)
+		VALUES ($1, $2, 'aaaa', 1, '{}', $3, 'incerto', 1, 'caiu', now())`, waiver, key, e.user)
+	running := func(id int64) bool {
+		d, err := e.GetCase(id)
+		require.NoError(t, err)
+		return d.DeadlineRunning
+	}
+	assert.True(t, running(filing))
+	assert.True(t, running(waiver))
+
+	// Answered straight at the court: the notice leaves the list.
+	e.db.MustExec(`UPDATE viajud.processos SET presente = 0`)
+	assert.False(t, running(filing))
+	assert.False(t, running(waiver))
+	// The case is back with another notice, which has nothing to do with the old one.
+	e.db.MustExec(`UPDATE viajud.processos SET presente = 1, assinatura = 'bbbb', dados = '{"intimacoes": [{"evento": "Decisão", "data_envio": "20/12/2026", "parte_juizo": "Fulano"}]}'`)
+	assert.False(t, running(filing))
+	assert.False(t, running(waiver))
+}
+
 func TestNewNoticesNotifyOnce(t *testing.T) {
 	e := newEnv(t, "notify")
 	id := e.addCase(t, "projudi", testNumber)
@@ -477,9 +603,216 @@ func TestNewNoticesNotifyOnce(t *testing.T) {
 	assert.NotContains(t, n.Title+n.Body.String, testNumber)
 	require.Len(t, n.Recipients, 1, "only agents who can read Viajud")
 	assert.Equal(t, e.user, n.Recipients[0].UserID)
+	require.NotNil(t, n.Recipients[0].Email)
+	assert.Equal(t, "Ana@example.com", n.Recipients[0].Email.Recipient)
+	assert.Equal(t, n.Title, n.Recipients[0].Email.Subject)
+	assert.Contains(t, n.Recipients[0].Email.Content, "<p>"+n.Body.String+"</p>")
+	assert.Contains(t, n.Recipients[0].Email.Content, `href="https://escritorio.example.com/viajud/intimacoes/projudi"`)
 	e.db.MustExec(`UPDATE viajud.listas SET atualizado_em = now()`)
 	time.Sleep(time.Second)
 	assert.Len(t, e.notifier.all(), 1)
+}
+
+// A notice counts as told only after somebody was told about it.
+func TestUntoldNoticesAreToldLater(t *testing.T) {
+	e := newEnv(t, "untold")
+	id := e.addCase(t, "projudi", testNumber)
+	_, up := e.Systems(t.Context())
+	require.True(t, up)
+	receive := func(key string) {
+		e.db.MustExec(`INSERT INTO viajud.intimacoes_recebidas (processo_id, sistema, chave, inicial, recebida_em) VALUES ($1, 'projudi', $2, 0, now())`, id, key)
+	}
+	receive("a")
+	e.notifier.err = errors.New("preferences unavailable")
+	require.Error(t, e.publish(nil, nil))
+	e.notifier.err = nil
+	require.NoError(t, e.publish(nil, nil))
+	assert.Equal(t, []string{"1 nova intimação | Projudi (TJPR)"}, e.notifier.taken())
+
+	receive("b")
+	e.db.MustExec(`UPDATE users SET enabled = FALSE WHERE id = $1`, e.user)
+	require.NoError(t, e.publish(nil, nil), "nobody to tell yet")
+	e.db.MustExec(`UPDATE users SET enabled = TRUE WHERE id = $1`, e.user)
+	require.NoError(t, e.publish(nil, nil))
+	require.NoError(t, e.publish(nil, nil))
+	assert.Equal(t, []string{"1 nova intimação | Projudi (TJPR)"}, e.notifier.taken())
+}
+
+func TestStoppedReadingIsTold(t *testing.T) {
+	e := newEnv(t, "stopped")
+	at := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, officeZone) }
+	e.reading.since = at(20, 0, 0)
+	p := plan{every: 30 * time.Minute, start: 7 * 60, end: 20 * 60}
+	systems := []System{{ID: "projudi", Name: "Projudi (TJPR)", Configured: true}, {ID: "eproc", Name: "eproc (TJPR)", Configured: true},
+		{ID: "projudi_2g", Name: "Projudi 2º grau", Configured: true, Group: "projudi"}, {ID: "eproc_tjsc", Name: "eproc (TJSC)"}}
+	rows := map[string]listRow{"eproc_tjsc": {UpdatedAt: new(time.Time)}}
+	read := func(id string, when time.Time) { rows[id] = listRow{UpdatedAt: &when} }
+	check := func(now time.Time) []string {
+		t.Helper()
+		require.NoError(t, e.watchReadings(p, systems, rows, now))
+		return e.notifier.taken()
+	}
+
+	// Due at 10:30, so three hours late at 13:30.
+	read("projudi", at(21, 10, 0))
+	read("eproc", at(21, 13, 0))
+	assert.Empty(t, check(at(21, 13, 29)))
+	assert.Equal(t, []string{"Projudi (TJPR): intimações sem leitura | Última leitura completa em 21/12 às 10:00. Até a lista voltar, confira as intimações no tribunal."}, check(at(21, 13, 30)))
+	assert.Empty(t, check(at(21, 13, 31)), "once")
+	read("eproc", at(22, 13, 0))
+	assert.Len(t, check(at(22, 13, 31)), 1, "again the next day")
+	read("projudi", at(22, 14, 0))
+	assert.Equal(t, []string{"Projudi (TJPR): a lista voltou a ser lida | Leitura completa em 22/12 às 14:00."}, check(at(22, 14, 1)))
+	assert.Empty(t, check(at(22, 14, 2)))
+
+	// The hours in which nothing is read do not count.
+	read("eproc", at(22, 19, 0))
+	read("projudi", at(22, 19, 50))
+	assert.Empty(t, check(at(23, 9, 0)))
+	read("eproc", at(23, 9, 0))
+	read("projudi", at(23, 9, 0))
+
+	// A refused login does not fix itself; one the robot tries again by itself may.
+	systems[1].Suspension = json.RawMessage(`{"tipo": "acesso_negado", "manual": false}`)
+	assert.Empty(t, check(at(23, 10, 0)))
+	systems[1].Suspension = json.RawMessage(`{"tipo": "credenciais", "manual": true}`)
+	assert.Empty(t, check(at(23, 9, 59)))
+	got := check(at(23, 10, 0))
+	require.Len(t, got, 1)
+	assert.Contains(t, got[0], "eproc (TJPR): intimações sem leitura | O tribunal recusou o acesso.")
+	systems[1].Suspension = nil
+	read("eproc", at(23, 10, 5))
+	read("projudi", at(23, 10, 5))
+	assert.Len(t, check(at(23, 10, 6)), 1)
+
+	// The robot out of reach stops every court: one alert, though they were not read at the same time.
+	read("eproc", at(23, 10, 20))
+	e.reading.down = at(23, 10, 40)
+	assert.Empty(t, check(at(23, 11, 9)))
+	got = check(at(23, 11, 10))
+	require.Len(t, got, 1)
+	assert.Contains(t, got[0], "Intimações sem leitura | O Viajud está sem comunicação com os tribunais.")
+	assert.Empty(t, check(at(23, 11, 30)))
+	e.reading.down = time.Time{}
+	assert.Empty(t, check(at(23, 11, 31)), "the robot is back, but no list was read yet")
+	read("projudi", at(23, 11, 32))
+	read("eproc", at(23, 11, 33))
+	assert.Len(t, check(at(23, 11, 34)), 2)
+
+	// A list of the second instance opens in the first one's.
+	read("projudi_2g", at(23, 7, 0))
+	require.NoError(t, e.watchReadings(p, systems, rows, at(23, 12, 0)))
+	require.Len(t, e.notifier.all(), 1)
+	assert.Equal(t, "/viajud/intimacoes/projudi", e.notifier.all()[0].URL)
+	e.notifier.taken()
+
+	// Reading by itself was turned off, or the app has just started.
+	p.every = 0
+	assert.Empty(t, check(at(23, 19, 0)))
+	p.every = 30 * time.Minute
+	e.reading.since = at(23, 18, 0)
+	assert.Empty(t, check(at(23, 19, 0)))
+}
+
+func TestDeadlineReminder(t *testing.T) {
+	e := newEnv(t, "reminder")
+	at := func(d, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, officeZone) }
+	add := func(system, number string, days ...string) int64 {
+		notices := []object{}
+		for _, d := range days {
+			notices = append(notices, object{"evento": "Despacho", "situacao": "cumprimento", "final_prazo": d + " 23:59:59"})
+		}
+		id := e.addCase(t, system, number)
+		data, err := json.Marshal(object{"intimacoes": notices})
+		require.NoError(t, err)
+		e.db.MustExec(`UPDATE viajud.processos SET dados = $2 WHERE id = $1`, id, string(data))
+		return id
+	}
+	add("projudi", testNumber, "17/12/2026", "18/12/2026", "21/12/2026")
+	add("projudi", "0001235-56.2024.8.16.0021", "17/12/2026", "22/12/2026", "")
+	add("eproc", "5009999-11.2025.8.16.0001", "18/12/2026")
+	filed := add("eproc", "5009998-11.2025.8.16.0001", "17/12/2026")
+	e.db.MustExec(`INSERT INTO viajud.protocolos_eproc (processo_id, assinatura, versao, usuario_id, evento, prazos, documentos, pasta, estado, recibo, mensagem, atualizado_em)
+		VALUES ($1, 'aaaa', 1, $2, 'PETIÇÃO', '[]', '[]', '', 'cumprido', 'Evento 9', '', now())`, filed, e.user)
+	systems, _ := e.Systems(t.Context())
+	check := func(now time.Time) []string {
+		t.Helper()
+		require.NoError(t, e.remindDeadlines(systems, now))
+		return e.notifier.taken()
+	}
+	assert.Empty(t, check(at(17, 7)), "too early")
+	assert.Equal(t, []string{"2 prazos vencem hoje e 1 amanhã | Projudi (TJPR) · ainda na lista de intimações", "1 prazo vence amanhã | eproc (TJPR) · ainda na lista de intimações"}, check(at(17, 8)))
+	assert.Empty(t, check(at(17, 15)), "once a day")
+	assert.Equal(t, []string{"1 prazo vence hoje e 1 até segunda-feira | Projudi (TJPR) · ainda na lista de intimações", "1 prazo vence hoje | eproc (TJPR) · ainda na lista de intimações"}, check(at(18, 9)), "on Friday, what is due on Monday")
+	assert.Empty(t, check(at(19, 9)), "Saturday")
+	assert.Equal(t, []string{"1 prazo vence hoje e 1 amanhã | Projudi (TJPR) · ainda na lista de intimações"}, check(at(21, 9)))
+	assert.Empty(t, check(at(23, 9)))
+}
+
+// A list that is due is read before the case files still waiting in a long batch.
+func TestListIsReadDuringABatch(t *testing.T) {
+	e := newEnv(t, "batch")
+	var read []string
+	e.robot.HandleFunc("POST /api/robo/listas/{id}", func(w http.ResponseWriter, r *http.Request) {
+		read = append(read, r.PathValue("id"))
+		_, _ = w.Write([]byte(`{"iniciado": true}`))
+	})
+	require.NoError(t, e.setConfig(map[string]string{"lista_auto_inicio": "00:00", "lista_auto_fim": "00:00"}))
+	e.db.MustExec(`INSERT INTO viajud.listas (sistema, atualizado_em) VALUES ('projudi', now() - INTERVAL '2 hours'), ('eproc', now())`)
+	for i := range 3 {
+		e.queues.add(&job{caseID: int64(i + 1), system: "projudi", mode: modeDraft})
+	}
+	next := func() int {
+		collect, _ := e.queues.take(1)
+		return len(collect)
+	}
+	require.Equal(t, 1, next())
+	e.checkReadings(t.Context())
+	assert.Empty(t, read, "the court's browser is busy")
+	e.queues.release("projudi")
+	assert.Zero(t, next(), "the list goes first")
+	e.checkReadings(t.Context())
+	assert.Equal(t, []string{"projudi"}, read)
+	assert.Equal(t, 1, next())
+
+	// "Update all" waits for its turn as long as it takes.
+	_, err := e.ReadLists(t.Context(), nil, true, User{ID: e.user})
+	require.NoError(t, err)
+	e.checkReadings(t.Context())
+	assert.Equal(t, []string{"projudi", "eproc"}, read)
+	assert.True(t, e.reading.isRequested("projudi"))
+	e.queues.release("projudi")
+	e.checkReadings(t.Context())
+	assert.Equal(t, []string{"projudi", "eproc", "projudi"}, read)
+	assert.False(t, e.reading.isRequested("projudi"))
+}
+
+func TestRobotSilenceCountsFromItsStart(t *testing.T) {
+	e := newEnv(t, "silence")
+	answering := e.robot
+	e.robot = http.NewServeMux()
+	e.checkReadings(t.Context())
+	down := e.reading.down
+	require.False(t, down.IsZero())
+	e.checkReadings(t.Context())
+	assert.Equal(t, down, e.reading.down)
+	e.robot = answering
+	e.checkReadings(t.Context())
+	assert.Zero(t, e.reading.down)
+}
+
+func TestCancelWithoutAJob(t *testing.T) {
+	e := newEnv(t, "orphan")
+	id := e.addCase(t, "projudi", testNumber)
+	for from, want := range map[string]string{statusAnalisando: statusCancelado, statusNaFila: statusCancelado, statusConcluido: statusConcluido} {
+		e.db.MustExec(`UPDATE viajud.processos SET status = $2 WHERE id = $1`, id, from)
+		require.NoError(t, e.Cancel(id, User{ID: e.user}))
+		c, err := e.loadCase(id)
+		require.NoError(t, err)
+		assert.Equal(t, want, c.Status, from)
+	}
+	e.db.MustExec(`UPDATE viajud.processos SET status = 'protocolando' WHERE id = $1`, id)
+	require.Error(t, e.Cancel(id, User{ID: e.user}), "the robot may be sending it to the court")
 }
 
 func TestSearchCases(t *testing.T) {

@@ -4,14 +4,10 @@
     <JunoAvatar size="xl" />
     <h3 class="mt-4 flex items-center gap-1.5 text-2xl leading-8">
       {{ t('juno.name') }}
-      <IconVerifiedFilled class="size-[21px] text-primary" role="img" :aria-label="t('juno.badge')" />
+      <IconVerifiedFilled class="size-[21px] text-[var(--attach-blue)]" role="img" :aria-label="t('juno.badge')" />
     </h3>
-    <button
-      type="button"
-      class="mt-4 flex h-12 min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-2xl bg-foreground/[0.05] px-4 text-xs outline-none can-hover:hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
-      @click="emit('open', 'search')"
-    >
-      <IconSearch class="size-5" aria-hidden="true" />
+    <button type="button" class="mt-4" :class="PANEL_ACTION_CLASS" @click="emit('open', 'search')">
+      <span :class="PANEL_ACTION_PILL_CLASS"><IconSearch aria-hidden="true" /></span>
       {{ t('globals.terms.search') }}
     </button>
   </div>
@@ -61,16 +57,18 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconChevronRight from '~icons/material-symbols/chevron-right'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconDoNotDisturbOn from '~icons/material-symbols/do-not-disturb-on-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconInfo from '~icons/material-symbols/info-outline'
-import IconPermMedia from '~icons/material-symbols/perm-media-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
-import IconStar from '~icons/material-symbols/star-outline'
-import IconVerifiedFilled from '~icons/material-symbols/verified'
+import IconChevronRight from '~icons/material-symbols/chevron-right-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDoNotDisturbOn from '~icons/material-symbols/do-not-disturb-on-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconInfo from '~icons/material-symbols/info-outline-rounded'
+import IconPermMedia from '~icons/material-symbols/perm-media-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
+import IconStar from '~icons/material-symbols/star-outline-rounded'
+import IconVerifiedFilled from '~icons/material-symbols/verified-rounded'
 import {
+  PANEL_ACTION_CLASS,
+  PANEL_ACTION_PILL_CLASS,
   PANEL_DIVIDER_CLASS,
   PANEL_ICON_CLASS,
   PANEL_ROW_CLASS

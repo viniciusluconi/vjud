@@ -39,10 +39,10 @@ export const entryOf = (item, { senderName, canWrite }) =>
 
 // The light surface WhatsApp puts behind a document's icon, by kind.
 const TILE_COLORS = [
-  [['pdf'], 'bg-red-500/10'],
-  [['doc', 'docx', 'odt', 'rtf', 'txt'], 'bg-blue-500/10'],
-  [['xls', 'xlsx', 'ods', 'csv'], 'bg-green-600/15'],
-  [['ppt', 'pptx', 'odp', 'key'], 'bg-orange-500/10']
+  [['pdf'], 'bg-[#D10335]/10'],
+  [['doc', 'docx', 'odt', 'rtf', 'txt'], 'bg-[#007BFC]/10'],
+  [['xls', 'xlsx', 'ods', 'csv'], 'bg-[#1DAA61]/[0.15]'],
+  [['ppt', 'pptx', 'odp', 'key'], 'bg-[#FA6533]/10']
 ]
 export const tileColor = (file) =>
   TILE_COLORS.find(([extensions]) => extensions.includes(fileExtension(file?.name)))?.[1] || 'bg-foreground/[0.05]'

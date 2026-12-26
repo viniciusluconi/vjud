@@ -253,7 +253,7 @@ test('several messages are chosen and deleted', async () => {
   expect(field()).toBeOnTheScreen()
 })
 
-test('one message is copied as WhatsApp writes it', async () => {
+test('one message is copied as a text, without the marks of its formatting', async () => {
   serve({
     [LIST]: page([
       question(261, { content: 'Quem?' }),
@@ -264,7 +264,7 @@ test('one message is copied as WhatsApp writes it', async () => {
   await screen.findByText(/Quem\?/)
   await openMenu('Juno')
   await choose('Copiar')
-  await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith('A *Ana*'))
+  await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith('A Ana'))
   expect(toasts()).toEqual(['Copiado para a área de transferência'])
 })
 

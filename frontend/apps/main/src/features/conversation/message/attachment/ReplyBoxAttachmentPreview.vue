@@ -4,7 +4,7 @@
       <div
         v-for="attachment in allAttachments"
         :key="attachment.uuid || attachment.tempId"
-        class="flex items-center bg-background border rounded-md transition-colors duration-150 hover:bg-[var(--chat-hover)] group px-2 gap-2"
+        class="group flex items-center gap-2 rounded-lg bg-[var(--chat-hover)] px-2.5 transition-colors duration-150"
       >
         <div class="flex items-center space-x-1 py-1">
           <DotLoader v-if="attachment.loading"/>
@@ -17,7 +17,7 @@
               >
                 {{ getAttachmentName(attachment.filename) }}
                 <span class="text-xs text-muted-foreground ml-1">
-                  {{ formatBytes(attachment.size) }}
+                  {{ formatFileSize(attachment.size, locale) }}
                 </span>
               </div>
             </TooltipTrigger>
@@ -31,7 +31,7 @@
           v-if="!attachment.loading"
           type="button"
           @click.prevent="onDelete(attachment.uuid)"
-          class="text-muted-foreground hover:text-destructive focus:outline-none rounded-full transition-colors duration-150"
+          class="rounded-full text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           :title="$t('globals.messages.removeAttachment')"
         >
           <IconClose class="size-3.5" />
@@ -43,11 +43,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatBytes } from '@shared-ui/utils/file'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline'
-import IconClose from '~icons/material-symbols/close-outline'
+import { useI18n } from 'vue-i18n'
+import { formatFileSize } from '@shared-ui/utils/file'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { DotLoader } from '@shared-ui/components/ui/loader'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
+
+const { locale } = useI18n()
 
 const props = defineProps({
   attachments: {

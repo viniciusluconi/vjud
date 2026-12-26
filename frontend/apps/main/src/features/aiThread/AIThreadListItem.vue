@@ -12,13 +12,13 @@
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline justify-between gap-2">
-        <h3 class="min-w-0 truncate text-base font-normal leading-6 text-foreground" :title="thread.name">
+        <h3 class="min-w-0 truncate text-base font-normal leading-[21px] text-foreground" :title="thread.name">
           {{ thread.name }}
         </h3>
         <span
           v-if="thread.last"
-          class="shrink-0 whitespace-nowrap text-xs tabular-nums"
-          :class="isUnread ? 'font-semibold text-success' : 'text-muted-foreground'"
+          class="shrink-0 whitespace-nowrap text-xs leading-4 tabular-nums"
+          :class="isUnread ? 'font-semibold text-brand' : 'text-muted-foreground'"
         >
           {{ time }}
         </span>
@@ -26,9 +26,9 @@
       <div class="mt-0.5 flex h-5 items-center gap-1">
         <p class="min-w-0 flex-1 truncate text-sm leading-5 text-muted-foreground">
           <template v-if="thread.last">
-            <IconReply
+            <IconDoneAll
               v-if="thread.last.author !== 'ai'"
-              class="mr-0.5 inline-block size-3.5 align-[-2px]"
+              class="chat-tick-read mr-0.5 inline-block size-[18px] align-[-4px]"
               aria-hidden="true"
             />{{ preview }}
           </template>
@@ -36,23 +36,23 @@
         </p>
         <span
           v-if="thread.pending > 0"
-          class="flex h-5 shrink-0 items-center rounded-full bg-primary/10 px-2 text-xs font-medium text-primary"
+          class="flex h-5 shrink-0 items-center rounded-full bg-tonal px-2 text-xs font-semibold text-tonal-foreground"
           data-testid="ai-thread-pending"
         >
           {{ t('aiThread.pendingCount', thread.pending) }}
-        </span>
-        <span
-          v-if="isUnread"
-          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1 text-xs font-semibold text-white"
-          :aria-label="t('aiThread.unreadCount', thread.unread)"
-        >
-          {{ thread.unread > 99 ? '99+' : thread.unread }}
         </span>
         <IconKeep
           class="size-5 shrink-0 text-muted-foreground"
           role="img"
           :aria-label="t('aiThread.pinned')"
         />
+        <span
+          v-if="isUnread"
+          class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
+          :aria-label="t('aiThread.unreadCount', thread.unread)"
+        >
+          {{ thread.unread > 99 ? '99+' : thread.unread }}
+        </span>
       </div>
     </div>
   </router-link>
@@ -62,8 +62,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconKeep from '~icons/material-symbols/keep-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
+import IconDoneAll from '~icons/material-symbols/done-all-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
 import AIThreadAvatar from './AIThreadAvatar.vue'
 import { listTime, quoteText } from './aiThread.js'
 

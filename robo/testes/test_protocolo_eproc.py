@@ -18,7 +18,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 TEMP = TemporaryDirectory()
 os.environ["VIAJUD_DADOS"] = TEMP.name
-from app import db, pipeline, sistemas
+from app import db, eproc, pipeline, sistemas
 from app.config import SAIDA, TRABALHO
 
 PROXY = {"server": "http://127.0.0.1:9"}
@@ -272,7 +272,8 @@ def principal():
             evento = ""
             if c["envios"] and not c["perder"]:
                 docs = "".join(f'<a href="?acao=acessar_documento&caso={caso_id}&doc={id_doc}">DOC</a>' for id_doc in c["publicados"])
-                evento = f'<tr id="trEvento9"><td>9</td><td></td><td>PETIÇÃO</td><td></td><td>{docs}</td></tr>'
+                seq = 8 + len(c["envios"])
+                evento = f'<tr id="trEvento{seq}"><td>{seq}</td><td></td><td>PETIÇÃO</td><td></td><td>{docs}</td></tr>'
             html = (f'<span id="txtNumProcesso">{numero}</span><table id="tblEventos">{evento}'
                     '<tr id="trEvento6"><td>6</td><td></td><td>Intimação</td></tr></table>'
                     f'<a href="?acao=processo_movimento_consultar&caso={caso_id}">Movimentar/Peticionar</a>')
@@ -300,7 +301,7 @@ def principal():
     def aguardar(n):
         fim = time.monotonic() + 25
         while time.monotonic() < fim:
-            r = db.um("SELECT * FROM protocolos_eproc WHERE processo_id=?", (n,))
+            r = db.um("SELECT * FROM protocolos_eproc WHERE processo_id=? ORDER BY id DESC", (n,))
             if r and r["estado"] not in ("preparando", "enviando"):
                 return r
             time.sleep(.03)
@@ -445,6 +446,22 @@ def principal():
         assert json.loads(pipeline.carregar(casos["12"]["pid"])["dados"])["intimacoes"][0]["situacao"] == "ciencia"
         # O registro não diz que encerrou o prazo que o formulário não mostrou.
         assert r["prazos"] == "[]" and "evento 6, que continua sem encerrar" in r["mensagem"], (r["prazos"], r["mensagem"])
+        # A leitura seguinte ainda traz a intimação: cabe outra petição, de uma versão nova, e a primeira fica no histórico.
+        assert "Já existe protocolo" in previa(12)["motivo"]
+        db.executar("INSERT INTO listas(sistema, atualizado_em) VALUES('eproc', '2099-01-01 00:00:00')")
+        assert "já foi protocolada (Evento 9)" in previa(12)["motivo"]
+        db.executar("UPDATE processos SET versao=2 WHERE id=12")
+        casos["12"].update(aberto=True, sem_prazo=False)
+        item = previa(12)
+        assert item["ja_protocolada"] == "Evento 9" and not previa(13).get("ja_protocolada"), item
+        assert enviar(12, pedido(item)).status_code == 202
+        segunda = aguardar(12)
+        assert segunda["recibo"] == "Evento 10" and casos["12"]["envios"][1]["prazos"] == ["6"], segunda["mensagem"]
+        primeira = db.um("SELECT * FROM protocolos_eproc WHERE id=?", (r["id"],))
+        assert primeira["recibo"] == "Evento 9" and primeira["versao"] == 1 and segunda["versao"] == 2
+        assert primeira["assinatura"] != segunda["assinatura"] == item["assinatura"]
+        assert all(list((eproc.PASTA / p["pasta"]).glob("*.pdf")) for p in (primeira, segunda))
+        db.executar("DELETE FROM listas")
         assert [a["seq"] for a in json.loads(aguardar(10)["prazos"])] == [6]
         # Prazo que abriu sozinho depois da coleta: continua identificado, e a petição o encerra.
         item = previa(13)

@@ -8,11 +8,11 @@
     :aria-label="interactive ? `${name}: ${quote.text}` : undefined"
     @click="interactive && emit('open', quote.uuid)"
   >
-    <span class="w-1 shrink-0" :class="fromTeam ? 'bg-primary' : 'bg-success'" aria-hidden="true" />
+    <span class="w-1 shrink-0" :style="{ backgroundColor: color }" aria-hidden="true" />
     <span class="flex min-w-0 flex-1 flex-col justify-center pb-2 pl-2 pr-3 pt-1" :class="{ 'min-h-[52px]': compact }">
       <span
         class="truncate text-[12.8px] font-medium leading-[22px]"
-        :class="fromTeam ? 'text-primary' : 'text-success'"
+        :style="{ color }"
       >
         {{ name }}
       </span>
@@ -29,6 +29,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { personColor } from '@shared-ui/utils/avatar'
 import { useUserStore } from '@main/stores/user'
 
 const props = defineProps({
@@ -44,10 +45,9 @@ const { t } = useI18n()
 const userStore = useUserStore()
 
 const fromTeam = computed(() => props.quote.from === 'agent')
-const name = computed(() => {
-  if (fromTeam.value && Number(props.quote.user_id) > 0 && Number(props.quote.user_id) === Number(userStore.userID)) {
-    return t('globals.terms.you')
-  }
-  return props.quote.author || ''
-})
+const mine = computed(
+  () => fromTeam.value && Number(props.quote.user_id) > 0 && Number(props.quote.user_id) === Number(userStore.userID)
+)
+const name = computed(() => (mine.value ? t('globals.terms.you') : props.quote.author || ''))
+const color = computed(() => personColor(name.value, mine.value))
 </script>

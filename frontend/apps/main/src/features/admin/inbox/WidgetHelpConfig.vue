@@ -13,9 +13,9 @@ import {
 } from '@shared-ui/components/ui/select'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import Draggable from 'vuedraggable'
 
 const reducedMotion = usePreferredReducedMotion()
@@ -76,7 +76,7 @@ const unusedArticles = computed(() =>
         :model-value="String(modelValue.help_center_id || 0)"
         @update:model-value="selectHelpCenter"
       >
-        <SelectTrigger id="widget-help-center" class="max-w-md"><SelectValue /></SelectTrigger>
+        <SelectTrigger id="widget-help-center"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="0">{{ t('globals.terms.none') }}</SelectItem>
           <SelectItem
@@ -104,9 +104,9 @@ const unusedArticles = computed(() =>
             v-for="audience in AUDIENCES"
             :key="audience"
             :data-help-audience="audience"
-            class="space-y-4 border rounded-md p-4"
+            class="space-y-4 rounded-lg border p-4"
           >
-            <p class="text-sm font-medium text-foreground">
+            <p class="text-sm font-semibold tracking-label text-muted-foreground">
               {{ t(audience === 'visitors' ? 'globals.terms.visitor' : 'globals.terms.users', 2) }}
             </p>
             <SwitchField
@@ -138,7 +138,7 @@ const unusedArticles = computed(() =>
           class="space-y-2"
         >
           <template #item="{ element: item, index }">
-            <div class="group/reorder flex items-center gap-2 p-2 border rounded-md">
+            <div class="group/reorder flex items-center gap-2 rounded-lg border p-2">
               <div class="drag-handle cursor-move text-muted-foreground">
                 <IconDragIndicator class="size-4" aria-hidden="true" />
               </div>
@@ -157,7 +157,7 @@ const unusedArticles = computed(() =>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 :aria-label="t('globals.terms.remove')"
                 @click="
                   update(
@@ -177,7 +177,7 @@ const unusedArticles = computed(() =>
           model-value=""
           @update:model-value="update('featured_ids', [...featuredIds, Number($event)])"
         >
-          <SelectTrigger class="max-w-md">
+          <SelectTrigger>
             <SelectValue :placeholder="t('placeholders.selectArticle')" />
           </SelectTrigger>
           <SelectContent>

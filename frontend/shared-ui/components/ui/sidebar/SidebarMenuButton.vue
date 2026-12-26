@@ -13,7 +13,6 @@ defineOptions({
 });
 
 const props = defineProps({
-  variant: { type: null, required: false, default: 'default' },
   size: { type: null, required: false, default: 'default' },
   isActive: { type: Boolean, required: false },
   class: { type: null, required: false },

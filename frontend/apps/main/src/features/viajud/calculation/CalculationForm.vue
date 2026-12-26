@@ -226,10 +226,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconCalculate from '~icons/material-symbols/calculate-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconCalculate from '~icons/material-symbols/calculate-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -271,7 +271,7 @@ const removeInstalment = (index) => {
 
 <style scoped>
 .calc-row {
-  @apply relative grid grid-cols-2 items-start gap-3 border-b border-border/60 pb-4 pr-10 last:border-0 last:pb-0;
+  @apply relative grid grid-cols-2 items-start gap-3 border-b pb-4 pr-10 last:border-0 last:pb-0;
 }
 .calc-description {
   @apply col-span-2;

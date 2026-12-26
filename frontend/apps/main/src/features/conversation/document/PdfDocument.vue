@@ -32,7 +32,7 @@
     </div>
 
     <div v-if="!sizes.length" class="absolute inset-0 flex items-center justify-center">
-      <IconProgressActivity class="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
+      <SpinnerRing class="size-7 text-muted-foreground" />
     </div>
 
     <div
@@ -76,11 +76,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconExpandLess from '~icons/material-symbols/expand-less'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconRemove from '~icons/material-symbols/remove-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { clickBeside } from './clickBeside'
 import { drawPage, loadTextLayer, openPdf } from './pdf'
 

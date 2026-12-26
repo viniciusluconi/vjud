@@ -61,7 +61,7 @@
 <script setup>
 import { onBeforeUnmount, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { Label } from '@shared-ui/components/ui/label'

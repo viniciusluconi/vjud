@@ -21,7 +21,7 @@ const forwardedProps = useForwardProps(delegatedProps)
 <template>
   <CalendarHeading
     v-slot="{ headingValue }"
-    :class="cn('text-sm font-medium', props.class)"
+    :class="cn('mr-auto text-sm font-semibold tracking-label first-letter:uppercase', props.class)"
     v-bind="forwardedProps"
   >
     <slot :heading-value>

@@ -150,8 +150,18 @@ func TestReplyDeliveryRechecksEligibility(t *testing.T) {
 	f.agents.agent.Permissions = nil
 	check(false)
 	f.agents.agent.Permissions = []string{"conversations:read", "conversations:read_all"}
-	f.db.MustExec(`UPDATE conversations SET assigned_user_id = NULL WHERE id = $1`, f.convID)
+	var colleague int
+	if err := f.db.Get(&colleague, `INSERT INTO users (type, first_name, last_name) VALUES ('agent', 'Colleague', '') RETURNING id`); err != nil {
+		t.Fatal(err)
+	}
+	f.db.MustExec(`UPDATE conversations SET assigned_user_id = $2 WHERE id = $1`, f.convID, colleague)
 	check(false)
+	// Nobody answers for it: everyone who can read it is told.
+	f.db.MustExec(`UPDATE conversations SET assigned_user_id = NULL WHERE id = $1`, f.convID)
+	check(true)
+	f.agents.agent.Permissions = []string{"conversations:read", "conversations:read_assigned"}
+	check(false)
+	f.agents.agent.Permissions = []string{"conversations:read", "conversations:read_all"}
 	f.db.MustExec(`INSERT INTO conversation_participants (conversation_id, user_id) VALUES ($1, $2)`, f.convID, f.userID)
 	ref.Type = models.NotificationTypeNewReplyParticipating
 	check(false)

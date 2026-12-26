@@ -47,19 +47,19 @@ describe('SLA Form Schema', () => {
     })
 
     test('name too long', () => {
-        expect(() => schema.parse({ ...validForm, name: 'a'.repeat(256) })).toThrow()
+        expect(() => schema.parse({ ...validForm, name: 'a'.repeat(141) })).toThrow()
     })
 
     test('name at maximum length', () => {
-        expect(() => schema.parse({ ...validForm, name: 'a'.repeat(255) })).not.toThrow()
+        expect(() => schema.parse({ ...validForm, name: 'a'.repeat(140) })).not.toThrow()
     })
 
     test('description too long', () => {
-        expect(() => schema.parse({ ...validForm, description: 'a'.repeat(256) })).toThrow()
+        expect(() => schema.parse({ ...validForm, description: 'a'.repeat(301) })).toThrow()
     })
 
     test('description at maximum length', () => {
-        expect(() => schema.parse({ ...validForm, description: 'a'.repeat(255) })).not.toThrow()
+        expect(() => schema.parse({ ...validForm, description: 'a'.repeat(300) })).not.toThrow()
     })
 
     test('description null becomes empty string', () => {

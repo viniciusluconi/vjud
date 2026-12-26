@@ -1688,6 +1688,8 @@ class Navegador:
                 pass
         return {"processos": r.get("processos") or [], "incompleta": bool(r.get("incompleta")),
                 "nao_lidas": [s for s in r.get("naoLidas") or [] if s in ("ciencia", "cumprimento")],
+                "sem_quantidade": [{"situacao": s.get("situacao"), "destino": s.get("destino")}
+                                   for s in r.get("semQuantidade") or [] if s.get("situacao") in ("ciencia", "cumprimento")],
                 "avisos": (r.get("avisos") or []) + self._descrever_bloqueios(r.get("avisos_guarda", [])),
                 "pendentes_url": str(r.get("pendentesUrl") or "")}
 

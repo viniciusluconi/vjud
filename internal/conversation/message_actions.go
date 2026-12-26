@@ -56,13 +56,21 @@ func (r replyRefRow) ref() models.ReplyRef {
 		ref.UserID = r.SenderID
 	}
 	if metaString(r.Meta, "deleted_at") != "" {
+		ref.Text, ref.Deleted = "", true
+		return ref
+	}
+	msg := models.Message{Meta: r.Meta}
+	if msg.IsNotice() {
 		ref.Text = ""
 	}
+	filename := r.MediaFilename
 	if r.MediaContentType != "" {
 		ref.Media = MediaKind(r.MediaContentType, ref.Text != "")
-		if ref.Media == "document" {
-			ref.FileName = r.MediaFilename
-		}
+	} else if missing := msg.MissingMedia(); missing != nil {
+		ref.Media, filename = missing.Type, missing.Filename
+	}
+	if ref.Media == "document" {
+		ref.FileName = filename
 	}
 	return ref
 }

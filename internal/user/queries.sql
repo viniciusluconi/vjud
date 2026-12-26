@@ -2,7 +2,8 @@
 WITH page AS MATERIALIZED (
     %s
 )
-SELECT (SELECT COUNT(*) FROM (%s) matching) AS total, users.id, users.avatar_url, users.type, users.created_at, users.updated_at, users.first_name, COALESCE(users.last_name, '') AS last_name, users.email, users.enabled, users.external_user_id, users.availability_status
+SELECT (SELECT COUNT(*) FROM (%s) matching) AS total, users.id, users.avatar_url, users.type, users.created_at, users.updated_at, users.first_name, COALESCE(users.last_name, '') AS last_name, users.email, users.enabled, users.external_user_id, users.availability_status,
+    users.phone_number, users.phone_number_country_code
 FROM page
 JOIN users ON users.id = page.id
 ORDER BY page.sort_value %s NULLS LAST
@@ -133,8 +134,9 @@ updated_at = now()
 WHERE id = $1;
 
 -- name: upsert-custom-attributes
+-- An attribute sent as null is removed.
 UPDATE users
-SET custom_attributes = COALESCE(custom_attributes, '{}'::jsonb) || $2,
+SET custom_attributes = jsonb_strip_nulls(COALESCE(custom_attributes, '{}'::jsonb) || $2),
 updated_at = now()
 WHERE id = $1;
 
@@ -274,16 +276,29 @@ WHERE id = $1
 SELECT contact_id FROM contact_channel_identities WHERE channel = $1::channels AND identifier = $2;
 
 -- name: get-channel-identities-by-contact
-SELECT channel, identifier FROM contact_channel_identities WHERE contact_id = $1 ORDER BY id;
+-- A WhatsApp user ID ("BR.1349...") only routes messages: nobody reads it as an address.
+SELECT channel, identifier FROM contact_channel_identities
+WHERE contact_id = $1 AND NOT (channel = 'whatsapp' AND identifier LIKE '%.%') ORDER BY id;
 
 -- name: get-channel-identity
-SELECT identifier FROM contact_channel_identities WHERE contact_id = $1 AND channel = $2::channels ORDER BY id LIMIT 1;
+-- A WhatsApp contact is reached by the number and, when it is hidden, by the user ID ("BR.1349...").
+SELECT identifier FROM contact_channel_identities WHERE contact_id = $1 AND channel = $2::channels ORDER BY identifier LIKE '%.%', id LIMIT 1;
 
 -- name: insert-channel-identity
 INSERT INTO contact_channel_identities (contact_id, channel, identifier)
 VALUES ($1, $2::channels, $3)
 ON CONFLICT (channel, identifier) DO UPDATE SET updated_at = now()
 RETURNING contact_id;
+
+-- name: move-channel-identity
+-- Gives an identifier to the contact, whoever had it.
+INSERT INTO contact_channel_identities (contact_id, channel, identifier)
+VALUES ($1, $2::channels, $3)
+ON CONFLICT (channel, identifier) DO UPDATE SET contact_id = EXCLUDED.contact_id, updated_at = now()
+WHERE contact_channel_identities.contact_id != EXCLUDED.contact_id;
+
+-- name: delete-whatsapp-numbers
+DELETE FROM contact_channel_identities WHERE contact_id = $1 AND channel = 'whatsapp' AND identifier NOT LIKE '%.%';
 
 -- name: update-channel-identity
 -- $1=channel, $2=old identifier, $3=new identifier. No-op when the new identifier already belongs to a contact.
@@ -350,7 +365,7 @@ RETURNING id;
 UPDATE users
 SET first_name = COALESCE($2, first_name),
     last_name = COALESCE($3, last_name),
-    email = COALESCE($4, email),
+    email = $4,
     avatar_url = $5,
     phone_number = $6,
     phone_number_country_code = $7,
@@ -590,6 +605,15 @@ SELECT jsonb_build_object(
         FROM users
         WHERE id = $1 AND type IN ('contact', 'visitor')
     ),
+    'channel_identities', (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'channel', ci.channel,
+            'identifier', ci.identifier,
+            'created_at', ci.created_at
+        ) ORDER BY ci.id), '[]'::jsonb)
+        FROM contact_channel_identities ci
+        WHERE ci.contact_id = $1
+    ),
     'conversations', (
         SELECT COALESCE(jsonb_agg(jsonb_build_object(
             'reference_number', c.reference_number,
@@ -602,7 +626,16 @@ SELECT jsonb_build_object(
                     'created_at', m.created_at,
                     'type', m.type,
                     'sender_type', m.sender_type,
-                    'content', m.text_content
+                    'content', m.text_content,
+                    'attachments', (
+                        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                            'filename', f.filename,
+                            'content_type', f.content_type,
+                            'size', f.size
+                        ) ORDER BY f.id), '[]'::jsonb)
+                        FROM media f
+                        WHERE f.model_type = 'messages' AND f.model_id = m.id AND f.disposition IS DISTINCT FROM 'inline'
+                    )
                 ) ORDER BY m.created_at), '[]'::jsonb)
                 FROM conversation_messages m
                 WHERE m.conversation_id = c.id AND m.private = false AND m.type IN ('incoming', 'outgoing')

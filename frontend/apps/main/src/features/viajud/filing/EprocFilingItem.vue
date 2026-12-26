@@ -12,11 +12,14 @@
     <CheckLine v-if="batch" v-model="item.incluido" :disabled="disabled">
       {{ t('viajud.filing.eproc.include') }}
     </CheckLine>
+    <NoteBox v-if="item.jaProtocolada" tone="warning">
+      {{ t('viajud.filing.eproc.alreadyFiled', { receipt: item.jaProtocolada }) }}
+    </NoteBox>
     <NoteBox v-if="item.abrir" tone="warning">{{ t('viajud.filing.eproc.willOpen') }}</NoteBox>
     <p v-if="item.providencia" class="text-sm [overflow-wrap:anywhere]">{{ item.providencia }}</p>
 
     <div class="space-y-2">
-      <p :id="`${id}-event`" class="text-sm font-medium">{{ t('viajud.filing.eproc.event') }}</p>
+      <p :id="`${id}-event`" class="text-sm font-semibold">{{ t('viajud.filing.eproc.event') }}</p>
       <ComboBox
         :model-value="item.evento"
         align="start"
@@ -36,12 +39,12 @@
           {{ t('viajud.filing.eproc.queryAgain') }}
         </Button>
       </NoteBox>
-      <p v-else-if="hint" class="text-sm text-warning-600" role="status">{{ hint }}</p>
+      <p v-else-if="hint" class="text-sm text-warning" role="status">{{ hint }}</p>
     </div>
 
     <template v-if="answered">
       <fieldset class="space-y-2.5">
-        <legend class="mb-2 text-sm font-medium">{{ t('viajud.filing.eproc.deadlines') }}</legend>
+        <legend class="mb-2 text-sm font-semibold">{{ t('viajud.filing.eproc.deadlines') }}</legend>
         <CheckLine
           v-for="(deadline, index) in item.elegiveis"
           :key="deadline.seq"
@@ -67,7 +70,7 @@
       </fieldset>
 
       <fieldset v-if="item.pendentes.length" class="space-y-2.5">
-        <legend class="mb-2 text-sm font-medium">{{ t('viajud.filing.eproc.pending') }}</legend>
+        <legend class="mb-2 text-sm font-semibold">{{ t('viajud.filing.eproc.pending') }}</legend>
         <template v-for="(pdf, index) in item.pendentes" :key="pdf.documento.id">
           <CheckLine
             v-if="pdf.situacao === 'anterior'"
@@ -83,7 +86,7 @@
             }}
           </CheckLine>
           <p v-else class="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            <span class="font-medium text-foreground">{{ pdf.documento.nome }}</span> ·
+            <span class="font-semibold text-foreground">{{ pdf.documento.nome }}</span> ·
             {{
               t(
                 pdf.situacao === 'atual'
@@ -97,7 +100,7 @@
     </template>
 
     <fieldset class="space-y-3">
-      <legend class="mb-2 text-sm font-medium">{{ t('viajud.filing.eproc.documents') }}</legend>
+      <legend class="mb-2 text-sm font-semibold">{{ t('viajud.filing.eproc.documents') }}</legend>
       <EprocDocument
         v-for="(document, index) in item.documentos"
         :key="document.nome"
@@ -117,7 +120,7 @@
     </fieldset>
 
     <div v-if="item.previstos.length" class="space-y-2">
-      <p class="text-sm font-medium">{{ t('viajud.filing.eproc.named') }}</p>
+      <p class="text-sm font-semibold">{{ t('viajud.filing.eproc.named') }}</p>
       <TextList :items="item.previstos" />
       <Label :for="`${id}-conference`" class="block pt-1">{{
         t('viajud.filing.eproc.conference')

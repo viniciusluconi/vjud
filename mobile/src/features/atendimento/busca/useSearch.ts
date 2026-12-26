@@ -141,7 +141,7 @@ export function useSearch(typed: string, filters: SearchFilters, kinds: Kind[]) 
     results: {
       conversations: resultsOf(
         conversations,
-        ({ contact, reference_number: number }) => [contact.email, number],
+        ({ contact, reference_number: number }) => [fullName(contact), contact.email, number],
         (found): RowItem[] => joinConversations(loaded, found, typed, filters)
       ),
       contacts: resultsOf<ContactSearchResult, ContactSearchResult>(

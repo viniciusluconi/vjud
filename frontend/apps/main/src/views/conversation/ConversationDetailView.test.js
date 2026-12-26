@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, ref } from 'vue'
+import { createApp, h, nextTick, reactive, ref } from 'vue'
 import mitt from 'mitt'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 
@@ -12,13 +12,17 @@ vi.mock('@vueuse/core', async (importOriginal) => ({
   useElementSize: () => ({ width: containerWidth, height: ref(600) }),
   useMediaQuery: () => compactViewport
 }))
-vi.mock('@main/stores/conversation', () => ({
-  useConversationStore: () => ({
-    current: {},
-    conversation: { loading: false },
-    messages: { loading: false }
-  })
-}))
+const store = reactive({
+  conversation: { loading: false, data: null, errorMessage: '' },
+  messages: { loading: false },
+  // As in the store: never empty.
+  get current() {
+    return this.conversation.data || {}
+  },
+  fetchConversation: vi.fn(),
+  fetchMessages: vi.fn()
+})
+vi.mock('@main/stores/conversation', () => ({ useConversationStore: () => store }))
 vi.mock('@main/features/conversation/Conversation.vue', () => ({
   default: {
     props: ['detailsOpen'],
@@ -54,7 +58,7 @@ const mount = async () => {
   host = document.createElement('div')
   document.body.append(host)
   emitter = mitt()
-  app = createApp(ConversationDetailView)
+  app = createApp(ConversationDetailView, { uuid: 'conversa' })
   app.config.globalProperties.$t = (key) => key
   app.config.globalProperties.emitter = emitter
   app.mount(host)
@@ -83,6 +87,7 @@ const resizeContainer = async (width) => {
 
 beforeEach(() => {
   localStorage.clear()
+  store.conversation = { loading: false, data: { uuid: 'conversa' }, errorMessage: '' }
   containerWidth.value = 0
   compactViewport.value = false
   resizeObservers = new Set()
@@ -262,4 +267,19 @@ describe('search in the conversation', () => {
     expect(searchOpen()).toBe('false')
     expect(detailsOpen()).toBe('true')
   })
+})
+
+it('says why a conversation did not open, and tries again when asked', async () => {
+  store.conversation = { loading: false, data: null, errorMessage: 'Sem permissão' }
+  containerWidth.value = 1000
+  await mount()
+  expect(host.querySelector('[role="alert"]').textContent).toContain('Sem permissão')
+  expect(sidebar()).toBeNull()
+  store.fetchConversation.mockClear()
+  host.querySelector('[role="alert"] button').click()
+  expect(store.fetchConversation).toHaveBeenCalledWith('conversa')
+  store.conversation = { loading: false, data: { uuid: 'conversa' }, errorMessage: '' }
+  await settle()
+  expect(host.querySelector('[role="alert"]')).toBeNull()
+  expect(sidebar()).not.toBeNull()
 })

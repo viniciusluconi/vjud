@@ -49,8 +49,6 @@
             aria-haspopup="dialog"
             @click="editContactOpen = true"
           >
-            <!-- Lucide's pencil fills the 24px box corner to corner while the X uses its middle:
-                 drawn at 16px it covers the same ~15px as the close X; stroke 3 of 24 = the X's 2px. -->
             <IconEdit aria-hidden="true" />
           </Button>
         </TooltipTrigger>
@@ -80,20 +78,20 @@
           <!-- Assignment as WhatsApp's setting rows: the setting, and its value underneath. -->
           <div v-if="section.id === 'actions'" class="px-2.5 py-2">
             <SelectAgentCombobox
-              v-model="conversationStore.current.assigned_user_id"
+              :model-value="conversationStore.current.assigned_user_id"
               include-none
               current-user-first
               block-away-reassigning
-              @select="selectAgent"
+              @select="assign('user', $event)"
             >
               <template #trigger="{ selected }">
-                <button type="button" :class="PANEL_ROW_CLASS">
+                <button type="button" :class="PANEL_ROW_CLASS" :disabled="!canAssignAgent">
                   <IconPerson :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.agent', 1) }}</span>
                     <span :class="ROW_VALUE_CLASS">{{ agentLabel(selected) }}</span>
                   </span>
-                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore v-if="canAssignAgent" :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectAgentCombobox>
@@ -101,10 +99,10 @@
             <SelectTeamCombobox
               :model-value="conversationStore.current.assigned_team_id"
               include-none
-              @select="selectTeam"
+              @select="assign('team', $event)"
             >
               <template #trigger="{ selected }">
-                <button type="button" :class="PANEL_ROW_CLASS">
+                <button type="button" :class="PANEL_ROW_CLASS" :disabled="!canAssignTeam">
                   <IconGroup :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.team', 1) }}</span>
@@ -112,31 +110,40 @@
                       <span v-if="selected?.emoji" class="mr-1">{{ selected.emoji }}</span>{{ optionLabel(selected) }}
                     </span>
                   </span>
-                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore v-if="canAssignTeam" :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectTeamCombobox>
 
             <SelectComboBox
-              v-model="conversationStore.current.priority_id"
+              :model-value="conversationStore.current.priority_id"
               :items="priorityOptions"
               :placeholder="t('placeholders.selectPriority')"
               type="priority"
-              @select="selectPriority"
+              @select="conversationStore.updatePriority"
             >
               <template #trigger="{ selected }">
-                <button type="button" :class="PANEL_ROW_CLASS">
+                <button type="button" :class="PANEL_ROW_CLASS" :disabled="!canSetPriority">
                   <IconFlag :class="PANEL_ICON_CLASS" aria-hidden="true" />
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span>{{ t('globals.terms.priority', 1) }}</span>
                     <span :class="ROW_VALUE_CLASS">{{ optionLabel(selected) }}</span>
                   </span>
-                  <IconExpandMore :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
+                  <IconExpandMore v-if="canSetPriority" :class="ROW_CHEVRON_CLASS" aria-hidden="true" />
                 </button>
               </template>
             </SelectComboBox>
 
-            <div v-if="conversationStore.current" class="flex items-start gap-[22px] rounded-xl py-2 pl-7 pr-5">
+            <div v-if="!canSetTags" :class="PANEL_ROW_CLASS">
+              <IconSell :class="PANEL_ICON_CLASS" aria-hidden="true" />
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span>{{ t('globals.terms.tag', 2) }}</span>
+                <span class="text-sm leading-5 text-muted-foreground">
+                  {{ conversationStore.current.tags?.join(', ') || t('globals.terms.none') }}
+                </span>
+              </span>
+            </div>
+            <div v-else class="flex items-start gap-[22px] rounded-lg py-2 pl-7 pr-5">
               <IconSell :class="[PANEL_ICON_CLASS, 'mt-1.5']" aria-hidden="true" />
               <div class="min-w-0 flex-1">
                 <SelectTagCombobox
@@ -158,7 +165,7 @@
                           :disabled="isSuggestingTags"
                           @click="suggestTags"
                         >
-                          <IconProgressActivity v-if="isSuggestingTags" class="animate-spin" aria-hidden="true" />
+                          <SpinnerRing v-if="isSuggestingTags" />
                           <IconAutoAwesome v-else aria-hidden="true" />
                         </Button>
                       </TooltipTrigger>
@@ -198,7 +205,7 @@
                 :loading="conversationStore.current.loading"
                 :attributes="customAttributeStore.contactAttributeOptions"
                 :customAttributes="conversationStore.current?.contact?.custom_attributes || {}"
-                @update:setattributes="updateContactCustomAttributes"
+                @change="updateContactCustomAttributes"
               />
               <ConversationSideBarPageVisits v-else-if="section.id === 'page_visits'" />
               <PreviousConversations v-else-if="section.id === 'previous_conversations'" />
@@ -220,17 +227,16 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
-import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconFlag from '~icons/material-symbols/flag-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconPerson from '~icons/material-symbols/person-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconAutoAwesome from '~icons/material-symbols/auto-awesome-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconFlag from '~icons/material-symbols/flag-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconPerson from '~icons/material-symbols/person-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useConversationStore } from '@/stores/conversation'
@@ -252,6 +258,7 @@ import {
   PANEL_ROW_CLASS
 } from './panelStyles'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@/constants/emitterEvents.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { useI18n } from 'vue-i18n'
@@ -267,10 +274,11 @@ import SelectAgentCombobox from '@main/components/combobox/SelectAgentCombobox.v
 import SelectTeamCombobox from '@main/components/combobox/SelectTeamCombobox.vue'
 import SelectTagCombobox from '@main/components/combobox/SelectTagCombobox.vue'
 import { TAG_ACTION } from '@/constants/conversation'
+import { permissions as perms } from '@/constants/permissions.js'
 import api from '@/api'
 
 const ROW_VALUE_CLASS = 'truncate text-sm leading-5 text-muted-foreground'
-const ROW_CHEVRON_CLASS = 'size-4 shrink-0 text-muted-foreground'
+const ROW_CHEVRON_CLASS = 'size-5 shrink-0 text-muted-foreground'
 
 const props = defineProps({
   // Shown as a drawer over the conversation (narrow screens) rather than beside it.
@@ -498,55 +506,22 @@ const applySuggestedTag = (tag) => {
 
 const priorityOptions = computed(() => conversationStore.priorityOptions)
 
-const handleAssignedUserChange = (id) => {
-  conversationStore.updateAssignee('user', {
-    assignee_id: parseInt(id)
-  })
-}
+const canAssignAgent = computed(() => userStore.can(perms.CONVERSATIONS_UPDATE_USER_ASSIGNEE))
+const canAssignTeam = computed(() => userStore.can(perms.CONVERSATIONS_UPDATE_TEAM_ASSIGNEE))
+const canSetPriority = computed(() => userStore.can(perms.CONVERSATIONS_UPDATE_PRIORITY))
+const canSetTags = computed(() => userStore.can(perms.CONVERSATIONS_UPDATE_TAGS))
 
-const handleAssignedTeamChange = (id) => {
-  conversationStore.updateAssignee('team', {
-    assignee_id: parseInt(id)
-  })
-}
+const assign = (type, { value }) =>
+  value === 'none'
+    ? conversationStore.removeAssignee(type)
+    : conversationStore.updateAssignee(type, { assignee_id: parseInt(value) })
 
-const handleRemoveAssignee = (type) => {
-  conversationStore.removeAssignee(type)
-}
-
-const handlePriorityChange = (priority) => {
-  conversationStore.updatePriority(priority)
-}
-
-const selectAgent = (agent) => {
-  if (agent.value === 'none') {
-    handleRemoveAssignee('user')
-    return
-  }
-  conversationStore.current.assigned_user_id = agent.value
-  handleAssignedUserChange(agent.value)
-}
-
-const selectTeam = (team) => {
-  if (team.value === 'none') {
-    handleRemoveAssignee('team')
-    return
-  }
-  handleAssignedTeamChange(team.value)
-}
-
-const selectPriority = (priority) => {
-  conversationStore.current.priority = priority.name
-  conversationStore.current.priority_id = priority.value
-  handlePriorityChange(priority.name)
-}
-
-const updateContactCustomAttributes = async (attributes) => {
+const updateContactCustomAttributes = async (change) => {
   const conv = conversationStore.current
-  let previousAttributes = conv.contact.custom_attributes
+  const previousAttributes = conv.contact.custom_attributes
   try {
-    conv.contact.custom_attributes = attributes
-    await api.updateContactCustomAttribute(conv.uuid, attributes)
+    conv.contact.custom_attributes = { ...previousAttributes, ...change }
+    await api.updateContactCustomAttribute(conv.uuid, change)
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       description: t('globals.messages.savedSuccessfully')
     })

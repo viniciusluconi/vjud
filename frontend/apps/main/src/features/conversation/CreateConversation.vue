@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="dialogOpen && expanded && !minimized"
-    class="fixed inset-0 z-50 bg-background/70 backdrop-blur-sm animate-in fade-in-0"
+    class="fixed inset-0 z-50 animate-dimmer-in bg-dimmer"
     @click="expanded = false"
   />
   <section
@@ -10,10 +10,10 @@
     :aria-label="$t('conversation.newConversation')"
     :class="panelClass"
   >
-    <header class="flex items-center gap-1 border-b border-border bg-muted pl-4 pr-1 h-11 shrink-0">
+    <header class="flex h-14 shrink-0 items-center gap-1 pl-5 pr-2">
       <button
         type="button"
-        class="flex-1 min-w-0 truncate text-left text-sm font-medium"
+        class="min-w-0 flex-1 truncate text-left text-base leading-6"
         @click="minimized = !minimized"
       >
         {{ $t('conversation.newConversation') }}
@@ -23,7 +23,7 @@
       </Badge>
       <Button
         type="button"
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="minimized ? t('globals.terms.expand') : t('globals.terms.collapse')"
@@ -34,7 +34,7 @@
       </Button>
       <Button
         type="button"
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         :class="[HEADER_BUTTON_CLASS, 'max-sm:hidden']"
         :aria-label="expanded ? t('globals.terms.collapse') : t('globals.terms.expand')"
@@ -44,7 +44,7 @@
       </Button>
       <Button
         type="button"
-        size="icon-sm"
+        size="icon"
         variant="ghost"
         :class="HEADER_BUTTON_CLASS"
         :aria-label="t('globals.messages.close')"
@@ -56,7 +56,7 @@
 
     <div v-show="!minimized" class="flex flex-col flex-1 min-h-0">
       <Tabs v-model="channel" class="flex flex-col flex-1 min-h-0">
-        <TabsList v-if="showChannelTabs" class="w-max mx-3 mt-3 mb-2">
+        <TabsList v-if="showChannelTabs" variant="track" class="mx-3 mb-2 mt-3 w-max">
           <TabsTrigger value="email">{{ $t('globals.terms.email') }}</TabsTrigger>
           <TabsTrigger value="whatsapp">{{ $t('globals.terms.whatsapp') }}</TabsTrigger>
         </TabsList>
@@ -82,11 +82,11 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline'
-import IconExpandLess from '~icons/material-symbols/expand-less'
-import IconOpenInFull from '~icons/material-symbols/open-in-full-outline'
-import IconRemove from '~icons/material-symbols/remove-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconCloseFullscreen from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconOpenInFull from '~icons/material-symbols/open-in-full-outline-rounded'
+import IconRemove from '~icons/material-symbols/remove-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Badge } from '@shared-ui/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
@@ -97,7 +97,7 @@ import EmailConversationForm from './EmailConversationForm.vue'
 import WhatsAppConversationForm from './WhatsAppConversationForm.vue'
 import { useNewConversationDraft, clearNewConversationDrafts } from './useNewConversationDraft.js'
 
-const HEADER_BUTTON_CLASS = 'max-sm:size-11 text-muted-foreground'
+const HEADER_BUTTON_CLASS = 'max-sm:size-11'
 
 const dialogOpen = defineModel({
   required: false,
@@ -144,12 +144,12 @@ onUnmounted(() => palette.setMacroContext(MACRO_CONTEXT.REPLY))
 
 const panelClass = computed(() => {
   const base =
-    'fixed z-50 flex flex-col overflow-hidden border border-border bg-background shadow-2xl animate-in fade-in-0 slide-in-from-bottom-4 duration-200 motion-reduce:animate-none'
-  if (minimized.value) return [base, 'bottom-0 inset-x-0 sm:inset-x-auto sm:right-4 sm:w-80 sm:rounded-t-lg']
-  if (expanded.value) return [base, 'inset-4 mx-auto max-w-5xl rounded-lg']
+    'fixed z-50 flex flex-col overflow-hidden bg-popover shadow-dialog animate-in fade-in-0 slide-in-from-bottom-4 duration-200 motion-reduce:animate-none'
+  if (minimized.value) return [base, 'bottom-0 inset-x-0 sm:inset-x-auto sm:right-4 sm:w-80 sm:rounded-t-[18px]']
+  if (expanded.value) return [base, 'inset-4 mx-auto max-w-5xl rounded-[18px]']
   return [
     base,
-    'inset-0 sm:inset-auto sm:bottom-0 sm:right-4 sm:w-[40rem] sm:h-[min(42rem,calc(100vh-2rem))] sm:rounded-t-lg'
+    'inset-0 sm:inset-auto sm:bottom-0 sm:right-4 sm:w-[40rem] sm:h-[min(42rem,calc(100vh-2rem))] sm:rounded-t-[18px]'
   ]
 })
 

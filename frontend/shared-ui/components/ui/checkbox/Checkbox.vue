@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'radix-vue'
-import IconCheck from '~icons/material-symbols/check-outline'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -32,14 +32,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     v-bind="forwarded"
     :class="
       cn(
-        'peer size-[18px] shrink-0 rounded-[4px] border-2 border-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+        'peer size-[18px] shrink-0 rounded-[4px] border-[1.6px] border-input transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
         props.class
       )
     "
   >
     <CheckboxIndicator class="flex h-full w-full items-center justify-center text-current">
       <slot>
-        <IconCheck class="h-3.5 w-3.5" />
+        <IconCheck class="size-3.5 shrink-0" />
       </slot>
     </CheckboxIndicator>
   </CheckboxRoot>

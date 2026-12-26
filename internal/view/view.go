@@ -104,7 +104,7 @@ func (v *Manager) Create(name string, filter []byte, userID int) (models.View, e
 	var createdView models.View
 	if err := v.q.InsertView.Get(&createdView, name, filter, models.VisibilityUser, userID, nil); err != nil {
 		v.lo.Error("error inserting view", "error", err)
-		return models.View{}, envelope.NewError(envelope.GeneralError, v.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.View{}, dbutil.WriteError(v.i18n, err)
 	}
 	return createdView, nil
 }
@@ -114,7 +114,7 @@ func (v *Manager) CreateSharedView(name string, filter []byte, visibility string
 	var createdView models.View
 	if err := v.q.InsertView.Get(&createdView, name, filter, visibility, nil, teamID); err != nil {
 		v.lo.Error("error inserting shared view", "error", err)
-		return models.View{}, envelope.NewError(envelope.GeneralError, v.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.View{}, dbutil.WriteError(v.i18n, err)
 	}
 	return createdView, nil
 }
@@ -124,7 +124,7 @@ func (v *Manager) Update(id int, name string, filter []byte, userID int) (models
 	var updatedView models.View
 	if err := v.q.UpdateView.Get(&updatedView, id, name, filter, models.VisibilityUser, userID, nil); err != nil {
 		v.lo.Error("error updating view", "error", err)
-		return models.View{}, envelope.NewError(envelope.GeneralError, v.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.View{}, dbutil.WriteError(v.i18n, err)
 	}
 	return updatedView, nil
 }
@@ -134,7 +134,7 @@ func (v *Manager) UpdateSharedView(id int, name string, filter []byte, visibilit
 	var updatedView models.View
 	if err := v.q.UpdateView.Get(&updatedView, id, name, filter, visibility, nil, teamID); err != nil {
 		v.lo.Error("error updating shared view", "error", err)
-		return models.View{}, envelope.NewError(envelope.GeneralError, v.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.View{}, dbutil.WriteError(v.i18n, err)
 	}
 	return updatedView, nil
 }

@@ -14,7 +14,7 @@
       <FormItem>
         <FormLabel>{{ t('globals.terms.name') }}</FormLabel>
         <FormControl>
-          <Input type="text" v-bind="componentField" />
+          <Input maxlength="140" type="text" v-bind="componentField" />
         </FormControl>
         <FormDescription>{{ t('admin.ai.assistant.nameHint') }}</FormDescription>
         <FormMessage />
@@ -22,7 +22,7 @@
     </FormField>
 
     <div class="space-y-2">
-      <div class="text-sm font-medium leading-none">{{ t('admin.ai.assistant.avatar') }}</div>
+      <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ t('admin.ai.assistant.avatar') }}</p>
       <AvatarUpload
         :src="avatarPreview"
         :name="form.values.name || ''"
@@ -203,7 +203,7 @@
       </FormField>
 
       <template v-if="form.values.human_paced">
-        <FormField v-slot="{ componentField }" name="pacing_business_hours_id">
+        <FormField v-slot="{ componentField }" name="pacing_business_hours_id" keep-value>
           <FormItem>
             <FormLabel>{{ t('admin.ai.assistant.pacing.businessHours') }}</FormLabel>
             <FormControl>
@@ -227,7 +227,7 @@
         </FormField>
 
         <FormGrid compact>
-          <FormField v-slot="{ componentField }" name="pacing_quiet_seconds">
+          <FormField v-slot="{ componentField }" name="pacing_quiet_seconds" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.quietSeconds') }}</FormLabel>
               <FormControl>
@@ -236,7 +236,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="pacing_delay_min_minutes">
+          <FormField v-slot="{ componentField }" name="pacing_delay_min_minutes" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.delayMin') }}</FormLabel>
               <FormControl>
@@ -245,7 +245,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="pacing_delay_max_minutes">
+          <FormField v-slot="{ componentField }" name="pacing_delay_max_minutes" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.delayMax') }}</FormLabel>
               <FormControl>
@@ -254,7 +254,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="pacing_morning_spread_minutes">
+          <FormField v-slot="{ componentField }" name="pacing_morning_spread_minutes" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.morningSpread') }}</FormLabel>
               <FormControl>
@@ -267,7 +267,7 @@
         <p class="ui-description">{{ t('admin.ai.assistant.pacing.delaysHint') }}</p>
 
         <FormGrid compact>
-          <FormField v-slot="{ componentField }" name="pacing_reply_delay_min_seconds">
+          <FormField v-slot="{ componentField }" name="pacing_reply_delay_min_seconds" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.replyDelayMinSeconds') }}</FormLabel>
               <FormControl>
@@ -276,7 +276,7 @@
               <FormMessage />
             </FormItem>
           </FormField>
-          <FormField v-slot="{ componentField }" name="pacing_reply_delay_max_seconds">
+          <FormField v-slot="{ componentField }" name="pacing_reply_delay_max_seconds" keep-value>
             <FormItem>
               <FormLabel>{{ t('admin.ai.assistant.pacing.replyDelayMaxSeconds') }}</FormLabel>
               <FormControl>
@@ -288,7 +288,7 @@
         </FormGrid>
         <p class="ui-description">{{ t('admin.ai.assistant.pacing.replyDelaySecondsHint') }}</p>
 
-        <FormField v-slot="{ componentField, handleChange }" name="pacing_any_time">
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_any_time" keep-value>
           <FormItem>
             <SwitchField
               :title="t('admin.ai.assistant.pacing.anyTime')"
@@ -299,7 +299,7 @@
           </FormItem>
         </FormField>
 
-        <FormField v-slot="{ componentField, handleChange }" name="pacing_office_pause">
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_office_pause" keep-value>
           <FormItem>
             <SwitchField
               :title="t('admin.ai.assistant.pacing.officePause')"
@@ -310,7 +310,7 @@
           </FormItem>
         </FormField>
 
-        <FormField v-slot="{ componentField, handleChange }" name="pacing_window_guard">
+        <FormField v-slot="{ componentField, handleChange }" name="pacing_window_guard" keep-value>
           <FormItem>
             <SwitchField
               :title="t('admin.ai.assistant.pacing.windowGuard')"
@@ -356,7 +356,7 @@
     </FormField>
 
     <div class="space-y-2">
-      <div class="text-sm font-medium leading-none">{{ t('admin.ai.assistant.tools') }}</div>
+      <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ t('admin.ai.assistant.tools') }}</p>
       <p class="ui-description">{{ t('admin.ai.assistant.toolsHint') }}</p>
       <div class="space-y-3 mt-3">
         <div v-for="tool in tools" :key="tool.id" class="flex items-center space-x-2">
@@ -365,7 +365,7 @@
             :checked="selectedToolIds.includes(tool.id)"
             @update:checked="(checked) => toggleTool(tool.id, checked)"
           />
-          <label :for="`tool-${tool.id}`" class="text-sm font-medium leading-none cursor-pointer">
+          <label :for="`tool-${tool.id}`" class="cursor-pointer text-sm leading-5">
             {{ tool.display_name }}
           </label>
         </div>
@@ -385,7 +385,7 @@
 
 <script setup>
 import FormGrid from '@shared-ui/components/FormGrid.vue'
-import { computed, ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
@@ -457,6 +457,15 @@ const onAvatarRemove = () => {
   removeAvatar.value = true
 }
 
+const PACING_LIMITS = {
+  pacing_quiet_seconds: [10, 1800],
+  pacing_delay_min_minutes: [0, 120],
+  pacing_delay_max_minutes: [1, 120],
+  pacing_morning_spread_minutes: [1, 240],
+  pacing_reply_delay_min_seconds: [0, 120],
+  pacing_reply_delay_max_seconds: [0, 120]
+}
+
 const form = useForm({
   validationSchema: toTypedSchema(
     z.object({
@@ -482,15 +491,26 @@ const form = useForm({
       enabled: z.boolean().optional(),
       human_paced: z.boolean().optional(),
       pacing_business_hours_id: z.string().optional(),
-      pacing_quiet_seconds: z.coerce.number().int().min(10).max(1800),
-      pacing_delay_min_minutes: z.coerce.number().int().min(0).max(120),
-      pacing_delay_max_minutes: z.coerce.number().int().min(1).max(120),
-      pacing_morning_spread_minutes: z.coerce.number().int().min(1).max(240),
-      pacing_reply_delay_min_seconds: z.coerce.number().int().min(0).max(120),
-      pacing_reply_delay_max_seconds: z.coerce.number().int().min(0).max(120),
+      pacing_quiet_seconds: z.coerce.number(),
+      pacing_delay_min_minutes: z.coerce.number(),
+      pacing_delay_max_minutes: z.coerce.number(),
+      pacing_morning_spread_minutes: z.coerce.number(),
+      pacing_reply_delay_min_seconds: z.coerce.number(),
+      pacing_reply_delay_max_seconds: z.coerce.number(),
       pacing_any_time: z.boolean().optional(),
       pacing_office_pause: z.boolean().optional(),
       pacing_window_guard: z.boolean().optional()
+    }).superRefine((values, ctx) => {
+      // Off, these are out of sight and the server brings a wrong one back into its range.
+      if (!values.human_paced) return
+      for (const [name, [min, max]] of Object.entries(PACING_LIMITS)) {
+        if (Number.isInteger(values[name]) && values[name] >= min && values[name] <= max) continue
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [name],
+          message: t('validation.minmaxNumber', { min, max })
+        })
+      }
     })
   ),
   initialValues: {
@@ -609,6 +629,7 @@ const onSubmit = form.handleSubmit(async (values) => {
           : null,
       handoff_enabled: !!values.handoff_enabled,
       citations_enabled: !!values.citations_enabled,
+      knowledge_disabled: !!values.knowledge_disabled,
       languages: values.languages || [],
       instructions: values.instructions || '',
       guardrails: values.guardrails || '',

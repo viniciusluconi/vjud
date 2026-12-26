@@ -113,8 +113,14 @@ export const useNewConversation = create<NewConversation>()(
   })
 )
 
+// What was sent without an answer says nothing about somebody else, nor about what leaves from another inbox.
+
 export const editEmail = (change: Partial<EmailDraft>) =>
-  useNewConversation.setState(({ email }) => ({ email: { ...email, ...change } }))
+  useNewConversation.setState(({ email }) => {
+    const next = { ...email, ...change }
+    const isSame = next.to === email.to && next.inbox === email.inbox
+    return { email: isSame ? next : { ...next, doubt: change.doubt ?? null } }
+  })
 
 /** Where the message of a new e-mail is written. */
 export const newEmail: Place = {
@@ -125,7 +131,15 @@ export const newEmail: Place = {
 }
 
 export const editWhatsApp = (change: Partial<WhatsAppDraft>) =>
-  useNewConversation.setState(({ whatsapp }) => ({ whatsapp: { ...whatsapp, ...change } }))
+  useNewConversation.setState(({ whatsapp }) => {
+    const next = { ...whatsapp, ...change }
+    const isSame =
+      next.contact?.id === whatsapp.contact?.id &&
+      next.number === whatsapp.number &&
+      next.country === whatsapp.country &&
+      next.inbox === whatsapp.inbox
+    return { whatsapp: isSame ? next : { ...next, doubt: change.doubt ?? null } }
+  })
 
 /** addressOf is what the message of a channel goes to: an e-mail or a number. Empty while nobody was chosen. */
 export const addressOf: Record<NewChannel, (state: NewConversation) => string> = {

@@ -19,7 +19,7 @@
     <Tabs v-if="prechatConfig.enabled" v-model="selectedAudience">
       <AdminToolbar>
         <template #left>
-          <TabsList class="w-max justify-start">
+          <TabsList variant="track">
             <TabsTrigger value="visitors">
               {{ $t('admin.inbox.livechat.userSettings.visitors') }}
             </TabsTrigger>
@@ -82,9 +82,9 @@
                           @move="moveField(index, $event)"
                         />
                         <div>
-                          <div class="font-medium">{{ field.label }}</div>
+                          <div class="font-semibold">{{ field.label }}</div>
                           <div class="text-sm text-muted-foreground">
-                            {{ field.type }} ({{
+                            {{ attributeTypeLabel(t, field.type) }} ({{
                               field.is_default
                                 ? $t('globals.terms.default')
                                 : $t('globals.terms.custom')
@@ -98,7 +98,7 @@
                           v-if="!field.is_default"
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon-sm"
                           :aria-label="$t('globals.terms.remove')"
                           @click="removeField(index)"
                         >
@@ -131,8 +131,8 @@
                       </div>
 
                       <div v-if="field.type !== 'checkbox'" class="flex items-center space-x-2">
-                        <Checkbox v-model:checked="field.required" />
-                        <Label class="font-normal">{{ $t('globals.terms.required') }}</Label>
+                        <Checkbox :id="`prechat-required-${index}`" v-model:checked="field.required" />
+                        <Label :for="`prechat-required-${index}`">{{ $t('globals.terms.required') }}</Label>
                       </div>
                     </div>
                   </div>
@@ -149,18 +149,19 @@
                 {{ $t('admin.inbox.livechat.prechatForm.availableFields') }}
               </h5>
               <div class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                <div
+                <button
                   v-for="attr in availableCustomAttributes"
                   :key="attr.id"
-                  class="flex items-center space-x-2 p-2 border rounded-md cursor-pointer hover:bg-accent"
+                  type="button"
+                  class="flex items-center space-x-2 rounded-lg border px-3 py-2 text-left can-hover:hover:bg-[var(--chat-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   @click="addCustomAttributeToForm(attr)"
                 >
-                  <div class="flex-1">
-                    <div class="font-medium text-sm">{{ attr.name }}</div>
-                    <div class="text-xs text-muted-foreground">{{ attr.data_type }}</div>
-                  </div>
-                  <IconAdd class="w-4 h-4 text-muted-foreground" />
-                </div>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold">{{ attr.name }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ attributeTypeLabel(t, attr.data_type) }}</span>
+                  </span>
+                  <IconAdd class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>
@@ -222,9 +223,9 @@ import SwitchField from '@shared-ui/components/SwitchField.vue'
 import ReorderButtons from '@shared-ui/components/ReorderButtons.vue'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import Draggable from 'vuedraggable'
 import api from '@/api'
 

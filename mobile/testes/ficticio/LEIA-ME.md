@@ -81,8 +81,11 @@ O administrador do sistema é `System`, com a senha `SistemaDeTeste!123`.
   (`conversas['whatsapp-longa'].uuid`, `processos['projudi-completo'].id`), para testes e capturas
 - `servidor.log` e `robo.log`
 
-As datas são relativas ao momento do início: sempre há prazo vencido, de hoje e da semana. O recesso forense
-não entra na conta. Recrie o ambiente quando os dados ficarem velhos.
+As datas são relativas ao momento do início: sempre há prazo vencido, de hoje e da semana. No fim de semana e
+em feriado, os de hoje passam para o dia útil seguinte. O recesso forense não entra na conta. Recrie o
+ambiente quando os dados ficarem velhos.
+
+Num dia útil, a partir das 8 h, o servidor também cria os lembretes dos prazos próximos.
 
 ## O robô
 

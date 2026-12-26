@@ -5,6 +5,7 @@ import {
   courtDay,
   courtUnitName,
   deadlineIsLive,
+  estimatedDeadline,
   hasPetition,
   IN_PROGRESS,
   isEproc,
@@ -89,7 +90,7 @@ export interface CaseDate {
 export function datesOf(item: CaseDetail): CaseDate[] {
   const notice = mainNotice(item)
   const live = deadlineIsLive(item)
-  const estimated = item.resultado?.prazo?.termo_final_estimado
+  const estimated = estimatedDeadline(item)
   const dates: CaseDate[] = []
   if (notice.final_prazo) {
     dates.push({
@@ -101,7 +102,7 @@ export function datesOf(item: CaseDetail): CaseDate[] {
   } else if (estimated) {
     dates.push({ label: t('viajud.case.estimatedDeadline'), value: estimated, live: false })
   }
-  if (isProjudi(item.sistema) && notice.ultimo_dia_ciencia && !notice.final_prazo) {
+  if (notice.ultimo_dia_ciencia && !notice.final_prazo) {
     dates.push({
       label: t('viajud.notice.readUntil'),
       value: courtDay(notice.ultimo_dia_ciencia),
@@ -143,6 +144,18 @@ export function alertsOf(item: CaseDetail, userId: number, system: string): Case
       tone: 'error',
       title: t('viajud.case.alert.runningTitle'),
       text: t('viajud.case.alert.running', { system })
+    },
+    item.prazo_aberto && {
+      key: 'open',
+      tone: 'warning',
+      title: t('viajud.case.alert.openTitle'),
+      text: [
+        t('viajud.case.alert.open', { system }),
+        // Until there is another version to file.
+        isEproc(item.sistema) && item.protocolo && t('viajud.case.alert.openAgain')
+      ]
+        .filter(Boolean)
+        .join(' ')
     },
     waivedInVersion && {
       key: 'waived',

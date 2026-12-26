@@ -3,7 +3,8 @@ import { Keyboard, Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { listTime } from '@/lib/dates'
-import { createStyles, space } from '@/theme'
+import { matchPreview } from '@/shared/atendimento'
+import { MARGIN, createStyles, space } from '@/theme'
 import { Header } from '@/ui/Header'
 import { HeaderSearch } from '@/ui/HeaderSearch'
 import { usePullToRefresh } from '@/ui/rows'
@@ -13,7 +14,7 @@ import { Centered, ErrorNote, ErrorState } from '@/ui/states'
 import { Text } from '@/ui/Text'
 import type { Sign } from '../lista/preview'
 import { RowLayout } from '../lista/RowLayout'
-import { aroundMatch, Highlighted } from './Highlighted'
+import { Highlighted } from './Highlighted'
 
 // The search in the messages of a single conversation: with a contact, or with Juno.
 
@@ -156,7 +157,7 @@ export function FoundRow({
           name={author}
           time={time}
           signs={signs.length ? signs : undefined}
-          preview={<Highlighted text={aroundMatch(text, term)} term={term} />}
+          preview={<Highlighted text={matchPreview(text, term)} term={term} />}
           lines={2}
         />
       )}
@@ -176,6 +177,6 @@ export function QuietNote({ text }: { text: string }) {
 
 const useStyles = createStyles(() => ({
   list: { flexGrow: 1, paddingTop: space(2), paddingBottom: space(4) },
-  error: { paddingHorizontal: space(4), paddingVertical: space(2) },
+  error: { paddingHorizontal: MARGIN, paddingVertical: space(2) },
   note: { paddingHorizontal: space(8), paddingTop: space(8) }
 }))

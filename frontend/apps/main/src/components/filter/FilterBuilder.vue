@@ -10,7 +10,10 @@
       <div class="flex gap-2 w-full">
         <!-- Field -->
         <div class="flex-1">
-          <Select v-model="modelFilter.field">
+          <Select
+            :model-value="modelFilter.field"
+            @update:model-value="(field) => changeField(modelFilter, field)"
+          >
             <SelectTrigger>
               <SelectValue
                 :placeholder="
@@ -45,7 +48,7 @@
             <SelectContent>
               <SelectGroup>
                 <SelectItem v-for="op in getFieldOperators(modelFilter)" :key="op" :value="op">
-                  {{ op }}
+                  {{ operatorLabel(op, t, getFieldType(modelFilter) === FIELD_TYPE.MULTI_SELECT) }}
                 </SelectItem>
               </SelectGroup>
             </SelectContent>
@@ -137,11 +140,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconAdd from '~icons/material-symbols/add-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { useI18n } from 'vue-i18n'
-import { FIELD_TYPE, OPERATOR } from '@/constants/filterConfig'
+import { FIELD_TYPE, OPERATOR, operatorLabel } from '@/constants/filterConfig'
 import CloseButton from '@/components/button/CloseButton.vue'
 import SelectComboBox from '@/components/combobox/SelectCombobox.vue'
 import SelectAgentCombobox from '@/components/combobox/SelectAgentCombobox.vue'
@@ -204,23 +207,10 @@ watch(
   { deep: true }
 )
 
-// Reset operator and value when field changes for a filter at a given index
-watch(
-  modelValue,
-  (newFilters, oldFilters) => {
-    // Skip first run
-    if (!oldFilters) return
-
-    newFilters.forEach((filter, index) => {
-      const oldFilter = oldFilters[index]
-      if (oldFilter && filter.field !== oldFilter.field) {
-        filter.operator = ''
-        filter.value = ''
-      }
-    })
-  },
-  { deep: true }
-)
+const changeField = (filter, field) => {
+  if (filter.field === field) return
+  Object.assign(filter, { field, model: getModel(field), operator: '', value: '' })
+}
 
 const changeOperator = (filter, newOperator) => {
   if (filter.operator === newOperator) return

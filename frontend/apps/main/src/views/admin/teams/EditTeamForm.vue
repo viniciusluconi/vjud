@@ -32,7 +32,7 @@ const isLoading = ref(false)
 
 const breadcrumbLinks = [
   { path: 'team-list', label: t('globals.terms.team', 2) },
-  { path: '', label: t('globals.messages.edit') }
+  { path: '', label: t('team.edit') }
 ]
 
 const props = defineProps({
@@ -55,7 +55,6 @@ const updateTeam = async (payload) => {
     })
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      title: t('globals.terms.error', 1),
       variant: 'destructive',
       description: handleHTTPError(error).message
     })
@@ -71,7 +70,6 @@ onMounted(async () => {
     team.value = resp.data.data
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      title: t('globals.terms.error', 1),
       variant: 'destructive',
       description: handleHTTPError(error).message
     })

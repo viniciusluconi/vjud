@@ -232,6 +232,21 @@ describe('a case', () => {
     expect(await screen.findByText(/O sistema abriu a intimação e o protocolo/)).toBeOnTheScreen()
   })
 
+  test('a petition that left the notice on the list is told apart, and may be made again', async () => {
+    const filed = {
+      protocolo: 'Evento 9',
+      estado_protocolo: 'cumprido',
+      prazo_aberto: true
+    } as const
+    const item = readyCase(9, { sistema: 'eproc', bloqueado_por: 7, ...filed })
+    await open('/intimacoes?tribunal=eproc&filtro=conferir', { items: [item, courtCase(1)] })
+    expect(await screen.findByText('Prazo ainda aberto')).toBeOnTheScreen()
+    expect(screen.getByText(/mas o tribunal ainda mostra esta intimação/)).toBeOnTheScreen()
+    expect(cases()).toHaveLength(1)
+    await press('Mais ações do processo 0001209-00.2026.8.16.0999')
+    expect(openOptions()).toContain('Gerar de novo com os autos já baixados')
+  })
+
   test('who only reads can see, download and copy, and nothing else', async () => {
     const items = [readyCase(9), courtCase(1)]
     await open('/intimacoes?tribunal=projudi', { items, permissions: ['viajud:read'] })
@@ -395,15 +410,27 @@ describe('reading it', () => {
     expect(screen.getByText('Carregadas 100 de 240 intimações.')).toBeOnTheScreen()
   })
 
+  test('an incomplete reading keeps the list and says what the court did not show', async () => {
+    const avisos = ['O Projudi mostrou 100 de 240 intimações.', 'Um processo sem número.']
+    const partial = { ...LISTS, projudi: courtList({ mensagem: 'parcial', avisos }) }
+    await open('/intimacoes?tribunal=projudi', { lists: partial })
+    expect(
+      await screen.findByText(/^Leitura incompleta .*: O Projudi mostrou 100 de 240 intimações\.$/)
+    ).toBeOnTheScreen()
+    expect(screen.getByText(/^Última leitura completa: /)).toBeOnTheScreen()
+    expect(button('1 aviso')).toBeOnTheScreen()
+    expect(cases()).toHaveLength(1)
+  })
+
   test('a stopped login says why, and where to fix it only to who can', async () => {
     const suspenso = { tipo: 'senha', mensagem: 'Senha recusada.', retomar_em: null, manual: true }
     const stopped = { ...LISTS, projudi: courtList({ navegador: { suspenso } }) }
     await open('/intimacoes?tribunal=projudi', { lists: stopped })
     expect(await screen.findByText('Senha recusada.')).toBeOnTheScreen()
     expect(cases()).toHaveLength(1)
-    expect(screen.queryByText(/Administrador › Viajud/)).toBeNull()
+    expect(screen.queryByText(/Administração › Viajud/)).toBeNull()
     await act(async () => signInAs([...WRITER, 'viajud:manage']))
-    expect(screen.getByText(/Administrador › Viajud › Tribunais/)).toBeOnTheScreen()
+    expect(screen.getByText(/Administração › Viajud › Tribunais/)).toBeOnTheScreen()
   })
 
   test('when the courts are not known, it says why and offers another try', async () => {

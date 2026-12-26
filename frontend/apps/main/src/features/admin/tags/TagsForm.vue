@@ -4,7 +4,7 @@
             <FormItem>
                 <FormLabel>{{$t('globals.terms.name')}}</FormLabel>
                 <FormControl>
-                    <Input type="text" placeholder="billing" v-bind="componentField" />
+                    <Input maxlength="140" type="text" :placeholder="$t('tag.namePlaceholder')" v-bind="componentField" />
                 </FormControl>
                 <FormDescription></FormDescription>
                 <FormMessage />

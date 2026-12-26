@@ -51,25 +51,29 @@ export function useBusinessHours () {
     const adjustedOffset = utcOffset + date.getTimezoneOffset()
     const localDate = new Date(date.getTime() + (adjustedOffset * 60000))
 
-    // Check if it's a holiday
     if (isHoliday(businessHours, localDate)) {
       return false
     }
 
-    const dayName = getDayName(localDate.getDay())
-    const schedule = businessHours.hours[dayName]
-
-    if (!schedule || !schedule.open || !schedule.close) {
-      return false
-    }
-
-    // Check if open and close times are the same (closed day)
-    if (schedule.open === schedule.close) {
-      return false
-    }
-
     const currentTime = format(localDate, 'HH:mm')
-    return currentTime >= schedule.open && currentTime <= schedule.close
+    const yesterday = getShift(businessHours, addDays(localDate, -1))
+    if (yesterday?.overnight && currentTime <= yesterday.close) {
+      return true
+    }
+    const today = getShift(businessHours, localDate)
+    return Boolean(today) && currentTime >= today.open && (today.overnight || currentTime <= today.close)
+  }
+
+  // The hours that start on a day, or null when the office does not open. Closing before opening is through the night.
+  function getShift (businessHours, date) {
+    const schedule = businessHours.hours?.[getDayName(date.getDay())]
+    if (!schedule?.open || !schedule.close || schedule.open === schedule.close) {
+      return null
+    }
+    if (isHoliday(businessHours, date)) {
+      return null
+    }
+    return { ...schedule, overnight: schedule.close < schedule.open }
   }
 
   function isHoliday (businessHours, date) {
@@ -91,15 +95,8 @@ export function useBusinessHours () {
       const adjustedOffset = utcOffset + checkDate.getTimezoneOffset()
       const localDate = new Date(checkDate.getTime() + (adjustedOffset * 60000))
 
-      // Skip holidays
-      if (isHoliday(businessHours, localDate)) {
-        continue
-      }
-
-      const dayName = getDayName(localDate.getDay())
-      const schedule = businessHours.hours[dayName]
-
-      if (!schedule || !schedule.open || !schedule.close || schedule.open === schedule.close) {
+      const schedule = getShift(businessHours, localDate)
+      if (!schedule) {
         continue
       }
 
@@ -111,7 +108,7 @@ export function useBusinessHours () {
       if (i === 0) {
         const currentTime = format(localDate, 'HH:mm')
         // Currently within business hours
-        if (currentTime >= schedule.open && currentTime < schedule.close) {
+        if (currentTime >= schedule.open && (schedule.overnight || currentTime < schedule.close)) {
           return new Date(localDate.getTime() - (adjustedOffset * 60000))
         }
         // Before opening time today

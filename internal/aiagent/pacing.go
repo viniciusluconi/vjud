@@ -331,8 +331,7 @@ type pacedCandidate struct {
 func (m *Manager) pacingSweeper(ctx context.Context) {
 	t := time.NewTicker(pacingSweepInterval)
 	defer t.Stop()
-	ticks := 0
-	for {
+	for ticks := 0; ; ticks++ {
 		select {
 		case <-ctx.Done():
 			return
@@ -344,7 +343,7 @@ func (m *Manager) pacingSweeper(ctx context.Context) {
 				return
 			}
 			m.sweepPaced(ctx)
-			if ticks++; ticks%scheduleSweepEvery == 0 {
+			if ticks%scheduleSweepEvery == 0 {
 				m.sweepSchedulesSafe()
 			}
 		}
@@ -417,7 +416,7 @@ func (m *Manager) sweepPaced(ctx context.Context) {
 			continue
 		}
 		m.lo.Debug("ai pacing: reply due", "conversation_id", row.ConversationID, "due", d.Due, "last_inbound_id", row.LastInboundID)
-		m.enqueue(row.ConversationID)
+		m.enqueueIdle(row.ConversationID)
 	}
 }
 
@@ -509,7 +508,7 @@ func (m *Manager) windowExpired(convID, msgID int, a models.Assistant) {
 		return
 	}
 	m.markHandled(convID, msgID)
-	m.teamNote(conv, a, noteUrgencyExecute, "A janela de 24 horas do WhatsApp para esta conversa fechou antes do horário em que a IA poderia responder, e o WhatsApp não aceita mais mensagem livre. Responda com um modelo aprovado (Admin > Modelos do WhatsApp) ou aguarde o devedor escrever de novo.", []string{tagWindow})
+	m.teamNote(conv, a, noteUrgencyExecute, "A janela de 24 horas do WhatsApp para esta conversa fechou antes do horário em que a IA poderia responder, e o WhatsApp não aceita mais mensagem livre. Responda com um modelo aprovado (Administração › Modelos do WhatsApp) ou aguarde o devedor escrever de novo.", []string{tagWindow})
 }
 
 const (
@@ -639,7 +638,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 	msgs = m.withThreadContext(conv.ID, a, msgs)
 	// A suggestion the team accepted, or a request it answered, comes first: the assistant
 	// continues the conversation with it, answering anything the debtor wrote in the meantime too.
-	if s, ok := m.pendingAcceptedSuggestion(conv.ID); ok {
+	if s, ok := m.pendingDecision(conv.ID); ok {
 		m.runAcceptedSuggestion(ctx, conv, a, msgs, s)
 		return
 	}
@@ -705,6 +704,10 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 	}
 
 	if err != nil {
+		if ctx.Err() != nil {
+			// The app is stopping: the sweeper answers after the restart.
+			return
+		}
 		m.lo.Error("error running paced ai agent", "conversation_uuid", conv.UUID, "error", err)
 		if m.countFailure(conv.ID, last.ID) >= maxPacedRunFailures {
 			m.markHandled(conv.ID, last.ID)
@@ -721,7 +724,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 			if a.Pacing.QuickReplies() {
 				parts = splitPacedMessage(draft)
 			}
-			if !m.askToSend(conv, a, parts, "Fiquei em dúvida entre responder e ficar em silêncio ("+strings.TrimSpace(outcome.silenceReason)+")") {
+			if !m.askToSend(conv, a, parts, "Fiquei em dúvida entre responder e ficar em silêncio ("+strings.TrimSpace(outcome.silenceReason)+")", last.ID) {
 				m.teamNote(conv, a, noteUrgencyExecute, "A IA ficou em dúvida entre responder e ficar em silêncio, então não enviou nada. Confira a conversa e, se for o caso, envie a resposta que ela preparou:\n\n"+draft, nil)
 			}
 			return
@@ -757,8 +760,7 @@ func (m *Manager) handlePaced(ctx context.Context, conv cmodels.Conversation, a 
 		// Hold the reply until its send time, as a person reading and typing would; a new message
 		// in the meantime makes it stale and the sweeper answers everything together.
 		if wait := time.Until(quickSendAt(a.Pacing, conv.ID, last.ID, last.CreatedAt)); wait > 0 {
-			m.showTyping(conv, *last)
-			if !sleepCtx(ctx, wait) {
+			if !m.typeFor(ctx, conv, *last, wait) {
 				return
 			}
 			if latest := m.latestPublicMessageID(conv.UUID); latest != last.ID {
@@ -796,7 +798,7 @@ func (m *Manager) latestPublicMessageID(convUUID string) int {
 		return -1
 	}
 	for _, msg := range msgs {
-		if msg.HasCSAT() {
+		if msg.HasCSAT() || msg.IsContinuityMessage() {
 			continue
 		}
 		return msg.ID
@@ -887,6 +889,8 @@ func formatPacedTime(t time.Time, loc *time.Location) string {
 	return weekdaysShortPT[l.Weekday()] + " " + l.Format("02/01/2006 15:04")
 }
 
+var missingFileTypesPT = map[string]string{"image": "imagem", "video": "vídeo", "audio": "áudio", "document": "documento", "sticker": "figurinha"}
+
 // buildPacedHistory renders every message with who wrote it, so the assistant can tell its own
 // replies from the office's and follow the pause and precedence rules.
 func (m *Manager) buildPacedHistory(msgs []cmodels.Message, contactID, systemUserID int, loc *time.Location) []aimodels.ChatMessage {
@@ -963,6 +967,9 @@ func (m *Manager) buildPacedHistory(msgs []cmodels.Message, contactID, systemUse
 			default:
 				markers = append(markers, fmt.Sprintf("[arquivo anexado: %q (%s)]", att.Name, att.ContentType))
 			}
+		}
+		if missing := msg.MissingMedia(); missing != nil {
+			markers = append(markers, "[arquivo que não chegou ao sistema ("+missingFileTypesPT[missing.Type]+"); conteúdo não lido]")
 		}
 		if text == "" && len(images) == 0 && len(markers) == 0 {
 			if msg.SenderType != cmodels.SenderTypeContact {

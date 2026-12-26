@@ -41,6 +41,7 @@ type Changes = Partial<Omit<CourtList, 'navegador' | 'auto'>> & {
 export const courtList = ({ navegador, auto, ...fields }: Changes = {}): CourtList => ({
   atualizando: false,
   atualizado_em: '2026-12-22T16:05:00Z',
+  tentativa_em: '2026-12-22T16:05:00Z',
   mensagem: '2 processo(s)',
   avisos: [],
   total: 2,
@@ -108,6 +109,7 @@ export const courtCase = (id: number, fields: Partial<ViajudCase> = {}): ViajudC
   ciencia_protocolo: false,
   tem_protocolo_incerto: false,
   prazo_correndo: false,
+  prazo_aberto: false,
   intimacoes: [notice()],
   somente_lista: false,
   somente_leitura: false,

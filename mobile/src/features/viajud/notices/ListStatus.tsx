@@ -47,13 +47,13 @@ function Warnings({ texts }: { texts: string[] }) {
         accessibilityState={{ expanded: open }}
         style={styles.fold}
       >
-        <Text weight="medium" color="warning600">
+        <Text weight="medium" color="warningText">
           {t('viajud.count.warnings', { count: texts.length }, texts.length)}
         </Text>
         <Icon
           name={open ? 'expand-less-rounded' : 'expand-more-rounded'}
           size={18}
-          color="warning600"
+          color="warningText"
         />
       </Pressable>
       {open ? <TextList items={texts} /> : null}

@@ -22,6 +22,11 @@ export function useMessageNavigation () {
   const openConversation = (uuid, query = {}) =>
     router.push({ name: 'inbox-conversation', params: { type: 'all', uuid }, query })
 
+  function goToConversation (uuid) {
+    mediaHub.close()
+    if (!onScreen(uuid)) openConversation(uuid)
+  }
+
   function goToMessage (conversationUUID, messageUUID) {
     if (!conversationUUID || !messageUUID) return
     mediaHub.close()
@@ -37,5 +42,5 @@ export function useMessageNavigation () {
     if (!onScreen(conversationUUID)) openConversation(conversationUUID)
   }
 
-  return { goToMessage, replyTo }
+  return { goToConversation, goToMessage, replyTo }
 }

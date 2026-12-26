@@ -4,8 +4,8 @@
     <li
       v-for="{ item, rows } in cases"
       :key="item.id"
-      class="rounded-lg border border-border bg-card p-3.5 text-sm"
-      :class="{ 'border-primary/50 bg-accent': selected.has(item.id) }"
+      class="rounded-lg border bg-card p-3.5 text-sm"
+      :class="{ 'bg-[var(--chat-selected)]': selected.has(item.id) }"
     >
       <div class="flex items-start gap-3">
         <Checkbox
@@ -34,7 +34,7 @@
       <div
         v-for="(row, index) in rows"
         :key="row.key"
-        class="mt-3 space-y-2.5 border-t border-border/60 pt-3"
+        class="mt-3 space-y-2.5 border-t pt-3"
       >
         <div>
           <p class="line-clamp-3 [overflow-wrap:anywhere]">{{ row.notice.evento }}</p>
@@ -58,7 +58,7 @@
           />
         </template>
       </div>
-      <div class="mt-3 border-t border-border/60 pt-2.5">
+      <div class="mt-3 border-t pt-2.5">
         <CaseOwner
           :item="item"
           :lock="caseActions(item, store.agent).lock"

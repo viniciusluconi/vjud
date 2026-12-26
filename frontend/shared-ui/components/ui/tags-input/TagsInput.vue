@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { TagsInputRoot, useForwardPropsEmits } from 'radix-vue'
 import { cn } from '@shared-ui/lib/utils'
+import { FIELD_SURFACE } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   modelValue: { type: Array, required: false },
@@ -39,7 +40,8 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     v-bind="forwarded"
     :class="
       cn(
-        'flex min-h-10 flex-wrap gap-2 items-center rounded-lg border border-input bg-transparent px-3.5 py-1.5 text-sm',
+        FIELD_SURFACE,
+        'flex min-h-10 flex-wrap items-center gap-2 px-3 py-1.5 focus-within:border-primary focus-within:shadow-field',
         props.class
       )
     "

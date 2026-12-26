@@ -9,7 +9,6 @@
       <DropdownMenuSeparator />
       <DropdownMenuItem
         @click="() => (isDeleteOpen = true)"
-        class="text-destructive focus:text-destructive"
       >
         <IconDelete class="mr-2 h-4 w-4" />
         {{ $t('globals.messages.delete') }}
@@ -38,8 +37,8 @@
 <script setup>
 import DataTableActionTrigger from '@main/components/datatable/DataTableActionTrigger.vue'
 import { ref } from 'vue'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,6 +56,7 @@ import {
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
 import { useEmitter } from '@main/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { useRouter } from 'vue-router'
 import { useMacroStore } from '@main/stores/macro'
@@ -64,6 +64,7 @@ import api from '@main/api/index.js'
 
 const router = useRouter()
 const emit = useEmitter()
+const showError = useErrorToast()
 const macroStore = useMacroStore()
 const isDeleteOpen = ref(false)
 
@@ -75,12 +76,15 @@ const props = defineProps({
 })
 
 const handleDelete = async () => {
-  await api.deleteMacro(props.macro.id)
-
-  macroStore.clearCache()
-
-  isDeleteOpen.value = false
-  emit.emit(EMITTER_EVENTS.REFRESH_LIST, { model: 'macros' })
+  try {
+    await api.deleteMacro(props.macro.id)
+    macroStore.clearCache()
+    emit.emit(EMITTER_EVENTS.REFRESH_LIST, { model: 'macros' })
+  } catch (error) {
+    showError(error)
+  } finally {
+    isDeleteOpen.value = false
+  }
 }
 
 const editMacro = () => {

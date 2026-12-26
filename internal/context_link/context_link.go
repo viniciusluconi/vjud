@@ -111,7 +111,7 @@ func (m *Manager) Create(link models.ContextLink) (models.ContextLink, error) {
 			return models.ContextLink{}, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error inserting context link", "error", err)
-		return models.ContextLink{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.ContextLink{}, dbutil.WriteError(m.i18n, err)
 	}
 
 	if err := m.decryptLink(&result); err != nil {
@@ -141,7 +141,7 @@ func (m *Manager) Update(id int, link models.ContextLink) (models.ContextLink, e
 
 	if err := m.q.UpdateContextLink.Get(&result, id, link.Name, link.URLTemplate, encryptedSecret, link.TokenExpirySeconds, link.IsActive); err != nil {
 		m.lo.Error("error updating context link", "error", err)
-		return models.ContextLink{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.ContextLink{}, dbutil.WriteError(m.i18n, err)
 	}
 
 	if err := m.decryptLink(&result); err != nil {
@@ -162,7 +162,7 @@ func (m *Manager) Toggle(id int) (models.ContextLink, error) {
 	var result models.ContextLink
 	if err := m.q.ToggleContextLink.Get(&result, id); err != nil {
 		m.lo.Error("error toggling context link", "error", err)
-		return models.ContextLink{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.ContextLink{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }

@@ -10,6 +10,7 @@ import { events, type ServerEvents } from '@/realtime/events'
 import { followConversation } from '@/realtime/socket'
 import { useLock } from '@/session/lock'
 import { conversationQuery } from '../queries'
+import { leaveFront, setInFront } from './inFront'
 import { findMessage, readMessage, receiveUpdate, refreshThread } from './messages'
 
 // What keeps the open conversation up to date by itself, and what tells the server that it was read.
@@ -47,6 +48,13 @@ export function useLive(uuid: string) {
     },
     [uuid]
   )
+  // Its notices are only told by itself while it is seen.
+  const inSight = useInSight()
+  useEffect(() => {
+    if (!inSight) return
+    setInFront(uuid)
+    return () => leaveFront(uuid)
+  }, [inSight, uuid])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined

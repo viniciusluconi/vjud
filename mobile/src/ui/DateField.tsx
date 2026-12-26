@@ -147,7 +147,7 @@ export function DayRow({
         <DateField {...field} compact title={label} />
       </View>
       {note ? (
-        <Text size="xs" color="warning600" style={styles.note}>
+        <Text size="xs" color="warningText" style={styles.note}>
           {note}
         </Text>
       ) : null}
@@ -177,6 +177,7 @@ const useStyles = createStyles((colors) => ({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignContent: 'center',
     alignItems: 'center',
     columnGap: space(3),
     minHeight: 52,

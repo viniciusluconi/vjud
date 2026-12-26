@@ -4,15 +4,15 @@
       <PopoverTrigger as-child>
         <Button
           type="button"
-          variant="outline"
+          variant="field"
           :class="
             cn(
-              'w-full justify-start text-left font-normal',
+              'w-full justify-start',
               !rangeLabel && 'text-muted-foreground'
             )
           "
         >
-          <IconCalendarToday class="mr-2" aria-hidden="true" />
+          <IconCalendarToday class="text-muted-foreground" aria-hidden="true" />
           {{ rangeLabel || placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>
@@ -33,15 +33,15 @@
       <PopoverTrigger as-child>
         <Button
           type="button"
-          variant="outline"
+          variant="field"
           :class="
             cn(
-              'w-full justify-start text-left font-normal',
+              'w-full justify-start',
               !modelValue && 'text-muted-foreground'
             )
           "
         >
-          <IconCalendarToday class="mr-2" aria-hidden="true" />
+          <IconCalendarToday class="text-muted-foreground" aria-hidden="true" />
           {{ modelValue ? formatDisplay(modelValue) : placeholder || t('globals.terms.pickDate') }}
         </Button>
       </PopoverTrigger>
@@ -57,7 +57,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import IconCalendarToday from '~icons/material-symbols/calendar-today-outline'
+import IconCalendarToday from '~icons/material-symbols/calendar-today-outline-rounded'
 import { parseDate } from '@internationalized/date'
 import { format, parseISO } from 'date-fns'
 import { useI18n } from 'vue-i18n'
@@ -97,7 +97,7 @@ const dateValue = computed(() => toCalendarDate(modelValue.value))
 const formatDisplay = (v) => {
   try {
     // parseISO reads "2026-01-01" as local midnight. new Date() reads it as UTC and shows the previous day west of UTC.
-    return format(parseISO(v), 'MMM dd, yyyy')
+    return format(parseISO(v), 'PP')
   } catch {
     return v
   }

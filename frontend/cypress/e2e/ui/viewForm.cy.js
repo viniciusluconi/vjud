@@ -1,5 +1,5 @@
-// Views are created from the command palette. No screen edits or deletes one: the filter builder's
-// load, edit, rename and delete steps are covered by sharedViewForm.cy.js, and the API by api/views.cy.js.
+// Views are created from the command palette, and opened, edited and deleted from the menu of lists over the
+// conversations. The filter builder's own steps are covered by sharedViewForm.cy.js, and the API by api/views.cy.js.
 
 const stamp = Date.now()
 const viewName = `Cypress user view ${stamp}`
@@ -30,7 +30,6 @@ const awaitFocusedName = () => {
   dialog().find('input[name="name"]').should('be.focused')
 }
 
-// There is no list of views to click on, only the command palette.
 const openPalette = (text) => {
   cy.visit('/inboxes/all')
   cy.get('button[aria-label="New conversation"]').should('be.visible')
@@ -160,6 +159,43 @@ describe('User view form', () => {
   it('lists the saved view in the command palette', () => {
     openPalette(viewName)
     cy.contains('[role="option"]', viewName).should('be.visible')
+  })
+
+  it('opens the view from the menu of lists, renames it and deletes it there', () => {
+    const renamed = `${viewName} renamed`
+    const filters = () => cy.get('[role="group"][aria-label="Filters"]')
+    const pickFromListsMenu = (label) => {
+      filters().find('button[aria-label="Other lists"]').click()
+      cy.contains('[role="menuitem"]', label).click()
+    }
+    let id
+
+    cy.api('POST', '/api/v1/views/me', { name: `${viewName} menu`, filters: sentFilters }).then(({ body }) => {
+      id = body.data.id
+      viewIds.push(id)
+      cy.intercept('GET', `**/api/v1/views/${id}/conversations*`).as('viewList')
+      cy.intercept('PUT', `**/api/v1/views/me/${id}`).as('updateView')
+      cy.intercept('DELETE', `**/api/v1/views/me/${id}`).as('deleteView')
+    })
+
+    cy.visit('/inboxes/all')
+    pickFromListsMenu(`${viewName} menu`)
+    cy.wait('@viewList').its('response.statusCode').should('eq', 200)
+    filters().contains('button[aria-pressed="true"]', `${viewName} menu`).should('be.visible')
+
+    pickFromListsMenu(`Edit “${viewName} menu”`)
+    dialog().find('input[name="name"]').should('have.value', `${viewName} menu`)
+    setName(renamed)
+    save()
+    cy.wait('@updateView').its('response.statusCode').should('eq', 200)
+    dialog().should('not.exist')
+    filters().contains('button[aria-pressed="true"]', renamed).should('be.visible')
+
+    pickFromListsMenu(`Delete “${renamed}”`)
+    cy.get('[role="alertdialog"]').contains('button', 'Delete').click()
+    cy.wait('@deleteView').its('response.statusCode').should('eq', 200)
+    filters().contains('button', renamed).should('not.exist')
+    filters().contains('button', /^All$/).should('have.attr', 'aria-pressed', 'true')
   })
 
   it('stores the filter exactly as it was sent', () => {

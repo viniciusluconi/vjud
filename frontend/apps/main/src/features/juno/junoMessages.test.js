@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   actionSteps,
+  copiedText,
   currentStep,
   exportText,
   mergeMessages,
@@ -106,17 +107,33 @@ describe('steps', () => {
   })
 })
 
-it('exports the conversation with who wrote each message and the names of its files', () => {
+it('copies an answer without its marks, or why there is none', () => {
+  expect(copiedText({ role: 'assistant', content: '**Hoje**:\n- [Ana](/c/1)\n  - às 5 h', error: '' })).toBe('Hoje:\n• Ana\n  • às 5 h')
+  expect(copiedText({ role: 'assistant', content: '', error: 'Sem crédito' })).toBe('Sem crédito')
+  expect(copiedText({ role: 'user', content: 'Avise *a Ana*' })).toBe('Avise *a Ana*')
+})
+
+it('exports who wrote each message, the names of its files, what Juno did and what went wrong', () => {
+  const names = { 'globals.terms.you': 'Você', 'juno.name': 'Juno', 'juno.attached': 'arquivo anexado', 'juno.stopped': 'Resposta interrompida' }
+  const answer = (id, fields) => message(id, { role: 'assistant', status: 'done', ...fields })
   const text = exportText(
     [
       message(1, { content: 'Resuma', attachments: [{ name: 'acordo.pdf' }] }),
-      message(2, { role: 'assistant', content: 'É um acordo.' })
+      answer(2, {
+        content: 'É um **acordo**.',
+        steps: [{ tool: 'find', label: 'Procurou' }, { tool: 'send', label: 'Mensagem enviada para Ana', status: 'done', action: true }]
+      }),
+      answer(3, { status: 'failed', content: '', error: 'Sem crédito' }),
+      answer(4, { status: 'stopped', content: '' })
     ],
-    { locale: 'pt-BR', you: 'Você', assistant: 'Juno', attached: 'arquivo anexado' }
+    { locale: 'pt-BR', t: (key) => names[key] }
   )
   expect(text.split('\n')).toEqual([
     expect.stringMatching(/^24\/12\/2026,? \d\d:00 - Você: acordo\.pdf \(arquivo anexado\)$/),
     'Resuma',
-    expect.stringMatching(/- Juno: É um acordo\.$/)
+    expect.stringMatching(/- Juno: É um acordo\.$/),
+    'Mensagem enviada para Ana',
+    expect.stringMatching(/- Juno: Sem crédito$/),
+    expect.stringMatching(/- Juno: Resposta interrompida$/)
   ])
 })

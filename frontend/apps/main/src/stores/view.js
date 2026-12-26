@@ -12,7 +12,7 @@ export const useViewStore = defineStore('view', () => {
     const fetchViews = async () => {
         try {
             const response = await api.getCurrentUserViews()
-            views.value = response.data.data
+            views.value = response.data.data || []
         } catch (error) {
             emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
                 variant: 'destructive',

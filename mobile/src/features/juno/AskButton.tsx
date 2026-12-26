@@ -5,7 +5,7 @@ import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated'
 import { t } from '@/i18n'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { useArea } from '@/ui/area'
 import { Glass } from '@/ui/Glass'
 import { JunoIcon } from '../atendimento/detalhes/juno/JunoIcon'
@@ -42,6 +42,6 @@ export function AskButton() {
 }
 
 const useStyles = createStyles(() => ({
-  place: { position: 'absolute', right: space(4) },
+  place: { position: 'absolute', right: MARGIN },
   button: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' }
 }))

@@ -630,6 +630,8 @@
             this.sendMobileState();
 
             var visitorToken = this.getCookie(this.getCookieName('visitor'));
+            // Safari keeps a cookie written by a script for 7 days at most, so every visit writes it again.
+            if (visitorToken) this.setCookie(this.getCookieName('visitor'), visitorToken);
 
             if (this.config.userJWT) {
                 this.postToIframe({
@@ -643,6 +645,7 @@
             }
 
             var sessionToken = this.getCookie(this.getCookieName('session'));
+            if (sessionToken) this.setCookie(this.getCookieName('session'), sessionToken);
             this.postToIframe({
                 type: 'SESSION_DATA',
                 sessionToken: sessionToken || '',

@@ -5,7 +5,7 @@
         <FormItem v-auto-animate>
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
-            <Input type="text" :placeholder="t('globals.terms.agent')" v-bind="componentField" />
+            <Input maxlength="50" type="text" :placeholder="t('globals.terms.agent')" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -16,6 +16,7 @@
           <FormLabel>{{ $t('globals.terms.description') }}</FormLabel>
           <FormControl>
             <Input
+              maxlength="300"
               type="text"
               :placeholder="t('admin.role.roleForAllSupportAgents')"
               v-bind="componentField"
@@ -27,15 +28,15 @@
     </FormGrid>
 
     <div>
-      <div class="mb-5 text-lg">{{ $t('admin.role.setPermissionsForThisRole') }}</div>
+      <div class="ui-heading mb-5">{{ $t('admin.role.setPermissionsForThisRole') }}</div>
 
       <div class="space-y-6">
         <div
           v-for="entity in permissions"
           :key="entity.name"
-          class="rounded-md border border-border bg-card"
+          class="rounded-lg border bg-card"
         >
-          <div class="border-b border-border bg-muted/30 px-5 py-3">
+          <div class="border-b px-5 py-3">
             <h4 class="ui-subheading">{{ entity.name }}</h4>
           </div>
 

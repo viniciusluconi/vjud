@@ -27,9 +27,9 @@
         >
           <IconSellFilled class="text-primary" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate">{{ name }}</span>
-          <IconCheck v-if="hasTag(name)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="hasTag(name)" class="ml-auto text-primary" aria-hidden="true" />
         </component>
-        <p v-if="!tagStore.tagNames.length" class="px-2.5 py-2 text-sm text-muted-foreground">
+        <p v-if="!tagStore.tagNames.length" class="px-3 py-2 text-sm text-muted-foreground">
           {{ t('conversation.noLabels') }}
         </p>
       </div>
@@ -64,7 +64,7 @@
             <AvatarFallback :name="agentName(agent)" />
           </Avatar>
           <span class="min-w-0 flex-1 truncate">{{ agentName(agent) }}</span>
-          <IconCheck v-if="isAssignedAgent(agent)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="isAssignedAgent(agent)" class="ml-auto text-primary" aria-hidden="true" />
         </component>
       </div>
     </component>
@@ -97,7 +97,7 @@
             <AvatarFallback :name="team.name" group />
           </Avatar>
           <span class="min-w-0 flex-1 truncate">{{ team.name }}</span>
-          <IconCheck v-if="isAssignedTeam(team)" class="ml-auto !size-4 text-primary" aria-hidden="true" />
+          <IconCheck v-if="isAssignedTeam(team)" class="ml-auto text-primary" aria-hidden="true" />
         </component>
       </div>
     </component>
@@ -109,8 +109,8 @@
   </component>
 
   <template v-if="canDelete">
-    <component :is="parts.Separator" class="mx-2" />
-    <component :is="parts.Item" class="text-destructive focus:text-destructive" @select="emit('delete')">
+    <component :is="parts.Separator" />
+    <component :is="parts.Item" @select="emit('delete')">
       <IconDelete aria-hidden="true" />
       {{ t('conversation.deleteChat') }}
     </component>
@@ -120,17 +120,17 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconCheckBox from '~icons/material-symbols/check-box-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconGroup from '~icons/material-symbols/group-outline'
-import IconKeep from '~icons/material-symbols/keep-outline'
-import IconKeepOff from '~icons/material-symbols/keep-off-outline'
-import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline'
-import IconPersonRemove from '~icons/material-symbols/person-remove-outline'
-import IconSell from '~icons/material-symbols/sell-outline'
-import IconSellFilled from '~icons/material-symbols/sell'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconGroup from '~icons/material-symbols/group-outline-rounded'
+import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconKeepOff from '~icons/material-symbols/keep-off-outline-rounded'
+import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
+import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconSellFilled from '~icons/material-symbols/sell-rounded'
 import {
   ContextMenuItem,
   ContextMenuSeparator,

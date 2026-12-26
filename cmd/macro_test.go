@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/abhinavxd/libredesk/internal/macro/models"
+	tmodels "github.com/abhinavxd/libredesk/internal/team/models"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 )
 
 // Both list endpoints marshal these structs directly, their JSON shape is the API contract.
@@ -28,6 +30,29 @@ func TestMacroJSONShapes(t *testing.T) {
 	}
 	if compact["message_content"] {
 		t.Error("MacroCompact JSON must not have message_content")
+	}
+}
+
+func TestCanReadMacro(t *testing.T) {
+	mine, other := 7, 8
+	agent := umodels.User{ID: mine, Teams: tmodels.TeamsCompact{{ID: mine}}}
+	manager := umodels.User{ID: 9, Permissions: []string{"macros:manage"}}
+	for name, tt := range map[string]struct {
+		macro models.Macro
+		want  bool
+	}{
+		"everyone's":     {models.Macro{Visibility: "all"}, true},
+		"mine":           {models.Macro{Visibility: models.VisibilityUser, UserID: &mine}, true},
+		"a colleague's":  {models.Macro{Visibility: models.VisibilityUser, UserID: &other}, false},
+		"my team's":      {models.Macro{Visibility: models.VisibilityTeam, TeamID: &mine}, true},
+		"another team's": {models.Macro{Visibility: models.VisibilityTeam, TeamID: &other}, false},
+	} {
+		if got := canReadMacro(agent, tt.macro); got != tt.want {
+			t.Errorf("%s macro readable = %v, want %v", name, got, tt.want)
+		}
+		if !canReadMacro(manager, tt.macro) {
+			t.Errorf("%s macro is hidden from who manages macros", name)
+		}
 	}
 }
 

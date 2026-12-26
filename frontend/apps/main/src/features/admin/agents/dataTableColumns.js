@@ -6,9 +6,11 @@ import TableDate from '@main/components/table/TableDate.vue'
 
 export const createColumns = (t) => [
   {
-    accessorKey: 'first_name',
+    id: 'name',
+    accessorFn: (agent) => [agent.first_name, agent.last_name].filter(Boolean).join(' '),
+    meta: { compact: true },
     header: function () {
-      return h('div', null, t('globals.terms.firstName'))
+      return h('div', null, t('globals.terms.name'))
     },
     cell: function ({ row }) {
       return h('div', null,
@@ -17,18 +19,9 @@ export const createColumns = (t) => [
             to: { name: 'edit-agent', params: { id: row.original.id } },
             class: 'text-foreground font-medium hover:underline'
           },
-          () => row.getValue('first_name')
+          () => row.getValue('name')
         )
       )
-    }
-  },
-  {
-    accessorKey: 'last_name',
-    header: function () {
-      return h('div', null, t('globals.terms.lastName'))
-    },
-    cell: function ({ row }) {
-      return h('div', null, row.getValue('last_name'))
     }
   },
   {
@@ -50,11 +43,12 @@ export const createColumns = (t) => [
   },
   {
     accessorKey: 'email',
+    meta: { compact: true },
     header: function () {
       return h('div', null, t('globals.terms.email'))
     },
     cell: function ({ row }) {
-      return h('div', null, row.getValue('email'))
+      return h('div', { class: 'max-w-72 truncate', title: row.getValue('email') }, row.getValue('email'))
     }
   },
   {

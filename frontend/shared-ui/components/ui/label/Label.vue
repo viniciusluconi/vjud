@@ -10,6 +10,10 @@ const props = defineProps({
   class: { type: null, required: false }
 })
 
+// The text of an option, after its box, radio or switch; anything else is the caption of a field.
+const OPTION =
+  '[:is([role=checkbox],[role=radio],[role=switch])~&]:font-normal [:is([role=checkbox],[role=radio],[role=switch])~&]:tracking-normal [:is([role=checkbox],[role=radio],[role=switch])~&]:text-foreground'
+
 const delegatedProps = computed(() => {
   const { class: _, ...delegated } = props
 
@@ -22,7 +26,8 @@ const delegatedProps = computed(() => {
     v-bind="delegatedProps"
     :class="
       cn(
-        'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+        'text-sm font-semibold leading-5 tracking-label text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+        OPTION,
         props.class
       )
     "

@@ -78,7 +78,7 @@ func (m *Manager) Update(id int, t models.Template) (models.Template, error) {
 			return models.Template{}, envelope.NewError(envelope.ConflictError, m.i18n.T("template.defaultTemplateAlreadyExists"), nil /** data **/)
 		}
 		m.lo.Error("error updating template", "error", err)
-		return models.Template{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Template{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }
@@ -97,7 +97,7 @@ func (m *Manager) Create(t models.Template) (models.Template, error) {
 			return models.Template{}, envelope.NewError(envelope.ConflictError, m.i18n.T("template.defaultTemplateAlreadyExists"), nil /** data **/)
 		}
 		m.lo.Error("error inserting template", "error", err)
-		return models.Template{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Template{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }
@@ -106,6 +106,9 @@ func (m *Manager) Create(t models.Template) (models.Template, error) {
 func (m *Manager) GetAll(typ string) ([]models.Template, error) {
 	var templates = make([]models.Template, 0)
 	if err := m.q.GetAllTemplates.Select(&templates, typ); err != nil {
+		if dbutil.IsInvalidValueError(err) {
+			return templates, envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.badRequest"), nil)
+		}
 		m.lo.Error("error fetching templates", "error", err)
 		return templates, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}

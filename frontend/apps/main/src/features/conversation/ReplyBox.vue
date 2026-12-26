@@ -25,43 +25,7 @@
     </AlertDialogContent>
   </AlertDialog>
 
-  <AlertDialog :open="showContactEmailWarning" @update:open="showContactEmailWarning = $event">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ $t('replyBox.contactEmailMissing') }}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {{
-            $t('replyBox.contactEmailMissingDescription', {
-              email: conversationStore.current?.contact?.email
-            })
-          }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(true, true)">{{
-          $t('replyBox.sendAnyway')
-        }}</AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
-
-  <AlertDialog :open="showMissingTagsWarning" @update:open="showMissingTagsWarning = $event">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ $t('replyBox.missingTagsTitle') }}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {{ $t('replyBox.missingTagsDescription') }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{{ $t('globals.messages.cancel') }}</AlertDialogCancel>
-        <AlertDialogAction @click="processSend(false, true)">{{
-          $t('replyBox.sendAnyway')
-        }}</AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <SendQuestions ref="sendQuestions" :contact-email="conversationStore.current?.contact?.email" />
 
   <div class="text-foreground">
     <!-- Fullscreen editor -->
@@ -70,8 +34,8 @@
         class="bg-card text-card-foreground p-4 flex flex-col overflow-hidden"
         :class="[
           isCramped
-            ? 'top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none h-[var(--visual-viewport-height,100dvh)] max-h-none rounded-none'
-            : 'max-w-[60%] h-[70%] max-h-[75%] rounded-lg',
+            ? 'left-0 top-0 h-[var(--visual-viewport-height,100dvh)] max-h-none w-full max-w-none rounded-none [translate:none]'
+            : 'h-[70%] max-h-[75%] max-w-[60%]',
           { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
         ]"
         @escapeKeyDown="isEditorFullscreen = false"
@@ -81,7 +45,6 @@
           v-if="isEditorFullscreen"
           ref="fullscreenContentRef"
           :isFullscreen="true"
-          :isSending="isSending"
           :isDraftLoading="isDraftLoading"
           :uploadingFiles="uploadingFiles"
           :uploadedFiles="mediaFiles"
@@ -97,7 +60,6 @@
           v-model:messageType="messageType"
           v-model:showCc="showCc"
           v-model:showBcc="showBcc"
-          v-model:mentions="mentions"
           @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
           :sendVoice="sendVoiceNote"
           @send="processSend"
@@ -119,8 +81,8 @@
     <div v-if="isCollapsed && !isEditorFullscreen" class="p-2">
       <Button
         type="button"
-        variant="outline"
-        class="w-full h-11 justify-start font-normal min-w-0"
+        variant="field"
+        class="chat-composer h-11 w-full min-w-0 justify-start rounded-full border-0"
         :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
         @click="expandComposer"
       >
@@ -151,7 +113,7 @@
         isChatLayout
           ? 'px-2 pb-2 pt-1 md:px-3 md:pb-3 md:pt-1.5'
           : [
-              'relative bg-card text-card-foreground box m-2 px-2 pt-2',
+              'chat-composer relative m-2 rounded-2xl p-2 md:m-3 md:mt-1.5',
               { '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }
             ]
       "
@@ -159,7 +121,6 @@
       <ReplyBoxContent
         ref="replyBoxContentRef"
         :isFullscreen="false"
-        :isSending="isSending"
         :isDraftLoading="isDraftLoading"
         :uploadingFiles="uploadingFiles"
         :uploadedFiles="mediaFiles"
@@ -175,7 +136,6 @@
         v-model:messageType="messageType"
         v-model:showCc="showCc"
         v-model:showBcc="showBcc"
-        v-model:mentions="mentions"
         @toggleFullscreen="isEditorFullscreen = !isEditorFullscreen"
         @minimize="toggleMinimize"
         :sendVoice="sendVoiceNote"
@@ -196,28 +156,24 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, toRaw, nextTick, onMounted, onUnmounted, shallowReactive } from 'vue'
+import { ref, watch, computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, reactive, shallowReactive } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { getTextFromHTML } from '@shared-ui/utils/string'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
 import { MACRO_CONTEXT } from '@main/constants/conversation'
-import { WHATSAPP_CHANNEL, isWhatsAppWindowOpen } from '@main/features/conversation/whatsappTemplate'
-import { whatsAppLinkedStatus } from '@main/features/conversation/useWhatsAppLinkedReady.js'
-import { isLinkedBlocked, linkedBlockLines } from '@main/features/conversation/whatsappLinkedBlock.js'
-import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
+import { WHATSAPP_CHANNEL } from '@main/features/conversation/whatsappTemplate'
+import { whatsAppMaxFileMB } from '@main/features/conversation/whatsappMedia'
 import { useUserStore } from '@main/stores/user'
-import { useDraftManager } from '@main/composables/useDraftManager'
+import { draftOf, returnToDraft, useDraftManager } from '@main/composables/useDraftManager'
 import api from '@main/api'
 import { useI18n } from 'vue-i18n'
 import { useConversationStore } from '@main/stores/conversation'
 import { useMessageActionsStore } from '@main/stores/messageActions'
 import { useInboxStore } from '@main/stores/inbox'
-import { useNotificationStore } from '@main/stores/notification'
+import { useOutboxStore } from '@main/stores/outbox'
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -227,23 +183,23 @@ import {
 import { Dialog, DialogContent } from '@shared-ui/components/ui/dialog'
 import { Button } from '@shared-ui/components/ui/button'
 import ToolApprovalDetails from '@/features/conversation/ToolApprovalDetails.vue'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import { useVisualViewportHeight } from '@main/composables/useVisualViewportHeight'
 import { useIsComposerCramped } from '@main/composables/useIsComposerCramped'
 import { useEmitter } from '@main/composables/useEmitter'
 import { useFileUpload } from '@main/composables/useFileUpload'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import ReplyBoxContent from '@/features/conversation/ReplyBoxContent.vue'
+import SendQuestions from '@/features/conversation/SendQuestions.vue'
 import { buildMediaItems } from '@/features/conversation/mediaItems'
-import { UserTypeAgent } from '@/constants/user'
 import { permissions as perms } from '@main/constants/permissions.js'
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
 const messageActions = useMessageActionsStore()
-const notificationStore = useNotificationStore()
 const inboxStore = useInboxStore()
+const outbox = useOutboxStore()
 const emitter = useEmitter()
 const userStore = useUserStore()
 const isCramped = useIsComposerCramped()
@@ -265,12 +221,12 @@ const localFiles = shallowReactive(new Map())
 // Setup file upload composable
 const {
   uploadingFiles,
-  upload: uploadMedia,
   handleFileUpload: _handleFileUpload,
   handleFileDelete,
   uploadFiles: _uploadFiles,
   cancelUpload,
   cancelUploads,
+  takeUploads,
   mediaFiles,
   clearMediaFiles,
   setMediaFiles
@@ -309,34 +265,12 @@ const discardMedia = () => {
   localFiles.clear()
 }
 
-// Meta's per-type upload caps, less the 2% headroom the backend applies. Mirrors maxMediaBytes in internal/inbox/channel/whatsapp.
-const WA_MAX_FILE_MB = { image: 5 * 0.98, video: 16 * 0.98, audio: 16 * 0.98, document: 100 * 0.98 }
-
-function waMediaType(contentType = '') {
-  if (['image/jpeg', 'image/png'].includes(contentType)) return 'image'
-  if (['video/mp4', 'video/3gpp', 'video/3gp'].includes(contentType)) return 'video'
-  if (contentType.startsWith('audio/')) return 'audio'
-  return 'document'
-}
-
-// WhatsApp takes one attachment per message, so a multi-file reply is sent as several messages, the caption riding the first.
-function buildWhatsAppReplyParts(content, files) {
-  const parts = []
-  let caption = content
-  if (hasTextContent.value && waMediaType(files[0].content_type) === 'audio') {
-    parts.push({ content: caption, attachments: [] })
-    caption = ''
-  }
-  files.forEach((file, i) => parts.push({ content: i === 0 ? caption : '', attachments: [file] }))
-  return parts
-}
-
 function validateWhatsAppFiles(files) {
   if (messageType.value === 'private_note') return files
   if (conversationStore.current?.inbox_channel !== WHATSAPP_CHANNEL) return files
   const valid = []
   for (const file of files) {
-    const maxMB = WA_MAX_FILE_MB[waMediaType(file.type)]
+    const maxMB = whatsAppMaxFileMB(file.type)
     if (file.size > maxMB * 1024 * 1024) {
       emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
         variant: 'destructive',
@@ -387,43 +321,96 @@ const {
   htmlContent,
   textContent,
   isLoading: isDraftLoading,
-  clearDraft,
-  loadedAttachments,
-  loadedMacroActions,
-  loadedMacroID
-} = useDraftManager(currentConversationUUID, messageType, mediaFiles)
+  takeDraft,
+  draftOpened
+} = useDraftManager(currentConversationUUID, messageType, { mediaFiles, setMediaFiles })
 
 // Rest of existing state
 const isEditorFullscreen = ref(false)
 const isMinimized = useStorage('replyBoxMinimized', false)
-const isSending = ref(false)
 const isGenerating = ref(false)
-const to = ref('')
-const cc = ref('')
-const bcc = ref('')
 const sendFrom = ref('')
 const senderPickedFor = ref(null)
-const showCc = ref(false)
-const showBcc = ref(false)
+
 const emailErrors = ref([])
+const recipients = reactive({ to: '', cc: '', bcc: '' })
+const shownRecipients = reactive({ cc: false, bcc: false })
+const touchedRecipients = new Set()
+// A recipient field, or whether it shows, as the agent changes it.
+const recipientModel = (state, name) =>
+  computed({
+    get: () => state[name],
+    set: (value) => {
+      touchedRecipients.add(name)
+      state[name] = value
+    }
+  })
+const to = recipientModel(recipients, 'to')
+const cc = recipientModel(recipients, 'cc')
+const bcc = recipientModel(recipients, 'bcc')
+const showCc = recipientModel(shownRecipients, 'cc')
+const showBcc = recipientModel(shownRecipients, 'bcc')
+
+const suggestRecipients = ({ replacing = false } = {}) => {
+  if (replacing) {
+    touchedRecipients.clear()
+    emailErrors.value = []
+  }
+  const suggested = {
+    to: conversationStore.currentTo,
+    cc: conversationStore.currentCC,
+    bcc: conversationStore.currentBCC
+  }
+  for (const [name, addresses] of Object.entries(suggested)) {
+    if (touchedRecipients.has(name)) continue
+    recipients[name] = addresses?.join(', ') || ''
+    if (name in shownRecipients) shownRecipients[name] = recipients[name].length > 0
+  }
+}
+
+const returnedRecipients = new Map()
+const restoreRecipients = (typed) => {
+  to.value = typed.to
+  cc.value = typed.cc
+  bcc.value = typed.bcc
+  showCc.value = typed.cc.length > 0
+  showBcc.value = typed.bcc.length > 0
+}
+
 const replyBoxContentRef = ref(null)
 const fullscreenContentRef = ref(null)
 const activeContentRef = () =>
   isEditorFullscreen.value ? fullscreenContentRef.value : replyBoxContentRef.value
-const showContactEmailWarning = ref(false)
-const showMissingTagsWarning = ref(false)
 const pendingToolApproval = ref(null)
 const pendingToolConversationUUID = ref('')
-const mentions = ref([])
 
 watch(currentConversationUUID, (uuid) => {
-  // An upload still running must not land in the next conversation's message.
-  cancelUploads()
   if (pendingToolApproval.value && pendingToolConversationUUID.value !== uuid) {
     pendingToolApproval.value = null
     pendingToolConversationUUID.value = ''
   }
 })
+
+// A file still uploading when the agent moves on lands in the draft it was picked for.
+let picksFor = null
+const landUploads = async () => {
+  const taken = takeUploads()
+  if (!picksFor) return
+  const { uuid, type } = picksFor
+  for (const { uploaded } of taken) {
+    const record = await uploaded
+    if (record) returnToDraft(uuid, type, draftOf({ files: [record] }), { after: true })
+  }
+}
+watch(
+  [currentConversationUUID, messageType],
+  ([uuid, type]) => {
+    landUploads()
+    picksFor = uuid ? { uuid, type } : null
+  },
+  { immediate: true }
+)
+onBeforeUnmount(landUploads)
 
 const runAiGeneration = async (requestFn) => {
   if (isGenerating.value || pendingToolApproval.value) return
@@ -490,9 +477,15 @@ const resolveGenerateToolApproval = async (approved) => {
 
 // Copilot's "Insert into reply" replaces the draft with its answer (already HTML from the panel),
 // forcing reply mode so a private note in progress does not silently receive customer-facing text.
-const handleCopilotInsertReply = (html) => {
+const handleCopilotInsertReply = async (html) => {
   if (!html || !canSendReply.value) return
-  if (messageType.value === 'private_note') messageType.value = 'reply'
+  const uuid = currentConversationUUID.value
+  if (messageType.value === 'private_note') {
+    messageType.value = 'reply'
+    // The note is saved and the reply's draft opens before the answer takes its place.
+    await draftOpened()
+    if (currentConversationUUID.value !== uuid || messageType.value !== 'reply') return
+  }
   isMinimized.value = false
   htmlContent.value = html
 }
@@ -568,50 +561,28 @@ const expandComposer = () => {
 
 const attachmentCount = computed(() => mediaFiles.value.length + uploadingFiles.value.length)
 
-const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck = false) => {
-  let hasMessageSendingErrored = false
+const sendQuestions = ref(null)
+const askBeforeSending = (question) => {
   isEditorFullscreen.value = false
+  return sendQuestions.value.ask(question)
+}
+watch(currentConversationUUID, () => sendQuestions.value?.dismiss())
 
-  const html = htmlContent.value
-  if (hasPendingInlineUpload(html)) return
-  const hasContent = hasTextContent.value || hasInlineImage(html) || mediaFiles.value.length > 0
-  const convUUID = conversationStore.current.uuid
-  // The agent can open another conversation while the send is in flight, and the editor then holds that conversation's draft.
-  const isConversationStillOpen = () => conversationStore.current?.uuid === convUUID
-  const macroID = conversationStore.getMacro(MACRO_CONTEXT.REPLY)?.id
-  const macroActions = conversationStore.getMacro(MACRO_CONTEXT.REPLY)?.actions || []
-  const isPrivate = messageType.value === 'private_note'
+/**
+ * Sends what is in the composer. It leaves at once, so the agent goes on writing, here or in another conversation,
+ * while the outbox delivers it. What fails comes back.
+ */
+const processSend = async () => {
+  const conversation = conversationStore.current
+  const type = messageType.value
+  const isPrivate = type === 'private_note'
+  if (!conversation?.uuid || !isAllowedMessageType(type) || isDraftLoading.value) return
+  if (hasPendingInlineUpload(htmlContent.value) || !hasSomethingToSend()) return
 
-  if ((isPrivate && !canSendPrivateNote.value) || (!isPrivate && !canSendReply.value)) return
+  if (!isPrivate && lacksPromptedTags(conversation) && !(await askBeforeSending('missingTags'))) return
 
-  const currentInbox = inboxStore.inboxes.find((i) => i.id === conversationStore.current.inbox_id)
-  if (
-    !isPrivate &&
-    !skipMissingTagsCheck &&
-    currentInbox?.prompt_tags_on_reply &&
-    !(conversationStore.current.tags?.length > 0)
-  ) {
-    showMissingTagsWarning.value = true
-    return
-  }
-
-  if (!isPrivate && conversationStore.current.inbox_channel === WHATSAPP_CHANNEL) {
-    if (!isWhatsAppWindowOpen(conversationStore.current)) {
-      const linked = await whatsAppLinkedStatus(conversationStore.current.inbox_id)
-      if (!linked.ready) {
-        // A restricted number sends only templates: say why, not just that the window closed.
-        emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-          variant: 'destructive',
-          description: isLinkedBlocked(linked)
-            ? linkedBlockLines(linked, t, formatMessageTimestamp).join(' ')
-            : t('conversation.whatsapp.error.windowClosed')
-        })
-        return
-      }
-    }
-  }
-
-  if (!isPrivate && conversationStore.current.inbox_channel === 'email') {
+  const isEmailReply = !isPrivate && conversation.inbox_channel === 'email'
+  if (isEmailReply) {
     // Require at least one recipient in `to`.
     if (!to.value.trim()) {
       emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
@@ -620,177 +591,78 @@ const processSend = async (skipContactEmailCheck = false, skipMissingTagsCheck =
       })
       return
     }
+    if (lacksContactEmail(conversation) && !(await askBeforeSending('contactEmail'))) return
+  }
 
-    // Warn if the contact's email is not in any recipient field.
-    if (!skipContactEmailCheck) {
-      const contactEmail = conversationStore.current.contact?.email?.toLowerCase()
-      if (contactEmail) {
-        const allRecipients = [to.value, cc.value, bcc.value].join(',').toLowerCase()
-        if (
-          !allRecipients
-            .split(',')
-            .map((e) => e.trim())
-            .includes(contactEmail)
-        ) {
-                showContactEmailWarning.value = true
-          return
+  const { id: macroID, actions: macroActions = [] } = conversationStore.getMacro(MACRO_CONTEXT.REPLY)
+  const typedRecipients = { ...recipients }
+  const replyTo = messageActions.getReplyTo(conversation.uuid)
+  const message = {
+    conversation,
+    type,
+    html: htmlContent.value,
+    text: textContent.value,
+    files: [
+      ...mediaFiles.value.map((record) => ({ record, file: localFiles.get(record.uuid) })),
+      ...takeUploads()
+    ],
+    macro: macroID > 0 ? { id: macroID, actions: [...macroActions] } : null,
+    recipients: isEmailReply
+      ? {
+          to: addressesIn(recipients.to),
+          cc: addressesIn(recipients.cc),
+          bcc: addressesIn(recipients.bcc),
+          from: sendFrom.value
         }
-      }
-    }
-  }
-  let tempUUIDs = []
-
-  // Add pending message to cache for instant display.
-  if (hasContent) {
-    const savedContent = htmlContent.value
-    const author = {
-      id: userStore.userID,
-      first_name: userStore.firstName,
-      last_name: userStore.lastName,
-      avatar_url: userStore.avatar,
-      type: 'agent'
-    }
-    const parsedTo =
-      !isPrivate && to.value
-        ? to.value
-            .split(',')
-            .map((e) => e.trim())
-            .filter(Boolean)
-        : []
-    const parsedCC =
-      !isPrivate && cc.value
-        ? cc.value
-            .split(',')
-            .map((e) => e.trim())
-            .filter(Boolean)
-        : []
-    const parsedBCC =
-      !isPrivate && bcc.value
-        ? bcc.value
-            .split(',')
-            .map((e) => e.trim())
-            .filter(Boolean)
-        : []
-    const meta = {}
-    if (parsedTo.length) meta.to = parsedTo
-    if (parsedCC.length) meta.cc = parsedCC
-    if (parsedBCC.length) meta.bcc = parsedBCC
-    if (!isPrivate && sendFrom.value) meta.send_from = sendFrom.value
-
-    const isWhatsAppReply =
-      !isPrivate && conversationStore.current.inbox_channel === WHATSAPP_CHANNEL
-    const parts =
-      isWhatsAppReply && mediaFiles.value.length
-        ? buildWhatsAppReplyParts(savedContent, mediaFiles.value)
-        : [{ content: savedContent, attachments: mediaFiles.value }]
-
-    // The quoted message goes with the first part, the one WhatsApp shows the quote on.
-    const replyTo = messageActions.getReplyTo(convUUID)
-
-    tempUUIDs = parts.map((part, i) =>
-      conversationStore.addPendingMessage(
-        convUUID,
-        part.content,
-        isPrivate,
-        author,
-        part.attachments,
-        i === 0 ? textContent.value : '',
-        i === 0 && replyTo ? { ...meta, reply_to: replyTo } : meta
-      )
-    )
-
-    // Clear editor immediately.
-    htmlContent.value = ''
-    if (replyTo) messageActions.cancelReply(convUUID)
-
-    isSending.value = true
-    for (const [i, part] of parts.entries()) {
-      try {
-        const response = await api.sendMessage(convUUID, {
-          sender_type: UserTypeAgent,
-          private: isPrivate,
-          message: part.content,
-          attachments: part.attachments.map((file) => file.id),
-          mentions: isPrivate ? mentions.value : [],
-          cc: parsedCC,
-          bcc: parsedBCC,
-          to: parsedTo,
-          echo_id: isPrivate ? '' : tempUUIDs[i],
-          send_from: isPrivate ? '' : sendFrom.value,
-          reply_to: i === 0 && replyTo ? replyTo.uuid : undefined
-        })
-
-        if (isPrivate && response?.data?.data) {
-          conversationStore.replacePendingMessage(convUUID, tempUUIDs[i], response.data.data)
-        }
-      } catch (error) {
-        hasMessageSendingErrored = true
-        // Drop the bubbles for everything still unsent. Parts already accepted stay in the timeline.
-        tempUUIDs.slice(i).forEach((uuid) => conversationStore.removePendingMessage(convUUID, uuid))
-        // Already-accepted attachments must not be resent on retry.
-        const sentIDs = new Set(parts.slice(0, i).flatMap((p) => p.attachments.map((f) => f.id)))
-        if (isConversationStillOpen()) {
-          if (sentIDs.size) setMediaFiles(mediaFiles.value.filter((f) => !sentIDs.has(f.id)))
-          if (i === 0) htmlContent.value = savedContent
-        }
-        if (i === 0) messageActions.restoreReply(convUUID, replyTo)
-        emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-          variant: 'destructive',
-          description: handleHTTPError(error).message
-        })
-        break
-      }
-    }
-
-    if (!hasMessageSendingErrored) {
-      notificationStore.markAssignmentAsReadForConversation(convUUID)
-    }
+      : null,
+    replyTo
   }
 
-  // Apply macro actions if any.
-  if (!hasMessageSendingErrored) {
-    if (macroID > 0) {
-      try {
-        await api.applyMacro(convUUID, macroID, macroActions)
-      } catch (error) {
-        emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-          variant: 'destructive',
-          description: handleHTTPError(error).message
-        })
-      }
-    }
-  }
+  takeDraft()
+  isEditorFullscreen.value = false
+  if (replyTo) messageActions.cancelReply(conversation.uuid)
+  if (isEmailReply) suggestRecipients({ replacing: true })
 
-  // Clear state on success.
-  if (!hasMessageSendingErrored) {
-    clearDraft(convUUID, isPrivate ? 'private_note' : 'reply')
-    if (isConversationStillOpen()) {
-      conversationStore.resetMacro(MACRO_CONTEXT.REPLY)
-      clearMediaFiles()
-      emailErrors.value = []
-      mentions.value = []
-    }
-  }
-  isSending.value = false
+  const sent = await outbox.send(message)
+  // The message came back: so do the recipients it was going to, now or when its conversation is opened again.
+  if (sent || !isEmailReply) return
+  if (currentConversationUUID.value === conversation.uuid) restoreRecipients(typedRecipients)
+  else returnedRecipients.set(conversation.uuid, typedRecipients)
 }
 
-// A recorded voice message: uploaded, then sent alone through the same checks as any reply.
-// Held back by a check (a closed window, missing tags), it waits on the send screen as a staged file.
-const sendVoiceNote = async (file) => {
-  const convUUID = conversationStore.current?.uuid
-  const record = await uploadMedia(file)
-  if (!record) return false
-  // The agent moved to another conversation while it uploaded: it was recorded for the first one.
-  if (conversationStore.current?.uuid !== convUUID) return true
-  localFiles.set(record.uuid, file)
-  // Sending from the start keeps the send screen from opening over the staged file.
-  isSending.value = true
-  setMediaFiles([...mediaFiles.value, record])
-  try {
-    await processSend()
-  } finally {
-    isSending.value = false
-  }
+const hasSomethingToSend = () =>
+  hasTextContent.value ||
+  hasInlineImage(htmlContent.value) ||
+  attachmentCount.value > 0 ||
+  conversationStore.getMacro(MACRO_CONTEXT.REPLY).actions?.length > 0
+
+const lacksPromptedTags = (conversation) =>
+  Boolean(inboxStore.inboxes.find((inbox) => inbox.id === conversation.inbox_id)?.prompt_tags_on_reply) &&
+  !(conversation.tags?.length > 0)
+
+const lacksContactEmail = (conversation) => {
+  const email = conversation.contact?.email?.toLowerCase()
+  return Boolean(email) && !Object.values(recipients).flatMap(addressesIn).some((address) => address.toLowerCase() === email)
+}
+
+const addressesIn = (list) =>
+  list
+    .split(',')
+    .map((address) => address.trim())
+    .filter(Boolean)
+
+// A recorded voice message goes out alone, to the conversation it was recorded in, whichever is open once its file is
+// made. Resolves to false when it stays with the recorder.
+const sendVoiceNote = async (recording) => {
+  const conversation = conversationStore.current
+  const type = messageType.value
+  const replyTo = messageActions.getReplyTo(conversation.uuid)
+  if (type === 'reply' && lacksPromptedTags(conversation) && !(await askBeforeSending('missingTags'))) return false
+
+  const file = await recording
+  if (!file) return true
+  if (replyTo) messageActions.cancelReply(conversation.uuid)
+  outbox.sendVoice({ conversation, type, replyTo }, file)
   return true
 }
 
@@ -829,54 +701,16 @@ watch(
   { immediate: true }
 )
 
-// Reset first so a loaded draft never inherits the previous conversation's macro (drafts store no message_content).
+// The recipients follow what the conversation suggests. A field the agent touched keeps what they left in it until the
+// message goes.
 watch(
-  [loadedMacroID, loadedMacroActions],
-  ([id, actions]) => {
-    conversationStore.resetMacro(MACRO_CONTEXT.REPLY)
-    if (id > 0)
-      conversationStore.setMacro({ id, actions: [...toRaw(actions)] }, MACRO_CONTEXT.REPLY)
-    else if (actions.length)
-      conversationStore.setMacroActions([...toRaw(actions)], MACRO_CONTEXT.REPLY)
-  },
-  { deep: true }
-)
-
-/**
- * Watch for loaded attachments from draft and restore them to mediaFiles.
- */
-watch(
-  loadedAttachments,
-  (attachments) => {
-    setMediaFiles([...attachments])
-  },
-  { deep: true }
-)
-
-// Initialize to, cc, and bcc fields with the current conversation's values.
-watch(
-  () => conversationStore.currentCC,
-  (newVal) => {
-    cc.value = newVal?.join(', ') || ''
-    showCc.value = cc.value.length > 0
-  },
-  { deep: true, immediate: true }
-)
-
-watch(
-  () => conversationStore.currentTo,
-  (newVal) => {
-    to.value = newVal?.join(', ') || ''
+  [currentConversationUUID, () => conversationStore.currentTo, () => conversationStore.currentCC, () => conversationStore.currentBCC],
+  ([uuid], [previousUUID]) => {
+    suggestRecipients({ replacing: uuid !== previousUUID })
+    if (!returnedRecipients.has(uuid)) return
+    restoreRecipients(returnedRecipients.get(uuid))
+    returnedRecipients.delete(uuid)
   },
   { immediate: true }
-)
-
-watch(
-  () => conversationStore.currentBCC,
-  (newVal) => {
-    bcc.value = newVal?.join(', ') || ''
-    showBcc.value = bcc.value.length > 0
-  },
-  { deep: true, immediate: true }
 )
 </script>

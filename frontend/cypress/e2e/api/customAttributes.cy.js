@@ -86,8 +86,7 @@ describe('API: custom attributes', () => {
     })
   })
 
-  // An omitted values array reaches Postgres as NULL and 500s on the NOT NULL column.
-  it.skip('defaults values to an empty array when omitted', () => {
+  it('defaults values to an empty array when omitted', () => {
     create({
       name: 'X', description: 'd', applies_to: 'conversation', key: `${key}_noval`, data_type: 'text'
     }).then(({ status, body }) => {
@@ -97,8 +96,7 @@ describe('API: custom attributes', () => {
     })
   })
 
-  // Data_type is a free-text column with no validation, so garbage is stored.
-  it.skip('rejects an unknown data type', () => {
+  it('rejects an unknown data type', () => {
     create({
       name: 'X', description: 'd', applies_to: 'conversation', key: `${key}_baddt`, data_type: 'nonsense', values: []
     }, { failOnStatusCode: false }).then(({ status, body }) => {
@@ -107,8 +105,7 @@ describe('API: custom attributes', () => {
     })
   })
 
-  // Applies_to is a free-text column with no validation, so garbage is stored.
-  it.skip('rejects an unknown applies_to', () => {
+  it('rejects an unknown applies_to', () => {
     create({
       name: 'X', description: 'd', applies_to: 'nonsense', key: `${key}_badat`, data_type: 'text', values: []
     }, { failOnStatusCode: false }).then(({ status, body }) => {

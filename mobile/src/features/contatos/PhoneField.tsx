@@ -95,7 +95,7 @@ const useStyles = createStyles((colors) => ({
     gap: space(1.5),
     paddingRight: space(3),
     borderRightWidth: 0.5,
-    borderRightColor: colors.input
+    borderRightColor: colors.border
   },
   pressed: { opacity: 0.6 },
   number: { flex: 1, marginTop: 0 }

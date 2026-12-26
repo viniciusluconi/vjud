@@ -57,7 +57,8 @@ const OPTIONS: CalculationOptions = {
         inicio: '2024-08',
         fim: '2026-12',
         ultimo_valor: 0.466737,
-        fonte: 'BCB/SGS 29543'
+        fonte: 'BCB/SGS 29543',
+        falhou: false
       },
       {
         serie: 'selic',
@@ -66,10 +67,12 @@ const OPTIONS: CalculationOptions = {
         inicio: null,
         fim: null,
         ultimo_valor: null,
-        fonte: null
+        fonte: null,
+        falhou: false
       }
     ],
-    atualizado_em: null
+    atualizado_em: null,
+    atualizando: false
   }
 }
 
@@ -370,6 +373,39 @@ test('only who may write asks for new indexes', async () => {
   expect(button('Calcular')).toBeEnabled()
 })
 
+test('the indexes are read until their update is over, and the ones left behind say so', async () => {
+  jest.useFakeTimers()
+  const [rate, selic] = OPTIONS.status_indices.series
+  let status = OPTIONS.status_indices
+  const asked = await open({
+    [`GET ${BASE}/calculo/opcoes`]: () => ({ ...OPTIONS, status_indices: status }),
+    [`POST ${BASE}/indices/atualizar`]: () => {
+      status = { ...status, atualizando: true }
+      return true
+    }
+  })
+  const reads = () => asked.filter(({ what }) => what.endsWith('/calculo/opcoes')).length
+  const wait = (time: number) => act(() => jest.advanceTimersByTimeAsync(time))
+  // With what the answer takes to arrive.
+  const CHECK = 3100
+  const before = reads()
+  await press('Atualizar')
+  await wait(CHECK)
+  expect(reads()).toBe(before + 1)
+  expect(button('Atualizar')).toBeDisabled()
+
+  status = { ...status, atualizando: false, series: [{ ...rate!, falhou: true }, selic!] }
+  await wait(CHECK)
+  expect(button('Atualizar')).toBeEnabled()
+  expect(notices()).toContain('Nem todos os índices foram atualizados. Veja quais na lista.')
+  const failed = 'A última atualização falhou. O Viajud tenta de novo sozinho.'
+  expect(screen.getAllByText(failed)).toHaveLength(1)
+  expect(button(/^Ver a tabela: Taxa legal .* A última atualização falhou/)).toBeEnabled()
+  await wait(60_000)
+  expect(reads()).toBe(before + 2)
+  jest.useRealTimers()
+})
+
 test('without the options there is a way to try again', async () => {
   signInAs(['viajud:read'])
   let failing = true
@@ -393,7 +429,7 @@ test('a lost connection is told, and nothing is sent again by itself', async () 
     }
   })
   await press('Calcular')
-  await waitFor(() => expect(notices()).toEqual(['Sem resposta do Vjud. Confira a sua conexão.']))
+  await waitFor(() => expect(notices()).toEqual(['Sem resposta do VJud. Confira a sua conexão.']))
   expect(asked.filter(({ what }) => what === CALCULATE)).toHaveLength(1)
 })
 

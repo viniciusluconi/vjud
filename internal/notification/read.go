@@ -66,5 +66,9 @@ func CanReceiveReply(agent umodels.User, nType models.NotificationType, assigned
 	if nType == models.NotificationTypeNewReplyParticipating {
 		return participating && assignedUserID.Int != agent.ID
 	}
+	// A conversation nobody took is everyone's to answer.
+	if nType == models.NotificationTypeNewReply && !assignedUserID.Valid {
+		return true
+	}
 	return assignedUserID.Valid && assignedUserID.Int == agent.ID
 }

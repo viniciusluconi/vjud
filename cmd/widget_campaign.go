@@ -287,8 +287,10 @@ func validateWidgetFeatures(app *App, config livechat.Config) error {
 	if _, err := parseCampaignCooldown(config.CampaignCooldown); err != nil {
 		return campaignInputError(app)
 	}
+	// What was deleted after it was chosen here must not block the rest of the form: the chat goes on without the help
+	// center or the team, and a message without its sender stays hidden.
 	if config.Help.HelpCenterID > 0 {
-		if _, err := app.helpcenter.GetHelpCenterByID(config.Help.HelpCenterID); err != nil {
+		if _, err := app.helpcenter.GetHelpCenterByID(config.Help.HelpCenterID); isInternalError(err) {
 			return err
 		}
 	}
@@ -305,13 +307,11 @@ func validateWidgetFeatures(app *App, config livechat.Config) error {
 			return campaignInputError(app)
 		}
 		ids[campaign.ID] = true
-		// A sender deleted after the campaign was saved must not block the rest of the form. The campaign stays hidden without one.
-		var envErr envelope.Error
-		if _, err := campaignSender(app, campaign.SenderID); err != nil && !(errors.As(err, &envErr) && envErr.ErrorType == envelope.NotFoundError) {
+		if _, err := campaignSender(app, campaign.SenderID); isInternalError(err) {
 			return err
 		}
 		if campaign.TeamID > 0 {
-			if _, err := app.team.Get(campaign.TeamID); err != nil {
+			if _, err := app.team.Get(campaign.TeamID); isInternalError(err) {
 				return err
 			}
 		}
@@ -320,6 +320,12 @@ func validateWidgetFeatures(app *App, config livechat.Config) error {
 		}
 	}
 	return nil
+}
+
+// isInternalError tells a failure of the server from the answer that something does not exist.
+func isInternalError(err error) bool {
+	var envErr envelope.Error
+	return err != nil && (!errors.As(err, &envErr) || envErr.ErrorType == envelope.GeneralError)
 }
 
 func parseCampaignCooldown(value string) (time.Duration, error) {

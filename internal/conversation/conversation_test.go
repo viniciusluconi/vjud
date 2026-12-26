@@ -3,6 +3,7 @@ package conversation
 import (
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/csat"
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/inbox"
+	slaModels "github.com/abhinavxd/libredesk/internal/sla/models"
 	tmodels "github.com/abhinavxd/libredesk/internal/team/models"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	"github.com/abhinavxd/libredesk/internal/user"
@@ -22,6 +24,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/ws"
 	wsmodels "github.com/abhinavxd/libredesk/internal/ws/models"
 	"github.com/jmoiron/sqlx/types"
+	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/logf"
 )
 
@@ -416,6 +419,91 @@ func TestUnassignOpenUnassignsEachOpenConversation(t *testing.T) {
 	if len(webhooks.events) != 2 {
 		t.Fatalf("unassigned events = %d, want none added for conversations left alone", len(webhooks.events))
 	}
+
+	// A reply gives the conversation back only when its agent is away and reassigning.
+	assignee := func(uuid string) (id int) {
+		if err := db.Get(&id, `SELECT COALESCE(assigned_user_id, 0) FROM conversations WHERE uuid = $1`, uuid); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	for status, back := range map[string]bool{umodels.Online: false, umodels.AwayManual: false, umodels.AwayAndReassigning: true} {
+		var agentID int
+		if err := db.Get(&agentID, `INSERT INTO users (type, email, first_name, last_name, availability_status) VALUES ('agent', $1 || '@example.com', 'Agent', '', $1::user_availability_status) RETURNING id`, status); err != nil {
+			t.Fatal(err)
+		}
+		var uuid string
+		if err := db.Get(&uuid, `INSERT INTO conversations (contact_id, inbox_id, status_id, assigned_user_id)
+		VALUES ($1, $2, (SELECT id FROM conversation_statuses WHERE name = 'Open'), $3) RETURNING uuid`, contact, inboxID, agentID); err != nil {
+			t.Fatal(err)
+		}
+		m.unassignIfReassigning(uuid, umodels.User{})
+		if got := assignee(uuid); (got == 0) != back {
+			t.Errorf("assignee of an agent who is %s = %d, want given back %v", status, got, back)
+		}
+	}
+}
+
+type slaStartRecorder struct {
+	slaStore
+	start time.Time
+}
+
+func (s *slaStartRecorder) ApplySLA(start time.Time, _, _, _ int) (slaModels.SLAPolicy, error) {
+	s.start = start
+	return slaModels.SLAPolicy{}, errors.New("only the start matters here")
+}
+
+// A customer who writes to an old conversation gets the whole time of the policy, not a deadline that passed long ago.
+func TestSLACountsFromTheMessageWaiting(t *testing.T) {
+	lo := logf.New(logf.Opts{Level: logf.FatalLevel})
+	recorder := &slaStartRecorder{}
+	m := &Manager{lo: &lo, i18n: testutil.NewI18n(t), slaStore: recorder}
+	created, waiting := time.Now().AddDate(-1, 0, 0), time.Now().Add(-5*time.Minute)
+
+	m.ApplySLA(models.Conversation{CreatedAt: created, WaitingSince: null.TimeFrom(waiting)}, 1, umodels.User{})
+	if !recorder.start.Equal(waiting) {
+		t.Fatalf("deadlines start at %v, want the message waiting at %v", recorder.start, waiting)
+	}
+	m.ApplySLA(models.Conversation{CreatedAt: created}, 1, umodels.User{})
+	if time.Since(recorder.start) > time.Minute {
+		t.Fatalf("deadlines start at %v, want now", recorder.start)
+	}
+}
+
+// A rule that assigns the team runs again at every message.
+func TestSameTeamLeavesNoLineInTheThread(t *testing.T) {
+	db := testutil.NewDB(t, "same_team")
+	lo := logf.New(logf.Opts{Level: logf.FatalLevel})
+	m := &Manager{db: db, lo: &lo, i18n: testutil.NewI18n(t)}
+	if err := dbutil.ScanSQLFile("queries.sql", &m.q, db, efs); err != nil {
+		t.Fatal(err)
+	}
+	var contact, inboxID, team, lines int
+	var uuid string
+	for _, row := range []struct {
+		dest  any
+		query string
+		args  []any
+	}{
+		{&contact, `INSERT INTO users (type, first_name, last_name) VALUES ('contact', 'Contact', '') RETURNING id`, nil},
+		{&inboxID, `INSERT INTO inboxes (name, channel) VALUES ('Inbox', 'email') RETURNING id`, nil},
+		{&team, `INSERT INTO teams (name, conversation_assignment_type) VALUES ('Team', 'Manual') RETURNING id`, nil},
+	} {
+		if err := db.Get(row.dest, row.query, row.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Get(&uuid, `INSERT INTO conversations (contact_id, inbox_id, status_id, assigned_team_id)
+		VALUES ($1, $2, (SELECT id FROM conversation_statuses WHERE name = 'Open'), $3) RETURNING uuid`, contact, inboxID, team); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UpdateConversationTeamAssignee(uuid, team, umodels.User{ID: contact}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Get(&lines, `SELECT COUNT(*) FROM conversation_messages`); err != nil || lines != 0 {
+		t.Fatalf("lines in the thread = %d, %v, want none", lines, err)
+	}
 }
 
 func TestConversationListPaginationBeforeDetails(t *testing.T) {
@@ -609,7 +697,7 @@ func TestConversationListPaginationBeforeDetails(t *testing.T) {
 		}
 	}
 	for _, orderBy := range []string{"conversations.id; SELECT 1", "missing.column"} {
-		if _, _, err := m.makeConversationsListQuery(agent, agent, nil /** teamIDs **/, []string{models.AllConversations}, m.q.GetConversations, "desc", orderBy, 1 /** page **/, 2 /** pageSize **/, closedFilter); err == nil {
+		if _, _, err := m.makeConversationsListQuery(agent, agent, nil /** teamIDs **/, []string{models.AllConversations}, false /** unreadOnly **/, m.q.GetConversations, "desc", orderBy, 1 /** page **/, 2 /** pageSize **/, closedFilter); err == nil {
 			t.Fatalf("invalid ordering accepted: %s", orderBy)
 		}
 	}
@@ -623,7 +711,7 @@ func TestConversationListPaginationBeforeDetails(t *testing.T) {
 	}
 	for _, listType := range []string{models.AllConversations, models.AssignedConversations, models.MentionedConversations, models.UnassignedConversations, models.TeamUnassignedConversations, models.TeamAllConversations} {
 		t.Run(listType+" plan", func(t *testing.T) {
-			query, args, err := m.makeConversationsListQuery(agent, agent, []int{team}, []string{listType}, m.q.GetConversations, "desc", "", 1 /** page **/, 2 /** pageSize **/, closedFilter)
+			query, args, err := m.makeConversationsListQuery(agent, agent, []int{team}, []string{listType}, false /** unreadOnly **/, m.q.GetConversations, "desc", "", 1 /** page **/, 2 /** pageSize **/, closedFilter)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -672,7 +760,7 @@ func TestConversationListPaginationBeforeDetails(t *testing.T) {
 	if _, err := db.Exec(`UPDATE conversations SET last_message_at = NULL WHERE subject = '64'`); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := m.GetAllConversationsList(agent, "desc", "", closedFilter, 32 /** page **/, 2 /** pageSize **/)
+	rows, err := m.GetConversations(agent, 0, nil /** teamIDs **/, []string{models.AllConversations}, "desc", "", closedFilter, 32 /** page **/, 2 /** pageSize **/)
 	if err != nil {
 		t.Fatal(err)
 	}

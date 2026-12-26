@@ -9,14 +9,12 @@
           @import-complete="getData"
         >
           <template #csv-example>
-            <div class="bg-muted p-3 rounded-md text-xs font-mono overflow-x-auto leading-relaxed">
-              <div>first_name,last_name,email,roles,teams</div>
-              <div>John,Doe,john@example.com,Agent,Sales</div>
-              <div>Jane,Smith,jane@example.com,Admin,Support</div>
-              <div>Bob,Test,bob@example.com,"Agent,Admin",Support</div>
-            </div>
+            <pre
+              class="overflow-x-auto rounded-lg bg-muted px-4 py-3 font-mono text-xs leading-relaxed"
+              >{{ $t('importer.agentExample') }}</pre
+            >
             <p class="text-xs mt-2 text-muted-foreground">
-              {{ $t('importer.agentCaseSensitiveNote') }}
+              {{ $t('importer.agentNamesNote') }}
             </p>
           </template>
         </Importer>

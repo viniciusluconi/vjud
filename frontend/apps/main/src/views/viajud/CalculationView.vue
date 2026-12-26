@@ -52,8 +52,8 @@ import ViajudPage from '@main/features/viajud/components/ViajudPage.vue'
 import { errorMessage, useViajudToast } from '@main/features/viajud/composables/useViajudToast'
 import { calculationPayload, newCalculation } from '@main/features/viajud/lib/calculation'
 
-// The update runs on the server and gives no notice of its end, so the tables are read again after it.
-const INDEX_UPDATE_MS = 30_000
+// The update runs on the server and gives no notice of its end, so the tables are read until it is over.
+const INDEX_CHECK_MS = 3000
 
 const { t } = useI18n()
 const store = useViajudStore()
@@ -76,7 +76,10 @@ const load = async () => {
   }
 }
 onMounted(load)
-onBeforeUnmount(() => clearTimeout(updateTimer))
+onBeforeUnmount(() => {
+  updating.value = false
+  clearTimeout(updateTimer)
+})
 
 const run = async (kind, request, read) => {
   if (running.value) return
@@ -104,15 +107,23 @@ const createDocument = () =>
 const clear = () =>
   Object.assign(calculation, { form: newCalculation(options.value), result: null, files: [] })
 
+const followUpdate = () => {
+  updateTimer = setTimeout(async () => {
+    await load()
+    if (!updating.value) return
+    const { atualizando, series } = options.value.status_indices
+    if (atualizando) return followUpdate()
+    updating.value = false
+    if (series.some((one) => one.falhou)) toast.error(t('viajud.indexes.updateFailed'))
+  }, INDEX_CHECK_MS)
+}
+
 const updateIndexes = async () => {
   updating.value = true
   try {
     await api.updateIndexes()
     toast.info(t('viajud.indexes.updating'))
-    updateTimer = setTimeout(async () => {
-      await load()
-      updating.value = false
-    }, INDEX_UPDATE_MS)
+    followUpdate()
   } catch (failure) {
     updating.value = false
     toast.error(failure)

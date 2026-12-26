@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -20,6 +21,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat"
 	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
+	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	wtmodels "github.com/abhinavxd/libredesk/internal/whatsapp/template/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -164,9 +166,21 @@ func validateWhatsAppCredentials(r *fastglue.Request, app *App, inb imodels.Inbo
 		return envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.error.invalidConfig"), nil)
 	}
 	if err := app.whatsappClient.ValidateCredentials(r.RequestCtx, cfg.Account()); err != nil {
-		return envelope.NewError(envelope.InputError, app.i18n.Ts("admin.inbox.whatsapp.error.credentialCheckFailed", "error", err.Error()), nil)
+		app.lo.Error("error checking whatsapp credentials", "phone_number_id", cfg.PhoneNumberID, "waba_id", cfg.WABAID, "error", err)
+		return envelope.NewError(envelope.InputError, metaRefusal(app, "admin.inbox.whatsapp.error.credentialCheckFailed", err), nil)
 	}
 	return nil
+}
+
+// metaRefusal tells the admin what Meta said about a connection, in the text of key.
+func metaRefusal(app *App, key string, err error) string {
+	if errors.Is(err, whatsapp.ErrPhoneNumberNotInWABA) {
+		return app.i18n.T("admin.inbox.whatsapp.error.numberOfOtherAccount")
+	}
+	if refused, ok := errors.AsType[*whatsapp.MetaAPIError](err); ok {
+		return app.i18n.Ts(key, "error", refused.Error())
+	}
+	return app.i18n.T("admin.whatsappTemplates.error.metaUnreachable")
 }
 
 // ensureWhatsAppCSATTemplate reconciles the inbox's reserved CSAT template on Meta. A language change creates a fresh one. Approval arrives via webhook/sync.
@@ -487,6 +501,11 @@ func validateInbox(app *App, inbox imodels.Inbox, isUpdate bool) error {
 	if inbox.Channel == "" {
 		return envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.empty", "name", "channel"), nil)
 	}
+	switch inbox.Channel {
+	case email.ChannelEmail, livechat.ChannelLiveChat, whatsappChannel.ChannelWhatsApp:
+	default:
+		return envelope.NewError(envelope.InputError, app.i18n.Ts("validation.invalidFields", "name", "`channel`"), nil)
+	}
 
 	// Live credential check against Meta runs in the handler where request context is available.
 	if inbox.Channel == whatsappChannel.ChannelWhatsApp {
@@ -525,7 +544,7 @@ func validateInbox(app *App, inbox imodels.Inbox, isUpdate bool) error {
 		}
 		// ShowOfficeHoursAfterAssignment cannot be enabled if ShowOfficeHoursInChat is disabled
 		if config.ShowOfficeHoursAfterAssignment && !config.ShowOfficeHoursInChat {
-			return envelope.NewError(envelope.InputError, "`show_office_hours_after_assignment` cannot be enabled when `show_office_hours_in_chat` is disabled", nil)
+			return envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.livechat.officeHoursNeedChat"), nil)
 		}
 		// Validate continuity settings - required when linked email inbox is set.
 		if inbox.LinkedEmailInboxID.Valid && inbox.LinkedEmailInboxID.Int > 0 {
@@ -657,17 +676,11 @@ func validateInbox(app *App, inbox imodels.Inbox, isUpdate bool) error {
 		// Validate linked email inbox if specified
 		if inbox.LinkedEmailInboxID.Valid {
 			linkedInbox, err := app.inbox.GetDBRecord(int(inbox.LinkedEmailInboxID.Int))
-			if err != nil {
-				return envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.somethingWentWrong"), nil)
+			if isInternalError(err) {
+				return err
 			}
-			// Ensure linked inbox is an email channel
-			if linkedInbox.Channel != "email" {
-				return envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.somethingWentWrong"), nil)
-			}
-			// Ensure linked inbox is enabled
-			if !linkedInbox.Enabled {
-				return envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.somethingWentWrong"), nil)
-
+			if err != nil || linkedInbox.Channel != "email" || !linkedInbox.Enabled {
+				return envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.livechat.linkedInboxGone"), nil)
 			}
 		}
 	}

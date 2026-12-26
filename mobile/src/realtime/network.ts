@@ -1,4 +1,5 @@
 import * as Network from 'expo-network'
+import { useEffect, useEffectEvent } from 'react'
 import { create } from 'zustand'
 
 interface NetworkState {
@@ -9,6 +10,15 @@ interface NetworkState {
 export const useNetwork = create<NetworkState>(() => ({ online: true }))
 
 export const isOnline = () => useNetwork.getState().online
+
+/** useBackOnline calls `again` when the phone finds a network, for what could not be shown without one. */
+export function useBackOnline(again: () => void) {
+  const online = useNetwork((state) => state.online)
+  const call = useEffectEvent(again)
+  useEffect(() => {
+    if (online) call()
+  }, [online])
+}
 
 const read = (state: Network.NetworkState) => {
   // `isInternetReachable` starts unknown and is false behind some office networks: only its absence counts.

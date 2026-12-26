@@ -81,8 +81,7 @@ describe('API: sso providers', () => {
     })
   })
 
-  // Backend accepts a blank name and creates a nameless provider.
-  it.skip('rejects a create with no name', () => {
+  it('rejects a create with no name', () => {
     cy.api('POST', '/api/v1/oidc', {
       name: '',
       provider_url: 'https://accounts.google.com',

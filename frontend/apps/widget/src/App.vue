@@ -63,6 +63,7 @@ const customColorStyle = computed(() => {
   const colors = widgetStore.branding?.colors
   if (colors?.primary) {
     style['--primary'] = hexToHSL(colors.primary)
+    style['--primary-text'] = hexToHSL(colors.primary)
     style['--primary-foreground'] = getContrastingHSL(colors.primary)
   }
   return style

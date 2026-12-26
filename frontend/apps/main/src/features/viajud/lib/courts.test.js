@@ -23,8 +23,17 @@ describe('courts', () => {
     expect(listState(undefined)).toBe('missing')
     expect(listState(list({ atualizando: true }))).toBe('reading')
     expect(listState(list({ mensagem: 'erro' }))).toBe('failed')
+    expect(listState(list({ mensagem: 'parcial', atualizado_em: '2026-12-22T10:00:00Z' }))).toBe(
+      'partial'
+    )
     expect(listState(list({ atualizado_em: '2026-12-22T10:00:00Z' }))).toBe('read')
     expect(listState(list({}))).toBe('unread')
+  })
+
+  it('tells what reads the courts being out of reach from a court without an access', () => {
+    const last = { atualizado_em: '2026-12-22T10:00:00Z', mensagem: '3 processo(s)' }
+    expect(listState({ ...last, navegador: null })).toBe('silent')
+    expect(listState({ ...last, navegador: { configurado: false } })).toBe('missing')
   })
 
   it('finds the next automatic reading', () => {

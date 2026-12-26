@@ -17,6 +17,7 @@ import (
 	authzmodels "github.com/abhinavxd/libredesk/internal/authz/models"
 	automodels "github.com/abhinavxd/libredesk/internal/automation/models"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
+	"github.com/abhinavxd/libredesk/internal/countries"
 	"github.com/abhinavxd/libredesk/internal/inbox"
 	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	imodels "github.com/abhinavxd/libredesk/internal/inbox/models"
@@ -131,7 +132,10 @@ func (t *junoTurn) needConfirmation(actions []*junoAction) ([]*junoAction, strin
 // cleared counts the people an action writes to. A list the agent confirmed starts the count again.
 func (t *junoTurn) cleared(action *junoAction, confirmed bool) {
 	if confirmed {
-		t.recipients = nil
+		// A yes to a deletion or to a filing says nothing about writing to people.
+		if len(action.recipients) > 0 {
+			t.recipients = nil
+		}
 		return
 	}
 	if t.recipients == nil {
@@ -155,7 +159,11 @@ func (t *junoTurn) act(ctx context.Context, _ json.RawMessage) (string, error) {
 	step := action.step(jmodels.StepDone)
 	step.ID, step.At, step.Label = t.msg.Steps[i].ID, t.msg.Steps[i].At, action.done
 	if err != nil {
-		step.Status, step.Label, step.Detail = jmodels.StepFailed, action.title, junoToolError(t.app, err)
+		step.Status, step.Label = jmodels.StepFailed, action.title
+		var usage junoUsageError
+		if !errors.As(err, &usage) {
+			step.Detail = junoToolError(t.app, err)
+		}
 	}
 	t.msg.Steps[i] = step
 	t.save()
@@ -204,6 +212,8 @@ type junoDestination struct {
 	contact        umodels.User
 	phone, country string
 	name           string
+	// address is the number or e-mail it goes to, as the agent reads it.
+	address string
 	// person tells one recipient from another.
 	person string
 }
@@ -214,6 +224,41 @@ func (d junoDestination) conversation() (id, number string) {
 		return "", ""
 	}
 	return d.conv.UUID, d.conv.ReferenceNumber
+}
+
+// whereItGoes tells people of the same name apart on the card the agent confirms.
+func (t *junoTurn) whereItGoes(d junoDestination) []jmodels.ApprovalField {
+	var fields []jmodels.ApprovalField
+	if d.address != "" {
+		name := "phone_number"
+		if d.inbox.Channel == inbox.ChannelEmail {
+			name = "email"
+		}
+		fields = append(fields, t.field(name, d.address))
+	}
+	if _, number := d.conversation(); number != "" {
+		fields = append(fields, t.field("conversation", "#"+number))
+	}
+	return fields
+}
+
+// addressOf returns where a contact gets the messages of a channel, or nothing when only WhatsApp knows it.
+func (t *junoTurn) addressOf(channel string, contactID int, email, phone, country string) string {
+	switch channel {
+	case inbox.ChannelEmail:
+		return email
+	case whatsappChannel.ChannelWhatsApp:
+		number, err := t.app.user.GetChannelIdentity(contactID, channel)
+		if err != nil || strings.Contains(number, ".") {
+			// Somebody who hides the number is known by an ID.
+			return ""
+		}
+		if number == "" {
+			number, _ = stringutil.WhatsAppPhoneForDialCode(phone, countries.DialCodeForISO(country))
+		}
+		return stringutil.FormatWhatsAppNumber(number)
+	}
+	return ""
 }
 
 const targetParams = `
@@ -338,7 +383,8 @@ func (t *junoTurn) destination(in junoTarget) (junoDestination, error) {
 			}
 		}
 		out.person = "phone:" + number
-		out.name = cmp.Or(strings.TrimSpace(in.Name), stringutil.FormatWhatsAppNumber(number))
+		out.address = stringutil.FormatWhatsAppNumber(number)
+		out.name = cmp.Or(strings.TrimSpace(in.Name), out.address)
 	}
 	if contactID == 0 {
 		return out, t.can(authzmodels.PermContactsWrite)
@@ -362,6 +408,7 @@ func (t *junoTurn) destination(in junoTarget) (junoDestination, error) {
 	out.contact, out.phone, out.country = contact, "", ""
 	out.name = cmp.Or(strings.TrimSpace(contact.FullName()), out.name, "#"+strconv.Itoa(contactID))
 	out.person = "contact:" + strconv.Itoa(contactID)
+	out.address = t.addressOf(box.Channel, contactID, contact.Email.String, contact.PhoneNumber.String, contact.PhoneNumberCountryCode.String)
 	return out, nil
 }
 
@@ -370,7 +417,9 @@ func (t *junoTurn) toConversation(conv cmodels.Conversation) (junoDestination, e
 	if err != nil {
 		return junoDestination{}, err
 	}
-	return junoDestination{conv: &conv, inbox: box, name: contactLabel(conv), person: "contact:" + strconv.Itoa(conv.ContactID)}, nil
+	to := junoDestination{conv: &conv, inbox: box, name: contactLabel(conv), person: "contact:" + strconv.Itoa(conv.ContactID)}
+	to.address = t.addressOf(box.Channel, conv.ContactID, conv.Contact.Email.String, conv.Contact.PhoneNumber.String, conv.Contact.PhoneNumberCountryCode.String)
+	return to, nil
 }
 
 // filesToSend checks the files a message takes. Copies are only made when it goes out.
@@ -412,6 +461,14 @@ func (t *junoTurn) prepareMessage(_ context.Context, args json.RawMessage) (*jun
 	if err != nil {
 		return nil, err
 	}
+	if to.inbox.Channel == whatsappChannel.ChannelWhatsApp {
+		// Found out later, the text would have gone out alone.
+		for _, f := range files {
+			if err := whatsappChannel.RejectMedia(f.Filename, f.ContentType, f.Size); err != nil {
+				return nil, usageError("nothing was sent: %s", err)
+			}
+		}
+	}
 	replyTo := ""
 	if in.ReplyTo > 0 {
 		ref, ok := t.seen[in.ReplyTo]
@@ -424,15 +481,15 @@ func (t *junoTurn) prepareMessage(_ context.Context, args json.RawMessage) (*jun
 		tool: "send_message", text: in.Text, recipients: []string{to.person},
 		title:  t.app.i18n.Ts("juno.action.sendMessage.title", "name", to.name),
 		done:   t.app.i18n.Ts("juno.action.sendMessage.done", "name", to.name),
-		fields: t.fileNames(files),
+		fields: append(t.whereItGoes(to), t.fileNames(files)...),
 	}
 	action.conversation, action.number = to.conversation()
 	if in.Subject != "" {
 		action.fields = append(action.fields, t.field("subject", in.Subject))
 	}
 	action.run = func(ctx context.Context, action *junoAction) (string, error) {
-		text := in.Text
-		if to.conv == nil {
+		text, started := in.Text, to.conv == nil
+		if started {
 			body := t.newConversation(to)
 			switch to.inbox.Channel {
 			case whatsappChannel.ChannelWhatsApp:
@@ -474,8 +531,11 @@ func (t *junoTurn) prepareMessage(_ context.Context, args json.RawMessage) (*jun
 			}
 			id, err := t.sendToConversation(ctx, to.conv.UUID, batch, body)
 			if err != nil {
-				if i > 0 {
-					return "", usageError("only %d of %d files went out: %s", i, len(files), junoToolError(t.app, err))
+				switch {
+				case i > 0:
+					return "", usageError("only %d of %d files went out, and the text did too, in conversation #%s: %s", i, len(files), to.conv.ReferenceNumber, junoToolError(t.app, err))
+				case started:
+					return "", usageError("the text already went out, starting conversation #%s. Only the files are missing: %s", to.conv.ReferenceNumber, junoToolError(t.app, err))
 				}
 				return "", err
 			}
@@ -643,7 +703,7 @@ func (t *junoTurn) prepareTemplate(_ context.Context, args json.RawMessage) (*ju
 		tool: "send_template", text: text, recipients: []string{to.person},
 		title:  t.app.i18n.Ts("juno.action.sendTemplate.title", "template", tmpl.Name, "name", to.name),
 		done:   t.app.i18n.Ts("juno.action.sendTemplate.done", "template", tmpl.Name, "name", to.name),
-		fields: t.fileNames(files),
+		fields: append(t.whereItGoes(to), t.fileNames(files)...),
 	}
 	action.conversation, action.number = to.conversation()
 	action.run = func(ctx context.Context, action *junoAction) (string, error) {
@@ -957,9 +1017,14 @@ func (t *junoTurn) prepareMessageAction(_ context.Context, args json.RawMessage)
 			if err != nil {
 				return nil, err
 			}
-			names = append(names, contactLabel(target))
+			to, err := t.toConversation(target)
+			if err != nil {
+				return nil, err
+			}
+			names = append(names, to.name)
+			action.fields = append(action.fields, jmodels.ApprovalField{Label: to.name, Value: joinNotEmpty(" · ", to.address, "#"+target.ReferenceNumber)})
 			body.ConversationUUIDs = append(body.ConversationUUIDs, target.UUID)
-			action.recipients = append(action.recipients, "contact:"+strconv.Itoa(target.ContactID))
+			action.recipients = append(action.recipients, to.person)
 		}
 		// It takes what one customer wrote to others.
 		action.conversation, action.number = "", ""
@@ -1138,7 +1203,7 @@ func (t *junoTurn) preparePanelAction(ctx context.Context, args json.RawMessage)
 		if call.action.outside {
 			t.readOutsideText()
 		}
-		return "Done. The panel answered: " + compactJSON(data), nil
+		return "Done. The panel answered: " + panelAnswer(data), nil
 	}
 	return action, nil
 }

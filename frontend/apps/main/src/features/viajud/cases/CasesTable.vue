@@ -4,7 +4,7 @@
     <li v-for="row in rows" :key="row.id">
       <router-link
         :to="{ name: 'viajud-case', params: { id: row.id } }"
-        class="block space-y-1 rounded-lg border border-border bg-card p-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="block space-y-1 rounded-lg border bg-card p-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span class="block truncate font-semibold tabular-nums">{{ row.number }}</span>
         <span class="block text-xs text-muted-foreground">{{ row.meta }}</span>
@@ -21,7 +21,7 @@
     </li>
   </ul>
 
-  <div v-else class="overflow-x-auto rounded-lg border border-border bg-card">
+  <div v-else class="overflow-x-auto rounded-lg border bg-card">
     <table class="w-full min-w-[60rem] table-fixed text-sm" :aria-label="t('viajud.cases.table')">
       <colgroup>
         <col class="w-60" />
@@ -31,8 +31,8 @@
         <col />
         <col class="w-[22%]" />
       </colgroup>
-      <thead class="border-b border-border bg-muted/40 text-left text-muted-foreground">
-        <tr class="[&>th]:h-11 [&>th]:px-3 [&>th]:font-medium">
+      <thead class="border-b text-left text-muted-foreground">
+        <tr class="[&>th]:h-12 [&>th]:px-3 [&>th]:font-semibold [&>th]:tracking-label">
           <th scope="col">{{ t('viajud.case.title') }}</th>
           <th scope="col">{{ t('viajud.cases.author') }}</th>
           <th scope="col">{{ t('viajud.cases.defendant') }}</th>
@@ -45,12 +45,12 @@
         <tr
           v-for="row in rows"
           :key="row.id"
-          class="cursor-pointer border-b border-border/60 align-top transition-colors last:border-0 hover:bg-muted/40 [&>td]:px-3 [&>td]:py-3"
+          class="cursor-pointer border-b align-top transition-colors last:border-0 can-hover:hover:bg-[var(--chat-hover)] [&>td]:px-3 [&>td]:py-3"
           @click="open($event, row.id)"
         >
           <td>
             <router-link
-              class="block truncate rounded-sm font-medium tabular-nums outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              class="block truncate rounded-sm font-semibold tabular-nums outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               :to="{ name: 'viajud-case', params: { id: row.id } }"
               :title="row.number"
             >

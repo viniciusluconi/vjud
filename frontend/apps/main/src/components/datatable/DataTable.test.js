@@ -153,20 +153,20 @@ describe('DataTable toolbar search', () => {
 describe('DataTable loading', () => {
   it('shows one spinner when the page and table load together', async () => {
     const state = mountTable({ overlay: true, pageLoading: true, tableLoading: true })
-    expect(container.querySelectorAll('.animate-spin')).toHaveLength(1)
+    expect(container.querySelectorAll('.animate-spinner')).toHaveLength(1)
     expect(container.querySelector('tbody').textContent).not.toContain('No results found')
     state.pageBusy.value = false
     await nextTick()
-    expect(container.querySelectorAll('.animate-spin')).toHaveLength(1)
+    expect(container.querySelectorAll('.animate-spinner')).toHaveLength(1)
     state.tableBusy.value = false
     await nextTick()
-    expect(container.querySelectorAll('.animate-spin')).toHaveLength(0)
+    expect(container.querySelectorAll('.animate-spinner')).toHaveLength(0)
     expect(container.querySelector('tbody').textContent).toContain('Customer A')
   })
 
   it('keeps a standalone table spinner', () => {
     mountTable({ tableLoading: true })
-    expect(container.querySelectorAll('.animate-spin')).toHaveLength(1)
+    expect(container.querySelectorAll('.animate-spinner')).toHaveLength(1)
   })
 })
 

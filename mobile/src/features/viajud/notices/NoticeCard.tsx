@@ -115,15 +115,22 @@ export function NoticeCard({ item, rows, selected, court, appeal }: Props) {
 function Tags({ item, appeal }: { item: ViajudCase; appeal: boolean }) {
   const styles = useStyles()
   const second = appeal || item.intimacoes.some((notice) => notice.grau === 2)
-  if (!second && !item.prazo_correndo && !item.nova_intimacao) return null
+  const { prazo_correndo: running, prazo_aberto: open, nova_intimacao: fresh } = item
+  if (!second && !running && !open && !fresh) return null
   return (
     <View style={styles.badges}>
       {second ? <ToneBadge label={t('viajud.tag.secondInstance')} /> : null}
-      {item.prazo_correndo ? <ToneBadge tone="error" label={t('viajud.tag.running')} /> : null}
-      {item.nova_intimacao ? <ToneBadge tone="new" label={t('viajud.tag.newNotice')} /> : null}
-      {item.prazo_correndo ? (
+      {running ? <ToneBadge tone="error" label={t('viajud.tag.running')} /> : null}
+      {open ? <ToneBadge tone="attention" label={t('viajud.tag.open')} /> : null}
+      {fresh ? <ToneBadge tone="new" label={t('viajud.tag.newNotice')} /> : null}
+      {running ? (
         <Text size="xs" color="destructive">
           {t('viajud.tag.runningHint')}
+        </Text>
+      ) : null}
+      {open ? (
+        <Text size="xs" color="warningText">
+          {t('viajud.tag.openHint')}
         </Text>
       ) : null}
     </View>
@@ -228,7 +235,7 @@ const useStyles = createStyles((colors) => ({
     borderCurve: 'continuous',
     backgroundColor: colors.card
   },
-  selected: { backgroundColor: colors.accent },
+  selected: { backgroundColor: colors.successSoft },
   pressed: { backgroundColor: greyFill(colors) },
   head: { flexDirection: 'row', gap: space(3) },
   title: { flex: 1, minWidth: 0 },

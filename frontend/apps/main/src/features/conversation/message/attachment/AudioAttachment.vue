@@ -1,53 +1,59 @@
 <template>
-  <!-- WhatsApp's voice message: the sender's photo with a microphone, play, and the recording's waveform. -->
+  <!-- WhatsApp's voice message: the photo of who sent it with a small microphone, play, and the waveform over the
+       length. On a sent one the photo comes first; on a received one, last. -->
   <div
     ref="rootEl"
-    class="grid w-[300px] max-w-full items-center gap-x-2.5 gap-y-1 pt-1"
-    :class="outgoing ? 'grid-cols-[2rem_minmax(0,1fr)_2.75rem]' : 'grid-cols-[2.75rem_2rem_minmax(0,1fr)]'"
+    class="grid w-[312px] max-w-full grid-rows-[2.5rem_0.9375rem] items-center"
+    :class="outgoing ? 'grid-cols-[55px_34px_minmax(0,1fr)] gap-x-3' : 'grid-cols-[34px_minmax(0,1fr)_55px] gap-x-3'"
   >
     <div
-      class="row-start-1 flex size-11 items-center justify-center"
-      :class="outgoing ? 'col-start-3' : 'col-start-1'"
+      class="relative row-span-2 row-start-1 flex size-[55px] items-center justify-center"
+      :class="outgoing ? 'col-start-1' : 'col-start-3'"
       data-status-ignore
     >
-      <!-- Once playback has started, the photo gives way to the speed, as in WhatsApp. -->
+      <Avatar v-if="voice" class="size-[55px] rounded-full">
+        <AvatarImage :src="avatarUrl || ''" class="object-cover" />
+        <AvatarFallback :name="avatarName" />
+      </Avatar>
+      <span
+        v-else
+        class="flex size-[55px] items-center justify-center rounded-full bg-[#FA6533] text-white"
+      >
+        <IconHeadphones class="size-7" aria-hidden="true" />
+      </span>
+      <!-- Once playback has started, the speed covers the photo, as in WhatsApp. -->
       <button
         v-if="started"
         type="button"
-        class="h-6 min-w-10 rounded-full bg-muted-foreground px-2 text-xs font-semibold tabular-nums text-card"
+        class="absolute left-1/2 top-1/2 flex h-[19px] w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-[13px] font-medium tabular-nums text-white outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :aria-label="t('conversation.audio.playbackSpeed')"
         @click="cycleRate"
       >
         {{ rateLabel }}
       </button>
-      <span v-else-if="voice" class="relative">
-        <Avatar class="size-11 rounded-full">
-          <AvatarImage :src="avatarUrl || ''" class="object-cover" />
-          <AvatarFallback :name="avatarName" />
-        </Avatar>
-        <IconMic
-          class="absolute bottom-0 size-4 text-primary"
-          :class="outgoing ? '-left-1' : '-right-1'"
-          aria-hidden="true"
-        />
-      </span>
+      <!-- The microphone turns blue once heard: here for a received recording, by the contact for a sent one. -->
       <span
-        v-else
-        class="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
+        v-if="voice"
+        class="absolute -bottom-0.5 flex size-5 items-center justify-center rounded-full"
+        :class="[
+          outgoing ? 'chat-bubble-out right-px' : 'chat-bubble-in left-[3px]',
+          micColor
+        ]"
+        aria-hidden="true"
       >
-        <IconHeadphones class="size-5" aria-hidden="true" />
+        <IconMic class="size-4" />
       </span>
     </div>
 
     <button
       type="button"
-      class="row-start-1 flex size-8 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-      :class="outgoing ? 'col-start-1' : 'col-start-2'"
+      class="relative top-1 row-start-1 flex size-[34px] items-center justify-center rounded-full text-foreground outline-none transition-transform duration-150 ease-press motion-safe:active:scale-[0.92] focus-visible:ring-2 focus-visible:ring-ring"
+      :class="outgoing ? 'col-start-2' : 'col-start-1'"
       :aria-label="playing ? t('conversation.audio.pause') : t('conversation.audio.play')"
       data-status-ignore
       @click="toggle"
     >
-      <IconProgressActivity v-if="buffering" class="size-5 animate-spin" />
+      <SpinnerRing v-if="buffering || (attachment.uploading && !playing)" class="size-5 text-muted-foreground" />
       <IconPauseFilled v-else-if="playing" class="size-6" />
       <IconPlayArrowFilled v-else class="size-6" />
     </button>
@@ -56,8 +62,8 @@
       ref="waveEl"
       role="slider"
       tabindex="0"
-      class="relative row-start-1 flex h-8 cursor-pointer touch-none items-center justify-between rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      :class="outgoing ? 'col-start-2' : 'col-start-3'"
+      class="relative top-1 row-start-1 flex h-6 cursor-pointer touch-none items-center justify-between rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      :class="outgoing ? 'col-start-3' : 'col-start-2 mr-[7px]'"
       :aria-label="t('conversation.audio.position')"
       aria-valuemin="0"
       :aria-valuemax="Math.round(duration)"
@@ -71,19 +77,20 @@
         v-for="(height, index) in barHeights"
         :key="index"
         class="w-[3px] shrink-0 rounded-full"
-        :class="index < playedBars ? 'bg-foreground/60' : 'bg-foreground/25'"
+        :class="index < playedBars ? 'bg-foreground/60' : 'bg-foreground/20'"
         :style="{ height: `${height}px` }"
       />
       <span
-        class="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
+        class="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--chat-audio-dot)]"
         :style="{ left: `${progress * 100}%` }"
       />
     </div>
 
-    <!-- Last text in the player, so the bubble's time and ticks sit on this line. -->
+    <!-- Last text in the player, so the bubble's time and ticks sit on this line, before the photo. -->
     <span
-      class="row-start-2 text-[11px] leading-4 tabular-nums text-muted-foreground"
-      :class="outgoing ? 'col-start-2' : 'col-start-3'"
+      class="row-start-2 self-end text-[11px] leading-[15px] tabular-nums text-muted-foreground"
+      :class="outgoing ? 'col-start-3' : 'col-start-2'"
+      :data-status-inset="outgoing ? undefined : PHOTO_INSET_PX"
     >
       {{ timeLabel }}
     </span>
@@ -96,7 +103,7 @@
       :aria-label="t('conversation.audio.transcript')"
     >
       <p v-if="transcriptState === 'pending'" class="flex items-center gap-1.5 text-muted-foreground">
-        <IconProgressActivity class="size-3.5 animate-spin" aria-hidden="true" />
+        <SpinnerRing class="size-3.5" />
         {{ t('conversation.audio.transcribing') }}
       </p>
       <template v-else-if="transcriptState === 'done'">
@@ -147,6 +154,7 @@
       @playing="buffering = false"
       @waiting="buffering = playing"
       @pause="onPause"
+      @emptied="onPause"
       @ended="onEnded"
       @error="onPause"
     />
@@ -156,13 +164,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconHeadphones from '~icons/material-symbols/headphones-outline'
-import IconMic from '~icons/material-symbols/mic-outline'
-import IconPauseFilled from '~icons/material-symbols/pause'
-import IconPlayArrowFilled from '~icons/material-symbols/play-arrow'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
+import IconHeadphones from '~icons/material-symbols/headphones-rounded'
+import IconMic from '~icons/material-symbols/mic-rounded'
+import IconPauseFilled from '~icons/material-symbols/pause-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import api from '@main/api'
 import { useEmitter } from '@main/composables/useEmitter'
 import { useTranscription } from '@main/composables/useTranscription'
@@ -187,8 +195,10 @@ const { t } = useI18n()
 
 const RATES = [1, 1.5, 2]
 const SEEK_STEP_SECONDS = 5
-const MIN_BAR_PX = 4
-const MAX_BAR_PX = 26
+const MIN_BAR_PX = 3
+const MAX_BAR_PX = 22
+// How far from the player's right edge the photo of a received recording begins.
+const PHOTO_INSET_PX = 74
 // Bars of an audio whose waveform could not be read: a flat line, as WhatsApp shows while loading.
 const FLAT = Array(BAR_COUNT).fill(0.08)
 
@@ -203,6 +213,12 @@ const buffering = ref(false)
 const preload = ref('none')
 
 const voice = computed(() => isVoiceMessage(props.attachment))
+const heard = ref(heardAudios.has(props.attachment.uuid))
+const micColor = computed(() => {
+  const played = props.outgoing ? meta.value.provider_status === 'read' : heard.value
+  if (played) return 'text-[var(--chat-audio-played)]'
+  return props.outgoing ? 'text-muted-foreground' : 'text-brand'
+})
 const started = computed(() => playing.value || currentTime.value > 0)
 const progress = computed(() =>
   duration.value > 0 ? Math.min(currentTime.value / duration.value, 1) : 0
@@ -233,6 +249,8 @@ const onPlay = () => {
   activeAudio = el
   el.playbackRate = sharedRate.value
   playing.value = true
+  heard.value = true
+  heardAudios.add(props.attachment.uuid)
   cancelAnimationFrame(frame)
   frame = requestAnimationFrame(follow)
 }
@@ -436,4 +454,6 @@ import { ref as sharedRef } from 'vue'
 // One voice message plays at a time, and the chosen speed carries over to the next, as in WhatsApp.
 let activeAudio = null
 const sharedRate = sharedRef(1)
+// The recordings played since the page opened: their microphone stays blue when they are drawn again.
+const heardAudios = new Set()
 </script>

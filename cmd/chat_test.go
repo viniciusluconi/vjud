@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -110,15 +111,15 @@ func TestWidgetSessionStorageFailureIsVisible(t *testing.T) {
 	lo := logf.New(logf.Opts{Writer: &logs})
 	app := &App{lo: &lo, redis: client}
 	const token = "private-session-token"
-	if _, err := loadSession(app, token, livechat.Config{}); err == nil {
-		t.Fatal("missing session accepted")
+	if _, err := loadSession(app, token, livechat.Config{}); !errors.Is(err, errWidgetSessionNotFound) {
+		t.Fatalf("missing session: %v", err)
 	}
 	if logs.Len() != 0 {
 		t.Fatal("expired session produced an application error")
 	}
 	server.SetError("storage unavailable")
-	if _, err := loadSession(app, token, livechat.Config{}); err == nil {
-		t.Fatal("storage failure ignored")
+	if _, err := loadSession(app, token, livechat.Config{}); err == nil || errors.Is(err, errWidgetSessionNotFound) {
+		t.Fatalf("storage failure ends the visitor's session or is ignored: %v", err)
 	}
 	if !strings.Contains(logs.String(), "level=error") || strings.Contains(logs.String(), token) {
 		t.Fatalf("storage failure logging is missing or exposes the session: %s", logs.String())

@@ -4,7 +4,7 @@
       <div class="flex items-center gap-3">
         <router-link
           :to="{ name: 'edit-automation', params: { id: rule.id } }"
-          class="text-base text-foreground font-medium hover:underline"
+          class="text-base text-foreground hover:underline"
         >
           {{ rule.name }}
         </router-link>
@@ -28,7 +28,6 @@
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            class="text-destructive focus:text-destructive"
             @click="() => (alertOpen = true)"
           >
             <IconDelete class="mr-2 h-4 w-4" />
@@ -77,10 +76,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconEdit from '~icons/material-symbols/edit-outline'
-import IconToggleOff from '~icons/material-symbols/toggle-off-outline'
-import IconToggleOn from '~icons/material-symbols/toggle-on-outline'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
+import IconToggleOff from '~icons/material-symbols/toggle-off-outline-rounded'
+import IconToggleOn from '~icons/material-symbols/toggle-on-outline-rounded'
 import { useRouter } from 'vue-router'
 import { Badge } from '@shared-ui/components/ui/badge'
 

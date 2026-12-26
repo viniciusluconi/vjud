@@ -241,10 +241,7 @@
             props.isSubmitting
           "
         >
-          <div
-            v-if="props.isSubmitting"
-            class="w-4 h-4 border-2 border-background border-t-current rounded-full animate-spin mr-2"
-          ></div>
+          <SpinnerRing v-if="props.isSubmitting" />
           {{
             props.handoffMode
               ? $t('widget.prechatForm.continueToHuman')
@@ -287,6 +284,7 @@ import { resolvePreChatForm } from '@widget/utils/preChatForm.js'
 import { useI18n } from 'vue-i18n'
 import { createPreChatFormSchema } from './preChatFormSchema.js'
 import api from '@widget/api/index.js'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 const props = defineProps({
   excludeDefaultFields: {

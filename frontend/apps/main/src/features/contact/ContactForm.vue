@@ -5,7 +5,7 @@
         <FormField v-slot="{ componentField }" name="first_name">
           <FormItem class="flex flex-col">
             <FormLabel class="flex items-center">{{ t('globals.terms.firstName') }}</FormLabel>
-            <FormControl><Input v-bind="componentField" type="text" /></FormControl>
+            <FormControl><Input maxlength="50" v-bind="componentField" type="text" /></FormControl>
             <FormMessage />
           </FormItem>
         </FormField>
@@ -15,7 +15,7 @@
         <FormField v-slot="{ componentField }" name="last_name">
           <FormItem class="flex flex-col">
             <FormLabel class="flex items-center">{{ t('globals.terms.lastName') }}</FormLabel>
-            <FormControl><Input v-bind="componentField" type="text" /></FormControl>
+            <FormControl><Input maxlength="140" v-bind="componentField" type="text" /></FormControl>
             <FormMessage />
           </FormItem>
         </FormField>
@@ -33,7 +33,7 @@
         <FormField v-slot="{ componentField }" name="email">
           <FormItem class="flex flex-col">
             <FormLabel class="flex items-center">{{ t('globals.terms.email') }}</FormLabel>
-            <FormControl><Input v-bind="componentField" type="email" /></FormControl>
+            <FormControl><Input maxlength="320" v-bind="componentField" type="email" /></FormControl>
             <FormMessage />
           </FormItem>
         </FormField>
@@ -52,7 +52,7 @@
             <FormControl>
               <ComboBox
                 v-bind="componentField"
-                :items="countryOptions"
+                :items="countries"
                 :placeholder="t('globals.terms.select')"
                 button-class="bg-transparent"
               >
@@ -100,12 +100,13 @@ import { Input } from '@shared-ui/components/ui/input'
 import { Button } from '@shared-ui/components/ui/button'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
 import PhoneNumberInput from '@shared-ui/components/PhoneNumberInput.vue'
-import { countryOptions } from '@shared-ui/constants/countries.js'
+import { useCountries } from '@shared-ui/composables/useCountries'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@main/stores/user'
 
 defineProps(['formLoading', 'onSubmit', 'submitLabel'])
 
 const { t } = useI18n()
+const countries = useCountries()
 const userStore = useUserStore()
 </script>

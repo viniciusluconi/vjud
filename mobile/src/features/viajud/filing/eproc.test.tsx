@@ -59,6 +59,7 @@ const item = (id: number, values = {}) => ({
   prazos: [DEADLINE],
   providencia: 'Apresentar réplica.',
   abrir: false,
+  ja_protocolada: '',
   previstos: [],
   ...values
 })
@@ -625,6 +626,19 @@ test('tells that the deadline will start running when the notice was not opened 
   expect(screen.getByText(/a abertura dos prazos das intimações pendentes/)).toBeVisible()
   await answered()
   expect(screen.getByRole('checkbox', { name: /prazo a abrir$/ })).toBeChecked()
+})
+
+test('tells that there is a petition already, and files one more', async () => {
+  await open([item(3, { ja_protocolada: 'Evento 9' }), item(4)])
+  expect(
+    screen.getByText(
+      'Já existe uma petição protocolada para esta intimação (Evento 9). Esta será mais uma.'
+    )
+  ).toBeVisible()
+  await answered()
+  await readReview()
+  await confirm('Peticionar em 2 processos')
+  expect(orders().map(({ what }) => what)).toEqual([order(3), order(4)])
 })
 
 test('refuses a second PDF of the same name, and one more when the event takes no OUTROS', async () => {

@@ -8,20 +8,26 @@ test('the theme is the one the web has now', () => {
   expect(fs.readFileSync(generator.OUTPUT, 'utf8')).toBe(generator.generate())
 })
 
-test('the colours are the ones of the visual identity', () => {
+test("the colours are WhatsApp's", () => {
   expect(colors.light).toMatchObject({
-    primary: '#216bd4',
-    ring: '#2781f6',
-    foreground: '#0b2236',
-    accent: '#ebf3fd',
-    mutedForeground: '#56626e',
-    chatBubbleOut: '#e0eaf9'
+    primary: '#1daa61',
+    primaryText: '#1b8755',
+    foreground: '#0a0a0a',
+    chatWallpaper: '#f5f1eb',
+    chatBubbleOut: '#d9fdd3',
+    chatTickRead: '#007bfc'
   })
   expect(colors.dark).toMatchObject({
-    background: '#0b2236',
-    primary: '#7ac0ff',
-    foreground: '#ebf3fd'
+    primary: '#21c063',
+    primaryForeground: '#0a0a0a',
+    foreground: '#fafafa',
+    chatBubbleOut: '#144d37'
   })
+})
+
+test('on the iPhone the dark theme is black, and what is chosen is grey', () => {
+  expect(colors.dark).toMatchObject({ background: '#0a0a0a', page: '#0a0a0a', chosen: '#424445' })
+  expect(colors.light).toMatchObject({ background: '#ffffff', page: '#f7f5f3', chosen: '#d9d9d9' })
 })
 
 test('both themes have the same names', () => {

@@ -5,20 +5,20 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { personColor } from '@/lib/avatar'
 import { useToday } from '@/lib/clock'
 import { clockTime } from '@/lib/dates'
 import { haptics } from '@/lib/haptics'
 import { routes } from '@/navigation/routes'
 import { useAgent, useCan } from '@/session/store'
 import {
-  kindTone,
   threadActions,
   threadMeta,
   type ThreadAction,
   type ThreadMeta,
   type ThreadOutcome
 } from '@/shared/atendimento'
-import { createStyles, space, withAlpha, type ColorName } from '@/theme'
+import { createStyles, space, withAlpha, type TextColor } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { showMenu, WithMenu, type MenuItem } from '@/ui/menus'
 import { Text, type TextProps } from '@/ui/Text'
@@ -35,6 +35,7 @@ import {
   forTouch,
   isMainAction,
   isMine,
+  kindColor,
   kindLabel,
   outcomeOf,
   whenText
@@ -109,7 +110,12 @@ export function AssistantBubble({
               style={actions.length > 0 && { width: column }}
             >
               {first && !fromAI && !mine ? (
-                <Text weight="semibold" color="primary" numberOfLines={1} style={styles.author}>
+                <Text
+                  weight="semibold"
+                  color={personColor(message.author_name)}
+                  numberOfLines={1}
+                  style={styles.author}
+                >
                   {message.author_name}
                 </Text>
               ) : null}
@@ -204,7 +210,7 @@ function Heading({ message }: { message: AIThreadMessage }) {
   return (
     <View style={styles.heading}>
       {label ? (
-        <Text size="xs" weight="semibold" color={kindTone(message)}>
+        <Text size="xs" weight="semibold" color={kindColor(message)}>
           {label}
         </Text>
       ) : null}
@@ -390,15 +396,15 @@ function Marked({ mark, children }: { mark: string; children: ReactNode }) {
 
 // ---------------------------------------------------------------- what became of it, and what decides it
 
-const TONES: Record<ThreadOutcome['tone'], { icon: IconName; color: ColorName }> = {
-  done: { icon: 'check-circle-outline-rounded', color: 'primary' },
+const TONES: Record<ThreadOutcome['tone'], { icon: IconName; color: TextColor }> = {
+  done: { icon: 'check-circle-outline-rounded', color: 'primaryText' },
   waiting: { icon: 'schedule-outline-rounded', color: 'foreground' },
   muted: { icon: 'info-outline-rounded', color: 'mutedForeground' },
-  warning: { icon: 'warning-outline-rounded', color: 'warning600' }
+  warning: { icon: 'warning-outline-rounded', color: 'warningText' }
 }
 
 /** Mark goes before the lines of a small text. Without an icon it only keeps its place. */
-function Mark({ icon, color }: { icon?: IconName; color?: ColorName }) {
+function Mark({ icon, color }: { icon?: IconName; color?: TextColor }) {
   const styles = useStyles()
   return (
     <View style={styles.icon}>{icon ? <Icon name={icon} size={16} color={color} /> : null}</View>

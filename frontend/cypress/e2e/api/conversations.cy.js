@@ -268,8 +268,7 @@ describe('API: conversations', () => {
     })
   })
 
-  // Unknown status names hit the DB lookup and come back as a 500 GeneralException.
-  it.skip('rejects a status change to an unknown status', () => {
+  it('rejects a status change to an unknown status', () => {
     cy.api('PUT', `/api/v1/conversations/${uuid}/status`, { status: 'NotAStatus' }, {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -316,8 +315,7 @@ describe('API: conversations', () => {
     })
   })
 
-  // An unknown priority name is accepted with a 200 and silently changes nothing.
-  it.skip('rejects a priority change to an unknown priority', () => {
+  it('rejects a priority change to an unknown priority', () => {
     cy.api('PUT', `/api/v1/conversations/${uuid}/priority`, { priority: 'NotAPriority' }, {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -346,8 +344,7 @@ describe('API: conversations', () => {
       .should('eq', agentId)
   })
 
-  // Assigning an agent id that does not exist comes back as a 500 GeneralException.
-  it.skip('rejects an agent assignee that does not exist', () => {
+  it('rejects an agent assignee that does not exist', () => {
     cy.api('PUT', `/api/v1/conversations/${uuid}/assignee/user`, { assignee_id: 99999999 }, {
       failOnStatusCode: false
     }).then(({ status, body }) => {
@@ -453,12 +450,11 @@ describe('API: conversations', () => {
     })
   })
 
-  // A uuid that is not a uuid reaches the query and comes back as a 500 GeneralException.
-  it.skip('rejects a malformed conversation uuid', () => {
+  it('404s on a malformed conversation uuid', () => {
     cy.api('GET', '/api/v1/conversations/not-a-uuid', null, { failOnStatusCode: false })
       .then(({ status, body }) => {
-        expect(status).to.eq(400)
-        expect(body.error_type).to.eq('InputException')
+        expect(status).to.eq(404)
+        expect(body.error_type).to.eq('NotFoundException')
       })
   })
 })

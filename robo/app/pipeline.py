@@ -13,10 +13,11 @@ import threading
 import time
 import traceback
 from concurrent.futures import Future
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import analise, capa, db, exportacao, gerador, renuncia, sistemas
+from . import analise, capa, db, exportacao, gerador, horario, renuncia, sistemas
 from .config import NOME_SISTEMA, SAIDA, SISTEMAS, TRABALHO, eh_eproc, ORIGENS_2G
 
 FILA_COLETA = {s: queue.Queue() for s in SISTEMAS}
@@ -121,40 +122,113 @@ def opcoes_lista(sistema):
     if sistema == "projudi":
         return {"incluirSociedade": db.cfg_ler("projudi_sociedade", "1") == "1", "incluirLidas": True,
                 "incluirGrau": True}
-    return {"incluirPendentes": True}
+    return {"incluirPendentes": True, "conferirPainel": True}
 
 
 # -------------------------------------------------------------------- listas
-def gravar_lista(sistema, processos, avisos, mensagem, marcar_ausentes=True, nao_lidas=()):
+# Quantas leituras seguidas contam como incompletas quando a lista do Projudi vem vazia e sem a quantidade: pouco mais de
+# uma hora de novas tentativas. Depois delas a mesma resposta vale, com o aviso, e as intimações continuam na lista.
+REPETIR_SEM_QUANTIDADE = 6
+
+
+def _em_lista_nao_lida(intimacao, nao_lidas):
+    """A intimação guardada que não apareceu pode estar na lista que faltou ler? Sem `nao_lidas`, não se sabe qual faltou.
+    A ciência leva a intimação para a lista de cumprimento: se foi essa que faltou, qualquer uma pode estar nela."""
+    return not nao_lidas or "cumprimento" in nao_lidas or intimacao.get("situacao") in (None, "", *nao_lidas)
+
+
+def _vencida(data, hoje):
+    try:
+        return datetime.strptime(str(data or "")[:10], "%d/%m/%Y").date() < hoje
+    except ValueError:
+        return False
+
+
+def _sem_prova_de_saida(con, sistema, processos, listas):
+    """{número: {chave}} das intimações guardadas que deviam estar numa das `listas` do Projudi que vieram vazias e sem a
+    quantidade, e não apareceram: uma página assim não prova que elas saíram da Mesa. Ficam de fora as cumpridas e as
+    renunciadas pelo Viajud e as de prazo vencido, que saem mesmo."""
+    if not listas:
+        return {}
+    hoje = horario.hoje()
+    lidas = {(p.get("numero"), renuncia.chave(i)) for p in processos for i in p.get("intimacoes") or []}
+    faltam = {}
+    for r in con.execute("SELECT p.id, p.numero, p.dados FROM processos p LEFT JOIN protocolos_projudi t ON "
+                         "t.processo_id=p.id AND t.assinatura=p.assinatura WHERE p.sistema=? AND p.presente=1 "
+                         "AND t.recibo IS NULL", (sistema,)).fetchall():
+        renunciadas = renuncia.renunciadas(con, r["id"])
+        for i in (_j(r["dados"], {}) or {}).get("intimacoes") or []:
+            if not isinstance(i, dict) or (r["numero"], renuncia.chave(i)) in lidas or renuncia.chave(i) in renunciadas:
+                continue
+            aberta = i.get("situacao") == "cumprimento"
+            if any(i.get("destino") in (None, "", x["destino"])
+                   and not _vencida(i.get("final_prazo") if aberta else "", hoje)
+                   and (x["situacao"] == "cumprimento" or not aberta and not _vencida(i.get("ultimo_dia_ciencia"), hoje))
+                   for x in listas):
+                faltam.setdefault(r["numero"], set()).add(renuncia.chave(i))
+    return faltam
+
+
+def _leitura_sem_sucesso(con, sistema, mensagem, avisos):
+    """A leitura falhou ('erro') ou faltou parte dela ('parcial'): `atualizado_em` continua sendo o da última completa, e
+    as falhas seguidas marcam a próxima tentativa do app."""
+    con.execute("INSERT INTO listas(sistema, mensagem, avisos, tentativa_em, falhas) VALUES(?,?,?,?,1) "
+                "ON CONFLICT(sistema) DO UPDATE SET mensagem=excluded.mensagem, avisos=excluded.avisos, "
+                "tentativa_em=excluded.tentativa_em, falhas=listas.falhas+1",
+                (sistema, mensagem, db.json_texto(avisos), db.agora()))
+
+
+def _iguais(a, b):
+    def texto(atos):
+        return sorted(json.dumps(i, sort_keys=True, ensure_ascii=False) for i in atos)
+    return texto(a) == texto(b)
+
+
+def gravar_lista(sistema, processos, avisos, mensagem, marcar_ausentes=True, nao_lidas=(), sem_quantidade=()):
     """Grava a lista lida no tribunal: a fila do aplicativo mostra exatamente os processos dela (`presente=1`). Com
-    leitura incompleta (`marcar_ausentes=False`), quem não apareceu continua na lista: faltou ler, não saiu da Mesa.
-    `nao_lidas`: situações cuja lista falhou (ex.: pendentes do eproc); as intimações guardadas nelas continuam.
+    leitura incompleta (`marcar_ausentes=False`), quem não apareceu continua na lista: faltou ler, não saiu da Mesa. Ela
+    fica registrada como 'parcial', e o app tenta de novo logo.
+    `nao_lidas`: situações cuja lista não foi lida até o fim (ex.: pendentes do eproc).
+    `sem_quantidade`: listas do Projudi que vieram vazias sem dizer quantas intimações há.
     Devolve as intimações novas (as que o Viajud ainda não conhecia); na primeira lista do tribunal, nenhuma. O aviso à
     equipe é do app em Go, que lê `intimacoes_recebidas` (avisada_em vazio)."""
     agora = db.agora()
     numeros = []
     recebidas = []                     # intimações que não estavam na lista guardada
+    avisos = list(avisos or [])
+    parcial = not marcar_ausentes
     with db.conexao() as con:
         con.execute("BEGIN IMMEDIATE")            # a análise do app grava assinatura_gerada enquanto a lista é lida
-        # A primeira lista de um tribunal traz tudo o que já estava lá: não é novidade.
-        primeira = not con.execute("SELECT 1 FROM listas WHERE sistema=? AND atualizado_em IS NOT NULL", (sistema,)).fetchone()
+        lista = con.execute("SELECT atualizado_em, mensagem, avisos, falhas FROM listas WHERE sistema=?", (sistema,)).fetchone()
+        # A primeira lista de um tribunal traz tudo o que já estava lá: não é novidade. Se ela veio incompleta, o que
+        # aparecer nas seguintes é.
+        primeira = not (lista and lista["atualizado_em"]) and not con.execute(
+            "SELECT 1 FROM intimacoes_recebidas WHERE sistema=? LIMIT 1", (sistema,)).fetchone()
+        sem_prova = {} if parcial else _sem_prova_de_saida(con, sistema, processos, sem_quantidade)
+        if sem_prova:
+            aviso = ("O Projudi não informou a quantidade de intimações, e parte das que estavam na lista não apareceu "
+                     f"({len(sem_prova)} processo(s)). Elas continuam aqui: confira no tribunal.")
+            avisos.append(aviso)
+            ja_vale = (lista and lista["mensagem"] not in ("erro", "parcial")
+                       and aviso in (_j(lista["avisos"], []) or []))
+            parcial = not ja_vale and (lista["falhas"] if lista else 0) < REPETIR_SEM_QUANTIDADE
         for p in processos:
             numero = (p.get("numero") or "").strip()
             if not numero or numero in numeros:
                 continue
             numeros.append(numero)
-            atual = con.execute("SELECT id, dados, assinatura, assinatura_gerada FROM processos WHERE sistema=? AND numero=?",
-                                (sistema, numero)).fetchone()
+            atual = con.execute("SELECT id, dados, assinatura, assinatura_gerada, presente FROM processos WHERE sistema=? "
+                                "AND numero=?", (sistema, numero)).fetchone()
             intimacoes = p.get("intimacoes") or []
             conhecidas = set()
             if atual:
                 guardadas = (_j(atual["dados"], {}) or {}).get("intimacoes") or []
                 conhecidas = {renuncia.chave(i) for i in guardadas if isinstance(i, dict)}
                 intimacoes = mesclar_intimacoes(intimacoes, guardadas, sistema)
-                if nao_lidas:
-                    lidas = {renuncia.chave(i) for i in intimacoes if isinstance(i, dict)}
-                    intimacoes += [i for i in guardadas if isinstance(i, dict) and i.get("situacao") in nao_lidas
-                                   and renuncia.chave(i) not in lidas]
+                lidas = {renuncia.chave(i) for i in intimacoes if isinstance(i, dict)}
+                intimacoes += [i for i in guardadas if isinstance(i, dict) and renuncia.chave(i) not in lidas
+                               and (_em_lista_nao_lida(i, nao_lidas) if not marcar_ausentes
+                                    else renuncia.chave(i) in sem_prova.get(numero, ()))]
             dados = {"url": p.get("url") or "", "intimacoes": intimacoes}
             capa_guardada = atual and (_j(atual["dados"], {}) or {}).get("capa")
             if isinstance(capa_guardada, dict):
@@ -171,8 +245,11 @@ def gravar_lista(sistema, processos, avisos, mensagem, marcar_ausentes=True, nao
                     if feitas and restantes and (assinatura(sem_renunciadas(guardadas, feitas), sistema)
                                                  == assinatura(restantes, sistema)):
                         gerada = ass
+                # O endereço dos autos muda a cada leitura; `atualizado_em` só anda com as intimações ou com a volta à lista.
+                mudou = not atual["presente"] or not _iguais(intimacoes, guardadas)
                 con.execute("UPDATE processos SET dados=?, assinatura=?, assinatura_gerada=?, presente=1, "
-                            "atualizado_em=? WHERE id=?", (db.json_texto(dados), ass, gerada, agora, atual["id"]))
+                            "atualizado_em=COALESCE(?, atualizado_em) WHERE id=?",
+                            (db.json_texto(dados), ass, gerada, agora if mudou else None, atual["id"]))
             else:
                 con.execute("INSERT INTO processos(sistema, numero, dados, assinatura, presente, visto_em, "
                             "atualizado_em, status) VALUES(?,?,?,?,1,?,?,'nova')",
@@ -189,26 +266,34 @@ def gravar_lista(sistema, processos, avisos, mensagem, marcar_ausentes=True, nao
                         "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                         (atual["id"], sistema, k, int(primeira), str(i.get("final_prazo") or ""), agora)).rowcount and not primeira:
                     recebidas.append({"processo_id": atual["id"], "numero": numero, "intimacao": i})
+        ficam = [*numeros, *sem_prova]
         if not marcar_ausentes:
             pass
-        elif numeros:
+        elif ficam:
             con.execute(f"UPDATE processos SET presente=0 WHERE sistema=? AND presente=1 AND numero NOT IN "
-                        f"({','.join('?' * len(numeros))})", (sistema, *numeros))
+                        f"({','.join('?' * len(ficam))})", (sistema, *ficam))
         else:
             con.execute("UPDATE processos SET presente=0 WHERE sistema=?", (sistema,))
-        con.execute("INSERT INTO listas(sistema, atualizado_em, mensagem, avisos, tentativa_em, falhas) VALUES(?,?,?,?,?,0) "
-                    "ON CONFLICT(sistema) DO UPDATE SET atualizado_em=excluded.atualizado_em, "
-                    "mensagem=excluded.mensagem, avisos=excluded.avisos, tentativa_em=excluded.tentativa_em, falhas=0",
-                    (sistema, agora, mensagem, db.json_texto(avisos or []), agora))
+        if parcial:
+            _leitura_sem_sucesso(con, sistema, "parcial", avisos)
+        else:
+            con.execute("INSERT INTO listas(sistema, atualizado_em, mensagem, avisos, tentativa_em, falhas) "
+                        "VALUES(?,?,?,?,?,0) ON CONFLICT(sistema) DO UPDATE SET atualizado_em=excluded.atualizado_em, "
+                        "mensagem=excluded.mensagem, avisos=excluded.avisos, tentativa_em=excluded.tentativa_em, falhas=0",
+                        (sistema, agora, mensagem, db.json_texto(avisos), agora))
     return recebidas
 
 
+def _guardar_leitura(sistema, r):
+    """Grava a leitura como o navegador a devolveu, na atualização da lista ou no meio de uma coleta."""
+    return gravar_lista(sistema, r["processos"], r["avisos"], f"{len(r['processos'])} processo(s)",
+                        marcar_ausentes=not r.get("incompleta"), nao_lidas=r.get("nao_lidas") or (),
+                        sem_quantidade=r.get("sem_quantidade") or ())
+
+
 def _erro_lista(sistema, mensagem):
-    """A leitura falhou: `atualizado_em` continua sendo o da última que deu certo."""
-    db.executar("INSERT INTO listas(sistema, mensagem, avisos, tentativa_em, falhas) VALUES(?,?,?,?,1) "
-                "ON CONFLICT(sistema) DO UPDATE SET mensagem=excluded.mensagem, avisos=excluded.avisos, "
-                "tentativa_em=excluded.tentativa_em, falhas=listas.falhas+1",
-                (sistema, "erro", db.json_texto([mensagem]), db.agora()))
+    with db.conexao() as con:
+        _leitura_sem_sucesso(con, sistema, "erro", [mensagem])
 
 
 def atualizar_lista(sistema):
@@ -220,9 +305,7 @@ def atualizar_lista(sistema):
     def tarefa():
         try:
             nav = sistemas.navegador(sistema)
-            r = nav.executar("listar", opcoes_lista(sistema), timeout=1200)
-            gravar_lista(sistema, r["processos"], r["avisos"], f"{len(r['processos'])} processo(s)",
-                         marcar_ausentes=not r.get("incompleta"), nao_lidas=r.get("nao_lidas") or ())
+            _guardar_leitura(sistema, nav.executar("listar", opcoes_lista(sistema), timeout=1200))
         except TimeoutError:
             _erro_lista(sistema, "A leitura da lista no tribunal demorou demais. Tente atualizar de novo em alguns "
                                  "minutos.")
@@ -467,8 +550,7 @@ def _executar_no_processo(nav, sistema, processo, comando, opcoes, timeout=2400,
         if not processo.get("url"):
             raise                     # cadastrado pelo número (fora da lista): abre pela pesquisa, reler a lista não ajuda
         r = nav.executar("listar", opcoes_lista(sistema), timeout=1200)
-        gravar_lista(sistema, r["processos"], r["avisos"], f"{len(r['processos'])} processo(s)",
-                     marcar_ausentes=not r.get("incompleta"), nao_lidas=r.get("nao_lidas") or ())
+        _guardar_leitura(sistema, r)
         novo = next((x for x in r["processos"] if x.get("numero") == processo["numero"]), None)
         if not novo:
             raise RuntimeError("O processo não abriu no tribunal e não está mais na lista de intimações.") from None

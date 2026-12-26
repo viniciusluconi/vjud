@@ -39,23 +39,23 @@
     />
 
     <span
-      v-if="shade || (video && !failed)"
+      v-if="shade || playable"
       class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/50 to-transparent"
     />
-    <template v-if="video && !failed">
-      <span
-        class="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white"
-      >
-        <IconPlayArrowFilled class="size-5 translate-x-px" />
-      </span>
-      <span
-        v-if="duration"
-        class="chat-media-meta absolute bottom-1.5 left-2 flex items-center gap-1 text-[11px] leading-4 text-white"
-      >
-        <IconVideocam class="size-3.5" />
-        {{ duration }}
-      </span>
-    </template>
+    <span
+      v-if="playable || item.uploading"
+      class="absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white"
+    >
+      <SpinnerRing v-if="item.uploading" class="size-8" />
+      <IconPlayArrowFilled v-else class="size-5 translate-x-px" />
+    </span>
+    <span
+      v-if="playable && duration"
+      class="chat-media-meta absolute bottom-1.5 left-2 flex items-center gap-1 text-[11px] leading-4 text-white"
+    >
+      <IconVideocam class="size-3.5" />
+      {{ duration }}
+    </span>
     <span
       v-if="extra > 0"
       class="absolute inset-0 flex items-center justify-center bg-black/50 text-3xl font-light text-white"
@@ -68,9 +68,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconHideImage from '~icons/material-symbols/hide-image-outline'
-import IconPlayArrowFilled from '~icons/material-symbols/play-arrow'
-import IconVideocam from '~icons/material-symbols/videocam-outline'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
+import IconVideocam from '~icons/material-symbols/videocam-outline-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { formatDuration, isVideo } from './attachmentKinds'
 
 const props = defineProps({
@@ -86,6 +87,7 @@ const { t } = useI18n()
 const failed = ref(false)
 const duration = ref('')
 const video = computed(() => isVideo(props.item))
+const playable = computed(() => video.value && !failed.value)
 
 watch(
   () => props.item.url,

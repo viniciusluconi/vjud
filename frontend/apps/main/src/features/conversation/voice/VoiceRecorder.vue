@@ -10,10 +10,10 @@
           type="button"
           variant="ghost"
           size="icon"
-          :class="ICON_BUTTON_CLASS"
+          class="shrink-0"
           :aria-label="t('conversation.voice.discard')"
           :disabled="sending"
-          @click="discard"
+          @click="close"
         >
           <IconDelete />
         </Button>
@@ -48,7 +48,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            :class="[ICON_BUTTON_CLASS, 'text-destructive hover:text-destructive']"
+            class="shrink-0 text-[hsl(var(--destructive))]"
             :aria-label="t('conversation.voice.pause')"
             :disabled="!isRecording"
             @click="pause"
@@ -66,7 +66,7 @@
         type="button"
         variant="ghost"
         size="icon"
-        :class="ICON_BUTTON_CLASS"
+        class="shrink-0"
         :aria-label="playing ? t('conversation.audio.pause') : t('conversation.voice.play')"
         :disabled="sending"
         @click="togglePlayback"
@@ -95,7 +95,7 @@
           :style="{ height: barHeight(level) }"
         />
         <span
-          class="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
+          class="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--chat-audio-dot)]"
           :style="{ left: `${progress * 100}%` }"
         />
       </div>
@@ -106,7 +106,7 @@
             type="button"
             variant="ghost"
             size="icon"
-            :class="[ICON_BUTTON_CLASS, 'text-destructive hover:text-destructive']"
+            class="shrink-0 text-[hsl(var(--destructive))]"
             :aria-label="t('conversation.voice.resume')"
             :disabled="sending"
             @click="resume"
@@ -121,7 +121,7 @@
     <Button
       type="button"
       size="icon"
-      class="shrink-0 rounded-full shadow-none"
+      class="shrink-0"
       :aria-label="t('conversation.voice.send')"
       :disabled="!canSend"
       :isLoading="sending"
@@ -135,12 +135,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconMic from '~icons/material-symbols/mic-outline'
-import IconPauseCircle from '~icons/material-symbols/pause-circle-outline'
-import IconPauseFilled from '~icons/material-symbols/pause'
-import IconPlayArrowFilled from '~icons/material-symbols/play-arrow'
-import IconSendFilled from '~icons/material-symbols/send'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconMic from '~icons/material-symbols/mic-outline-rounded'
+import IconPauseCircle from '~icons/material-symbols/pause-circle-outline-rounded'
+import IconPauseFilled from '~icons/material-symbols/pause-rounded'
+import IconPlayArrowFilled from '~icons/material-symbols/play-arrow-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useEmitter } from '@main/composables/useEmitter'
@@ -151,7 +151,6 @@ import { barsFor, extensionFor, latestLevels, voiceFileName } from './levels'
 import { toOggOpus } from './oggOpus'
 import { useVoiceRecorder } from './useVoiceRecorder'
 
-const ICON_BUTTON_CLASS = 'shrink-0 text-foreground hover:bg-[var(--chat-hover)] hover:text-foreground'
 // The live waveform's 196px hold 49 bars of 2px with 2px between; the paused slider's 138px hold 35.
 const LIVE_BARS = 49
 const PAUSED_BARS = 35
@@ -160,7 +159,8 @@ const BAR_MIN_PX = 2
 const SEEK_STEP_SECONDS = 1
 
 const props = defineProps({
-  // Sends the recorded file; resolves to false when it could not, so the recording stays.
+  // Takes a promise of the recorded file, null when nothing was recorded, so it knows where to send it from the moment
+  // of the click. Resolves to false when it could not, and the recording stays.
   send: { type: Function, required: true }
 })
 const emit = defineEmits(['close'])
@@ -297,14 +297,14 @@ const resume = () => {
   recorder.resume()
 }
 
+let closed = false
 const close = () => {
+  closed = true
   dropPlayer()
   finished.value = null
   recorder.reset()
   emit('close')
 }
-
-const discard = () => close()
 
 // The recording as the file the contact gets: Ogg Opus, so WhatsApp shows it as a voice message.
 const toFile = async (blob) => {
@@ -315,35 +315,31 @@ const toFile = async (blob) => {
   return new File([blob], voiceFileName(now, extensionFor(blob.type)), { type })
 }
 
+const makeFile = async () => {
+  const result = await recorder.finish()
+  return result?.blob.size ? toFile(result.blob) : null
+}
+
 const send = async () => {
   if (!canSend.value) return
   sending.value = true
   dropPlayer()
+  const recording = finished.value ? Promise.resolve(finished.value) : makeFile()
   try {
-    if (!finished.value) {
-      const result = await recorder.finish()
-      if (!result?.blob.size) {
-        close()
-        return
-      }
-      finished.value = await toFile(result.blob)
-    }
-    const sent = await props.send(finished.value)
-    if (sent !== false) close()
+    const sent = await props.send(recording)
+    if (closed) return
+    finished.value = await recording
+    if (sent !== false || !finished.value) close()
   } finally {
     sending.value = false
   }
 }
 
 // A recording belongs to the conversation it was started in.
-watch(
-  () => conversationStore.current?.uuid,
-  () => {
-    if (!sending.value) close()
-  }
-)
+watch(() => conversationStore.current?.uuid, close)
 
 onBeforeUnmount(() => {
+  closed = true
   dropPlayer()
   recorder.reset()
 })

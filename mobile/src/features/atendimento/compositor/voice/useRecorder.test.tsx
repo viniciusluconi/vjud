@@ -4,6 +4,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { AppState, type AppStateStatus } from 'react-native'
 
 import { deleteFile } from '@/lib/files'
+import { usePlayback } from '../../conversa/player'
 import { clearRecordings } from '../upload'
 import { joinPieces } from './join'
 import { MicrophoneDenied, useRecorder } from './useRecorder'
@@ -63,7 +64,10 @@ beforeEach(() => {
     return { remove: () => undefined }
   })
 })
-afterEach(() => jest.useRealTimers())
+afterEach(() => {
+  jest.useRealTimers()
+  usePlayback.setState({ key: null, state: 'paused' })
+})
 
 async function recording() {
   const { result, unmount } = await renderHook(() => useRecorder())
@@ -144,6 +148,38 @@ test('a call that takes the microphone is a pause', async () => {
   mockRecorder.isRecording = false
   await wait(150)
   expect(recorder.current.state).toBe('paused')
+})
+
+test('a call that also refuses the speaker does not keep what was said from being sent', async () => {
+  const { recorder } = await recording()
+  jest.mocked(Audio.setAudioModeAsync).mockRejectedValueOnce(new Error('call'))
+  await act(() => recorder.current.pause())
+  await recorder.current.file()
+  expect(joined()[0]).toEqual(['file:///parte-1.caf'])
+})
+
+test('a recording of the conversation that is played takes the place of the microphone', async () => {
+  const { recorder } = await recording()
+  await act(async () => usePlayback.setState({ key: 'a1', state: 'loading' }))
+  expect(recorder.current.state).toBe('paused')
+  expect(mockRecorder.stop).toHaveBeenCalledTimes(1)
+  await recorder.current.file()
+  expect(joined()[0]).toEqual(['file:///parte-1.caf'])
+})
+
+test('one that cannot go on stays paused, with what was said', async () => {
+  const { recorder } = await recording()
+  await act(() => recorder.current.pause())
+  jest.mocked(Audio.setAudioModeAsync).mockRejectedValueOnce(new Error('call'))
+  await act(async () => {
+    await expect(recorder.current.record()).rejects.toThrow('call')
+  })
+  expect(recorder.current.state).toBe('paused')
+  await recorder.current.file()
+  expect(joined()[0]).toEqual(['file:///parte-1.caf'])
+  // The call ended.
+  await act(() => recorder.current.record())
+  expect(recorder.current.state).toBe('recording')
 })
 
 test('without permission nothing is recorded', async () => {

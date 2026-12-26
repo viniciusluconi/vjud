@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -347,6 +348,15 @@ func addFields(typ reflect.Type, depth int, fields *[]string) {
 		}
 		*fields = append(*fields, cmp.Or(name, f.Name)+": "+bodyShape(f.Type, depth+1))
 	}
+}
+
+// panelAnswer is what the panel answered, as Juno reads it.
+func panelAnswer(data json.RawMessage) string {
+	out := compactJSON(data)
+	if cut := stringutil.TruncateRunes(out, junoMaxAnswerText); cut != out {
+		return cut + "\n(cut: the answer is longer than this. Ask for less at a time.)"
+	}
+	return out
 }
 
 // compactJSON drops what an answer leaves empty, which costs Juno's attention and says nothing.

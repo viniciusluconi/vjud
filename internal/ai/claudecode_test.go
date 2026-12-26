@@ -58,6 +58,11 @@ func TestClaudeCodeErrors(t *testing.T) {
 	if _, err := c.SendChatCompletion(context.Background(), lookupPayload); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("want rate limit, got %v", err)
 	}
+	for status, want := range map[int]error{401: ErrInvalidAPIKey, 403: ErrInvalidAPIKey, 402: ErrNoCredit, 500: ErrProviderUnavailable, 529: ErrProviderUnavailable} {
+		if err := claudeCodeError(claudeCodeResult{IsError: true, APIErrorStatus: status, Result: "API Error"}); !errors.Is(err, want) {
+			t.Errorf("status %d: got %v, want %v", status, err, want)
+		}
+	}
 	c.cfg.APIKey = "sk-ant-api03-key"
 	if _, err := c.SendChatCompletion(context.Background(), lookupPayload); !errors.Is(err, ErrInvalidSetupToken) {
 		t.Fatalf("want invalid token, got %v", err)

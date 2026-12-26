@@ -26,7 +26,7 @@ import (
 // maxForwardConversations is how many chats WhatsApp lets a message be forwarded to at once.
 const maxForwardConversations = 5
 
-// whatsAppPlaceholder matches the text kept for a WhatsApp message whose media did not arrive. It is no text to forward.
+// whatsAppPlaceholder matches the text once kept for a WhatsApp message whose media did not arrive. It is no text to forward.
 var whatsAppPlaceholder = regexp.MustCompile(`^\[(image|video|audio|document|sticker|whatsapp message|unsupported message: [^\]]*)\]$`)
 
 type reactionReq struct {
@@ -215,7 +215,7 @@ func forwardContent(msg cmodels.Message) string {
 		return strings.TrimSpace(msg.Content)
 	}
 	text := strings.TrimSpace(msg.Content)
-	if whatsAppPlaceholder.MatchString(text) || strings.Contains(string(msg.Meta), `"wa_unsupported"`) {
+	if whatsAppPlaceholder.MatchString(text) || msg.IsNotice() {
 		return ""
 	}
 	return stringutil.WhatsApp2HTML(text)

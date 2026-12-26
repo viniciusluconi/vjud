@@ -14,7 +14,7 @@ import { splitHighlight } from './highlight'
 const props = defineProps({
   text: { type: String, default: '' },
   term: { type: String, default: '' },
-  markClass: { type: String, default: 'bg-warning/30 text-foreground rounded-sm px-0.5' }
+  markClass: { type: String, default: 'bg-transparent font-bold text-brand' }
 })
 
 const parts = computed(() => splitHighlight(props.text, props.term))

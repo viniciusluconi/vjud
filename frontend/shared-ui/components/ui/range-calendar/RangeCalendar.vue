@@ -59,19 +59,19 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
 <template>
   <RangeCalendarRoot
     v-slot="{ grid, weekDays }"
-    :class="cn('p-3', props.class)"
+    :class="cn('p-2', props.class)"
     v-bind="forwarded"
   >
     <RangeCalendarHeader>
-      <RangeCalendarPrevButton />
       <RangeCalendarHeading />
+      <RangeCalendarPrevButton />
       <RangeCalendarNextButton />
     </RangeCalendarHeader>
 
-    <div class="flex flex-col gap-y-4 mt-4 sm:flex-row sm:gap-x-4 sm:gap-y-0">
+    <div class="mt-2 flex flex-col gap-y-4 sm:flex-row sm:gap-x-4 sm:gap-y-0">
       <RangeCalendarGrid v-for="month in grid" :key="month.value.toString()">
         <RangeCalendarGridHead>
-          <RangeCalendarGridRow>
+          <RangeCalendarGridRow class="mb-1 border-b">
             <RangeCalendarHeadCell v-for="day in weekDays" :key="day">
               {{ day }}
             </RangeCalendarHeadCell>
@@ -81,7 +81,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
           <RangeCalendarGridRow
             v-for="(weekDates, index) in month.rows"
             :key="`weekDate-${index}`"
-            class="mt-2 w-full"
+            class="w-full"
           >
             <RangeCalendarCell
               v-for="weekDate in weekDates"

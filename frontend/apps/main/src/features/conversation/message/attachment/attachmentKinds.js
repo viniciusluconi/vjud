@@ -1,5 +1,10 @@
+export { formatFileSize } from '@shared-ui/utils/file'
+
 // How a message's attachments are laid out, following WhatsApp: pictures and videos as media,
 // voice messages and audio as a player, everything else as a document.
+
+// A file sent from here keeps its place in the bubble when the server's copy takes over.
+export const attachmentKey = (attachment) => attachment?.render_key || attachment?.uuid
 
 const typeOf = (attachment) => (attachment?.content_type || '').toLowerCase()
 
@@ -17,6 +22,14 @@ export const isVoiceMessage = (attachment) => /ogg|opus|webm|amr/.test(typeOf(at
 export const isStickerMessage = (attachments, hasText) =>
   !hasText && attachments.length === 1 && typeOf(attachments[0]).startsWith('image/webp')
 
+// fileText names a file by its type, as the server does in the preview of a message without a text.
+export function fileText(type = '', t) {
+  if (type.startsWith('image/')) return t('globals.terms.image')
+  if (type.startsWith('video/')) return t('globals.terms.video')
+  if (type.startsWith('audio/')) return t('globals.terms.audio')
+  return t('globals.terms.file')
+}
+
 export function groupAttachments(attachments = []) {
   const groups = { media: [], audio: [], documents: [] }
   for (const attachment of attachments) {
@@ -30,20 +43,6 @@ export function groupAttachments(attachments = []) {
 export function fileExtension(name = '') {
   const dot = name.lastIndexOf('.')
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : ''
-}
-
-// formatFileSize writes sizes the way WhatsApp does: "175 kB", "8,4 MB".
-export function formatFileSize(bytes, locale) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return ''
-  const units = ['B', 'kB', 'MB', 'GB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit++
-  }
-  const digits = unit >= 2 && value < 10 ? 1 : 0
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`
 }
 
 // formatDuration writes a media length as WhatsApp does: "0:07", "1:05", "1:02:09".

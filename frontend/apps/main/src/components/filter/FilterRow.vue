@@ -2,7 +2,7 @@
   <div class="group flex items-start gap-2 sm:items-center" data-cy="filter-row">
     <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
       <div
-        class="min-w-0 rounded-md"
+        class="min-w-0 rounded-lg"
         data-cy="filter-field"
         :class="[
           shake && missingField && 'animate-shake',
@@ -24,7 +24,7 @@
       </div>
 
       <div
-        class="min-w-0 rounded-md"
+        class="min-w-0 rounded-lg"
         data-cy="filter-operator"
         :class="[
           shake && missingOperator && 'animate-shake',
@@ -50,7 +50,7 @@
       </div>
 
       <div
-        class="min-w-0 rounded-md"
+        class="min-w-0 rounded-lg"
         data-cy="filter-value"
         :class="[
           shake && missingValue && 'animate-shake',
@@ -148,7 +148,7 @@ const fieldEntity = computed(() => fieldConfig.value?.entity || '')
 const fieldType = computed(() => fieldConfig.value?.type || '')
 
 // "contains any of" only applies to multi-value fields; single-value text stays "contains"
-const opLabel = (op) => (fieldType.value === FIELD_TYPE.MULTI_SELECT ? operatorLabel(op, t) : op)
+const opLabel = (op) => operatorLabel(op, t, fieldType.value === FIELD_TYPE.MULTI_SELECT)
 
 const isEmptyValue = (v) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)

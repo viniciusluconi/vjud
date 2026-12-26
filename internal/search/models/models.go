@@ -83,6 +83,8 @@ type MessageResult struct {
 	CreatedAt                   time.Time   `db:"created_at" json:"created_at"`
 	Type                        string      `db:"type" json:"type"`
 	Private                     bool        `db:"private" json:"private"`
+	Status                      string      `db:"status" json:"status"`
+	ProviderStatus              string      `db:"provider_status" json:"provider_status"`
 	TextContent                 string      `db:"text_content" json:"text_content"`
 	Snippet                     null.String `db:"snippet" json:"snippet"`
 	Sender                      Sender      `db:"sender" json:"sender"`
@@ -91,6 +93,7 @@ type MessageResult struct {
 	ConversationReferenceNumber string      `db:"conversation_reference_number" json:"conversation_reference_number"`
 	ConversationSubject         null.String `db:"conversation_subject" json:"conversation_subject"`
 	ConversationStatus          null.String `db:"conversation_status" json:"conversation_status"`
+	ContactLastSeenAt           null.Time   `db:"contact_last_seen_at" json:"contact_last_seen_at"`
 	AssignedUserID              null.Int    `db:"assigned_user_id" json:"assigned_user_id"`
 	AssignedTeamID              null.Int    `db:"assigned_team_id" json:"assigned_team_id"`
 	Assignee                    Assignee    `db:"assignee" json:"assignee"`

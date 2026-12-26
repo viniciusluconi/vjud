@@ -1,3 +1,5 @@
+export { foldText } from '@shared-ui/utils/foldText'
+
 // Courts write in capitals ("EXECUÇÃO DE TÍTULO EXTRAJUDICIAL"). On screen each word keeps only its
 // first letter in capitals, except particles after the first word; Roman numerals and acronyms stay.
 // The stored data does not change.
@@ -51,7 +53,7 @@ export function courtUnitName(text, court = '') {
 
 /** cleanProgress drops the system and case number that lead a progress message. */
 export const cleanProgress = (text) =>
-  String(text || '').replace(/^(?:Projudi|eproc)(?: \([^)]*\))?(?: [\d.-]+)?: */, '')
+  String(text || '').replace(/^(?:Projudi|eproc)(?: 2º grau)?(?: \([^)]*\))?(?: [\d.-]+)?: */, '')
 
 const TEMPLATE_WORDS = {
   peticao: 'petição',
@@ -97,13 +99,6 @@ export function templateName(file) {
     .join(' ')
   return text ? text[0].toUpperCase() + text.slice(1) : ''
 }
-
-/** foldText drops accents and case, for searching. */
-export const foldText = (text) =>
-  String(text ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
 
 export const fileExtension = (name) => {
   const match = /\.([a-z0-9]+)$/i.exec(name || '')

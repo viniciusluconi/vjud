@@ -180,8 +180,7 @@ func (m *Manager) deliverConfirmed(a models.Assistant, conv cmodels.Conversation
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	last := m.lastInboundMessage(conv.UUID)
-	m.showTyping(conv, last)
-	sleepCtx(ctx, partPause(meta.Parts[0]))
+	m.typeFor(ctx, conv, last, partPause(meta.Parts[0]))
 	sent, err := m.postPacedParts(ctx, conv, a, last, meta.Parts)
 	status, patch := threadSent, map[string]any{"sent_at": nowRFC3339(), "result": "sent"}
 	switch {
@@ -200,6 +199,25 @@ func (m *Manager) deliverConfirmed(a models.Assistant, conv cmodels.Conversation
 	}
 }
 
+// closeInterruptedSends ends the confirmations the app was sending when it stopped. Part of the
+// message may have gone out, so it is not sent again.
+func (m *Manager) closeInterruptedSends() {
+	var uuids []string
+	if err := m.db.Select(&uuids, sqlInterruptedSends); err != nil {
+		m.lo.Error("error fetching interrupted ai sends", "error", err)
+		return
+	}
+	for _, uuid := range uuids {
+		msg, ok := m.updateThread(uuid, threadSending, threadFailed, map[string]any{"result": "failed", "result_text": "o sistema reiniciou durante o envio: confira na conversa o que chegou a sair"})
+		if !ok {
+			continue
+		}
+		if schedule := parseThreadMeta(msg.Meta).ScheduleUUID; schedule != "" {
+			m.updateThread(schedule, "", threadDone, map[string]any{"result": threadFailed, "result_text": "o envio falhou"})
+		}
+	}
+}
+
 // lastInboundMessage is the contact's latest message, used to show "typing..." on WhatsApp.
 func (m *Manager) lastInboundMessage(convUUID string) cmodels.Message {
 	private := false
@@ -211,13 +229,13 @@ func (m *Manager) lastInboundMessage(convUUID string) cmodels.Message {
 }
 
 // askToSend asks the team in the thread before sending a message the assistant wrote but will
-// not send on its own.
-func (m *Manager) askToSend(conv cmodels.Conversation, a models.Assistant, parts []string, reason string) bool {
+// not send on its own. lastID is the last message to or from the customer it had read.
+func (m *Manager) askToSend(conv cmodels.Conversation, a models.Assistant, parts []string, reason string, lastID int) bool {
 	meta := threadMeta{
 		Contact:        threadContactOf(conv, ""),
 		Parts:          parts,
 		Reason:         reason,
-		PreparedLastID: m.latestPublicMessageID(conv.UUID),
+		PreparedLastID: lastID,
 		WindowNote:     m.windowNote(conv, a),
 	}
 	_, ok := m.postThread(a, threadPost{Kind: threadKindConfirm, Status: threadPending, ConversationID: conv.ID, Content: strings.Join(parts, "\n"), Meta: meta})

@@ -123,6 +123,8 @@ type Manager struct {
 	incomingMessageQueue       chan models.IncomingMessage
 	outgoingMessageQueue       chan models.Message
 	outgoingProcessingMessages sync.Map
+	// acceptedMessages holds the messages a channel took while the database refused to note it.
+	acceptedMessages sync.Map
 	// reactionSends holds the reactions sent to WhatsApp until their status arrives, keyed by WhatsApp message ID.
 	reactionSends    sync.Map
 	closed           bool
@@ -197,6 +199,7 @@ type userStore interface {
 	ResolveContact(user *umodels.User, policy umodels.ContactPolicy) error
 	UpgradeVisitorToContact(visitorID int) error
 	GetChannelIdentity(contactID int, channel string) (string, error)
+	GetContactIDByChannelIdentity(channel, identifier string) (int, error)
 	LinkChannelIdentity(contactID int, channel, identifier string) (int, error)
 }
 
@@ -359,6 +362,7 @@ type queries struct {
 	GetConversationsByContactEmailForAI *sqlx.Stmt `query:"get-conversations-by-contact-email-for-ai"`
 	GetConversationParticipants         *sqlx.Stmt `query:"get-conversation-participants"`
 	GetConversationParticipantAgents    *sqlx.Stmt `query:"get-conversation-participant-agents"`
+	GetEnabledAgentIDs                  *sqlx.Stmt `query:"get-enabled-agent-ids"`
 	GetUserActiveConversationsCount     *sqlx.Stmt `query:"get-user-active-conversations-count"`
 	GetSidebarStandardCounts            *sqlx.Stmt `query:"get-sidebar-standard-counts"`
 	GetConversationsCountBase           string     `query:"get-conversations-count-base"`
@@ -421,6 +425,8 @@ type queries struct {
 	UpdateMessageSourceID              *sqlx.Stmt `query:"update-message-source-id"`
 	UpdateMessageSourceIDByUUID        *sqlx.Stmt `query:"update-message-source-id-by-uuid"`
 	ApplyWhatsAppMessageStatus         *sqlx.Stmt `query:"apply-whatsapp-message-status"`
+	BeginWhatsAppSend                  *sqlx.Stmt `query:"begin-whatsapp-send"`
+	ConfirmWhatsAppSend                *sqlx.Stmt `query:"confirm-whatsapp-send"`
 	MergeMessageMetaByUUID             *sqlx.Stmt `query:"merge-message-meta-by-uuid"`
 	GetPendingTranscriptMessages       *sqlx.Stmt `query:"get-pending-transcript-messages"`
 	GetReplyRefByUUID                  *sqlx.Stmt `query:"get-reply-ref-by-uuid"`
@@ -530,7 +536,7 @@ func (c *Manager) GetConversation(id int, uuid, refNum string) (models.Conversat
 	}
 
 	if err := c.q.GetConversation.Get(&conversation, id, uuidParam, refNum); err != nil {
-		if err == sql.ErrNoRows {
+		if err == sql.ErrNoRows || dbutil.IsInvalidValueError(err) {
 			return conversation, envelope.NewError(envelope.NotFoundError,
 				c.i18n.T("validation.notFoundConversation"), nil)
 		}
@@ -668,7 +674,8 @@ func (c *Manager) SignAvatarURL(avatarURL *null.String) {
 	}
 }
 
-// GetConversationsCreatedAfter retrieves a batch of conversation refs created after the given time, keyset-paged by id.
+// GetConversationsCreatedAfter retrieves a batch of refs of the conversations with something written after the given time,
+// however old they are, keyset-paged by id.
 func (c *Manager) GetConversationsCreatedAfter(after time.Time, afterID, limit int) ([]models.ConversationRef, error) {
 	var refs = make([]models.ConversationRef, 0, limit)
 	if err := c.q.GetConversationsCreatedAfter.Select(&refs, after, afterID, limit); err != nil {
@@ -696,7 +703,7 @@ func (c *Manager) UpdateUserLastSeen(conversationUUID string, userID int, messag
 	return state, nil
 }
 
-// MarkAsUnread marks a conversation as unread for a specific user by setting last_seen to before the last message.
+// MarkAsUnread marks a conversation as unread for a specific user by setting last_seen to before the customer's last message.
 func (c *Manager) MarkAsUnread(uuid string, userID int) (models.ConversationReadState, error) {
 	var state models.ConversationReadState
 	if err := c.q.MarkConversationUnread.Get(&state, userID, uuid, pq.Array(nmodels.ReplyTypes)); err != nil {
@@ -778,11 +785,6 @@ func (c *Manager) GetUUIDsByReferenceNumber(numbers []string) (map[string]string
 	return out, nil
 }
 
-// GetAllConversationsList retrieves all conversations with optional filtering, ordering, and pagination.
-func (c *Manager) GetAllConversationsList(viewingUserID int, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
-	return c.GetConversations(viewingUserID, 0, []int{}, []string{models.AllConversations}, order, orderBy, filters, page, pageSize)
-}
-
 // GetAssignedConversationsList retrieves conversations assigned to a specific user with optional filtering, ordering, and pagination.
 func (c *Manager) GetAssignedConversationsList(viewingUserID, userID int, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
 	return c.GetConversations(viewingUserID, userID, []int{}, []string{models.AssignedConversations}, order, orderBy, filters, page, pageSize)
@@ -828,29 +830,42 @@ func (c *Manager) GetViewConversationsList(viewingUserID, userID int, teamIDs []
 	return c.GetConversations(viewingUserID, userID, teamIDs, listType, order, orderBy, filters, page, pageSize)
 }
 
+// GetReadableConversationsList retrieves the conversations of the lists an agent may read, or only the ones with
+// something they have not read, with optional filtering, ordering, and pagination.
+func (c *Manager) GetReadableConversationsList(agentID int, teamIDs []int, listTypes []string, unreadOnly bool, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
+	return c.listConversations(agentID, agentID, teamIDs, listTypes, unreadOnly, order, orderBy, filters, page, pageSize)
+}
+
 // GetConversations retrieves conversations list based on user ID, type, and optional filtering, ordering, and pagination.
 // viewingUserID is used to calculate per-agent unread counts.
 func (c *Manager) GetConversations(viewingUserID, userID int, teamIDs []int, listTypes []string, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
+	return c.listConversations(viewingUserID, userID, teamIDs, listTypes, false /** unreadOnly **/, order, orderBy, filters, page, pageSize)
+}
+
+func (c *Manager) listConversations(viewingUserID, userID int, teamIDs []int, listTypes []string, unreadOnly bool, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
 	var conversations = make([]models.ConversationListItem, 0)
 
 	// Make the query.
-	query, qArgs, err := c.makeConversationsListQuery(viewingUserID, userID, teamIDs, listTypes, c.q.GetConversations, order, orderBy, page, pageSize, filters)
+	query, qArgs, err := c.makeConversationsListQuery(viewingUserID, userID, teamIDs, listTypes, unreadOnly, c.q.GetConversations, order, orderBy, page, pageSize, filters)
 	if err != nil {
 		c.lo.Error("error making conversations query", "error", err)
-		return conversations, envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return conversations, envelope.NewError(envelope.InputError, c.i18n.T("globals.messages.invalidFilters"), nil)
 	}
 
 	tx, err := c.db.BeginTxx(context.Background(), &sql.TxOptions{
 		ReadOnly: true,
 	})
-	defer tx.Rollback()
 	if err != nil {
 		c.lo.Error("error preparing get conversations query", "error", err)
 		return conversations, envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
+	defer tx.Rollback()
 
 	if err := tx.Select(&conversations, query, qArgs...); err != nil {
 		c.lo.Error("error fetching conversations", "error", err)
+		if dbutil.IsInvalidValueError(err) {
+			return conversations, envelope.NewError(envelope.InputError, c.i18n.T("globals.messages.invalidFilters"), nil)
+		}
 		return conversations, envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
 	return conversations, nil
@@ -884,7 +899,7 @@ func (c *Manager) ReOpenConversation(conversationUUID string, actor umodels.User
 	return true, nil
 }
 
-// ActiveUserConversationsCount returns the count of active conversations for a user. i.e. conversations not closed or resolved status.
+// ActiveUserConversationsCount returns how many unresolved conversations of a user have a customer waiting for an answer.
 func (c *Manager) ActiveUserConversationsCount(userID int) (int, error) {
 	var count int
 	if err := c.q.GetUserActiveConversationsCount.Get(&count, userID); err != nil {
@@ -945,6 +960,11 @@ func (c *Manager) UpdateConversationUserAssignee(uuid string, assigneeID int, ac
 func (c *Manager) ValidateUserAssignee(assigneeID int) error {
 	assignee, err := c.userStore.GetAgentCachedOrLoad(assigneeID)
 	if err != nil {
+		// The conversation is there: it is the agent chosen for it that is not.
+		var envErr envelope.Error
+		if errors.As(err, &envErr) && envErr.ErrorType == envelope.NotFoundError {
+			return envelope.NewError(envelope.InputError, envErr.Message, nil)
+		}
 		return err
 	}
 	if !assignee.Enabled {
@@ -1053,6 +1073,10 @@ func (c *Manager) UpdateConversationTeamAssignee(uuid string, teamID int, actor 
 		return err
 	}
 	previousAssignedTeamID := conversation.AssignedTeamID.Int
+	// A rule that assigns the team runs again at every message: without this, each run would leave its line in the thread.
+	if previousAssignedTeamID == teamID {
+		return nil
+	}
 	previousValues := amodels.PreviousValues(conversation)
 
 	if err := c.updateAssignee(uuid, teamID, models.AssigneeTypeTeam); err != nil {
@@ -1064,20 +1088,17 @@ func (c *Manager) UpdateConversationTeamAssignee(uuid string, teamID int, actor 
 		c.lo.Error("error recording team assignee change", "uuid", uuid, "error", err)
 	}
 
-	// Team changed?
-	if previousAssignedTeamID != teamID {
-		// Remove assigned user if team has changed.
-		if err := c.RemoveConversationAssignee(uuid, models.AssigneeTypeUser, actor); err != nil {
-			c.lo.Error("error removing conversation assignee after team change", "uuid", uuid, "error", err)
-		}
+	// The agent belonged to the team it had.
+	if err := c.RemoveConversationAssignee(uuid, models.AssigneeTypeUser, actor); err != nil {
+		c.lo.Error("error removing conversation assignee after team change", "uuid", uuid, "error", err)
+	}
 
-		updatedConversation, err := c.GetConversation(0, uuid, "")
-		if err != nil {
-			c.lo.Error("error fetching conversation after team assignment", "uuid", uuid, "error", err)
-		} else {
-			c.applyTeamSLA(updatedConversation, teamID)
-			c.automation.EvaluateConversationUpdateRules(updatedConversation, amodels.EventConversationTeamAssigned, previousValues, actor)
-		}
+	updatedConversation, err := c.GetConversation(0, uuid, "")
+	if err != nil {
+		c.lo.Error("error fetching conversation after team assignment", "uuid", uuid, "error", err)
+	} else {
+		c.applyTeamSLA(updatedConversation, teamID)
+		c.automation.EvaluateConversationUpdateRules(updatedConversation, amodels.EventConversationTeamAssigned, previousValues, actor)
 	}
 
 	// Broadcast conversation update to widget clients.
@@ -1132,7 +1153,7 @@ func (c *Manager) UpdateConversationPriority(uuid string, priorityID int, priori
 	if priorityID > 0 {
 		p, err := c.priorityStore.Get(priorityID)
 		if err != nil {
-			return envelope.NewError(envelope.InputError, err.Error(), nil)
+			return err
 		}
 		priority = p.Name
 	}
@@ -1143,9 +1164,13 @@ func (c *Manager) UpdateConversationPriority(uuid string, priorityID int, priori
 		return nil
 	}
 
-	if _, err := c.q.UpdateConversationPriority.Exec(uuid, priority); err != nil {
+	res, err := c.q.UpdateConversationPriority.Exec(uuid, priority)
+	if err != nil {
 		c.lo.Error("error updating conversation priority", "error", err)
-		return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(c.i18n, err)
+	}
+	if changed, _ := res.RowsAffected(); changed == 0 {
+		return envelope.NewError(envelope.InputError, c.i18n.Ts("validation.invalidFields", "name", "`priority`"), nil)
 	}
 
 	conversation, err := c.GetConversation(0, uuid, "")
@@ -1167,7 +1192,7 @@ func (c *Manager) UpdateConversationStatus(uuid string, statusID int, status, sn
 	if statusID > 0 {
 		s, err := c.statusStore.Get(statusID)
 		if err != nil {
-			return envelope.NewError(envelope.InputError, err.Error(), nil)
+			return err
 		}
 		status = s.Name
 	}
@@ -1208,7 +1233,7 @@ func (c *Manager) UpdateConversationStatus(uuid string, statusID int, status, sn
 	// Update the conversation status.
 	if _, err := c.q.UpdateConversationStatus.Exec(uuid, status, snoozeUntil); err != nil {
 		c.lo.Error("error updating conversation status", "error", err)
-		return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(c.i18n, err)
 	}
 
 	// Stamps a just-resolved resolution SLA immediately and recomputes the cached deadline.
@@ -1303,7 +1328,7 @@ func (c *Manager) SetConversationTags(uuid string, action string, tagNames []str
 	if action == amodels.ActionAddTags {
 		if _, err := c.q.AddConversationTags.Exec(uuid, pq.Array(tagNames)); err != nil {
 			c.lo.Error("error adding conversation tags", "error", err)
-			return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(c.i18n, err)
 		}
 	}
 
@@ -1311,7 +1336,7 @@ func (c *Manager) SetConversationTags(uuid string, action string, tagNames []str
 	if action == amodels.ActionSetTags {
 		if _, err := c.q.SetConversationTags.Exec(uuid, pq.Array(tagNames)); err != nil {
 			c.lo.Error("error setting conversation tags", "error", err)
-			return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(c.i18n, err)
 		}
 	}
 
@@ -1319,7 +1344,7 @@ func (c *Manager) SetConversationTags(uuid string, action string, tagNames []str
 	if action == amodels.ActionRemoveTags {
 		if _, err := c.q.RemoveConversationTags.Exec(uuid, pq.Array(tagNames)); err != nil {
 			c.lo.Error("error removing conversation tags", "error", err)
-			return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+			return dbutil.WriteError(c.i18n, err)
 		}
 	}
 
@@ -1451,10 +1476,11 @@ func (m *Manager) NotifyAssignment(userIDs []int, conversation models.Conversati
 	return nil
 }
 
-// NotifyNewReply notifies the assigned agent and the other participating agents of an incoming reply.
+// NotifyNewReply notifies the assigned agent, or everyone who can read a conversation nobody took, and the other
+// participating agents of an incoming message.
 func (m *Manager) NotifyNewReply(conversation models.Conversation, message models.Message, reopened bool) {
 	assigneeType, assigneeTmpl, assigneeTitleKey := nmodels.NotificationTypeNewReply, template.TmplNewReply, "notification.newReply"
-	if reopened {
+	if reopened && conversation.AssignedUserID.Valid {
 		assigneeType, assigneeTmpl, assigneeTitleKey = nmodels.NotificationTypeConversationReopened, template.TmplConversationReopened, "notification.conversationReopened"
 	}
 
@@ -1462,13 +1488,13 @@ func (m *Manager) NotifyNewReply(conversation models.Conversation, message model
 		{
 			nType:      assigneeType,
 			tmpl:       assigneeTmpl,
-			title:      m.i18n.Ts(assigneeTitleKey, "referenceNumber", conversation.ReferenceNumber),
+			title:      cmp.Or(conversation.Contact.FullName(), m.i18n.Ts(assigneeTitleKey, "referenceNumber", conversation.ReferenceNumber)),
 			recipients: m.replyNotificationAssignee(conversation, message.SenderID, assigneeType),
 		},
 		{
 			nType:      nmodels.NotificationTypeNewReplyParticipating,
 			tmpl:       template.TmplNewReplyParticipating,
-			title:      m.i18n.Ts("notification.newReply", "referenceNumber", conversation.ReferenceNumber),
+			title:      cmp.Or(conversation.Contact.FullName(), m.i18n.Ts("notification.newReply", "referenceNumber", conversation.ReferenceNumber)),
 			recipients: m.replyNotificationParticipants(conversation, message.SenderID),
 		},
 	}
@@ -1482,21 +1508,31 @@ func (m *Manager) NotifyNewReply(conversation models.Conversation, message model
 		return
 	}
 
+	// Without an assigned agent the same person may be in both groups.
+	told := make(map[int][]nmodels.NotificationChannel)
 	for _, group := range groups {
-		m.sendReplyNotification(conversation, message, group, author)
+		m.sendReplyNotification(conversation, message, group, author, told)
 	}
 }
 
 func (m *Manager) replyNotificationAssignee(conversation models.Conversation, senderID int, nType nmodels.NotificationType) []umodels.User {
-	assigneeID := conversation.AssignedUserID.Int
-	if assigneeID == 0 || assigneeID == senderID {
-		return nil
+	candidates := []int{conversation.AssignedUserID.Int}
+	if !conversation.AssignedUserID.Valid {
+		if err := m.q.GetEnabledAgentIDs.Select(&candidates); err != nil {
+			m.lo.Error("error fetching agents for new reply notification", "conversation_uuid", conversation.UUID, "error", err)
+			return nil
+		}
 	}
-	agent, ok := m.notifiableAgent(assigneeID, conversation, nType, false /** participating **/)
-	if !ok {
-		return nil
+	var agents []umodels.User
+	for _, id := range candidates {
+		if id == 0 || id == senderID {
+			continue
+		}
+		if agent, ok := m.notifiableAgent(id, conversation, nType, false /** participating **/); ok {
+			agents = append(agents, agent)
+		}
 	}
-	return []umodels.User{agent}
+	return agents
 }
 
 func (m *Manager) replyNotificationParticipants(conversation models.Conversation, senderID int) []umodels.User {
@@ -1529,7 +1565,8 @@ func (m *Manager) notifiableAgent(userID int, conversation models.Conversation, 
 	return agent, true
 }
 
-func (m *Manager) sendReplyNotification(conversation models.Conversation, message models.Message, group replyNotificationGroup, author umodels.User) {
+// sendReplyNotification leaves out the channels each agent was told by, and adds to told the ones it uses.
+func (m *Manager) sendReplyNotification(conversation models.Conversation, message models.Message, group replyNotificationGroup, author umodels.User, told map[int][]nmodels.NotificationChannel) {
 	if len(group.recipients) == 0 {
 		return
 	}
@@ -1552,12 +1589,13 @@ func (m *Manager) sendReplyNotification(conversation models.Conversation, messag
 		return subject, content, err
 	})
 	for i := range recipients {
+		recipients[i].Skip = told[recipients[i].UserID]
 		if recipients[i].Email != nil {
 			recipients[i].Email.Delay = newReplyEmailDelay
 		}
 	}
 
-	if _, err := m.dispatcher.Send(nmodels.Notification{
+	results, err := m.dispatcher.Send(nmodels.Notification{
 		Type:             group.nType,
 		Recipients:       recipients,
 		Title:            group.title,
@@ -1566,8 +1604,12 @@ func (m *Manager) sendReplyNotification(conversation models.Conversation, messag
 		MessageID:        null.IntFrom(message.ID),
 		ConversationUUID: conversation.UUID,
 		MessageUUID:      message.UUID,
-	}); err != nil {
+	})
+	if err != nil {
 		m.lo.Error("error sending reply notification", "type", group.nType, "error", err)
+	}
+	for _, result := range results {
+		told[result.RecipientID] = append(told[result.RecipientID], result.Channels...)
 	}
 }
 
@@ -1675,6 +1717,21 @@ func (m *Manager) UnassignOpen(userID int) error {
 	return nil
 }
 
+// unassignIfReassigning gives back a conversation whose customer wrote while its agent is away and reassigning replies.
+func (m *Manager) unassignIfReassigning(uuid string, actor umodels.User) {
+	conversation, err := m.GetConversation(0, uuid, "")
+	if err != nil || !conversation.AssignedUserID.Valid {
+		return
+	}
+	agent, err := m.userStore.GetAgentCachedOrLoad(conversation.AssignedUserID.Int)
+	if err != nil || agent.AvailabilityStatus != umodels.AwayAndReassigning {
+		return
+	}
+	if err := m.unassignIfStillOpen(uuid, agent.ID, actor); err != nil {
+		m.lo.Error("error reassigning reply of an agent who is away", "uuid", uuid, "user_id", agent.ID, "error", err)
+	}
+}
+
 // unassignIfStillOpen clears the user assignee only if the conversation is still assigned to userID and unresolved, and reports the change only then.
 func (m *Manager) unassignIfStillOpen(uuid string, userID int, actor umodels.User) error {
 	prev, prevErr := m.GetConversationListItem(uuid)
@@ -1693,7 +1750,12 @@ func (m *Manager) unassignIfStillOpen(uuid string, userID int, actor umodels.Use
 
 // ApplySLA applies the SLA policy to a conversation.
 func (m *Manager) ApplySLA(conversation models.Conversation, policyID int, actor umodels.User) error {
-	policy, err := m.slaStore.ApplySLA(conversation.CreatedAt, conversation.ID, conversation.AssignedTeamID.Int, policyID)
+	// A conversation goes on for years here: what the deadlines count from is the message waiting for an answer.
+	start := time.Now()
+	if conversation.WaitingSince.Valid {
+		start = conversation.WaitingSince.Time
+	}
+	policy, err := m.slaStore.ApplySLA(start, conversation.ID, conversation.AssignedTeamID.Int, policyID)
 	if err != nil {
 		m.lo.Error("error applying SLA to conversation", "conversation_id", conversation.ID, "policy_id", policyID, "error", err)
 		return envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
@@ -2116,19 +2178,19 @@ func (m *Manager) DeleteConversation(uuid string) error {
 	return nil
 }
 
-// UpdateConversationCustomAttributes updates the custom attributes of a conversation.
-func (c *Manager) UpdateConversationCustomAttributes(uuid string, customAttributes map[string]any) error {
-	jsonb, err := json.Marshal(customAttributes)
+// UpdateConversationCustomAttributes merges the attributes into those the conversation has, and removes the ones sent as nil.
+func (c *Manager) UpdateConversationCustomAttributes(uuid string, changed map[string]any) error {
+	jsonb, err := json.Marshal(changed)
 	if err != nil {
 		c.lo.Error("error marshalling custom attributes", "error", err)
 		return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
 	}
-	if _, err := c.q.UpdateConversationCustomAttributes.Exec(uuid, jsonb); err != nil {
+	var attributes json.RawMessage
+	if err := c.q.UpdateConversationCustomAttributes.Get(&attributes, uuid, jsonb); err != nil {
 		c.lo.Error("error updating conversation custom attributes", "error", err)
-		return envelope.NewError(envelope.GeneralError, c.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return dbutil.WriteError(c.i18n, err)
 	}
-	// Broadcast the custom attributes update.
-	c.BroadcastConversationUpdate(uuid, map[string]any{"custom_attributes": customAttributes})
+	c.BroadcastConversationUpdate(uuid, map[string]any{"custom_attributes": attributes})
 	return nil
 }
 
@@ -2177,7 +2239,7 @@ func (c *Manager) getConversationTags(uuid string) ([]string, error) {
 }
 
 // makeConversationsListQuery filters tickets once for counting and pagination before loading page details.
-func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs []int, listTypes []string, baseQuery, order, orderBy string, page, pageSize int, filtersJSON string) (string, []any, error) {
+func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs []int, listTypes []string, unreadOnly bool, baseQuery, order, orderBy string, page, pageSize int, filtersJSON string) (string, []any, error) {
 	includeMentions := slices.Contains(listTypes, models.MentionedConversations)
 	qArgs := []any{viewingUserID, includeMentions}
 
@@ -2204,7 +2266,11 @@ func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs 
 		return "", nil, err
 	}
 
-	pageBase := fmt.Sprintf(c.q.GetConversationsPageBase, orderBy, listTypeWhereClause(conditions))
+	where := listTypeWhereClause(conditions)
+	if unreadOnly {
+		where += unreadByViewer
+	}
+	pageBase := fmt.Sprintf(c.q.GetConversationsPageBase, orderBy, where)
 	return dbutil.BuildCountedPaginatedQuery(baseQuery, pageBase, qArgs, dbutil.PaginationOptions{
 		Order:        order,
 		OrderBy:      orderBy,
@@ -2609,6 +2675,23 @@ func appendTeamIDArgs(teamIDs []int, args *[]any) string {
 	}
 	return strings.Join(placeholders, ",")
 }
+
+// unreadByViewer keeps the conversations get-conversations counts something unread in for the viewer, $1.
+const unreadByViewer = `
+	AND (
+		EXISTS (
+			SELECT 1 FROM conversation_messages cm
+			WHERE cm.conversation_id = conversations.id AND cm.type = 'incoming'
+			AND cm.created_at > COALESCE((
+				SELECT last_seen_at FROM conversation_last_seen
+				WHERE conversation_id = conversations.id AND user_id = $1
+			), 'epoch')
+		)
+		OR EXISTS (
+			SELECT 1 FROM conversation_last_seen
+			WHERE conversation_id = conversations.id AND user_id = $1 AND last_seen_at = 'epoch'
+		)
+	)`
 
 // listTypeWhereClause ORs the conditions into an AND (...) clause for the base query.
 func listTypeWhereClause(conditions []string) string {

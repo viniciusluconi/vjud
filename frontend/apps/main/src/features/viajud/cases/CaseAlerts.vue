@@ -19,7 +19,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useViajudStore } from '@main/stores/viajud'
 import NoteBox from '../components/NoteBox.vue'
-import { hasPetition, IN_PROGRESS } from '../lib/cases'
+import { hasPetition, IN_PROGRESS, isEproc } from '../lib/cases'
 import { cleanProgress } from '../lib/text'
 
 const props = defineProps({ item: { type: Object, required: true } })
@@ -50,6 +50,18 @@ const alerts = computed(() => {
       tone: 'error',
       title: t('viajud.case.alert.runningTitle'),
       text: t('viajud.case.alert.running', { system: store.nameOf(item.sistema) })
+    },
+    item.prazo_aberto && {
+      key: 'open',
+      tone: 'warning',
+      title: t('viajud.case.alert.openTitle'),
+      text: [
+        t('viajud.case.alert.open', { system: store.nameOf(item.sistema) }),
+        // Until there is another version to file.
+        isEproc(item.sistema) && item.protocolo && t('viajud.case.alert.openAgain')
+      ]
+        .filter(Boolean)
+        .join(' ')
     },
     waivedInVersion && {
       key: 'waived',

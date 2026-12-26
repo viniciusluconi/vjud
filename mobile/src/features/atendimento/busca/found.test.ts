@@ -23,6 +23,12 @@ test('finds by name what the lists have, and what only the server has', () => {
   expect(uuids(loaded, [result('c')], 'maria')).toEqual(['b', 'c'])
 })
 
+test('what was said is not a way to find one: that is of the messages', () => {
+  const row = listed('a', 'João', { last_message: 'Segue o acordo', subject: 'Honorários' })
+  expect(uuids([row], [], 'acordo')).toEqual([])
+  expect(uuids([row], [], 'honorarios')).toEqual(['a'])
+})
+
 test('without a term finds nothing, whatever the lists have', () => {
   expect(uuids([listed('a', 'João')], [], '')).toEqual([])
 })

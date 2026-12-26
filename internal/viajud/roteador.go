@@ -85,7 +85,7 @@ func pick(task, level, reason, effort string) choice {
 }
 
 func fixedChoice(task string) choice {
-	return choice{task: task, level: levelFixed, reason: "modelo de Admin › IA"}
+	return choice{task: task, level: levelFixed, reason: "modelo de Administração › IA"}
 }
 
 // stronger returns the next level up, or false at the top or with a fixed model.

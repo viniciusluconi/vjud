@@ -17,5 +17,5 @@ const delegatedProps = computed(() => {
 </script>
 
 <template>
-  <SelectSeparator v-bind="delegatedProps" :class="cn('mx-0.5 my-1 h-px bg-border', props.class)" />
+  <SelectSeparator v-bind="delegatedProps" :class="cn('mx-2 my-1 h-px bg-border', props.class)" />
 </template>

@@ -29,7 +29,7 @@ export const createColumns = (t) => [
     },
     cell: function ({ row }) {
       const url = row.getValue('url')
-      return h('div', { class: 'font-mono text-xs' }, url)
+      return h('div', null, url)
     }
   },
   {

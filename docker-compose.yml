@@ -5,6 +5,8 @@ services:
     build: .
     container_name: libredesk_app
     restart: unless-stopped
+    # A message being sent must get its answer before the app closes, or nobody knows whether it went out.
+    stop_grace_period: 1m
     ports:
       - "9000:9000"
     environment:

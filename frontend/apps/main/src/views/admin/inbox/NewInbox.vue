@@ -75,11 +75,8 @@ import { ref, onMounted } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { useRouter } from 'vue-router'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb/index.js'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconKey from '~icons/material-symbols/key-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconQrCode from '~icons/material-symbols/qr-code-outline'
-import WhatsAppIcon from '@main/components/icons/WhatsAppIcon.vue'
+import IconKey from '~icons/material-symbols/key-outline-rounded'
+import IconQrCode from '~icons/material-symbols/qr-code-outline-rounded'
 import MenuCard from '@main/components/layout/MenuCard.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import EmailInboxForm from '@/features/admin/inbox/EmailInboxForm.vue'
@@ -87,6 +84,7 @@ import LivechatInboxForm from '@/features/admin/inbox/LivechatInboxForm.vue'
 import WhatsAppInboxForm from '@/features/admin/inbox/WhatsAppInboxForm.vue'
 import WhatsAppEmbeddedSignup from '@/features/admin/inbox/WhatsAppEmbeddedSignup.vue'
 import api from '@/api'
+import { CHANNEL_ICONS } from '@/constants/channelIcons.js'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { useEmitter } from '@/composables/useEmitter'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
@@ -128,19 +126,19 @@ const channels = [
     title: t('globals.terms.email'),
     subTitle: t('admin.inbox.createEmailInbox'),
     onClick: selectEmailChannel,
-    icon: IconMail
+    icon: CHANNEL_ICONS.email
   },
   {
     title: t('globals.terms.liveChat'),
     subTitle: t('admin.inbox.createLiveChatInbox'),
     onClick: selectLiveChatChannel,
-    icon: IconChatBubble
+    icon: CHANNEL_ICONS.livechat
   },
   {
     title: t('globals.terms.whatsapp'),
     subTitle: t('admin.inbox.help.whatsapp'),
     onClick: selectWhatsAppChannel,
-    icon: WhatsAppIcon,
+    icon: CHANNEL_ICONS.whatsapp,
     badge: t('globals.terms.beta')
   }
 ]

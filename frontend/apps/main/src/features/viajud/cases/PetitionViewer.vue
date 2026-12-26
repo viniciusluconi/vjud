@@ -19,7 +19,7 @@
         v-if="expanded"
         class="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-3 pt-[env(safe-area-inset-top)] sm:px-4"
       >
-        <p class="min-w-0 flex-1 truncate text-sm font-medium leading-5">{{ file.name }}</p>
+        <p class="min-w-0 flex-1 truncate text-sm font-semibold leading-5">{{ file.name }}</p>
         <Button
           as="a"
           variant="ghost"
@@ -41,7 +41,7 @@
         v-if="!expanded"
         variant="ghost"
         size="icon"
-        class="absolute right-6 top-6 z-10 bg-card text-muted-foreground shadow-md"
+        class="absolute right-6 top-6 z-10 bg-[var(--chat-composer)] text-muted-foreground shadow-float"
         :aria-label="t('globals.terms.expand')"
         :title="t('globals.terms.expand')"
         @click="expanded = true"
@@ -56,9 +56,9 @@
 import { onMounted, ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconCollapse from '~icons/material-symbols/close-fullscreen-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconExpand from '~icons/material-symbols/open-in-full-outline'
+import IconCollapse from '~icons/material-symbols/close-fullscreen-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconExpand from '~icons/material-symbols/open-in-full-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import FilePane from '../components/FilePane.vue'
 

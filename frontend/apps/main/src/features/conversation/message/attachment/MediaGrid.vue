@@ -31,7 +31,7 @@
   <div v-else class="grid w-[330px] max-w-full grid-cols-2 gap-[3px]">
     <div
       v-for="(item, index) in tiles"
-      :key="item.uuid"
+      :key="attachmentKey(item)"
       :class="items.length === 3 && index === 2 ? 'col-span-2 aspect-[2/1]' : 'aspect-square'"
     >
       <MediaTile
@@ -47,6 +47,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import MediaTile from './MediaTile.vue'
+import { attachmentKey } from './attachmentKinds'
 
 // WhatsApp Web's largest picture in a bubble.
 const MAX_WIDTH = 330
@@ -66,17 +67,17 @@ const props = defineProps({
 })
 const emit = defineEmits(['open', 'resize'])
 
-const ratio = ref(ratioCache.get(props.items[0]?.uuid) || 0)
+const ratio = ref(ratioCache.get(attachmentKey(props.items[0])) || 0)
 
 watch(
-  () => props.items[0]?.uuid,
-  (uuid) => {
-    ratio.value = ratioCache.get(uuid) || 0
+  () => attachmentKey(props.items[0]),
+  (key) => {
+    ratio.value = ratioCache.get(key) || 0
   }
 )
 
 const setRatio = (item, value) => {
-  ratioCache.set(item.uuid, value)
+  ratioCache.set(attachmentKey(item), value)
   ratio.value = value
 }
 

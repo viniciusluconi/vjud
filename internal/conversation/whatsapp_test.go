@@ -206,6 +206,35 @@ func TestQueueWhatsAppReplyVariables(t *testing.T) {
 			t.Fatalf("expected rendered content to exceed the limit, got %v", err)
 		}
 	})
+
+	// WhatsApp registers some Brazilian mobiles without the ninth digit people type.
+	t.Run("a saved number belongs to one contact, written either way", func(t *testing.T) {
+		if _, err := users.LinkChannelIdentity(contactID, "whatsapp", "554188887777"); err != nil {
+			t.Fatal(err)
+		}
+		queue := func(phone string) (int, error) {
+			var other models.Conversation
+			if err := db.Get(&other, `WITH contact AS (
+					INSERT INTO users (type, first_name, phone_number, phone_number_country_code) VALUES ('contact', 'Saved', $1, 'BR') RETURNING id)
+				INSERT INTO conversations (contact_id, inbox_id, status_id, last_inbound_at)
+				SELECT id, $2, (SELECT id FROM conversation_statuses WHERE category = 'open' LIMIT 1), NOW() FROM contact
+				RETURNING uuid, contact_id`, phone, inboxID); err != nil {
+				t.Fatal(err)
+			}
+			_, err := m.QueueReply(nil, inboxID, senderID, other.ContactID, other.UUID, "Hello", nil, nil, nil, "", map[string]any{})
+			return other.ContactID, err
+		}
+		if _, err := queue("41988887777"); err == nil || err.Error() != lang.T("conversation.whatsapp.error.numberLinkedToAnotherContact") {
+			t.Fatalf("expected the number to be taken, got %v", err)
+		}
+		saved, err := queue("41977776666")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if number, _ := users.GetChannelIdentity(saved, "whatsapp"); number != "5541977776666" {
+			t.Fatalf("number = %q", number)
+		}
+	})
 }
 
 func TestRenderTemplateBody(t *testing.T) {

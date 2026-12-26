@@ -67,8 +67,6 @@ func TestValidateAgentRequestNormalizesFields(t *testing.T) {
 }
 
 func TestValidateAgentRequestEmptyRolesSlice(t *testing.T) {
-	t.Skip("validateAgentRequest checks Roles == nil, so a JSON body with \"roles\": [] passes and creates an agent with no roles")
-
 	app := newValidatorTestApp(t)
 	req := agentReq{Email: "agent@example.com", FirstName: "Ada", Roles: []string{}}
 	assertValidation(t, validateAgentRequest(app, &req), true)
@@ -164,6 +162,8 @@ func TestValidateCustomAttribute(t *testing.T) {
 		{"empty key", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "conversation", DataType: "text", Description: "d"}, true},
 		{"reserved key status", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "conversation", DataType: "text", Description: "d", Key: "status"}, true},
 		{"reserved key inbox", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "conversation", DataType: "text", Description: "d", Key: "inbox"}, true},
+		{"unknown applies to", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "nonsense", DataType: "text", Description: "d", Key: "plan"}, true},
+		{"unknown data type", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "contact", DataType: "nonsense", Description: "d", Key: "plan"}, true},
 		{"key near reserved", cmodels.CustomAttribute{Name: "Plan", AppliesTo: "conversation", DataType: "text", Description: "d", Key: "status_code"}, false},
 	}
 
@@ -172,6 +172,31 @@ func TestValidateCustomAttribute(t *testing.T) {
 			assertValidation(t, validateCustomAttribute(app, tc.attr), tc.wantErr)
 		})
 	}
+}
+
+func TestValidateAutomationRule(t *testing.T) {
+	app := newValidatorTestApp(t)
+	for name, tc := range map[string]struct {
+		rule    autoModels.RuleRecord
+		wantErr bool
+	}{
+		"new conversation":    {autoModels.RuleRecord{Name: "Rule", Type: autoModels.RuleTypeNewConversation}, false},
+		"conversation update": {autoModels.RuleRecord{Name: "Rule", Type: autoModels.RuleTypeConversationUpdate}, false},
+		"time trigger":        {autoModels.RuleRecord{Name: "Rule", Type: autoModels.RuleTypeTimeTrigger}, false},
+		"no name":             {autoModels.RuleRecord{Name: " ", Type: autoModels.RuleTypeTimeTrigger}, true},
+		"no type":             {autoModels.RuleRecord{Name: "Rule"}, true},
+		"unknown type":        {autoModels.RuleRecord{Name: "Rule", Type: "nonsense"}, true},
+	} {
+		t.Run(name, func(t *testing.T) { assertValidation(t, validateAutomationRule(app, tc.rule), tc.wantErr) })
+	}
+}
+
+func TestValidateInboxChannel(t *testing.T) {
+	app := newValidatorTestApp(t)
+	inbox := imodels.Inbox{Name: "Inbox", Channel: "email", Config: json.RawMessage(`{"imap":[]}`)}
+	assertValidation(t, validateInbox(app, inbox, false), false)
+	inbox.Channel = "carrier_pigeon"
+	assertValidation(t, validateInbox(app, inbox, false), true)
 }
 
 func TestValidateSLA(t *testing.T) {

@@ -28,7 +28,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/note-add-outline'
+import IconAdd from '~icons/material-symbols/note-add-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { useViajudToast } from '../composables/useViajudToast'
 import { isPdf } from '../lib/filing'

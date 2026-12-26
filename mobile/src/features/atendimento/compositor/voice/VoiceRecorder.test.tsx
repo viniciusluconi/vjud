@@ -146,6 +146,23 @@ test('a touch leaves it recording: it is paused, gone on with and sent by the bu
   screen.getByLabelText('Mensagem')
 })
 
+test('a call that keeps the microphone does not take away what was already said', async () => {
+  const sent = await open()
+  await press(MICROPHONE)
+  mockRecorder.seconds = 4
+  await wait(150)
+  await press('Pausar gravação')
+  const prepare = jest
+    .spyOn(mockRecorder, 'prepareToRecordAsync')
+    .mockRejectedValue(new Error('call'))
+  await press('Continuar gravação')
+  await waitFor(() => expect(useToasts.getState().items).toHaveLength(1))
+  prepare.mockRestore()
+  button('Ouvir gravação')
+  await press('Enviar mensagem de voz')
+  await waitFor(() => expect(sent()).toMatchObject([{ attachments: [5] }]))
+})
+
 describe('the finger on the microphone', () => {
   test('a finger that leaves before the recorder is drawn leaves it recording, with the buttons', async () => {
     await open()
@@ -234,7 +251,7 @@ describe('a microphone that is not allowed', () => {
     allowMicrophone(false)
     await open()
     await press(MICROPHONE)
-    await screen.findByText('O Vjud não pode usar o microfone')
+    await screen.findByText('O VJud não pode usar o microfone')
     button('Abrir Ajustes')
     screen.getByLabelText('Mensagem')
   })
@@ -246,7 +263,7 @@ describe('a microphone that is not allowed', () => {
       finger.begin()
       finger.activate()
     })
-    await screen.findByText('O Vjud não pode usar o microfone')
+    await screen.findByText('O VJud não pode usar o microfone')
     await move(() => finger.cancel())
     await wait(500)
     expect(Audio.requestRecordingPermissionsAsync).toHaveBeenCalledTimes(1)

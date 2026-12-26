@@ -29,7 +29,7 @@
           <Spinner v-if="!image && !error" />
           <span
             v-if="busy && image"
-            class="absolute right-2 top-2 rounded-full bg-card/90 p-1.5"
+            class="absolute right-2 top-2 rounded-full bg-[var(--chat-composer)] p-1.5 shadow-float"
             role="status"
             :aria-label="t('viajud.screen.working')"
           >
@@ -111,9 +111,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconDown from '~icons/material-symbols/arrow-downward'
-import IconRefresh from '~icons/material-symbols/refresh-outline'
-import IconUp from '~icons/material-symbols/arrow-upward'
+import IconDown from '~icons/material-symbols/arrow-downward-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
+import IconUp from '~icons/material-symbols/arrow-upward-rounded'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import {

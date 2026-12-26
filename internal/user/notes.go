@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/user/models"
 )
@@ -34,8 +35,11 @@ func (u *Manager) GetNote(id int) (models.Note, error) {
 func (u *Manager) CreateNote(userID, authorID int, note string) (models.Note, error) {
 	var createdNote models.Note
 	if err := u.q.InsertNote.Get(&createdNote, userID, authorID, note); err != nil {
+		if dbutil.IsForeignKeyError(err) {
+			return createdNote, envelope.NewError(envelope.NotFoundError, u.i18n.T("globals.messages.notFound"), nil)
+		}
 		u.lo.Error("error creating user note", "error", err)
-		return createdNote, envelope.NewError(envelope.GeneralError, u.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return createdNote, dbutil.WriteError(u.i18n, err)
 	}
 	return createdNote, nil
 }

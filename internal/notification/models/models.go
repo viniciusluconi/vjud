@@ -68,12 +68,6 @@ var ReplyTypes = []NotificationType{
 	NotificationTypeConversationReopened,
 }
 
-// defaultDisabledTypes are off until an agent opts in. Every other type defaults to on.
-var defaultDisabledTypes = []NotificationType{
-	NotificationTypeNewReply,
-	NotificationTypeNewReplyParticipating,
-}
-
 // NotificationPreference is a per-channel toggle for a notification type.
 type NotificationPreference struct {
 	NotificationType NotificationType    `db:"notification_type" json:"notification_type"`
@@ -84,6 +78,8 @@ type NotificationPreference struct {
 type Recipient struct {
 	UserID int
 	Email  *EmailNotification
+	// Skip has the channels that told them of the same event already.
+	Skip []NotificationChannel
 }
 
 type Notification struct {
@@ -140,9 +136,16 @@ type DeliveryResult struct {
 	Channels    []NotificationChannel
 }
 
-// DefaultEnabled reports the preference for a type when the agent has no stored row for it.
-func DefaultEnabled(nType NotificationType) bool {
-	return !slices.Contains(defaultDisabledTypes, nType)
+// DefaultEnabled reports the preference for a type on a channel when the agent has no stored row for it. Everything is
+// on, except for an email at every message and for the conversations another agent takes care of.
+func DefaultEnabled(nType NotificationType, channel NotificationChannel) bool {
+	switch nType {
+	case NotificationTypeNewReply:
+		return channel != NotificationChannelEmail
+	case NotificationTypeNewReplyParticipating:
+		return false
+	}
+	return true
 }
 
 // UserNotification represents an in-app notification for a user.

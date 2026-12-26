@@ -30,7 +30,7 @@ export const createColumns = (t) => [
     cell: function ({ row }) {
       const visibility = row.getValue('visibility')
       const label = visibility === 'all' ? t('sharedView.allAgents') : t('globals.terms.team')
-      return h('div', { class: 'capitalize' }, label)
+      return h('div', null, label)
     }
   },
   {

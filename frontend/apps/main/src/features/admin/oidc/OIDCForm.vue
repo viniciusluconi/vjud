@@ -2,16 +2,7 @@
   <form @submit="onSubmit" class="space-y-6">
     <FormField name="enabled" v-slot="{ value, handleChange }" v-if="!isNewForm">
       <FormItem>
-        <FormControl>
-          <div class="flex items-center space-x-2">
-            <Checkbox
-              :aria-label="$t('globals.terms.enabled')"
-              :checked="value"
-              @update:checked="handleChange"
-            />
-            <Label>{{ $t('globals.terms.enabled') }}</Label>
-          </div>
-        </FormControl>
+        <SwitchField :title="$t('globals.terms.enabled')" :checked="value" @update:checked="handleChange" />
         <FormMessage />
       </FormItem>
     </FormField>
@@ -29,7 +20,7 @@
                 <SelectGroup>
                   <SelectItem value="Google"> Google </SelectItem>
                   <SelectItem value="Microsoft"> Microsoft </SelectItem>
-                  <SelectItem value="Custom"> Custom </SelectItem>
+                  <SelectItem value="Custom">{{ $t('globals.terms.custom') }}</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -42,7 +33,7 @@
         <FormItem>
           <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="Google" v-bind="componentField" />
+            <Input maxlength="140" type="text" placeholder="Google" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -136,7 +127,7 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
-import { Label } from '@shared-ui/components/ui/label/index.js'
+import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { useI18n } from 'vue-i18n'
 import {
   FormControl,

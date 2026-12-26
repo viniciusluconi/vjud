@@ -220,21 +220,21 @@ func (m *Manager) submitNewToMeta(ctx context.Context, stored models.Template) m
 	acc, err := m.resolver.WhatsAppAccount(stored.InboxID)
 	if err != nil {
 		m.lo.Error("error resolving whatsapp account for template submit", "inbox_id", stored.InboxID, "error", err)
-		return m.markRejected(stored, "could not resolve WhatsApp account for submission")
+		return m.markRejected(stored, m.i18n.T("globals.messages.somethingWentWrong"))
 	}
 	submission, err := buildSubmission(stored)
 	if err != nil {
 		m.lo.Error("error building template submission", "id", stored.ID, "error", err)
-		return m.markRejected(stored, "could not build template submission: "+err.Error())
+		return m.markRejected(stored, m.i18n.T("admin.whatsappTemplates.error.sampleMissing"))
 	}
 	if err := m.uploadHeaderSample(ctx, acc, &submission, stored); err != nil {
 		m.lo.Error("error uploading template sample to meta", "id", stored.ID, "error", err)
-		return m.markRejected(stored, submitErrReason(err))
+		return m.markRejected(stored, m.refusalReason(err))
 	}
 	metaID, submitErr := m.client.SubmitTemplate(ctx, acc, submission)
 	if submitErr != nil {
 		m.lo.Error("error submitting template to meta", "id", stored.ID, "error", submitErr)
-		return m.markRejected(stored, submitErrReason(submitErr))
+		return m.markRejected(stored, m.refusalReason(submitErr))
 	}
 	if _, err := m.q.UpdateMetaID.Exec(stored.ID, metaID, models.StatusPending); err != nil {
 		m.lo.Error("error persisting meta template id", "id", stored.ID, "error", err)
@@ -280,17 +280,18 @@ func (m *Manager) editTemplate(ctx context.Context, existing, desired models.Tem
 	}
 	submission, err := buildSubmission(desired)
 	if err != nil {
-		return models.Template{}, envelope.NewError(envelope.InputError, err.Error(), nil)
+		return models.Template{}, envelope.NewError(envelope.InputError, m.i18n.T("admin.whatsappTemplates.error.sampleMissing"), nil)
 	}
 	if err := m.uploadHeaderSample(ctx, acc, &submission, desired); err != nil {
 		m.lo.Error("error uploading template sample to meta", "id", existing.ID, "error", err)
-		return models.Template{}, envelope.NewError(envelope.InputError, submitErrReason(err), nil)
+		return models.Template{}, envelope.NewError(envelope.InputError, m.refusalReason(err), nil)
 	}
 	desired.MetaTemplateID = existing.MetaTemplateID
 	if !existing.MetaTemplateID.Valid || existing.MetaTemplateID.String == "" {
 		metaID, submitErr := m.client.SubmitTemplate(ctx, acc, submission)
 		if submitErr != nil {
-			return models.Template{}, envelope.NewError(envelope.InputError, submitErrReason(submitErr), nil)
+			m.lo.Error("error submitting template to meta", "id", existing.ID, "error", submitErr)
+			return models.Template{}, envelope.NewError(envelope.InputError, m.refusalReason(submitErr), nil)
 		}
 		desired.MetaTemplateID = null.StringFrom(metaID)
 	} else {
@@ -300,7 +301,7 @@ func (m *Manager) editTemplate(ctx context.Context, existing, desired models.Tem
 		}
 		if err := m.client.EditTemplate(ctx, acc, existing.MetaTemplateID.String, edit); err != nil {
 			m.lo.Error("error editing template on meta", "id", existing.ID, "error", err)
-			return models.Template{}, envelope.NewError(envelope.InputError, submitErrReason(err), nil)
+			return models.Template{}, envelope.NewError(envelope.InputError, m.refusalReason(err), nil)
 		}
 	}
 	desired.Status = models.StatusPending
@@ -322,7 +323,7 @@ func (m *Manager) updateContent(id int, t models.Template) (models.Template, err
 		t.BodyContent, t.FooterContent, buttons, sample, contentComponentTypes(t), t.Status, t.MetaTemplateID,
 	); err != nil {
 		m.lo.Error("error updating whatsapp template", "id", id, "error", err)
-		return models.Template{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Template{}, dbutil.WriteError(m.i18n, err)
 	}
 	return updated, nil
 }
@@ -356,7 +357,7 @@ func (m *Manager) Delete(ctx context.Context, id int) error {
 		}
 		if err := m.client.DeleteTemplate(ctx, acc, t.Name, t.MetaTemplateID.String); err != nil {
 			m.lo.Error("error deleting template on meta", "id", id, "name", t.Name, "error", err)
-			return envelope.NewError(envelope.InputError, submitErrReason(err), nil)
+			return envelope.NewError(envelope.InputError, m.refusalReason(err), nil)
 		}
 	}
 	if _, err := m.q.Delete.Exec(id); err != nil {
@@ -687,18 +688,19 @@ func sampleValue(samples map[string]string, key string) (string, error) {
 	return "", fmt.Errorf("missing sample value for placeholder {{%s}}", key)
 }
 
-func submitErrReason(err error) string {
-	if err == nil {
-		return ""
+// refusalReason tells why Meta did not take a template. The error itself is for the log.
+func (m *Manager) refusalReason(err error) string {
+	me, ok := errors.AsType[*whatsapp.MetaAPIError](err)
+	switch {
+	case !ok, me.Code == 1, me.Code == 2:
+		return m.i18n.T("admin.whatsappTemplates.error.metaUnreachable")
+	case me.UserMsg != "":
+		// Meta writes it for who made the template, and nothing else says what to change.
+		return me.UserMsg
+	case whatsapp.FailureText(me.Code) != "":
+		return m.i18n.T(whatsapp.FailureText(me.Code))
 	}
-	var me *whatsapp.MetaAPIError
-	if errors.As(err, &me) {
-		if me.UserMsg != "" {
-			return me.UserMsg
-		}
-		return me.Message
-	}
-	return err.Error()
+	return m.i18n.Ts("admin.whatsappTemplates.error.metaRefused", "code", strconv.Itoa(me.Code))
 }
 
 // mapTemplateEventToStatus maps a Meta event to a local status. REINSTATED is an event, not a status, that means approved again.

@@ -2,7 +2,7 @@
   <Sheet :open="isOpen" @update:open="$emit('update:open', $event)">
     <SheetContent class="w-full !max-w-full lg:!max-w-[60vw] h-full p-0 flex flex-col">
       <div class="flex-1 flex flex-col min-h-0">
-        <div class="flex items-center justify-between p-4 sm:p-6 border-b bg-card/50">
+        <div class="flex items-center justify-between p-4 sm:p-6 border-b">
           <div>
             <SheetTitle>
               {{ collection ? t('helpCenter.editCollection') : t('helpCenter.newCollection') }}
@@ -26,7 +26,7 @@
                       type="text"
                       :placeholder="t('globals.terms.name')"
                       v-bind="componentField"
-                      class="text-xl font-semibold border-0 px-0 py-3 shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/60"
+                      class="border-0 px-0 py-3 text-[22px] leading-7 shadow-none focus-visible:shadow-none"
                     />
                   </FormControl>
                   <FormMessage />
@@ -40,7 +40,7 @@
                       ref="descriptionInput"
                       :placeholder="t('globals.terms.description')"
                       v-bind="componentField"
-                      class="h-full border-0 px-0 py-2 shadow-none focus-visible:ring-0 resize-none placeholder:text-muted-foreground/60"
+                      class="h-full border-0 px-0 py-2 shadow-none focus-visible:shadow-none resize-none placeholder:text-muted-foreground/60"
                     />
                   </FormControl>
                   <FormMessage />
@@ -50,7 +50,7 @@
           </div>
 
           <div
-            class="w-full border-t bg-muted/20 p-4 sm:p-6 lg:w-72 lg:shrink-0 lg:border-l lg:border-t-0 lg:overflow-y-auto"
+            class="w-full border-t bg-muted p-4 sm:p-6 lg:w-72 lg:shrink-0 lg:border-l lg:border-t-0 lg:overflow-y-auto"
           >
             <div class="space-y-6">
               <div class="space-y-4">

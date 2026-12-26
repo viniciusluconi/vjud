@@ -40,6 +40,6 @@ const useStyles = createStyles((colors, { scheme }) => ({
   // The list goes under it.
   segments: {
     borderRadius: 999,
-    backgroundColor: scheme === 'dark' ? colors.background : colors.muted
+    backgroundColor: colors.page
   }
 }))

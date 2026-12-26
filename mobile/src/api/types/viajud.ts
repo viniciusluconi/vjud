@@ -35,7 +35,7 @@ export interface CourtSystem {
   id: string
   /** Its name within a sentence: "eproc (TJSC)". */
   nome: string
-  curto: 'Projudi' | 'eproc'
+  curto: string
   tribunal: string
   software: 'projudi' | 'eproc'
   configurado: boolean
@@ -51,12 +51,17 @@ export interface ViajudState {
 
 export interface CourtList {
   atualizando: boolean
+  /** The last complete reading. */
   atualizado_em: string | null
-  /** "erro" when the last try failed. */
+  /** The last try, complete or not. */
+  tentativa_em: string | null
+  /** "erro" when the last try failed, "parcial" when the court did not show everything. */
   mensagem: string | null
+  /** After a try that went wrong, the first one is the reason. */
   avisos: string[]
   total: number
   fila: number
+  /** Null when what reads the courts did not answer the server. */
   navegador: {
     configurado: boolean
     suspenso: null | { tipo: string; mensagem: string; retomar_em: string | null; manual: boolean }
@@ -198,7 +203,10 @@ export interface ViajudCase {
   mensagem_protocolo: string | null
   ciencia_protocolo: boolean
   tem_protocolo_incerto: boolean
+  /** The server opened the notice, and what was filed or waived did not get to its end. */
   prazo_correndo: boolean
+  /** A petition was filed, and the court still shows the notice. */
+  prazo_aberto: boolean
 
   intimacoes: Notice[]
   somente_lista: boolean
@@ -484,6 +492,8 @@ export interface EprocFilingItem {
   prazos: EprocDeadline[]
   providencia: string
   abrir: boolean
+  /** The receipt of a petition already filed for these notices, which left a deadline open. */
+  ja_protocolada: string
   previstos: string[]
 }
 

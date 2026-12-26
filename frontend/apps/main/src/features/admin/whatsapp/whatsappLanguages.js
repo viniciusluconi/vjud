@@ -113,6 +113,13 @@ export const WHATSAPP_TEMPLATE_LANGUAGES = [
   { value: 'zu', label: 'Zulu - zu' }
 ]
 
+// templateLanguageFor returns the code a template written in the app's language takes.
+export function templateLanguageFor (locale) {
+  const code = String(locale || '').replace('-', '_')
+  const known = (value) => WHATSAPP_TEMPLATE_LANGUAGES.some((lang) => lang.value === value)
+  return [code, code.split('_')[0]].find(known) || 'en_US'
+}
+
 // whatsappTemplateLanguages returns the list with language names in the UI locale,
 // keeping the code in the label. Codes the browser can't name keep the English label.
 export function whatsappTemplateLanguages (locale) {

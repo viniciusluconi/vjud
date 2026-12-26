@@ -50,6 +50,9 @@ export const usePlayback = create<Playback>(() => ({ key: null, state: 'paused',
 /** The speed is the same for every recording. */
 export const useRate = create(() => ({ rate: 1 }))
 
+/** The recordings heard since the app was opened, whose microphone turns blue as in WhatsApp. */
+export const useHeard = create<{ keys: ReadonlySet<string> }>(() => ({ keys: new Set() }))
+
 // ---------------------------------------------------------------- what is known of each one
 
 const recordings = fileReader(async (file): Promise<Recording> => {
@@ -201,8 +204,11 @@ AppState.addEventListener('change', (state) => {
 const AWAKE = 'gravacao'
 
 // Nobody touches the phone while they listen: it would lock itself in the middle.
-usePlayback.subscribe(({ state }, before) => {
+usePlayback.subscribe(({ key, state }, before) => {
   if (state === before.state) return
+  if (key && state === 'playing') {
+    useHeard.setState(({ keys }) => (keys.has(key) ? {} : { keys: new Set(keys).add(key) }))
+  }
   if (state === 'playing') activateKeepAwakeAsync(AWAKE).catch(() => undefined)
   else if (before.state === 'playing') deactivateKeepAwake(AWAKE).catch(() => undefined)
 })
@@ -228,4 +234,7 @@ export function nextRate() {
 
 export const rateLabel = (rate: number) => `${String(rate).replace('.', ',')}×`
 
-onSignOut(closePlayer)
+onSignOut(() => {
+  closePlayer()
+  useHeard.setState({ keys: new Set() })
+})

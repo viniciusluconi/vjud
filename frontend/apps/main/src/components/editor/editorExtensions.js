@@ -22,6 +22,7 @@ import { ConversationReference } from './conversationReferenceExtension'
 import { WhatsAppMarks } from './extensions/WhatsAppMarks'
 import { QuickReplies } from './extensions/QuickReplies'
 import quickReplySuggestion from './quickReplySuggestion'
+import { SendOnEnter, SUGGESTION_PRIORITY } from './extensions/SendOnEnter'
 
 const lowlight = createLowlight(codeGrammars)
 
@@ -105,6 +106,11 @@ const CustomYoutube = Youtube.extend({
 
 // Carry a 'type' attribute to distinguish agent from team mentions.
 const CustomMention = Mention.extend({
+  priority: SUGGESTION_PRIORITY,
+
+  // The type is written where Tiptap looks for the node's name, so a mention in a draft is read back by it.
+  parseHTML: () => ['mention', 'agent', 'team'].map((type) => ({ tag: `span[data-type="${type}"]` })),
+
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -140,11 +146,17 @@ const sharedExtensions = ({
   CustomLink
 ]
 
-// isWhatsApp is read on every keystroke: the same editor serves replies to any channel.
-export function buildConversationExtensions({ getPlaceholder, isWhatsApp = () => false }) {
+// isWhatsApp and sendsOnEnter are read on every keystroke: the same editor serves replies to any channel.
+export function buildConversationExtensions({
+  getPlaceholder,
+  isWhatsApp = () => false,
+  sendsOnEnter = () => false,
+  onSend = () => {}
+}) {
   return [
     ...sharedExtensions({ getPlaceholder }),
     WhatsAppMarks.configure({ enabled: isWhatsApp }),
+    SendOnEnter.configure({ enabled: sendsOnEnter, onSend }),
     CustomMention.configure({
       HTMLAttributes: { class: 'ld-mention' },
       suggestion: mentionSuggestion

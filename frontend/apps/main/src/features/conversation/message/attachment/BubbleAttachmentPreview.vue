@@ -10,7 +10,7 @@
     />
     <AudioAttachment
       v-for="attachment in groups.audio"
-      :key="attachment.uuid"
+      :key="attachmentKey(attachment)"
       :attachment="attachment"
       :outgoing="outgoing"
       :avatar-url="avatarUrl"
@@ -20,7 +20,7 @@
     />
     <DocumentAttachment
       v-for="attachment in groups.documents"
-      :key="attachment.uuid"
+      :key="attachmentKey(attachment)"
       :attachment="attachment"
       @open="openDocument"
     />
@@ -32,7 +32,7 @@ import { computed } from 'vue'
 import AudioAttachment from './AudioAttachment.vue'
 import DocumentAttachment from './DocumentAttachment.vue'
 import MediaGrid from './MediaGrid.vue'
-import { groupAttachments } from './attachmentKinds'
+import { attachmentKey, groupAttachments } from './attachmentKinds'
 import { useConversationStore } from '@main/stores/conversation'
 import { useDocumentViewerStore } from '@main/stores/documentViewer'
 import { mediaEntry } from '@main/features/conversation/media/mediaGallery'

@@ -72,7 +72,7 @@ describe('Live chat theme and branding', () => {
     cy.openInboxSection('Branding')
     cy.get('input[name="config.branding.dark.home_screen.background.color"]').should(
       'have.value',
-      '#2563eb'
+      '#1DAA61'
     )
     cy.get('#text-white').should('have.attr', 'data-state', 'checked')
 
@@ -82,7 +82,7 @@ describe('Live chat theme and branding', () => {
       expect(branding.dark.home_screen.header_text_color, 'dark header text').to.eq('white')
       expect(branding.light.home_screen.header_text_color, 'light header text').to.eq('white')
       for (const theme of ['light', 'dark']) {
-        expect(branding[theme].home_screen.background.color, `${theme} background`).to.eq('#2563eb')
+        expect(branding[theme].home_screen.background.color, `${theme} background`).to.eq('#1DAA61')
       }
       cy.api('DELETE', `/api/v1/inboxes/${response.body.data.id}`, null, {
         failOnStatusCode: false

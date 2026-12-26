@@ -4,7 +4,11 @@ package businesshours
 import (
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"errors"
+	"regexp"
+	"slices"
+	"time"
 
 	"github.com/abhinavxd/libredesk/internal/business_hours/models"
 	"github.com/abhinavxd/libredesk/internal/dbutil"
@@ -20,6 +24,9 @@ var (
 	//go:embed queries.sql
 	efs                      embed.FS
 	ErrBusinessHoursNotFound = errors.New("business hours not found")
+
+	clockTime = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+	weekdays  = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
 )
 
 type Manager struct {
@@ -82,10 +89,13 @@ func (m *Manager) GetAll() ([]models.BusinessHours, error) {
 
 // Create creates new business hours.
 func (m *Manager) Create(name string, description null.String, isAlwaysOpen bool, workingHrs, holidays types.JSONText) (models.BusinessHours, error) {
+	if err := m.validate(workingHrs, holidays); err != nil {
+		return models.BusinessHours{}, err
+	}
 	var result models.BusinessHours
 	if err := m.q.InsertBusinessHours.Get(&result, name, description, isAlwaysOpen, workingHrs, holidays); err != nil {
 		m.lo.Error("error inserting business hours", "error", err)
-		return models.BusinessHours{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.BusinessHours{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }
@@ -104,10 +114,40 @@ func (m *Manager) Delete(id int) error {
 
 // Update updates business hours by ID.
 func (m *Manager) Update(id int, name string, description null.String, isAlwaysOpen bool, workingHrs, holidays types.JSONText) (models.BusinessHours, error) {
+	if err := m.validate(workingHrs, holidays); err != nil {
+		return models.BusinessHours{}, err
+	}
 	var result models.BusinessHours
 	if err := m.q.UpdateBusinessHours.Get(&result, id, name, description, isAlwaysOpen, workingHrs, holidays); err != nil {
 		m.lo.Error("error updating business hours", "error", err)
-		return models.BusinessHours{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.BusinessHours{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
+}
+
+// validate refuses the hours and the holidays that no deadline could be counted from later.
+func (m *Manager) validate(workingHrs, holidays types.JSONText) error {
+	invalid := envelope.NewError(envelope.InputError, m.i18n.T("globals.messages.invalidValue"), nil)
+	var days map[string]models.WorkingHours
+	if len(workingHrs) > 0 && json.Unmarshal(workingHrs, &days) != nil {
+		return invalid
+	}
+	for day, hours := range days {
+		if !slices.Contains(weekdays, day) {
+			return invalid
+		}
+		if !clockTime.MatchString(hours.Open) || !clockTime.MatchString(hours.Close) {
+			return envelope.NewError(envelope.InputError, m.i18n.T("validation.invalidTimeFormat"), nil)
+		}
+	}
+	var closed []models.Holiday
+	if len(holidays) > 0 && json.Unmarshal(holidays, &closed) != nil {
+		return invalid
+	}
+	for _, holiday := range closed {
+		if _, err := time.Parse(time.DateOnly, holiday.Date); err != nil {
+			return invalid
+		}
+	}
+	return nil
 }

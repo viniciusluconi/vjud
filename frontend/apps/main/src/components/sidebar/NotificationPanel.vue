@@ -1,183 +1,177 @@
 <template>
-  <div class="flex flex-col min-h-[20rem] max-h-[32rem]" role="region" :aria-label="t('globals.terms.notification', 2)">
-    <!-- Header -->
-    <div class="flex items-center justify-between px-3 py-2.5 border-b border-border">
-      <h3 class="ui-heading">{{ t('globals.terms.notification', 2) }}</h3>
-      <div class="flex items-center gap-1">
-        <Button
-          v-if="notificationStore.unreadCount > 0"
-          variant="ghost"
-          size="sm"
-          class="h-6 px-1.5"
-          :title="t('globals.messages.markAllAsRead')"
-          :aria-label="t('globals.messages.markAllAsRead')"
-          @click="handleMarkAllAsRead"
+  <section class="flex max-h-[32rem] min-h-[20rem] flex-col" :aria-label="t('globals.terms.notification', 2)">
+    <header class="flex h-14 shrink-0 items-center pl-5 pr-2.5">
+      <h3 class="min-w-0 flex-1 truncate text-base leading-6">{{ t('globals.terms.notification', 2) }}</h3>
+      <Button
+        v-if="notificationStore.unreadCount > 0"
+        variant="ghost"
+        size="icon"
+        :title="t('globals.messages.markAllAsRead')"
+        :aria-label="t('globals.messages.markAllAsRead')"
+        @click="handleMarkAllAsRead"
+      >
+        <IconDoneAll aria-hidden="true" />
+      </Button>
+      <Button
+        v-if="notificationStore.notifications.length > 0"
+        variant="ghost"
+        size="icon"
+        :title="t('globals.messages.deleteAll')"
+        :aria-label="t('globals.messages.deleteAll')"
+        @click="handleDeleteAll"
+      >
+        <IconDelete aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="icon" as-child>
+        <router-link
+          :to="{ name: 'account-notifications' }"
+          :title="t('notification.settings')"
+          :aria-label="t('notification.settings')"
+          @click="emit('close')"
         >
-          <IconDoneAll />
-        </Button>
-        <Button
-          v-if="notificationStore.notifications.length > 0"
-          variant="ghost"
-          size="sm"
-          class="h-6 px-1.5"
-          :title="t('globals.messages.deleteAll')"
-          :aria-label="t('globals.messages.deleteAll')"
-          @click="handleDeleteAll"
-        >
-          <IconDelete />
-        </Button>
-      </div>
-    </div>
+          <IconSettings aria-hidden="true" />
+        </router-link>
+      </Button>
+    </header>
 
-    <!-- Notification List -->
-    <div class="flex-1 flex flex-col overflow-y-auto">
-      <!-- Loading State -->
-      <div v-if="notificationStore.isLoading && notificationStore.notifications.length === 0" class="divide-y divide-border">
-        <div v-for="i in 4" :key="i" class="flex gap-2.5 px-3 py-2.5">
-          <Skeleton class="h-7 w-7 rounded-full shrink-0" />
-          <div class="flex-1 space-y-1.5">
+    <div class="flex flex-1 flex-col overflow-y-auto overscroll-contain px-2.5 pb-2.5">
+      <div v-if="notificationStore.isLoading && notificationStore.notifications.length === 0" aria-hidden="true">
+        <div v-for="i in 4" :key="i" class="flex items-center gap-[15px] px-2.5 py-3">
+          <Skeleton class="size-10 shrink-0 rounded-full" />
+          <div class="flex-1 space-y-2">
             <Skeleton class="h-3" :class="i % 2 === 0 ? 'w-3/4' : 'w-4/5'" />
             <Skeleton class="h-3 w-1/2" />
           </div>
         </div>
       </div>
 
-      <!-- Empty State -->
       <div
         v-else-if="notificationStore.notifications.length === 0"
-        class="flex flex-col items-center justify-center flex-1 text-muted-foreground"
+        class="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground"
       >
-        <IconNotificationsOff class="h-7 w-7 mb-2" />
-        <p class="text-xs">{{ t('toast.noNotificationsFound') }}</p>
+        <IconNotificationsOff class="size-8" aria-hidden="true" />
+        <p class="text-sm">{{ t('toast.noNotificationsFound') }}</p>
       </div>
 
-      <!-- Notifications -->
-      <div v-else class="divide-y divide-border">
-        <div
+      <!-- Rows as the conversation list's: the time turns green while a notice is unread. -->
+      <ul v-else>
+        <li
           v-for="notification in notificationStore.notifications"
           :key="notification.id"
-          class="group relative px-3 py-2.5 hover:bg-muted/50 cursor-pointer transition-colors"
-          @click="handleNotificationClick(notification)"
+          class="group relative flex gap-[15px] rounded-lg p-2.5 transition-colors can-hover:hover:bg-[var(--chat-hover)]"
         >
-          <div class="flex gap-2.5">
-            <!-- Icon based on notification type -->
-            <component
-              :is="getNotificationStyle(notification.notification_type).icon"
-              class="flex-shrink-0 h-4 w-4 mt-0.5"
-              :class="getNotificationStyle(notification.notification_type).class"
-            />
-
-            <!-- Content -->
-            <div class="flex-1 min-w-0">
-              <p class="text-xs leading-snug" :class="notification.is_read ? 'text-muted-foreground' : 'font-medium text-foreground'">
-                {{ notification.title }}
-              </p>
-              <p v-if="notification.body" class="text-xs leading-snug text-muted-foreground mt-0.5 line-clamp-2">
-                {{ notification.body }}
-              </p>
-              <p class="text-xs text-muted-foreground/70 mt-0.5">
-                {{ getRelativeTime(new Date(notification.created_at)) }}
-              </p>
-            </div>
-
-            <!-- Action buttons (visible on hover) -->
-            <div class="flex items-start gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-              <Button
-                v-if="!notification.is_read"
-                variant="ghost"
-                size="icon-xs"
-                :aria-label="t('globals.messages.markAsRead')"
-                @click.stop="handleMarkAsRead(notification)"
-              >
-                <IconCheck />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                class="hover:text-destructive"
-                :aria-label="t('globals.messages.delete')"
-                @click.stop="handleDelete(notification)"
-              >
-                <IconClose />
-              </Button>
-            </div>
+          <span
+            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--chat-hover-strong)]"
+            :class="isUrgent(notification.notification_type) ? 'text-destructive' : 'text-muted-foreground'"
+          >
+            <component :is="iconOf(notification.notification_type)" class="size-5" aria-hidden="true" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <!-- The whole row opens it, except where it has buttons of its own. -->
+            <button
+              type="button"
+              class="block w-full text-left text-sm leading-5 outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+              :class="notification.is_read ? 'text-muted-foreground' : 'font-semibold'"
+              @click="handleNotificationClick(notification)"
+            >
+              {{ notification.title }}
+            </button>
+            <p v-if="notification.body" class="line-clamp-2 text-sm leading-5 text-muted-foreground">
+              {{ notification.body }}
+            </p>
+            <p
+              class="mt-0.5 text-xs leading-4"
+              :class="notification.is_read ? 'text-muted-foreground' : 'font-semibold text-brand'"
+            >
+              {{ getRelativeTime(new Date(notification.created_at)) }}
+            </p>
           </div>
-        </div>
-      </div>
+          <div
+            class="relative z-[1] flex shrink-0 items-start transition-opacity can-hover:opacity-0 can-hover:group-focus-within:opacity-100 can-hover:group-hover:opacity-100"
+          >
+            <Button
+              v-if="!notification.is_read"
+              variant="ghost"
+              size="icon-sm"
+              :title="t('globals.messages.markAsRead')"
+              :aria-label="t('globals.messages.markAsRead')"
+              @click="handleMarkAsRead(notification)"
+            >
+              <IconCheck aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              :title="t('globals.messages.delete')"
+              :aria-label="t('globals.messages.delete')"
+              @click="handleDelete(notification)"
+            >
+              <IconClose aria-hidden="true" />
+            </Button>
+          </div>
+        </li>
+      </ul>
 
-      <!-- Load More -->
-      <div v-if="notificationStore.hasMore && notificationStore.notifications.length > 0" class="p-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          class="w-full"
-          :disabled="notificationStore.isLoading"
-          @click="notificationStore.loadMore"
-        >
-          {{ notificationStore.isLoading ? t('globals.terms.loading') : t('globals.terms.loadMore') }}
-        </Button>
-      </div>
-    </div>
-
-    <div class="flex justify-end border-t border-border p-1">
-      <router-link
-        :to="{ name: 'account-notifications' }"
-        :class="buttonVariants({ variant: 'ghost', size: 'sm' })"
-        @click="emit('close')"
+      <Button
+        v-if="notificationStore.hasMore && notificationStore.notifications.length > 0"
+        variant="ghost"
+        size="sm"
+        class="mt-1 w-full shrink-0"
+        :is-loading="notificationStore.isLoading"
+        @click="notificationStore.loadMore"
       >
-        <IconSettings aria-hidden="true" />
-        <span>{{ t('notification.settings') }}</span>
-      </router-link>
+        {{ t('globals.terms.loadMore') }}
+      </Button>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline'
-import IconChatBubble from '~icons/material-symbols/chat-bubble-outline'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconDoneAll from '~icons/material-symbols/done-all-outline'
-import IconError from '~icons/material-symbols/error-outline'
-import IconGavel from '~icons/material-symbols/gavel-outline'
-import IconNotifications from '~icons/material-symbols/notifications-outline'
-import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline'
-import IconPersonAdd from '~icons/material-symbols/person-add-outline'
-import IconReplay from '~icons/material-symbols/replay-outline'
-import IconSettings from '~icons/material-symbols/settings-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
-import { Button, buttonVariants } from '@shared-ui/components/ui/button'
+import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconDoneAll from '~icons/material-symbols/done-all-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconGavel from '~icons/material-symbols/gavel-outline-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
+import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
+import IconReplay from '~icons/material-symbols/replay-outline-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
+import { Button } from '@shared-ui/components/ui/button'
 import { Skeleton } from '@shared-ui/components/ui/skeleton'
+import { useMessageNavigation } from '@main/composables/useMessageNavigation'
 import { useNotificationStore } from '@main/stores/notification'
 import { getRelativeTime } from '@shared-ui/utils/datetime.js'
 
 const emit = defineEmits(['close'])
 
 const router = useRouter()
+const { goToConversation, goToMessage } = useMessageNavigation()
 const { t } = useI18n()
 const notificationStore = useNotificationStore()
 
 
-const notificationStyles = {
-  mention: { icon: IconAlternateEmail, class: 'text-primary' },
-  assignment: { icon: IconPersonAdd, class: 'text-accent-foreground' },
-  new_reply: { icon: IconChatBubble, class: 'text-primary' },
-  new_reply_participating: { icon: IconChatBubble, class: 'text-primary' },
-  conversation_reopened: { icon: IconReplay, class: 'text-accent-foreground' },
-  court_notice: { icon: IconGavel, class: 'text-primary' }
+const NOTIFICATION_ICONS = {
+  mention: IconAlternateEmail,
+  assignment: IconPersonAdd,
+  new_reply: IconChat,
+  new_reply_participating: IconChat,
+  conversation_reopened: IconReplay,
+  court_notice: IconGavel
 }
 
-const getNotificationStyle = (type) => {
-  if (type?.startsWith('sla_')) {
-    return {
-      icon: type.endsWith('_breach') ? IconError : IconWarning,
-      class: 'text-destructive'
-    }
-  }
-  return notificationStyles[type] || { icon: IconNotifications, class: 'text-muted-foreground' }
+// A deadline of the service level, close to being missed or already missed.
+const isUrgent = (type) => !!type?.startsWith('sla_')
+
+const iconOf = (type) => {
+  if (isUrgent(type)) return type.endsWith('_breach') ? IconError : IconWarning
+  return NOTIFICATION_ICONS[type] || IconNotifications
 }
 
 const handleNotificationClick = async (notification) => {
@@ -199,14 +193,8 @@ const handleNotificationClick = async (notification) => {
   // Navigate to conversation if available
   if (notification.conversation_uuid) {
     emit('close')
-    router.push({
-      name: 'inbox-conversation',
-      params: {
-        type: notification.notification_type === 'mention' ? 'mentioned' : 'assigned',
-        uuid: notification.conversation_uuid
-      },
-      query: notification.message_uuid ? { scrollTo: notification.message_uuid } : {}
-    })
+    if (notification.message_uuid) goToMessage(notification.conversation_uuid, notification.message_uuid)
+    else goToConversation(notification.conversation_uuid)
   }
 }
 

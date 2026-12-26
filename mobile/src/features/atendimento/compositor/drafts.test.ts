@@ -128,6 +128,27 @@ test('going to the background saves at once', async () => {
   expect(post).toHaveBeenCalledTimes(1)
 })
 
+test('after the background it is as it was typed, down to the last space', async () => {
+  const text = 'Bom dia, \n\n\nsegue o pedido: '
+  edit(reply, { text })
+  onAppState('background')
+  await later()
+  // The server only has the paragraphs.
+  expect(useDrafts.getState().contents).toEqual({})
+  expect(saved()).toMatchObject([{ content: '<p>Bom dia, </p><p>segue o pedido: </p>' }])
+  expect(contentOf(reply).text).toBe(text)
+
+  // One more space changes nothing of what the server has.
+  edit(reply, { text: `${text} ` })
+  onAppState('background')
+  await later()
+  expect(contentOf(reply).text).toBe(`${text} `)
+
+  // Continued in the web, that is what counts.
+  onServer(draft('<p>Bom dia, segue tudo.</p>'))
+  expect(contentOf(reply).text).toBe('Bom dia, segue tudo.')
+})
+
 describe('what left the field', () => {
   const written = (text: string) => ({ html: `<p>${text}</p>`, files: [] })
 

@@ -129,7 +129,7 @@ const READ: Mark = {
   icon: 'done-all-rounded',
   size: 15,
   label: t('globals.terms.read'),
-  color: 'primary'
+  color: 'chatTickRead'
 }
 
 const marksOf = (message: JunoMessage): Marks => ({

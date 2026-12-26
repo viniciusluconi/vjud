@@ -1035,7 +1035,9 @@ func initI18n(fs stuffbin.FileSystem) *i18n.I18n {
 	lang := cmp.Or(ko.String("app.lang"), defLang)
 	log.Printf("loading i18n language file: %s", lang)
 	if _, err := fs.Read("/i18n/" + lang + ".json"); err != nil {
-		log.Fatalf("error reading i18n language file `%s` : %v", lang, err)
+		// The language comes from the settings: without this, a bad one there would keep the app from starting.
+		log.Printf("error reading i18n language file `%s`, using `%s`: %v", lang, defLang, err)
+		lang = defLang
 	}
 	i18n, err := loadI18nLang(lang, fs, lo)
 	if err != nil {
@@ -1163,12 +1165,13 @@ func initJuno(db *sqlx.DB, i18n *i18n.I18n) *juno.Manager {
 }
 
 // initViajud inits the Viajud manager.
-func initViajud(db *sqlx.DB, aiManager *ai.Manager, dispatcher *notifier.Dispatcher, hub *ws.Hub) *viajud.Manager {
+func initViajud(db *sqlx.DB, aiManager *ai.Manager, template *tmpl.Manager, dispatcher *notifier.Dispatcher, hub *ws.Hub) *viajud.Manager {
 	m, err := viajud.New(viajud.Opts{
 		DB:         db,
 		Lo:         initLogger("viajud"),
 		AI:         aiManager,
 		Notifier:   dispatcher,
+		Template:   template,
 		Hub:        hub,
 		DSN:        dbDSN(),
 		DataDir:    cmp.Or(ko.String("viajud.data_dir"), "viajud-data"),

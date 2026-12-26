@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="hsl(213.9 92.0% 55.9%)" />
+  <meta name="theme-color" content="#FFFFFF" />
   <script>
     (() => {
       let theme
@@ -14,7 +14,13 @@
       } catch {}
       const dark = theme === 'dark' ||
         ((!theme || theme === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)
-      document.documentElement.classList.toggle('dark', dark)
+      const root = document.documentElement
+      root.classList.toggle('dark', dark)
+      // The browser's own bar takes the colour of the page, also when the theme is changed in the app.
+      const bar = document.querySelector('meta[name="theme-color"]')
+      const paint = () => { bar.content = root.classList.contains('dark') ? '#161717' : '#FFFFFF' }
+      paint()
+      new MutationObserver(paint).observe(root, { attributeFilter: ['class'] })
     })()
   </script>
   <style>
@@ -27,7 +33,7 @@
     }
   </style>
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
-  <link rel="apple-touch-icon" href="/images/pwa-icon-192.png" />
+  <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
   <link rel="preload" href="/static/public/static/fonts/Roboto-Latin-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Browsers keep this file for a day: change the version whenever the app's font changes. -->
   <link rel="stylesheet" href="/static/public/static/fonts.css?v=roboto-emoji" vite-ignore>

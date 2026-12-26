@@ -44,7 +44,7 @@ export function SheetPage({ bar, children }: { bar?: ReactNode; children: ReactN
 export const useGrouped = () => useStyles().grouped
 
 const useStyles = createStyles((colors, { scheme }) => ({
-  grouped: { backgroundColor: scheme === 'dark' ? colors.background : colors.muted },
+  grouped: { backgroundColor: colors.page },
   page: { flex: 1 },
   content: { flexGrow: 1 },
   bar: { position: 'absolute', left: space(4), right: space(4) }

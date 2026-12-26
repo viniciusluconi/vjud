@@ -1,5 +1,5 @@
 <script setup>
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({

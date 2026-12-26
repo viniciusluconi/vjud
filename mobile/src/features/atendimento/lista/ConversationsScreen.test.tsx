@@ -3,22 +3,25 @@ import { Dimensions, ScrollView, type ScrollViewInstance } from 'react-native'
 
 import { queryClient } from '@/api/queries'
 import type { ConversationListItem, Inbox } from '@/api/types/atendimento'
+import { watchJuno } from '@/features/juno/chat'
 import { routes } from '@/navigation/routes'
+import { events } from '@/realtime/events'
 import { useToasts } from '@/ui/toast'
 import { conversationPage, conversationRow } from '../../../../testes/conversas'
 import { answer, question } from '../../../../testes/juno'
 import { openOptions, renderUi, signInAs } from '../../../../testes/render'
-import { openWith, router } from '../../../../testes/router'
+import { cover, openWith, router } from '../../../../testes/router'
 import { Dropped, Refusal, serve, type Asked } from '../../../../testes/server'
 import { inboxesQuery } from '../queries'
 import { ConversationsScreen } from './ConversationsScreen'
 import { chooseInbox, chooseList, useListChoice } from './lists'
-import { useTyping } from './live'
+import { applyRead, useTyping } from './live'
 
 jest.mock('expo-router', () => jest.requireActual('../../../../testes/router'))
 jest.mock('@/features/avisos/Bell', () => ({ Bell: () => null }))
 
 const ALL = 'GET /api/v1/conversations/all'
+const COUNTS = 'GET /api/v1/conversations/sidebar-counts'
 const EVERYTHING = [
   'conversations:read',
   'conversations:read_all',
@@ -46,6 +49,7 @@ const rafael = {
 /** What the screen reads besides the list. */
 const OFFICE = {
   'GET /api/v1/ai/threads': [],
+  [COUNTS]: { unread: 0 },
   'GET /api/v1/drafts': [],
   'GET /api/v1/settings/general': {},
   'GET /api/v1/teams/compact': [{ id: 2, name: 'Cobrança', emoji: null }],
@@ -106,6 +110,20 @@ test('shows each conversation with what matters about it', async () => {
   ).toBeOnTheScreen()
 })
 
+test('what was written on WhatsApp has its look, and not its marks', async () => {
+  await open({
+    [ALL]: conversationPage([
+      person('a', 'Marcos', { last_message: '*Pago*, segue o _recibo_' }),
+      person('b', 'Maria', { last_message: '2 *3*', inbox_channel: 'email' })
+    ])
+  })
+  expect(
+    await screen.findByRole('button', { name: /^Marcos, .*, Pago, segue o recibo$/ })
+  ).toBeOnTheScreen()
+  expect(screen.getByText('Pago')).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: /^Maria, .*, 2 \*3\*$/ })).toBeOnTheScreen()
+})
+
 test('what is only for the office is not taken for an answer', async () => {
   await open({
     [ALL]: conversationPage([
@@ -130,16 +148,17 @@ test('leaves out the subject where the office chose not to show it', async () =>
   expect(rowOf('Marcos')).not.toHaveAccessibleName(/Entrada do acordo/)
 })
 
+const thread = (id: number, name: string, author: 'ai' | 'agent', content: string, unread = 0) => ({
+  assistant_id: id,
+  name,
+  avatar_url: null,
+  unread,
+  pending: 0,
+  last_read_id: 0,
+  last: { author, content, created_at: '2026-12-22T12:00:00Z', meta: {} }
+})
+
 test("an assistant's row says who wrote last, and tells to touch instead of clicking", async () => {
-  const thread = (id: number, name: string, author: 'ai' | 'agent', content: string) => ({
-    assistant_id: id,
-    name,
-    avatar_url: null,
-    unread: 0,
-    pending: 0,
-    last_read_id: 0,
-    last: { author, content, created_at: '2026-12-22T12:00:00Z', meta: {} }
-  })
   await open({
     [ALL]: conversationPage([]),
     'GET /api/v1/ai/threads': [
@@ -213,6 +232,75 @@ test('the conversation with Juno is of no inbox, and has no row before its first
   expect(router.navigate).toHaveBeenLastCalledWith('/juno')
 })
 
+describe('what was not read', () => {
+  const marcos = person('a', 'Marcos', { unread_message_count: 2 })
+  const office = (count: number, unread: ConversationListItem[]) => ({
+    [ALL]: ({ query }: Asked) =>
+      conversationPage(query.unread ? unread : [marcos, person('b', 'Maria')]),
+    [COUNTS]: { unread: count }
+  })
+
+  test('is a list of its own, which says how many there are and which a second touch leaves', async () => {
+    const asked = await open(office(100, [marcos]))
+    const chip = await screen.findByRole('button', { name: 'Não lidas, 99+' })
+    await userEvent.press(chip)
+    expect(chip).toBeSelected()
+    expect(names()).toEqual(['Marcos'])
+    await waitFor(() =>
+      expect(asked.filter(({ what }) => what === ALL).at(-1)?.query.unread).toBe('true')
+    )
+    await userEvent.press(chip)
+    expect(screen.getByRole('button', { name: 'Tudo' })).toBeSelected()
+    expect(names()).toEqual(['Marcos', 'Maria'])
+  })
+
+  test('says when there is nothing, and leads to every conversation', async () => {
+    chooseList({ kind: 'unread' })
+    await open(office(0, []))
+    expect(await screen.findByText('Nenhuma conversa não lida')).toBeOnTheScreen()
+    // Nothing is counted aloud either.
+    expect(screen.getByRole('button', { name: 'Não lidas' })).toBeSelected()
+    await userEvent.press(screen.getByRole('button', { name: 'Ver todas as conversas' }))
+    expect(await screen.findByRole('button', { name: /^Maria/ })).toBeOnTheScreen()
+  })
+
+  test('the conversation that is opened stays there after it is read, until it is closed', async () => {
+    chooseList({ kind: 'unread' })
+    const unread = [marcos]
+    await open(office(1, unread))
+    await userEvent.press(await screen.findByRole('button', { name: /^Marcos/ }))
+    await act(async () => cover(true))
+    unread.pop()
+    await act(async () =>
+      applyRead({ conversation_uuid: 'a', last_seen_at: '2026-12-31T12:00:00Z', read_version: 1 })
+    )
+    expect(names()).toEqual(['Marcos'])
+    await act(async () => cover(false))
+    expect(await screen.findByText('Nenhuma conversa não lida')).toBeOnTheScreen()
+  })
+
+  test('Juno and the assistants are there only with something not read', async () => {
+    const stop = watchJuno()
+    chooseList({ kind: 'unread' })
+    await open({
+      ...office(0, []),
+      'GET /api/v1/ai/threads': [
+        thread(1, 'Íris', 'ai', 'Bom dia', 1),
+        thread(2, 'Lia', 'agent', 'Pode enviar')
+      ],
+      [`GET ${JUNO}`]: { messages: [question(921)], has_more: false }
+    })
+    expect(await screen.findByRole('button', { name: /^Íris, / })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /^Lia, / })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Juno, / })).toBeNull()
+    // It would deny the row that is there.
+    expect(screen.queryByText('Nenhuma conversa não lida')).toBeNull()
+    await act(async () => events.emit('juno_message', answer(922)))
+    expect(await screen.findByRole('button', { name: /^Juno, / })).toBeOnTheScreen()
+    stop()
+  })
+})
+
 test('says what is happening there now before the last message', async () => {
   const draft = {
     conversation_uuid: 'a',
@@ -232,18 +320,19 @@ test('says what is happening there now before the last message', async () => {
   expect(screen.getByRole('button', { name: /^Maria, .*Mensagem de b$/ })).toBeOnTheScreen()
 })
 
-test('asks only for a list the person may read', async () => {
+test('offers and asks only for what the person may read', async () => {
   const mine = person('a', 'Marcos', { assigned_user_id: 7 })
-  const asked = await open({ 'GET /api/v1/conversations/assigned': conversationPage([mine]) }, [
+  const asked = await open({ [ALL]: conversationPage([mine]) }, [
     'conversations:read',
     'conversations:read_assigned'
   ])
   expect(await screen.findByRole('button', { name: /^Marcos/ })).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: 'Tudo' })).toBeSelected()
   expect(screen.getByRole('button', { name: 'Minha caixa de entrada' })).toBeOnTheScreen()
+  expect(screen.queryByRole('button', { name: 'Não atribuídas' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Nova conversa' })).toBeNull()
-  const paths = asked.map((request) => request.what)
-  expect(paths).not.toContain(ALL)
-  expect(paths).not.toContain('GET /api/v1/ai/threads')
+  // Only who reads every conversation talks to the assistants.
+  expect(asked.map((request) => request.what)).not.toContain('GET /api/v1/ai/threads')
 })
 
 test('without permission for any list, asks for nothing and says so', async () => {
@@ -280,7 +369,7 @@ test('there is nothing to filter by in a saved view, nor with a single inbox', a
   await screen.findByRole('button', { name: 'Caixa de entrada: Todas' })
   await userEvent.press(await screen.findByRole('button', { name: 'Visualização: Urgentes' }))
   expect(filter()).toBeNull()
-  await userEvent.press(screen.getByRole('button', { name: 'Todas' }))
+  await userEvent.press(screen.getByRole('button', { name: 'Tudo' }))
   expect(filter()).toBeOnTheScreen()
   queryClient.setQueryData(inboxesQuery.queryKey, [inbox(3, 'E-mail', 'email') as Inbox])
   await waitFor(() => expect(filter()).toBeNull())
@@ -318,7 +407,7 @@ test('the list that is open shows even when it is past the edge', async () => {
     nativeEvent: { layout: { x: width, y: 0, width: 100, height: 32 } }
   })
   // With the margin of the page after it.
-  expect(scrollTo).toHaveBeenLastCalledWith({ x: 116, animated: false })
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 118, animated: false })
 })
 
 test('a list filtered by an inbox says that the inboxes could not be read', async () => {
@@ -505,7 +594,7 @@ describe('the menu of a conversation', () => {
     await choose('Marcar como não lida')
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
     expect(asked.filter((request) => request.what.endsWith('mark-unread'))).toHaveLength(1)
-    expect(lastToast()).toBe('Sem resposta do Vjud. Confira a sua conexão.')
+    expect(lastToast()).toBe('Sem resposta do VJud. Confira a sua conexão.')
   })
 })
 

@@ -583,25 +583,25 @@ import { useI18n } from 'vue-i18n'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { Textarea } from '@shared-ui/components/ui/textarea'
-import IconArrowBack from '~icons/material-symbols/chevron-left'
-import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline'
-import IconAttachFile from '~icons/material-symbols/attach-file-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconCampaign from '~icons/material-symbols/campaign-outline'
-import IconChat from '~icons/material-symbols/chat-outline'
-import IconChatFilled from '~icons/material-symbols/chat'
-import IconHelp from '~icons/material-symbols/help-outline'
-import IconHelpFilled from '~icons/material-symbols/help'
-import IconHome from '~icons/material-symbols/home-outline'
-import IconHomeFilled from '~icons/material-symbols/home'
-import IconMoreHoriz from '~icons/material-symbols/more-horiz'
+import IconArrowBack from '~icons/material-symbols/chevron-left-rounded'
+import IconArrowUpward from '~icons/material-symbols/arrow-upward-outline-rounded'
+import IconAttachFile from '~icons/material-symbols/attach-file-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconCampaign from '~icons/material-symbols/campaign-outline-rounded'
+import IconChat from '~icons/material-symbols/chat-outline-rounded'
+import IconChatFilled from '~icons/material-symbols/chat-rounded'
+import IconHelp from '~icons/material-symbols/help-outline-rounded'
+import IconHelpFilled from '~icons/material-symbols/help-rounded'
+import IconHome from '~icons/material-symbols/home-outline-rounded'
+import IconHomeFilled from '~icons/material-symbols/home-rounded'
+import IconMoreHoriz from '~icons/material-symbols/more-horiz-rounded'
 import IconPerson from '~icons/material-symbols/person-rounded'
-import IconSend from '~icons/material-symbols/send'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconOpenInNew from '~icons/material-symbols/open-in-new-outline'
-import IconSearch from '~icons/material-symbols/search-outline'
+import IconSend from '~icons/material-symbols/send-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded'
+import IconSearch from '~icons/material-symbols/search-outline-rounded'
 import HelpCollectionList from '@shared-ui/components/HelpCollectionList.vue'
 import { hexToHSL, getContrastingHSL } from '@shared-ui/utils/color'
 import { renderTemplate } from '@shared-ui/utils/string'
@@ -685,6 +685,7 @@ const primaryStyle = computed(() => {
   if (!HEX_COLOR.test(primary)) return {}
   return {
     '--primary': hexToHSL(primary),
+    '--primary-text': hexToHSL(primary),
     '--primary-foreground': getContrastingHSL(primary)
   }
 })
@@ -942,6 +943,14 @@ const launcherStyle = computed(() => ({
   --accent-foreground: 220 13% 9%;
   --border: 0 0% 93%;
   --input: 0 0% 90%;
+  --tonal: 0 0% 96%;
+  --tonal-foreground: 220 13% 9%;
+  --disabled: 0 0% 96%;
+  --disabled-foreground: 216 4% 64%;
+  --outline: hsl(0 0% 88%);
+  --chat-composer: #FFFFFF;
+  --chat-hover: rgb(9 14 21 / 0.05);
+  --chat-hover-strong: rgb(9 14 21 / 0.08);
 }
 .libredesk-widget-preview.dark {
   --background: 220 9% 10%;
@@ -956,5 +965,13 @@ const launcherStyle = computed(() => ({
   --accent-foreground: 0 0% 98%;
   --border: 220 6% 21%;
   --input: 220 6% 26%;
+  --tonal: 220 7% 18%;
+  --tonal-foreground: 0 0% 98%;
+  --disabled: 220 7% 18%;
+  --disabled-foreground: 220 5% 46%;
+  --outline: hsl(220 6% 28%);
+  --chat-composer: hsl(220 8% 14%);
+  --chat-hover: rgb(255 255 255 / 0.06);
+  --chat-hover-strong: rgb(255 255 255 / 0.1);
 }
 </style>

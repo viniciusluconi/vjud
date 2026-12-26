@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/conversation"
+	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/inbox"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	"github.com/abhinavxd/libredesk/internal/user"
@@ -149,26 +150,29 @@ func TestIngestWhatsAppMessageBlockedContact(t *testing.T) {
 	}
 }
 
-func TestTextPreview(t *testing.T) {
+func TestWhatsAppContent(t *testing.T) {
+	app := testI18nApp(t)
+	lo := logf.New(logf.Opts{Level: logf.FatalLevel})
+	app.lo = &lo
+	unsupported, missing := app.i18n.T("conversation.whatsapp.unsupportedPreview"), app.i18n.T("conversation.whatsapp.missingMediaPreview")
+	gone := &cmodels.MissingMedia{Reason: cmodels.MissingMediaUnavailable}
 	tests := []struct {
-		name string
-		msg  whatsapp.ParsedMessage
-		want string
+		name    string
+		msg     whatsapp.ParsedMessage
+		missing *cmodels.MissingMedia
+		want    string
 	}{
-		{"text wins", whatsapp.ParsedMessage{Type: "text", Text: "hello"}, "hello"},
-		{"caption when there is no text", whatsapp.ParsedMessage{Type: "image", Caption: "the box"}, "the box"},
-		{"image placeholder", whatsapp.ParsedMessage{Type: "image"}, "[image]"},
-		{"video placeholder", whatsapp.ParsedMessage{Type: "video"}, "[video]"},
-		{"audio placeholder", whatsapp.ParsedMessage{Type: "audio"}, "[audio]"},
-		{"voice note placeholder", whatsapp.ParsedMessage{Type: "voice"}, "[audio]"},
-		{"document placeholder", whatsapp.ParsedMessage{Type: "document"}, "[document]"},
-		{"sticker placeholder", whatsapp.ParsedMessage{Type: "sticker"}, "[sticker]"},
-		{"unsupported has nothing to show", whatsapp.ParsedMessage{Type: "unsupported"}, ""},
-		{"unknown type has nothing to show", whatsapp.ParsedMessage{Type: "order"}, ""},
+		{"text wins", whatsapp.ParsedMessage{Type: "text", Text: "hello"}, nil, "hello"},
+		{"caption when there is no text", whatsapp.ParsedMessage{Type: "image", Caption: "the box"}, nil, "the box"},
+		{"caption of a file that did not come", whatsapp.ParsedMessage{Type: "image", Caption: "the box"}, gone, "the box"},
+		{"only a file", whatsapp.ParsedMessage{Type: "voice"}, nil, ""},
+		{"only a file, which did not come", whatsapp.ParsedMessage{Type: "document"}, gone, missing},
+		{"unsupported has nothing to show", whatsapp.ParsedMessage{Type: "unsupported"}, nil, unsupported},
+		{"unknown type has nothing to show", whatsapp.ParsedMessage{Type: "order"}, nil, unsupported},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := textPreview(tc.msg); got != tc.want {
+			if got := whatsAppContent(app, tc.msg, tc.missing); got != tc.want {
 				t.Fatalf("expected %q, got %q", tc.want, got)
 			}
 		})

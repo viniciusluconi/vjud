@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import IconDownload from '~icons/material-symbols/download-outline'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { downloadUrl } from '@shared-ui/utils/file'
 

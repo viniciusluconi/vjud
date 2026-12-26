@@ -4,13 +4,22 @@ import { Pressable, View } from 'react-native'
 import { Icon, type IconName } from '@/icons/Icon'
 import { createStyles, type ColorName } from '@/theme'
 import { touched } from '@/ui/anchor'
+import { Glass } from '@/ui/Glass'
 import { Spinner } from '@/ui/Spinner'
 
-/** The composer's measures, as WhatsApp's on the iPhone: a field with one line, and what a button takes beside it. */
-export const FIELD = 32
+// The composer's measures, as WhatsApp's on the iPhone: pieces of glass over the conversation, one beside the other.
+
+/** The field with one line, and a button by itself. */
+export const FIELD = 40
+export const CIRCLE = 40
+/** What a button takes in the field. */
 export const SLOT = 44
-/** The circle of what sends and of what records. */
-export const CIRCLE = 32
+/** Between the pieces, and from them to the sides of the screen. */
+export const GAP = 8
+export const EDGE = 14
+export const barPadding = { paddingTop: 6, paddingBottom: 8 } as const
+/** What the bar takes of the screen with one line in the field. */
+export const BAR_HEIGHT = barPadding.paddingTop + FIELD + barPadding.paddingBottom
 
 interface Props {
   icon: IconName
@@ -21,6 +30,8 @@ interface Props {
   color?: ColorName
   /** What sends or records: in a circle of the colour of the app. */
   main?: boolean
+  /** A piece of the bar by itself. Without it, it is in another one, such as the field. */
+  alone?: boolean
   loading?: boolean
   disabled?: boolean
   onPress?: () => void
@@ -28,12 +39,13 @@ interface Props {
   children?: ReactNode
 }
 
-/** Round is a button beside the field, or in it: only its icon, or a filled circle for the main one. */
+/** Round is a button of the composer: only its icon in the field, and a circle of glass beside it. */
 export function Round({
   icon,
   label,
   main,
-  size = main ? 19 : 26,
+  alone,
+  size = main ? 22 : 26,
   color = 'foreground',
   loading,
   disabled,
@@ -43,7 +55,9 @@ export function Round({
 }: Props) {
   const styles = useStyles()
   const inactive = disabled || loading
-  const shown = main ? 'primaryForeground' : color
+  // Glass may not fade: without its colour, it is the icon that says that it is not to be used.
+  const colorless = alone && disabled && !loading
+  const shown = !main ? color : colorless ? 'mutedForeground' : 'primaryForeground'
   return (
     <Pressable
       onPress={(event) => {
@@ -52,20 +66,41 @@ export function Round({
       }}
       onLongPress={onLongPress}
       disabled={inactive}
-      hitSlop={{ top: (SLOT - CIRCLE) / 2, bottom: (SLOT - CIRCLE) / 2 }}
+      hitSlop={alone ? GAP / 2 : { top: (SLOT - CIRCLE) / 2, bottom: (SLOT - CIRCLE) / 2 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
-      style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
+      style={alone ? undefined : styles.slot}
     >
-      <View style={[styles.circle, main && styles.main, disabled && styles.faded]}>
-        {loading ? (
-          <Spinner size={18} color={shown} />
-        ) : (
-          <Icon name={icon} size={size} color={shown} />
-        )}
-      </View>
-      {children}
+      {({ pressed }) => {
+        const drawing = (
+          <View style={[pressed && styles.pressed, disabled && !main && styles.faded]}>
+            {loading ? (
+              <Spinner size={18} color={shown} />
+            ) : (
+              <Icon name={icon} size={size} color={shown} />
+            )}
+          </View>
+        )
+        return (
+          <>
+            {alone ? (
+              <Glass
+                interactive={!inactive}
+                tint={main && !colorless ? 'primary' : undefined}
+                style={styles.circle}
+              >
+                {drawing}
+              </Glass>
+            ) : (
+              <View style={[styles.circle, main && styles.main, main && disabled && styles.faded]}>
+                {drawing}
+              </View>
+            )}
+            {children}
+          </>
+        )
+      }}
     </Pressable>
   )
 }

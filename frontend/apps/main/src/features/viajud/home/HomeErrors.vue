@@ -16,7 +16,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCheck from '~icons/material-symbols/check-circle-outline'
+import IconCheck from '~icons/material-symbols/check-circle-outline-rounded'
 import { useViajudStore } from '@main/stores/viajud'
 import CaseStateBadge from '../components/CaseStateBadge.vue'
 import EmptyState from '../components/EmptyState.vue'

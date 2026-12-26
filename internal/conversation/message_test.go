@@ -16,6 +16,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/inbox"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	"github.com/jmoiron/sqlx/types"
 	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/logf"
 )
@@ -51,6 +52,8 @@ func (s citationArticleStore) GetArticleReferences(ids []int) ([]hcmodels.Articl
 	}
 	return s.references, s.err
 }
+
+func (s citationSettingsStore) Get(string) (types.JSONText, error) { return types.JSONText(`""`), nil }
 
 func (s citationSettingsStore) GetAppRootURL() (string, error) {
 	if s.lookups != nil {

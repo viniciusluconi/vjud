@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	bh "github.com/abhinavxd/libredesk/internal/business_hours"
 	bhmodels "github.com/abhinavxd/libredesk/internal/business_hours/models"
+	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	"github.com/abhinavxd/libredesk/internal/testutil"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
@@ -130,6 +132,24 @@ func TestCampaignFirstName(t *testing.T) {
 			if got := campaignFirstName(contact); got != want {
 				t.Errorf("campaignFirstName(%+v) = %q, want %q", contact, got, want)
 			}
+		}
+	}
+}
+
+// What was deleted after it was chosen for a chat does not stop its form from being saved; a failure of the server does.
+func TestIsInternalError(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"no error":         {nil, false},
+		"does not exist":   {envelope.NewError(envelope.NotFoundError, "gone", nil), false},
+		"team not found":   {envelope.NewError(envelope.InputError, "gone", nil), false},
+		"server failure":   {envelope.NewError(envelope.GeneralError, "failed", nil), true},
+		"unexpected error": {errors.New("connection reset"), true},
+	} {
+		if got := isInternalError(tc.err); got != tc.want {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
 		}
 	}
 }

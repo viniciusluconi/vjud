@@ -12,12 +12,12 @@
     <!-- A PDF shows the top of its first page, drawn once the card comes into view. -->
     <span
       v-if="showsStrip"
-      class="block h-[100px] w-full rounded-t-[6px] bg-black/[0.04] bg-cover bg-no-repeat dark:bg-white/[0.06]"
+      class="chat-quote block h-[100px] w-full rounded-t-[6px] bg-cover bg-no-repeat"
       :style="strip ? { backgroundImage: `url(${strip.image})`, backgroundPosition: '0 0' } : undefined"
       aria-hidden="true"
     />
     <span
-      class="flex items-center bg-black/[0.04] px-[19px] py-[13px] dark:bg-white/[0.06]"
+      class="chat-quote flex items-center px-[19px] py-[13px]"
       :class="showsStrip ? 'rounded-b-[6px]' : 'rounded-[6px]'"
     >
       <DocumentIcon :file="attachment" class="h-[30px] w-[26px] shrink-0" />
@@ -34,6 +34,7 @@
           </template>
         </span>
       </span>
+      <SpinnerRing v-if="attachment.uploading" class="size-6 text-muted-foreground" />
     </span>
   </button>
 </template>
@@ -42,6 +43,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { downloadUrl } from '@shared-ui/utils/file'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import { pdfStrip } from '@main/features/conversation/document/pdf'
 import DocumentIcon from './DocumentIcon.vue'
 import { documentMeta, documentViewerKind, isPdf } from './documentKinds'

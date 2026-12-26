@@ -8,7 +8,7 @@
         :aria-label="userStore.getFullName"
       >
         <span class="relative flex shrink-0">
-          <Avatar class="size-8">
+          <Avatar class="size-7">
             <AvatarImage :src="userStore.avatar" alt="" />
             <AvatarFallback :name="userStore.getFullName" />
           </Avatar>
@@ -19,9 +19,9 @@
           />
         </span>
       </button>
-      <SidebarMenuButton v-else size="default" class="p-0">
+      <SidebarMenuButton v-else>
         <div class="relative flex shrink-0">
-          <Avatar class="h-8 w-8">
+          <Avatar class="size-10">
             <AvatarImage :src="userStore.avatar" alt="U" />
             <AvatarFallback :name="userStore.getFullName" />
           </Avatar>
@@ -31,11 +31,11 @@
             class="absolute bottom-0 right-0"
           />
         </div>
-        <div class="grid flex-1 text-left text-sm leading-tight">
-          <span class="truncate font-semibold">{{ userStore.getFullName }}</span>
-          <span class="truncate text-xs">{{ userStore.email }}</span>
+        <div class="grid min-w-0 flex-1 text-left">
+          <span class="truncate leading-[21px]">{{ userStore.getFullName }}</span>
+          <span class="truncate text-xs text-muted-foreground">{{ userStore.email }}</span>
         </div>
-        <IconUnfoldMore class="ml-auto size-4" />
+        <IconUnfoldMore class="ml-auto !size-5" aria-hidden="true" />
       </SidebarMenuButton>
     </DropdownMenuTrigger>
     <DropdownMenuContent
@@ -45,16 +45,16 @@
       :side-offset="8"
       :align-offset="isMobile ? 0 : 40"
     >
-      <DropdownMenuLabel class="font-normal space-y-2">
+      <DropdownMenuLabel class="space-y-2 font-normal text-foreground">
         <!-- User header -->
         <div class="flex items-center gap-2 py-1.5 text-left text-sm">
-          <Avatar class="h-8 w-8">
+          <Avatar class="size-10">
             <AvatarImage :src="userStore.avatar" alt="U" />
             <AvatarFallback :name="userStore.getFullName" />
           </Avatar>
-          <div class="flex-1 flex flex-col leading-tight">
-            <span class="truncate font-semibold">{{ userStore.getFullName }}</span>
-            <span class="truncate text-xs text-muted-foreground">{{ userStore.email }}</span>
+          <div class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate text-base leading-[21px]">{{ userStore.getFullName }}</span>
+            <span class="truncate text-xs leading-4 text-muted-foreground">{{ userStore.email }}</span>
           </div>
         </div>
 
@@ -62,7 +62,7 @@
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">{{ t('globals.terms.theme') }}</span>
             <Tabs v-model="themePreference">
-              <TabsList class="h-7 p-0.5">
+              <TabsList variant="track" class="h-8 p-0.5">
                 <Tooltip v-for="option in THEME_OPTIONS" :key="option.value">
                   <TooltipTrigger as-child>
                     <TabsTrigger
@@ -79,7 +79,7 @@
             </Tabs>
           </div>
 
-          <div class="border-t border-border pt-3 space-y-3">
+          <div class="space-y-3 pb-1 pt-1">
             <!-- Away toggle -->
             <div class="flex items-center justify-between text-sm">
               <span class="text-muted-foreground">{{ t('navigation.away') }}</span>
@@ -111,20 +111,17 @@
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuItem @click.prevent="router.push({ name: 'account' })">
-          <IconAccountCircle class="size-[18px] mr-2" />
+          <IconAccountCircle aria-hidden="true" />
           {{ t('globals.terms.account') }}
         </DropdownMenuItem>
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
         <DropdownMenuItem @click="shortcutsDialog.show">
-          <IconKeyboard class="size-[18px] mr-2" />
+          <IconKeyboard aria-hidden="true" />
           {{ t('navigation.keyboardShortcuts') }}
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuItem @click="logout">
-        <IconLogout class="size-[18px] mr-2" />
+        <IconLogout aria-hidden="true" />
         {{ t('navigation.logout') }}
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -148,13 +145,13 @@ import StatusDot from '@shared-ui/components/StatusDot.vue'
 import { Switch } from '@shared-ui/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@shared-ui/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import IconAccountCircle from '~icons/material-symbols/account-circle-outline'
-import IconDarkMode from '~icons/material-symbols/dark-mode-outline'
-import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline'
-import IconKeyboard from '~icons/material-symbols/keyboard-outline'
-import IconLightMode from '~icons/material-symbols/light-mode-outline'
-import IconLogout from '~icons/material-symbols/logout-outline'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
+import IconAccountCircle from '~icons/material-symbols/account-circle-outline-rounded'
+import IconDarkMode from '~icons/material-symbols/dark-mode-outline-rounded'
+import IconDesktopWindows from '~icons/material-symbols/desktop-windows-outline-rounded'
+import IconKeyboard from '~icons/material-symbols/keyboard-outline-rounded'
+import IconLightMode from '~icons/material-symbols/light-mode-outline-rounded'
+import IconLogout from '~icons/material-symbols/logout-outline-rounded'
+import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline-rounded'
 import { useUserStore } from '@main/stores/user'
 import { railButtonClass } from './railButton'
 import { useIsMobile } from '@shared-ui/composables'

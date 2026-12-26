@@ -19,6 +19,7 @@ import { useRouter } from 'vue-router'
 import LoadingOverlay from '@/components/layout/LoadingOverlay.vue'
 import { CustomBreadcrumb } from '@shared-ui/components/ui/breadcrumb'
 import { EMITTER_EVENTS } from '../../../constants/emitterEvents.js'
+import { useSlaStore } from '@/stores/sla'
 import { useEmitter } from '../../../composables/useEmitter'
 import { useI18n } from 'vue-i18n'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
@@ -27,6 +28,7 @@ const { t } = useI18n()
 const slaData = ref({})
 const emitter = useEmitter()
 const isLoading = ref(false)
+const slaStore = useSlaStore()
 const formLoading = ref(false)
 const router = useRouter()
 const props = defineProps({
@@ -51,6 +53,7 @@ const submitForm = async (values) => {
       })
       router.push({ name: 'sla-list' })
     }
+    slaStore.fetchSlas({ force: true })
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -62,11 +65,11 @@ const submitForm = async (values) => {
 }
 
 const breadCrumLabel = () => {
-  return props.id ? t('globals.messages.edit') : t('globals.messages.new')
+  return props.id ? t('sla.edit') : t('sla.new')
 }
 
 const breadcrumbLinks = [
-  { path: 'sla-list', label: t('globals.terms.sla') },
+  { path: 'sla-list', label: t('globals.terms.slaPolicy', 2) },
   { path: '', label: breadCrumLabel() }
 ]
 

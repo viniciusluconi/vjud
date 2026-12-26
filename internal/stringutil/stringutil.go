@@ -2,6 +2,7 @@
 package stringutil
 
 import (
+	"bytes"
 	"crypto/rand"
 	"fmt"
 	"net/mail"
@@ -116,6 +117,28 @@ func SanitizeUTF8(s string) string {
 	}
 	s = strings.ReplaceAll(s, "\x00", "")
 	return strings.ToValidUTF8(s, "�")
+}
+
+// SanitizeJSON removes the \u0000 escapes of a JSON text, which PostgreSQL refuses in jsonb.
+func SanitizeJSON(raw []byte) []byte {
+	if !bytes.Contains(raw, []byte(`\u0000`)) {
+		return raw
+	}
+	out := make([]byte, 0, len(raw))
+	for i := 0; i < len(raw); i++ {
+		if raw[i] != '\\' || i+1 == len(raw) {
+			out = append(out, raw[i])
+			continue
+		}
+		if bytes.HasPrefix(raw[i:], []byte(`\u0000`)) {
+			i += 5
+			continue
+		}
+		// The next byte belongs to this escape: an escaped backslash may stand before a plain "u0000".
+		out = append(out, raw[i], raw[i+1])
+		i++
+	}
+	return out
 }
 
 func TruncateUTF8(s string, maxBytes int) string {

@@ -2,9 +2,12 @@ package conversation
 
 import (
 	"errors"
+	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	whatsappChannel "github.com/abhinavxd/libredesk/internal/inbox/channel/whatsapp"
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	"github.com/abhinavxd/libredesk/internal/whatsapp/linked"
 )
@@ -14,6 +17,8 @@ import (
 // hears what Cloud API says about the number.
 type WhatsAppLinkedDevices interface {
 	SendCheck(inboxID int, toPhone string) linked.Verdict
+	// Unconfirmed reports whether a device sent the message without hearing back from WhatsApp.
+	Unconfirmed(messageUUID string) bool
 	ReportCloudAPIError(inboxID, code int, detail string)
 }
 
@@ -73,16 +78,50 @@ func (m *Manager) reportWhatsAppSendError(inboxID int, err error) string {
 		// The device dropped between queueing and sending.
 		return m.whatsAppLinkedBlockedMessage(linked.Verdict{Code: linked.BlockNotConnected, AutoResume: true})
 	}
+	if errors.Is(err, linked.ErrUnconfirmed) || errors.Is(err, whatsapp.ErrUnconfirmed) {
+		return m.i18n.T("conversation.whatsapp.error.sendUnconfirmed")
+	}
 	var me *whatsapp.MetaAPIError
 	if m.whatsappLinked != nil && errors.As(err, &me) {
 		m.whatsappLinked.ReportCloudAPIError(inboxID, me.Code, me.Message)
 	}
-	return err.Error()
+	return m.whatsAppSendFailure(err)
 }
 
-// ApplyWhatsAppStatusByUUID records a delivery status of a message by its UUID,
-// whatever WhatsApp ID it carries now.
+// whatsAppSendFailure tells people why a message did not go. The error itself is for the log.
+func (m *Manager) whatsAppSendFailure(err error) string {
+	if file, ok := errors.AsType[*whatsappChannel.MediaError](err); ok {
+		return m.i18n.Ts(file.Key, "name", file.Name, "size", strconv.Itoa(file.MaxMB))
+	}
+	if me, ok := errors.AsType[*whatsapp.MetaAPIError](err); ok {
+		if me.Code == 0 && me.StatusCode == http.StatusUnauthorized {
+			return m.i18n.T("conversation.whatsapp.error.accessRefused")
+		}
+		return m.whatsAppFailure(me.Code)
+	}
+	if errors.Is(err, linked.ErrNotOnWhatsApp) {
+		return m.i18n.T("conversation.whatsapp.error.contactNotOnWhatsApp")
+	}
+	return m.i18n.T("conversation.whatsapp.error.notSent")
+}
+
+// whatsAppFailure explains an error code of Meta.
+func (m *Manager) whatsAppFailure(code int) string {
+	if text := whatsapp.FailureText(code); text != "" {
+		return m.i18n.T(text)
+	}
+	if code == 0 {
+		return m.i18n.T("conversation.whatsapp.error.notSent")
+	}
+	return m.i18n.Ts("conversation.whatsapp.error.refused", "code", strconv.Itoa(code))
+}
+
+// ApplyWhatsAppStatusByUUID records a delivery status of a message the linked device sent by its
+// UUID, whatever WhatsApp ID it carries now. The message went out, even if its send had no answer.
 func (m *Manager) ApplyWhatsAppStatusByUUID(messageUUID, status string, at time.Time) error {
+	if _, err := m.confirmWhatsAppSend(messageUUID, ""); err != nil {
+		return err
+	}
 	var sourceID string
 	if err := m.db.Get(&sourceID, `SELECT COALESCE(source_id, '') FROM conversation_messages WHERE uuid = $1`, messageUUID); err != nil {
 		return err

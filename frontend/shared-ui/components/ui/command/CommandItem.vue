@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ComboboxItem, useForwardPropsEmits } from 'radix-vue'
 import { cn } from '../../../lib/utils'
+import { MENU_ROW } from '@shared-ui/lib/surfaces'
 
 const props = defineProps({
   value: { type: null, required: true },
@@ -24,12 +25,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 <template>
   <ComboboxItem
     v-bind="forwarded"
-    :class="
-      cn(
-        'relative flex cursor-default select-none items-center min-h-8 gap-2.5 rounded-2xl px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-[var(--chat-hover)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        props.class
-      )
-    "
+    :class="cn(MENU_ROW, 'cursor-pointer data-[highlighted]:bg-[var(--chat-hover)]', props.class)"
   >
     <slot />
   </ComboboxItem>

@@ -7,7 +7,7 @@
     >
       <DocumentIcon class="shrink-0" :name="file.nome" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-medium">{{ label(file) }}</span>
+        <span class="block truncate text-sm font-semibold">{{ label(file) }}</span>
         <span class="block truncate text-xs text-muted-foreground" :title="file.nome">{{
           file.nome
         }}</span>
@@ -39,8 +39,8 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconView from '~icons/material-symbols/visibility-outline'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconView from '~icons/material-symbols/visibility-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { fileUrl } from '@main/api/viajud'
 import { useViajudActions } from '../composables/useViajudActions'

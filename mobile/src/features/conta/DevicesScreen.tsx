@@ -124,5 +124,5 @@ const useStyles = createStyles(() => ({
     paddingTop: space(2),
     paddingBottom: space(6)
   },
-  about: { paddingHorizontal: space(4) }
+  about: { paddingHorizontal: space(5) }
 }))

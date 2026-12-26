@@ -268,7 +268,7 @@ const useStyles = createStyles((colors) => ({
     height: 0.5,
     marginLeft: space(4) + PHOTO + space(3),
     marginRight: space(4),
-    backgroundColor: colors.input
+    backgroundColor: colors.border
   },
   names: { flex: 1, minWidth: 0 },
   external: { flexDirection: 'row', alignItems: 'center', gap: space(1) },

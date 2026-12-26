@@ -1,6 +1,6 @@
 <script setup>
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconDescription from '~icons/material-symbols/description-outline'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 
 defineProps({
@@ -46,7 +46,7 @@ defineEmits(['collection', 'article'])
         <Button
           type="button"
           variant="ghost"
-          class="w-full h-auto min-h-12 justify-start gap-3 py-3 px-2 text-left whitespace-normal rounded-xl motion-safe:[&:active:not(:focus-visible)]:scale-100"
+          class="w-full h-auto min-h-12 justify-start gap-3 py-3 px-2 text-left whitespace-normal rounded-xl font-normal tracking-normal text-foreground motion-safe:[&:active:not(:focus-visible)]:scale-100"
           :data-help-article="item.id"
           @click="$emit('article', item)"
         >
@@ -63,7 +63,7 @@ defineEmits(['collection', 'article'])
         <Button
           type="button"
           variant="ghost"
-          class="w-full h-auto justify-start gap-3 py-4 px-2 text-left whitespace-normal rounded-xl motion-safe:[&:active:not(:focus-visible)]:scale-100"
+          class="w-full h-auto justify-start gap-3 py-4 px-2 text-left whitespace-normal rounded-xl font-normal tracking-normal text-foreground motion-safe:[&:active:not(:focus-visible)]:scale-100"
           :data-help-collection="child.id"
           @click="$emit('collection', child)"
         >

@@ -7,7 +7,7 @@ import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { shortDay } from '@/lib/dates'
 import { fullName } from '@/lib/text'
-import { createStyles, greyFill, space } from '@/theme'
+import { MARGIN, createStyles, greyFill, space } from '@/theme'
 import { Button } from '@/ui/Button'
 import { Text } from '@/ui/Text'
 import { priorityLabel } from '../labels'
@@ -103,7 +103,7 @@ const useStyles = createStyles((colors) => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: space(2),
-    paddingHorizontal: space(4),
+    paddingHorizontal: MARGIN,
     paddingTop: space(3)
   },
   chip: {

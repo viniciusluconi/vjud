@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, greyFill, space, type ColorName } from '@/theme'
+import { createStyles, greyFill, space, type TextColor } from '@/theme'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 
@@ -15,7 +15,7 @@ interface Props {
   /** Under both. */
   note?: ReactNode
   /** The colour of the text. */
-  color?: ColorName
+  color?: TextColor
   /** The value always under its label, as in the iPhone's own contacts. */
   stacked?: boolean
   /** Something it started is still going on: it turns, and is not touched meanwhile. */

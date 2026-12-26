@@ -5,7 +5,7 @@ import { fullName } from '@/lib/text'
 import { isAudio, isPicture, isVideo, isWhatsAppWindowOpen } from '@/shared/atendimento'
 import { htmlToText } from '@/ui/RichText'
 import { listedFiles } from './attachments'
-import { hasText } from './messageContent'
+import { hasText, isNotice } from './messageContent'
 
 // What can be done to a message, and what those actions keep in its `meta`: the message it answers, as it
 // looked, and one reaction per side. The rules are the web's (message/messageActions.js) with the permissions
@@ -31,7 +31,7 @@ const PLACEHOLDER =
 
 /** messageText is what the contact reads in WhatsApp, with its marks. */
 export function messageText(message: Message) {
-  if (message.meta.wa_unsupported) return ''
+  if (isNotice(message)) return ''
   if (message.content_type === 'text') return message.content
   return message.content ? htmlToText(message.content) : message.text_content
 }
@@ -117,7 +117,8 @@ export function quoteOf(message: Message): ReplyRef {
   const typed = messageText(message).trim()
   const text = PLACEHOLDER.test(typed) ? '' : typed
   const [file] = listedFiles(message.attachments)
-  const media = file && mediaOf(file, text !== '')
+  const missing = message.meta.wa_media_missing
+  const media = file ? mediaOf(file, text !== '') : missing?.type
   const incoming = message.type === 'incoming'
   return {
     uuid: message.uuid,
@@ -126,7 +127,7 @@ export function quoteOf(message: Message): ReplyRef {
     ...(incoming ? {} : { user_id: message.sender_id }),
     text: text.length > QUOTE_LENGTH ? `${text.slice(0, QUOTE_LENGTH).trim()}…` : text,
     ...(media ? { media } : {}),
-    ...(media === 'document' ? { file_name: file!.name } : {})
+    ...(media === 'document' ? { file_name: file?.name ?? missing?.filename } : {})
   }
 }
 

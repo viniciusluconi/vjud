@@ -1,10 +1,10 @@
 <template>
   <div
-    class="sticky bottom-3 z-20 mx-auto mt-4 flex w-fit max-w-full items-center gap-2 rounded-[26px] border border-border bg-popover p-1.5 pl-4 text-popover-foreground shadow-lg"
+    class="sticky bottom-3 z-20 mx-auto mt-4 flex w-fit max-w-full items-center gap-2 rounded-[26px] bg-[var(--chat-composer)] p-1.5 pl-5 text-foreground shadow-panel"
     role="toolbar"
     :aria-label="t('viajud.bulk.title')"
   >
-    <span class="mr-1 whitespace-nowrap text-sm font-medium tabular-nums" role="status">
+    <span class="mr-1 whitespace-nowrap text-sm font-semibold tabular-nums" role="status">
       {{ t('viajud.bulk.selected', { count: items.length }, items.length) }}
     </span>
     <Button v-if="agent.canWrite" size="sm" :disabled="busy" @click="$emit('run', 'gerar')">
@@ -65,10 +65,10 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconFile from '~icons/material-symbols/draw-outline'
-import IconGenerate from '~icons/material-symbols/edit-document-outline'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconFile from '~icons/material-symbols/draw-outline-rounded'
+import IconGenerate from '~icons/material-symbols/edit-document-outline-rounded'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

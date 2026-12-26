@@ -8,6 +8,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/testutil"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/abhinavxd/libredesk/internal/ws"
 	"github.com/volatiletech/null/v9"
 	"github.com/zerodha/logf"
@@ -104,7 +105,11 @@ func TestReviseWhatsAppMessage(t *testing.T) {
 	check("wamid.2", state{Content: "second, edited", TextContent: "second, edited", Edited: true, Original: "second"})
 	checkPreview("second, edited")
 
-	// The last message deleted shows as deleted in the list, and the first version is kept.
+	// The last message deleted shows as deleted in the list, and the first version is kept. An activity is no message.
+	if err := m.InsertConversationActivity(models.ActivityTagAdded, uuid, "urgent", umodels.User{ID: contact, FirstName: "Ana"}); err != nil {
+		t.Fatal(err)
+	}
+	checkPreview("second, edited")
 	for range 2 {
 		if err := m.RevokeWhatsAppMessage("wamid.2", models.MessageIncoming, at); err != nil {
 			t.Fatal(err)

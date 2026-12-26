@@ -2,7 +2,7 @@
 // its language and a copy button, tables that scroll sideways, links to the panel's conversations as
 // WhatsApp's source chips, and, while an answer arrives, each new word fading in.
 import { h, render } from 'vue'
-import IconContentCopy from '~icons/material-symbols/content-copy-outline'
+import IconContentCopy from '~icons/material-symbols/content-copy-outline-rounded'
 
 const FADE_MS = 250
 

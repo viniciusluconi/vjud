@@ -29,6 +29,7 @@ func (f *fakeWhatsApp) RegisteredNumber(_ context.Context, _ int, phone string) 
 
 func (f *fakeWhatsApp) SendCheck(int, string) linked.Verdict { return f.verdict }
 func (f *fakeWhatsApp) ReportCloudAPIError(int, int, string) {}
+func (f *fakeWhatsApp) Unconfirmed(string) bool              { return false }
 
 // The contact a first message goes to must be the one the answer comes back to.
 func TestResolveLinkedContact(t *testing.T) {
@@ -95,6 +96,19 @@ func TestResolveLinkedContact(t *testing.T) {
 		got, err := upsertWhatsAppContact(app, whatsapp.ParsedMessage{From: "551177776666", ContactName: "Perfil"})
 		if err != nil || got != first || name(first) != "Caio " {
 			t.Fatalf("contact %d (%q), want %d: %v", got, name(first), first, err)
+		}
+	})
+
+	t.Run("a template goes to the contact who has the number, typed either way", func(t *testing.T) {
+		for _, phone := range []string{"41 98888 7777", "41 8888-7777"} {
+			got, err := resolveWhatsAppContact(app, createConversationRequest{PhoneNumber: phone, PhoneNumberCountryCode: "BR", FirstName: "Outro"})
+			if err != nil || got != id {
+				t.Fatalf("%s: contact %d, want %d: %v", phone, got, id, err)
+			}
+		}
+		got, err := resolveWhatsAppContact(app, createConversationRequest{PhoneNumber: "41 95555 4444", PhoneNumberCountryCode: "BR", FirstName: "Novo"})
+		if err != nil || got == id || name(got) != "Novo " {
+			t.Fatalf("contact %d (%q): %v", got, name(got), err)
 		}
 	})
 

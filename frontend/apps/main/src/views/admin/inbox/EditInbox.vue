@@ -6,7 +6,7 @@
     <template #actions>
       <div
         v-if="inbox.channel === 'livechat' && inbox.uuid"
-        class="flex items-center gap-1.5 text-xs text-muted-foreground/70"
+        class="flex items-center gap-1.5 text-xs text-muted-foreground"
       >
         <span>UUID:</span>
         <code class="font-mono">{{ inbox.uuid }}</code>

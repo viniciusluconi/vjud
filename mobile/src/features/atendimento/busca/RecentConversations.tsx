@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { isApiError } from '@/api/errors'
 import { t } from '@/i18n'
 import { fullName } from '@/lib/text'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Card'
@@ -97,12 +97,12 @@ const useStyles = createStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    paddingHorizontal: space(4),
+    paddingHorizontal: MARGIN,
     paddingBottom: space(3)
   },
   title: { flex: 1 },
   // The first photo begins at the margin of the page.
-  line: { paddingHorizontal: space(4) - (WIDTH - PHOTO) / 2 },
+  line: { paddingHorizontal: MARGIN - (WIDTH - PHOTO) / 2 },
   person: { alignItems: 'center', gap: space(1.5), width: WIDTH, paddingHorizontal: space(0.5) },
   pressed: { opacity: 0.6 },
   photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2 }

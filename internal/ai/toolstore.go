@@ -10,6 +10,7 @@ import (
 
 	"github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/crypto"
+	"github.com/abhinavxd/libredesk/internal/dbutil"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/jmoiron/sqlx/types"
@@ -85,7 +86,7 @@ func (m *Manager) CreateTool(t models.Tool) (models.Tool, error) {
 	var created models.Tool
 	if err := m.q.InsertTool.Get(&created, t.Name, t.DisplayName, t.Description, t.URL, t.Method, auth, params, t.Enabled, t.RequiresVerification, t.CopilotEnabled, t.GenerateReplyEnabled, t.RequiresAgentApproval); err != nil {
 		m.lo.Error("error creating tool", "error", err)
-		return created, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return created, dbutil.WriteError(m.i18n, err)
 	}
 	created.Auth = maskToolAuth(created.Auth)
 	return created, nil
@@ -114,7 +115,7 @@ func (m *Manager) UpdateTool(id int, t models.Tool) (models.Tool, error) {
 			return updated, envelope.NewError(envelope.NotFoundError, m.i18n.T("globals.messages.notFound"), nil)
 		}
 		m.lo.Error("error updating tool", "error", err)
-		return updated, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return updated, dbutil.WriteError(m.i18n, err)
 	}
 	updated.Auth = maskToolAuth(updated.Auth)
 	return updated, nil

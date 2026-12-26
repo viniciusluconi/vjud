@@ -17,11 +17,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconBarChart from '~icons/material-symbols/bar-chart'
-import IconDescription from '~icons/material-symbols/description-outline'
-import IconGavel from '~icons/material-symbols/gavel-outline'
-import IconHelp from '~icons/material-symbols/help-outline'
-import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline'
+import IconBarChart from '~icons/material-symbols/bar-chart-rounded'
+import IconDescription from '~icons/material-symbols/description-outline-rounded'
+import IconGavel from '~icons/material-symbols/gavel-outline-rounded'
+import IconHelp from '~icons/material-symbols/help-outline-rounded'
+import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline-rounded'
 import { permissions as perms } from '@main/constants/permissions.js'
 import { useUserStore } from '@main/stores/user'
 

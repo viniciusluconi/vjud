@@ -6,12 +6,14 @@ import { knownContact } from '@/features/contatos/queries'
 import { t } from '@/i18n'
 import { listTime } from '@/lib/dates'
 import { formatPhone } from '@/lib/phone'
-import { fullName, oneLine } from '@/lib/text'
+import { fullName } from '@/lib/text'
+import { matchPreview } from '@/shared/atendimento'
 import { Avatar } from '@/ui/Avatar'
 import { Text } from '@/ui/Text'
 import { officeName } from '../conversa/messageActions'
+import { foundLine } from '../lista/preview'
 import { PHOTO, RowLayout } from '../lista/RowLayout'
-import { aroundMatch, Highlighted } from './Highlighted'
+import { Highlighted } from './Highlighted'
 
 // The results that are not a conversation, in the layout of its row.
 
@@ -21,7 +23,7 @@ interface RowProps<T> {
   onPress: () => void
 }
 
-/** MessageRow is a message found: whose conversation it is in, when it was written and the passage with the term. */
+/** MessageRow is a message found: whose conversation it is in, when it was written, how far it got and its passage. */
 export function MessageRow({
   item,
   term,
@@ -31,7 +33,8 @@ export function MessageRow({
   const { contact, conversation_subject: subject } = item
   const name = fullName(contact) || contact.email || t('globals.terms.contact')
   const time = listTime(item.created_at, today)
-  const text = aroundMatch(oneLine(item.snippet), term)
+  const { text: passage, signs } = foundLine(item)
+  const text = matchPreview(passage, term)
   // The contact's own name is already over it.
   const author =
     item.type === 'incoming' ? undefined : officeName({ name: fullName(item.sender) }, undefined)
@@ -40,7 +43,7 @@ export function MessageRow({
       label={[
         name,
         time,
-        item.private && t('globals.terms.privateNote'),
+        ...signs.map((sign) => sign.label),
         author ? `${author}: ${text}` : text,
         subject
       ]}
@@ -52,7 +55,7 @@ export function MessageRow({
           name={name}
           time={time}
           subject={subject ? <Highlighted text={subject} term={term} /> : undefined}
-          signs={item.private ? [{ icon: 'lock-rounded' }] : undefined}
+          signs={signs}
           preview={
             <>
               {author ? (
@@ -88,7 +91,7 @@ export function ContactRow({ item, term, onPress }: RowProps<ContactSearchResult
             // The search does not bring the photo. The list of contacts, once it was open, has it.
             <Avatar name={name} uri={knownContact(item.id)?.avatar_url} size={PHOTO} />
           }
-          name={name}
+          name={<Highlighted text={name} term={term} />}
           preview={<Highlighted text={lines.join('\n')} term={term} />}
           lines={Math.max(2, lines.length)}
         />

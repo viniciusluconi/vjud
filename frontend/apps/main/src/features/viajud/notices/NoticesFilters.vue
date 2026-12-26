@@ -8,7 +8,7 @@
         :clear-label="t('globals.messages.clearSearch')"
       />
       <div class="flex items-center gap-2">
-        <Label :for="orderId" class="whitespace-nowrap text-muted-foreground max-sm:sr-only">
+        <Label :for="orderId" class="whitespace-nowrap max-sm:sr-only">
           {{ t('globals.messages.sortBy') }}
         </Label>
         <Select v-model="order">
@@ -38,7 +38,7 @@
     </fieldset>
 
     <div
-      class="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+      class="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
       role="group"
       :aria-label="t('viajud.notices.filterByState')"
     >
@@ -46,15 +46,13 @@
         v-for="option in shownFilters"
         :key="option.id"
         size="sm"
-        :variant="filter === option.id ? 'default' : 'secondary'"
+        variant="chip"
         class="shrink-0"
         :aria-pressed="filter === option.id"
         @click="filter = option.id"
       >
         {{ t(`viajud.filter.${option.id}`) }}
-        <span class="tabular-nums" :class="{ 'text-muted-foreground': filter !== option.id }">
-          {{ filterCounts[option.id] || 0 }}
-        </span>
+        <span class="tabular-nums">{{ filterCounts[option.id] || 0 }}</span>
       </Button>
     </div>
   </div>

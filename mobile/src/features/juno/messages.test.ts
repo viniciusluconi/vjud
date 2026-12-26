@@ -82,20 +82,31 @@ test('a quote has no marks of Markdown, and what the person typed is as it was',
   expect(quoteText({ uuid: 'm', role: 'user', text: '2 * 3 # 4' })).toBe('2 * 3 # 4')
 })
 
-test('what is copied of an answer is a text, and an exported conversation says who wrote it', () => {
-  const reply = answer(2, {
-    html: '<p>Feito, <strong>Helena</strong></p>',
-    content: 'Feito, **Helena**'
-  })
-  expect(textOf(reply)).toBe('Feito, *Helena*')
+test('what is copied is a text without marks, or why there is no answer', () => {
+  const content = '## Resumo\n- **Ana** pediu [o boleto](/inboxes/all)\n* Depois ligou\n2 - 1'
+  expect(textOf(answer(2, { content }))).toBe('Resumo\n• Ana pediu o boleto\n• Depois ligou\n2 - 1')
+  const failed = answer(2, { status: 'failed', content: '', error: 'Sem acesso ao Claude' })
+  expect(textOf(failed)).toBe('Sem acesso ao Claude')
+  expect(textOf(question(1, { content: '2 * 3 **4**\n' }))).toBe('2 * 3 **4**')
+})
+
+test('an exported conversation says who wrote each thing, its files and what Juno did', () => {
   const file = { name: 'peticao.pdf' } as never
-  const lines = exportText([question(1, { content: 'Leia', attachments: [file] }), reply]).split(
-    '\n'
-  )
-  expect(lines).toHaveLength(3)
+  const steps = [
+    step({ label: 'Leu a conversa' }),
+    step({ id: 's2', label: 'Enviou a mensagem a Marcos', action: true })
+  ]
+  const lines = exportText([
+    question(1, { content: 'Leia', attachments: [file] }),
+    answer(2, { content: 'Feito, **Helena**', steps }),
+    answer(3, { status: 'stopped', content: '', html: '' })
+  ]).split('\n')
+  expect(lines).toHaveLength(5)
   expect(lines[0]).toMatch(/^15\/12\/2026, \d\d:\d\d - Você: peticao\.pdf \(arquivo anexado\)$/)
   expect(lines[1]).toBe('Leia')
-  expect(lines[2]).toMatch(/ - Juno: Feito, \*\*Helena\*\*$/)
+  expect(lines[2]).toMatch(/ - Juno: Feito, Helena$/)
+  expect(lines[3]).toBe('Enviou a mensagem a Marcos')
+  expect(lines[4]).toMatch(/ - Juno: Resposta interrompida$/)
 })
 
 test('a step leads to its conversation or to the page of the panel the app has', () => {

@@ -48,7 +48,7 @@
         >
           <span
             class="size-2.5 rounded-full"
-            :class="index ? 'bg-success' : 'bg-primary'"
+            :class="index ? 'bg-[hsl(var(--vis-secondary-color))]' : 'bg-primary'"
             aria-hidden="true"
           />
           {{ category }}
@@ -72,7 +72,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconTask from '~icons/material-symbols/task-outline'
+import IconTask from '~icons/material-symbols/task-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { BarChart } from '@shared-ui/components/ui/chart-bar'
 import {

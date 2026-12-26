@@ -1,6 +1,12 @@
 import { h } from 'vue'
 import dataTableDropdown from '@/features/admin/custom-attributes/dataTableDropdown.vue'
 import TableDate from '@main/components/table/TableDate.vue'
+import { attributeTypeLabel } from './attributeTypes'
+
+const APPLIES_TO_KEYS = {
+    contact: 'globals.terms.contact',
+    conversation: 'globals.terms.conversation'
+}
 
 export const createColumns = (t, { onEdit } = {}) => [
     {
@@ -29,7 +35,8 @@ export const createColumns = (t, { onEdit } = {}) => [
         }
     },
     {
-        accessorKey: 'data_type',
+        id: 'data_type',
+        accessorFn: ({ data_type: type }) => attributeTypeLabel(t, type),
         meta: { compact: true },
         header: function () {
             return h('div', null, t('globals.terms.type'))
@@ -39,7 +46,8 @@ export const createColumns = (t, { onEdit } = {}) => [
         }
     },
     {
-        accessorKey: 'applies_to',
+        id: 'applies_to',
+        accessorFn: ({ applies_to: owner }) => (APPLIES_TO_KEYS[owner] ? t(APPLIES_TO_KEYS[owner]) : owner),
         meta: { compact: true },
         header: function () {
             return h('div', null, t('globals.terms.appliesTo'))

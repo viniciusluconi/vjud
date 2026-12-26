@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Time } from '@internationalized/date'
 import { TimeFieldInput, TimeFieldRoot } from 'reka-ui'
 import { cn } from '@shared-ui/lib/utils'
+import { FIELD_SURFACE } from '@shared-ui/lib/surfaces.js'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -38,7 +39,8 @@ const updateTime = (value) => {
     granularity="minute"
     :class="
       cn(
-        'flex h-9 w-full items-center rounded-md border border-input bg-transparent px-3 py-1 text-base sm:text-sm shadow-sm focus-within:ring-1 focus-within:ring-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+        FIELD_SURFACE,
+        'flex h-10 w-full items-center px-3 py-1 text-base focus-within:border-primary focus-within:shadow-field data-[disabled]:cursor-not-allowed data-[disabled]:border-disabled data-[disabled]:text-disabled-foreground sm:text-sm',
         props.class
       )
     "

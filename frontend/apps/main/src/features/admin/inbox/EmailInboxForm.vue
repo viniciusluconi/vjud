@@ -2,9 +2,9 @@
   <form ref="formEl" @submit="onSubmit" novalidate class="w-full space-y-6">
     <div
       v-if="initialValues?.token_invalid"
-      class="box border-destructive/40 bg-destructive/5 p-3 text-sm flex items-start gap-2"
+      class="flex items-start gap-3 rounded-lg bg-destructive-soft px-4 py-3 text-sm leading-5"
     >
-      <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
+      <IconWarning class="size-5 shrink-0 text-destructive" aria-hidden="true" />
       <span>{{ $t('admin.inbox.authenticationFailed') }}</span>
     </div>
     <div v-show="!showFormFields" class="space-y-4">
@@ -20,7 +20,7 @@
           :key="provider.value"
           type="button"
           variant="outline"
-          class="h-auto flex-col items-start gap-2 whitespace-normal rounded-xl p-4 text-left"
+          class="h-auto flex-col items-start justify-start gap-2 whitespace-normal rounded-2xl border-border p-4 text-left tracking-normal text-foreground motion-safe:[&:active:not(:focus-visible)]:scale-100"
           @click="selectSetupMethod(provider.value)"
         >
           <span class="flex items-center gap-2 font-semibold">
@@ -35,7 +35,7 @@
       </div>
     </div>
     <div v-show="showFormFields" class="space-y-6">
-      <div v-show="isOAuthInbox" class="flex flex-wrap items-start gap-3 rounded-md border p-4">
+      <div v-show="isOAuthInbox" class="flex flex-wrap items-start gap-3 rounded-lg border p-4">
         <IconCheckCircle class="size-5 shrink-0 text-success" aria-hidden="true" />
         <div class="min-w-0 flex-1">
           <p class="font-semibold text-foreground">
@@ -68,6 +68,7 @@
               <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
               <FormControl>
                 <Input
+                  maxlength="140"
                   type="text"
                   placeholder=""
                   :name="componentField.name"
@@ -146,7 +147,7 @@
                 <FormControl>
                   <Input
                     type="email"
-                    placeholder="billing@example.com"
+                    placeholder="alias@example.com"
                     :name="componentField.name"
                     :model-value="componentField.modelValue"
                     @update:model-value="(v) => handleChange(v, meta.validated)"
@@ -294,7 +295,7 @@
                     <FormControl>
                       <Input
                         type="text"
-                        placeholder="inbox@example.com"
+                        placeholder="email@example.com"
                         :name="componentField.name"
                         :model-value="componentField.modelValue"
                         @update:model-value="(v) => handleChange(v, meta.validated)"
@@ -484,7 +485,7 @@
                   <FormControl>
                     <Input
                       type="text"
-                      placeholder="user@example.com"
+                      placeholder="email@example.com"
                       :name="componentField.name"
                       :model-value="componentField.modelValue"
                       @update:model-value="(v) => handleChange(v, meta.validated)"
@@ -953,16 +954,16 @@ import {
   AccordionItem,
   AccordionTrigger
 } from '@shared-ui/components/ui/accordion'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconCancel from '~icons/material-symbols/cancel-outline'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
-import IconDelete from '~icons/material-symbols/delete-outline'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
-import IconMail from '~icons/material-symbols/mail-outline'
-import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline'
-import IconRefresh from '~icons/material-symbols/refresh-outline'
-import IconSchedule from '~icons/material-symbols/schedule-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
+import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconMail from '~icons/material-symbols/mail-outline-rounded'
+import IconRadioButtonUnchecked from '~icons/material-symbols/radio-button-unchecked-outline-rounded'
+import IconRefresh from '~icons/material-symbols/refresh-outline-rounded'
+import IconSchedule from '~icons/material-symbols/schedule-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import { useEmitter } from '@/composables/useEmitter'
@@ -1273,6 +1274,7 @@ const submitOAuthCredentials = async () => {
     const response = await api.initiateOAuthFlow(selectedProvider.value, payload)
     window.location.href = response.data.data
   } catch (error) {
+    isSubmittingOAuth.value = false
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
       description: handleHTTPError(error).message

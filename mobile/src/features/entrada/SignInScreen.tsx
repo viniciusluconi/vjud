@@ -28,7 +28,7 @@ import { Frame } from './Frame'
 /** The built-in administrator signs in by this name instead of an e-mail. */
 const BUILT_IN = 'System'
 
-/** SignInScreen asks where the office's Vjud is, once, and then who the person is. */
+/** SignInScreen asks where the office's VJud is, once, and then who the person is. */
 export function SignInScreen() {
   // Undefined while the last address is being read, and empty when there is none.
   const [server, setServer] = useState<string>()
@@ -79,7 +79,7 @@ function ServerForm({ onChosen }: { onChosen: (server: string) => void }) {
 
   return (
     <Frame
-      title="Vjud"
+      title="VJud"
       subtitle={t('auth.signIn')}
       error={error}
       attempts={attempts}
@@ -148,7 +148,7 @@ function Credentials({ server, onChangeServer }: { server: string; onChangeServe
   )
   if (query.data) return <SignInForm server={server} info={query.data} footer={footer} />
   return (
-    <Frame title="Vjud" footer={footer}>
+    <Frame title="VJud" footer={footer}>
       {query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
@@ -231,7 +231,7 @@ function SignInForm({
 
   return (
     <Frame
-      title={config['app.site_name'] || 'Vjud'}
+      title={config['app.site_name'] || 'VJud'}
       subtitle={t('auth.signIn')}
       error={error}
       attempts={attempts}

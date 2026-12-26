@@ -17,6 +17,7 @@
               <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
               <FormControl>
                 <Input
+                  maxlength="140"
                   ref="nameInputRef"
                   id="name"
                   class="col-span-3"

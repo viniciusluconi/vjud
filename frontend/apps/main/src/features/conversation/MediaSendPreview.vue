@@ -8,15 +8,17 @@
     data-testid="media-send-preview"
     @keydown.escape.exact="onEscape"
   >
-    <div class="relative flex h-[60px] shrink-0 items-center justify-center px-16">
-      <button
+    <div class="relative flex h-16 shrink-0 items-center justify-center px-16">
+      <Button
         type="button"
-        class="absolute left-[9px] top-2.5 flex size-10 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        variant="ghost"
+        size="icon"
+        class="absolute left-2.5 top-3"
         :aria-label="t('globals.messages.close')"
         @click="askDiscard"
       >
-        <IconClose class="size-6" aria-hidden="true" />
-      </button>
+        <IconClose aria-hidden="true" />
+      </Button>
       <div v-if="selected && showsName" class="min-w-0 text-center">
         <p class="truncate text-sm leading-[14px] text-foreground">{{ selected.name }}</p>
         <p v-if="selectedPages" class="mt-1.5 text-xs leading-3 text-muted-foreground">
@@ -54,7 +56,7 @@
         <div
           v-else-if="selectedKind === 'audio' && selectedSrc"
           :key="selected.key"
-          class="flex flex-col items-center gap-6 rounded-[10px] bg-muted px-[100px] py-[50px] text-muted-foreground/70"
+          class="flex flex-col items-center gap-6 rounded-2xl bg-muted px-[100px] py-[50px] text-muted-foreground max-sm:px-6"
         >
           <IconHeadphones class="size-[88px]" aria-hidden="true" />
           <audio :src="selectedSrc" controls class="w-72" />
@@ -63,7 +65,7 @@
           v-else-if="selected.uploading && !selectedSrc"
           class="flex items-center gap-2 text-sm text-muted-foreground"
         >
-          <IconProgressActivity class="size-5 animate-spin" aria-hidden="true" />
+          <SpinnerRing class="size-5" />
           {{ t('conversation.media.uploading') }}
         </div>
         <DocumentUnavailable v-else :key="selected.key" :file="selected" />
@@ -75,21 +77,22 @@
         <slot name="quote" />
         <!-- Lists such as the "/" quick replies open right above this box. -->
         <div
-          class="relative flex min-h-[45px] items-center gap-2 rounded-lg bg-muted py-1 pl-4 pr-1.5"
+          class="relative flex min-h-[52px] items-center gap-2 rounded-[26px] bg-[var(--chat-hover)] py-1 pl-5 pr-1.5"
           :class="{ '!bg-private': privateNote }"
           data-suggestion-anchor
         >
           <!-- The composer's own editor moves in here, with its text and draft. -->
           <div :id="captionTarget" class="media-caption min-w-0 flex-1 self-center py-1.5" />
           <EmojiButton v-model:open="emojiOpen" @select="(emoji) => emit('emojiSelect', emoji)">
-            <button
+            <Button
               type="button"
-              class="flex size-9 shrink-0 items-center justify-center self-end rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              :class="{ 'text-primary': emojiOpen }"
+              variant="ghost"
+              size="icon"
+              class="mb-0.5 shrink-0 self-end"
               :aria-label="t('globals.messages.addEmoji')"
             >
-              <IconMood class="size-6" aria-hidden="true" />
-            </button>
+              <IconMood aria-hidden="true" />
+            </Button>
           </EmojiButton>
         </div>
       </div>
@@ -106,11 +109,11 @@
         >
           <button
             type="button"
-            class="relative flex items-center justify-center overflow-hidden rounded-[5px] bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="relative flex items-center justify-center overflow-hidden rounded-lg bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
             :class="
               item.key === selected?.key
                 ? 'size-[58px] border-[3px] border-primary'
-                : 'size-[54px] border border-[rgb(209,215,219)] dark:border-border'
+                : 'size-[54px] border'
             "
             :aria-label="
               t(
@@ -148,7 +151,7 @@
               class="absolute inset-0 flex items-center justify-center bg-black/30"
               :title="t('conversation.media.uploading')"
             >
-              <IconProgressActivity class="size-5 animate-spin text-white" aria-hidden="true" />
+              <SpinnerRing class="size-5 text-white" />
             </span>
           </button>
           <button
@@ -164,7 +167,7 @@
         <div class="flex h-[72px] w-16 shrink-0 items-center justify-center">
           <button
             type="button"
-            class="flex size-[52px] items-center justify-center rounded-[5px] border border-[rgb(149,147,147)] text-muted-foreground outline-none transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            class="flex size-[52px] items-center justify-center rounded-lg border border-input text-muted-foreground outline-none transition-colors can-hover:hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring"
             :aria-label="t('conversation.media.addFile')"
             :title="t('conversation.media.addFile')"
             @click="pickFiles"
@@ -182,54 +185,36 @@
         </div>
       </div>
 
-      <button
+      <Button
         type="button"
-        class="absolute right-4 top-1/2 flex size-[60px] -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_1px_3px_rgba(11,20,26,0.4)] outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-default disabled:hover:brightness-100"
+        class="absolute right-4 top-1/2 size-[60px] -translate-y-1/2 [&_svg]:size-6"
         :aria-label="t('conversation.media.sendItems', { count: items.length }, items.length)"
-        :aria-busy="sending"
-        :disabled="sending"
         data-testid="media-send"
         @click="emit('send')"
       >
-        <IconProgressActivity v-if="sending" class="size-6 animate-spin" aria-hidden="true" />
-        <IconSendFilled
-          v-else
-          class="size-6"
-          aria-hidden="true"
-        />
+        <IconSendFilled aria-hidden="true" />
         <span
           v-if="items.length > 1"
-          class="absolute -right-1.5 -top-0.5 flex size-6 items-center justify-center rounded-full bg-white text-base leading-none text-[rgb(36,53,69)] shadow-[0_1px_3px_rgba(11,20,26,0.4)]"
+          class="absolute -right-1 -top-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-inverse px-1 text-xs font-semibold leading-none text-inverse-foreground ring-2 ring-background"
           aria-hidden="true"
         >
           {{ items.length }}
         </span>
-      </button>
+      </Button>
     </div>
 
     <AlertDialog v-model:open="discardOpen">
-      <AlertDialogContent
-        class="w-[280px] max-w-[calc(100vw-2rem)] gap-0 rounded-[28px] border-0 bg-popover px-4 pb-4 pt-6 shadow-[0_0_0_1px_rgba(0,0,0,0.2),0_12px_32px_rgba(11,20,26,0.18)]"
-      >
-        <AlertDialogTitle class="text-center text-[22px] font-normal leading-7">
-          {{ t('conversation.media.discardTitle') }}
-        </AlertDialogTitle>
-        <AlertDialogDescription class="sr-only">
-          {{ t('conversation.media.sendPreview') }}
-        </AlertDialogDescription>
-        <div class="mt-6 flex flex-col gap-2">
-          <AlertDialogAction
-            class="h-10 w-full rounded-full border border-black/20 bg-transparent px-6 font-medium text-destructive shadow-none hover:bg-destructive/[0.06] dark:border-white/20"
-            @click="discard"
-          >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ t('conversation.media.discardTitle') }}</AlertDialogTitle>
+          <AlertDialogDescription class="sr-only">{{ t('conversation.media.sendPreview') }}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t('globals.messages.cancel') }}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" @click="discard">
             {{ t('conversation.media.discard') }}
           </AlertDialogAction>
-          <AlertDialogCancel
-            class="mt-0 h-10 w-full rounded-full border-0 bg-transparent px-6 font-medium text-primary shadow-none hover:bg-primary/[0.06] hover:text-primary sm:mt-0"
-          >
-            {{ t('globals.messages.cancel') }}
-          </AlertDialogCancel>
-        </div>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>
@@ -238,20 +223,23 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconHeadphones from '~icons/material-symbols/headphones-outline'
-import IconMood from '~icons/material-symbols/mood-outline'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
-import IconSendFilled from '~icons/material-symbols/send'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconHeadphones from '~icons/material-symbols/headphones-outline-rounded'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconSendFilled from '~icons/material-symbols/send-rounded'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle
 } from '@shared-ui/components/ui/alert-dialog'
+import { Button } from '@shared-ui/components/ui/button'
 import { closedSuggestionList } from '@main/components/editor/suggestionRenderer'
 import EmojiButton from '@main/features/emoji/EmojiButton.vue'
 import DocumentIcon from './message/attachment/DocumentIcon.vue'
@@ -268,7 +256,6 @@ const props = defineProps({
   captionTarget: { type: String, required: true },
   privateNote: { type: Boolean, default: false },
   // The message is on its way, or waits for its files to finish uploading.
-  sending: { type: Boolean, default: false },
   // The file types the add button offers.
   accept: { type: String, default: undefined }
 })

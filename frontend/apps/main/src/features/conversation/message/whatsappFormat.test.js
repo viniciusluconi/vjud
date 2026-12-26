@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatWhatsAppText } from './whatsappFormat'
+import { formatWhatsAppPreview, formatWhatsAppText, plainWhatsAppText } from './whatsappFormat'
 
 describe('formatWhatsAppText', () => {
   it('applies bold, italic and strikethrough marks', () => {
@@ -69,5 +69,31 @@ describe('formatWhatsAppText', () => {
     expect(formatWhatsAppText('*Nome:* Ana\n*CPF:* 123')).toBe(
       '<strong>Nome:</strong> Ana\n<strong>CPF:</strong> 123'
     )
+  })
+})
+
+describe('formatWhatsAppPreview', () => {
+  it('writes the start of a message in one line, with its marks', () => {
+    expect(formatWhatsAppPreview('*Ana*:\nsegue _o_ laudo')).toBe('<strong>Ana</strong>: segue <em>o</em> laudo')
+    expect(formatWhatsAppPreview('```const a = 1```')).toBe('const a = 1')
+    expect(formatWhatsAppPreview('')).toBe('')
+    expect(formatWhatsAppPreview(undefined)).toBe('')
+  })
+
+  it('has nothing to click on and escapes the text', () => {
+    expect(formatWhatsAppPreview('veja https://x.com/a?b=1&c=2')).toBe('veja https://x.com/a?b=1&amp;c=2')
+    expect(formatWhatsAppPreview('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;')
+  })
+
+  it('stops at the length asked', () => {
+    expect(formatWhatsAppPreview('abcdef', 3)).toBe('abc')
+  })
+})
+
+describe('plainWhatsAppText', () => {
+  it('is the whole message in one line, without its marks', () => {
+    expect(plainWhatsAppText('*Ana*:\nsegue _o_ laudo & a guia <1>')).toBe('Ana: segue o laudo & a guia <1>')
+    expect(plainWhatsAppText('a'.repeat(300))).toHaveLength(300)
+    expect(plainWhatsAppText(null)).toBe('')
   })
 })

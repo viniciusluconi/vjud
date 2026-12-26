@@ -4,7 +4,7 @@
       <component
         :is="document.arquivo ? 'button' : 'div'"
         :type="document.arquivo ? 'button' : undefined"
-        class="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left"
+        class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left"
         :class="
           document.arquivo &&
           'outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring'
@@ -29,7 +29,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconDocument from '~icons/material-symbols/description-outline'
+import IconDocument from '~icons/material-symbols/description-outline-rounded'
 import { documentUrl } from '@main/api/viajud'
 import ToneBadge from '../components/ToneBadge.vue'
 import { useViajudActions } from '../composables/useViajudActions'

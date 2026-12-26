@@ -81,6 +81,9 @@ def _publico(r, nomes, renuncias=()):
     res = _j(r.get("resultado"), {}) or {}
     res = res if isinstance(res, dict) else {}
     prazo = res.get("prazo") if isinstance(res.get("prazo"), dict) else {}
+    chaves = {renuncia.chave(a) for a in dados.get("intimacoes") or []}
+    aberta_na_renuncia = r["presente"] and any(t["ciencia"] and not t["recibo"] and t["estado"] in ("falhou", "incerto")
+                                               and t["chave"] in chaves for t in renuncias)
     return {
         "id": r["id"], "sistema": r["sistema"], "numero": r["numero"],
         "intimacoes": _intimacoes_publicas(r, dados),
@@ -91,7 +94,7 @@ def _publico(r, nomes, renuncias=()):
         "estado_protocolo": r.get("estado_protocolo"), "protocolo": r.get("recibo"),
         "mensagem_protocolo": r.get("mensagem_protocolo"),
         "ciencia_protocolo": bool(r.get("ciencia")), "tem_protocolo_incerto": bool(r.get("protocolo_incerto")),
-        "prazo_correndo": bool(r.get("prazo_correndo")),
+        "prazo_correndo": bool(r.get("prazo_correndo") or aberta_na_renuncia), "prazo_aberto": bool(r.get("prazo_aberto")),
         "tem_renuncia_incerta": any(t["estado"] == "incerto" for t in renuncias),
         **(resumo_renuncia(r, res, dados.get("intimacoes") or [], renuncias) if r["sistema"] == "projudi" else {}),
         **(resumo_renuncia_eproc(r) if eh_eproc(r["sistema"]) else {}),
@@ -120,12 +123,19 @@ def _nomes():
     return {u["id"]: u["nome"] for u in db.todos("SELECT id, nome FROM usuarios")}
 
 
-# O app abriu a intimação (ciência) e o protocolo ou a renúncia não terminaram: o prazo corre no tribunal.
-PRAZO_CORRENDO = ("(EXISTS(SELECT 1 FROM protocolos_projudi x WHERE x.processo_id=p.id AND x.ciencia=1 AND x.recibo IS NULL "
-                  "AND x.estado IN ('falhou','incerto')) OR EXISTS(SELECT 1 FROM renuncias_projudi y WHERE "
-                  "y.processo_id=p.id AND y.ciencia=1 AND y.recibo IS NULL AND y.estado IN ('falhou','incerto')) OR "
-                  "EXISTS(SELECT 1 FROM protocolos_eproc z WHERE z.processo_id=p.id AND z.assinatura=p.assinatura "
-                  "AND p.presente=1 AND z.ciencia=1 AND z.recibo IS NULL AND z.estado IN ('falhou','incerto')))")
+# O app abriu a intimação (ciência) e o protocolo não terminou: o prazo corre enquanto ela estiver na lista do tribunal.
+# O mesmo vale para a renúncia, que `_publico` confere pela chave da intimação.
+PRAZO_CORRENDO = ("(p.presente=1 AND (EXISTS(SELECT 1 FROM protocolos_projudi x WHERE x.processo_id=p.id "
+                  "AND x.assinatura=p.assinatura AND x.ciencia=1 AND x.recibo IS NULL AND x.estado IN ('falhou','incerto')) "
+                  "OR EXISTS(SELECT 1 FROM protocolos_eproc z WHERE z.processo_id=p.id AND z.assinatura=p.assinatura "
+                  "AND z.ciencia=1 AND z.recibo IS NULL AND z.estado IN ('falhou','incerto'))))")
+
+# A petição saiu, mas o tribunal ainda tinha a intimação numa leitura completa feita depois dela.
+PRAZO_ABERTO = ("(p.presente=1 AND EXISTS(SELECT 1 FROM listas l JOIN ("
+                "SELECT processo_id, assinatura, recibo, atualizado_em FROM protocolos_projudi UNION ALL "
+                "SELECT processo_id, assinatura, recibo, atualizado_em FROM protocolos_eproc WHERE renuncia=0) f "
+                "ON f.atualizado_em<l.atualizado_em WHERE l.sistema=p.sistema AND f.processo_id=p.id "
+                "AND f.assinatura=p.assinatura AND f.recibo IS NOT NULL))")
 
 # O protocolo do eproc da intimação atual é uma renúncia ao prazo (e não uma petição).
 RENUNCIA_EPROC = ("COALESCE((SELECT e.renuncia FROM protocolos_eproc e WHERE e.processo_id=p.id "
@@ -135,15 +145,16 @@ RENUNCIA_EPROC = ("COALESCE((SELECT e.renuncia FROM protocolos_eproc e WHERE e.p
 def listar_fila(sistema):
     """A fila reproduz a lista do tribunal: só os processos que estavam nela na última leitura. O que já tem protocolo
     no tribunal sai da lista na hora, sem esperar a próxima leitura: a intimação cumprida (petição protocolada, no
-    Projudi ou no eproc) e a intimação com o prazo renunciado (no eproc, pelo mesmo registro do protocolo). O histórico
-    continua na página do processo."""
+    Projudi ou no eproc) e a intimação com o prazo renunciado (no eproc, pelo mesmo registro do protocolo). A cumprida
+    volta se a leitura seguinte ainda a encontrar no tribunal. O histórico continua na página do processo."""
     sql = f"""SELECT p.*, t.estado AS estado_protocolo, t.ciencia, t.recibo, t.mensagem AS mensagem_protocolo,
-             {PRAZO_CORRENDO} AS prazo_correndo, {RENUNCIA_EPROC} AS renuncia_eproc_atual,
+             {PRAZO_CORRENDO} AS prazo_correndo, {PRAZO_ABERTO} AS prazo_aberto, {RENUNCIA_EPROC} AS renuncia_eproc_atual,
              EXISTS(SELECT 1 FROM resumo_protocolos h WHERE h.processo_id=p.id AND h.estado='incerto') AS protocolo_incerto FROM processos p
              LEFT JOIN resumo_protocolos t ON t.processo_id=p.id AND t.assinatura=p.assinatura
              WHERE sistema=? AND presente=1"""
     nomes = _nomes()
-    processos = [r for r in db.todos(sql + " ORDER BY p.id", (sistema,)) if not r.get("recibo")]
+    processos = [r for r in db.todos(sql + " ORDER BY p.id", (sistema,))
+                 if not r.get("recibo") or r["prazo_aberto"]]
     renuncias = registros([p["id"] for p in processos]) if sistema == "projudi" else {}
     fila = []
     for r in processos:
@@ -172,7 +183,7 @@ def _sem_renunciadas(r, historico):
 
 def detalhe(pid):
     r = db.um(f"""SELECT p.*, t.estado AS estado_protocolo, t.ciencia, t.recibo, t.mensagem AS mensagem_protocolo,
-                 {PRAZO_CORRENDO} AS prazo_correndo, {RENUNCIA_EPROC} AS renuncia_eproc_atual
+                 {PRAZO_CORRENDO} AS prazo_correndo, {PRAZO_ABERTO} AS prazo_aberto, {RENUNCIA_EPROC} AS renuncia_eproc_atual
                  FROM processos p LEFT JOIN resumo_protocolos t
                  ON t.processo_id=p.id AND t.assinatura=p.assinatura WHERE p.id=?""", (pid,))
     if not r:

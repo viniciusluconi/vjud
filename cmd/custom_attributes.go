@@ -33,6 +33,9 @@ var (
 		"previous_assigned_user",
 		"previous_assigned_team",
 	}
+
+	attributeOwners = []string{"contact", "conversation"}
+	attributeTypes  = []string{"text", "number", "checkbox", "date", "link", "list"}
 )
 
 // handleGetCustomAttribute retrieves a custom attribute by its ID.
@@ -141,6 +144,12 @@ func validateCustomAttribute(app *App, attribute cmodels.CustomAttribute) error 
 	}
 	if attribute.Key == "" {
 		return envelope.NewError(envelope.InputError, app.i18n.Ts("globals.messages.empty", "name", "`key`"), nil)
+	}
+	if !slices.Contains(attributeOwners, attribute.AppliesTo) {
+		return envelope.NewError(envelope.InputError, app.i18n.Ts("validation.invalidFields", "name", "`applies_to`"), nil)
+	}
+	if !slices.Contains(attributeTypes, attribute.DataType) {
+		return envelope.NewError(envelope.InputError, app.i18n.Ts("validation.invalidFields", "name", "`data_type`"), nil)
 	}
 	if slices.Contains(disallowedKeys, attribute.Key) {
 		return envelope.NewError(envelope.InputError, app.i18n.T("admin.customAttributes.keyNotAllowed"), nil)

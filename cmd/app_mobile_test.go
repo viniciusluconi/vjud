@@ -68,9 +68,9 @@ func newAppTest(t *testing.T, name string) *appTest {
 	require.NoError(t, err)
 	app.activityLog, err = activitylog.New(activitylog.Opts{DB: db, Lo: app.lo, I18n: app.i18n})
 	require.NoError(t, err)
-	settings, err := setting.New(setting.Opts{DB: db, Lo: app.lo, EncryptionKey: strings.Repeat("0", 32)})
+	app.setting, err = setting.New(setting.Opts{DB: db, Lo: app.lo, EncryptionKey: strings.Repeat("0", 32)})
 	require.NoError(t, err)
-	app.pushNotification, err = notifier.NewPushManager(notifier.PushManagerOpts{DB: db, Settings: settings, Lo: app.lo, I18n: app.i18n, QueueSize: 1})
+	app.pushNotification, err = notifier.NewPushManager(notifier.PushManagerOpts{DB: db, Settings: app.setting, Lo: app.lo, I18n: app.i18n, QueueSize: 1})
 	require.NoError(t, err)
 	app.wsHub = ws.NewHub(app.lo, nil /** userStore **/)
 
@@ -387,7 +387,7 @@ func newLastMessagesTest(t *testing.T, name string) *lastMessagesTest {
 	e.conversation, err = conversation.New(
 		nil /** wsHub **/, e.i18n, nil /** slaStore **/, nil, /** statusStore **/
 		nil /** priorityStore **/, nil /** inboxStore **/, nil, /** userStore **/
-		nil /** teamStore **/, nil /** mediaStore **/, nil, /** settingsStore **/
+		nil /** teamStore **/, nil /** mediaStore **/, e.setting,
 		nil /** csatStore **/, nil /** automation **/, nil, /** template **/
 		nil /** webhook **/, nil /** dispatcher **/, conversation.Opts{DB: e.db, Lo: e.lo},
 	)
@@ -497,7 +497,6 @@ func TestAppLastMessages(t *testing.T) {
 		"received":  {receivedMessage, ""},
 		"sent":      {sent, ""},
 		"note":      {note, ""},
-		"activity":  {activity, ""},
 		"failed":    {failed, "failed"},
 		"delivered": {delivered, "delivered"},
 	} {
@@ -506,8 +505,15 @@ func TestAppLastMessages(t *testing.T) {
 		check(name, chat, e.write(chat, tc.message), map[string]any{"provider_status": tc.provider})
 	}
 
+	// What the team does with a conversation shows in the list only while nothing was written in it.
 	chat := e.chat(0, 0)
+	check("activity alone", chat, e.write(chat, activity), nil)
 	m := e.write(chat, receivedMessage)
+	e.write(chat, activity)
+	check("activity after a message", chat, m, nil)
+
+	chat = e.chat(0, 0)
+	m = e.write(chat, receivedMessage)
 	for _, file := range [][3]string{
 		{"assinatura.png", "image/png", "inline"}, // in the body of an email
 		{"contrato.pdf", "application/pdf", "attachment"},
@@ -556,6 +562,34 @@ func TestAppLastMessagesAccess(t *testing.T) {
 			_, err := enforceConversationAccess(e.App, chat, agent)
 			assert.Equal(t, err == nil, got[chat] != nil, "%s, %s: the same as opening it", scope, name)
 		}
+
+		status, data, _ := e.do(func(r *fastglue.Request) error {
+			r.RequestCtx.SetUserValue("user", amodels.User{ID: e.agent})
+			return handleGetAllConversations(r)
+		}, appCall{method: "GET", path: "/api/v1/conversations/all?unread=true"})
+		if want == nil {
+			assert.Equal(t, fasthttp.StatusForbidden, status, scope)
+			continue
+		}
+		require.Equal(t, fasthttp.StatusOK, status, scope)
+		var list struct {
+			Results []struct {
+				UUID string `json:"uuid"`
+			} `json:"results"`
+		}
+		require.NoError(t, json.Unmarshal(data, &list))
+		var names []string
+		for name, chat := range chats {
+			if slices.ContainsFunc(list.Results, func(row struct {
+				UUID string `json:"uuid"`
+			}) bool {
+				return row.UUID == chat
+			}) {
+				names = append(names, name)
+			}
+		}
+		assert.ElementsMatch(t, want, names, "%s: the list has the same ones", scope)
+		assert.Len(t, list.Results, len(want), scope)
 	}
 
 	e.allow("conversations:read", "conversations:read_all")

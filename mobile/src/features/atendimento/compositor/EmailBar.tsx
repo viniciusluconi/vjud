@@ -1,13 +1,14 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { oneLine } from '@/lib/text'
 import { createStyles, space } from '@/theme'
+import { Glass } from '@/ui/Glass'
 import { Spinner } from '@/ui/Spinner'
 import { Text } from '@/ui/Text'
 import { NoteLabel } from './Pieces'
-import { FIELD, Round } from './Round'
+import { barPadding, EDGE, FIELD, GAP, Round } from './Round'
 import { itemsOf, Tray, useTray, type TrayActions } from './Tray'
 import type { Composer } from './useComposer'
 import { Working } from './Working'
@@ -37,8 +38,8 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
       {isNote ? <NoteLabel composer={composer} /> : null}
       <View style={styles.row} pointerEvents="box-none">
         <Round
+          alone
           icon={more.open ? 'close-rounded' : 'add-rounded'}
-          size={28}
           label={more.open ? t('globals.messages.close') : t('globals.terms.more')}
           loading={choosing}
           onPress={() => (more.open ? more.hide() : more.show())}
@@ -53,7 +54,7 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
           accessibilityState={{ busy: sending || generating }}
           style={styles.place}
         >
-          <View style={[styles.field, isNote && styles.private]}>
+          <Glass interactive tint={isNote ? 'private' : undefined} style={styles.field}>
             <Text
               size="base"
               numberOfLines={1}
@@ -72,7 +73,7 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
             ) : null}
             {sending ? <Spinner size={16} color="mutedForeground" /> : null}
             {generating ? <Working radius={RADIUS} /> : null}
-          </View>
+          </Glass>
         </Pressable>
       </View>
       {more.mounted ? (
@@ -82,22 +83,17 @@ export function EmailBar({ composer, onOpen, onChoose }: Props) {
   )
 }
 
-const useStyles = createStyles((colors) => ({
-  bar: { gap: space(2), paddingTop: 10, paddingBottom: space(2) },
-  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 2, paddingRight: space(4) },
+const useStyles = createStyles(() => ({
+  bar: { gap: space(2), ...barPadding },
+  row: { flexDirection: 'row', alignItems: 'center', gap: GAP, paddingHorizontal: EDGE },
   place: { flex: 1 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1),
     minHeight: FIELD,
-    paddingHorizontal: space(3),
-    borderRadius: RADIUS,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.input,
-    backgroundColor: colors.chatBubbleIn
+    paddingHorizontal: space(3.5),
+    borderRadius: RADIUS
   },
-  private: { backgroundColor: colors.private },
   text: { flex: 1 }
 }))

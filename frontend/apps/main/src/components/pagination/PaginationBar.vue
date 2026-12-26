@@ -1,12 +1,12 @@
 <template>
-  <div class="sticky bottom-0 bg-card border-t border-border px-4 py-3 mt-auto">
+  <div class="border-t bg-card px-4 py-3">
     <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <span class="text-sm text-muted-foreground tabular-nums">
           {{ t('globals.messages.pageNofTotal', { page, total: totalPages }) }}
         </span>
         <Select :model-value="perPage" @update:model-value="handlePerPageChange">
-          <SelectTrigger class="h-8 w-[70px]">
+          <SelectTrigger class="h-8 w-20">
             <SelectValue :placeholder="String(perPage)" />
           </SelectTrigger>
           <SelectContent>
@@ -33,7 +33,6 @@
           type="button"
           variant="ghost"
           size="icon-sm"
-          :class="PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.previousPage')"
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
@@ -41,12 +40,12 @@
           <IconChevronLeft aria-hidden="true" />
         </Button>
 
-        <div class="flex items-center bg-muted rounded-lg p-1">
+        <div class="flex items-center gap-0.5">
           <template v-for="pageNumber in visiblePages" :key="pageNumber">
             <span
               v-if="pageNumber === '...'"
               aria-hidden="true"
-              class="flex items-center justify-center h-7 w-7 text-sm text-muted-foreground select-none"
+              class="flex size-8 select-none items-center justify-center text-sm text-muted-foreground"
             >
               ...
             </span>
@@ -56,11 +55,11 @@
               @click="goToPage(pageNumber)"
               :aria-label="`${t('globals.terms.page')} ${pageNumber}`"
               :aria-current="pageNumber === page ? 'page' : undefined"
-              class="h-7 min-w-7 px-2 rounded-md text-sm font-medium transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              class="h-8 min-w-8 rounded-full px-2 text-sm font-semibold tabular-nums tracking-label outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring"
               :class="
                 pageNumber === page
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-tonal text-tonal-foreground'
+                  : 'text-muted-foreground can-hover:hover:bg-[var(--chat-hover)]'
               "
             >
               {{ pageNumber }}
@@ -72,7 +71,6 @@
           type="button"
           variant="ghost"
           size="icon-sm"
-          :class="PAGE_BUTTON_CLASS"
           :aria-label="t('globals.messages.nextPage')"
           :disabled="page >= totalPages"
           @click="goToPage(page + 1)"
@@ -97,7 +95,6 @@
 
 <script setup>
 const EDGE_PAGE_BUTTON_CLASS = 'hidden sm:inline-flex'
-const PAGE_BUTTON_CLASS = ''
 
 import { computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button'
@@ -108,10 +105,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline'
-import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconKeyboardDoubleArrowLeft from '~icons/material-symbols/keyboard-double-arrow-left-outline-rounded'
+import IconKeyboardDoubleArrowRight from '~icons/material-symbols/keyboard-double-arrow-right-outline-rounded'
 import { useI18n } from 'vue-i18n'
 import { getVisiblePages } from '@main/utils/pagination'
 

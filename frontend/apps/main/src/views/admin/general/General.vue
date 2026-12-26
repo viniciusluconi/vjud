@@ -21,28 +21,32 @@ import LoadingOverlay from '@/components/layout/LoadingOverlay.vue'
 import GeneralSettingForm from '@/features/admin/general/GeneralSettingForm.vue'
 import AdminSplitLayout from '@/layouts/admin/AdminSplitLayout.vue'
 import { useAppSettingsStore } from '@/stores/appSettings'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import api from '@/api'
 
 const initialValues = ref({})
 const availableLanguages = ref([])
 const isLoading = ref(false)
 const settingsStore = useAppSettingsStore()
+const showError = useErrorToast()
 
 onMounted(async () => {
   isLoading.value = true
-  const [, langsResp] = await Promise.all([
-    settingsStore.fetchSettings('general'),
-    api.getAvailableLanguages()
-  ])
-  availableLanguages.value = langsResp.data.data
-  const data = settingsStore.settings
-  isLoading.value = false
-  initialValues.value = Object.keys(data).reduce((acc, key) => {
-    // Remove 'app.' prefix
-    const newKey = key.replace(/^app\./, '')
-    acc[newKey] = data[key]
-    return acc
-  }, {})
+  try {
+    const [, langsResp] = await Promise.all([
+      settingsStore.fetchSettings('general'),
+      api.getAvailableLanguages()
+    ])
+    availableLanguages.value = langsResp.data.data
+  } catch (error) {
+    showError(error)
+  } finally {
+    isLoading.value = false
+  }
+  // Without the 'app.' prefix.
+  initialValues.value = Object.fromEntries(
+    Object.entries(settingsStore.settings).map(([key, value]) => [key.replace(/^app\./, ''), value])
+  )
 })
 
 const submitForm = async (values) => {

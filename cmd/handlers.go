@@ -54,7 +54,7 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.DELETE("/api/v1/oidc/{id}", perm(handleDeleteOIDC, "oidc:manage"))
 
 	// Conversations.
-	g.GET("/api/v1/conversations/all", perm(handleGetAllConversations, "conversations:read_all"))
+	g.GET("/api/v1/conversations/all", perm(handleGetAllConversations, "conversations:read"))
 	g.GET("/api/v1/conversations/forward-targets", perm(handleGetForwardTargets, "conversations:read"))
 	g.GET("/api/v1/conversations/unassigned", perm(handleGetUnassignedConversations, "conversations:read_unassigned"))
 	g.GET("/api/v1/conversations/assigned", perm(handleGetAssignedConversations, "conversations:read_assigned"))
@@ -483,6 +483,7 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/assets/{all:*}", serveFrontendStaticFiles)
 	g.GET("/widget/assets/{all:*}", serveWidgetStaticFiles)
 	g.GET("/images/{all:*}", serveFrontendStaticFiles)
+	g.GET("/favicon.ico", serveFavicon)
 	g.GET("/manifest.webmanifest", serveManifest)
 	g.GET("/sw.js", serveServiceWorker)
 	g.GET("/static/public/{all:*}", serveStaticFiles)
@@ -609,6 +610,10 @@ func serveFrontendStaticFiles(r *fastglue.Request) error {
 	r.RequestCtx.Response.Header.Set("Content-Type", contentType)
 	r.RequestCtx.Response.SetBodyRaw(body)
 	return nil
+}
+
+func serveFavicon(r *fastglue.Request) error {
+	return serveMainFrontendFile(r, "favicon.ico", "image/x-icon", "no-cache")
 }
 
 func serveManifest(r *fastglue.Request) error {

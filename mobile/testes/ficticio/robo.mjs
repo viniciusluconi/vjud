@@ -144,6 +144,8 @@ const UNCERTAIN = {
     'O eproc pode ter registrado a renúncia. Confira o evento nos autos antes de tentar novamente.'
 }
 
+const INVALID = { detail: 'Confira os dados enviados.' }
+
 class Refusal extends Error {
   constructor(message, status = 409) {
     super(message)
@@ -1713,7 +1715,7 @@ export function createServer(robot) {
         try {
           body = JSON.parse(raw)
         } catch {
-          return send(422, { detail: 'Confira os dados enviados.' })
+          return send(422, INVALID)
         }
       }
 
@@ -1762,6 +1764,8 @@ export function createServer(robot) {
         start()
         return undefined
       }
+      if (body === null || typeof body !== 'object' || Array.isArray(body))
+        return send(422, INVALID)
       for (const { method, pattern, handler } of ROUTES) {
         const match = method === request.method && pattern.exec(pathname)
         if (!match) continue
@@ -1774,6 +1778,8 @@ export function createServer(robot) {
       })
     } catch (error) {
       if (error instanceof Refusal) return send(error.status, { detail: error.message })
+      // What the real one checks before it starts: a field that is missing or of another kind.
+      if (error instanceof TypeError) return send(422, INVALID)
       console.error(`robô fictício: ${request.method} ${request.url}: ${error.stack}`)
       if (!response.headersSent) {
         send(500, {

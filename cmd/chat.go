@@ -170,10 +170,11 @@ type conversationResponseWithBusinessHours struct {
 
 // handleGetChatLauncherSettings returns the live chat launcher settings for the widget.
 func handleGetChatLauncherSettings(r *fastglue.Request) error {
+	app := r.Context.(*App)
 	r.RequestCtx.Response.Header.Set("Access-Control-Allow-Origin", "*")
 	config, err := getWidgetConfig(r)
 	if err != nil {
-		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, err.Error(), nil))
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 	}
 
 	return r.SendEnvelope(chatLauncherSettings(config))
@@ -185,7 +186,7 @@ func handleGetChatSettings(r *fastglue.Request) error {
 
 	config, err := getWidgetConfig(r)
 	if err != nil {
-		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, err.Error(), nil))
+		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 	}
 	customAttributes := map[int]customAttributeWidget(nil)
 	if config.PreChatForm.Enabled {
@@ -202,7 +203,7 @@ func handleGetChatSettings(r *fastglue.Request) error {
 	if config.Messenger.ShowTeamAvatars {
 		inbox, err := getWidgetInbox(r)
 		if err != nil {
-			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, err.Error(), nil))
+			return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))
 		}
 		response.TeamMembers = widgetTeamMembers(app, inbox.ID)
 	}
@@ -543,7 +544,7 @@ func handleChatGetConversation(r *fastglue.Request) error {
 	)
 
 	if conversationUUID == "" {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "conversation_id is required", nil, envelope.InputError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("globals.messages.badRequest"), nil, envelope.InputError)
 	}
 
 	_, conversation, err := getContactConversation(r, conversationUUID)
@@ -701,10 +702,7 @@ func handleChatSubmitHandoffForm(r *fastglue.Request) error {
 	}
 	conversationAttrs := saveContactAttrsAndCollectConvoAttrs(app, contactID, nil, req.FormData, config)
 	if len(conversationAttrs) > 0 {
-		merged := make(map[string]any)
-		_ = json.Unmarshal(conversation.CustomAttributes, &merged)
-		maps.Copy(merged, conversationAttrs)
-		if err := app.conversation.UpdateConversationCustomAttributes(conversation.UUID, merged); err != nil {
+		if err := app.conversation.UpdateConversationCustomAttributes(conversation.UUID, conversationAttrs); err != nil {
 			return sendErrorEnvelope(r, err)
 		}
 	}
@@ -722,7 +720,7 @@ func handleWidgetMediaUpload(r *fastglue.Request) error {
 	form, err := r.RequestCtx.MultipartForm()
 	if err != nil {
 		app.lo.Error("error parsing form data.", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("errors.parsingRequest"), nil, envelope.GeneralError)
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
 	}
 
 	// Get conversation UUID from form data
@@ -1130,6 +1128,10 @@ func generateSessionToken(app *App, userID, inboxID int, isVisitor bool, externa
 	return token, nil
 }
 
+// errWidgetSessionNotFound means the token opens no session, as opposed to Redis not answering: a widget that is told
+// its session is over forgets who the visitor was, and with it the conversation.
+var errWidgetSessionNotFound = errors.New("session not found or expired")
+
 // loadSession retrieves a session from Redis and refreshes its TTL using the
 // default duration for visitors and the current config duration for contacts.
 func loadSession(app *App, token string, config livechat.Config) (*WidgetSession, error) {
@@ -1142,7 +1144,7 @@ func loadSession(app *App, token string, config livechat.Config) (*WidgetSession
 		return nil, fmt.Errorf("looking up session: %w", err)
 	}
 	if len(data) == 0 {
-		return nil, fmt.Errorf("session not found or expired")
+		return nil, errWidgetSessionNotFound
 	}
 
 	userID, _ := strconv.Atoi(data["user_id"])

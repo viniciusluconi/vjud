@@ -1,7 +1,7 @@
 <template>
   <!-- What the "new conversation" panel shows for a typed number, inside the chat list's search. -->
   <section :aria-label="heading">
-    <h3 class="px-[13px] pb-2 pt-4 text-sm font-medium text-muted-foreground">{{ heading }}</h3>
+    <ListSectionTitle>{{ heading }}</ListSectionTitle>
     <button
       v-for="row in rows"
       :key="row.key"
@@ -15,17 +15,13 @@
         <AvatarFallback :name="row.avatarName" />
       </Avatar>
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-base leading-[22px]">{{ row.title }}</span>
-        <span v-if="row.detail" class="block truncate text-sm leading-5 text-muted-foreground">{{
+        <span class="block truncate text-base leading-[21px]">{{ row.title }}</span>
+        <span v-if="row.detail" class="mt-0.5 block truncate text-sm leading-5 text-muted-foreground">{{
           row.detail
         }}</span>
       </span>
-      <IconProgressActivity
-        v-if="busy && picked === row.key"
-        class="size-5 shrink-0 animate-spin text-muted-foreground"
-        aria-hidden="true"
-      />
-      <span v-else class="shrink-0 text-sm font-medium text-primary">{{
+      <Spinner v-if="busy && picked === row.key" size="sm" :absolute="false" :center="false" />
+      <span v-else class="shrink-0 text-sm font-semibold text-primary">{{
         t('conversation.newChat.message')
       }}</span>
     </button>
@@ -35,10 +31,11 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { formatPhoneNumber } from '@shared-ui/utils/phone.js'
+import ListSectionTitle from '@main/features/conversation/list/ListSectionTitle.vue'
 import { contactName } from './newChat.js'
+import { Spinner } from '@shared-ui/components/ui/spinner'
 
 const props = defineProps({
   contacts: { type: Array, default: () => [] },

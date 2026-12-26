@@ -123,10 +123,10 @@ func widgetHelpCenter(r *fastglue.Request) (hcmodels.HelpCenter, livechat.HelpAu
 		return hcmodels.HelpCenter{}, audience, nil
 	}
 	helpCenter, err := app.helpcenter.GetHelpCenterByID(config.Help.HelpCenterID)
-	if err != nil {
+	if isInternalError(err) {
 		return hcmodels.HelpCenter{}, audience, err
 	}
-	if !helpCenter.IsActive {
+	if err != nil || !helpCenter.IsActive {
 		return hcmodels.HelpCenter{}, audience, nil
 	}
 	return helpCenter, audience, nil

@@ -15,7 +15,7 @@ vi.mock('@main/composables/useEmitter', () => ({ useEmitter: () => ({ emit: vi.f
 vi.mock('@main/composables/useMessageNavigation', () => ({ useMessageNavigation: () => ({ goToMessage, replyTo: vi.fn() }) }))
 vi.mock('@main/stores/user', () => ({ useUserStore: () => ({ userID: 7, can: () => true }) }))
 vi.mock('@main/stores/conversation', () => ({ useConversationStore: () => ({ current: null }) }))
-vi.mock('@shared-ui/utils/file', () => ({ startDownload }))
+vi.mock('@shared-ui/utils/file', async (importOriginal) => ({ ...(await importOriginal()), startDownload }))
 vi.mock('@shared-ui/components/ui/tooltip', () => ({
   Tooltip: slotOnly,
   TooltipTrigger: slotOnly,

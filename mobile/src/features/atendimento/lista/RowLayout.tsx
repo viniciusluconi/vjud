@@ -9,7 +9,7 @@ import Animated, {
 
 import { Icon } from '@/icons/Icon'
 import { avatarColor } from '@/lib/avatar'
-import { createStyles, greyFill, space, useTheme } from '@/theme'
+import { MARGIN, createStyles, greyFill, space, useTheme } from '@/theme'
 import { Mark } from '@/ui/controls'
 import { Uncovered } from '@/ui/SwipeRow'
 import { MAX_FONT_SCALE, Text } from '@/ui/Text'
@@ -25,7 +25,7 @@ const FADE_MS = 250
 interface Props {
   /** Without one, the text begins at the edge. */
   photo?: ReactNode
-  name: string
+  name: ReactNode
   /** Right after the name, such as the badge of who is not a person. */
   mark?: ReactNode
   time?: string
@@ -81,14 +81,14 @@ export function RowLayout({
         <Animated.View
           entering={FadeIn.duration(FADE_MS)}
           exiting={FadeOut.duration(FADE_MS)}
-          style={[styles.circle, { top: 30 + grown }]}
+          style={[styles.circle, { top: 23 + grown }]}
           pointerEvents="none"
         >
           <Mark checked={selected} />
         </Animated.View>
       ) : null}
       <Animated.View style={[styles.row, moved]}>
-        {photo ? <View style={[styles.photo, { marginTop: 13 + grown }]}>{photo}</View> : null}
+        {photo ? <View style={[styles.photo, { marginTop: 6 + grown }]}>{photo}</View> : null}
         <View style={styles.text}>
           <View style={styles.first}>
             <View style={styles.name}>
@@ -98,7 +98,7 @@ export function RowLayout({
               {mark}
             </View>
             {time ? (
-              <Text tabular color={unread ? 'success' : 'mutedForeground'}>
+              <Text tabular color={unread ? 'primaryText' : 'mutedForeground'}>
                 {time}
               </Text>
             ) : null}
@@ -170,15 +170,15 @@ const TWICE = 'done-all-rounded'
 
 const useStyles = createStyles((colors) => ({
   filled: { ...StyleSheet.absoluteFill, backgroundColor: greyFill(colors) },
-  circle: { position: 'absolute', left: 17 },
-  row: { flexDirection: 'row', paddingLeft: space(4) },
+  circle: { position: 'absolute', left: MARGIN },
+  row: { flexDirection: 'row', paddingLeft: MARGIN },
   photo: { width: PHOTO, marginRight: space(3) },
-  text: { flex: 1, minWidth: 0, paddingTop: space(2) },
+  text: { flex: 1, minWidth: 0, paddingTop: 3 },
   first: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: space(2),
-    paddingRight: space(4)
+    paddingRight: MARGIN
   },
   name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(1) },
   shrink: { flexShrink: 1 },
@@ -186,8 +186,8 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space(4),
-    paddingRight: space(4),
-    marginBottom: 9.33
+    paddingRight: MARGIN,
+    marginBottom: 3
   },
   preview: { flex: 1, minWidth: 0 },
   labels: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingTop: 2 },
@@ -209,6 +209,6 @@ const useStyles = createStyles((colors) => ({
     gap: space(1.5),
     minWidth: 18
   },
-  line: { height: 1, marginRight: space(4), backgroundColor: colors.border },
+  line: { height: 0.5, marginRight: MARGIN, backgroundColor: colors.border },
   hidden: { opacity: 0 }
 }))

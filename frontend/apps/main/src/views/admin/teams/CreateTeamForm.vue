@@ -22,7 +22,7 @@ const router = useRouter()
 const emitter = useEmitter()
 const breadcrumbLinks = [
   { path: 'team-list', label: t('globals.terms.team', 2) },
-  { path: '', label: t('globals.messages.new') }
+  { path: '', label: t('team.new') }
 ]
 
 const submitForm = (values) => {
@@ -39,7 +39,6 @@ const createTeam = async (values) => {
     router.push({ name: 'team-list' })
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      title: t('globals.terms.error', 1),
       variant: 'destructive',
       description: handleHTTPError(error).message
     })

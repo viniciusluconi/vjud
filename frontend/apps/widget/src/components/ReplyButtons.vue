@@ -6,7 +6,7 @@
       type="button"
       variant="outline"
       size="sm"
-      class="h-auto max-w-full rounded-2xl py-1.5 text-left whitespace-normal shadow-sm"
+      class="h-auto max-w-full whitespace-normal rounded-2xl bg-card py-1.5 text-left text-foreground shadow-sm"
       :disabled="disabled"
       @click="emit('select', reply)"
     >

@@ -232,7 +232,7 @@ func TestSendAttachmentFailures(t *testing.T) {
 				Meta:        json.RawMessage(`{"whatsapp":{"to_phone":"91"}}`),
 				Attachments: attachment.Attachments{{Name: "logs.zip", ContentType: "application/zip", Size: 1}},
 			},
-			wantErrPart: "can't send these files",
+			wantErrPart: "can't send logs.zip: unsupported type",
 		},
 		{
 			name: "upload rejected by meta",
@@ -355,46 +355,52 @@ func TestMaxMediaBytes(t *testing.T) {
 	}
 }
 
-func TestRejectMediaReason(t *testing.T) {
+func TestRejectMedia(t *testing.T) {
 	tests := []struct {
 		name        string
 		file        string
 		contentType string
 		size        int
 		wantMatch   string
+		wantKey     string
+		wantMaxMB   int
 	}{
-		{"pdf under cap", "invoice.pdf", "application/pdf", 1024, ""},
-		{"jpeg under cap", "photo.jpg", "image/jpeg", 1024, ""},
-		{"jpeg with charset parameter", "photo.jpg", "image/jpeg; charset=binary", 1024, ""},
-		{"uppercase mime", "photo.jpg", "IMAGE/JPEG", 1024, ""},
-		{"webp", "sticker.webp", "image/webp", 1024, "WebP"},
-		{"zip", "logs.zip", "application/zip", 1024, "unsupported type"},
-		{"oversized image", "big.jpg", "image/jpeg", 6 * 1024 * 1024, "image limit"},
-		{"oversized video", "big.mp4", "video/mp4", 20 * 1024 * 1024, "video limit"},
-		{"oversized document", "big.pdf", "application/pdf", 101 * 1024 * 1024, "document limit"},
+		{name: "pdf under cap", file: "invoice.pdf", contentType: "application/pdf", size: 1024},
+		{name: "jpeg under cap", file: "photo.jpg", contentType: "image/jpeg", size: 1024},
+		{name: "jpeg with charset parameter", file: "photo.jpg", contentType: "image/jpeg; charset=binary", size: 1024},
+		{name: "uppercase mime", file: "photo.jpg", contentType: "IMAGE/JPEG", size: 1024},
+		{"webp", "sticker.webp", "image/webp", 1024, "WebP", "conversation.whatsapp.error.webp", 0},
+		{"zip", "logs.zip", "application/zip", 1024, "unsupported type", "conversation.whatsapp.error.fileType", 0},
+		{"oversized image", "big.jpg", "image/jpeg", 6 * 1024 * 1024, "image limit", "conversation.whatsapp.fileSizeExceeded", 4},
+		{"oversized video", "big.mp4", "video/mp4", 20 * 1024 * 1024, "video limit", "conversation.whatsapp.fileSizeExceeded", 15},
+		{"oversized document", "big.pdf", "application/pdf", 101 * 1024 * 1024, "document limit", "conversation.whatsapp.fileSizeExceeded", 98},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := RejectMediaReason(tc.file, tc.contentType, tc.size)
+			err := RejectMedia(tc.file, tc.contentType, tc.size)
 			if tc.wantMatch == "" {
-				if got != "" {
-					t.Fatalf("expected the file to be accepted, got %q", got)
+				if err != nil {
+					t.Fatalf("expected the file to be accepted, got %v", err)
 				}
 				return
 			}
-			if !strings.Contains(got, tc.wantMatch) {
-				t.Fatalf("expected reason to mention %q, got %q", tc.wantMatch, got)
+			var refused *MediaError
+			if !errors.As(err, &refused) || !strings.Contains(err.Error(), tc.wantMatch) {
+				t.Fatalf("expected reason to mention %q, got %v", tc.wantMatch, err)
+			}
+			if refused.Key != tc.wantKey || refused.Name != tc.file || refused.MaxMB != tc.wantMaxMB {
+				t.Fatalf("got %+v", refused)
 			}
 		})
 	}
 }
 
 // An image just under Meta's cap must pass while the 2% headroom keeps one at the cap out.
-func TestRejectMediaReasonImageBoundary(t *testing.T) {
-	if got := RejectMediaReason("photo.jpg", "image/jpeg", effectiveLimit(maxImageBytes)); got != "" {
-		t.Fatalf("expected the file at the effective limit to be accepted, got %q", got)
+func TestRejectMediaImageBoundary(t *testing.T) {
+	if err := RejectMedia("photo.jpg", "image/jpeg", effectiveLimit(maxImageBytes)); err != nil {
+		t.Fatalf("expected the file at the effective limit to be accepted, got %v", err)
 	}
-	if got := RejectMediaReason("photo.jpg", "image/jpeg", maxImageBytes); got == "" {
+	if err := RejectMedia("photo.jpg", "image/jpeg", maxImageBytes); err == nil {
 		t.Fatal("expected a file at Meta's hard cap to be rejected by the headroom")
 	}
 }

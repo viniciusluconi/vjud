@@ -74,7 +74,7 @@
                     :class="HEADER_BUTTON_CLASS"
                     :aria-label="t('conversation.message.react')"
                   >
-                    <IconAddReaction aria-hidden="true" />
+                    <IconMood aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               </TooltipTrigger>
@@ -260,25 +260,25 @@
 
 <script setup>
 // Viewer actions are the shared 40px icon button with its 24px icon.
-const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground disabled:opacity-40')
+const HEADER_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-muted-foreground')
 // WhatsApp's round arrows at the sides of the photo.
 const ARROW_CLASS =
-  'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-popover text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-0'
+  'absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-popover text-muted-foreground shadow-float outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-0'
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import IconAddReaction from '~icons/material-symbols/add-reaction-outline'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconDownload from '~icons/material-symbols/download-outline'
-import IconForward from '~icons/material-symbols/forward-outline'
-import IconHideImage from '~icons/material-symbols/hide-image-outline'
-import IconReply from '~icons/material-symbols/reply-outline'
-import IconReplyAll from '~icons/material-symbols/reply-all-outline'
-import IconZoomIn from '~icons/material-symbols/zoom-in-outline'
-import IconZoomOut from '~icons/material-symbols/zoom-out-outline'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
+import IconChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconDownload from '~icons/material-symbols/download-outline-rounded'
+import IconForward from '~icons/material-symbols/forward-outline-rounded'
+import IconHideImage from '~icons/material-symbols/hide-image-outline-rounded'
+import IconReply from '~icons/material-symbols/reply-outline-rounded'
+import IconReplyAll from '~icons/material-symbols/reply-all-outline-rounded'
+import IconZoomIn from '~icons/material-symbols/zoom-in-outline-rounded'
+import IconZoomOut from '~icons/material-symbols/zoom-out-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import { Button, buttonVariants } from '@shared-ui/components/ui/button'
 import { useResizeObserver } from '@vueuse/core'

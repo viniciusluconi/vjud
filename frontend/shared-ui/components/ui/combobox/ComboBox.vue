@@ -6,18 +6,20 @@
           v-bind="$attrs"
           type="button"
           :disabled="disabled"
-          variant="outline"
+          variant="field"
           role="combobox"
           :aria-expanded="open"
-          :class="['w-full justify-between bg-transparent px-3', buttonClass]"
+          :class="['w-full', buttonClass]"
           @blur="emit('blur', $event)"
         >
           <span class="flex min-w-0 flex-1 items-center text-left">
             <slot name="selected" :selected="selectedItem">
-              <span class="min-w-0 truncate">{{ selectedLabel }}</span>
+              <span class="min-w-0 truncate" :class="{ 'text-muted-foreground': !selectedItem }">
+                {{ selectedLabel }}
+              </span>
             </slot>
           </span>
-          <IconUnfoldMore class="h-4 w-4 shrink-0 opacity-50" />
+          <IconExpandMore class="text-muted-foreground" />
         </Button>
       </slot>
     </PopoverTrigger>
@@ -32,16 +34,12 @@
         @blur="emit('blur', $event)"
       >
         <template #default="{ item }">
+          <IconCheck :class="String(value) === item.value ? '' : 'opacity-0'" aria-hidden="true" />
           <slot name="item" :item="item">{{ item.label }}</slot>
-          <IconCheck
-            v-if="String(value) === item.value"
-            class="ml-auto h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
         </template>
       </VirtualCommand>
       <Command v-else v-model:search-term="searchTerm" :filter-function="passThroughFilter">
-        <CommandInput class="h-9" :placeholder="placeholder" :loading="searching" />
+        <CommandInput :placeholder="placeholder" :loading="searching" />
         <CommandEmpty v-if="!searching">{{ $t('globals.messages.notFound') }}</CommandEmpty>
         <CommandList>
           <CommandGroup>
@@ -52,12 +50,8 @@
               :disabled="item.disabled"
               @select="handleSelect"
             >
+              <IconCheck :class="String(value) === item.value ? '' : 'opacity-0'" aria-hidden="true" />
               <slot name="item" :item="item">{{ item.label }}</slot>
-              <IconCheck
-                :class="
-                  cn('ml-auto h-4 w-4', String(value) === item.value ? 'opacity-100' : 'opacity-0')
-                "
-              />
             </CommandItem>
           </CommandGroup>
         </CommandList>
@@ -68,10 +62,10 @@
 
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
-import IconCheck from '~icons/material-symbols/check-outline'
-import IconUnfoldMore from '~icons/material-symbols/unfold-more-outline'
-import { cn } from '@shared-ui/lib/utils'
+import IconCheck from '~icons/material-symbols/check-outline-rounded'
+import IconExpandMore from '~icons/material-symbols/keyboard-arrow-down-rounded'
 import { useRemoteSearch } from '@shared-ui/composables/useRemoteSearch'
+import { hasText } from '@shared-ui/utils/foldText'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import VirtualCommand from './VirtualCommand.vue'
@@ -145,12 +139,9 @@ const displayedItems = computed(() =>
 
 const filteredItems = computed(() => {
   if (props.search) return displayedItems.value
-  const term = searchTerm.value?.trim().toLowerCase()
-  if (!term) return displayedItems.value
+  if (!searchTerm.value?.trim()) return displayedItems.value
   return displayedItems.value.filter((item) =>
-    [item.label, item.calling_code]
-      .filter(Boolean)
-      .some((field) => String(field).toLowerCase().includes(term))
+    [item.label, item.calling_code].some((field) => hasText(field, searchTerm.value))
   )
 })
 

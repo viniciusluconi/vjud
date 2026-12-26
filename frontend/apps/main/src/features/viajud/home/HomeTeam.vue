@@ -14,7 +14,7 @@
       </TableHeader>
       <TableBody>
         <TableRow v-for="person in team" :key="person.nome">
-          <TableCell class="py-2.5 pl-4 font-medium sm:pl-5">{{ person.nome }}</TableCell>
+          <TableCell class="py-2.5 pl-4 font-semibold sm:pl-5">{{ person.nome }}</TableCell>
           <TableCell class="text-right tabular-nums">{{ format.count(person.hoje) }}</TableCell>
           <TableCell class="text-right tabular-nums">{{ format.count(person.semana) }}</TableCell>
           <TableCell class="pr-4 text-right tabular-nums sm:pr-5">{{

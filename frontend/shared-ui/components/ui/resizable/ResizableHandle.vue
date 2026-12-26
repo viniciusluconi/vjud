@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { reactiveOmit } from "@vueuse/core";
-import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline'
+import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import { SplitterResizeHandle, useForwardPropsEmits } from "reka-ui";
 import { cn } from "@shared-ui/lib/utils";
 

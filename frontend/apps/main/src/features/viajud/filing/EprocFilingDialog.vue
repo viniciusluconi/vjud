@@ -52,7 +52,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconFile from '~icons/material-symbols/draw-outline'
+import IconFile from '~icons/material-symbols/draw-outline-rounded'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import NoteBox from '../components/NoteBox.vue'

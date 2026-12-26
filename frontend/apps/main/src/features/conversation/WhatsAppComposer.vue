@@ -2,50 +2,52 @@
   <div>
     <div
       v-if="messageType !== 'private_note' && !windowOpen && linkedBlocked"
-      class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-destructive/40"
+      :class="NOTICE_CLASS"
       role="alert"
     >
-      <div class="flex items-start gap-2 text-sm">
-        <IconGppMaybe class="size-4 mt-0.5 text-destructive shrink-0" />
+      <div class="flex min-w-0 items-start gap-3">
+        <IconGppMaybe class="size-5 shrink-0 text-destructive" aria-hidden="true" />
         <div class="space-y-0.5">
-          <p class="font-medium">{{ $t('conversation.whatsapp.linkedBlocked.title') }}</p>
+          <p class="font-semibold">{{ $t('conversation.whatsapp.linkedBlocked.title') }}</p>
           <p v-for="line in linkedBlockedLines" :key="line" class="text-muted-foreground">{{ line }}</p>
         </div>
       </div>
-      <Button size="sm" variant="outline" @click="openTemplatePicker">
+      <Button size="sm" variant="secondary" class="shrink-0" @click="openTemplatePicker">
         {{ $t('globals.messages.sendTemplate') }}
       </Button>
     </div>
     <div
       v-else-if="messageType !== 'private_note' && !windowOpen && linkedReady"
-      class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-border"
+      :class="NOTICE_CLASS"
     >
-      <div class="flex items-start gap-2 text-sm">
-        <IconSmartphone class="size-4 mt-0.5 text-muted-foreground shrink-0" />
+      <div class="flex min-w-0 items-start gap-3">
+        <IconSmartphone class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <p>{{ $t('conversation.whatsapp.windowClosed.linkedDevice') }}</p>
       </div>
-      <Button size="sm" variant="outline" @click="openTemplatePicker">
+      <Button size="sm" variant="secondary" class="shrink-0" @click="openTemplatePicker">
         {{ $t('globals.messages.sendTemplate') }}
       </Button>
     </div>
     <div
       v-else-if="messageType !== 'private_note' && !windowOpen"
-      class="mx-2 my-2 box p-3 flex items-center justify-between gap-3 border-destructive/40"
+      :class="NOTICE_CLASS"
     >
-      <div class="flex items-start gap-2 text-sm">
-        <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
-        <p class="font-medium">{{ $t('conversation.whatsapp.windowClosed.title') }}</p>
+      <div class="flex min-w-0 items-start gap-3">
+        <IconWarning class="size-5 shrink-0 text-destructive" aria-hidden="true" />
+        <p class="font-semibold">{{ $t('conversation.whatsapp.windowClosed.title') }}</p>
       </div>
-      <Button size="sm" variant="outline" @click="openTemplatePicker">
+      <Button size="sm" variant="secondary" class="shrink-0" @click="openTemplatePicker">
         {{ $t('globals.messages.sendTemplate') }}
       </Button>
     </div>
     <div
       v-else-if="messageType !== 'private_note' && windowClosingSoon"
-      class="mx-2 my-2 box px-3 py-2 flex items-center gap-2 text-sm border-border"
+      :class="NOTICE_CLASS"
     >
-      <IconLightbulb class="size-4 text-muted-foreground shrink-0" />
-      <span>{{ $t('conversation.whatsapp.windowClosing', { time: windowExpiresIn }) }}</span>
+      <div class="flex min-w-0 items-start gap-3">
+        <IconLightbulb class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <p>{{ $t('conversation.whatsapp.windowClosing', { time: windowExpiresIn }) }}</p>
+      </div>
     </div>
 
     <ReplyBox v-model:messageType="messageType" />
@@ -89,10 +91,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
-import IconSmartphone from '~icons/material-symbols/smartphone-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconGppMaybe from '~icons/material-symbols/gpp-maybe-outline-rounded'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconSmartphone from '~icons/material-symbols/mobile-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   Dialog,
@@ -113,6 +115,10 @@ import { useWhatsAppTemplatePicker } from './useWhatsAppTemplatePicker.js'
 import { useWhatsAppLinkedStatus } from './useWhatsAppLinkedReady.js'
 import { isLinkedBlocked, linkedBlockLines } from './whatsappLinkedBlock.js'
 import { formatMessageTimestamp } from '@shared-ui/utils/datetime.js'
+
+// A notice over the wallpaper, on the same surface as the composer under it.
+const NOTICE_CLASS =
+  'mx-3 mb-2 flex items-center justify-between gap-3 rounded-2xl bg-[var(--chat-composer)] px-4 py-3 text-sm leading-5 shadow-composer max-sm:flex-wrap'
 
 const CLOSING_SOON_MS = 4 * 60 * 60 * 1000
 

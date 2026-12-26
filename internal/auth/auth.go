@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -87,6 +88,22 @@ type Auth struct {
 	oidcClient   *http.Client
 }
 
+// discoverProvider asks a provider for its endpoints and keys, which signing in through it needs.
+func discoverProvider(client *http.Client, provider Provider) (oauth2.Config, oidcProvider, error) {
+	oidcProv, err := oidc.NewProvider(oidc.ClientContext(context.Background(), client), provider.ProviderURL)
+	if err != nil {
+		return oauth2.Config{}, oidcProvider{}, err
+	}
+	oauthCfg := oauth2.Config{
+		ClientID:     provider.ClientID,
+		ClientSecret: provider.ClientSecret,
+		Endpoint:     oidcProv.Endpoint(),
+		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+	}
+	verifier := oidcProv.Verifier(&oidc.Config{ClientID: provider.ClientID})
+	return oauthCfg, oidcProvider{provider: oidcProv, verifier: verifier, verifyEmail: provider.VerifyEmail}, nil
+}
+
 // New creates an Auth service with configured OIDC providers.
 func New(cfg Config, i18n *i18n.I18n, rd *redis.Client, logger *logf.Logger, dialControl ssrf.Control) (*Auth, error) {
 	oauthCfgs := make(map[int]oauth2.Config)
@@ -96,23 +113,13 @@ func New(cfg Config, i18n *i18n.I18n, rd *redis.Client, logger *logf.Logger, dia
 	oidcClient := newOIDCClient(dialControl)
 
 	for _, provider := range cfg.Providers {
-		oidcProv, err := oidc.NewProvider(oidc.ClientContext(context.Background(), oidcClient), provider.ProviderURL)
+		oauthCfg, oidcProv, err := discoverProvider(oidcClient, provider)
 		if err != nil {
 			logger.Error("error initializing oidc provider", "error", err, "provider", provider.Provider)
 			continue
 		}
-
-		oauthCfg := oauth2.Config{
-			ClientID:     provider.ClientID,
-			ClientSecret: provider.ClientSecret,
-			Endpoint:     oidcProv.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
-		}
-
-		verifier := oidcProv.Verifier(&oidc.Config{ClientID: provider.ClientID})
-
 		oauthCfgs[provider.ID] = oauthCfg
-		providers[provider.ID] = oidcProvider{provider: oidcProv, verifier: verifier, verifyEmail: provider.VerifyEmail}
+		providers[provider.ID] = oidcProv
 		redirectURLs[provider.ID] = provider.RedirectURL
 	}
 
@@ -158,7 +165,7 @@ func (a *Auth) TestProvider(url string) error {
 	_, err := oidc.NewProvider(oidc.ClientContext(context.Background(), a.oidcClient), url)
 	if err != nil {
 		a.logger.Error("error testing oidc provider", "provider_url", url, "error", err)
-		return envelope.NewError(envelope.GeneralError, err.Error(), nil)
+		return envelope.NewError(envelope.InputError, a.i18n.T("admin.sso.providerUnreachable"), nil)
 	}
 	return nil
 }
@@ -181,23 +188,13 @@ func (a *Auth) Reload(cfg Config) error {
 	redirectURLs := make(map[int]func() (string, error))
 
 	for _, provider := range cfg.Providers {
-		oidcProv, err := oidc.NewProvider(oidc.ClientContext(context.Background(), a.oidcClient), provider.ProviderURL)
+		oauthCfg, oidcProv, err := discoverProvider(a.oidcClient, provider)
 		if err != nil {
 			a.logger.Error("error initializing oidc provider", "provider", provider.Provider, "provider_url", provider.ProviderURL, "error", err)
-			return envelope.NewError(envelope.GeneralError, err.Error(), nil)
+			return envelope.NewError(envelope.GeneralError, a.i18n.T("admin.sso.providerUnreachable"), nil)
 		}
-
-		oauthCfg := oauth2.Config{
-			ClientID:     provider.ClientID,
-			ClientSecret: provider.ClientSecret,
-			Endpoint:     oidcProv.Endpoint(),
-			Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
-		}
-
-		verifier := oidcProv.Verifier(&oidc.Config{ClientID: provider.ClientID})
-
 		oauthCfgs[provider.ID] = oauthCfg
-		providers[provider.ID] = oidcProvider{provider: oidcProv, verifier: verifier, verifyEmail: provider.VerifyEmail}
+		providers[provider.ID] = oidcProv
 		redirectURLs[provider.ID] = provider.RedirectURL
 	}
 
@@ -212,13 +209,49 @@ func (a *Auth) Reload(cfg Config) error {
 func (a *Auth) RemoveProvider(id int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.cfg.Providers = slices.DeleteFunc(slices.Clone(a.cfg.Providers), func(p Provider) bool { return p.ID == id })
 	delete(a.oauthCfgs, id)
 	delete(a.providers, id)
 	delete(a.redirectURLs, id)
 }
 
+// configured returns the settings of a provider that is still turned on.
+func (a *Auth) configured(id int) (Provider, bool) {
+	i := slices.IndexFunc(a.cfg.Providers, func(p Provider) bool { return p.ID == id })
+	if i < 0 {
+		return Provider{}, false
+	}
+	return a.cfg.Providers[i], true
+}
+
+// ensureProvider reaches a provider that did not answer while the app was starting, so that signing in through it
+// comes back by itself.
+func (a *Auth) ensureProvider(id int) {
+	a.mu.RLock()
+	_, ready := a.oauthCfgs[id]
+	provider, on := a.configured(id)
+	a.mu.RUnlock()
+	if ready || !on {
+		return
+	}
+	oauthCfg, oidcProv, err := discoverProvider(a.oidcClient, provider)
+	if err != nil {
+		a.logger.Error("error initializing oidc provider", "provider", provider.Provider, "error", err)
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, on := a.configured(id); !on {
+		return
+	}
+	a.oauthCfgs[id] = oauthCfg
+	a.providers[id] = oidcProv
+	a.redirectURLs[id] = provider.RedirectURL
+}
+
 // LoginURL returns the login URL for the given provider.
 func (a *Auth) LoginURL(providerID int, state string) (string, error) {
+	a.ensureProvider(providerID)
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	oauthCfg, ok := a.oauthCfgs[providerID]
@@ -234,6 +267,7 @@ func (a *Auth) LoginURL(providerID int, state string) (string, error) {
 	return oauthCfg.AuthCodeURL(state), nil
 }
 func (a *Auth) ExchangeOIDCToken(ctx context.Context, providerID int, code string) (string, OIDCclaim, error) {
+	a.ensureProvider(providerID)
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 

@@ -159,6 +159,10 @@ export const inSituation = cases.inSituation as (
   situations: readonly Situation[]
 ) => boolean
 export const mainNotice = cases.mainNotice as (item: ViajudCase) => Notice
+/** The nearest deadline the court itself gives ("dd/mm/yyyy"), or nothing. */
+export const courtDeadline = cases.courtDeadline as (item: ViajudCase) => string
+/** The deadline the analysis worked out, while the court gives none. */
+export const estimatedDeadline = cases.estimatedDeadline as (item: ViajudCase) => string
 export const countNotices = cases.countNotices as (
   items: ViajudCase[],
   situations?: readonly Situation[]
@@ -202,8 +206,20 @@ export const deadlineIsLive = cases.deadlineIsLive as (
 
 // ---------------------------------------------------------------- courts' lists
 
+/**
+ * How the list of a court is. 'silent': what reads the courts did not answer the server. 'partial': the court did not
+ * show everything in the last reading.
+ */
 export type ListState =
-  'missing' | 'reading' | 'suspended' | 'queued' | 'failed' | 'read' | 'unread'
+  | 'silent'
+  | 'missing'
+  | 'reading'
+  | 'suspended'
+  | 'queued'
+  | 'failed'
+  | 'partial'
+  | 'read'
+  | 'unread'
 
 export const listState = courts.listState as (list: CourtList | undefined) => ListState
 export const listIsBusy = courts.listIsBusy as (list: CourtList | undefined) => boolean
@@ -269,6 +285,8 @@ export interface EprocDraft {
   assinatura: string
   providencia: string
   abrir: boolean
+  /** The receipt of a petition already filed for its notices, which left a deadline open. */
+  jaProtocolada: string
   previstos: string[]
   prazos: EprocDeadline[]
   incluido: boolean

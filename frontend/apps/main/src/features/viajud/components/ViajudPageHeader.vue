@@ -2,7 +2,7 @@
   <!-- The app's page header, with room for the page's own actions. -->
   <div class="shrink-0">
     <div
-      class="flex h-14 shrink-0 items-center gap-2 pl-2 pr-4"
+      class="flex h-16 shrink-0 items-center gap-2 pl-2.5 pr-4"
       :class="{ 'max-sm:gap-1 max-sm:pr-2': back }"
     >
       <SidebarTrigger class="cursor-pointer" />
@@ -17,8 +17,8 @@
         <IconArrowBack aria-hidden="true" />
       </Button>
       <h1
-        class="min-w-0 truncate text-xl font-bold text-foreground"
-        :class="{ 'tabular-nums max-sm:text-[15px]': back }"
+        class="min-w-0 truncate text-base font-normal leading-6"
+        :class="{ 'tabular-nums': back }"
         :title="title"
       >
         {{ title }}
@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Separator } from '@shared-ui/components/ui/separator'
 import { SidebarTrigger } from '@shared-ui/components/ui/sidebar'

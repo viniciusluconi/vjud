@@ -10,7 +10,7 @@
 
     <div
       ref="scrollContainer"
-      class="relative overflow-auto rounded-lg border border-border bg-card shadow-sm"
+      class="relative overflow-auto rounded-lg border bg-card"
       :style="{ maxHeight }"
       :aria-busy="loading"
     >
@@ -19,7 +19,7 @@
           <TableRow
             v-for="headerGroup in table.getHeaderGroups()"
             :key="headerGroup.id"
-            class="border-b border-border bg-muted/40 hover:bg-muted/40"
+            class="border-b hover:bg-transparent"
           >
             <TableHead
               v-for="(header, headerIndex) in headerGroup.headers"
@@ -34,7 +34,7 @@
                       : 'none'
                   : undefined
               "
-              class="h-11 px-4 text-left text-sm font-medium text-muted-foreground"
+              class="h-12 px-4 text-left text-sm font-semibold tracking-label text-muted-foreground"
               :class="{
                 'max-sm:hidden': isHiddenOnPhone(header.column.id, headerIndex),
                 'whitespace-nowrap': header.column.columnDef.meta?.compact || header.column.id === 'actions',
@@ -47,7 +47,7 @@
                 type="button"
                 variant="ghost"
                 size="sm"
-                class="group h-auto justify-start gap-2 whitespace-normal px-0 py-2 text-left text-muted-foreground can-hover:hover:bg-transparent can-hover:hover:text-foreground"
+                class="group h-auto justify-start gap-2 whitespace-normal rounded-sm px-0 py-2 text-left text-muted-foreground can-hover:hover:bg-transparent can-hover:hover:text-foreground"
                 :class="{ 'whitespace-nowrap': header.column.columnDef.meta?.compact }"
                 @click="header.column.getToggleSortingHandler()?.($event)"
               >
@@ -92,7 +92,7 @@
               :ref="measureRow"
               :data-index="virtualRow.index"
               :data-state="rows[virtualRow.index].getIsSelected() ? 'selected' : undefined"
-              class="group/row border-b border-border/50 transition-colors last:border-0 hover:bg-muted/30 data-[state=selected]:bg-muted"
+              class="group/row border-b transition-colors last:border-0 can-hover:hover:bg-[var(--chat-hover)] data-[state=selected]:bg-[var(--chat-selected)]"
             >
               <TableCell
                 v-for="(cell, cellIndex) in rows[virtualRow.index].getVisibleCells()"
@@ -133,8 +133,8 @@
             <TableRow class="hover:bg-transparent">
               <TableCell :colspan="columns.length" class="h-32">
                 <div class="flex flex-col items-center justify-center gap-2 text-center">
-                  <IconSearchOff class="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-                  <p class="text-sm font-medium text-muted-foreground">{{ emptyText }}</p>
+                  <IconSearchOff class="size-8 text-muted-foreground" aria-hidden="true" />
+                  <p class="text-sm text-muted-foreground">{{ emptyText }}</p>
                 </div>
               </TableCell>
             </TableRow>
@@ -157,11 +157,12 @@ import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import { computed, inject, ref } from 'vue'
 import { LOADING_OVERLAY_INJECTION_KEY } from '@main/components/layout/loadingOverlay'
-import IconExpandLess from '~icons/material-symbols/expand-less'
-import IconExpandMore from '~icons/material-symbols/expand-more'
-import IconSearchOff from '~icons/material-symbols/search-off-outline'
-import IconSwapVert from '~icons/material-symbols/swap-vert-outline'
+import IconExpandLess from '~icons/material-symbols/expand-less-rounded'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
+import IconSwapVert from '~icons/material-symbols/swap-vert-outline-rounded'
 import SearchInput from '@shared-ui/components/SearchInput.vue'
+import { hasText } from '@shared-ui/utils/foldText'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import {
@@ -237,6 +238,7 @@ const table = useVueTable({
     sorting.value =
       typeof updaterOrValue === 'function' ? updaterOrValue(sorting.value) : updaterOrValue
   },
+  globalFilterFn: (row, columnID, typed) => hasText(row.getValue(columnID), typed),
   onGlobalFilterChange: (updaterOrValue) => {
     globalFilter.value =
       typeof updaterOrValue === 'function' ? updaterOrValue(globalFilter.value) : updaterOrValue

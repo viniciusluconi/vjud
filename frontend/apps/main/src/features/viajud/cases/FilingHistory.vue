@@ -13,7 +13,7 @@
             </strong>
           </p>
         </NoteBox>
-        <p v-else class="font-medium [overflow-wrap:anywhere]">{{ titleOf(record) }}</p>
+        <p v-else class="font-semibold [overflow-wrap:anywhere]">{{ titleOf(record) }}</p>
         <ToneBadge v-if="record.urgente" tone="attention">{{
           t('viajud.history.urgent')
         }}</ToneBadge>

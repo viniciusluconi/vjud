@@ -158,6 +158,17 @@ func (m *Manager) showTyping(conv cmodels.Conversation, last cmodels.Message) {
 	m.whatsAppTyping(conv.InboxID, last.SourceID.String)
 }
 
+// typeFor shows the customer "typing..." for as long as the next message takes to be written. It returns false when ctx
+// ends first.
+func (m *Manager) typeFor(ctx context.Context, conv cmodels.Conversation, last cmodels.Message, d time.Duration) bool {
+	if conv.InboxChannel == channelWhatsApp {
+		m.showTyping(conv, last)
+	} else {
+		defer m.keepTyping(conv.UUID)()
+	}
+	return sleepCtx(ctx, d)
+}
+
 // postPacedParts sends the parts in order, with typing and a pause between them. It stops early,
 // without error, when anyone else writes in the conversation in between (the customer or the
 // office), so nothing is sent on top of them. It returns how many parts were sent.
@@ -169,8 +180,7 @@ func (m *Manager) postPacedParts(ctx context.Context, conv cmodels.Conversation,
 				m.lo.Info("ai paced: conversation moved on between parts, not sending the rest", "conversation_uuid", conv.UUID, "sent", i, "parts", len(parts))
 				return i, nil
 			}
-			m.showTyping(conv, last)
-			if !sleepCtx(ctx, partPause(part)) {
+			if !m.typeFor(ctx, conv, last, partPause(part)) {
 				return i, ctx.Err()
 			}
 		}

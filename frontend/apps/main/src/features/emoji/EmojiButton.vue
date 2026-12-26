@@ -14,8 +14,7 @@
               type="button"
               variant="ghost"
               size="icon"
-              class="shrink-0 hover:bg-[var(--chat-hover)] hover:text-foreground"
-              :class="open ? 'text-primary' : 'text-foreground'"
+              :class="['shrink-0', { 'text-brand': open }]"
               :aria-label="t('globals.messages.addEmoji')"
             >
               <IconMood aria-hidden="true" />
@@ -44,7 +43,7 @@
 import { ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconMood from '~icons/material-symbols/mood-outline'
+import IconMood from '~icons/material-symbols/mood-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'

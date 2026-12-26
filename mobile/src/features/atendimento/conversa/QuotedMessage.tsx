@@ -4,10 +4,11 @@ import { View, type StyleProp, type ViewStyle } from 'react-native'
 import type { Conversation, Message, ReplyRef } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
+import { personColor } from '@/lib/avatar'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
 import { isPicture } from '@/shared/atendimento'
-import { createStyles, space, withAlpha, type ColorName } from '@/theme'
+import { createStyles, space, useTheme, withAlpha } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { Text } from '@/ui/Text'
 import { listedFiles, pictureSource, thumbnailPath } from './attachments'
@@ -42,6 +43,7 @@ interface Props {
 /** QuotedMessage is the message another one answers: a bar in its author's colour, their name and three lines. */
 export function QuotedMessage({ quote, conversation, original, compact, onPress, style }: Props) {
   const styles = useStyles()
+  const { colors } = useTheme()
   const me = useAgent()?.id
   const ofOffice = quote.from === 'agent'
   const name = ofOffice
@@ -49,12 +51,13 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
     : quote.from
       ? fullName(conversation.contact) || quote.author || ''
       : ''
-  const media = quote.missing || !quote.media ? undefined : MEDIA[quote.media]
-  const text = quote.missing
-    ? t('conversation.reply.missing')
-    : quote.text || quote.file_name || media?.label || ''
-  const formatted = !quote.missing && quote.text
-  const color: ColorName = ofOffice ? 'primary' : 'success'
+  const gone = quote.missing || quote.deleted
+  const media = gone || !quote.media ? undefined : MEDIA[quote.media]
+  const text = gone
+    ? t(quote.missing ? 'conversation.reply.missing' : 'conversation.message.deleted')
+    : quote.text || quote.file_name || media?.label || t('conversation.whatsapp.unsupportedPreview')
+  const formatted = !gone && quote.text
+  const color = personColor(name, ofOffice && me !== undefined && quote.user_id === me)
   const picture =
     quote.media === 'image' || quote.media === 'sticker'
       ? listedFiles(original?.attachments).find(isPicture)
@@ -67,7 +70,7 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
       style={[styles.quote, style]}
       pressedStyle={styles.pressed}
     >
-      <View style={[styles.bar, ofOffice ? styles.barOffice : styles.barContact]} />
+      <View style={[styles.bar, { backgroundColor: colors[color] }]} />
       <View style={styles.body}>
         {name ? (
           <Text weight="semibold" color={color} numberOfLines={1}>
@@ -78,10 +81,7 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
           {media ? (
             <Icon name={media.icon} size={15} color="mutedForeground" style={styles.icon} />
           ) : null}
-          <Text
-            numberOfLines={compact ? 2 : 3}
-            style={[styles.text, quote.missing && styles.missing]}
-          >
+          <Text numberOfLines={compact ? 2 : 3} style={[styles.text, gone && styles.missing]}>
             {formatted ? <Runs plainLinks runs={readInline(text)} /> : text}
           </Text>
         </View>
@@ -108,8 +108,6 @@ const useStyles = createStyles((colors) => ({
   },
   pressed: { opacity: 0.7 },
   bar: { width: 4 },
-  barOffice: { backgroundColor: colors.primary },
-  barContact: { backgroundColor: colors.success },
   body: {
     flexShrink: 1,
     flexGrow: 1,

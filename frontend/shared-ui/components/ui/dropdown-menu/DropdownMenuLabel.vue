@@ -22,7 +22,9 @@ const forwardedProps = useForwardProps(delegatedProps)
 <template>
   <DropdownMenuLabel
     v-bind="forwardedProps"
-    :class="cn('px-[11px] py-1.5 text-sm font-semibold', inset && 'pl-10', props.class)"
+    :class="
+      cn('px-[11px] py-1.5 text-sm font-semibold tracking-label text-muted-foreground', inset && 'pl-10', props.class)
+    "
   >
     <slot />
   </DropdownMenuLabel>

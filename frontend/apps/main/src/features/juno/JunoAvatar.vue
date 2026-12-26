@@ -1,6 +1,6 @@
 <template>
   <span
-    class="flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+    class="flex shrink-0 items-center justify-center rounded-full bg-tonal text-brand"
     :class="SIZES[size].circle"
     aria-hidden="true"
   >

@@ -293,6 +293,7 @@ func main() {
 
 	wsHub.SetConversationStore(conversation)
 	automation.SetConversationStore(conversation)
+	settings.SetI18n(i18n)
 	systemUser, err := user.GetSystemUser()
 	if err != nil {
 		log.Fatalf("error fetching system user: %v", err)
@@ -331,7 +332,7 @@ func main() {
 	go pushNotification.Run(ctx)
 	go aiAgent.Run(ctx, cmp.Or(ko.Int("ai_agent.worker_count"), 10))
 	go ai.Run(ctx)
-	viajudManager := initViajud(db, ai, notifDispatcher, wsHub)
+	viajudManager := initViajud(db, ai, template, notifDispatcher, wsHub)
 	go viajudManager.Run(ctx)
 
 	var app = &App{
@@ -412,16 +413,20 @@ func main() {
 	initHandlers(g, wsHub)
 	app.juno = newJunoService(app, initJuno(db, i18n), g.Handler())
 	g.Router.NotFound = helpCenterHostNotFound(app, g)
+	g.Router.PanicHandler = recoverRequest(app)
 
 	// Buffers above this are dropped rather than reused, and the ones we keep stay with the connection until it closes.
 	fasthttp.SetBodySizePoolLimit(64<<10, 128<<10) // request: 64 KiB, response: 128 KiB
 
 	s := &fasthttp.Server{
 		Name:                 appName,
+		Handler:              withoutNulls(g.Handler()),
 		ReadTimeout:          ko.MustDuration("app.server.read_timeout"),
 		WriteTimeout:         ko.MustDuration("app.server.write_timeout"),
 		MaxRequestBodySize:   ko.MustInt("app.server.max_body_size"),
 		MaxKeepaliveDuration: ko.MustDuration("app.server.keepalive_timeout"),
+		IdleTimeout:          idleTimeout,
+		HeaderReceived:       transferLimits,
 		ReadBufferSize:       ko.Int("app.server.read_buffer_size"),
 
 		// A malformed request would go to the log with its headers, and the session with them.

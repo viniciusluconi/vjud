@@ -15,6 +15,7 @@ import {
   seekRecording,
   stopPlayback,
   usePlayback,
+  useHeard,
   useRate,
   useRecording
 } from './player'
@@ -82,6 +83,14 @@ beforeEach(() => {
   useRate.setState({ rate: 1 })
   useToasts.setState({ items: [] })
   broken = ''
+})
+
+test('one that was played counts as heard', async () => {
+  useHeard.setState({ keys: new Set() })
+  await playRecording(audio('a1'))
+  expect(useHeard.getState().keys.size).toBe(0)
+  playing(1)
+  expect([...useHeard.getState().keys]).toEqual([usePlayback.getState().key])
 })
 
 test('only one recording sounds at a time', async () => {

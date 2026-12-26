@@ -35,8 +35,11 @@ func (m *Manager) ReadsDocuments() bool {
 
 // LiveRun describes a run a person follows as it happens.
 type LiveRun struct {
-	System   string
-	History  []models.ChatMessage
+	System  string
+	History []models.ChatMessage
+	// Lighter is the history without what the provider may refuse, such as old files. When it refuses the first
+	// request, this one goes in its place.
+	Lighter  []models.ChatMessage
 	Tools    []Tool
 	MaxSteps int
 	Hooks    LiveHooks
@@ -55,6 +58,7 @@ func (m *Manager) RunLive(ctx context.Context, in LiveRun) (string, error) {
 	// A long answer outlives the other features' time limit.
 	run.Client = m.newDocumentClient(cfg)
 	run.Hooks = &in.Hooks
+	run.Lighter = in.Lighter
 	res, err := m.continueAgentRun(ctx, run)
 	if err != nil {
 		return "", err

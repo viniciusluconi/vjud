@@ -152,8 +152,16 @@ func handleDeleteContact(r *fastglue.Request) error {
 
 	app.lo.Info("deleting contact", "contact_id", id, "actor_id", auser.ID)
 
+	// Their conversations go with them.
+	conversations, err := app.conversation.ContactConversationUUIDs(id)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
 	if err := app.user.DeleteContact(id); err != nil {
 		return sendErrorEnvelope(r, err)
+	}
+	for _, uuid := range conversations {
+		app.conversation.BroadcastConversationDeleted(uuid)
 	}
 
 	if contact.AvatarURL.Valid {
@@ -195,7 +203,7 @@ func handleExportContact(r *fastglue.Request) error {
 		app.lo.Error("error creating contact data exported activity log", "error", err)
 	}
 
-	filename := fmt.Sprintf("contact-%d-data.json", id)
+	filename := app.i18n.Ts("contact.exportFilename", "id", strconv.Itoa(id)) + ".json"
 	r.RequestCtx.Response.Header.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	r.RequestCtx.Response.Header.Set("X-Content-Type-Options", "nosniff")
 	r.RequestCtx.SetContentType("application/json; charset=utf-8")
@@ -325,7 +333,7 @@ func contactFromForm(r *fastglue.Request) (models.User, *multipart.Form, error) 
 	form, err := r.RequestCtx.MultipartForm()
 	if err != nil {
 		app.lo.Debug("error parsing form data", "error", err)
-		return models.User{}, nil, envelope.NewError(envelope.GeneralError, app.i18n.T("errors.parsingRequest"), nil)
+		return models.User{}, nil, envelope.NewError(envelope.InputError, app.i18n.T("errors.parsingRequest"), nil)
 	}
 
 	value := func(key string) string {

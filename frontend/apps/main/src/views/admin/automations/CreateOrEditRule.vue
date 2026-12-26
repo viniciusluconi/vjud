@@ -29,7 +29,7 @@
                 <FormItem>
                   <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
                   <FormControl>
-                    <Input type="text" placeholder="" v-bind="field" @keydown.enter.prevent />
+                    <Input maxlength="140" type="text" placeholder="" v-bind="field" @keydown.enter.prevent />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -39,39 +39,39 @@
                 <FormItem>
                   <FormLabel>{{ $t('globals.terms.description') }}</FormLabel>
                   <FormControl>
-                    <Input type="text" placeholder="" v-bind="field" @keydown.enter.prevent />
+                    <Input maxlength="300" type="text" placeholder="" v-bind="field" @keydown.enter.prevent />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              </FormField>
+
+              <FormField v-slot="{ componentField, handleInput }" name="type">
+                <FormItem>
+                  <FormLabel>{{ $t('globals.terms.type') }}</FormLabel>
+                  <FormControl>
+                    <Select v-bind="componentField" @update:modelValue="handleInput">
+                      <SelectTrigger>
+                        <SelectValue :placeholder="t('placeholders.selectType')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="new_conversation">
+                            {{ $t('conversation.newConversation') }}
+                          </SelectItem>
+                          <SelectItem value="conversation_update">
+                            {{ $t('admin.automation.conversationUpdate') }}
+                          </SelectItem>
+                          <SelectItem value="time_trigger">
+                            {{ $t('admin.automation.timeTriggers') }}
+                          </SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               </FormField>
             </FormGrid>
-
-            <FormField v-slot="{ componentField, handleInput }" name="type">
-              <FormItem class="max-w-xl">
-                <FormLabel>{{ $t('globals.terms.type') }}</FormLabel>
-                <FormControl>
-                  <Select v-bind="componentField" @update:modelValue="handleInput">
-                    <SelectTrigger>
-                      <SelectValue :placeholder="t('placeholders.selectType')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="new_conversation">
-                          {{ $t('conversation.newConversation') }}
-                        </SelectItem>
-                        <SelectItem value="conversation_update">
-                          {{ $t('admin.automation.conversationUpdate') }}
-                        </SelectItem>
-                        <SelectItem value="time_trigger">
-                          {{ $t('admin.automation.timeTriggers') }}
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
 
             <div :class="{ hidden: form.values.type !== 'conversation_update' }">
               <FormField v-slot="{ componentField, handleChange }" name="events">
@@ -113,14 +113,18 @@
             <div class="flex items-center space-x-2">
               <Button
                 type="button"
-                :variant="groupOperator === 'AND' ? 'default' : 'outline'"
+                variant="chip"
+                size="sm"
+                :aria-pressed="groupOperator === 'AND'"
                 @click.prevent="toggleGroupOperator('AND')"
               >
                 {{ $t('admin.automation.and') }}
               </Button>
               <Button
                 type="button"
-                :variant="groupOperator === 'OR' ? 'default' : 'outline'"
+                variant="chip"
+                size="sm"
+                :aria-pressed="groupOperator === 'OR'"
                 @click.prevent="toggleGroupOperator('OR')"
               >
                 {{ $t('admin.automation.or') }}
@@ -255,7 +259,7 @@ const isNewForm = computed(() => {
 })
 
 const breadcrumbLinks = [
-  { path: 'automation-list', label: t('globals.terms.automation') },
+  { path: 'automation-list', label: t('globals.terms.automation', 2) },
   { path: '', label: breadcrumbPageLabel() }
 ]
 

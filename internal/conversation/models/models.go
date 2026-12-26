@@ -128,43 +128,48 @@ type ChatMessage struct {
 
 // ConversationListItem represents a conversation in list views
 type ConversationListItem struct {
-	Total                 int                     `db:"total" json:"-"`
-	ID                    int                     `db:"id" json:"id"`
-	CreatedAt             time.Time               `db:"created_at" json:"created_at"`
-	UpdatedAt             time.Time               `db:"updated_at" json:"updated_at"`
-	UUID                  string                  `db:"uuid" json:"uuid"`
-	ReferenceNumber       string                  `db:"reference_number" json:"reference_number"`
-	WaitingSince          null.Time               `db:"waiting_since" json:"waiting_since"`
-	Contact               ConversationListContact `db:"contact" json:"contact"`
-	InboxChannel          string                  `db:"inbox_channel" json:"inbox_channel"`
-	InboxName             string                  `db:"inbox_name" json:"inbox_name"`
-	SLAPolicyID           null.Int                `db:"sla_policy_id" json:"sla_policy_id"`
-	FirstReplyAt          null.Time               `db:"first_reply_at" json:"first_reply_at"`
-	LastReplyAt           null.Time               `db:"last_reply_at" json:"last_reply_at"`
-	ResolvedAt            null.Time               `db:"resolved_at" json:"resolved_at"`
-	LastResolvedAt        null.Time               `db:"last_resolved_at" json:"last_resolved_at"`
-	Subject               null.String             `db:"subject" json:"subject"`
-	LastMessage           null.String             `db:"last_message" json:"last_message"`
-	LastMessageAt         null.Time               `db:"last_message_at" json:"last_message_at"`
-	LastMessageSender     null.String             `db:"last_message_sender" json:"last_message_sender"`
-	LastInteraction       null.String             `db:"last_interaction" json:"last_interaction"`
-	LastInteractionAt     null.Time               `db:"last_interaction_at" json:"last_interaction_at"`
-	LastInteractionSender null.String             `db:"last_interaction_sender" json:"last_interaction_sender"`
-	NextSLADeadlineAt     null.Time               `db:"next_sla_deadline_at" json:"next_sla_deadline_at"`
-	PriorityID            null.Int                `db:"priority_id" json:"priority_id"`
-	AssignedUserID        null.Int                `db:"assigned_user_id" json:"assigned_user_id"`
-	AssignedTeamID        null.Int                `db:"assigned_team_id" json:"assigned_team_id"`
-	Assignee              json.RawMessage         `db:"assignee" json:"assignee"`
-	UnreadMessageCount    int                     `db:"unread_message_count" json:"unread_message_count"`
-	Status                null.String             `db:"status" json:"status"`
-	Priority              null.String             `db:"priority" json:"priority"`
-	FirstResponseDueAt    null.Time               `db:"first_response_deadline_at" json:"first_response_deadline_at"`
-	ResolutionDueAt       null.Time               `db:"resolution_deadline_at" json:"resolution_deadline_at"`
-	AppliedSLAID          null.Int                `db:"applied_sla_id" json:"applied_sla_id"`
-	NextResponseDueAt     null.Time               `db:"next_response_deadline_at" json:"next_response_deadline_at"`
-	NextResponseMetAt     null.Time               `db:"next_response_met_at" json:"next_response_met_at"`
-	MentionedMessageUUID  null.String             `db:"mentioned_message_uuid" json:"mentioned_message_uuid"`
-	Tags                  json.RawMessage         `db:"tags" json:"tags"`
+	Total             int                     `db:"total" json:"-"`
+	ID                int                     `db:"id" json:"id"`
+	CreatedAt         time.Time               `db:"created_at" json:"created_at"`
+	UpdatedAt         time.Time               `db:"updated_at" json:"updated_at"`
+	UUID              string                  `db:"uuid" json:"uuid"`
+	ReferenceNumber   string                  `db:"reference_number" json:"reference_number"`
+	WaitingSince      null.Time               `db:"waiting_since" json:"waiting_since"`
+	Contact           ConversationListContact `db:"contact" json:"contact"`
+	InboxChannel      string                  `db:"inbox_channel" json:"inbox_channel"`
+	InboxName         string                  `db:"inbox_name" json:"inbox_name"`
+	SLAPolicyID       null.Int                `db:"sla_policy_id" json:"sla_policy_id"`
+	FirstReplyAt      null.Time               `db:"first_reply_at" json:"first_reply_at"`
+	LastReplyAt       null.Time               `db:"last_reply_at" json:"last_reply_at"`
+	ResolvedAt        null.Time               `db:"resolved_at" json:"resolved_at"`
+	LastResolvedAt    null.Time               `db:"last_resolved_at" json:"last_resolved_at"`
+	Subject           null.String             `db:"subject" json:"subject"`
+	LastMessage       null.String             `db:"last_message" json:"last_message"`
+	LastMessageAt     null.Time               `db:"last_message_at" json:"last_message_at"`
+	LastMessageSender null.String             `db:"last_message_sender" json:"last_message_sender"`
+	// LastMessageInfo is how far the last message got and its first file: uuid, type, private, status, provider_status,
+	// content_type, file_name and files. It is null when the conversation has no message.
+	LastMessageInfo json.RawMessage `db:"last_message_info" json:"last_message_info"`
+	// ContactLastSeenAt tells whether a live chat's contact has read it.
+	ContactLastSeenAt     null.Time       `db:"contact_last_seen_at" json:"contact_last_seen_at"`
+	LastInteraction       null.String     `db:"last_interaction" json:"last_interaction"`
+	LastInteractionAt     null.Time       `db:"last_interaction_at" json:"last_interaction_at"`
+	LastInteractionSender null.String     `db:"last_interaction_sender" json:"last_interaction_sender"`
+	NextSLADeadlineAt     null.Time       `db:"next_sla_deadline_at" json:"next_sla_deadline_at"`
+	PriorityID            null.Int        `db:"priority_id" json:"priority_id"`
+	AssignedUserID        null.Int        `db:"assigned_user_id" json:"assigned_user_id"`
+	AssignedTeamID        null.Int        `db:"assigned_team_id" json:"assigned_team_id"`
+	Assignee              json.RawMessage `db:"assignee" json:"assignee"`
+	UnreadMessageCount    int             `db:"unread_message_count" json:"unread_message_count"`
+	Status                null.String     `db:"status" json:"status"`
+	Priority              null.String     `db:"priority" json:"priority"`
+	FirstResponseDueAt    null.Time       `db:"first_response_deadline_at" json:"first_response_deadline_at"`
+	ResolutionDueAt       null.Time       `db:"resolution_deadline_at" json:"resolution_deadline_at"`
+	AppliedSLAID          null.Int        `db:"applied_sla_id" json:"applied_sla_id"`
+	NextResponseDueAt     null.Time       `db:"next_response_deadline_at" json:"next_response_deadline_at"`
+	NextResponseMetAt     null.Time       `db:"next_response_met_at" json:"next_response_met_at"`
+	MentionedMessageUUID  null.String     `db:"mentioned_message_uuid" json:"mentioned_message_uuid"`
+	Tags                  json.RawMessage `db:"tags" json:"tags"`
 	// Pinned is the viewing agent's own pin, so broadcasts leave it out.
 	Pinned bool `db:"pinned" json:"pinned"`
 }
@@ -399,6 +404,7 @@ type ReplyRef struct {
 	FileName string `json:"file_name,omitempty"`
 	// Missing is set when the quoted message is not in Libredesk, e.g. older than the history import.
 	Missing bool `json:"missing,omitempty"`
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // Reaction is one participant's emoji on a message. WhatsApp keeps one reaction per participant.

@@ -2,9 +2,9 @@
   <form @submit="onSubmit" class="space-y-6 w-full">
     <div
       v-if="initialValues?.token_invalid"
-      class="box border-destructive/40 bg-destructive/5 p-3 text-sm flex items-start gap-2"
+      class="flex items-start gap-3 rounded-lg bg-destructive-soft px-4 py-3 text-sm leading-5"
     >
-      <IconWarning class="size-4 mt-0.5 text-destructive shrink-0" />
+      <IconWarning class="size-5 shrink-0 text-destructive" aria-hidden="true" />
       <span>{{ $t('admin.inbox.whatsapp.tokenInvalid') }}</span>
     </div>
 
@@ -12,7 +12,7 @@
       <FormItem>
         <FormLabel>{{ $t('globals.terms.name') }}</FormLabel>
         <FormControl>
-          <Input type="text" placeholder="" v-bind="componentField" />
+          <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
         </FormControl>
         <FormMessage />
       </FormItem>
@@ -128,9 +128,7 @@
             <FormMessage />
           </FormItem>
         </FormField>
-      </FormGrid>
 
-      <FormGrid>
         <FormField v-slot="{ componentField }" name="config.access_token">
           <FormItem>
             <FormLabel>{{ $t('globals.terms.accessToken') }}</FormLabel>
@@ -156,9 +154,7 @@
             <FormMessage />
           </FormItem>
         </FormField>
-      </FormGrid>
 
-      <div class="max-w-xl">
         <FormField v-slot="{ componentField }" name="config.api_version">
           <FormItem>
             <FormLabel>{{ $t('globals.terms.apiVersion') }}</FormLabel>
@@ -168,7 +164,7 @@
             <FormMessage />
           </FormItem>
         </FormField>
-      </div>
+      </FormGrid>
     </div>
 
     <div class="box p-4 space-y-4">
@@ -178,7 +174,7 @@
         <span>{{ $t('admin.inbox.whatsapp.webhook.description') }}</span>
       </p>
 
-      <div class="max-w-xl">
+      <FormGrid>
         <FormField v-slot="{ componentField }" name="config.webhook_verify_token">
           <FormItem>
             <FormLabel>{{ $t('globals.terms.webhookVerifyToken') }}</FormLabel>
@@ -193,13 +189,13 @@
         </FormField>
 
         <div v-if="webhookURL" class="space-y-2">
-          <Label class="text-muted-foreground">{{ $t('globals.terms.callbackURL') }}</Label>
+          <Label>{{ $t('globals.terms.callbackURL') }}</Label>
           <div class="flex items-center gap-2">
             <Input :model-value="webhookURL" readonly class="font-mono text-xs" />
             <CopyButton :text="webhookURL" />
           </div>
         </div>
-      </div>
+      </FormGrid>
     </div>
 
     <Button type="submit" :is-loading="isLoading" :disabled="isLoading">
@@ -235,8 +231,8 @@ import { Textarea } from '@shared-ui/components/ui/textarea/index.js'
 import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import CopyButton from '@/components/button/CopyButton.vue'
-import IconLightbulb from '~icons/material-symbols/lightbulb-outline'
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconLightbulb from '~icons/material-symbols/lightbulb-outline-rounded'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({

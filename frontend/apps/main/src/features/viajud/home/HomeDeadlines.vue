@@ -1,10 +1,10 @@
 <template>
   <SectionCard :title="t('viajud.home.deadlines')">
     <dl class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <div v-for="band in bands" :key="band.key" class="rounded-lg bg-muted px-3 py-2">
+      <div v-for="band in bands" :key="band.key" class="rounded-lg bg-muted px-3 py-2.5">
         <dt class="text-xs text-muted-foreground">{{ t(`viajud.home.band.${band.key}`) }}</dt>
         <dd
-          class="text-lg font-semibold tabular-nums"
+          class="text-[22px] leading-7 tabular-nums"
           :class="band.total ? band.tone : 'text-muted-foreground'"
         >
           {{ format.count(band.total) }}
@@ -12,7 +12,7 @@
       </div>
     </dl>
     <HomeCaseList v-if="rows.length" v-slot="{ row }" :rows="rows">
-      <span class="block font-medium" :class="{ 'text-warning-600': row.days <= 2 }">{{
+      <span class="block font-semibold" :class="{ 'text-warning': row.days <= 2 }">{{
         row.in
       }}</span>
       <span class="block text-xs tabular-nums text-muted-foreground">{{ row.date }}</span>
@@ -29,7 +29,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconEvent from '~icons/material-symbols/event-outline'
+import IconEvent from '~icons/material-symbols/event-outline-rounded'
 import { useViajudStore } from '@main/stores/viajud'
 import EmptyState from '../components/EmptyState.vue'
 import SectionCard from '../components/SectionCard.vue'
@@ -49,8 +49,8 @@ const format = useViajudFormat()
 
 const TONES = {
   vencido: 'text-destructive',
-  hoje: 'text-warning-600',
-  amanha: 'text-warning-600',
+  hoje: 'text-warning',
+  amanha: 'text-warning',
   semana: ''
 }
 const bands = computed(() =>

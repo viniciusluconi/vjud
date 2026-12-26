@@ -24,7 +24,7 @@ const AROUND = space(2)
 /** PdfPane is a PDF with the page being read, which also takes to another one. */
 export function PdfPane({ ref, file, onLoad, onFail }: Props) {
   const styles = useStyles()
-  const { scheme, colors } = useTheme()
+  const { colors } = useTheme()
   const { top, bottom, onList } = useArea()
   const reader = useRef<PdfReaderRef>(null)
   const [pages, setPages] = useState(0)
@@ -58,7 +58,7 @@ export function PdfPane({ ref, file, onLoad, onFail }: Props) {
       <PdfReader
         ref={reader}
         file={file}
-        surface={scheme === 'dark' ? colors.background : colors.muted}
+        surface={colors.page}
         covered={{ top, bottom: bottom + (pages > 1 ? NUMBER + 2 * AROUND : 0) }}
         style={StyleSheet.absoluteFill}
         onLoad={(count) => {

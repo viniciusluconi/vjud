@@ -4,6 +4,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import type { Message } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { personColor } from '@/lib/avatar'
 import { fullName } from '@/lib/text'
 import { useAgent } from '@/session/store'
 import { isStickerMessage } from '@/shared/atendimento'
@@ -32,6 +33,7 @@ import { hasText } from './messageContent'
 import { MessageFiles } from './MessageFiles'
 import { findMessage } from './messages'
 import { isPage, MessageText, QuietText } from './MessageText'
+import { MissingFile } from './MissingFile'
 import { QuotedMessage } from './QuotedMessage'
 import { CAPSULE_ROOM, ReactionCapsule } from './ReactionCapsule'
 import { SideCircle } from './SideCircle'
@@ -110,7 +112,7 @@ export function MessageBubble(props: Props) {
               }}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel={t('app.thread.notSent')}
+              accessibilityLabel={t('conversation.message.notSent')}
               style={({ pressed }) => pressed && styles.pressed}
             >
               <Icon name="error-rounded" size={26} color="destructive" />
@@ -178,11 +180,13 @@ function MessageContent({
   const email = conversation.inbox_channel === 'email'
   const files = deleted ? [] : listedFiles(message.attachments)
   const { media, audio, documents } = groupFiles(files)
+  const missing = deleted ? undefined : meta.wa_media_missing
   const withText = !deleted && hasText(message)
   const sticker = !email && isStickerMessage(files, withText)
   // Pictures and documents go to the edges of the bubble, which is then as wide as it can be.
-  const framed = !email && !sticker && media.length + documents.length > 0
-  const overPhoto = framed && !withText && !audio.length && !documents.length
+  const framed =
+    !email && !sticker && (media.length + documents.length > 0 || missing !== undefined)
+  const overPhoto = framed && !withText && !audio.length && !documents.length && !missing
 
   const inside = column - 2 * bubble.paddingHorizontal
   const { box, onRatio } = useMediaBox(media, framed ? column : inside)
@@ -246,7 +250,7 @@ function MessageContent({
         {name || forwarded ? (
           <View style={[styles.heading, framed && styles.headingOver]}>
             {name ? (
-              <Text weight="semibold" color="primary" numberOfLines={1}>
+              <Text weight="semibold" color={personColor(name)} numberOfLines={1}>
                 {name}
               </Text>
             ) : null}
@@ -291,6 +295,11 @@ function MessageContent({
           <>
             {hasEnvelope(message) ? <Envelope message={message} /> : null}
             {email ? null : attachments}
+            {missing ? (
+              <View style={styles.inset}>
+                <MissingFile missing={missing} />
+              </View>
+            ) : null}
             {withText ? (
               <View
                 style={

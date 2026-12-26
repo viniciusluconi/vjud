@@ -1,11 +1,11 @@
 package main
 
 import (
-	"encoding/csv"
 	"fmt"
 	"strings"
 
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	rmodels "github.com/abhinavxd/libredesk/internal/role/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -15,28 +15,9 @@ import (
 func handleImportAgents(r *fastglue.Request) error {
 	var app = r.Context.(*App)
 
-	file, err := r.RequestCtx.FormFile("file")
+	records, err := readImportCSV(r, "first_name", "last_name", "email", "roles")
 	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.Ts("globals.messages.required", "name", "{globals.terms.file}"), nil, envelope.InputError)
-	}
-
-	fileContent, err := file.Open()
-	if err != nil {
-		app.lo.Error("error opening uploaded file", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, app.i18n.T("globals.messages.somethingWentWrong"), nil, envelope.GeneralError)
-	}
-	defer fileContent.Close()
-
-	reader := csv.NewReader(fileContent)
-	reader.TrimLeadingSpace = true
-	records, err := reader.ReadAll()
-	if err != nil {
-		app.lo.Debug("agent import rejected: invalid CSV", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("validation.invalidCsvFile"), nil, envelope.InputError)
-	}
-
-	if len(records) < 2 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("importer.csvMustContainHeadersAndData"), nil, envelope.InputError)
+		return sendErrorEnvelope(r, err)
 	}
 
 	err = app.importer.Submit("agents", func() error {
@@ -61,19 +42,7 @@ func handleGetAgentImportStatus(r *fastglue.Request) error {
 }
 
 func processAgentImport(app *App, records [][]string) error {
-	// Parse headers
-	headerMap := make(map[string]int)
-	for i, h := range records[0] {
-		headerMap[strings.TrimSpace(strings.ToLower(h))] = i
-	}
-
-	// Validate required columns
-	required := []string{"first_name", "last_name", "email", "roles"}
-	for _, col := range required {
-		if _, ok := headerMap[col]; !ok {
-			return fmt.Errorf("missing required column: %s", col)
-		}
-	}
+	headerMap := columnsOf(records[0])
 
 	// Fetch valid teams and roles once
 	allTeams, err := app.team.GetAll()
@@ -86,14 +55,23 @@ func processAgentImport(app *App, records [][]string) error {
 		return fmt.Errorf("failed to fetch roles: %v", err)
 	}
 
-	validTeams := make(map[string]bool)
+	teamNames := make(map[string]string)
 	for _, t := range allTeams {
-		validTeams[t.Name] = true
+		teamNames[strings.ToLower(t.Name)] = t.Name
 	}
 
-	validRoles := make(map[string]bool)
+	// The panel shows the default roles in its own language, so the spreadsheet may have either name.
+	roleNames := make(map[string]string)
 	for _, r := range allRoles {
-		validRoles[r.Name] = true
+		switch r.Name {
+		case rmodels.RoleAdmin:
+			roleNames[strings.ToLower(app.i18n.T("admin.role.default.admin"))] = r.Name
+		case rmodels.RoleAgent:
+			roleNames[strings.ToLower(app.i18n.T("admin.role.default.agent"))] = r.Name
+		}
+	}
+	for _, r := range allRoles {
+		roleNames[strings.ToLower(r.Name)] = r.Name
 	}
 
 	// Initialize import
@@ -101,7 +79,7 @@ func processAgentImport(app *App, records [][]string) error {
 	app.importer.UpdateCounts("agents", total, 0, 0)
 	app.importer.AddLog("agents", app.i18n.Ts("importer.startingImport",
 		"count", fmt.Sprintf("%d", total),
-		"type", "agents"))
+		"type", strings.ToLower(app.i18n.Tc("globals.terms.agent", total))))
 
 	// Process each row
 	for i, record := range records[1:] {
@@ -156,7 +134,7 @@ func processAgentImport(app *App, records [][]string) error {
 			continue
 		}
 
-		invalidRoles := findInvalid(roles, validRoles)
+		roles, invalidRoles := storedNames(roles, roleNames)
 		if len(invalidRoles) > 0 {
 			app.importer.UpdateCounts("agents", 0, 0, 1)
 			app.importer.AddLog("agents", app.i18n.Ts("importer.invalidRoles",
@@ -167,17 +145,14 @@ func processAgentImport(app *App, records [][]string) error {
 		}
 
 		// Parse and validate teams (optional)
-		teams := parseList(teamsStr)
-		if len(teams) > 0 {
-			invalidTeams := findInvalid(teams, validTeams)
-			if len(invalidTeams) > 0 {
-				app.importer.UpdateCounts("agents", 0, 0, 1)
-				app.importer.AddLog("agents", app.i18n.Ts("importer.invalidTeams",
-					"row", rowStr,
-					"email", email,
-					"teams", strings.Join(invalidTeams, ", ")))
-				continue
-			}
+		teams, invalidTeams := storedNames(parseList(teamsStr), teamNames)
+		if len(invalidTeams) > 0 {
+			app.importer.UpdateCounts("agents", 0, 0, 1)
+			app.importer.AddLog("agents", app.i18n.Ts("importer.invalidTeams",
+				"row", rowStr,
+				"email", email,
+				"teams", strings.Join(invalidTeams, ", ")))
+			continue
 		}
 
 		// Check if agent already exists
@@ -246,12 +221,14 @@ func parseList(s string) []string {
 	return result
 }
 
-func findInvalid(items []string, validMap map[string]bool) []string {
-	var invalid []string
-	for _, item := range items {
-		if !validMap[item] {
-			invalid = append(invalid, item)
+// storedNames gives the names as they are stored, whatever the case they were typed in, and the ones nobody knows.
+func storedNames(typed []string, known map[string]string) (found, unknown []string) {
+	for _, name := range typed {
+		if stored, ok := known[strings.ToLower(name)]; ok {
+			found = append(found, stored)
+		} else {
+			unknown = append(unknown, name)
 		}
 	}
-	return invalid
+	return found, unknown
 }

@@ -4,12 +4,8 @@
       <div>
         <p class="text-sm-muted">{{ helptext }}</p>
       </div>
-      <div v-if="type === 'new_conversation'">
-        <Select
-          v-model="executionMode"
-          v-if="rules.length > 0"
-          @update:modelValue="updateExecutionMode"
-        >
+      <div v-if="type === 'new_conversation' && rules.length > 0">
+        <Select v-model="executionMode" @update:modelValue="updateExecutionMode">
           <SelectTrigger class="w-fit flex gap-2">
             <IconSettings class="size-4" />
             <SelectValue>{{
@@ -31,13 +27,10 @@
 
       <div
         v-if="!isLoading && rules.length === 0"
-        class="flex flex-col items-center justify-center py-12 px-4"
+        class="flex flex-col items-center gap-2 px-4 py-12 text-center text-muted-foreground"
       >
-        <div class="text-center space-y-2">
-          <p class="text-muted-foreground">
-            {{ $t('admin.automation.noRulesFound') }}
-          </p>
-        </div>
+        <IconSearchOff class="size-8" aria-hidden="true" />
+        <p class="text-sm">{{ $t('admin.automation.noRulesFound') }}</p>
       </div>
 
       <div class="space-y-4">
@@ -87,17 +80,19 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared-ui/components/ui/select'
-import IconSettings from '~icons/material-symbols/settings-outline'
+import IconSearchOff from '~icons/material-symbols/search-off-outline-rounded'
+import IconSettings from '~icons/material-symbols/settings-outline-rounded'
 import draggable from 'vuedraggable'
 import api from '@/api'
 import { useEmitter } from '@/composables/useEmitter'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
-import { handleHTTPError } from '@shared-ui/utils/http.js'
 
 const reducedMotion = usePreferredReducedMotion()
 
 const { t } = useI18n()
 const emitter = useEmitter()
+const showError = useErrorToast()
 
 const isLoading = ref(false)
 const rules = ref([])
@@ -123,20 +118,23 @@ const fetchRules = async () => {
     const resp = await api.getAutomationRules(props.type)
     rules.value = resp.data.data
     executionMode.value = resp.data.data[0]?.execution_mode || 'all'
+  } catch (error) {
+    showError(error)
   } finally {
     isLoading.value = false
   }
 }
 
-const deleteRule = async (id) => {
-  await api.deleteAutomationRule(id)
+const changeRules = async (change) => {
+  try {
+    await change
+  } catch (error) {
+    showError(error)
+  }
   fetchRules()
 }
-
-const toggleRule = async (id) => {
-  await api.toggleAutomationRule(id)
-  fetchRules()
-}
+const deleteRule = (id) => changeRules(api.deleteAutomationRule(id))
+const toggleRule = (id) => changeRules(api.toggleAutomationRule(id))
 
 const onDragEnd = async () => {
   try {
@@ -149,10 +147,7 @@ const onDragEnd = async () => {
       description: t('globals.messages.savedSuccessfully')
     })
   } catch (error) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: handleHTTPError(error).message
-    })
+    showError(error)
   }
 }
 
@@ -165,10 +160,7 @@ const updateExecutionMode = async () => {
       description: t('globals.messages.savedSuccessfully')
     })
   } catch (error) {
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      variant: 'destructive',
-      description: handleHTTPError(error).message
-    })
+    showError(error)
   }
 }
 </script>

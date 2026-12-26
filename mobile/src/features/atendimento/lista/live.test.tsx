@@ -12,7 +12,7 @@ import { serve } from '../../../../testes/server'
 import { useRecents } from '../busca/recents'
 import { conversationKeys, inboxesQuery } from '../queries'
 import { ConversationRow } from './ConversationRow'
-import { listKey, listQuery, shownRows, type ListData } from './listData'
+import { countsQuery, listKey, listQuery, shownRows, type ListData } from './listData'
 import { chooseInbox, chooseList, type ListRef } from './lists'
 import { useTyping, watchConversations } from './live'
 
@@ -72,20 +72,20 @@ function pushed(uuid: string, change: Partial<ConversationListItem> = {}): Pushe
 
 const message = (
   uuid: string,
-  from: number | 'contact',
+  from: 'contact' | 'office' | 'notice',
   change?: Partial<ConversationListItem>
 ) => {
   const conversation = pushed(uuid, change)
   return {
     conversation_uuid: uuid,
     created_at: conversation.last_message_at,
-    sender_type: from === 'contact' ? 'contact' : 'agent',
-    sender_id: from === 'contact' ? 90 : from,
+    type: from === 'contact' ? 'incoming' : from === 'notice' ? 'activity' : 'outgoing',
     conversation
   }
 }
 
 const ALL: ListRef = { kind: 'all' }
+const UNREAD: ListRef = { kind: 'unread' }
 const MINE: ListRef = { kind: 'assigned' }
 const FREE: ListRef = { kind: 'unassigned' }
 
@@ -103,18 +103,20 @@ describe('a new message', () => {
     expect(row(ALL, 'a')).toMatchObject({ pinned: true, unread_message_count: 3 })
   })
 
-  test("the person's own does not count", () => {
+  test('only what the contact wrote counts as not read', () => {
     load(ALL, [conversationRow('a')])
-    hear('new_message', message('a', ME))
+    hear('new_message', message('a', 'office'))
+    hear('new_message', message('a', 'notice'))
     expect(row(ALL, 'a')?.unread_message_count).toBe(0)
-    hear('new_message', message('a', 8))
+    hear('new_message', message('a', 'contact'))
     expect(row(ALL, 'a')?.unread_message_count).toBe(1)
   })
 
   test('the count stops where the server stops', () => {
-    load(ALL, [conversationRow('a', { unread_message_count: 10 })])
+    load(ALL, [conversationRow('a', { unread_message_count: 99 })])
     hear('new_message', message('a', 'contact'))
-    expect(row(ALL, 'a')?.unread_message_count).toBe(10)
+    hear('new_message', message('a', 'contact'))
+    expect(row(ALL, 'a')?.unread_message_count).toBe(100)
   })
 
   test('from a conversation not loaded, brings it only to the lists where it belongs', () => {
@@ -155,6 +157,14 @@ test('given to someone else, a conversation leaves one list and enters another',
   expect(uuids(MINE)).toEqual([])
   hear('new_conversation', pushed('a', { assigned_user_id: null }))
   expect(uuids(FREE)).toEqual(['a'])
+})
+
+test('given to someone else, it leaves every list of who may no longer read it', () => {
+  signInAs(['conversations:read', 'conversations:read_assigned'])
+  const mine = { assigned_user_id: ME }
+  load(ALL, [conversationRow('a', mine), conversationRow('b', mine)])
+  hear('new_conversation', pushed('a', { assigned_user_id: 8 }))
+  expect(uuids(ALL)).toEqual(['b'])
 })
 
 test('a change in part of a conversation keeps the rest', () => {
@@ -206,6 +216,63 @@ describe('what was read, here or on another device', () => {
   })
 })
 
+describe('the list of what was not read', () => {
+  const seen = (version: number, unread?: true) => ({
+    conversation_uuid: 'a',
+    last_seen_at: unread ? '2026-12-01T12:00:00Z' : '2026-12-22T14:30:00Z',
+    read_version: version,
+    is_unread: unread
+  })
+  const count = () => queryClient.getQueryData(countsQuery.queryKey)?.unread
+
+  beforeEach(() => {
+    load(ALL, [conversationRow('a'), conversationRow('b', { unread_message_count: 1 })])
+    load(UNREAD, [conversationRow('b', { unread_message_count: 1 })])
+    queryClient.setQueryData(countsQuery.queryKey, { unread: 1 })
+  })
+
+  test('takes in who writes, and lets go of who is read, with how many there are', () => {
+    hear('new_message', message('a', 'contact'))
+    hear('new_message', message('a', 'contact'))
+    expect(uuids(UNREAD)).toEqual(['a', 'b'])
+    expect(row(UNREAD, 'a')?.unread_message_count).toBe(2)
+    expect(count()).toBe(2)
+    hear('conversation_read', seen(1))
+    expect(uuids(UNREAD)).toEqual(['b'])
+    expect(count()).toBe(1)
+    hear('conversation_read', seen(2, true))
+    expect(uuids(UNREAD)).toEqual(['a', 'b'])
+    expect(count()).toBe(2)
+  })
+
+  test('takes in who was not known yet, even without the list of everything', () => {
+    queryClient.removeQueries({ queryKey: listKey({ list: ALL, inbox: null }) })
+    hear('new_message', message('nova', 'office'))
+    expect(uuids(UNREAD)).toEqual(['b'])
+    hear('new_message', message('nova', 'contact'))
+    expect(uuids(UNREAD)).toEqual(['nova', 'b'])
+  })
+
+  test('is counted again by the server a little later, once for all that happened', () => {
+    const again = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
+    hear('new_message', message('a', 'office'))
+    jest.advanceTimersByTime(20_000)
+    expect(again).not.toHaveBeenCalled()
+    hear('new_message', message('a', 'contact'))
+    hear('conversation_read', seen(1))
+    jest.advanceTimersByTime(20_000)
+    expect(again.mock.calls).toEqual([[{ queryKey: countsQuery.queryKey }]])
+    again.mockRestore()
+  })
+
+  test('past what the server counts, only the server says when there are fewer', () => {
+    queryClient.setQueryData(countsQuery.queryKey, { unread: 100 })
+    hear('new_message', message('a', 'contact'))
+    hear('conversation_read', seen(1))
+    expect(count()).toBe(100)
+  })
+})
+
 describe('how far the last message got', () => {
   const at = '2026-12-22T14:00:00Z'
   const answer = { last_message: 'Segue', last_message_sender: 'agent' as const }
@@ -244,7 +311,7 @@ describe('how far the last message got', () => {
     })
     load(ALL, [conversationRow('a')])
     await renderUi(<Row />)
-    await tell('new_message', message('a', ME, answer))
+    await tell('new_message', message('a', 'office', answer))
     expect(asked.map(({ query }) => query.uuids)).toEqual(['a'])
     expect(name()).toMatch(/Agente: Segue, Enviada$/)
     const update = { conversation_uuid: 'a', uuid: 'm1' }
@@ -259,7 +326,7 @@ describe('how far the last message got', () => {
     serve({ 'GET /api/v1/app/last-messages': [lastMessage('a', { created_at: at })] })
     load(ALL, [conversationRow('a', { inbox_channel: 'livechat' })])
     await renderUi(<Row />)
-    await tell('new_message', message('a', ME, { ...answer, inbox_channel: 'livechat' }))
+    await tell('new_message', message('a', 'office', { ...answer, inbox_channel: 'livechat' }))
     expect(name()).toMatch(/, Enviada$/)
     await tell('conversation_update', { uuid: 'a', contact_last_seen_at: '2026-12-22T14:01:00Z' })
     expect(name()).toMatch(/, Lida$/)
@@ -352,4 +419,5 @@ test('after a drop, the lists are read again', () => {
   const again = jest.spyOn(queryClient, 'invalidateQueries')
   events.emit('reconnected')
   expect(again).toHaveBeenCalledWith({ queryKey: conversationKeys.lists })
+  expect(again).toHaveBeenCalledWith({ queryKey: countsQuery.queryKey })
 })

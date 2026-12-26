@@ -163,7 +163,7 @@ export function ActionRow({
       ) : (
         <Icon name={icon} size={22} color="primary" />
       )}
-      <Text size="base" color="primary" style={styles.name}>
+      <Text size="base" color="primaryText" style={styles.name}>
         {label}
       </Text>
     </Pressable>

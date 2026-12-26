@@ -69,6 +69,15 @@ describe('messageCapabilities', () => {
     expect(messageCapabilities(pending, openWindow).forward).toBe(false)
   })
 
+  it('downloads the files of any stored message, a note included', () => {
+    const withFile = { ...incoming, attachments: [{ name: 'a.pdf', disposition: 'attachment' }] }
+    expect(messageCapabilities(incoming, openWindow).download).toBe(false)
+    expect(messageCapabilities(withFile, closedWindow).download).toBe(true)
+    expect(messageCapabilities({ ...withFile, private: true }, openWindow).download).toBe(true)
+    expect(messageCapabilities({ ...withFile, uuid: 'pending-1-1' }, openWindow).download).toBe(false)
+    expect(messageCapabilities({ ...withFile, meta: { deleted_at: '2026-12-14' } }, openWindow).download).toBe(false)
+  })
+
   it('does not forward a placeholder left by a failed media download', () => {
     const failed = { ...incoming, content: '[image]' }
     expect(messageCapabilities(failed, openWindow).forward).toBe(false)
@@ -87,6 +96,9 @@ describe('message text', () => {
   it('keeps text messages as they are', () => {
     expect(messagePlainText(incoming)).toBe('Oi *Ana*')
     expect(messagePlainText({ ...incoming, meta: { wa_unsupported: true } })).toBe('')
+    expect(messagePlainText({ ...incoming, meta: { wa_media_missing: { reason: 'too_large', notice: true } } })).toBe('')
+    // With a caption, the content is the contact's.
+    expect(messagePlainText({ ...incoming, meta: { wa_media_missing: { reason: 'too_large' } } })).toBe('Oi *Ana*')
   })
 })
 
@@ -103,6 +115,13 @@ describe('buildReplyRef', () => {
     expect(buildReplyRef(photo)).toMatchObject({ from: 'agent', user_id: 7, text: '', media: 'image' })
     const doc = { ...incoming, content: '', attachments: [{ name: 'contrato.pdf', content_type: 'application/pdf' }] }
     expect(buildReplyRef(doc)).toMatchObject({ media: 'document', file_name: 'contrato.pdf' })
+  })
+
+  it('names a file that did not arrive, without the notice of the app', () => {
+    const quoted = (missing) => buildReplyRef({ ...incoming, content: 'Arquivo não guardado', meta: { wa_media_missing: missing } })
+    expect(quoted({ type: 'document', filename: 'contrato.pdf', notice: true })).toMatchObject({ text: '', media: 'document', file_name: 'contrato.pdf' })
+    // With a caption, the content is the contact's.
+    expect(quoted({ type: 'image' })).toMatchObject({ text: 'Arquivo não guardado', media: 'image' })
   })
 
   it('cuts long text as the server does', () => {

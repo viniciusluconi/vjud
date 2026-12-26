@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import { until } from '@vueuse/core'
+import { handleHTTPError } from '@shared-ui/utils/http.js'
 import api from '@main/api'
 import { useUserStore } from './user'
 import { permissions as perms } from '@main/constants/permissions.js'
@@ -21,6 +22,8 @@ export const useAIThreadStore = defineStore('aiThread', () => {
   // Per assistant: the loaded messages (oldest first), whether older ones exist, and the open items.
   const pages = reactive({})
   const open = reactive({})
+  // Per assistant: what the agent is writing to them.
+  const drafts = reactive({})
   // The assistant whose thread is on screen, so its messages count as read.
   const viewing = ref(0)
   let refreshTimer = null
@@ -85,7 +88,7 @@ export const useAIThreadStore = defineStore('aiThread', () => {
       page.list = mergeMessages(page.list, list)
       page.loaded = true
     } catch (err) {
-      page.error = err?.response?.data?.message || err?.message || 'error'
+      page.error = handleHTTPError(err).message
     } finally {
       page.loading = false
     }
@@ -214,6 +217,7 @@ export const useAIThreadStore = defineStore('aiThread', () => {
     loaded,
     pages,
     open,
+    drafts,
     viewing,
     canSee,
     totalUnread,

@@ -14,7 +14,6 @@
       <DropdownMenuItem
         v-for="action in actions"
         :key="action.action"
-        :class="{ 'text-destructive focus:text-destructive': action.action === 'cancelar' }"
         @select="$emit('run', action)"
       >
         <component :is="ACTION_ICONS[action.action]" aria-hidden="true" />
@@ -26,7 +25,7 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import IconMoreVert from '~icons/material-symbols/more-vert-outline'
+import IconMoreVert from '~icons/material-symbols/more-vert-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import {
   DropdownMenu,

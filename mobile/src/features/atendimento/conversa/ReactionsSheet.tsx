@@ -59,7 +59,7 @@ function ReactionsSheet({
         accessibilityState={{ selected }}
         style={[styles.tab, selected && styles.tabOn]}
       >
-        <Text weight="semibold" color={selected ? 'primary' : 'mutedForeground'} tabular>
+        <Text weight="semibold" color={selected ? 'chosenForeground' : 'mutedForeground'} tabular>
           {`${label} ${count}`}
         </Text>
       </Pressable>
@@ -164,7 +164,7 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 999,
     backgroundColor: greyFill(colors)
   },
-  tabOn: { backgroundColor: colors.accent },
+  tabOn: { backgroundColor: colors.chosen },
   list: { paddingHorizontal: space(2) },
   person: {
     flexDirection: 'row',

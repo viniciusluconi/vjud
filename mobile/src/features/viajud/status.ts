@@ -10,27 +10,17 @@ import {
 import type { Courts } from './courts'
 import { upcoming, when } from './format'
 
-// How current the courts' lists are, in words: on the home, for each court and over a court's list.
+// How current the courts' lists are, in words: on the home and over a court's list.
 
 export interface Status {
   text: string
   busy?: boolean
-  color?: 'destructive' | 'warning600'
+  color?: 'destructive' | 'warningText'
   /** Said after it, such as when the list is read next. */
   more?: string
 }
 
-/**
- * outOfReach tells that what reads the courts did not answer the server. The list is the last one known, and
- * nothing says whether the court has an access: the web takes it for one without.
- */
-const outOfReach = (list: CourtList | undefined) => list?.navegador === null
-
-const lost = (more: string): Status => ({
-  color: 'warning600',
-  text: t('app.viajud.outOfReach'),
-  more
-})
+const sentences = (...texts: string[]) => texts.filter(Boolean).join(' · ')
 
 function nextReading(lists: CourtList[], today: Date) {
   const next = automaticReading(lists)
@@ -56,13 +46,14 @@ export function everyListIsBusy(courts: Courts) {
 export function homeStatus(courts: Courts, today: Date): Status | null {
   const { activeDesks, originsOf, nameOf, lists } = courts
   const known = listsOf(courts)
-  // The oldest: the summary is only as current as the list read longest ago.
-  const [oldest] = sortInstants(known.map((list) => list.atualizado_em))
-  const readAt = oldest ? t('viajud.list.allReadAt', { when: when(oldest, today) }) : ''
-  if (known.length && known.every(outOfReach)) return lost(readAt)
-
-  const read = withAccess(courts)
+  const isSilent = known.length > 0 && known.every((list) => listState(list) === 'silent')
+  const read = isSilent ? known : withAccess(courts)
   if (!read.length) return null
+  // The oldest: the summary is only as current as the list read longest ago.
+  const [oldest] = sortInstants(read.map((list) => list.atualizado_em))
+  const readAt = oldest ? t('viajud.list.allReadAt', { when: when(oldest, today) }) : ''
+  if (isSilent) return { color: 'warningText', text: t('viajud.list.silent'), more: readAt }
+
   const more = nextReading(read, today)
   const reading = activeDesks.find(({ id }) =>
     originsOf(id).some((origin) => lists[origin]?.atualizando)
@@ -77,47 +68,6 @@ export function homeStatus(courts: Courts, today: Date): Status | null {
 }
 
 /**
- * courtStatus says in a few words how the list of a court is, with the reason of a failure in `more`. Null
- * while it is not known.
- */
-export function courtStatus(
-  id: string,
-  { originsOf, lists }: Courts,
-  today: Date
-): (Status & { next?: string }) | null {
-  const list = lists[id]
-  if (!list) return null
-  const readAt = when(list.atualizado_em, today)
-  if (outOfReach(list)) {
-    const more = readAt && t('viajud.list.summary.read', { when: readAt })
-    return { color: 'warning600', text: t('app.viajud.list.outOfReach'), more }
-  }
-  // An appeal court's reading counts for the list it comes on.
-  const states = originsOf(id).map((origin) => listState(lists[origin]))
-  const busy = (['reading', 'queued'] as const).find((state) => states.includes(state))
-  if (busy) return { busy: true, text: t(`viajud.list.summary.${busy}`) }
-
-  const next = upcoming(list.auto.proxima_auto, today)
-  switch (states[0]) {
-    case 'suspended': {
-      const text = t('viajud.list.summary.suspended')
-      return { color: 'destructive', text, more: list.navegador?.suspenso?.mensagem }
-    }
-    case 'failed': {
-      // The server only says when the last good reading was, which is not when it failed.
-      const text = t('viajud.list.summary.failed', { when: '' }).trim()
-      return { color: 'destructive', text, more: list.avisos[0], next }
-    }
-    case 'read':
-      return { text: t('viajud.list.summary.read', { when: readAt }), next }
-    case 'missing':
-      return { text: t('viajud.list.summary.missing') }
-    default:
-      return { text: t('viajud.list.summary.unread'), next }
-  }
-}
-
-/**
  * listStatus says how current the list of a court is, when it is read next and what went wrong. `access` means
  * that the access to the court has to be registered or fixed, which is done on the web.
  */
@@ -127,11 +77,15 @@ export function listStatus(
   { canWrite }: { canWrite: boolean },
   today: Date
 ): Status & { access?: boolean; warnings: string[] } {
-  const { avisos: warnings, atualizado_em: at, navegador: browser } = list
-  const readAt = at ? t('viajud.list.readAt', { system, when: when(at, today) }) : ''
-  if (outOfReach(list)) return { ...lost(readAt), warnings }
-  const more = nextReading([list], today)
+  const { avisos: warnings, atualizado_em: at, tentativa_em: tried, navegador: browser } = list
+  const next = nextReading([list], today)
+  // What went wrong leaves the list as it was then.
+  const lastRead = at ? t('viajud.list.summary.lastRead', { when: when(at, today) }) : ''
+  // The first warning is the reason of a reading that failed or came incomplete.
+  const [reason, ...others] = warnings
   switch (listState(list)) {
+    case 'silent':
+      return { color: 'warningText', text: t('viajud.list.silent'), more: lastRead, warnings }
     case 'missing':
       return { access: true, text: t('viajud.list.missing', { system }), warnings }
     case 'reading': {
@@ -141,23 +95,34 @@ export function listStatus(
     }
     case 'suspended': {
       const text = browser?.suspenso?.mensagem ?? ''
-      return { color: 'destructive', access: true, text, warnings }
+      return { color: 'destructive', access: true, text, more: lastRead, warnings }
     }
     case 'queued':
       return { busy: true, text: t('viajud.list.queued', { system }), warnings }
     case 'failed': {
-      // The first warning is the reason of the failure.
-      const reason = warnings[0] || t('viajud.list.failedTryAgain')
-      const text = t('viajud.list.failed', { reason })
-      return { color: 'destructive', text, more, warnings: [] }
+      const text = t('viajud.list.failed', { reason: reason || t('viajud.list.failedTryAgain') })
+      return { color: 'destructive', text, more: sentences(lastRead, next), warnings: [] }
     }
-    case 'read':
-      return { text: readAt, more, warnings }
+    case 'partial': {
+      const text = t('viajud.list.partial', {
+        when: when(tried, today),
+        reason: reason || t('viajud.list.partialUnknown')
+      })
+      return { color: 'warningText', text, more: sentences(lastRead, next), warnings: others }
+    }
     case 'unread':
       // Who only reads does not have the button this text tells to use.
       return {
         text: t(canWrite ? 'viajud.list.unread' : 'viajud.list.summary.unread'),
         warnings
       }
+    // A state the web got after this screen was written also comes here: how old the list is remains true.
+    case 'read':
+    default: {
+      const text = at
+        ? t('viajud.list.readAt', { system, when: when(at, today) })
+        : t('viajud.list.summary.unread')
+      return { text, more: next, warnings }
+    }
   }
 }

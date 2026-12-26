@@ -50,7 +50,7 @@ beforeEach(() => {
 test('says what is missing and sends nothing until it is complete', async () => {
   const asked = await open({})
   await save()
-  expect(screen.getByText('Nome obrigatório')).toBeOnTheScreen()
+  expect(screen.getByText('Falta preencher Nome')).toBeOnTheScreen()
   expect(screen.getByText('Selecione pelo menos um filtro.')).toBeOnTheScreen()
 
   await userEvent.type(screen.getByLabelText('Nome'), 'U')

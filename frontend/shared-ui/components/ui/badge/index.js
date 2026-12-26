@@ -3,17 +3,19 @@ import { cva } from 'class-variance-authority'
 export { default as Badge } from './Badge.vue'
 
 export const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center rounded-full border border-transparent px-2.5 py-0.5 text-xs font-semibold',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80',
-        secondary:
-          'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        destructive:
-          'border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80',
-        success: 'border-success/30 bg-success/10 text-success',
-        outline: 'text-foreground'
+        default: 'bg-primary text-primary-foreground',
+        secondary: 'bg-secondary text-secondary-foreground',
+        destructive: 'bg-destructive text-destructive-foreground',
+        success: 'bg-tonal text-tonal-foreground',
+        info: 'bg-[var(--avatar-cobalt-surface)] text-[var(--avatar-cobalt-content)]',
+        // A state that asks for care, and one that went wrong.
+        warning: 'bg-warning-soft text-warning',
+        danger: 'bg-destructive-soft text-destructive',
+        outline: 'border-outline text-foreground'
       }
     },
     defaultVariants: {

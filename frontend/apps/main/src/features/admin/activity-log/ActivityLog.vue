@@ -12,7 +12,7 @@
                   <span>{{ t('globals.terms.filter', 1) }}</span>
                   <span
                     v-if="filters.length > 0"
-                    class="flex items-center justify-center bg-primary text-primary-foreground rounded-full size-4 text-xs"
+                    class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground"
                   >
                     {{ filters.length }}
                   </span>
@@ -24,8 +24,8 @@
                     :fields="filterFields"
                     :showButtons="true"
                     v-model="filters"
-                    @apply="fetchActivityLogs"
-                    @clear="fetchActivityLogs"
+                    @apply="applyFilters"
+                    @clear="applyFilters"
                   />
                 </div>
               </PopoverContent>
@@ -45,8 +45,8 @@
               </PopoverTrigger>
               <PopoverContent class="w-[200px] p-4 flex flex-col gap-4">
                 <!-- order by field -->
-                <Select v-model="orderByField" @update:model-value="fetchActivityLogs">
-                  <SelectTrigger class="h-8 w-full">
+                <Select v-model="orderByField">
+                  <SelectTrigger class="w-full">
                     <SelectValue :placeholder="orderByField" />
                   </SelectTrigger>
                   <SelectContent>
@@ -57,8 +57,8 @@
                 </Select>
 
                 <!-- order by direction -->
-                <Select v-model="orderByDirection" @update:model-value="fetchActivityLogs">
-                  <SelectTrigger class="h-8 w-full">
+                <Select v-model="orderByDirection">
+                  <SelectTrigger class="w-full">
                     <SelectValue :placeholder="orderByDirection" />
                   </SelectTrigger>
                   <SelectContent>
@@ -93,7 +93,7 @@
     </div>
 
     <PaginationBar
-      class="-mx-6 sm:-mx-8 -mb-6 sm:-mb-8 px-6 sm:px-8"
+      class="sticky bottom-0 -mx-4 -mb-4 mt-auto sm:-mx-6 sm:-mb-6 sm:px-6"
       v-model:page="page"
       v-model:per-page="perPage"
       :total-pages="totalPages"
@@ -115,10 +115,11 @@ import {
 } from '@shared-ui/components/ui/select'
 import FilterBuilder from '@main/components/filter/FilterBuilder.vue'
 import { Button } from '@shared-ui/components/ui/button'
-import IconFilterList from '~icons/material-symbols/filter-list-outline'
-import IconSort from '~icons/material-symbols/sort-outline'
+import IconFilterList from '~icons/material-symbols/filter-list-outline-rounded'
+import IconSort from '~icons/material-symbols/sort-outline-rounded'
 import { Popover, PopoverContent, PopoverTrigger } from '@shared-ui/components/ui/popover'
 import { useActivityLogFilters } from '@main/composables/useActivityLogFilters'
+import { useErrorToast } from '@main/composables/useErrorToast'
 import { useI18n } from 'vue-i18n'
 import TableDate from '@main/components/table/TableDate.vue'
 import PaginationBar from '@main/components/pagination/PaginationBar.vue'
@@ -131,11 +132,11 @@ const page = ref(1)
 const perPage = ref(15)
 const orderByField = ref('activity_logs.created_at')
 const orderByDirection = ref('desc')
-const totalCount = ref(0)
 const totalPages = ref(0)
 const filters = useStorage('activity-log-filters', [])
 const filtersOpen = ref(false)
 const { activityLogListFilters } = useActivityLogFilters()
+const showError = useErrorToast()
 
 const filterFields = computed(() =>
   Object.entries(activityLogListFilters.value).map(([field, value]) => ({
@@ -149,8 +150,16 @@ const filterFields = computed(() =>
   }))
 )
 
-async function fetchActivityLogs() {
+// The results start again from their first page, which the watch below asks for.
+function applyFilters() {
   filtersOpen.value = false
+  if (page.value === 1) fetchActivityLogs()
+  else page.value = 1
+}
+
+let requestSeq = 0
+async function fetchActivityLogs() {
+  const seq = ++requestSeq
   loading.value = true
   try {
     const resp = await api.getActivityLogs({
@@ -160,15 +169,15 @@ async function fetchActivityLogs() {
       order: orderByDirection.value,
       order_by: orderByField.value
     })
+    if (seq !== requestSeq) return
     activityLogs.value = resp.data.data.results
-    totalCount.value = resp.data.data.count
     totalPages.value = resp.data.data.total_pages
-  } catch (err) {
-    console.error('Error fetching activity logs:', err)
+  } catch (error) {
+    if (seq !== requestSeq) return
     activityLogs.value = []
-    totalCount.value = 0
+    showError(error)
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 

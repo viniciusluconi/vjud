@@ -7,12 +7,13 @@ const WEB_RULES = [
   `${MAIN}/features/aiThread/aiThread`,
   `${MAIN}/features/conversation/{quickReplies,whatsappLinkedBlock,whatsappTemplate}`,
   `${MAIN}/features/conversation/list/conversationSearch`,
-  `${MAIN}/features/conversation/message/{aiSuggestion,messageDeliveryStatus}`,
+  `${MAIN}/features/conversation/message/{aiSuggestion,messageDeliveryStatus,messageTime,whatsappFormat}`,
   `${MAIN}/features/conversation/message/attachment/{attachmentKinds,documentKinds,transcript}`,
   `${MAIN}/features/conversation/newChat/newChat`,
   `${MAIN}/features/conversation/sidebar/sharedMedia`,
   `${MAIN}/features/conversation/voice/levels`,
   `${MAIN}/features/mediaHub/{hubItems,sentDates}`,
+  `${MAIN}/features/search/highlight`,
   `${MAIN}/utils/{email-recipients,email-sender}`,
   `${SHARED_UI}/utils/avatar`
 ]

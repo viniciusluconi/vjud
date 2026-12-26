@@ -228,9 +228,6 @@ export function listTime (value, { now = new Date(), locale, t }) {
   const days = -dayDiff(date, now)
   if (days <= 0) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   if (days === 1) return t('globals.terms.yesterday')
-  if (days < 7) {
-    const weekday = date.toLocaleDateString(locale, { weekday: 'long' })
-    return weekday.charAt(0).toUpperCase() + weekday.slice(1)
-  }
+  if (days < 7) return date.toLocaleDateString(locale, { weekday: 'long' })
   return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
 }

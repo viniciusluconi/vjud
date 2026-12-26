@@ -29,6 +29,8 @@ export function useFileUpload (options = {}) {
     const cancelledUploads = new WeakSet()
     // Every upload lands after the ones picked before it, across batches too.
     let landing = Promise.resolve()
+    // Each picked file's upload: a promise of its record, null when it failed.
+    const uploads = new WeakMap()
 
     const mediaFiles = externalMediaFiles || internalMediaFiles
 
@@ -54,9 +56,12 @@ export function useFileUpload (options = {}) {
             if (onUploadError) {
                 onUploadError(file, error)
             } else {
+                // Several files go up at once, so the notice says which one did not.
                 emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
                     variant: 'destructive',
-                    description: handleHTTPError(error).message
+                    description: file.name
+                        ? `${file.name}: ${handleHTTPError(error).message}`
+                        : handleHTTPError(error).message
                 })
             }
             return null
@@ -78,6 +83,7 @@ export function useFileUpload (options = {}) {
         // Uploads run in parallel but land in selection order. WhatsApp sends each file as its own message in list order.
         for (const file of files) {
             const uploading = upload(file)
+            uploads.set(file, uploading)
             landing = landing.then(() => uploading).then((uploadedFile) => {
                 if (cancelledUploads.has(file)) return
                 if (uploadedFile) {
@@ -117,6 +123,18 @@ export function useFileUpload (options = {}) {
         uploadingFiles.value.forEach((file) => cancelledUploads.add(file))
         uploadingFiles.value = []
         isUploading.value = false
+        // Nothing picked from now on has to wait for them.
+        landing = Promise.resolve()
+    }
+
+    /**
+     * Lets go of every file still uploading without stopping it: whoever takes them decides where each one lands.
+     * @returns {{ file: File, uploaded: Promise<Object|null> }[]} in picking order
+     */
+    const takeUploads = () => {
+        const taken = uploadingFiles.value.map((file) => ({ file, uploaded: uploads.get(file) }))
+        cancelUploads()
+        return taken
     }
 
     /**
@@ -183,6 +201,7 @@ export function useFileUpload (options = {}) {
         uploadFiles,
         cancelUpload,
         cancelUploads,
+        takeUploads,
         clearMediaFiles,
         setMediaFiles
     }

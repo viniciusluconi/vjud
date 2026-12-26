@@ -232,7 +232,7 @@ import api from '@main/api/index.js'
 
 const emitter = useEmitter()
 const { t } = useI18n()
-const businessHours = ref({})
+const businessHours = ref([])
 const formLoading = ref(false)
 const props = defineProps({
   initialValues: {
@@ -275,11 +275,20 @@ const fetchBusinessHours = async () => {
       bh.id = bh.id.toString()
     })
     businessHours.value = response.data.data
+    clearGoneBusinessHours()
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
       description: handleHTTPError(error).message
     })
+  }
+}
+
+// The hours chosen before may have been deleted: the field shows none, so none is what gets saved.
+const clearGoneBusinessHours = () => {
+  const chosen = form.values.business_hours_id
+  if (chosen && businessHours.value.length && !businessHours.value.some((bh) => bh.id === chosen)) {
+    form.setFieldValue('business_hours_id', '', false)
   }
 }
 
@@ -311,6 +320,7 @@ watch(
     if (newValues.business_hours_id)
       newValues.business_hours_id = newValues.business_hours_id.toString()
     form.setValues(newValues, false)
+    clearGoneBusinessHours()
   },
   { deep: true }
 )

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +52,7 @@ type queues struct {
 	collect  map[string][]*job
 	analyze  []*job
 	running  map[string]bool
+	held     []string // courts whose list is read before the next collection
 	analyses int
 	wake     chan struct{}
 }
@@ -114,12 +116,30 @@ func (q *queues) waiting(system string) int {
 	return len(q.collect[system])
 }
 
+// collecting reports whether the case files of a court are being read now.
+func (q *queues) collecting(system string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.running[system]
+}
+
+// hold replaces the courts whose next collection waits for their list to be read.
+func (q *queues) hold(systems []string) {
+	q.mu.Lock()
+	changed := !slices.Equal(q.held, systems)
+	q.held = slices.Clone(systems)
+	q.mu.Unlock()
+	if changed {
+		q.signal()
+	}
+}
+
 // take returns the jobs that may start now: one per idle court and analyses up to the limit.
 func (q *queues) take(maxAnalyses int) (collect, analyze []*job) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for system, line := range q.collect {
-		if len(line) > 0 && !q.running[system] {
+		if len(line) > 0 && !q.running[system] && !slices.Contains(q.held, system) {
 			q.running[system] = true
 			q.collect[system] = line[1:]
 			collect = append(collect, line[0])
@@ -150,6 +170,7 @@ func (m *Manager) runQueues(ctx context.Context) {
 	defer wg.Wait()
 	start := func(j *job, line string, f func(context.Context, *job) error) {
 		wg.Go(func() {
+			defer m.reading.poke() // the court's list may be waiting for this
 			defer m.queues.release(line)
 			jctx, cancel := context.WithCancel(ctx)
 			defer cancel()
@@ -410,10 +431,14 @@ func (m *Manager) Cancel(id int64, user User) error {
 		return conflictError("Outro usuário está trabalhando neste processo.")
 	}
 	j := m.queues.current(id)
+	stopped := `status = 'na_fila'`
 	if j != nil {
 		j.cancel()
+	} else {
+		// Nobody is working on the case: the database refused to record how the work ended.
+		stopped = appWorking
 	}
-	res, err := m.db.Exec(`UPDATE viajud.processos SET status = 'cancelado', mensagem = 'Cancelado.', atualizado_em = now() WHERE id = $1 AND status = 'na_fila'`, id)
+	res, err := m.db.Exec(`UPDATE viajud.processos SET status = 'cancelado', mensagem = 'Cancelado.', atualizado_em = now() WHERE id = $1 AND `+stopped, id)
 	if err != nil {
 		return m.dbError("cancelling viajud case", err)
 	}

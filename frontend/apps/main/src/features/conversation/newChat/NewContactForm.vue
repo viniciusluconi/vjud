@@ -22,7 +22,7 @@
         <div class="w-fit shrink-0">
           <ComboBox
             v-model="country"
-            :items="countryCallingOptions"
+            :items="countries"
             :placeholder="t('globals.terms.country')"
             :aria-label="t('globals.terms.countryCode')"
             buttonClass="h-9 min-w-16 border-0 bg-transparent px-0 font-normal shadow-none hover:bg-transparent"
@@ -58,7 +58,7 @@ import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'
-import { countryCallingOptions } from '@shared-ui/constants/countries.js'
+import { useCountries } from '@shared-ui/composables/useCountries'
 import { defaultCountryCode } from '@shared-ui/utils/phone.js'
 import { parseTypedNumber } from './newChat.js'
 
@@ -73,6 +73,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['submit'])
 const { t } = useI18n()
+const countries = useCountries()
 
 const nameEl = ref(null)
 const firstName = ref('')

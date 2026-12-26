@@ -149,14 +149,14 @@ func (m *Manager) Insert(userID int, role, status, content, replyTo string) (mod
 	return m.GetMessage(userID, id)
 }
 
-// UpdateAnswer stores how far an answer got. It fails when the answer was stopped or deleted meanwhile.
-func (m *Manager) UpdateAnswer(msg models.Message) error {
-	res, err := m.q.UpdateAnswer.Exec(msg.ID, msg.Status, msg.Content, msg.Error, msg.Steps, msg.Approval)
+// UpdateAnswer stores how far an answer got, and when in msg.UpdatedAt. It fails when the answer was stopped or deleted meanwhile.
+func (m *Manager) UpdateAnswer(msg *models.Message) error {
+	err := m.q.UpdateAnswer.Get(&msg.UpdatedAt, msg.ID, msg.Status, msg.Content, msg.Error, msg.Steps, msg.Approval)
+	if errors.Is(err, sql.ErrNoRows) {
+		return m.notFound()
+	}
 	if err != nil {
 		return m.fail("updating juno answer", err)
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return m.notFound()
 	}
 	return nil
 }

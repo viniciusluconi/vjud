@@ -7,6 +7,7 @@ import { Icon } from '@/icons/Icon'
 import { listTime } from '@/lib/dates'
 import { fullName } from '@/lib/text'
 import { useAgent, useSession } from '@/session/store'
+import { plainWhatsAppText } from '@/shared/atendimento'
 import { Avatar } from '@/ui/Avatar'
 import { UnreadBadge } from '@/ui/Badge'
 import { BLOCK_RADIUS } from '@/ui/Card'
@@ -14,6 +15,8 @@ import { WithMenu } from '@/ui/menus'
 import { SwipeRow } from '@/ui/SwipeRow'
 import { Text } from '@/ui/Text'
 import { Highlighted, isIn } from '../busca/Highlighted'
+import { readInline } from '../conversa/whatsappFormat'
+import { Runs } from '../conversa/WhatsAppText'
 import { useLastMessage } from './lastMessages'
 import type { RowItem } from './listData'
 import { useTyping } from './live'
@@ -77,7 +80,8 @@ export const ConversationRow = memo(function ConversationRow({
   const subject = showSubject ? row.subject : null
   const drafting = !typing && draft !== undefined
   const text = typing ? t('globals.terms.typing') : (draft ?? line.text)
-  const why = term && whyFound(row, term, [name, subject, text])
+  const formatted = !typing && !drafting && row.inbox_channel === 'whatsapp'
+  const why = term && whyFound(row, term, [name, subject])
   const signs = typing || drafting ? [] : line.signs
   const actions = selecting
     ? []
@@ -100,7 +104,10 @@ export const ConversationRow = memo(function ConversationRow({
               why,
               subject,
               // What is only drawn, in words: a draft, who answered and how far it got.
-              named(drafting ? t('globals.terms.draft') : typing ? undefined : line.from, text),
+              named(
+                drafting ? t('globals.terms.draft') : typing ? undefined : line.from,
+                formatted ? plainWhatsAppText(text) : text
+              ),
               ...signs.map(({ label }) => label),
               row.tags.length &&
                 named(t('globals.terms.tag', row.tags.length), row.tags.join(', ')),
@@ -121,7 +128,7 @@ export const ConversationRow = memo(function ConversationRow({
                 selecting={selecting}
                 selected={selected}
                 photo={<Avatar name={name} uri={row.contact.avatar_url} size={PHOTO} />}
-                name={name}
+                name={term ? <Highlighted text={name} term={term} /> : name}
                 time={time}
                 unread={unread > 0}
                 subject={
@@ -143,10 +150,10 @@ export const ConversationRow = memo(function ConversationRow({
                     </Text>
                   ) : drafting ? (
                     <>
-                      <Text color="success">{t('globals.terms.draft')}:</Text> {text}
+                      <Text color="primaryText">{t('globals.terms.draft')}:</Text> {text}
                     </>
-                  ) : term ? (
-                    <Highlighted text={text} term={term} />
+                  ) : formatted ? (
+                    <Runs plainLinks runs={readInline(text)} />
                   ) : (
                     text
                   )

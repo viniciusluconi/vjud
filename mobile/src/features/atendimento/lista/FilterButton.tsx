@@ -1,13 +1,13 @@
 import { Pressable, View } from 'react-native'
 
 import { Icon } from '@/icons/Icon'
-import { createStyles, space, withAlpha } from '@/theme'
+import { MARGIN, createStyles, space, withAlpha } from '@/theme'
 import { touched } from '@/ui/anchor'
 
 const WIDTH = 42
 const FADE = space(6)
 /** What the button covers of the line of chips it is over. */
-export const FILTER_ROOM = FADE + WIDTH + space(4)
+export const FILTER_ROOM = FADE + WIDTH + MARGIN
 
 /** FilterButton stays at the end of a line of chips, which fades under it. The dot says that something is filtered. */
 export function FilterButton({
@@ -46,7 +46,7 @@ const useStyles = createStyles((colors) => ({
     bottom: 0,
     right: 0,
     paddingLeft: FADE,
-    paddingRight: space(4),
+    paddingRight: MARGIN,
     backgroundImage: `linear-gradient(to right, ${withAlpha(colors.background, 0)}, ${colors.background} ${FADE}px)`
   },
   button: {

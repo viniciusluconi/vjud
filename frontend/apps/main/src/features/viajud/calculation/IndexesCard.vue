@@ -15,15 +15,18 @@
       <li v-for="series in status.series" :key="series.serie">
         <button
           type="button"
-          class="flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+          class="flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-[var(--chat-hover)] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
           :disabled="!series.meses"
           :aria-label="t('viajud.indexes.see', { name: series.nome })"
           @click="open(series)"
         >
           <span class="min-w-0 flex-1">
-            <span class="block font-medium">{{ series.nome }}</span>
+            <span class="block font-semibold">{{ series.nome }}</span>
             <span class="block text-xs text-muted-foreground">{{
               series.fonte || t('viajud.indexes.noData')
+            }}</span>
+            <span v-if="series.falhou" class="block text-xs text-warning">{{
+              t('viajud.indexes.failed')
             }}</span>
           </span>
           <span v-if="series.fim" class="shrink-0 text-right tabular-nums">
@@ -122,7 +125,7 @@ import { errorMessage } from '../composables/useViajudToast'
 import { indexDecimals } from '../lib/calculation'
 
 defineProps({
-  // { series: [{ serie, nome, meses, inicio, fim, ultimo_valor, fonte }], atualizado_em }
+  // { series: [{ serie, nome, meses, inicio, fim, ultimo_valor, fonte, falhou }], atualizado_em }
   status: { type: Object, required: true },
   canUpdate: { type: Boolean, default: false },
   updating: { type: Boolean, default: false }

@@ -62,7 +62,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import IconFile from '~icons/material-symbols/draw-outline'
+import IconFile from '~icons/material-symbols/draw-outline-rounded'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import { useViajudStore } from '@main/stores/viajud'

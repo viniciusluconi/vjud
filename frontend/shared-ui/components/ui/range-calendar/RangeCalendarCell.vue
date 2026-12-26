@@ -19,7 +19,7 @@ const forwardedProps = useForwardProps(delegatedProps);
   <RangeCalendarCell
     :class="
       cn(
-        'relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([data-selected])]:bg-accent first:[&:has([data-selected])]:rounded-l-md last:[&:has([data-selected])]:rounded-r-md [&:has([data-selected][data-outside-view])]:bg-accent/50 [&:has([data-selected][data-selection-end])]:rounded-r-md [&:has([data-selected][data-selection-start])]:rounded-l-md',
+        'flex h-9 w-[46px] max-sm:w-10 items-center justify-center p-0 text-sm [&:has([data-selected])]:bg-tonal first:[&:has([data-selected])]:rounded-l-full last:[&:has([data-selected])]:rounded-r-full [&:has([data-selected][data-outside-view])]:bg-transparent [&:has([data-selection-end])]:rounded-r-full [&:has([data-selection-start])]:rounded-l-full',
         props.class,
       )
     "

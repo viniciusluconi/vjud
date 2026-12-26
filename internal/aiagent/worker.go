@@ -66,6 +66,7 @@ func (m *Manager) Run(ctx context.Context, workers int) {
 	if workers <= 0 {
 		workers = 1
 	}
+	m.closeInterruptedSends()
 	for range workers {
 		m.wg.Add(1)
 		go func() {
@@ -176,6 +177,17 @@ func (m *Manager) enqueue(convID int) {
 	}
 }
 
+// enqueueIdle queues a conversation for the sweepers, which look again at what a run under way leaves:
+// marking it pending would answer it again before its time.
+func (m *Manager) enqueueIdle(convID int) {
+	m.mu.Lock()
+	busy := m.inflight[convID]
+	m.mu.Unlock()
+	if !busy {
+		m.enqueue(convID)
+	}
+}
+
 // handoffByConvID loads a conversation and its assistant, then hands it to a human. Used when a
 // response job can't be queued, so an overloaded queue never leaves a customer without a reply.
 func (m *Manager) handoffByConvID(convID int, reason string) {
@@ -197,6 +209,10 @@ func (m *Manager) handoffByConvID(convID int, reason string) {
 		if err != sql.ErrNoRows {
 			m.lo.Error("error loading assistant to hand off dropped ai job", "conversation_id", convID, "error", err)
 		}
+		return
+	}
+	// The sweeper queues what a human-paced assistant left undone again, also after a restart.
+	if assistant.HumanPaced {
 		return
 	}
 	m.handoff(conv, assistant, reason)
@@ -254,9 +270,10 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	if inbound == nil {
 		return
 	}
+	seen := msgs[len(msgs)-1].ID
 	m.mu.Lock()
 	prevSeen, hasPrev := m.lastSeen[convID]
-	m.lastSeen[convID] = msgs[len(msgs)-1].ID
+	m.lastSeen[convID] = seen
 	m.mu.Unlock()
 	// Providers reject a history that ends with the reply, so put it above messages sent while it was written.
 	if hasPrev {
@@ -367,13 +384,11 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	stopTyping := m.keepTyping(conv.UUID)
 	answer, err := m.ai.RunAgentWithTools(runCtx, systemPrompt, history, m.maxSteps, tctx, assistant.ToolIDs, false, false, tools)
 	stopTyping()
-	// A human agent may have taken over or resolved the conversation mid-run; if so, drop this
-	// run's reply and status actions instead of talking over them.
-	if fresh, ferr := m.convo.GetConversation(convID, "", ""); ferr == nil {
-		if !fresh.AssignedUserID.Valid || int(fresh.AssignedUserID.Int) != assistant.UserID || nonActionableCategories[fresh.StatusCategory.String] {
-			m.lo.Debug("ai agent conversation changed mid-run, dropping reply", "conversation_uuid", conv.UUID)
-			return
-		}
+	// A human agent may have taken over, answered or resolved the conversation mid-run or between
+	// two bubbles; if so, drop the rest of this run's reply and its status actions instead of
+	// talking over them.
+	if m.takenOver(conv, assistant, seen) {
+		return
 	}
 	if err != nil {
 		m.lo.Error("error running ai agent", "conversation_uuid", conv.UUID, "error", err)
@@ -408,6 +423,9 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 			}
 			if i > 0 {
 				m.typingPause(ctx, conv.UUID, bubble)
+				if m.takenOver(conv, assistant, seen) {
+					return
+				}
 			}
 			if err := m.postReply(conv, assistant, bubble, replyMeta(suggestions, bubbleIDs[i])); err != nil {
 				m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffError")))
@@ -418,6 +436,9 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 	if confirm != "" {
 		if chat && answer != "" {
 			m.typingPause(ctx, conv.UUID, confirm)
+			if m.takenOver(conv, assistant, seen) {
+				return
+			}
 		}
 		if len(confirmSuggestions) == 0 {
 			confirmSuggestions = []string{m.i18n.T("globals.messages.yes"), m.i18n.T("ai.agent.needMoreHelp")}
@@ -441,6 +462,37 @@ func (m *Manager) handle(ctx context.Context, convID int) {
 		m.lo.Debug("ai agent no answer, handing off", "conversation_uuid", conv.UUID)
 		m.handoff(conv, assistant, m.failedRunReason(outcome, m.i18n.T("ai.agent.handoffNoAnswer")))
 	}
+}
+
+// takenOver reports whether the conversation left the assistant, was resolved, or got a message
+// from a person of the team after the message seenID.
+func (m *Manager) takenOver(conv cmodels.Conversation, assistant models.Assistant, seenID int) bool {
+	if fresh, err := m.convo.GetConversation(conv.ID, "", ""); err == nil {
+		if !fresh.AssignedUserID.Valid || int(fresh.AssignedUserID.Int) != assistant.UserID || nonActionableCategories[fresh.StatusCategory.String] {
+			m.lo.Debug("ai agent conversation changed mid-run, dropping reply", "conversation_uuid", conv.UUID)
+			return true
+		}
+	}
+	private := false
+	// The assistant's own bubbles come in between.
+	msgs, _, err := m.convo.GetConversationMessages(conv.UUID, 1, maxChatBubbles+10, &private, []string{cmodels.MessageOutgoing})
+	if err != nil {
+		return false
+	}
+	sysUser, _ := m.user.GetSystemUser()
+	if slices.ContainsFunc(msgs, func(msg cmodels.Message) bool { return msg.ID > seenID && fromOffice(msg, sysUser.ID) }) {
+		m.lo.Debug("ai agent: a person answered, dropping reply", "conversation_uuid", conv.UUID)
+		return true
+	}
+	return false
+}
+
+// fromOffice reports whether a person of the team wrote the message to the customer, here or on
+// the phone, and not the assistant or an automation.
+func fromOffice(msg cmodels.Message, systemUserID int) bool {
+	meta := messageMetaMap(msg.Meta)
+	return msg.Type == cmodels.MessageOutgoing && !msg.Private && !isAIReply(msg) && metaString(meta, "proactive_sender") == "" &&
+		!msg.HasCSAT() && !msg.IsContinuityMessage() && (msg.SenderID != systemUserID || metaBool(meta, "wa_business_app"))
 }
 
 // failedRunReason appends the custom tools a run called, HTML-escaped for the note, to the handoff reason of a run whose full reply did not reach the customer.
@@ -843,6 +895,9 @@ func (m *Manager) buildHistory(msgs []cmodels.Message, contactID int, loc *time.
 				m.lo.Debug("ai agent attached image", "uuid", att.UUID, "content_type", att.ContentType, "size", att.Size)
 				images = append(images, img)
 			}
+			if missing := msg.MissingMedia(); missing != nil {
+				markers = append(markers, fmt.Sprintf("[The customer attached a file (%s) that did not arrive here. Ask them to send it again or to share the relevant details as text if it matters.]", missing.Type))
+			}
 		}
 
 		if text == "" && len(images) == 0 && len(markers) == 0 {
@@ -923,6 +978,9 @@ func unreadableImageMarker(att attachment.Attachment) string {
 
 // messageText returns the message text with quoted reply chains stripped, falling back to the full text when stripping leaves nothing (a quote-only reply or forward).
 func (m *Manager) messageText(msg cmodels.Message) string {
+	if msg.IsNotice() {
+		return ""
+	}
 	full := strings.TrimSpace(msg.TextContent)
 	var trimmed string
 	if msg.ContentType == cmodels.ContentTypeHTML {

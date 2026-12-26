@@ -83,7 +83,8 @@ WHERE model_type = 'juno'
 
 -- name: link-juno-media
 UPDATE media
-SET model_id = $1, updated_at = NOW()
+SET model_id = $1, updated_at = NOW(),
+    meta = CASE WHEN $4 THEN meta || '{"dictated": true}'::jsonb ELSE meta END
 WHERE model_type = 'juno'
   AND id = ANY($2::int[])
   AND uploaded_by = $3

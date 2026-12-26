@@ -29,8 +29,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconCancel from '~icons/material-symbols/cancel-outline'
-import IconCheckCircle from '~icons/material-symbols/check-circle-outline'
+import IconCancel from '~icons/material-symbols/cancel-outline-rounded'
+import IconCheckCircle from '~icons/material-symbols/check-circle-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { useConversationStore } from '@main/stores/conversation'
@@ -45,7 +45,7 @@ const props = defineProps({
   conversationUuid: { type: String, required: true }
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const convStore = useConversationStore()
 const emitter = useEmitter()
 const busy = ref('')
@@ -56,7 +56,7 @@ const accepted = computed(() => suggestion.value.status === 'accepted')
 const decidedTime = computed(() => {
   const at = suggestion.value.decided_at
   if (!at) return ''
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
 })
 
 const decisionText = computed(() =>

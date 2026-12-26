@@ -99,7 +99,7 @@ test('what was not read is marked before its first message, under the day', () =
     message({ uuid: 'b', created_at: at(22, 9) }),
     message({ uuid: 'c', created_at: at(22, 10) })
   ]
-  const unread = unreadOf([...messages].reverse(), 2, ME.id)
+  const unread = unreadOf([...messages].reverse(), 2, true)!
   expect(read(build(messages, [], unread))).toEqual(['dia', '>a<', 'dia', '2 novas', '>b ', ' c<'])
 })
 
@@ -109,23 +109,44 @@ test('the mark of what was not read parts a run', () => {
     message({ uuid: 'b', created_at: at(22, 9, 1) }),
     message({ uuid: 'c', created_at: at(22, 9, 2) })
   ]
-  const unread = unreadOf([...messages].reverse(), 1, ME.id)
+  const unread = unreadOf([...messages].reverse(), 1, true)!
   expect(read(build(messages, [], unread))).toEqual(['dia', '>a ', ' b<', '1 novas', '>c<'])
 })
 
-test('notices and what the person sent do not count as not read', () => {
+describe('where the reading stopped', () => {
   const messages = [
-    message({ uuid: 'c', id: 3 }),
-    message({ uuid: 'n', id: 2, type: 'activity' }),
-    answer({ uuid: 'a', id: 1 })
+    message({ uuid: 'd', id: 5 }),
+    message({ uuid: 'n', id: 4, type: 'activity' }),
+    answer({ uuid: 'c', id: 3, sender_id: 9 }),
+    message({ uuid: 'b', id: 2 }),
+    message({ uuid: 'a', id: 1 })
   ]
-  expect(unreadOf(messages, 3, ME.id)).toEqual({ uuid: 'c', count: 1, many: false })
-  expect(unreadOf(messages.slice(1), 2, ME.id)).toBeNull()
-})
 
-test('ten is as far as the server counts', () => {
-  const messages = Array.from({ length: 12 }, (_, id) => message({ id: 12 - id }))
-  expect(unreadOf(messages, 10, ME.id)).toMatchObject({ count: 10, many: true })
+  test('only what the contact wrote counts, whoever answered in between', () => {
+    expect(unreadOf(messages, 1, false)).toEqual({ uuid: 'd', count: 1, many: false })
+    expect(unreadOf(messages, 2, false)).toEqual({ uuid: 'b', count: 2, many: false })
+  })
+
+  test('with more than what was brought it waits for the older ones', () => {
+    expect(unreadOf(messages, 4, false)).toBeUndefined()
+    const older = message({ uuid: 'z', id: 0 })
+    expect(unreadOf([...messages, older], 4, false)).toMatchObject({ uuid: 'z', count: 4 })
+  })
+
+  test('a count beyond all there is stops at the first message', () => {
+    expect(unreadOf(messages, 9, true)).toMatchObject({ uuid: 'a', count: 3 })
+    expect(unreadOf([answer({ id: 1 })], 1, true)).toBeNull()
+  })
+
+  test('one that is not drawn is not where it starts', () => {
+    const hidden = message({ uuid: 'x', id: 0, private: true })
+    expect(unreadOf([...messages, hidden], 4, true)).toMatchObject({ uuid: 'a', count: 3 })
+  })
+
+  test('a hundred is as far as the server counts', () => {
+    const many = Array.from({ length: 120 }, (_, id) => message({ id: 120 - id }))
+    expect(unreadOf(many, 100, false)).toMatchObject({ uuid: 'm21', count: 100, many: true })
+  })
 })
 
 test('no two rows have the same key when the clock of the phone is a day behind', () => {

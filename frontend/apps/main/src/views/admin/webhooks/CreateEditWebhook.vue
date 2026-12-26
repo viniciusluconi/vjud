@@ -116,7 +116,7 @@ const handleTestWebhook = async () => {
 }
 
 const breadCrumLabel = () => {
-  return props.id ? t('globals.messages.edit') : t('globals.messages.new')
+  return props.id ? t('webhook.edit') : t('webhook.new')
 }
 
 const isNewForm = computed(() => {
@@ -124,7 +124,7 @@ const isNewForm = computed(() => {
 })
 
 const breadcrumbLinks = [
-  { path: 'webhook-list', label: t('globals.terms.webhook') },
+  { path: 'webhook-list', label: t('globals.terms.webhook', 2) },
   { path: '', label: breadCrumLabel() }
 ]
 

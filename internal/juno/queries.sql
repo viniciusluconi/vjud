@@ -50,7 +50,8 @@ RETURNING uuid;
 -- name: update-answer
 UPDATE juno_messages
 SET status = $2, content = $3, error = $4, steps = $5, approval = $6, updated_at = now()
-WHERE id = $1 AND status <> 'stopped';
+WHERE id = $1 AND status <> 'stopped'
+RETURNING updated_at;
 
 -- name: mark-message
 -- NULL leaves a mark as it is.
@@ -59,12 +60,21 @@ SET reaction = COALESCE($3, reaction), feedback = COALESCE($4, feedback), starre
 WHERE user_id = $1 AND uuid = $2;
 
 -- name: delete-messages
--- $3 deletes the whole conversation, $4 without its starred messages. Of single messages, an answer Juno is still working on stays.
-DELETE FROM juno_messages
-WHERE user_id = $1
-  AND ($3 OR (uuid = ANY($2::uuid[]) AND status NOT IN ('queued', 'running', 'waiting')))
-  AND NOT ($3 AND $4 AND starred)
-RETURNING id;
+-- $3 deletes the whole conversation, $4 without its starred messages. Of single messages, an answer Juno is still working on stays,
+-- and one that waits its turn goes with its question.
+WITH chosen AS (
+    SELECT id, role FROM juno_messages
+    WHERE user_id = $1
+      AND ($3 OR (uuid = ANY($2::uuid[]) AND status NOT IN ('queued', 'running', 'waiting')))
+      AND NOT ($3 AND $4 AND starred)
+)
+DELETE FROM juno_messages m
+WHERE m.user_id = $1
+  AND (m.id IN (SELECT id FROM chosen)
+    OR (m.status = 'queued' AND (
+        SELECT p.id FROM juno_messages p WHERE p.user_id = $1 AND p.id < m.id ORDER BY p.id DESC LIMIT 1
+    ) IN (SELECT id FROM chosen WHERE role = 'user')))
+RETURNING m.id;
 
 -- name: stop-answers
 -- $1 = 0 covers everyone, for the answers a restart interrupted.

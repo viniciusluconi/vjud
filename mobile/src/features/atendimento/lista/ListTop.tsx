@@ -2,7 +2,7 @@ import { View } from 'react-native'
 
 import { MissingPush } from '@/features/avisos/PhoneNotices'
 import { useNetwork } from '@/realtime/network'
-import { createStyles, space } from '@/theme'
+import { MARGIN, createStyles, space } from '@/theme'
 import { ErrorNote } from '@/ui/states'
 import type { useViews } from '../visualizacoes/views'
 import { InboxFilter, useInboxes } from './InboxFilter'
@@ -56,5 +56,5 @@ export function ListTop({
 const useStyles = createStyles(() => ({
   top: { paddingTop: space(2.5), paddingBottom: space(4) },
   disabled: { opacity: 0.4 },
-  note: { paddingHorizontal: space(4), paddingTop: space(4) }
+  note: { paddingHorizontal: MARGIN, paddingTop: space(4) }
 }))

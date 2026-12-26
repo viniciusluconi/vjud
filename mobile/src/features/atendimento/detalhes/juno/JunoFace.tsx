@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 
 import { decorative } from '@/icons/Icon'
-import { createStyles, withAlpha } from '@/theme'
+import { createStyles } from '@/theme'
 import { JunoIcon } from './JunoIcon'
 
 /** JunoFace is her photo. */
@@ -21,6 +21,6 @@ const useStyles = createStyles((colors) => ({
   face: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundImage: `linear-gradient(135deg, ${withAlpha(colors.primary, 0.22)}, ${withAlpha(colors.success, 0.12)})`
+    backgroundColor: colors.tonal
   }
 }))

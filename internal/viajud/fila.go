@@ -34,7 +34,9 @@ type Case struct {
 	FilingMessage   *string `db:"mensagem_protocolo" json:"mensagem_protocolo"`
 	FilingSeen      bool    `db:"ciencia" json:"ciencia_protocolo"`
 	FilingUncertain bool    `db:"protocolo_incerto" json:"tem_protocolo_incerto"`
+	FiledVersion    *int    `db:"versao_protocolada" json:"-"`
 	DeadlineRunning bool    `db:"prazo_correndo" json:"prazo_correndo"`
+	DeadlineOpen    bool    `db:"prazo_aberto" json:"prazo_aberto"`
 	EprocWaived     bool    `db:"renuncia_eproc_atual" json:"-"`
 
 	Data          types.JSONText `db:"dados" json:"-"`
@@ -114,16 +116,21 @@ const caseQuery = `
 	SELECT p.id, p.sistema, p.numero, p.presente = 1 AS presente, p.status, COALESCE(p.mensagem, '') AS mensagem, p.bloqueado_por,
 		u.nome AS bloqueado_nome, p.bloqueado_em, p.visto_em, p.atualizado_em, p.versao, p.dados, p.resultado, p.arquivos,
 		COALESCE(p.assinatura, '') AS assinatura, p.assinatura_gerada, p.pasta, COALESCE(p.orientacao, '') AS orientacao,
-		t.estado AS estado_protocolo, t.recibo, t.mensagem AS mensagem_protocolo, COALESCE(t.ciencia, 0) = 1 AS ciencia,
+		t.estado AS estado_protocolo, t.recibo, t.mensagem AS mensagem_protocolo, t.versao AS versao_protocolada,
+		p.sistema = 'projudi' AND COALESCE(t.ciencia, 0) = 1 AS ciencia,
 		EXISTS (SELECT 1 FROM viajud.resumo_protocolos h WHERE h.processo_id = p.id AND h.estado = 'incerto') AS protocolo_incerto,
-		-- The app opened the notice but the filing or waiver did not finish: the deadline is running.
-		(EXISTS (SELECT 1 FROM viajud.protocolos_projudi x WHERE x.processo_id = p.id AND x.ciencia = 1 AND x.recibo IS NULL AND x.estado IN ('falhou', 'incerto'))
-			OR EXISTS (SELECT 1 FROM viajud.renuncias_projudi y WHERE y.processo_id = p.id AND y.ciencia = 1 AND y.recibo IS NULL AND y.estado IN ('falhou', 'incerto'))
-			OR EXISTS (SELECT 1 FROM viajud.protocolos_eproc z WHERE z.processo_id = p.id AND z.assinatura = p.assinatura AND p.presente = 1
-				AND z.ciencia = 1 AND z.recibo IS NULL AND z.estado IN ('falhou', 'incerto'))) AS prazo_correndo,
-		COALESCE((SELECT e.renuncia FROM viajud.protocolos_eproc e WHERE e.processo_id = p.id AND e.assinatura = p.assinatura), 0) = 1 AS renuncia_eproc_atual
+		-- The app opened the notice but the filing did not finish: the deadline is running. waiverSummary does the same for waivers.
+		COALESCE(p.presente = 1 AND t.ciencia = 1 AND t.recibo IS NULL AND t.estado IN ('falhou', 'incerto'), FALSE) AS prazo_correndo,
+		-- The petition was filed, but the court still had the notice in a complete reading made after it: some deadline stayed open.
+		COALESCE(p.presente = 1 AND t.recibo IS NOT NULL AND t.renuncia = 0 AND l.atualizado_em > t.atualizado_em, FALSE) AS prazo_aberto,
+		COALESCE(t.renuncia, 0) = 1 AS renuncia_eproc_atual
 	FROM viajud.processos p
-	LEFT JOIN viajud.resumo_protocolos t ON t.processo_id = p.id AND t.assinatura = p.assinatura
+	LEFT JOIN LATERAL (
+		SELECT versao, estado, ciencia, 0 AS renuncia, recibo, mensagem, atualizado_em FROM viajud.protocolos_projudi WHERE processo_id = p.id AND assinatura = p.assinatura
+		UNION ALL
+		SELECT versao, estado, ciencia, renuncia, recibo, mensagem, atualizado_em FROM viajud.protocolos_eproc WHERE processo_id = p.id AND assinatura = p.assinatura
+	) t ON TRUE
+	LEFT JOIN viajud.listas l ON l.sistema = p.sistema
 	LEFT JOIN viajud.usuarios u ON u.id = p.bloqueado_por`
 
 const waiverQuery = `
@@ -210,6 +217,11 @@ func (m *Manager) fill(c *Case, v view, history []Waiver) {
 			Deadline:         c.result.obj("prazo").str("termo_final_estimado"),
 		}
 	}
+	// On eproc a new version may close the deadline the filed one left open. Once there is work on it, its
+	// state is what matters and the petition already filed stays in the history.
+	if c.DeadlineOpen && isEproc(c.System) && (c.Status != statusConcluido || c.FiledVersion != nil && c.Version > *c.FiledVersion) {
+		c.FilingState, c.FilingReceipt, c.FilingMessage = nil, nil, nil
+	}
 }
 
 func parseFiles(raw []byte) []File {
@@ -237,10 +249,11 @@ func (m *Manager) hasPackage(folder *string) bool {
 	return err == nil && !st.IsDir()
 }
 
-// queue lists the cases the court showed at the last reading, without what was already filed or waived.
+// queue lists the cases the court showed at the last reading, without what was already waived, or filed
+// with no deadline left open.
 func (m *Manager) queue(systems []string, v view) ([]*Case, error) {
 	var rows []*Case
-	if err := m.db.Select(&rows, caseQuery+` WHERE p.sistema = ANY($1) AND p.presente = 1 AND t.recibo IS NULL ORDER BY array_position($1, p.sistema), p.id`, pq.Array(systems)); err != nil {
+	if err := m.db.Select(&rows, caseQuery+` WHERE p.sistema = ANY($1) AND p.presente = 1 ORDER BY array_position($1, p.sistema), p.id`, pq.Array(systems)); err != nil {
 		return nil, err
 	}
 	var ids []int64
@@ -255,7 +268,7 @@ func (m *Manager) queue(systems []string, v view) ([]*Case, error) {
 	}
 	out := make([]*Case, 0, len(rows))
 	for _, c := range rows {
-		if !dropWaived(c, waivers[c.ID]) {
+		if c.FilingReceipt != nil && !c.DeadlineOpen || !dropWaived(c, waivers[c.ID]) {
 			continue
 		}
 		m.fill(c, v, waivers[c.ID])
@@ -528,7 +541,8 @@ func (m *Manager) collection(folder *string) *Collection {
 // ListState is the state of a court list.
 type ListState struct {
 	Reading   bool            `json:"atualizando"`
-	UpdatedAt *time.Time      `json:"atualizado_em"`
+	UpdatedAt *time.Time      `json:"atualizado_em"` // last complete reading
+	TriedAt   *time.Time      `json:"tentativa_em"`
 	Message   *string         `json:"mensagem"`
 	Warnings  types.JSONText  `json:"avisos"`
 	Total     int             `json:"total"`
@@ -574,7 +588,7 @@ func (m *Manager) listStates(systems []System) (map[string]ListState, error) {
 		if len(r.Warnings) == 0 || r.Warnings.String() == "{}" {
 			r.Warnings = types.JSONText("[]")
 		}
-		out[s.ID] = ListState{Reading: s.Reading, UpdatedAt: r.UpdatedAt, Message: r.Message, Warnings: r.Warnings, Total: r.Total,
+		out[s.ID] = ListState{Reading: s.Reading, UpdatedAt: r.UpdatedAt, TriedAt: r.TriedAt, Message: r.Message, Warnings: r.Warnings, Total: r.Total,
 			Queue: m.queues.waiting(s.ID), Browser: s.Browser, Auto: m.autoReading(plan, s, r)}
 	}
 	return out, nil

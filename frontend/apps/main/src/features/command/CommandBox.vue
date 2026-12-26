@@ -6,26 +6,19 @@
     :filter-function="filterFunction"
     @update:open="onOpenChange"
     :class="[
-      'z-[51] !top-[44%] !w-[calc(100%-1.5rem)] !min-w-0 gap-0 rounded-lg border-border/80 bg-popover shadow-lg [&>button]:right-3 [&>button]:top-3 [&>button]:rounded-md [&>button]:bg-muted/70 [&>button]:opacity-60 [&>button]:hover:opacity-100',
+      'z-[51] !top-[44%] !w-[calc(100%-1.5rem)] !min-w-0',
       isMacroMode ? '!max-w-5xl' : '!max-w-2xl'
     ]"
-    command-class="rounded-lg bg-popover [&_[cmdk-input-wrapper]]:h-14 [&_[cmdk-input-wrapper]]:border-border/70 [&_[cmdk-input-wrapper]]:px-4 [&_[cmdk-input-wrapper]_svg]:text-muted-foreground [&_[cmdk-input]]:h-14 [&_[cmdk-input]]:pr-10 [&_[cmdk-input]]:text-base [&_[cmdk-group]]:py-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:pt-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-item]]:mx-0.5 [&_[cmdk-item]]:rounded-md [&_[cmdk-item]]:px-3 [&_[cmdk-item]]:py-2 [&_[cmdk-item]]:transition-colors [&_[cmdk-item]]:duration-150"
+    command-class="rounded-[18px] [&_[cmdk-input-wrapper]]:h-16 [&_[cmdk-input]]:h-16 [&_[cmdk-input]]:pr-12 [&_[cmdk-input]]:text-base"
   >
     <div
       v-if="breadcrumb"
-      class="flex items-center gap-2 border-b border-border/70 px-4 py-2 text-xs text-muted-foreground"
+      class="flex h-14 items-center gap-2 px-2.5"
     >
-      <button
-        type="button"
-        class="flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-muted hover:text-foreground"
-        @click="goBack"
-      >
-        <IconChevronLeft class="h-3.5 w-3.5" />
-        {{ $t('globals.messages.back') }}
-      </button>
-      <span class="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
-        {{ breadcrumb }}
-      </span>
+      <Button type="button" variant="ghost" size="icon" :aria-label="$t('globals.messages.back')" @click="goBack">
+        <IconArrowBack aria-hidden="true" />
+      </Button>
+      <span class="min-w-0 truncate text-base leading-6">{{ breadcrumb }}</span>
     </div>
 
     <CommandInput :placeholder="placeholder" :loading="loading" @keydown="onInputKeydown" />
@@ -59,13 +52,12 @@
             v-for="command in group.commands"
             :key="command.id"
             :value="command.id"
-            :class="['gap-2.5', { 'text-destructive': command.destructive }]"
-            @select="onSelect($event, command)"
+                        @select="onSelect($event, command)"
           >
             <component
               :is="command.icon"
               v-if="command.icon"
-              class="!h-4 !w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
             />
             <span class="min-w-0 truncate">{{ command.label }}</span>
             <span v-if="command.hint" class="min-w-0 truncate text-xs text-muted-foreground">
@@ -73,13 +65,13 @@
             </span>
             <span class="ml-auto flex shrink-0 items-center gap-1 pl-3">
               <template v-if="command.shortcut">
-                <kbd v-for="key in command.shortcut" :key="key" :class="KBD_CLASS">
+                <kbd v-for="key in command.shortcut" :key="key" :class="KEY_CAP">
                   {{ KEY_LABELS[key] || key }}
                 </kbd>
               </template>
               <IconChevronRight
                 v-if="command.group || command.navigateTo"
-                class="!h-4 !w-4 text-muted-foreground"
+                aria-hidden="true"
               />
             </span>
           </CommandItem>
@@ -88,22 +80,22 @@
     </CommandList>
 
     <div
-      class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 bg-muted/30 px-4 py-2"
+      class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-5 py-2.5"
     >
       <span class="flex items-center gap-1 text-xs text-muted-foreground">
-        <kbd :class="KBD_CLASS">Enter</kbd>
+        <kbd :class="KEY_CAP">Enter</kbd>
         {{ $t('globals.terms.select') }}
       </span>
       <span class="flex items-center gap-1 text-xs text-muted-foreground">
-        <kbd :class="KBD_CLASS">&uarr;&darr;</kbd>
+        <kbd :class="KEY_CAP">&uarr;&darr;</kbd>
         {{ $t('command.navigate') }}
       </span>
       <span class="flex items-center gap-1 text-xs text-muted-foreground">
-        <kbd :class="KBD_CLASS">Esc</kbd>
+        <kbd :class="KEY_CAP">Esc</kbd>
         {{ $t('globals.messages.close') }}
       </span>
       <span v-if="parent" class="flex items-center gap-1 text-xs text-muted-foreground">
-        <kbd :class="KBD_CLASS">Backspace</kbd>
+        <kbd :class="KEY_CAP">Backspace</kbd>
         {{ $t('globals.messages.back') }}
       </span>
     </div>
@@ -112,15 +104,15 @@
 </template>
 
 <script setup>
-const KBD_CLASS =
-  'inline-flex h-5 items-center rounded-sm border bg-background px-1.5 font-mono text-xs font-medium text-foreground shadow-sm'
+import { KEY_CAP } from '@shared-ui/lib/surfaces.js'
 const ASYNC_SEARCH_DEBOUNCE = 250
 
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
-import IconChevronLeft from '~icons/material-symbols/chevron-left-outline'
-import IconChevronRight from '~icons/material-symbols/chevron-right-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
+import IconChevronRight from '~icons/material-symbols/chevron-right-outline-rounded'
+import { Button } from '@shared-ui/components/ui/button'
 import {
   CommandDialog,
   CommandEmpty,

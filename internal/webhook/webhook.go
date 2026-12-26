@@ -115,7 +115,8 @@ func New(opts Opts) (*Manager, error) {
 
 	transport := ssrf.NewTransport(opts.DialControl, 3*time.Second)
 	transport.TLSHandshakeTimeout = 3 * time.Second
-	transport.ResponseHeaderTimeout = 3 * time.Second
+	// A slow answer is still an answer: giving up on it sooner would deliver the same event again.
+	transport.ResponseHeaderTimeout = opts.Timeout
 
 	return &Manager{
 		q:             q,
@@ -192,7 +193,7 @@ func (m *Manager) Create(webhook models.Webhook) (models.Webhook, error) {
 			return models.Webhook{}, envelope.NewError(envelope.ConflictError, m.i18n.T("globals.messages.errorAlreadyExists"), nil)
 		}
 		m.lo.Error("error inserting webhook", "error", err)
-		return models.Webhook{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Webhook{}, dbutil.WriteError(m.i18n, err)
 	}
 
 	// Decrypt secret before returning (ignore errors as non-critical)
@@ -225,7 +226,7 @@ func (m *Manager) Update(id int, webhook models.Webhook) (models.Webhook, error)
 
 	if err := m.q.UpdateWebhook.Get(&result, id, webhook.Name, webhook.URL, pq.Array(webhook.Events), encryptedSecret, webhook.IsActive); err != nil {
 		m.lo.Error("error updating webhook", "error", err)
-		return models.Webhook{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Webhook{}, dbutil.WriteError(m.i18n, err)
 	}
 
 	// Decrypt secret before returning (ignore errors as non-critical)
@@ -248,7 +249,7 @@ func (m *Manager) Toggle(id int) (models.Webhook, error) {
 	var result models.Webhook
 	if err := m.q.ToggleWebhook.Get(&result, id); err != nil {
 		m.lo.Error("error toggling webhook", "error", err)
-		return models.Webhook{}, envelope.NewError(envelope.GeneralError, m.i18n.T("globals.messages.somethingWentWrong"), nil)
+		return models.Webhook{}, dbutil.WriteError(m.i18n, err)
 	}
 	return result, nil
 }
@@ -260,14 +261,19 @@ func (m *Manager) SendTestWebhook(id int) error {
 		return envelope.NewError(envelope.NotFoundError, m.i18n.T("globals.messages.notFound"), nil)
 	}
 
-	m.deliverSingleWebhook(webhook, DeliveryTask{
+	status, err := m.deliverSingleWebhook(webhook, DeliveryTask{
 		Event: models.EventWebhookTest,
 		Payload: map[string]any{
 			"id":   webhook.ID,
 			"name": webhook.Name,
 		},
 	})
-
+	if err != nil {
+		return envelope.NewError(envelope.GeneralError, m.i18n.T("webhook.testUnreachable"), nil)
+	}
+	if !succeeded(status) {
+		return envelope.NewError(envelope.GeneralError, m.i18n.Ts("webhook.testRefused", "status", strconv.Itoa(status)), nil)
+	}
 	return nil
 }
 
@@ -386,8 +392,11 @@ func (m *Manager) deliverWebhook(task DeliveryTask) {
 	}
 }
 
-// deliverSingleWebhook delivers a webhook to a single endpoint.
-func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask) {
+// succeeded reports whether an endpoint's answer means that it took the delivery.
+func succeeded(status int) bool { return status >= 200 && status < 300 }
+
+// deliverSingleWebhook delivers a webhook to a single endpoint and returns the status it answered with.
+func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask) (int, error) {
 	if task.body == nil {
 		basePayload := map[string]any{
 			"event":     task.Event,
@@ -398,7 +407,7 @@ func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask
 		body, err := json.Marshal(basePayload)
 		if err != nil {
 			m.lo.Error("error marshaling webhook payload", "webhook_id", webhook.ID, "event", task.Event, "error", err)
-			return
+			return 0, err
 		}
 		task.body = body
 		task.deliveryID = uuid.NewString()
@@ -410,7 +419,7 @@ func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask
 	req, err := http.NewRequest("POST", webhook.URL, bytes.NewReader(payloadBytes))
 	if err != nil {
 		m.lo.Error("error creating webhook request", "webhook_id", webhook.ID, "url", webhook.URL, "event", task.Event, "error", err)
-		return
+		return 0, err
 	}
 
 	// Set headers
@@ -445,7 +454,7 @@ func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask
 			"attempt", task.attempt,
 			"error", err)
 		m.retryLater(webhook, task)
-		return
+		return 0, err
 	}
 	defer resp.Body.Close()
 
@@ -456,10 +465,7 @@ func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask
 		responseBody = []byte(fmt.Sprintf("Error reading response: %v", err))
 	}
 
-	// Check if delivery was successful (2xx status codes)
-	success := resp.StatusCode >= 200 && resp.StatusCode < 300
-
-	if success {
+	if succeeded(resp.StatusCode) {
 		m.lo.Info("webhook delivered successfully",
 			"webhook_id", webhook.ID,
 			"event", task.Event,
@@ -478,6 +484,7 @@ func (m *Manager) deliverSingleWebhook(webhook models.Webhook, task DeliveryTask
 			m.retryLater(webhook, task)
 		}
 	}
+	return resp.StatusCode, nil
 }
 
 func (m *Manager) retryDelay(attempt int) time.Duration {

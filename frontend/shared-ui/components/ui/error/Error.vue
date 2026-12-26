@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import IconWarning from '~icons/material-symbols/warning-outline'
+import IconWarning from '~icons/material-symbols/warning-outline-rounded'
 import { Alert, AlertDescription, AlertTitle } from '@shared-ui/components/ui/alert'
 
 defineProps({

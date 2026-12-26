@@ -1,17 +1,17 @@
 <template>
-  <div class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2">
+  <div class="flex h-16 shrink-0 items-center gap-2 border-b border-border px-2.5">
     <!-- No inbox sidebar anymore: go back to the conversation list instead. -->
     <Button
       variant="ghost"
       size="icon"
       as-child
-      class="shrink-0 text-muted-foreground max-lg:size-11"
+      class="shrink-0 max-lg:size-11"
     >
       <router-link :to="backTarget" :aria-label="t('globals.messages.back')">
         <IconArrowBack aria-hidden="true" />
       </router-link>
     </Button>
-    <h1 class="ui-heading min-w-0 truncate">{{ t('globals.terms.search') }}</h1>
+    <h1 class="min-w-0 truncate text-base font-normal leading-6">{{ t('globals.terms.search') }}</h1>
   </div>
 </template>
 
@@ -19,7 +19,7 @@
 import { computed } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import IconArrowBack from '~icons/material-symbols/arrow-back-outline'
+import IconArrowBack from '~icons/material-symbols/arrow-back-outline-rounded'
 import { Button } from '@shared-ui/components/ui/button'
 import { useIsMobile } from '@shared-ui/composables'
 

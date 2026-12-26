@@ -212,6 +212,6 @@ const useStyles = createStyles((colors) => ({
     height: 0.5,
     marginLeft: 72,
     marginRight: space(4),
-    backgroundColor: colors.input
+    backgroundColor: colors.border
   }
 }))

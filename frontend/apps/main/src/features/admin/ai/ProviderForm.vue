@@ -7,7 +7,7 @@
     <CardContent>
       <form @submit="onSubmit" novalidate class="provider-form space-y-6 w-full">
         <div class="space-y-2">
-          <p class="text-sm font-medium leading-none">{{ t('admin.ai.preset') }}</p>
+          <p class="text-sm font-semibold tracking-label text-muted-foreground">{{ t('admin.ai.preset') }}</p>
           <Select v-model="selectedPreset" @update:modelValue="applyPreset">
             <SelectTrigger>
               <SelectValue :placeholder="t('globals.terms.custom')" />

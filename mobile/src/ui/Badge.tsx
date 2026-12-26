@@ -1,17 +1,16 @@
 import { useWindowDimensions, View } from 'react-native'
 
 import { Icon, type IconName } from '@/icons/Icon'
-import { createStyles, space, withAlpha, type ColorName } from '@/theme'
-import { fixedColors, shadows } from '@/theme/effects'
+import { createStyles, space, type TextColor } from '@/theme'
 import { MAX_FONT_SCALE, Text } from './Text'
 
 export type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'success' | 'outline'
 
-const FOREGROUND: Record<BadgeVariant, ColorName> = {
+const FOREGROUND: Record<BadgeVariant, TextColor> = {
   default: 'primaryForeground',
   secondary: 'secondaryForeground',
   destructive: 'destructiveForeground',
-  success: 'success',
+  success: 'successText',
   outline: 'foreground'
 }
 
@@ -49,14 +48,14 @@ export function UnreadBadge({ count }: { count: number }) {
   const size = 18 * Math.min(fontScale, MAX_FONT_SCALE)
   return (
     <View style={[styles.unread, { minWidth: size, minHeight: size }]}>
-      <Text size="xs" tabular style={styles.unreadText}>
+      <Text size="xs" weight="semibold" color="successForeground" tabular>
         {countText(count)}
       </Text>
     </View>
   )
 }
 
-const useStyles = createStyles((colors, theme) => ({
+const useStyles = createStyles((colors) => ({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -69,13 +68,10 @@ const useStyles = createStyles((colors, theme) => ({
     borderColor: 'transparent'
   },
   small: { minHeight: 18, paddingHorizontal: space(1.5) },
-  default: { backgroundColor: colors.primary, boxShadow: shadows.small },
+  default: { backgroundColor: colors.primary },
   secondary: { backgroundColor: colors.secondary },
-  destructive: { backgroundColor: colors.destructive, boxShadow: shadows.small },
-  success: {
-    backgroundColor: withAlpha(colors.success, 0.1),
-    borderColor: withAlpha(colors.success, 0.3)
-  },
+  destructive: { backgroundColor: colors.destructive },
+  success: { backgroundColor: colors.successSoft },
   outline: { borderColor: colors.border },
   unread: {
     alignItems: 'center',
@@ -83,7 +79,5 @@ const useStyles = createStyles((colors, theme) => ({
     paddingHorizontal: space(1),
     borderRadius: 999,
     backgroundColor: colors.success
-  },
-  // White, as in the web, except over the light green of the dark theme, where it could not be read.
-  unreadText: { color: theme.scheme === 'dark' ? colors.successForeground : fixedColors.white }
+  }
 }))

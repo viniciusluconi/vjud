@@ -14,7 +14,7 @@
     </div>
 
     <div class="space-y-2">
-      <p :id="typeId" class="text-sm font-medium">{{ t('viajud.filing.projudi.type') }}</p>
+      <p :id="typeId" class="text-sm font-semibold">{{ t('viajud.filing.projudi.type') }}</p>
       <ComboBox
         v-model="item.tipo"
         align="start"
@@ -97,7 +97,7 @@
 <script setup>
 import { onBeforeUnmount, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-outline'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
 import api from '@main/api/viajud'
 import { Button } from '@shared-ui/components/ui/button'
 import ComboBox from '@shared-ui/components/ui/combobox/ComboBox.vue'

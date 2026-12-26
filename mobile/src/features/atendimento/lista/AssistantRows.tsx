@@ -97,7 +97,7 @@ function AssistantRow({
             <>
               {pending ? (
                 <View style={styles.pending}>
-                  <Text size="xs" weight="medium" color="primary" numberOfLines={1}>
+                  <Text size="xs" weight="medium" color="tonalForeground" numberOfLines={1}>
                     {t('aiThread.pendingCount', pending)}
                   </Text>
                 </View>
@@ -119,6 +119,6 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: space(1.5),
     borderRadius: 999,
-    backgroundColor: colors.accent
+    backgroundColor: colors.tonal
   }
 }))

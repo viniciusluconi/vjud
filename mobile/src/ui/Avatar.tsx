@@ -7,8 +7,8 @@ import type { Availability } from '@/api/types/account'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { avatarColor } from '@/lib/avatar'
+import { useBackOnline } from '@/realtime/network'
 import { createStyles, useTheme, type ColorName } from '@/theme'
-import { fixedColors } from '@/theme/effects'
 
 interface Props {
   /** The name shown beside it, which picks the placeholder's colour. */
@@ -28,6 +28,7 @@ export function Avatar({ name, uri, size = 40, group, assistant, presence, style
   const styles = useStyles()
   const { colors } = useTheme()
   const [broken, setBroken] = useState('')
+  useBackOnline(() => setBroken(''))
   const { surface, content } = avatarColor(name)
   const source = uri && broken !== uri ? fileSource(uri) : null
   // The robot fills more of the smallest circle, where half of it could not be told. The others are as in WhatsApp Web.
@@ -39,12 +40,12 @@ export function Avatar({ name, uri, size = 40, group, assistant, presence, style
           styles.circle,
           {
             borderRadius: size / 2,
-            backgroundColor: assistant ? fixedColors.assistant : colors[surface]
+            backgroundColor: assistant ? colors.primary : colors[surface]
           }
         ]}
       >
         {assistant ? (
-          <Icon name="smart-toy-outline-rounded" size={icon} tint={fixedColors.white} />
+          <Icon name="smart-toy-outline-rounded" size={icon} color="primaryForeground" />
         ) : (
           <Icon name={group ? 'group-rounded' : 'person-rounded'} size={icon} color={content} />
         )}

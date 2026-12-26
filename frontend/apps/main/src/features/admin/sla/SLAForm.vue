@@ -5,7 +5,7 @@
         <FormItem>
           <FormLabel>{{ t('globals.terms.name') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="140" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -15,7 +15,7 @@
         <FormItem>
           <FormLabel>{{ t('globals.terms.description') }}</FormLabel>
           <FormControl>
-            <Input type="text" placeholder="" v-bind="componentField" />
+            <Input maxlength="300" type="text" placeholder="" v-bind="componentField" />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -93,19 +93,19 @@
           <CardHeader class="flex-row items-center justify-between gap-3 space-y-0 p-4 pb-4 sm:p-5 sm:pb-4">
             <div class="flex min-w-0 items-center gap-3">
               <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+                class="flex size-10 shrink-0 items-center justify-center rounded-full"
                 :class="
                   notification.type === 'warning'
-                    ? 'bg-warning/10 text-warning-600'
-                    : 'bg-destructive/10 text-destructive'
+                    ? 'bg-warning-soft text-warning'
+                    : 'bg-destructive-soft text-destructive'
                 "
               >
                 <IconError
                   v-if="notification.type === 'warning'"
-                  class="h-4 w-4"
+                  class="size-5"
                   aria-hidden="true"
                 />
-                <IconTimer v-else class="h-4 w-4" aria-hidden="true" />
+                <IconTimer v-else class="size-5" aria-hidden="true" />
               </span>
               <div class="min-w-0 space-y-1">
                 <h4 class="ui-subheading">
@@ -240,9 +240,9 @@
       <!-- Empty State -->
       <div
         v-else
-        class="flex flex-col items-center justify-center p-8 space-y-3 rounded-md bg-muted/30 border border-dashed"
+        class="flex flex-col items-center justify-center space-y-3 rounded-lg bg-muted p-8"
       >
-        <IconNotifications class="w-8 h-8 text-muted-foreground" />
+        <IconNotifications class="size-8 text-muted-foreground" aria-hidden="true" />
         <p class="ui-description">{{ t('admin.sla.noAlertsConfigured') }}</p>
       </div>
     </div>
@@ -261,11 +261,11 @@ import { useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema'
 import { Button } from '@shared-ui/components/ui/button'
-import IconAdd from '~icons/material-symbols/add-outline'
-import IconClose from '~icons/material-symbols/close-outline'
-import IconError from '~icons/material-symbols/error-outline'
-import IconNotifications from '~icons/material-symbols/notifications-outline'
-import IconTimer from '~icons/material-symbols/timer-outline'
+import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconClose from '~icons/material-symbols/close-outline-rounded'
+import IconError from '~icons/material-symbols/error-outline-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconTimer from '~icons/material-symbols/timer-outline-rounded'
 import {
   FormControl,
   FormField,

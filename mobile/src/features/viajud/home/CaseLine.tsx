@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 
-import { createStyles, greyFill, space, type ColorName } from '@/theme'
+import { createStyles, greyFill, space, type TextColor } from '@/theme'
 import { Text } from '@/ui/Text'
 import { openCase } from '../actions'
 
@@ -23,7 +23,7 @@ export function CaseLine({
   number: string
   lead: string
   /** Of `lead`. */
-  color: ColorName
+  color: TextColor
   text: string
   leading?: ReactNode
   /** Beside the number, in muted text. */

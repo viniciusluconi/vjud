@@ -136,7 +136,7 @@
 
 <script setup>
 import { ref, useId } from 'vue'
-import IconEdit from '~icons/material-symbols/edit-outline'
+import IconEdit from '~icons/material-symbols/edit-outline-rounded'
 import * as z from 'zod'
 import { Input } from '@shared-ui/components/ui/input'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
@@ -167,7 +167,8 @@ const props = defineProps({
     default: false
   }
 })
-const emit = defineEmits(['update:setattributes'])
+// Only what changed; null removes a value. The server merges it with what it has.
+const emit = defineEmits(['change'])
 const { t } = useI18n()
 const editorId = useId()
 const INPUT_TYPES = { text: 'text', number: 'number', date: 'date', link: 'url' }
@@ -261,16 +262,12 @@ const saveAttribute = (key, value = editingValue.value) => {
     return
   }
 
-  const updatedAttributes = { ...(props.customAttributes || {}) }
-  updatedAttributes[attribute.key] = value
-  emit('update:setattributes', updatedAttributes)
+  emit('change', { [attribute.key]: value })
   cancelEditing()
 }
 
 const deleteAttribute = (attribute) => {
-  const updatedAttributes = { ...(props.customAttributes || {}) }
-  delete updatedAttributes[attribute.key]
-  emit('update:setattributes', updatedAttributes)
+  emit('change', { [attribute.key]: null })
   if (editingAttributeKey.value === attribute.key) cancelEditing()
 }
 </script>

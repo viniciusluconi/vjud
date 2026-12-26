@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -122,16 +123,17 @@ func (c *ClaudeCodeClient) SendChatCompletion(ctx context.Context, payload model
 		return empty, err
 	}
 
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, claudeCodeTimeout)
-		defer cancel()
-	}
 	select {
 	case c.slots <- struct{}{}:
 		defer func() { <-c.slots }()
 	case <-ctx.Done():
 		return empty, ctx.Err()
+	}
+	// The wait for a slot does not count: those who hold them are bounded too.
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, claudeCodeTimeout)
+		defer cancel()
 	}
 
 	// A throwaway home and working directory: no settings, memory or history carry between runs.
@@ -321,13 +323,17 @@ func claudeCodeError(r claudeCodeResult) error {
 	if msg == "" {
 		msg = r.Subtype
 	}
-	switch r.APIErrorStatus {
-	case 401:
+	switch status := r.APIErrorStatus; {
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
 		return fmt.Errorf("%w: %s", ErrInvalidAPIKey, msg)
-	case 429:
+	case status == http.StatusPaymentRequired:
+		return fmt.Errorf("%w: %s", ErrNoCredit, msg)
+	case status == http.StatusTooManyRequests:
 		return fmt.Errorf("%w: %s", ErrRateLimited, msg)
+	case status >= http.StatusInternalServerError:
+		return fmt.Errorf("%w: %s", ErrProviderUnavailable, msg)
 	}
-	return fmt.Errorf("claude code: %s", msg)
+	return fmt.Errorf("claude code: %w", &refusedError{status: r.APIErrorStatus, message: msg})
 }
 
 func parseClaudeCodeResult(r claudeCodeResult, structured bool) (models.ChatCompletionResult, error) {

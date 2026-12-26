@@ -79,14 +79,14 @@ type apnsPayload struct {
 
 var errDeviceGone = errors.New("the phone no longer receives notifications of the app")
 
-// apnsTypeKeys are the texts of the notification settings, which name each kind of notice without
+// apnsTypeKeys are mostly the texts of the notification settings, which name each kind of notice without
 // saying anything about the case, the people or the conversation.
 var apnsTypeKeys = map[nmodels.NotificationType]string{
 	nmodels.NotificationTypeAssignment:             "notification.type.assignment",
 	nmodels.NotificationTypeMention:                "notification.type.mention",
 	nmodels.NotificationTypeConversationReopened:   "notification.type.conversationReopened",
-	nmodels.NotificationTypeNewReply:               "notification.type.newReply",
-	nmodels.NotificationTypeNewReplyParticipating:  "notification.type.newReplyParticipating",
+	nmodels.NotificationTypeNewReply:               "notification.newMessageOnPhone",
+	nmodels.NotificationTypeNewReplyParticipating:  "notification.newMessageOnPhone",
 	nmodels.NotificationTypeSLAFirstResponseWarn:   "notification.type.slaFirstResponseWarning",
 	nmodels.NotificationTypeSLAFirstResponseBreach: "notification.type.slaFirstResponseBreach",
 	nmodels.NotificationTypeSLANextResponseWarn:    "notification.type.slaNextResponseWarning",

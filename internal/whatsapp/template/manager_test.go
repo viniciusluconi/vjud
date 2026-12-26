@@ -12,7 +12,6 @@ import (
 	"github.com/abhinavxd/libredesk/internal/whatsapp"
 	"github.com/abhinavxd/libredesk/internal/whatsapp/template/models"
 	"github.com/jmoiron/sqlx"
-	"github.com/knadh/go-i18n"
 	"github.com/zerodha/logf"
 )
 
@@ -149,7 +148,7 @@ func TestCreateMarksRejectedWhenSubmissionCannotBeBuilt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if created.Status != models.StatusRejected || !strings.Contains(created.RejectionReason.String, "could not build") {
+	if created.Status != models.StatusRejected || created.RejectionReason.String != m.i18n.T("admin.whatsappTemplates.error.sampleMissing") {
 		t.Fatalf("unexpected template: %+v", created)
 	}
 }
@@ -181,7 +180,7 @@ func TestCreateWhenAccountCannotBeResolved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if created.Status != models.StatusRejected || !strings.Contains(created.RejectionReason.String, "resolve WhatsApp account") {
+	if created.Status != models.StatusRejected || created.RejectionReason.String != m.i18n.T("globals.messages.somethingWentWrong") {
 		t.Fatalf("unexpected template: %+v", created)
 	}
 }
@@ -826,18 +825,22 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 	}
 }
 
-func TestSubmitErrReason(t *testing.T) {
-	if got := submitErrReason(nil); got != "" {
-		t.Fatalf("expected an empty reason, got %q", got)
-	}
-	if got := submitErrReason(&whatsapp.MetaAPIError{Message: "raw", UserMsg: "friendly"}); got != "friendly" {
-		t.Fatalf("expected the user message, got %q", got)
-	}
-	if got := submitErrReason(&whatsapp.MetaAPIError{Message: "raw"}); got != "raw" {
-		t.Fatalf("expected the raw message, got %q", got)
-	}
-	if got := submitErrReason(context.Canceled); got != context.Canceled.Error() {
-		t.Fatalf("unexpected reason %q", got)
+func TestRefusalReason(t *testing.T) {
+	texts := testutil.NewI18n(t)
+	m := &Manager{i18n: texts}
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"Meta says what to change": {&whatsapp.MetaAPIError{Code: 100, Message: "raw", UserMsg: "friendly"}, "friendly"},
+		"a code we know":           {&whatsapp.MetaAPIError{Code: 190, Message: "raw"}, texts.T("conversation.whatsapp.error.accessRefused")},
+		"another code":             {&whatsapp.MetaAPIError{Code: 100, Message: "raw"}, texts.Ts("admin.whatsappTemplates.error.metaRefused", "code", "100")},
+		"trouble at Meta":          {&whatsapp.MetaAPIError{Code: 2, Message: "raw"}, texts.T("admin.whatsappTemplates.error.metaUnreachable")},
+		"nobody answered":          {context.DeadlineExceeded, texts.T("admin.whatsappTemplates.error.metaUnreachable")},
+	} {
+		if got := m.refusalReason(tc.err); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
 	}
 }
 
@@ -864,7 +867,7 @@ func testManager(t *testing.T, handler http.HandlerFunc) (*Manager, *sqlx.DB) {
 		client = whatsapp.New(testLogger())
 	}
 
-	m, err := New(Opts{Lo: testLogger(), DB: db, I18n: testI18n(t), Client: client, Resolver: stubResolver{}})
+	m, err := New(Opts{Lo: testLogger(), DB: db, I18n: testutil.NewI18n(t), Client: client, Resolver: stubResolver{}})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -902,15 +905,6 @@ func testLogger() *logf.Logger {
 	return &l
 }
 
-func testI18n(t *testing.T) *i18n.I18n {
-	t.Helper()
-	i, err := i18n.New([]byte(`{"_.code":"en","_.name":"English","globals.messages.somethingWentWrong":"Something went wrong","globals.messages.notFound":"Not found","globals.messages.errorAlreadyExists":"Already exists"}`))
-	if err != nil {
-		t.Fatalf("i18n: %v", err)
-	}
-	return i
-}
-
 // managerOnClosedDB builds a manager whose statements are prepared and then invalidated.
 func managerOnClosedDB(t *testing.T) *Manager {
 	t.Helper()
@@ -920,7 +914,7 @@ func managerOnClosedDB(t *testing.T) *Manager {
 	client := whatsapp.New(testLogger())
 	client.SetBaseURL(srv.URL)
 
-	m, err := New(Opts{Lo: testLogger(), DB: db, I18n: testI18n(t), Client: client, Resolver: stubResolver{}})
+	m, err := New(Opts{Lo: testLogger(), DB: db, I18n: testutil.NewI18n(t), Client: client, Resolver: stubResolver{}})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

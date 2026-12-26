@@ -231,8 +231,15 @@ func (m *Manager) scheduleReturn(conv cmodels.Conversation, a models.Assistant, 
 }
 
 // sweepSchedules moves due schedules to preparation and queues the conversations whose returns
-// or corrected confirmations wait to be written.
+// or corrected confirmations wait to be written, and those with a decision of the team to act on.
 func (m *Manager) sweepSchedules() {
+	var decided []int
+	if err := m.db.Select(&decided, sqlDecisionsToApply); err != nil {
+		m.lo.Error("error fetching ai decisions to apply", "error", err)
+	}
+	for _, convID := range decided {
+		m.resumeDecision(convID)
+	}
 	var due []string
 	if err := m.q.GetDueThreadSchedules.Select(&due); err != nil {
 		m.lo.Error("error fetching due ai schedules", "error", err)
@@ -256,7 +263,7 @@ func (m *Manager) sweepSchedules() {
 			m.closeUnpreparable(msg, reason)
 			continue
 		}
-		m.enqueue(convID)
+		m.enqueueIdle(convID)
 	}
 }
 
@@ -378,6 +385,14 @@ func (m *Manager) prepareReturn(ctx context.Context, conv cmodels.Conversation, 
 	defer cancel()
 	m.lo.Info("ai paced: preparing return", "conversation_uuid", conv.UUID, "thread_uuid", src.UUID, "kind", src.Kind)
 	answer, err := m.ai.RunAgentWithTools(runCtx, m.pacedSystemPrompt(a, now, cal), history, m.maxSteps, tctx, a.ToolIDs, false, false, tools)
+	if ctx.Err() != nil {
+		// The app is stopping: the sweeper prepares it after the restart.
+		return
+	}
+	if fresh, ferr := m.GetThreadMessage(src.UUID); ferr == nil && fresh.Status != src.Status {
+		m.lo.Info("ai paced: return cancelled while it was written", "conversation_uuid", conv.UUID, "thread_uuid", src.UUID, "status", fresh.Status)
+		return
+	}
 	if err != nil {
 		m.lo.Error("error preparing ai return", "conversation_uuid", conv.UUID, "thread_uuid", src.UUID, "error", err)
 		m.prepareFailed(conv, a, src, meta)
@@ -427,11 +442,14 @@ func (m *Manager) prepareReturn(ctx context.Context, conv cmodels.Conversation, 
 		subject = schedMeta.Subject
 	}
 	confirm := threadMeta{
-		Contact:        threadContactOf(conv, ""),
-		Subject:        subject,
-		Parts:          parts,
-		PreparedLastID: m.latestPublicMessageID(conv.UUID),
-		WindowNote:     m.windowNote(conv, a),
+		Contact:    threadContactOf(conv, ""),
+		Subject:    subject,
+		Parts:      parts,
+		WindowNote: m.windowNote(conv, a),
+	}
+	// What was said while the message was written is not in it.
+	if last := lastPublic(msgs); last != nil {
+		confirm.PreparedLastID = last.ID
 	}
 	if sched.Kind == threadKindSchedule {
 		confirm.ScheduleUUID = sched.UUID

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { AccordionHeader, AccordionTrigger } from 'radix-vue'
-import IconExpandMore from '~icons/material-symbols/expand-more'
+import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import { cn } from '../../../lib/utils'
 
 const props = defineProps({
@@ -23,7 +23,7 @@ const delegatedProps = computed(() => {
       v-bind="delegatedProps"
       :class="
         cn(
-          'flex flex-1 items-center justify-between py-4 text-sm font-medium transition-colors hover:underline [&[data-state=open]>svg]:rotate-180',
+          'flex flex-1 items-center justify-between py-4 text-left text-sm font-semibold tracking-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180',
           props.class
         )
       "
@@ -31,7 +31,7 @@ const delegatedProps = computed(() => {
       <slot />
       <slot name="icon">
         <IconExpandMore
-          class="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
+          class="size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none"
         />
       </slot>
     </AccordionTrigger>

@@ -89,7 +89,7 @@ describe('WhatsApp template management', () => {
       .find('button[role="combobox"]')
       .focus()
       .type('{downarrow}')
-    cy.contains('[role="option"]', /^\s*TEXT\s*$/).click()
+    cy.contains('[role="option"]', /^\s*Text\s*$/).click()
     field('Header text').type('QA header')
     field('Body text')
       .clear()

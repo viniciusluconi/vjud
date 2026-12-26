@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ const (
 	defaultAnthropicModel     = "claude-opus-5-5"
 	defaultAnthropicMaxTokens = 16000
 	defaultAnthropicEffort    = "medium"
+
+	// claudeTimeout bounds a reply and its retries, except those of the document runs.
+	claudeTimeout = 3 * time.Minute
 
 	// anthropicAssistantKey wraps a Claude assistant turn stored in the first tool call's
 	// ExtraContent, so the next request of the tool loop replays it byte for byte.
@@ -81,6 +85,8 @@ type AnthropicClient struct {
 	now func() time.Time
 	// stream reads the reply as it is written: a long document outlives the API's limit for a single response.
 	stream bool
+	// timeout bounds a request and its retries; 0 leaves it to the context.
+	timeout time.Duration
 }
 
 // NewAnthropicClient builds a Claude client from the provider config.
@@ -141,11 +147,42 @@ func (a *AnthropicClient) SendChatCompletion(ctx context.Context, payload models
 	}
 	a.lo.Debug("claude request", "model", params.Model, "messages", len(params.Messages), "tools", len(params.Tools), "system_blocks", len(params.System))
 
+	if a.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, a.timeout)
+		defer cancel()
+	}
 	resp, err := a.send(ctx, params, payload.OnText)
 	if err != nil {
-		return models.ChatCompletionResult{}, err
+		return models.ChatCompletionResult{}, claudeError(err)
 	}
 	return a.parseResponse(resp, now)
+}
+
+// claudeError tells what kind of problem an error of Claude's API is, as the other clients do.
+func claudeError(err error) error {
+	var kind error
+	if apiErr, ok := errors.AsType[*anthropic.Error](err); ok {
+		// An error in the middle of a reply has the status of the reply, 200, and only its type says what happened.
+		switch status, what := apiErr.StatusCode, string(apiErr.Type()); {
+		case status == http.StatusPaymentRequired, what == "billing_error", strings.Contains(strings.ToLower(apiErr.Message), "credit balance"):
+			kind = ErrNoCredit
+		case status == http.StatusUnauthorized, status == http.StatusForbidden, what == "authentication_error", what == "permission_error":
+			kind = ErrInvalidAPIKey
+		case status == http.StatusTooManyRequests, what == "rate_limit_error":
+			kind = ErrRateLimited
+		case status >= http.StatusInternalServerError, what == "api_error", what == "overloaded_error", what == "timeout_error":
+			kind = ErrProviderUnavailable
+		case status == http.StatusBadRequest, status == http.StatusRequestEntityTooLarge:
+			kind = ErrRequestRefused
+		}
+	} else if _, ok := errors.AsType[*url.Error](err); ok {
+		kind = ErrProviderUnavailable
+	}
+	if kind == nil {
+		return err
+	}
+	return fmt.Errorf("%w: %w", kind, err)
 }
 
 func (a *AnthropicClient) send(ctx context.Context, params anthropic.BetaMessageNewParams, onText func(string)) (*anthropic.BetaMessage, error) {
@@ -463,9 +500,9 @@ func (a *AnthropicClient) parseResponse(resp *anthropic.BetaMessage, now time.Ti
 
 	switch resp.StopReason {
 	case anthropic.BetaStopReasonRefusal:
-		return models.ChatCompletionResult{}, fmt.Errorf("claude declined the request (%s)", resp.StopDetails.Category)
+		return models.ChatCompletionResult{}, fmt.Errorf("%w (%s)", ErrDeclined, resp.StopDetails.Category)
 	case anthropic.BetaStopReasonMaxTokens:
-		return models.ChatCompletionResult{}, fmt.Errorf("claude reply hit the max_tokens limit (%d output tokens)", resp.Usage.OutputTokens)
+		return models.ChatCompletionResult{}, fmt.Errorf("%w (%d output tokens)", ErrReplyTooLong, resp.Usage.OutputTokens)
 	}
 
 	var texts []string
@@ -527,7 +564,10 @@ func (m *Manager) newProviderClient(cfg models.ProviderConfig) ProviderClient {
 	case ProviderClaudeCode:
 		return NewClaudeCodeClient(cfg, m.lo, m.WorkspaceLocation())
 	case ProviderAnthropic:
-		return NewAnthropicClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())
+		// Thinking before answering may take longer than the minute the shared client waits for a whole reply.
+		c := NewAnthropicClient(cfg, m.lo, m.transcriptionHTTPClient, m.WorkspaceLocation())
+		c.stream, c.timeout = true, claudeTimeout
+		return c
 	}
 	return NewOpenAIClient(cfg, m.lo, m.providerHTTPClient, m.WorkspaceLocation())
 }

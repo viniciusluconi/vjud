@@ -9,9 +9,9 @@
     :aria-label="label"
     role="img"
   />
-  <IconProgressActivity
+  <SpinnerRing
     v-if="!ready"
-    class="size-6 animate-spin text-muted-foreground"
+    class="size-6 text-muted-foreground"
     :aria-label="label"
     role="img"
   />
@@ -19,8 +19,8 @@
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
-import IconProgressActivity from '~icons/material-symbols/progress-activity-outline'
 import { drawPage, openPdf, scaleForWidth } from './pdf'
+import { SpinnerRing } from '@shared-ui/components/ui/spinner'
 
 // The classes size the canvas, not the spinner.
 defineOptions({ inheritAttrs: false })

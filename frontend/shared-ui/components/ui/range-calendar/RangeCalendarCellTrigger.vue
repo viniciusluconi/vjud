@@ -2,7 +2,6 @@
 import { reactiveOmit } from "@vueuse/core";
 import { RangeCalendarCellTrigger, useForwardProps } from "reka-ui";
 import { cn } from '@shared-ui/lib/utils';
-import { buttonVariants } from '@shared-ui/components/ui/button';
 
 const props = defineProps({
   day: { type: null, required: true },
@@ -21,19 +20,14 @@ const forwardedProps = useForwardProps(delegatedProps);
   <RangeCalendarCellTrigger
     :class="
       cn(
-        buttonVariants({ variant: 'ghost' }),
-        'h-8 w-8 p-0 font-normal data-[selected]:opacity-100',
-        '[&[data-today]:not([data-selected])]:bg-accent [&[data-today]:not([data-selected])]:text-accent-foreground',
-        // Selection Start
-        'data-[selection-start]:bg-primary data-[selection-start]:text-primary-foreground data-[selection-start]:hover:bg-primary data-[selection-start]:hover:text-primary-foreground data-[selection-start]:focus:bg-primary data-[selection-start]:focus:text-primary-foreground',
-        // Selection End
-        'data-[selection-end]:bg-primary data-[selection-end]:text-primary-foreground data-[selection-end]:hover:bg-primary data-[selection-end]:hover:text-primary-foreground data-[selection-end]:focus:bg-primary data-[selection-end]:focus:text-primary-foreground',
-        // Outside months
-        'data-[outside-view]:text-muted-foreground data-[outside-view]:opacity-50 [&[data-outside-view][data-selected]]:text-muted-foreground [&[data-outside-view][data-selected]]:opacity-30',
-        // Disabled
-        'data-[disabled]:text-muted-foreground data-[disabled]:opacity-50',
-        // Unavailable
-        'data-[unavailable]:text-destructive-foreground data-[unavailable]:line-through',
+        'inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-sm transition-colors duration-150 can-hover:hover:bg-[var(--chat-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        '[&[data-today]:not([data-selected])]:font-semibold [&[data-today]:not([data-selected])]:text-primary',
+        'data-[selected]:text-tonal-foreground',
+        'data-[selection-start]:bg-primary data-[selection-start]:text-primary-foreground can-hover:data-[selection-start]:hover:bg-primary',
+        'data-[selection-end]:bg-primary data-[selection-end]:text-primary-foreground can-hover:data-[selection-end]:hover:bg-primary',
+        'data-[outside-view]:text-disabled-foreground',
+        'data-[disabled]:pointer-events-none data-[disabled]:text-disabled-foreground',
+        'data-[unavailable]:pointer-events-none data-[unavailable]:text-disabled-foreground data-[unavailable]:line-through',
         props.class,
       )
     "

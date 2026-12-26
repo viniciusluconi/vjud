@@ -5,6 +5,7 @@
         <FormLabel>{{ t('globals.terms.title') }}</FormLabel>
         <FormControl>
           <Input
+            maxlength="140"
             type="text"
             :placeholder="t('admin.ai.editorPrompt.titlePlaceholder')"
             v-bind="componentField"

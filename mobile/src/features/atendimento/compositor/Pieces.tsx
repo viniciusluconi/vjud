@@ -43,7 +43,7 @@ export function NoteLabel({ composer, busy }: { composer: Composer; busy?: boole
   const styles = useStyles()
   return (
     <View style={styles.note}>
-      <Icon name="lock-rounded" size={14} color="warning600" />
+      <Icon name="lock-rounded" size={14} color="warningText" />
       <Text size="xs" weight="semibold">
         {t('globals.terms.privateNote', 1)}
       </Text>
