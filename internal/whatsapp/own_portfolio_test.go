@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -181,5 +182,55 @@ func TestSubscribeNumberWebhook(t *testing.T) {
 	}
 	if !strings.HasPrefix(calls[1], "/v26.0/"+acc.PhoneNumberID+" ") || !strings.Contains(calls[1], "webhook_configuration") || !strings.Contains(calls[1], "verify-me") {
 		t.Fatalf("expected the callback on the number, got %q", calls[1])
+	}
+}
+
+func TestListPortfolioNumbersKeepsOrder(t *testing.T) {
+	const portfolios = 3 * portfolioReads
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		switch id := parts[1]; parts[2] {
+		case "businesses":
+			var data []any
+			for i := range portfolios {
+				data = append(data, map[string]string{"id": fmt.Sprintf("B%d", i)})
+			}
+			writeJSON(w, 200, map[string]any{"data": data})
+		case "owned_whatsapp_business_accounts":
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "W" + id[1:]}}})
+		default:
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "P" + id[1:]}}})
+		}
+	})
+	got, err := c.ListPortfolioNumbers(context.Background(), testAccount())
+	if err != nil || len(got) != portfolios {
+		t.Fatalf("unexpected numbers %+v %v", got, err)
+	}
+	for i, n := range got {
+		if want := fmt.Sprint(i); n.BusinessID != "B"+want || n.WABAID != "W"+want || n.ID != "P"+want {
+			t.Fatalf("number %d out of place: %+v", i, n)
+		}
+	}
+}
+
+func TestListPortfolioNumbersRefused(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/me/businesses") {
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "B1"}}})
+			return
+		}
+		metaError(w, 403, "no access", 200)
+	})
+	_, err := c.ListPortfolioNumbers(context.Background(), testAccount())
+	if refused, ok := errors.AsType[*MetaAPIError](err); !ok || refused.Error() != "no access" {
+		t.Fatalf("expected Meta's refusal, got %v", err)
+	}
+}
+
+func TestOnCloudAPI(t *testing.T) {
+	for platform, want := range map[string]bool{"": true, "CLOUD_API": true, "ON_PREMISE": false, "NOT_APPLICABLE": false} {
+		if got := (PhoneNumber{PlatformType: platform}).OnCloudAPI(); got != want {
+			t.Errorf("%q: got %v", platform, got)
+		}
 	}
 }

@@ -32,26 +32,23 @@ type portfolioNumberRequest struct {
 }
 
 // readPortfolioNumbers checks the person's token and returns the numbers it reaches.
-func readPortfolioNumbers(ctx context.Context, app *App, req portfolioNumberRequest) (smodels.WhatsAppEmbeddedSignup, whatsapp.Account, []whatsapp.PortfolioNumber, error) {
-	s, err := getEmbeddedSignupSettings(app)
+func readPortfolioNumbers(ctx context.Context, app *App, req portfolioNumberRequest) (s smodels.WhatsAppEmbeddedSignup, acc whatsapp.Account, numbers []whatsapp.PortfolioNumber, err error) {
+	s, err = getEmbeddedSignupSettings(app)
 	if err != nil {
-		return s, whatsapp.Account{}, nil, err
+		return s, acc, nil, err
 	}
 	if req.AccessToken == "" {
-		return s, whatsapp.Account{}, nil, envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.incomplete"), nil)
+		return s, acc, nil, envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.incomplete"), nil)
 	}
 	if s.AppID == "" || s.AppSecret == "" || s.LoginConfigID == "" || app.whatsappClient == nil {
-		return s, whatsapp.Account{}, nil, envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.notConfigured"), nil)
+		return s, acc, nil, envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.notConfigured"), nil)
 	}
 	if err := app.whatsappClient.CheckLoginToken(ctx, whatsapp.DefaultAPIVersion, s.AppID, s.AppSecret, req.AccessToken); err != nil {
 		app.lo.Error("error checking facebook login token", "error", err)
-		if errors.Is(err, whatsapp.ErrLoginToken) {
-			return s, whatsapp.Account{}, nil, envelope.NewError(envelope.InputError, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.loginToken"), nil)
-		}
-		return s, whatsapp.Account{}, nil, envelope.NewError(envelope.InputError, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil)
+		return s, acc, nil, envelope.NewError(envelope.InputError, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil)
 	}
-	acc := whatsapp.Account{AccessToken: req.AccessToken, AppSecret: s.AppSecret, APIVersion: whatsapp.DefaultAPIVersion}
-	numbers, err := app.whatsappClient.ListPortfolioNumbers(ctx, acc)
+	acc = whatsapp.Account{AccessToken: req.AccessToken, AppSecret: s.AppSecret, APIVersion: whatsapp.DefaultAPIVersion}
+	numbers, err = app.whatsappClient.ListPortfolioNumbers(ctx, acc)
 	if err != nil {
 		app.lo.Error("error listing portfolio whatsapp numbers", "error", err)
 		return s, acc, nil, envelope.NewError(envelope.InputError, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil)
@@ -71,9 +68,6 @@ func handleListPortfolioNumbers(r *fastglue.Request) error {
 	_, _, numbers, err := readPortfolioNumbers(ctx, app, req)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
-	}
-	if numbers == nil {
-		numbers = []whatsapp.PortfolioNumber{}
 	}
 	return r.SendEnvelope(numbers)
 }
@@ -102,6 +96,9 @@ func handleConnectPortfolioNumber(r *fastglue.Request) error {
 	if number == nil {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.phoneNotFound"), nil, envelope.InputError)
 	}
+	if !number.OnCloudAPI() {
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("admin.inbox.whatsapp.embeddedSignup.error.notOnCloudAPI"), nil, envelope.InputError)
+	}
 	acc.WABAID = number.WABAID
 	token, err := app.whatsappClient.SystemUserToken(ctx, acc, s.AppID, number.BusinessID, portfolioSystemUser)
 	if err != nil {
@@ -114,7 +111,7 @@ func handleConnectPortfolioNumber(r *fastglue.Request) error {
 		if err = app.whatsappClient.ValidateCredentials(ctx, acc); err == nil {
 			break
 		}
-		if try == 3 || ctx.Err() != nil {
+		if try == 3 || ctx.Err() != nil || errors.Is(err, whatsapp.ErrAppSecretMismatch) {
 			app.lo.Error("error checking new whatsapp system user token", "waba_id", number.WABAID, "error", err)
 			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, metaRefusal(app, "admin.inbox.whatsapp.embeddedSignup.error.metaFailed", err), nil, envelope.InputError)
 		}

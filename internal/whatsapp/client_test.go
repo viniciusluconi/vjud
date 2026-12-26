@@ -705,8 +705,8 @@ func TestFetchTemplatesStopsAtPageCap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if pages != maxTemplatePages || len(out) != maxTemplatePages {
-		t.Fatalf("expected to stop at %d pages, made %d and got %d templates", maxTemplatePages, pages, len(out))
+	if pages != maxGraphPages || len(out) != maxGraphPages {
+		t.Fatalf("expected to stop at %d pages, made %d and got %d templates", maxGraphPages, pages, len(out))
 	}
 }
 

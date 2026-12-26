@@ -536,6 +536,7 @@
   "admin.inbox.whatsapp.embeddedSignup.error.metaFailed": "A Meta recusou a conexão: {error}",
   "admin.inbox.whatsapp.embeddedSignup.error.noAccount": "A Meta não retornou a conta do WhatsApp Business. Tente de novo e conclua todos os passos na janela da Meta.",
   "admin.inbox.whatsapp.embeddedSignup.error.notConfigured": "O app da Meta para o Cadastro Incorporado do WhatsApp não está configurado.",
+  "admin.inbox.whatsapp.embeddedSignup.error.notOnCloudAPI": "A Meta ainda não ligou este número à Cloud API: ele não enviaria nem receberia mensagens aqui. Use \"Outro portfólio\" para ligá-lo com o QR code.",
   "admin.inbox.whatsapp.embeddedSignup.error.phoneNotFound": "Não foi possível identificar o número conectado. Tente de novo ou informe as credenciais manualmente.",
   "admin.inbox.whatsapp.embeddedSignup.error.sdk": "Não foi possível carregar o SDK do Facebook. Verifique a conexão e bloqueadores de anúncios.",
   "admin.inbox.whatsapp.embeddedSignup.finishing": "Concluindo a conexão…",

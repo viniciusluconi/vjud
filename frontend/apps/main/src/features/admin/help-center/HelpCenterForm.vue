@@ -190,7 +190,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.brand')"
             :open="openSection === 'brand'"
-            @toggle="toggleSection('brand', $event)"
+            @toggle="toggleSection('brand')"
           >
             <FormField v-slot="{ componentField }" name="theme.favicon">
               <FormItem>
@@ -275,7 +275,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.header')"
             :open="openSection === 'header'"
-            @toggle="toggleSection('header', $event)"
+            @toggle="toggleSection('header')"
           >
             <FormField v-slot="{ componentField }" name="theme.header.heading">
               <FormItem>
@@ -388,7 +388,7 @@
           <CollapsibleSection
             :title="t('globals.terms.announcement')"
             :open="openSection === 'announcement'"
-            @toggle="toggleSection('announcement', $event)"
+            @toggle="toggleSection('announcement')"
           >
             <FormField v-slot="{ componentField }" name="theme.announcement.text">
               <FormItem>
@@ -429,7 +429,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.landingPage')"
             :open="openSection === 'landing'"
-            @toggle="toggleSection('landing', $event)"
+            @toggle="toggleSection('landing')"
           >
             <FormField v-slot="{ componentField }" name="theme.layout.collections">
               <FormItem>
@@ -559,7 +559,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.articlePage')"
             :open="openSection === 'article'"
-            @toggle="toggleSection('article', $event)"
+            @toggle="toggleSection('article')"
           >
             <FormField v-slot="{ value, handleChange }" name="theme.article.hide_toc">
               <FormItem class="flex items-center gap-2 space-y-0">
@@ -596,7 +596,7 @@
           <CollapsibleSection
             :title="t('globals.terms.footer')"
             :open="openSection === 'footer'"
-            @toggle="toggleSection('footer', $event)"
+            @toggle="toggleSection('footer')"
           >
             <Tabs :model-value="editingScheme" @update:model-value="editingScheme = $event">
               <AdminToolbar>
@@ -710,7 +710,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.customCode')"
             :open="openSection === 'code'"
-            @toggle="toggleSection('code', $event)"
+            @toggle="toggleSection('code')"
           >
             <Alert>
               <IconInfo class="h-4 w-4" />
@@ -767,7 +767,7 @@ import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed, ref, inject, onMounted } from 'vue'
 import { useForm, useFieldArray } from 'vee-validate'
-import { keepInPlace, revealFormError } from '@shared-ui/utils/inView'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -943,10 +943,9 @@ const toFormValues = (hc) => ({
 const activeTab = ref('general')
 const openSection = ref('brand')
 
-const toggleSection = (key, title) =>
-  keepInPlace(title, () => {
-    openSection.value = openSection.value === key ? null : key
-  })
+const toggleSection = (key) => {
+  openSection.value = openSection.value === key ? null : key
+}
 
 const form = useForm({
   validationSchema: toTypedSchema(createHelpCenterFormSchema(t)),

@@ -286,9 +286,6 @@ func reconnectWhatsAppInbox(r *fastglue.Request, app *App, inb imodels.Inbox, n 
 	if err := json.Unmarshal(inb.Config, &merged); err != nil {
 		merged = map[string]json.RawMessage{}
 	}
-	// Left out of the new config when false, so the old values must not survive.
-	delete(merged, "business_app")
-	delete(merged, "number_webhook")
 	var fresh map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fresh); err != nil {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.somethingWentWrong"), nil))

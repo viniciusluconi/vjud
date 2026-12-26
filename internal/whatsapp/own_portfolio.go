@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,7 +23,8 @@ var LoginScopes = []string{"business_management", "whatsapp_business_management"
 // ErrLoginToken means the token is not a valid user token of the app with every permission in LoginScopes.
 var ErrLoginToken = errors.New("the facebook login does not give the access needed")
 
-const maxGraphPages = 20
+// portfolioReads is how many portfolios or accounts are read from Meta at the same time.
+const portfolioReads = 4
 
 // PortfolioNumber is a phone number of a WhatsApp Business Account that a portfolio owns.
 type PortfolioNumber struct {
@@ -38,10 +40,13 @@ type graphNode struct {
 	Name string `json:"name"`
 }
 
-// listGraph reads every page of a Graph API edge.
+// listGraph reads every page of a Graph API edge. Without fields, Meta sends its default ones.
 func listGraph[T any](ctx context.Context, c *Client, acc Account, path, fields string) ([]T, error) {
 	var out []T
-	endpoint := fmt.Sprintf("%s/%s/%s?fields=%s&limit=100", c.baseURL, acc.Version(), path, fields)
+	endpoint := fmt.Sprintf("%s/%s/%s?limit=100", c.baseURL, acc.Version(), path)
+	if fields != "" {
+		endpoint += "&fields=" + fields
+	}
 	for page := 0; endpoint != "" && page < maxGraphPages; page++ {
 		if page > 0 {
 			if err := c.checkAuthenticatedHost(endpoint); err != nil {
@@ -104,31 +109,46 @@ func (c *Client) ListPortfolioNumbers(ctx context.Context, acc Account) ([]Portf
 	if err != nil {
 		return nil, err
 	}
-	var (
-		out     []PortfolioNumber
-		lastErr error
-	)
-	for _, b := range businesses {
+	accounts, accountsErr := readEach(businesses, func(b graphNode) ([]PortfolioNumber, error) {
 		wabas, err := listGraph[graphNode](ctx, c, acc, b.ID+"/owned_whatsapp_business_accounts", "id,name")
-		if err != nil {
-			lastErr = err
-			continue
+		out := make([]PortfolioNumber, len(wabas))
+		for i, w := range wabas {
+			out[i] = PortfolioNumber{BusinessID: b.ID, BusinessName: b.Name, WABAID: w.ID, WABAName: w.Name}
 		}
-		for _, w := range wabas {
-			numbers, err := listGraph[PhoneNumber](ctx, c, acc, w.ID+"/phone_numbers", "id,display_phone_number,verified_name,is_on_biz_app,platform_type")
-			if err != nil {
-				lastErr = err
-				continue
-			}
-			for _, n := range numbers {
-				out = append(out, PortfolioNumber{PhoneNumber: n, BusinessID: b.ID, BusinessName: b.Name, WABAID: w.ID, WABAName: w.Name})
-			}
+		return out, err
+	})
+	out, numbersErr := readEach(accounts, func(a PortfolioNumber) ([]PortfolioNumber, error) {
+		numbers, err := c.ListPhoneNumbers(ctx, Account{WABAID: a.WABAID, AccessToken: acc.AccessToken, AppSecret: acc.AppSecret, APIVersion: acc.APIVersion})
+		out := make([]PortfolioNumber, len(numbers))
+		for i, n := range numbers {
+			out[i] = a
+			out[i].PhoneNumber = n
 		}
-	}
-	if len(out) == 0 && lastErr != nil {
-		return nil, lastErr
+		return out, err
+	})
+	if len(out) == 0 {
+		return []PortfolioNumber{}, errors.Join(accountsErr, numbersErr)
 	}
 	return out, nil
+}
+
+// readEach reads a list for each item, a few at a time, and joins the lists in the order of the items.
+func readEach[In, Out any](items []In, read func(In) ([]Out, error)) ([]Out, error) {
+	var (
+		wg    sync.WaitGroup
+		slots = make(chan struct{}, portfolioReads)
+		lists = make([][]Out, len(items))
+		errs  = make([]error, len(items))
+	)
+	for i, item := range items {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			lists[i], errs[i] = read(item)
+		})
+	}
+	wg.Wait()
+	return slices.Concat(lists...), errors.Join(errs...)
 }
 
 // SystemUserToken returns a permanent token of the portfolio's system user of that name, created when
@@ -182,11 +202,8 @@ func (c *Client) generateSystemUserToken(ctx context.Context, acc Account, appID
 		{businessID + "/system_user_access_tokens", url.Values{"system_user_id": {userID}, "scope": {scope}, "appsecret_proof": {proof}}},
 	}
 	for try := 1; ; try++ {
-		var (
-			first   error
-			details []string
-			passing bool
-		)
+		var errs []error
+		passing := false
 		for _, route := range routes {
 			var out struct {
 				AccessToken string `json:"access_token"`
@@ -198,34 +215,26 @@ func (c *Client) generateSystemUserToken(ctx context.Context, acc Account, appID
 			if err == nil {
 				err = errors.New("no access token in meta response")
 			}
-			detail := err.Error()
 			if refused, ok := errors.AsType[*MetaAPIError](err); ok {
-				detail = fmt.Sprintf("%s (code %d, subcode %d, trace %s)", refused.Message, refused.Code, refused.Subcode, refused.FBTraceID)
 				// 1 and 2 are Meta's codes for a failure of its own, to be tried again.
 				passing = passing || refused.Code == 1 || refused.Code == 2
+				err = fmt.Errorf("%w (code %d, subcode %d, trace %s: %s)", err, refused.Code, refused.Subcode, refused.FBTraceID, refused.Message)
 			}
-			details = append(details, route.edge+": "+detail)
-			if first == nil {
-				first = err
+			errs = append(errs, fmt.Errorf("%s: %w", route.edge, err))
+		}
+		if passing && try < 3 {
+			select {
+			case <-time.After(systemUserTokenPause):
+				continue
+			case <-ctx.Done():
 			}
 		}
-		if !passing || try == 3 {
-			return "", fmt.Errorf("%s: %w", strings.Join(details, "; "), first)
-		}
-		select {
-		case <-ctx.Done():
-			return "", fmt.Errorf("%s: %w", strings.Join(details, "; "), first)
-		case <-time.After(systemUserTokenPause):
-		}
+		return "", errors.Join(errs...)
 	}
 }
 
-func (c *Client) postGraph(ctx context.Context, acc Account, path string, payload map[string]any, out any) error {
-	var reqBody any
-	if payload != nil {
-		reqBody = payload
-	}
-	body, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), path), reqBody, acc)
+func (c *Client) postGraph(ctx context.Context, acc Account, path string, payload, out any) error {
+	body, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s", c.baseURL, acc.Version(), path), payload, acc)
 	if err != nil || out == nil {
 		return err
 	}

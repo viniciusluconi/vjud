@@ -126,16 +126,10 @@
             <p class="font-medium">{{ n.display_phone_number }} {{ n.verified_name }}</p>
             <p class="text-muted-foreground">{{ n.business_name }} · {{ n.waba_name }}</p>
             <p class="text-muted-foreground">
-              {{
-                $t(
-                  n.is_on_biz_app
-                    ? 'admin.inbox.whatsapp.embeddedSignup.onBusinessApp'
-                    : 'admin.inbox.whatsapp.embeddedSignup.notOnBusinessApp'
-                )
-              }}
+              {{ numberSituation(n) }}
             </p>
           </div>
-          <Button type="button" variant="outline" :disabled="connecting" @click="connectNumber(n)">
+          <Button type="button" variant="outline" :disabled="connecting || !onCloudAPI(n)" @click="connectNumber(n)">
             {{ $t('admin.inbox.whatsapp.embeddedSignup.connectNumber') }}
           </Button>
         </li>
@@ -194,6 +188,16 @@ const canManageSettings = computed(() => userStore.can('general_settings:manage'
 const canSaveSettings = computed(
   () => settings.appId.trim() && settings.configId.trim() && settings.appSecret.trim()
 )
+
+// Meta leaves the platform out when it does not know it.
+const onCloudAPI = (number) => !number.platform_type || number.platform_type === 'CLOUD_API'
+
+const numberSituation = (number) => {
+  if (!onCloudAPI(number)) return t('admin.inbox.whatsapp.embeddedSignup.error.notOnCloudAPI')
+  return number.is_on_biz_app
+    ? t('admin.inbox.whatsapp.embeddedSignup.onBusinessApp')
+    : t('admin.inbox.whatsapp.embeddedSignup.notOnBusinessApp')
+}
 
 const toastError = (description) =>
   emitter.emit(EMITTER_EVENTS.SHOW_TOAST, { variant: 'destructive', description })
@@ -323,21 +327,37 @@ function waitForSession () {
 
 const connect = () => (portfolio.value === 'own' ? listNumbers() : connectOther())
 
+// Opens Meta's login window. Resolves to the field asked of its answer, or to nothing when the person gives up.
+async function login (options, field) {
+  const FB = await loadFacebookSDK()
+  const value = await new Promise((resolve) => {
+    FB.login((response) => resolve(response?.authResponse?.[field]), options)
+  })
+  if (!value) status.value = t('admin.inbox.whatsapp.embeddedSignup.cancelled')
+  return value
+}
+
+async function createInbox (request, source) {
+  const resp = await request({
+    ...source,
+    name: name.value.trim(),
+    sync_contacts: syncContacts.value,
+    sync_history: syncHistory.value
+  })
+  status.value = ''
+  emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+    description: t('admin.inbox.whatsapp.embeddedSignup.connected')
+  })
+  emit('connected', resp.data.data)
+}
+
 async function listNumbers () {
   connecting.value = true
   status.value = ''
   numbers.value = []
   try {
-    const FB = await loadFacebookSDK()
-    loginToken = await new Promise((resolve) => {
-      FB.login((response) => resolve(response?.authResponse?.accessToken || ''), {
-        config_id: config.value.login_config_id
-      })
-    })
-    if (!loginToken) {
-      status.value = t('admin.inbox.whatsapp.embeddedSignup.cancelled')
-      return
-    }
+    loginToken = await login({ config_id: config.value.login_config_id }, 'accessToken')
+    if (!loginToken) return
     status.value = t('admin.inbox.whatsapp.embeddedSignup.loading')
     numbers.value = (await api.getWhatsAppPortfolioNumbers({ access_token: loginToken })).data.data
     status.value = numbers.value.length ? '' : t('admin.inbox.whatsapp.embeddedSignup.noNumbers')
@@ -353,21 +373,14 @@ async function connectNumber (number) {
   connecting.value = true
   status.value = t('admin.inbox.whatsapp.embeddedSignup.finishing')
   try {
-    const resp = await api.connectWhatsAppPortfolioNumber({
+    await createInbox(api.connectWhatsAppPortfolioNumber, {
       access_token: loginToken,
-      phone_number_id: number.id,
-      name: name.value.trim(),
-      sync_contacts: syncContacts.value,
-      sync_history: syncHistory.value
+      phone_number_id: number.id
     })
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      description: t('admin.inbox.whatsapp.embeddedSignup.connected')
-    })
-    emit('connected', resp.data.data)
   } catch (error) {
+    status.value = ''
     toastError(handleHTTPError(error).message)
   } finally {
-    status.value = ''
     connecting.value = false
   }
 }
@@ -377,27 +390,20 @@ async function connectOther () {
   status.value = ''
   session = null
   try {
-    const FB = await loadFacebookSDK()
-    const extras = {
-      setup: {},
-      featureType: 'whatsapp_business_app_onboarding',
-      sessionInfoVersion: '3'
-    }
-    const code = await new Promise((resolve) => {
-      FB.login(
-        (response) => resolve(response?.authResponse?.code || ''),
-        {
-          config_id: config.value.config_id,
-          response_type: 'code',
-          override_default_response_type: true,
-          extras
+    const code = await login(
+      {
+        config_id: config.value.config_id,
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: {
+          setup: {},
+          featureType: 'whatsapp_business_app_onboarding',
+          sessionInfoVersion: '3'
         }
-      )
-    })
-    if (!code) {
-      status.value = t('admin.inbox.whatsapp.embeddedSignup.cancelled')
-      return
-    }
+      },
+      'code'
+    )
+    if (!code) return
     status.value = t('admin.inbox.whatsapp.embeddedSignup.finishing')
     const info = await waitForSession()
     if (!info?.wabaId) {
@@ -405,20 +411,12 @@ async function connectOther () {
       status.value = ''
       return
     }
-    const resp = await api.connectWhatsAppEmbeddedSignup({
+    await createInbox(api.connectWhatsAppEmbeddedSignup, {
       code,
       waba_id: info.wabaId,
       phone_number_id: info.phoneNumberId,
-      name: name.value.trim(),
-      business_app: info.businessApp,
-      sync_contacts: syncContacts.value,
-      sync_history: syncHistory.value
+      business_app: info.businessApp
     })
-    status.value = ''
-    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
-      description: t('admin.inbox.whatsapp.embeddedSignup.connected')
-    })
-    emit('connected', resp.data.data)
   } catch (error) {
     status.value = ''
     toastError(handleHTTPError(error).message)
