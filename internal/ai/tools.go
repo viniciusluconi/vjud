@@ -59,6 +59,7 @@ var (
 		"send_message":        true,
 		"send_template":       true,
 		"write_note":          true,
+		"order_assistant":     true,
 		"update_conversation": true,
 		"act_on_message":      true,
 		"find_panel_actions":  true,

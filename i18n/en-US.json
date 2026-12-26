@@ -2018,6 +2018,8 @@
   "juno.action.sendMessage.done": "Message sent to {name}",
   "juno.action.sendTemplate.title": "Send the {template} template to {name}",
   "juno.action.sendTemplate.done": "{template} template sent to {name}",
+  "juno.action.orderAssistant.title": "Give the AI an order in the conversation with {name}",
+  "juno.action.orderAssistant.done": "AI given an order in the conversation with {name}",
   "juno.action.writeNote.title": "Write a note in the conversation with {name}",
   "juno.action.writeNote.done": "Note written in the conversation with {name}",
   "juno.action.learn.title": "Remember: {title}",

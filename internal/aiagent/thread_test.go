@@ -238,3 +238,18 @@ func TestClipAndCapitalize(t *testing.T) {
 		t.Errorf("capitalize = %q", got)
 	}
 }
+
+// An order is not an answer to something the assistant asked, and what it is told has to say so.
+func TestOrderTurn(t *testing.T) {
+	cal := testCalendar(t)
+	now := at(cal, "2026-12-15 15:00")
+	meta, _ := json.Marshal(threadMeta{Order: true, Answer: "Gere o acordo", DecidedBy: "Ana"})
+	msg := models.ThreadMessage{Kind: threadKindRequest, Status: threadAnswered, Content: "Gere o acordo", Meta: meta}
+	if got := threadHistoryText(msg, cal.loc); got != "Ordem da equipe (Ana) para esta conversa: Gere o acordo" {
+		t.Errorf("history text = %q", got)
+	}
+	turn := suggestionApprovalTurn(&acceptedSuggestion{answer: "Gere o acordo", order: true, parsed: aiSuggestion{DecidedBy: "Ana"}}, now, cal.loc).Content
+	if !strings.Contains(turn, "mandou você fazer isto nesta conversa:\nGere o acordo") || strings.Contains(turn, "respondeu ao seu pedido") {
+		t.Errorf("order turn = %q", turn)
+	}
+}

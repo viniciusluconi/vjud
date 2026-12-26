@@ -161,6 +161,8 @@ type threadMeta struct {
 	AppliedAt   string `json:"applied_at,omitempty"`
 	Result      string `json:"result,omitempty"`
 	ResultText  string `json:"result_text,omitempty"`
+	// Order marks a request the team made itself (thread_order.go): Answer is what it told the assistant to do.
+	Order bool `json:"order,omitempty"`
 }
 
 func parseThreadMeta(raw json.RawMessage) threadMeta {
@@ -567,6 +569,9 @@ func threadHistoryText(msg models.ThreadMessage, loc *time.Location) string {
 	text := strings.TrimSpace(msg.Content)
 	switch msg.Kind {
 	case threadKindRequest:
+		if meta.Order {
+			return "Ordem da equipe (" + by + ") para esta conversa: " + strings.TrimSpace(meta.Answer)
+		}
 		switch msg.Status {
 		case threadPending:
 			text += "\n[Pedido aguardando a equipe.]"

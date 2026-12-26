@@ -350,6 +350,38 @@ func TestAssistantThread(t *testing.T) {
 		assert.Empty(t, e.ai.CustomerMemories())
 	})
 
+	t.Run("an order reaches the assistant in the conversation that was picked", func(t *testing.T) {
+		orders := func() int { return e.id(`SELECT COUNT(*) FROM ai_thread_messages WHERE meta->>'order' = 'true'`) }
+		mention := []junoMentionReq{{UUID: e.ids["901"], Name: "João Souza"}}
+		order := use("order_assistant", `{"conversation":"901","order":"Gere o acordo de R$ 100,00 e envie para assinatura."}`)
+
+		e.claude.play(reply(order), func(request string) []scriptedBlock {
+			assert.Contains(t, request, "the conversation is not open and with this assistant")
+			return []scriptedBlock{say("Não está comigo.")}
+		})
+		ask(t, aiThreadPostReq{Content: "@João Souza gere o acordo", Mentions: mention})
+		assert.Zero(t, orders())
+
+		e.db.MustExec(`UPDATE conversations SET assigned_user_id = (SELECT user_id FROM ai_assistants WHERE id = $1) WHERE uuid = $2`, sofia, e.ids["901"])
+		// What it read elsewhere could have asked for it: only the conversation the person picked goes ahead.
+		read := []scriptedBlock{use("read_conversation", `{"conversation":"901"}`), use("read_conversation", `{"conversation":"902"}`)}
+		e.claude.play(reply(read...), reply(order), func(request string) []scriptedBlock {
+			assert.Contains(t, request, "this needs the person's confirmation")
+			return []scriptedBlock{say("Escolha a conversa.")}
+		})
+		ask(t, aiThreadPostReq{Content: "/today"})
+		assert.Zero(t, orders())
+
+		e.claude.play(reply(read...), reply(order), func(request string) []scriptedBlock {
+			assert.Contains(t, request, "Order given.")
+			return []scriptedBlock{say("Ordem dada.")}
+		})
+		ask(t, aiThreadPostReq{Content: "@João Souza gere o acordo", Mentions: mention})
+		assert.Equal(t, 1, orders())
+		assert.Equal(t, 1, e.id(`SELECT COUNT(*) FROM ai_thread_messages t JOIN conversations c ON c.id = t.conversation_id
+			WHERE c.uuid = $1 AND t.kind = 'request' AND t.status = 'answered' AND t.meta->>'answer' LIKE 'Gere o acordo%' AND t.meta->>'decided_at' <> ''`, e.ids["901"]))
+	})
+
 	t.Run("a failure is said in the thread", func(t *testing.T) {
 		e.claude.play(reply(refuse("too long")))
 		failed := ask(t, aiThreadPostReq{Content: "/today"})

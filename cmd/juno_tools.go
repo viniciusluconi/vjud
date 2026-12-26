@@ -175,7 +175,7 @@ func (t *junoTurn) tools() []ai.Tool {
 	if t.thread != nil {
 		learn, forget = learnThreadParams, forgetThreadParams
 	}
-	return []ai.Tool{
+	tools := []ai.Tool{
 		tool("find_conversations", findConversationsParams, t.findConversations,
 			"Lists conversations by contact, number, person responsible, team, tag, or customers left waiting. It says who and when, not what was written: use read_conversation for that."),
 		tool("read_conversation", readConversationParams, t.readConversation,
@@ -209,6 +209,11 @@ func (t *junoTurn) tools() []ai.Tool {
 		tool("forget", forget, t.act,
 			"Forgets a memory, when the person asks."),
 	}
+	if t.thread != nil {
+		tools = append(tools, tool("order_assistant", orderAssistantParams, t.act,
+			"Has the assistant of this chat do something in a customer's conversation right away, with the tools it has there: agreements, signature, slips, lookups in Orvya, and the answer to the customer."))
+	}
+	return tools
 }
 
 const (

@@ -181,6 +181,10 @@ SELECT c.id AS conversation_id, c.assigned_user_id, i.channel AS inbox_channel,
            AND NOT COALESCE((o.meta->>'is_csat')::boolean, false)
            AND NOT COALESCE((o.meta->>'continuity_email')::boolean, false)
            AND (o.sender_id <> $2 OR COALESCE((o.meta->>'wa_business_app')::boolean, false))
+           -- An order of the team (thread_order.go) gives the conversation back to the assistant.
+           AND NOT EXISTS (SELECT 1 FROM ai_thread_messages t
+                           WHERE t.conversation_id = c.id AND t.kind = 'request' AND t.created_at >= o.created_at
+                             AND COALESCE((t.meta->>'order')::boolean, false))
        ) AS last_office_at
 FROM conversations c
 JOIN conversation_statuses s ON s.id = c.status_id AND s.category = 'open'

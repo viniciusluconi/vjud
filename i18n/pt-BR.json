@@ -2067,6 +2067,8 @@
   "juno.action.sendMessage.done": "Mensagem enviada para {name}",
   "juno.action.sendTemplate.title": "Enviar o modelo {template} para {name}",
   "juno.action.sendTemplate.done": "Modelo {template} enviado para {name}",
+  "juno.action.orderAssistant.title": "Dar ordem à IA na conversa com {name}",
+  "juno.action.orderAssistant.done": "Ordem dada à IA na conversa com {name}",
   "juno.action.writeNote.title": "Escrever nota na conversa com {name}",
   "juno.action.writeNote.done": "Nota escrita na conversa com {name}",
   "juno.action.learn.title": "Memorizar: {title}",

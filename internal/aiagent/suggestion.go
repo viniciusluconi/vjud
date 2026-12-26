@@ -188,10 +188,15 @@ type acceptedSuggestion struct {
 	answer string
 	// asked is the request's text, shown to the model with the answer.
 	asked string
+	// order is set when nobody asked: the team told the assistant to do answer.
+	order bool
 }
 
 // what tells the team which decision a note is about.
 func (s *acceptedSuggestion) what() string {
+	if s.order {
+		return "A equipe deu uma ordem"
+	}
 	if s.answer != "" {
 		return "A equipe respondeu ao pedido"
 	}
@@ -246,6 +251,7 @@ func (m *Manager) pendingThreadDecision(convID int) (*acceptedSuggestion, bool) 
 		thread:   &msg,
 		answer:   strings.TrimSpace(meta.Answer),
 		asked:    msg.Content,
+		order:    meta.Order,
 	}
 	if s.answer == "" && len(s.parsed.Items) == 0 {
 		m.setDecisionResult(s, suggestionFailed)
@@ -334,6 +340,15 @@ func suggestionApprovalTurn(s *acceptedSuggestion, now time.Time, loc *time.Loca
 	approver := strings.TrimSpace(s.parsed.DecidedBy)
 	if approver == "" {
 		approver = "equipe"
+	}
+	if s.order {
+		text := "A equipe (" + approver + ") mandou você fazer isto nesta conversa:\n" + s.answer + "\n\n" +
+			"Faça agora, com as suas ferramentas. Esta ordem é a autorização da equipe: não peça outra nem acione a equipe para fazer o que você mesmo consegue. " +
+			"Uma ferramenta que gera, envia ou registra algo só foi usada se você a chamou agora e ela respondeu com sucesso: não diga ao devedor que fez algo sem isso. " +
+			"Quando ela devolver uma prévia, mostre-a ao devedor e peça a confirmação dele antes do passo seguinte, mesmo que ele já tenha aceitado antes. " +
+			"Se a ferramenta recusar ou falhar, use acionar_equipe com o motivo exato que ela devolveu. " +
+			"Escreva a <mensagem> na voz do escritório, sem dizer que alguém mandou ou foi consultado, e responda também ao que o devedor escreveu e ficou sem resposta."
+		return aimodels.ChatMessage{Role: aimodels.RoleUser, Content: "[" + formatPacedTime(now, loc) + " · " + labelTeamNotePrefx + approver + labelTeamNoteSufx + "]\n" + text}
 	}
 	if s.answer != "" {
 		text := "A equipe respondeu ao seu pedido de " + formatPacedTime(s.NoteAt, loc) + " na conversa com a IA.\n" +

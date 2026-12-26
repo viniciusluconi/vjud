@@ -83,6 +83,7 @@ func (t *junoTurn) actionTools() map[string]junoPrepare {
 		"send_message":        t.prepareMessage,
 		"send_template":       t.prepareTemplate,
 		"write_note":          t.prepareNote,
+		"order_assistant":     t.prepareOrder,
 		"update_conversation": t.prepareUpdate,
 		"act_on_message":      t.prepareMessageAction,
 		"run_panel_action":    t.preparePanelAction,

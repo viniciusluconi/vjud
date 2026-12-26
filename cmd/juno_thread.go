@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -16,6 +17,7 @@ import (
 	aimodels "github.com/abhinavxd/libredesk/internal/ai/models"
 	"github.com/abhinavxd/libredesk/internal/aiagent"
 	tmodels "github.com/abhinavxd/libredesk/internal/aiagent/models"
+	authzmodels "github.com/abhinavxd/libredesk/internal/authz/models"
 	jmodels "github.com/abhinavxd/libredesk/internal/juno/models"
 	"github.com/abhinavxd/libredesk/internal/stringutil"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
@@ -37,7 +39,9 @@ const (
 # Where you are now
 You are answering in the chat the team has with %q, the assistant that answers customers on WhatsApp, and you speak as that assistant. Everybody who can see every conversation reads this chat: keep out of it what is only for the person. There is no confirmation card here: what would need one does not run, and has to be asked in Juno's own chat.
 - learn takes for: assistant, a rule only for %q. Use it for how this assistant does its own work, unless the person says it is for every AI; use everyone for facts about the office and for what they want everywhere. Say in the answer which one it was. for: me does not exist here.
-- When the person gives guidance on how to handle a conversation they picked with @, write it there with write_note: the assistant reads the notes before it answers the customer. When they ask something, answer it.
+- When the person wants something done or said in a customer's conversation (generate an agreement and send it to be signed, send the slips, answer the customer), call order_assistant: the assistant does it there, with its own tools, and this chat shows the result. Its tools (the fl_ and orvya_ ones among them) do not run here, and no approval request will appear: the order is the approval. Never answer that it cannot be done from here, or that the person has to do it in Orvya, without giving the order.
+- Do not use send_message in a conversation this assistant handles, unless the person dictates the message to go out in their own name: it pauses the assistant there until the next business day.
+- When the person only gives guidance for later, write it in the conversation with write_note: the assistant reads the notes before it answers the customer. When they ask something, answer it.
 - The person cannot see the numbers of rules and memories.`
 
 	learnThreadParams = `{"type":"object","properties":{
@@ -47,6 +51,10 @@ You are answering in the chat the team has with %q, the assistant that answers c
 		"article":{"type":"string","description":"The full details, when they do not fit in content. It goes to the knowledge base, so only with for: everyone. In Markdown."},
 		"replaces":{"type":"integer","description":"Number of the memory or, with for: assistant, of the rule it takes the place of."}},
 		"required":["title","content","for"]}`
+	orderAssistantParams = `{"type":"object","properties":{
+		"conversation":{"type":"string","description":"Conversation number."},
+		"order":{"type":"string","description":"What to do there, complete on its own, with the amounts, dates and conditions the person gave. In Portuguese. Do not add conditions of your own."}},
+		"required":["conversation","order"]}`
 	forgetThreadParams = `{"type":"object","properties":{
 		"memory":{"type":"integer","description":"Number of the memory."},
 		"rule":{"type":"integer","description":"Number of the rule of this assistant, instead of memory."}}}`
@@ -60,6 +68,8 @@ type junoThread struct {
 	// command is the key of the command the question began with, or empty.
 	command string
 	doing   string
+	// named are the conversations the person picked with "@" in this talk, by UUID.
+	named map[string]bool
 }
 
 // answersInThread reports whether a message to an assistant asks for an answer, instead of teaching it or deciding what
@@ -197,6 +207,10 @@ func (t *junoTurn) threadHistory() ([]aimodels.ChatMessage, error) {
 			mentions := make([]jmodels.Mention, len(turn.Mentions))
 			for j, m := range turn.Mentions {
 				mentions[j] = jmodels.Mention(m)
+				if t.thread.named == nil {
+					t.thread.named = map[string]bool{}
+				}
+				t.thread.named[m.UUID] = true
 			}
 			text = fmt.Sprintf("[%s] %s: %s%s%s", t.time(turn.CreatedAt), turn.AuthorName, text, aboutMentions(mentions), aboutCommand(t.app.i18n, turn.Content))
 		}
@@ -216,14 +230,60 @@ func (t *junoTurn) showProgress() {
 	}
 }
 
-// refuseInThread refuses what needs a confirmation. To forget what the person asked to with the command needs none.
+// refuseInThread refuses what needs a confirmation. To forget what the person asked to with the command needs none, nor
+// does an order for a conversation the person picked.
 func (t *junoTurn) refuseInThread(ask []*junoAction, refused map[string]string) {
 	for _, action := range ask {
 		if action.tool == "forget" && t.thread.command == "forget" && t.trusts("") {
 			continue
 		}
+		if action.tool == "order_assistant" && t.thread.named[action.conversation] {
+			continue
+		}
 		refused[action.callID] = "error: this needs the person's confirmation, which this chat cannot ask for. Tell them to ask for it in Juno's own chat."
 	}
+}
+
+// prepareOrder has the assistant of the thread do something in a customer's conversation.
+func (t *junoTurn) prepareOrder(_ context.Context, args json.RawMessage) (*junoAction, error) {
+	var in struct {
+		Conversation string `json:"conversation"`
+		Order        string `json:"order"`
+	}
+	if err := junoArgs(args, &in); err != nil {
+		return nil, err
+	}
+	if t.thread == nil {
+		return nil, usageError("orders are given in the chat with the assistant")
+	}
+	if err := t.can(authzmodels.PermMessagesWrite); err != nil {
+		return nil, err
+	}
+	if in.Order = strings.TrimSpace(in.Order); in.Order == "" {
+		return nil, usageError("give the order")
+	}
+	conv, err := t.conversationByNumber(in.Conversation)
+	if err != nil {
+		return nil, err
+	}
+	name := contactLabel(conv)
+	return &junoAction{
+		tool: "order_assistant", text: in.Order, conversation: conv.UUID, number: conv.ReferenceNumber,
+		title: t.app.i18n.Ts("juno.action.orderAssistant.title", "name", name),
+		done:  t.app.i18n.Ts("juno.action.orderAssistant.done", "name", name),
+		run: func(context.Context, *junoAction) (string, error) {
+			err := t.app.aiAgent.Order(t.thread.assistant.ID, conv.UUID, in.Order, t.user.ID, t.user.FullName())
+			switch {
+			case errors.Is(err, aiagent.ErrOrderOtherAssistant), errors.Is(err, aiagent.ErrSuggestionNotWithAI):
+				return "", usageError("the conversation is not open and with this assistant, turned on. Make it responsible with update_conversation, if the person agrees, and give the order again")
+			case errors.Is(err, aiagent.ErrSuggestionWindowClosed):
+				return "", usageError("the customer last wrote over 24 hours ago, so the assistant cannot write to them. An approved template (send_template) reaches them")
+			case err != nil:
+				return "", err
+			}
+			return "Order given. The assistant is carrying it out now and reports in this chat; it is not done yet, so do not say it is.", nil
+		},
+	}, nil
 }
 
 // prepareLearnRule teaches only the assistant of the thread.
