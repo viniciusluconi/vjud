@@ -1,37 +1,13 @@
-import { Image } from 'expo-image'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
-import { decorative } from '@/icons/decorative'
-import { createStyles, useTheme } from '@/theme'
+import { createStyles } from '@/theme'
 
-const DRAWING = require('../../../../assets/images/fundo-conversa.png')
-// As large as scripts/gerar-imagens.js draws it, and as wide as the largest iPhone.
-const TILE = { width: 440, height: 480 }
-
-/** Wallpaper is the drawing behind a conversation. It stays still while the messages go over it. */
+/** Wallpaper is the ground of a conversation, which goes under the bars: one colour, as in WhatsApp's own themes. */
 export function Wallpaper() {
   const styles = useStyles()
-  const { colors } = useTheme()
-  const { height } = useWindowDimensions()
-  return (
-    <View style={styles.wallpaper} pointerEvents="none">
-      {Array.from({ length: Math.ceil(height / TILE.height) }, (_, index) => (
-        <Image
-          key={index}
-          source={DRAWING}
-          tintColor={colors.chatDoodle}
-          style={TILE}
-          {...decorative}
-        />
-      ))}
-    </View>
-  )
+  return <View style={styles.wallpaper} pointerEvents="none" />
 }
 
 const useStyles = createStyles((colors) => ({
-  wallpaper: {
-    ...StyleSheet.absoluteFill,
-    overflow: 'hidden',
-    backgroundColor: colors.chatWallpaper
-  }
+  wallpaper: { ...StyleSheet.absoluteFill, backgroundColor: colors.chatWallpaper }
 }))

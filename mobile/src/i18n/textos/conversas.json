@@ -1,6 +1,4 @@
 {
-  "app.filter.after": "depois de",
-  "app.filter.before": "antes de",
   "app.filter.incomplete": "Complete os filtros destacados.",
   "app.filter.remove": "Remover condição",
   "app.filter.until": "Até",

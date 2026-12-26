@@ -6,8 +6,8 @@ import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
 import { clockTime, formatDay } from '@/lib/dates'
 import { getMessageDeliveryStatus, messageSentAt, type DeliveryStatus } from '@/shared/atendimento'
-import { createStyles, space, useTheme, type ColorName, withAlpha } from '@/theme'
-import { fixedColors, shadows } from '@/theme/effects'
+import { createStyles, space, useTheme, type ColorName } from '@/theme'
+import { fixedColors } from '@/theme/effects'
 import { Text } from '@/ui/Text'
 import { bubble, BUBBLE_COLORS, type BubbleTone } from './Bubble'
 import { isDeleted, isEdited } from './messageActions'
@@ -16,7 +16,7 @@ type Channel = Pick<Conversation, 'inbox_channel'> & { contact_last_seen_at?: st
 
 // WhatsApp's own ticks and clock, each at the size it has beside the time.
 const TICKS: Record<DeliveryStatus, { icon: IconName; size: number; label: string }> = {
-  sent: { icon: 'tick-sent-rounded', size: 12, label: t('globals.terms.sent') },
+  sent: { icon: 'tick-sent-rounded', size: 16, label: t('globals.terms.sent') },
   delivered: { icon: 'tick-twice-rounded', size: 16, label: t('globals.terms.delivered') },
   read: { icon: 'tick-twice-rounded', size: 16, label: t('globals.terms.read') }
 }
@@ -63,7 +63,7 @@ function marksOf(message: Message, conversation: Channel): Marks {
   const after: (Mark | false | undefined)[] = [
     isSending(message) && {
       icon: 'tick-wait-rounded',
-      size: 12,
+      size: 14,
       label: t('globals.messages.sending')
     },
     tick !== null && {
@@ -158,13 +158,7 @@ export function TimeLine({ date, marks, tone, author, over, onMenu, style }: Lin
   const styles = useStyles()
   const { colors } = useTheme()
   const { before, after, word, day } = marks
-  // On the green of one's own the grey of the others could not be read in dark.
-  const tint =
-    over === 'photo'
-      ? fixedColors.white
-      : tone === 'out'
-        ? withAlpha(colors.foreground, 0.6)
-        : undefined
+  const tint = over === 'photo' ? fixedColors.white : undefined
   const time = [day, clockTime(date)].filter(Boolean).join(', ')
 
   const draw = (mark: Mark) => {
@@ -176,7 +170,7 @@ export function TimeLine({ date, marks, tone, author, over, onMenu, style }: Lin
         name={mark.icon}
         size={mark.size}
         color={mark.color ?? 'mutedForeground'}
-        tint={readOverPhoto ? fixedColors.readOverPhoto : over || !mark.color ? tint : undefined}
+        tint={readOverPhoto ? fixedColors.readOverPhoto : tint}
       />
     )
   }
@@ -212,7 +206,7 @@ export function TimeLine({ date, marks, tone, author, over, onMenu, style }: Lin
             size="12"
             color="mutedForeground"
             tabular
-            style={[tint !== undefined && { color: tint }, over === 'photo' && styles.white]}
+            style={over === 'photo' && styles.white}
           >
             {text}
           </Text>
@@ -260,8 +254,7 @@ const useStyles = createStyles(() => ({
     marginRight: 0,
     minHeight: 21,
     paddingHorizontal: space(2),
-    borderRadius: 10,
-    boxShadow: shadows.bubble
+    borderRadius: 10
   },
   white: {
     color: fixedColors.white,

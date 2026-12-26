@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import IconAlternateEmail from '~icons/material-symbols/alternate-email-outline-rounded'
+import IconArchive from '~icons/material-symbols/archive-outline-rounded'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
 import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
@@ -14,7 +15,7 @@ import { useSharedViewStore } from '@main/stores/sharedView'
 import { useUserStore } from '@main/stores/user'
 import { useViewStore } from '@main/stores/view'
 
-const { ASSIGNED, MENTIONED, UNASSIGNED, TEAM_UNASSIGNED, VIEW } = CONVERSATION_LIST_TYPE
+const { ARCHIVED, ASSIGNED, MENTIONED, UNASSIGNED, TEAM_UNASSIGNED, VIEW } = CONVERSATION_LIST_TYPE
 
 const STANDARD_LISTS = [
   {
@@ -34,12 +35,18 @@ const STANDARD_LISTS = [
     labelKey: 'globals.terms.unassigned',
     icon: IconPersonRemove,
     permission: permissions.CONVERSATIONS_READ_UNASSIGNED
+  },
+  {
+    type: ARCHIVED,
+    labelKey: 'conversation.archived',
+    icon: IconArchive,
+    permission: permissions.CONVERSATIONS_READ
   }
 ]
 
 /**
  * The lists of conversations beyond the chips' own that this agent may open: what is theirs, mentions, what nobody
- * took, their teams' and the saved views.
+ * took, what they archived, their teams' and the saved views.
  *
  * @returns {{
  *   lists: import('vue').ComputedRef<object[]>, each with the `kind` of list it is and, if saved by the agent, its `view`

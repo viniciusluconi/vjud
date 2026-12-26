@@ -592,6 +592,9 @@ export interface ConversationListItem {
   contact: {
     created_at: ISODate
     updated_at: ISODate
+    /** An older server does not say these two. */
+    id?: number
+    enabled?: boolean
     first_name: string
     last_name: string
     email: string | null
@@ -657,6 +660,14 @@ export interface ConversationReadState {
   last_seen_at: ISODate
   read_version: number
   is_unread?: true
+}
+
+/** What I marked on a conversation. */
+export interface ConversationMarks {
+  conversation_uuid: string
+  favorite: boolean
+  archived: boolean
+  muted_until: ISODate | null // the year 9999 for always
 }
 
 export interface ConversationPinState {

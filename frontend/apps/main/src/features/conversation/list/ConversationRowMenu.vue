@@ -1,6 +1,27 @@
 <template>
-  <!-- WhatsApp Web's chat menu, in its order: pin, unread and labels, then the app's own actions,
-       and the removal below a separator. The row's right click and its chevron share it. -->
+  <!-- WhatsApp Web's chat menu, in its order: archive, mute, pin, unread, favorites and labels, then the app's own
+       actions, and block and removal below a separator. The row's right click and its chevron share it. -->
+  <template v-if="canPin">
+    <component :is="parts.Item" @select="mark({ archived: !marks.archived })">
+      <component :is="marks.archived ? IconUnarchive : IconArchive" aria-hidden="true" />
+      {{ marks.archived ? t('conversation.unarchive') : t('conversation.archive') }}
+    </component>
+    <component :is="parts.Item" v-if="isMuted" @select="mark({ mute: 'off' })">
+      <IconNotifications aria-hidden="true" />
+      {{ t('conversation.unmute') }}
+    </component>
+    <component :is="parts.Sub" v-else>
+      <component :is="parts.SubTrigger">
+        <IconNotificationsOff aria-hidden="true" />
+        {{ t('conversation.mute') }}
+      </component>
+      <component :is="parts.SubContent" class="min-w-40">
+        <component :is="parts.Item" v-for="(label, time) in MUTE_TIMES" :key="time" @select="mark({ mute: time })">
+          {{ t(label) }}
+        </component>
+      </component>
+    </component>
+  </template>
   <component :is="parts.Item" v-if="canPin" @select="togglePin">
     <component :is="conversation.pinned ? IconKeepOff : IconKeep" aria-hidden="true" />
     {{ conversation.pinned ? t('conversation.unpin') : t('conversation.pin') }}
@@ -8,6 +29,10 @@
   <component :is="parts.Item" v-if="!isUnread" @select="conversationStore.markAsUnread(conversation.uuid)">
     <IconMarkChatUnread aria-hidden="true" />
     {{ t('globals.messages.markAsUnread') }}
+  </component>
+  <component :is="parts.Item" v-if="canPin" @select="mark({ favorite: !marks.favorite })">
+    <component :is="marks.favorite ? IconUnfavorite : IconFavorite" aria-hidden="true" />
+    {{ marks.favorite ? t('conversation.unfavorite') : t('conversation.favorite') }}
   </component>
 
   <component :is="parts.Sub" v-if="canUpdateTags">
@@ -108,9 +133,13 @@
     {{ t('conversation.bulkActions.selectConversation') }}
   </component>
 
-  <template v-if="canDelete">
+  <template v-if="canBlock || canDelete">
     <component :is="parts.Separator" />
-    <component :is="parts.Item" @select="emit('delete')">
+    <component :is="parts.Item" v-if="canBlock" @select="emit('block')">
+      <IconBlock aria-hidden="true" />
+      {{ conversation.contact.enabled ? t('contact.blockContact') : t('contact.unblockContact') }}
+    </component>
+    <component :is="parts.Item" v-if="canDelete" @select="emit('delete')">
       <IconDelete aria-hidden="true" />
       {{ t('conversation.deleteChat') }}
     </component>
@@ -120,16 +149,23 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import IconArchive from '~icons/material-symbols/archive-outline-rounded'
+import IconBlock from '~icons/material-symbols/block-outline-rounded'
 import IconCheck from '~icons/material-symbols/check-outline-rounded'
 import IconCheckBox from '~icons/material-symbols/check-box-outline-rounded'
 import IconDelete from '~icons/material-symbols/delete-outline-rounded'
+import IconFavorite from '~icons/material-symbols/favorite-outline-rounded'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconKeep from '~icons/material-symbols/keep-outline-rounded'
 import IconKeepOff from '~icons/material-symbols/keep-off-outline-rounded'
 import IconMarkChatUnread from '~icons/material-symbols/mark-chat-unread-outline-rounded'
+import IconNotifications from '~icons/material-symbols/notifications-outline-rounded'
+import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
 import IconPersonAdd from '~icons/material-symbols/person-add-outline-rounded'
 import IconPersonRemove from '~icons/material-symbols/person-remove-outline-rounded'
 import IconSell from '~icons/material-symbols/sell-outline-rounded'
+import IconUnarchive from '~icons/material-symbols/unarchive-outline-rounded'
+import IconUnfavorite from '~icons/material-symbols/heart-broken-outline-rounded'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -161,7 +197,14 @@ const props = defineProps({
   kind: { type: String, default: 'context' },
   selectable: { type: Boolean, default: true }
 })
-const emit = defineEmits(['delete'])
+const emit = defineEmits(['block', 'delete'])
+
+// What the server takes, in WhatsApp's order.
+const MUTE_TIMES = {
+  '8h': 'conversation.muteFor8h',
+  '1w': 'conversation.muteFor1w',
+  always: 'conversation.muteAlways'
+}
 
 const { t } = useI18n()
 const conversationStore = useConversationStore()
@@ -190,11 +233,18 @@ const parts = computed(() =>
 )
 
 const canPin = computed(() => userStore.can(perms.CONVERSATIONS_READ))
+const canBlock = computed(
+  () => userStore.can(perms.CONTACTS_BLOCK) && props.conversation.contact?.enabled !== undefined
+)
 const canDelete = computed(() => userStore.can(perms.CONVERSATIONS_DELETE))
 const canSelect = computed(
   () => canBulkAct.value && props.selectable && conversationStore.selectedCount === 0
 )
 const isUnread = computed(() => props.conversation.unread_message_count > 0)
+
+const marks = computed(() => conversationStore.marksOf(props.conversation.uuid))
+const isMuted = computed(() => conversationStore.isMuted(props.conversation.uuid))
+const mark = (changes) => conversationStore.setMarks(props.conversation.uuid, changes)
 
 const agents = computed(() => usersStore.users.filter((agent) => agent.enabled !== false))
 const agentName = (agent) => [agent.first_name, agent.last_name].filter(Boolean).join(' ')

@@ -34,7 +34,7 @@ function DateSheet({ visible, close, onClosed, title, value }: OverlayProps<Date
           style={styles.calendar}
           locale="pt-BR"
           themeVariant={scheme}
-          accentColor={colors.primary}
+          accentColor={colors.primaryText}
           onChange={(_, chosen) => chosen && setDate(chosen)}
         />
         <Button block label={t('app.action.choose')} onPress={() => close(date)} />

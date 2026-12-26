@@ -5,6 +5,7 @@ import type { FormField, UploadFile } from '@/api/multipart'
 import { queryClient } from '@/api/queries'
 import type { ContactFull, Conversation, Page } from '@/api/types/atendimento'
 import { shareFile } from '@/features/arquivos/files'
+import { loadedRows } from '@/features/atendimento/lista/listData'
 import { conversationKeys, patchConversation } from '@/features/atendimento/queries'
 import { t } from '@/i18n'
 import { fullName, isEmail } from '@/lib/text'
@@ -144,7 +145,9 @@ function showContact(contact: ContactFull) {
         }))
       }
   )
-  // The rows of the lists do not say whose the conversation is, but what was read of an open one does.
+  // An older server does not say whose the conversation of a row is, but what was read of an open one does.
+  for (const { uuid, contact: known } of loadedRows())
+    if (known.id === contact.id) patchConversation(uuid, { contact })
   const opened = queryClient.getQueriesData<Partial<Conversation>>({
     queryKey: conversationKeys.opened
   })

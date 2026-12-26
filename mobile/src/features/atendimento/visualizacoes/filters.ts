@@ -97,8 +97,8 @@ const OPERATOR_NAMES: Partial<Record<FilterOperator, TextKey>> = {
   'not set': 'filter.operator.notSet',
   contains: 'filter.operator.contains',
   'not contains': 'filter.operator.notContains',
-  'greater than': 'app.filter.after',
-  'less than': 'app.filter.before',
+  'greater than': 'filter.operator.after',
+  'less than': 'filter.operator.before',
   between: 'filter.operator.between'
 }
 

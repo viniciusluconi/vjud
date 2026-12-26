@@ -121,6 +121,8 @@ function ConversationList({ open }: { open: OpenList }) {
   const juno = useScreenQuery(chatQuery).data?.messages.at(-1)
   const hasAnswers = useUnreadAnswers() > 0
   const isUnread = list.kind === 'unread'
+  const isArchived = list.kind === 'archived'
+  const isFavorites = list.kind === 'favorites'
   const hasAll = list.kind === 'all' && inbox === null
   const hasNotRead = isUnread && inbox === null
   const withJuno =
@@ -315,7 +317,15 @@ function ConversationList({ open }: { open: OpenList }) {
             <ListError error={query.error} onRetry={() => void query.refetch()} />
           ) : isUnread && assistants.length ? undefined : (
             <ListMessage
-              text={isUnread ? t('conversation.noUnread') : t('conversation.noConversationsFound')}
+              text={t(
+                isUnread
+                  ? 'conversation.noUnread'
+                  : isFavorites
+                    ? 'conversation.noFavorites'
+                    : isArchived
+                      ? 'conversation.noArchived'
+                      : 'conversation.noConversationsFound'
+              )}
               action={
                 isFiltered
                   ? {

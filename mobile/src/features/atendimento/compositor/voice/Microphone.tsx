@@ -96,7 +96,7 @@ export function Microphone({ held, pulled, onTouch, onHold, onRelease, onCancel,
           <Round
             main
             alone
-            icon="mic-rounded"
+            icon="mic-outline-rounded"
             label={t('conversation.voice.record')}
             onPress={onTouch}
           />

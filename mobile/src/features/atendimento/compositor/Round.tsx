@@ -21,13 +21,14 @@ export const barPadding = { paddingTop: 6, paddingBottom: 8 } as const
 /** What the bar takes of the screen with one line in the field. */
 export const BAR_HEIGHT = barPadding.paddingTop + FIELD + barPadding.paddingBottom
 
-/** The size of the icons that WhatsApp draws larger or smaller than its camera. */
+/** The icons of the bar, which WhatsApp draws at 24. */
 const SIZES: Partial<Record<IconName, number>> = {
   'add-rounded': 24,
-  'keyboard-outline-rounded': 25,
-  'mic-rounded': 21,
-  'mood-outline-rounded': 23.5,
-  'send-rounded': 25
+  'keyboard-outline-rounded': 24,
+  'mic-outline-rounded': 24,
+  'mood-outline-rounded': 24,
+  'photo-camera-outline-rounded': 24,
+  'send-rounded': 24
 }
 
 interface Props {
@@ -37,7 +38,7 @@ interface Props {
   /** How large the icon is. */
   size?: number
   color?: ColorName
-  /** What sends or records: in a circle of the colour of the app. */
+  /** What sends or records: in a circle of the colour of the conversation. */
   main?: boolean
   /** A piece of the bar by itself. Without it, it is in another one, such as the field. */
   alone?: boolean
@@ -66,7 +67,7 @@ export function Round({
   const inactive = disabled || loading
   // Glass may not fade: without its colour, it is the icon that says that it is not to be used.
   const colorless = alone && disabled && !loading
-  const shown = !main ? color : colorless ? 'mutedForeground' : 'primaryForeground'
+  const shown = !main ? color : colorless ? 'mutedForeground' : 'chatAccentForeground'
   return (
     <Pressable
       onPress={(event) => {
@@ -96,7 +97,7 @@ export function Round({
             {alone ? (
               <Glass
                 interactive={!inactive}
-                tint={main && !colorless ? 'primary' : undefined}
+                tint={main && !colorless ? 'chatAccent' : undefined}
                 style={styles.circle}
               >
                 {drawing}
@@ -123,7 +124,7 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     borderRadius: CIRCLE / 2
   },
-  main: { backgroundColor: colors.primary },
+  main: { backgroundColor: colors.chatAccent },
   faded: { opacity: 0.4 },
   pressed: { opacity: 0.5 }
 }))

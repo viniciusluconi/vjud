@@ -48,7 +48,7 @@ export function UnreadBadge({ count }: { count: number }) {
   const size = 18 * Math.min(fontScale, MAX_FONT_SCALE)
   return (
     <View style={[styles.unread, { minWidth: size, minHeight: size }]}>
-      <Text size="xs" weight="semibold" color="successForeground" tabular>
+      <Text size="xs" weight="semibold" color="unreadForeground" tabular>
         {countText(count)}
       </Text>
     </View>
@@ -78,6 +78,6 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: space(1),
     borderRadius: 999,
-    backgroundColor: colors.success
+    backgroundColor: colors.unread
   }
 }))

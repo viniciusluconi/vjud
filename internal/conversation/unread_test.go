@@ -53,7 +53,7 @@ func TestUnreadCountsTheCustomersMessages(t *testing.T) {
 		}
 		listed := func(userID int, unreadOnly bool) *models.ConversationListItem {
 			t.Helper()
-			rows, err := m.GetReadableConversationsList(userID, nil, []string{models.AllConversations}, unreadOnly, "desc", "", "", 1, 10)
+			rows, err := m.GetReadableConversationsList(userID, nil, []string{models.AllConversations}, ListScope{Unread: unreadOnly}, "desc", "", "", 1, 10)
 			if err != nil {
 				t.Fatal(err)
 			}

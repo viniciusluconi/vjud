@@ -44,7 +44,7 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 | `features/`   | as telas, por área                                                                                               |
 | `ui/`         | componentes: barras, listas, botão, campo, folha, menu, aviso, estados. Não conhecem as áreas                    |
 | `theme/`      | cores, geradas do web (a paleta do WhatsApp), sombras e os tamanhos de letra do iPhone                           |
-| `icons/`      | os ícones (Phosphor) e o símbolo do iPhone de cada um, para os menus do sistema                                  |
+| `icons/`      | os ícones (do WhatsApp Web e Material Symbols) e o símbolo do iPhone de cada um, para os menus do sistema         |
 | `api/`        | cliente HTTP, tipos e pedidos de cada área                                                                       |
 | `shared/`     | as regras do web, com tipos: `viajud.ts` e `atendimento.ts`                                                      |
 | `session/`    | entrada, credencial no Keychain, permissões, bloqueio                                                            |
@@ -57,14 +57,15 @@ imitado pelos arquivos `*.web.*`, que não entram no app.
 - **Textos**: `t('chave')`. Procure primeiro em `i18n/pt-BR.json`; o que só o app diz vai em `src/i18n/textos/`.
 - **Cores e medidas**: `createStyles((colors) => ({…}))` e `space(4)`. Cor escrita à mão não passa no lint.
   - `primary`, `success` e `warning` são para fundos. Em texto, `primaryText`, `successText` e `warningText`, que se leem sobre a página.
-  - O que está escolhido entre outros (aba, filtro, segmento) usa `chosen`, que é cinza, nunca o verde.
+  - O que está escolhido entre outros (aba, filtro, segmento) usa `chosen`, que é cinza, nunca a cor principal.
+  - Dentro de um balão, `BubbleTheme` troca as cores: no enviado, que é azul, tudo é branco. Ali use os nomes de sempre.
   - Avisos e estados usam as cores claras (`warningSoft`, `destructiveSoft`, `successSoft`), sem borda.
-  - Uma cor que só o iPhone tem entra em `PHONE`, em `scripts/gerar-tema.js`; as outras mudam no web, seguidas de `npm run tema`. Se a principal
+  - As cores lidas no WhatsApp Business Web ficam em `PHONE`, em `scripts/gerar-tema.js`; as outras mudam no web, seguidas de `npm run tema`. Se `brand`
     mudar, `npm run imagens` refaz o ícone do app e a abertura.
 - **Letra**: `<Text size="base" weight="medium" color="mutedForeground">`. Os nomes são os do Tailwind, e os tamanhos, os do iPhone
   (`base` é o de uma linha de lista).
-- **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web; `scripts/icones.json` diz qual desenho do Phosphor ele é, e
-  `icons/symbols.ts`, o símbolo do iPhone para os menus. Depois de usar um novo, `npm run icones`.
+- **Ícones**: `<Icon name="gavel-rounded" />`. O nome é o do web; `scripts/icones.json` diz qual desenho do WhatsApp Web
+  (`scripts/whatsapp.json`) ele é, e o que não está lá vem do Material Symbols. `icons/symbols.ts` tem o símbolo do iPhone para os menus. Depois de usar um novo, `npm run icones`.
 - **Listas**: a lista principal de uma tela vem de `ui/scroll`, que deixa o lugar das barras. O conteúdo passa por trás delas.
 - **Vidro**: só no que flutua (`Glass`, `Header`, `Footer`, `Button`). Nunca em linhas, cartões e balões, nem um sobre o outro. A opacidade dele
   e do que está em volta não se anima.

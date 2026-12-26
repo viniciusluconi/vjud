@@ -17,6 +17,7 @@ const (
 	MessageTypeAgentAvailability     = "agent_availability_update"
 	MessageTypeConversationDeleted   = "conversation_deleted"
 	MessageTypeConversationPin       = "conversation_pin"
+	MessageTypeConversationMarks     = "conversation_marks"
 	MessageTypeViajudCases           = "viajud_processos"
 	MessageTypeViajudLists           = "viajud_listas"
 	MessageTypeViajudNew             = "viajud_novas"

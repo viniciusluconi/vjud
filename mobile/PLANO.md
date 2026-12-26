@@ -41,7 +41,7 @@ continua atendendo essas listas, e o app as oferece, como pedido.
 
 1. **Nada de site dentro do app.** As telas são nativas. O único navegador embutido mostra o corpo de e-mails em
    HTML, sem scripts e sem acesso à sessão.
-2. **O desenho é o do WhatsApp Business para iPhone, e as cores são as do web**, que usa a paleta do WhatsApp Web.
+2. **O desenho é o do WhatsApp Business para iPhone, e as cores são as do WhatsApp Business Web**, com o tema azul nas conversas.
    `scripts/gerar-tema.js` lê o SCSS e o Tailwind e só troca o que no iPhone é diferente: o preto do tema escuro, as
    linhas, o fundo das páginas com blocos e o cinza do que está escolhido. Um teste acusa diferença, e o lint recusa cor
    solta nas telas. Do sistema são a letra (San Francisco), o teclado de emoji, as abas, as folhas, os menus, as
@@ -55,8 +55,8 @@ continua atendendo essas listas, e o app as oferece, como pedido.
    - Conversa: o cabeçalho e a barra de escrever são peças de vidro soltas, e as mensagens somem na cor do fundo ao
      passar por elas. Os balões têm cantos de 14 pontos e a ponta embaixo, no último de cada sequência; as fotos não têm
      moldura. Segurar uma mensagem escurece a conversa e mostra as reações sobre ela e o menu embaixo.
-   - Nada do WhatsApp foi copiado além de medidas, cores e gestos: o fundo, os ícones e os textos são nossos, do Phosphor
-     ou do sistema.
+   - Do WhatsApp vieram medidas, cores, gestos e, por decisão do dono do projeto em 26/12/2026, os ícones do WhatsApp
+     Business Web. O que ele não tem é do Material Symbols ou do sistema.
    - Os botões principais são de vidro. Os pequenos, que se repetem em listas, e os de dentro de uma folha, que já é de vidro,
      são pintados.
 3. **Textos** vêm de `i18n/pt-BR.json`. O que só o app diz fica em `src/i18n/textos/`, e um teste impede repetição.
@@ -146,7 +146,7 @@ O repositório é AGPL-3.0, do LibreDesk. O código do app foi escrito do zero. 
 | Regras do Viajud                                           | `frontend/apps/main/src/features/viajud/lib` (escritas neste repositório)                                                                                                           | AGPL-3.0, com autoria do dono do repositório                                        |
 | Regras do atendimento                                      | os arquivos da decisão 4. São do LibreDesk `email-recipients.js`, `email-sender.js`, `whatsappTemplate.js` e `messageDeliveryStatus.js`; os outros foram escritos neste repositório | AGPL-3.0                                                                            |
 | Cores, raios e curvas de animação                          | `frontend/shared-ui/assets/styles/main.scss` e `frontend/tailwind.config.cjs`                                                                                                       | AGPL-3.0                                                                            |
-| Ícones do app                                              | Phosphor, pelo pacote `@iconify-json/ph`: o conjunto aberto mais próximo dos ícones do WhatsApp, que são da Meta e não podem ser copiados                                           | MIT                                                                                 |
+| Ícones do app                                              | WhatsApp Business Web (`scripts/whatsapp.json`), por decisão do dono do projeto. Os desenhos são da Meta, que não os licencia. O que falta lá vem do Material Symbols | da Meta; Apache 2.0 |
 | Ícones SF Symbols                                          | só nos menus do sistema: o próprio iPhone os desenha, e nenhum arquivo deles vai no app                                                                                             | licença da Apple: só em apps para sistemas dela, e não no ícone nem na marca do app |
 | Martelo do ícone do app e contornos do fundo das conversas | Material Symbols, do Google, pelo pacote `@iconify-json/material-symbols`                                                                                                           | Apache-2.0                                                                          |
 | Fonte Inter e ícones Material Symbols                      | só na prévia do navegador, usada no desenvolvimento: não vão no app                                                                                                                 | SIL OFL 1.1 e Apache-2.0                                                            |

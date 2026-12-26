@@ -52,7 +52,7 @@ export function Working({ radius }: { radius: number }) {
           height={Math.max(0, height - LINE)}
           rx={corner}
           fill="none"
-          stroke={colors.primary}
+          stroke={colors.chatAccent}
           strokeWidth={LINE}
           strokeLinecap="round"
           {...(still

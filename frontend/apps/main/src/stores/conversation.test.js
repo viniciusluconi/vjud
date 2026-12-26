@@ -12,6 +12,7 @@ const { api, me, route } = vi.hoisted(() => ({ me: { userID: 7, user: {}, teams:
   getConversationMessage: vi.fn(), getConversationMessages: vi.fn(), updateAssigneeLastSeen: vi.fn(),
   markConversationAsUnread: vi.fn(), getConversation: vi.fn(), getAllConversations: vi.fn(), getUsersCompact: vi.fn(),
   getViewConversations: vi.fn(), getAssignedConversations: vi.fn(),
+  getConversationMarks: vi.fn(), markConversation: vi.fn(), blockContact: vi.fn(),
   updateConversationStatus: vi.fn(), updateConversationPriority: vi.fn(), updateAssignee: vi.fn(), removeAssignee: vi.fn(), getSidebarCounts: vi.fn(), deleteMessage: vi.fn()
 } }))
 vi.mock('@main/api', () => ({ default: api }))
@@ -38,6 +39,7 @@ beforeEach(() => {
   api.getConversationMessages.mockReset()
   route.value = { params: { uuid: 'conversation-a' } }
   api.getSidebarCounts.mockResolvedValue({ data: { data: {} } })
+  api.getConversationMarks.mockResolvedValue({ data: { data: [] } })
 })
 
 const setup = () => {
@@ -1331,5 +1333,73 @@ describe('a conversation that does not open', () => {
     await store.fetchConversation('conversation-x')
     expect(store.conversation.data.uuid).toBe('conversation-x')
     expect(store.conversation.errorMessage).toBe('')
+  })
+})
+
+describe('what the agent marks on a conversation', () => {
+  beforeEach(() => localStorage.clear())
+
+  const row = (uuid, change) => ({
+    uuid, status: 'Open', unread_message_count: 0, last_message_at: oldMessage.created_at, contact: { id: 9, enabled: true }, ...change
+  })
+  const page = (results, total = results.length, number = 1) =>
+    ({ data: { data: { results, page: number, total_pages: Math.ceil(total / 25), total } } })
+  const marked = (uuid, change) =>
+    ({ conversation_uuid: uuid, favorite: false, archived: false, muted_until: null, ...change })
+  const listed = (store) => store.conversationsList.map((conv) => conv.uuid)
+
+  it('takes what is archived out of the list, unpinned, also when it is marked in another tab', async () => {
+    const store = useConversationStore()
+    api.getAllConversations.mockResolvedValue(page([row('a', { pinned: true }), row('b'), row('c')]))
+    await store.fetchConversationsList(false, 'all')
+    api.markConversation.mockResolvedValue({ data: { data: marked('a', { archived: true }) } })
+    await store.setMarks('a', { archived: true })
+    expect(api.markConversation).toHaveBeenCalledWith('a', { archived: true })
+    expect(listed(store)).toEqual(['b', 'c'])
+    expect(store.conversations.data[0].pinned).toBe(false)
+    store.applyConversationMarks(marked('b', { archived: true }))
+    expect(listed(store)).toEqual(['c'])
+    expect(store.archivedCount).toBe(2)
+  })
+
+  it('asks the server for the archived and the favorite ones', async () => {
+    const store = useConversationStore()
+    api.getConversationMarks.mockResolvedValue({ data: { data: [marked('a', { archived: true }), marked('b', { favorite: true })] } })
+    await store.fetchConversationMarks()
+    api.getAllConversations.mockResolvedValue(page([row('a')]))
+    await store.fetchConversationsList(false, 'archived')
+    expect(api.getAllConversations.mock.calls.at(-1)[0].archived).toBe(true)
+    expect(listed(store)).toEqual(['a'])
+    api.getAllConversations.mockResolvedValue(page([row('b')]))
+    store.showFavorites()
+    await vi.waitFor(() => expect(listed(store)).toEqual(['b']))
+    expect(api.getAllConversations.mock.calls.at(-1)[0].favorites).toBe(true)
+  })
+
+  it('reads again the page that moved up as conversations were archived, and goes on', async () => {
+    const store = useConversationStore()
+    const rows = Array.from({ length: 60 }, (_, i) => row(`c${i}`))
+    api.getAllConversations.mockResolvedValueOnce(page(rows.slice(0, 25), 60))
+    await store.fetchConversationsList(false, 'all')
+    store.applyConversationMarks(marked('c0', { archived: true }))
+    api.getAllConversations.mockResolvedValueOnce(page(rows.slice(1, 26), 59))
+    store.fetchNextConversations()
+    await vi.waitFor(() => expect(listed(store)).toHaveLength(25))
+    expect(api.getAllConversations.mock.calls.at(-1)[0].page).toBe(1)
+    api.getAllConversations.mockResolvedValueOnce(page(rows.slice(26, 51), 59, 2))
+    store.fetchNextConversations()
+    await vi.waitFor(() => expect(listed(store)).toHaveLength(50))
+    expect(api.getAllConversations.mock.calls.at(-1)[0].page).toBe(2)
+  })
+
+  it('knows until when a conversation is muted, and changes a blocked contact in every row', async () => {
+    const store = useConversationStore()
+    store.applyConversationMarks(marked('a', { muted_until: '9999-01-01T00:00:00Z' }))
+    store.applyConversationMarks(marked('b', { muted_until: '2020-01-01T00:00:00Z' }))
+    expect([store.isMuted('a'), store.isMuted('b'), store.isMuted('c')]).toEqual([true, false, false])
+    store.conversations.data = [row('a'), row('b', { contact: { id: 8, enabled: true } })]
+    await store.setContactBlocked(9, true)
+    expect(api.blockContact).toHaveBeenCalledWith(9, { enabled: false })
+    expect(store.conversations.data.map(({ contact }) => contact.enabled)).toEqual([false, true])
   })
 })

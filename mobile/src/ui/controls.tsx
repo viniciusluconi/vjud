@@ -106,7 +106,7 @@ export function Switch({ checked, onChange, disabled, label }: ToggleProps) {
       value={checked}
       onValueChange={onChange}
       disabled={disabled}
-      trackColor={{ true: colors.primary }}
+      trackColor={{ true: colors.brand }}
       accessibilityLabel={label}
     />
   )
@@ -359,7 +359,7 @@ const useStyles = createStyles((colors, { scheme }) => ({
     paddingHorizontal: space(3),
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.border
+    borderColor: colors.chosenBorder
   },
   chipText: { flexShrink: 1 },
   chipActive: { backgroundColor: colors.chosen },

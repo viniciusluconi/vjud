@@ -245,6 +245,8 @@ export const useConversationStore = defineStore('conversation', () => {
     fetching: false,
     initialized: false,
     page: 1,
+    // Loaded rows that left the server's list since, by a change of marks: the ones after them moved up.
+    left: 0,
     hasMore: false,
     total: 0,
     errorMessage: '',
@@ -368,6 +370,8 @@ export const useConversationStore = defineStore('conversation', () => {
       case CONVERSATION_LIST_TYPE.TEAM_UNASSIGNED:
         return Number(conv.assigned_team_id) === Number(conversations.teamID) && !conv.assigned_user_id
       case CONVERSATION_LIST_TYPE.ALL:
+      case CONVERSATION_LIST_TYPE.FAVORITES:
+      case CONVERSATION_LIST_TYPE.ARCHIVED:
         return canRead(conv)
       default:
         return null
@@ -390,7 +394,27 @@ export const useConversationStore = defineStore('conversation', () => {
 
   function belongsToList (conv) {
     const matched = matchesAssignmentScope(conv)
-    return (matched === null ? true : matched) && matchesListInbox(conv) && matchesListUnread(conv)
+    return (
+      (matched === null ? true : matched) &&
+      matchesListMarks(conv) &&
+      matchesListInbox(conv) &&
+      matchesListUnread(conv)
+    )
+  }
+
+  // What the agent archived is only in its own list. Until the marks are read, the server's answer is what counts.
+  function matchesListMarks ({ uuid }) {
+    const { favorite, archived } = marksOf(uuid)
+    switch (conversations.listType) {
+      case CONVERSATION_LIST_TYPE.ALL:
+        return !archived
+      case CONVERSATION_LIST_TYPE.FAVORITES:
+        return !marks.value || (!!favorite && !archived)
+      case CONVERSATION_LIST_TYPE.ARCHIVED:
+        return !marks.value || !!archived
+      default:
+        return true
+    }
   }
 
   // The open conversation stays in the list of the unread ones after it is read, as in WhatsApp.
@@ -416,6 +440,10 @@ export const useConversationStore = defineStore('conversation', () => {
   // inbox: { id, name, channel } or null for every conversation. Changing it reloads the list from the first page.
   function setListInbox (inbox, fetch = true) {
     setListChip({ inbox }, fetch)
+  }
+
+  function showFavorites () {
+    setListChip({ listType: CONVERSATION_LIST_TYPE.FAVORITES })
   }
 
   function showUnreadOnly () {
@@ -527,6 +555,58 @@ export const useConversationStore = defineStore('conversation', () => {
         description: handleHTTPError(error).message
       })
     }
+  }
+
+  // What the agent marked on the conversations, by uuid, only for themselves: { favorite, archived, muted_until }.
+  // Null until it is read.
+  const marks = ref(null)
+  const marksOf = (uuid) => marks.value?.[uuid] || {}
+  const isMuted = (uuid) => Date.parse(marksOf(uuid).muted_until) > Date.now()
+  const archivedCount = computed(() => Object.values(marks.value || {}).filter(({ archived }) => archived).length)
+
+  async function fetchConversationMarks () {
+    if (!userStore.can(perms.CONVERSATIONS_READ)) return
+    try {
+      const response = await api.getConversationMarks()
+      marks.value = Object.fromEntries(response.data.data.map((mark) => [mark.conversation_uuid, mark]))
+    } catch {
+      // The lists still come right from the server; the next connection asks again.
+    }
+  }
+
+  function applyConversationMarks (state) {
+    const { conversation_uuid: uuid } = state
+    const row = conversations.data?.find(conv => conv.uuid === uuid)
+    const wasListed = !!row && isInCurrentList(row)
+    marks.value = { ...marks.value, [uuid]: state }
+    if (wasListed && !isInCurrentList(row)) {
+      conversations.left++
+      conversations.total = Math.max(0, conversations.total - 1)
+    }
+  }
+
+  // changes: { favorite, archived, mute }, as the server takes them.
+  async function setMarks (uuid, changes) {
+    try {
+      const response = await api.markConversation(uuid, changes)
+      applyConversationMarks(response.data.data)
+      if ('archived' in changes) {
+        if (changes.archived) applyConversationPin({ conversation_uuid: uuid, pinned: false })
+        fetchSidebarCounts({ force: true })
+      }
+    } catch (error) {
+      emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+        variant: 'destructive',
+        description: handleHTTPError(error).message
+      })
+    }
+  }
+
+  // Blocks the contact of a conversation, or takes the block off. The server tells no one, so the rows are changed here.
+  async function setContactBlocked (contactID, blocked) {
+    await api.blockContact(contactID, { enabled: !blocked })
+    const shown = [...(conversations.data || []), conversation.data].filter(conv => conv?.contact?.id === contactID)
+    for (const { contact } of shown) contact.enabled = !blocked
   }
 
   // Drops a deleted conversation from the list and closes it when it is open.
@@ -873,7 +953,7 @@ export const useConversationStore = defineStore('conversation', () => {
     // What was read since then left the server's list of the unread ones, and the rest moved up.
     const page = conversations.unreadOnly
       ? Math.floor(conversations.data.filter(conv => conv.unread_message_count > 0).length / CONV_LIST_PAGE_SIZE) + 1
-      : conversations.page + 1
+      : Math.floor((conversations.page * CONV_LIST_PAGE_SIZE - conversations.left) / CONV_LIST_PAGE_SIZE) + 1
     fetchConversationsList(false, conversations.listType, conversations.teamID, conversations.listFilters, conversations.viewID, page)
   }
 
@@ -956,13 +1036,17 @@ export const useConversationStore = defineStore('conversation', () => {
           filters
         })
       case CONVERSATION_LIST_TYPE.ALL:
+      case CONVERSATION_LIST_TYPE.FAVORITES:
+      case CONVERSATION_LIST_TYPE.ARCHIVED:
         return await api.getAllConversations({
           page: page,
           page_size: CONV_LIST_PAGE_SIZE,
           order_by: sortFieldMap[conversations.sortField].model + "." + sortFieldMap[conversations.sortField].field,
           order: sortFieldMap[conversations.sortField].order,
           filters,
-          ...(conversations.unreadOnly && { unread: true })
+          ...(conversations.unreadOnly && { unread: true }),
+          ...(listType === CONVERSATION_LIST_TYPE.FAVORITES && { favorites: true }),
+          ...(listType === CONVERSATION_LIST_TYPE.ARCHIVED && { archived: true })
         })
       case CONVERSATION_LIST_TYPE.TEAM_UNASSIGNED:
         return await api.getTeamUnassignedConversations(teamID, {
@@ -1025,6 +1109,10 @@ export const useConversationStore = defineStore('conversation', () => {
     if (isServerList() && apiResponse.page === 1 && conversations.page === 1) {
       const listed = new Set(apiResponse.results.map(conv => conv.uuid))
       conversations.data = conversations.data.filter(conv => listed.has(conv.uuid) || conv.uuid === conversation.data?.uuid)
+    }
+    // Reading again the page the rows moved up into brings the ones that were missing.
+    if (conversations.left) {
+      conversations.left = Math.max(0, (conversations.page - apiResponse.page) * CONV_LIST_PAGE_SIZE)
     }
     conversations.page = Math.max(conversations.page, apiResponse.page)
     conversations.hasMore = apiResponse.total_pages > conversations.page
@@ -1449,6 +1537,7 @@ export const useConversationStore = defineStore('conversation', () => {
   function resetConversations () {
     conversations.data = []
     conversations.page = 1
+    conversations.left = 0
     conversations.initialized = false
     conversations.fetching = false
     conversations.fetchFailed = false
@@ -1628,6 +1717,15 @@ export const useConversationStore = defineStore('conversation', () => {
     applyConversationRead,
     markAsUnread,
     applyConversationPin,
+    marks,
+    marksOf,
+    isMuted,
+    archivedCount,
+    fetchConversationMarks,
+    applyConversationMarks,
+    setMarks,
+    setContactBlocked,
+    showFavorites,
     setPinned,
     removeConversation,
     deleteConversation,

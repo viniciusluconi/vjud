@@ -13,10 +13,10 @@ import type {
   SFSymbols4_2
 } from 'sf-symbols-typescript'
 
-import type { drawings, icons } from './icons.generated'
+import type { icons } from './icons.generated'
 
 /** The icons are named as in the web. */
-export type IconName = keyof typeof icons | keyof typeof drawings
+export type IconName = keyof typeof icons
 
 /** What iOS 16.4 has, the oldest the app runs on. */
 type Symbol =
@@ -46,6 +46,7 @@ export const symbols: Record<IconName, Symbol> = {
   'auto-awesome-rounded': 'sparkles',
   'balance-rounded': 'scalemass.fill',
   'bar-chart-rounded': 'chart.bar',
+  'archive-outline-rounded': 'archivebox',
   'block-outline-rounded': 'nosign',
   'block-rounded': 'nosign',
   'bolt-outline-rounded': 'bolt',
@@ -97,6 +98,7 @@ export const symbols: Record<IconName, Symbol> = {
   'expand-less-rounded': 'chevron.up',
   'expand-more-rounded': 'chevron.down',
   'fact-check-outline-rounded': 'checklist.checked',
+  'favorite-outline-rounded': 'heart',
   'favorite-rounded': 'heart.fill',
   'file-save-off-outline-rounded': 'doc',
   'find-in-page-outline-rounded': 'doc.text.magnifyingglass',
@@ -122,6 +124,7 @@ export const symbols: Record<IconName, Symbol> = {
   'headphones-outline-rounded': 'headphones',
   'headphones-rounded': 'headphones',
   'help-outline-rounded': 'questionmark.circle',
+  'heart-broken-outline-rounded': 'heart.slash',
   'hide-image-outline-rounded': 'photo',
   'home-outline-rounded': 'house',
   'home-rounded': 'house.fill',
@@ -133,6 +136,7 @@ export const symbols: Record<IconName, Symbol> = {
   'ios-share-rounded': 'square.and.arrow.up',
   'keep-off-outline-rounded': 'pin.slash',
   'keep-off-rounded': 'pin.slash.fill',
+  'image-outline-rounded': 'photo',
   'keep-outline-rounded': 'pin',
   'keep-rounded': 'pin.fill',
   'key-rounded': 'key.fill',
@@ -228,6 +232,7 @@ export const symbols: Record<IconName, Symbol> = {
   'unfold-more-rounded': 'chevron.up.chevron.down',
   'unknown-document-outline-rounded': 'questionmark.folder',
   'verified-rounded': 'checkmark.seal.fill',
+  'unarchive-outline-rounded': 'tray.and.arrow.up',
   'verified-user-outline-rounded': 'checkmark.shield',
   'videocam-rounded': 'video.fill',
   'visibility-off-outline-rounded': 'eye.slash',

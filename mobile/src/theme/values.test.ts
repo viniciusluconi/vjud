@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 
 import * as generator from '../../scripts/gerar-tema'
-import { colors, radius } from './values.generated'
+import { bubbles, colors, radius } from './values.generated'
 
 test('the theme is the one the web has now', () => {
   // When this fails the web changed its colours or measures: run `npm run tema` and look at the screens.
@@ -10,24 +10,31 @@ test('the theme is the one the web has now', () => {
 
 test("the colours are WhatsApp's", () => {
   expect(colors.light).toMatchObject({
-    primary: '#1daa61',
+    primary: '#171616',
     primaryText: '#1b8755',
     foreground: '#0a0a0a',
-    chatWallpaper: '#f5f1eb',
-    chatBubbleOut: '#d9fdd3',
+    background: '#ffffff',
+    page: '#f7f5f3',
+    chosen: '#f1eeeb',
+    chatWallpaper: '#ffffff',
+    chatBubbleIn: '#eeeeee',
+    chatBubbleOut: '#2a91fd',
     chatTickRead: '#007bfc'
   })
   expect(colors.dark).toMatchObject({
-    primary: '#21c063',
+    primary: '#fafafa',
     primaryForeground: '#0a0a0a',
     foreground: '#fafafa',
-    chatBubbleOut: '#144d37'
+    background: '#161717',
+    chatBubbleOut: '#06478d'
   })
 })
 
-test('on the iPhone the dark theme is black, and what is chosen is grey', () => {
-  expect(colors.dark).toMatchObject({ background: '#0a0a0a', page: '#0a0a0a', chosen: '#424445' })
-  expect(colors.light).toMatchObject({ background: '#ffffff', page: '#f7f5f3', chosen: '#d9d9d9' })
+test('a bubble only changes colours that the theme has', () => {
+  for (const { light, dark } of Object.values(bubbles)) {
+    expect(Object.keys(dark)).toEqual(Object.keys(light))
+    for (const name of Object.keys(light)) expect(colors.light).toHaveProperty(name)
+  }
 })
 
 test('both themes have the same names', () => {

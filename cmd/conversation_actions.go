@@ -60,6 +60,55 @@ func handlePinConversation(r *fastglue.Request) error {
 	return r.SendEnvelope(state)
 }
 
+type markConversationReq struct {
+	Favorite *bool   `json:"favorite"`
+	Archived *bool   `json:"archived"`
+	Mute     *string `json:"mute"`
+}
+
+// handleMarkConversation changes the agent's own marks on a conversation: favorite, archived or muted.
+func handleMarkConversation(r *fastglue.Request) error {
+	var (
+		app   = r.Context.(*App)
+		uuid  = r.RequestCtx.UserValue("uuid").(string)
+		auser = r.RequestCtx.UserValue("user").(amodels.User)
+		req   = markConversationReq{}
+	)
+	if err := r.Decode(&req, "json"); err != nil {
+		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, app.i18n.T("errors.parsingRequest"), nil, envelope.InputError)
+	}
+	user, err := app.user.GetAgentCachedOrLoad(auser.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	if _, err := enforceConversationAccess(app, uuid, user); err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+
+	marks, err := app.conversation.SetConversationMarks(user.ID, uuid, conversation.MarksChange(req))
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	app.conversation.BroadcastConversationMarks(user.ID, marks)
+	if marks.Archived && req.Archived != nil {
+		app.conversation.BroadcastConversationPin(user.ID, map[string]any{"conversation_uuid": uuid, "pinned": false})
+	}
+	return r.SendEnvelope(marks)
+}
+
+// handleGetConversationMarks returns the agent's own marks on the conversations.
+func handleGetConversationMarks(r *fastglue.Request) error {
+	var (
+		app  = r.Context.(*App)
+		user = r.RequestCtx.UserValue("user").(amodels.User)
+	)
+	marks, err := app.conversation.GetConversationMarks(user.ID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(marks)
+}
+
 // dropInaccessiblePins unpins the agent's conversations they can no longer open and returns how many.
 func dropInaccessiblePins(app *App, user umodels.User) int {
 	uuids, err := app.conversation.PinnedConversationUUIDs(user.ID)

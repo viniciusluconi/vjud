@@ -121,7 +121,7 @@ const useStyles = createStyles((colors) => ({
     width: KNOB,
     height: KNOB,
     borderRadius: KNOB / 2,
-    backgroundColor: colors.primary
+    backgroundColor: colors.chatAccent
   },
   time: { minWidth: 44 }
 }))

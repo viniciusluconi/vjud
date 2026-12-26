@@ -33,6 +33,10 @@ export function emojiSize(text: string) {
 const EMPTY_END = /(?:<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>|<br\s*\/?>|\s)+$/i
 const CLOSING_TAGS = /(?:\s*<\/[a-z][a-z0-9]*>)*$/i
 
+/** The end of a link or of any text with a line under or through it, which would go on under what comes after. */
+const LINED_END =
+  /^(?:<\/(?:a|u|ins|s|del|strike|strong|b|em|i|span|code)>)*<\/(?:a|u|ins|s|del|strike)>/i
+
 /**
  * withTail puts something right after the last word of an HTML. Null when it ends in something else, such as a
  * picture or a table.
@@ -42,7 +46,8 @@ export function withTail(html: string, tail: string) {
   const closing = CLOSING_TAGS.exec(text)![0]
   const words = text.slice(0, text.length - closing.length)
   if (!words || words.endsWith('>') || /<\/table>/i.test(closing)) return null
-  return `${words}${tail}${closing}`
+  const [lined = ''] = LINED_END.exec(closing) ?? []
+  return `${words}${lined}${tail}${closing.slice(lined.length)}`
 }
 
 // ---------------------------------------------------------------- the e-mail an e-mail answers

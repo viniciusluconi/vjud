@@ -697,7 +697,7 @@ func TestConversationListPaginationBeforeDetails(t *testing.T) {
 		}
 	}
 	for _, orderBy := range []string{"conversations.id; SELECT 1", "missing.column"} {
-		if _, _, err := m.makeConversationsListQuery(agent, agent, nil /** teamIDs **/, []string{models.AllConversations}, false /** unreadOnly **/, m.q.GetConversations, "desc", orderBy, 1 /** page **/, 2 /** pageSize **/, closedFilter); err == nil {
+		if _, _, err := m.makeConversationsListQuery(agent, agent, nil /** teamIDs **/, []string{models.AllConversations}, "" /** scope **/, m.q.GetConversations, "desc", orderBy, 1 /** page **/, 2 /** pageSize **/, closedFilter); err == nil {
 			t.Fatalf("invalid ordering accepted: %s", orderBy)
 		}
 	}
@@ -711,7 +711,7 @@ func TestConversationListPaginationBeforeDetails(t *testing.T) {
 	}
 	for _, listType := range []string{models.AllConversations, models.AssignedConversations, models.MentionedConversations, models.UnassignedConversations, models.TeamUnassignedConversations, models.TeamAllConversations} {
 		t.Run(listType+" plan", func(t *testing.T) {
-			query, args, err := m.makeConversationsListQuery(agent, agent, []int{team}, []string{listType}, false /** unreadOnly **/, m.q.GetConversations, "desc", "", 1 /** page **/, 2 /** pageSize **/, closedFilter)
+			query, args, err := m.makeConversationsListQuery(agent, agent, []int{team}, []string{listType}, "" /** scope **/, m.q.GetConversations, "desc", "", 1 /** page **/, 2 /** pageSize **/, closedFilter)
 			if err != nil {
 				t.Fatal(err)
 			}

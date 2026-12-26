@@ -68,7 +68,6 @@
   },
   "devDependencies": {
     "@iconify-json/material-symbols": "1.2.103",
-    "@iconify-json/ph": "1.2.2",
     "@react-native/jest-preset": "^0.88.2",
     "@resvg/resvg-js": "^2.6.2",
     "@testing-library/react-native": "^14.1.1",

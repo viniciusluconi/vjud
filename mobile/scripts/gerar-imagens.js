@@ -3,7 +3,6 @@ const fs = require('fs')
 const path = require('path')
 const { Resvg } = require('@resvg/resvg-js')
 
-const phosphor = require('@iconify-json/ph/icons.json').icons
 const { loadTheme } = require('./gerar-tema')
 
 const IMAGES = path.resolve(__dirname, '../assets/images')
@@ -43,13 +42,13 @@ const icon = path.join(IMAGES, '../vjud.icon')
 fs.mkdirSync(path.join(icon, 'Assets'), { recursive: true })
 fs.writeFileSync(
   path.join(icon, 'Assets/martelo.svg'),
-  symbol(BRAND, { size: 1024, share: 0.62, color: colors.light.primaryForeground })
+  symbol(BRAND, { size: 1024, share: 0.62, color: '#ffffff' })
 )
 fs.writeFileSync(
   path.join(icon, 'icon.json'),
   `${JSON.stringify(
     {
-      fill: { 'automatic-gradient': `srgb:${[...rgb(colors.light.primary), '1.00000'].join()}` },
+      fill: { 'automatic-gradient': `srgb:${[...rgb(colors.light.brand), '1.00000'].join()}` },
       groups: [
         {
           layers: [{ 'image-name': 'martelo.svg', name: 'martelo' }],
@@ -64,21 +63,34 @@ fs.writeFileSync(
   )}\n`
 )
 
-save('abertura.png', symbol(BRAND, { size: 448, share: 1, color: colors.light.primary }), 448)
-save('abertura-escura.png', symbol(BRAND, { size: 448, share: 1, color: colors.dark.primary }), 448)
+save('abertura.png', symbol(BRAND, { size: 448, share: 1, color: colors.light.brand }), 448)
+save('abertura-escura.png', symbol(BRAND, { size: 448, share: 1, color: colors.dark.brand }), 448)
 
-// The tabs, which the iPhone paints: an icon as it is and, while its tab is open, filled.
+// The tabs, which the iPhone paints: an icon as it is and, while its tab is open, filled. The ones WhatsApp Web has are its
+// own.
 const TAB = 28
-for (const name of ['house', 'envelope-simple', 'chats-circle', 'dots-three-circle']) {
-  for (const [end, style] of Object.entries({ '': '', '-aberta': '-fill' })) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${phosphor[name + style].body}</svg>`
+const whatsapp = require('./whatsapp.json')
+const pathsOf = (name) => whatsapp[name]?.paths ?? [[drawing(name)]]
+const TABS = {
+  inicio: ['home-outline-rounded', 'home-rounded'],
+  intimacoes: ['IcMail', 'mail-rounded'],
+  conversas: ['WdsIcChat', 'WdsIcChatFilled'],
+  mais: ['pending-outline-rounded', 'pending-rounded']
+}
+for (const [tab, icons] of Object.entries(TABS)) {
+  for (const [index, name] of icons.entries()) {
+    const shapes = pathsOf(name).map(
+      ([shape, rule = 'nonzero']) => `<path fill-rule="${rule}" d="${shape}"/>`
+    )
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapes.join('')}</svg>`
+    const file = `abas/${tab}${index ? '-aberta' : ''}`
     for (const scale of [1, 2, 3])
-      save(`abas/${name}${end}${scale > 1 ? `@${scale}x` : ''}.png`, svg, TAB * scale)
+      save(`${file}${scale > 1 ? `@${scale}x` : ''}.png`, svg, TAB * scale)
   }
 }
 
 // The background of a conversation: outlines of what a law office works with, turned and spread, on a tile that repeats
-// without a seam. The app paints it, and `Wallpaper` has its size.
+// without a seam. Only the panel has it.
 const TILE = { width: 440, height: 480 }
 /** How thick the lines are. The icons' own are cut down to it. */
 const LINE = 1.4
@@ -190,11 +202,8 @@ const background =
   `<mask id="lines" maskUnits="userSpaceOnUse" ${area}><rect ${area}/>` +
   `<g fill="none" stroke="white" stroke-width="${LINE}" stroke-linecap="round">${shapes.join('')}</g>` +
   `</mask><rect ${area} mask="url(#lines)"/></svg>`
-save('fundo-conversa.png', background, TILE.width)
-save('fundo-conversa@2x.png', background, TILE.width * 2)
-save('fundo-conversa@3x.png', background, TILE.width * 3)
 
-// The web paints the same drawing behind its conversations, as a mask (`.chat-wallpaper` in main.scss).
+// The web paints it behind its conversations, as a mask (`.chat-wallpaper` in main.scss).
 const web = path.resolve(__dirname, '../../frontend/shared-ui/assets/images')
 fs.mkdirSync(web, { recursive: true })
 fs.writeFileSync(path.join(web, 'chat-doodle.svg'), `${background}\n`)

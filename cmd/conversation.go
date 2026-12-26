@@ -90,8 +90,12 @@ func handleGetAllConversations(r *fastglue.Request) error {
 		order   = string(r.RequestCtx.QueryArgs().Peek("order"))
 		orderBy = string(r.RequestCtx.QueryArgs().Peek("order_by"))
 		filters = string(r.RequestCtx.QueryArgs().Peek("filters"))
-		unread  = r.RequestCtx.QueryArgs().GetBool("unread")
-		total   = 0
+		scope   = conversation.ListScope{
+			Unread:    r.RequestCtx.QueryArgs().GetBool("unread"),
+			Favorites: r.RequestCtx.QueryArgs().GetBool("favorites"),
+			Archived:  r.RequestCtx.QueryArgs().GetBool("archived"),
+		}
+		total = 0
 	)
 	page, pageSize := getPagination(r)
 
@@ -104,7 +108,7 @@ func handleGetAllConversations(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusForbidden, app.i18n.T("status.deniedPermission"), nil, envelope.PermissionError)
 	}
 
-	conversations, err := app.conversation.GetReadableConversationsList(user.ID, user.Teams.IDs(), lists, unread, order, orderBy, filters, page, pageSize)
+	conversations, err := app.conversation.GetReadableConversationsList(user.ID, user.Teams.IDs(), lists, scope, order, orderBy, filters, page, pageSize)
 	if err != nil {
 		return sendErrorEnvelope(r, err)
 	}

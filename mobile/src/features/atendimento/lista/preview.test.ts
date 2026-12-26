@@ -53,26 +53,26 @@ describe('the last message', () => {
     )
 
   test('of the office says how far it got, by the rule of the conversation', () => {
-    expect(drawn({})).toEqual([['check'], 'Agente', 'Segue'])
-    expect(drawn({ provider_status: 'delivered' })).toEqual([['done-all'], 'Agente', 'Segue'])
+    expect(drawn({})).toEqual([['tick-sent'], 'Agente', 'Segue'])
+    expect(drawn({ provider_status: 'delivered' })).toEqual([['tick-twice'], 'Agente', 'Segue'])
     expect(drawn({ provider_status: 'read' })).toEqual([
-      ['done-all chatTickRead'],
+      ['tick-twice chatTickRead'],
       'Agente',
       'Segue'
     ])
     // Only WhatsApp says so.
-    expect(drawn({ provider_status: 'read' }, { inbox_channel: 'email' })[0]).toEqual(['check'])
+    expect(drawn({ provider_status: 'read' }, { inbox_channel: 'email' })[0]).toEqual(['tick-sent'])
     // On the office's site, by when the contact was last there.
     const onSite = (seen: string) =>
       drawn({ contact_last_seen_at: seen }, { inbox_channel: 'livechat' })[0]
-    expect(onSite('2026-12-22T11:59:00Z')).toEqual(['check'])
-    expect(onSite('2026-12-22T12:01:00Z')).toEqual(['done-all chatTickRead'])
+    expect(onSite('2026-12-22T11:59:00Z')).toEqual(['tick-sent'])
+    expect(onSite('2026-12-22T12:01:00Z')).toEqual(['tick-twice chatTickRead'])
     expect(said({ provider_status: 'read' })).toEqual(['Lida'])
   })
 
   test('says when it did not go, or has not gone yet', () => {
     expect(drawn({ status: 'failed', provider_status: 'read' })[0]).toEqual(['error destructive'])
-    expect(drawn({ status: 'pending' })[0]).toEqual(['schedule'])
+    expect(drawn({ status: 'pending' })[0]).toEqual(['tick-wait'])
     expect(said({ status: 'failed' })).toEqual(['Mensagem não enviada'])
   })
 
@@ -92,21 +92,21 @@ describe('the last message', () => {
   test('with a file says of which kind', () => {
     const file = (content_type: string, last_message: string, change: Partial<LastMessage> = {}) =>
       drawn({ type: 'incoming', content_type, ...change }, { last_message })
-    expect(file('image/jpeg', 'Imagem')).toEqual([['photo-camera'], undefined, 'Imagem'])
-    expect(file('image/jpeg', 'O documento')).toEqual([['photo-camera'], undefined, 'O documento'])
+    expect(file('image/jpeg', 'Imagem')).toEqual([['image'], undefined, 'Imagem'])
+    expect(file('image/jpeg', 'O documento')).toEqual([['image'], undefined, 'O documento'])
     expect(file('image/webp', 'Imagem')).toEqual([['sticker'], undefined, 'Figurinha'])
     expect(file('video/mp4', 'Vídeo')[0]).toEqual(['smart-display'])
     expect(file('audio/ogg; codecs=opus', 'Áudio')[0]).toEqual(['mic'])
     expect(file('audio/mpeg', 'Áudio')[0]).toEqual(['headphones'])
     expect(file('application/pdf', 'Arquivo', { file_name: 'contrato.pdf' })).toEqual([
-      ['draft'],
+      ['description'],
       undefined,
       'contrato.pdf'
     ])
     // After the ticks, in an answer.
     expect(drawn({ content_type: 'image/png' }, { last_message: 'Imagem' })[0]).toEqual([
-      'check',
-      'photo-camera'
+      'tick-sent',
+      'image'
     ])
   })
 

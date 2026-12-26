@@ -374,6 +374,7 @@ func TestReplyNotificationsAlertForEveryMessage(t *testing.T) {
 	var q struct {
 		Participants  *sqlx.Stmt `query:"get-conversation-participant-agents"`
 		EnabledAgents *sqlx.Stmt `query:"get-enabled-agent-ids"`
+		Muted         *sqlx.Stmt `query:"get-conversation-muted-user-ids"`
 	}
 	if err := dbutil.ScanSQLFile("queries.sql", &q, db, efs); err != nil {
 		t.Fatal(err)
@@ -406,6 +407,7 @@ func TestReplyNotificationsAlertForEveryMessage(t *testing.T) {
 			}),
 		}
 		m.q.GetConversationParticipantAgents = q.Participants
+		m.q.GetConversationMutedUserIDs = q.Muted
 		return m
 	}
 	notifications := func() int {
@@ -556,6 +558,16 @@ func TestReplyNotificationsAlertForEveryMessage(t *testing.T) {
 
 	t.Run("agent with no channel enabled is not notified", func(t *testing.T) {
 		m := newManager()
+		m.NotifyNewReply(conv, message, false)
+		if notifications() != 0 {
+			t.Fatalf("notifications = %d, want 0", notifications())
+		}
+	})
+
+	t.Run("agent who muted the conversation is not notified", func(t *testing.T) {
+		m := newManager(nmodels.NotificationChannelInApp)
+		db.MustExec(`INSERT INTO conversation_marks (user_id, conversation_id, muted_until) VALUES ($1, $2, NOW() + INTERVAL '1 hour')`, userID, conv.ID)
+		defer db.MustExec(`DELETE FROM conversation_marks`)
 		m.NotifyNewReply(conv, message, false)
 		if notifications() != 0 {
 			t.Fatalf("notifications = %d, want 0", notifications())

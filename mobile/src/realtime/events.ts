@@ -1,5 +1,6 @@
 import mitt from 'mitt'
 
+import type { ConversationMarks } from '@/api/types/atendimento'
 import type { JunoMessage } from '@/api/types/juno'
 
 // What the server says by itself, from the WebSocket to the screens. The names are the server's
@@ -11,6 +12,7 @@ export type ServerEvents = {
   conversation_update: Record<string, unknown>
   conversation_read: Record<string, unknown>
   conversation_pin: Record<string, unknown>
+  conversation_marks: ConversationMarks
   conversation_deleted: { uuid: string }
   contact_update: Record<string, unknown>
   typing: { conversation_uuid: string; is_typing: boolean }

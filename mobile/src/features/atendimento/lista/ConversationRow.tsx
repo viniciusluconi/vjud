@@ -20,6 +20,7 @@ import { Runs } from '../conversa/WhatsAppText'
 import { useLastMessage } from './lastMessages'
 import type { RowItem } from './listData'
 import { useTyping } from './live'
+import { isMuted, type Marks } from './marks'
 import { lastLine } from './preview'
 import { menuOf, rowActions, swipesOf } from './rowActions'
 import { PHOTO, RowLayout } from './RowLayout'
@@ -35,6 +36,8 @@ interface Props {
   /** What the person began to write there. */
   draft: string | undefined
   showSubject: boolean
+  /** What the person marked on it, once known. */
+  marks?: Marks
   /** Its own screen is over the list. */
   open?: boolean
   /** Several conversations are being selected: a touch marks it instead of opening it. */
@@ -61,6 +64,7 @@ export const ConversationRow = memo(function ConversationRow({
   ofTeam = false,
   draft,
   showSubject,
+  marks,
   open = false,
   selecting = false,
   selected = false,
@@ -85,7 +89,12 @@ export const ConversationRow = memo(function ConversationRow({
   const signs = typing || drafting ? [] : line.signs
   const actions = selecting
     ? []
-    : rowActions(row, { permissions, team, select: onSelect && (() => onSelect(row.uuid)) })
+    : rowActions(row, {
+        permissions,
+        team,
+        marks,
+        select: onSelect && (() => onSelect(row.uuid))
+      })
 
   return (
     <SwipeRow enabled={!selecting} {...swipesOf(row, actions)}>
@@ -112,7 +121,8 @@ export const ConversationRow = memo(function ConversationRow({
               row.tags.length &&
                 named(t('globals.terms.tag', row.tags.length), row.tags.join(', ')),
               ownerLabel(row, team),
-              row.pinned && t('conversation.pinned')
+              row.pinned && t('conversation.pinned'),
+              isMuted(marks) && t('conversation.muted')
             ]
               .filter(Boolean)
               .join(', ')}
@@ -161,6 +171,7 @@ export const ConversationRow = memo(function ConversationRow({
                 marks={
                   <>
                     {ofTeam ? null : <OwnerMark row={row} team={team} />}
+                    {isMuted(marks) ? <MutedMark /> : null}
                     {row.pinned ? <PinMark /> : null}
                     <UnreadBadge count={unread} />
                   </>
@@ -226,6 +237,11 @@ function OwnerMark({ row, team }: { row: RowItem; team: string | undefined }) {
     <Icon name="group-rounded" size={16} color="mutedForeground" />
   )
 }
+
+/** MutedMark is the bell of what does not notify. */
+const MutedMark = () => (
+  <Icon name="notifications-off-outline-rounded" size={18} color="mutedForeground" />
+)
 
 /** PinMark is the pin of what stays on top. */
 export const PinMark = () => <Icon name="keep-rounded" size={18} color="mutedForeground" />

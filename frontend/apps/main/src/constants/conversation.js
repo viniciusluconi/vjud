@@ -4,6 +4,8 @@ export const CONVERSATION_LIST_TYPE = {
   TEAM_UNASSIGNED: 'team_unassigned',
   VIEW: 'view',
   ALL: 'all',
+  FAVORITES: 'favorites',
+  ARCHIVED: 'archived',
   MENTIONED: 'mentioned'
 }
 

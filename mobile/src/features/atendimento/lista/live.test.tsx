@@ -14,6 +14,7 @@ import { conversationKeys, inboxesQuery } from '../queries'
 import { ConversationRow } from './ConversationRow'
 import { countsQuery, listKey, listQuery, shownRows, type ListData } from './listData'
 import { chooseInbox, chooseList, type ListRef } from './lists'
+import { marksQuery } from './marks'
 import { useTyping, watchConversations } from './live'
 
 jest.mock('@/realtime/socket', () => ({ followList: jest.fn() }))
@@ -350,6 +351,30 @@ test('a pin made on another device takes the conversation to the top', () => {
   load(ALL, [conversationRow('a'), conversationRow('b', { last_message_at: null })])
   hear('conversation_pin', { conversation_uuid: 'b', pinned: true })
   expect(uuids(ALL)).toEqual(['b', 'a'])
+})
+
+test('what is archived is only in the list of that, also when a message arrives', () => {
+  const ARCHIVED: ListRef = { kind: 'archived' }
+  const FAVORITES: ListRef = { kind: 'favorites' }
+  const nothing = { favorite: false, archived: false, muted_until: null }
+  queryClient.setQueryData(marksQuery.queryKey, {})
+  load(ALL, [conversationRow('a', { pinned: true }), conversationRow('b')])
+  load(ARCHIVED, [])
+  load(FAVORITES, [])
+  hear('conversation_marks', { ...nothing, conversation_uuid: 'a', archived: true })
+  hear('conversation_marks', { ...nothing, conversation_uuid: 'b', favorite: true })
+  expect(uuids(ALL)).toEqual(['b'])
+  expect(uuids(ARCHIVED)).toEqual(['a'])
+  expect(uuids(FAVORITES)).toEqual(['b'])
+  expect(row(ARCHIVED, 'a')?.pinned).toBe(false)
+
+  hear('new_message', message('a', 'contact'))
+  expect(uuids(ALL)).toEqual(['b'])
+  expect(row(ARCHIVED, 'a')?.unread_message_count).toBe(1)
+
+  hear('conversation_marks', { ...nothing, conversation_uuid: 'a' })
+  expect(uuids(ARCHIVED)).toEqual([])
+  expect(uuids(ALL).sort()).toEqual(['a', 'b'])
 })
 
 test('a deleted conversation leaves every list', () => {

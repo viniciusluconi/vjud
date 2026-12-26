@@ -12,7 +12,7 @@ import {
 import { create } from 'zustand'
 
 import { fonts } from './typography'
-import { colors, easing, radius } from './values.generated'
+import { bubbles, colors, easing, radius } from './values.generated'
 
 export type Scheme = 'light' | 'dark'
 export type ColorName = keyof (typeof colors)['light']
@@ -24,6 +24,8 @@ export type TextColor = Exclude<ColorName, 'primary' | 'success' | 'warning'>
 export interface Theme {
   scheme: Scheme
   colors: Colors
+  /** In a bubble that was sent, where a person's name is white too. */
+  sent?: boolean
 }
 
 /** space is Tailwind's 4-point step: space(4) is the web's `p-4`. */
@@ -74,6 +76,16 @@ const themes: Record<Scheme, Theme> = {
   dark: { scheme: 'dark', colors: colors.dark }
 }
 
+const inBubble = (side: keyof typeof bubbles): Record<Scheme, Theme> => ({
+  light: {
+    scheme: 'light',
+    colors: { ...colors.light, ...bubbles[side].light },
+    sent: side === 'out'
+  },
+  dark: { scheme: 'dark', colors: { ...colors.dark, ...bubbles[side].dark }, sent: side === 'out' }
+})
+const bubbleThemes = { in: inBubble('in'), out: inBubble('out') }
+
 const ThemeContext = createContext<Theme>(themes.light)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -90,20 +102,37 @@ export function FixedTheme({ scheme, children }: { scheme: Scheme; children: Rea
   return <ThemeContext.Provider value={themes[scheme]}>{children}</ThemeContext.Provider>
 }
 
+/** BubbleTheme gives what is inside the colours of a received or a sent bubble, where the text and all else is white. */
+export function BubbleTheme({
+  side,
+  children
+}: {
+  side: keyof typeof bubbleThemes
+  children: ReactNode
+}) {
+  const { scheme } = useTheme()
+  return (
+    <ThemeContext.Provider value={bubbleThemes[side][scheme]}>{children}</ThemeContext.Provider>
+  )
+}
+
 type AnyStyle = ViewStyle | TextStyle | ImageStyle
 
 /**
- * createStyles makes a hook that gives a component's styles for the current theme. Both versions are built
- * once, when the file loads.
+ * createStyles makes a hook that gives a component's styles for the current theme. Each version is built
+ * once: the ones of the two themes when the file loads, and a bubble's when it is first drawn.
  */
 export function createStyles<T extends { [P in keyof T]: AnyStyle }>(
   factory: (colors: Colors, theme: Theme) => T & { [name: string]: AnyStyle }
 ): () => T {
-  const styles = {
-    light: StyleSheet.create(factory(themes.light.colors, themes.light)) as T,
-    dark: StyleSheet.create(factory(themes.dark.colors, themes.dark)) as T
+  const build = (theme: Theme) => StyleSheet.create(factory(theme.colors, theme)) as T
+  const styles = new Map([themes.light, themes.dark].map((theme) => [theme, build(theme)]))
+  return () => {
+    const theme = useTheme()
+    let own = styles.get(theme)
+    if (!own) styles.set(theme, (own = build(theme)))
+    return own
   }
-  return () => styles[useTheme().scheme]
 }
 
 /** withAlpha is Tailwind's `bg-primary/10`: a theme colour with an opacity. */
@@ -114,8 +143,8 @@ export function withAlpha(color: string, alpha: number) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
 
-/** greyFill is the iPhone's grey behind a field or a plain button: it is seen over any page. */
-export const greyFill = (colors: Colors) => withAlpha(colors.mutedForeground, 0.12)
+/** greyFill is WhatsApp's warm grey behind a field or a plain button: it is seen over any page. */
+export const greyFill = (colors: Colors) => colors.chatHoverStrong
 
 type NavigationTheme = NonNullable<ComponentProps<typeof NavigationThemeProvider>['value']>
 

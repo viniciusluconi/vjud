@@ -47,8 +47,8 @@ export function MessageField({ ref, onSelect, label, style, ...props }: FieldPro
       accessibilityLabel={label ?? props.placeholder}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       placeholderTextColor={colors.mutedForeground}
-      selectionColor={colors.primary}
-      cursorColor={colors.primary}
+      selectionColor={colors.chatAccent}
+      cursorColor={colors.chatAccent}
       keyboardAppearance={scheme}
       style={[
         {

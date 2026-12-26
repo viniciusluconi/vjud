@@ -21,32 +21,32 @@ const tabs: TabSpec[] = [
     name: 'inicio',
     label: t('viajud.nav.home'),
     icon: {
-      default: require('../../assets/images/abas/house.png'),
-      selected: require('../../assets/images/abas/house-aberta.png')
+      default: require('../../assets/images/abas/inicio.png'),
+      selected: require('../../assets/images/abas/inicio-aberta.png')
     }
   },
   {
     name: 'intimacoes',
     label: t('viajud.nav.notices'),
     icon: {
-      default: require('../../assets/images/abas/envelope-simple.png'),
-      selected: require('../../assets/images/abas/envelope-simple-aberta.png')
+      default: require('../../assets/images/abas/intimacoes.png'),
+      selected: require('../../assets/images/abas/intimacoes-aberta.png')
     }
   },
   {
     name: 'conversas',
     label: t('globals.terms.conversation', 2),
     icon: {
-      default: require('../../assets/images/abas/chats-circle.png'),
-      selected: require('../../assets/images/abas/chats-circle-aberta.png')
+      default: require('../../assets/images/abas/conversas.png'),
+      selected: require('../../assets/images/abas/conversas-aberta.png')
     }
   },
   {
     name: 'mais',
     label: t('globals.terms.more'),
     icon: {
-      default: require('../../assets/images/abas/dots-three-circle.png'),
-      selected: require('../../assets/images/abas/dots-three-circle-aberta.png')
+      default: require('../../assets/images/abas/mais.png'),
+      selected: require('../../assets/images/abas/mais-aberta.png')
     }
   }
 ]

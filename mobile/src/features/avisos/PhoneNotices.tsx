@@ -199,7 +199,7 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: space(3),
     borderRadius: BLOCK_RADIUS,
     borderCurve: 'continuous',
-    backgroundColor: colors.chatBubbleOut
+    backgroundColor: colors.tonal
   },
   bell: { justifyContent: 'center' },
   told: { flex: 1, minWidth: 0, gap: space(0.5), paddingRight: space(4) },

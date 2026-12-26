@@ -247,7 +247,11 @@ function MessageContent({
       >
         {name ? (
           <View style={[styles.heading, framed && styles.headingOver]}>
-            <Text weight="semibold" color={personColor(name)} numberOfLines={1}>
+            <Text
+              weight="semibold"
+              color={tone === 'out' ? 'foreground' : personColor(name)}
+              numberOfLines={1}
+            >
               {name}
             </Text>
           </View>

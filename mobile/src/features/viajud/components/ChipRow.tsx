@@ -119,11 +119,11 @@ const useStyles = createStyles((colors, { scheme }) => ({
     paddingHorizontal: space(3),
     borderRadius: 999
   },
-  outlined: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  outlined: { borderWidth: 1, borderColor: colors.chosenBorder, backgroundColor: colors.card },
   // The fill is a veil over the page's own colour, or what goes under a line that stays would be read through it.
   quiet: { backgroundColor: colors.page },
   fill: { ...StyleSheet.absoluteFill, borderRadius: 999, backgroundColor: greyFill(colors) },
-  active: { backgroundColor: colors.chosen, borderColor: 'transparent' },
+  active: { backgroundColor: colors.chosen },
   // As the piece that moves in the iPhone's segmented control.
   thumb: {
     backgroundColor: scheme === 'dark' ? withAlpha(colors.mutedForeground, 0.35) : colors.card,

@@ -23,6 +23,10 @@ test('the tail follows the last word, inside its own tags', () => {
   )
   expect(withTail('<ol><li><p>um</p></li></ol><p></p>', '…')).toBe('<ol><li><p>um…</p></li></ol>')
   expect(withTail('só texto<br>', '…')).toBe('só texto…')
+  // The line under a link does not go on under it.
+  expect(withTail('<p>veja <a href="https://x.com"><b>aqui</b></a></p>', '…')).toBe(
+    '<p>veja <a href="https://x.com"><b>aqui</b></a>…</p>'
+  )
 })
 
 test('there is no last word when it ends in a picture or a table', () => {

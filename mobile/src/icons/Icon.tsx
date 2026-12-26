@@ -4,14 +4,14 @@ import Svg, { Path } from 'react-native-svg'
 
 import { useTheme, type ColorName } from '@/theme'
 import { decorative } from './decorative'
-import { drawings, icons } from './icons.generated'
+import { icons } from './icons.generated'
 import type { IconName } from './symbols'
 
 export { decorative }
 export type { IconName }
 
 export interface IconProps {
-  /** The name it has in the web. `scripts/icones.json` says which drawing it is here. */
+  /** The name it has in the web. `scripts/icones.json` says which drawing of WhatsApp's it is here. */
   name: IconName
   size?: number
   color?: ColorName
@@ -20,17 +20,12 @@ export interface IconProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** One of scripts/desenhos.js: painted, drawn with a round pen, or both. */
 interface Drawing {
-  box: number
-  fill?: string
-  line?: string
-  width?: number
+  box?: string
+  paths: readonly (readonly [path: string, rule?: 'evenodd'])[]
 }
 
-const isDrawn = (name: IconName): name is keyof typeof drawings => name in drawings
-
-/** Icon draws one of the app's icons, close to WhatsApp's. It is decorative: whoever uses it gives the accessible label. */
+/** Icon draws one of the app's icons, WhatsApp's own. It is decorative: whoever uses it gives the accessible label. */
 export const Icon = memo(function Icon({
   name,
   size = 24,
@@ -39,28 +34,12 @@ export const Icon = memo(function Icon({
   style
 }: IconProps) {
   const { colors } = useTheme()
-  const paint = tint ?? colors[color]
-  if (isDrawn(name)) {
-    const { box, fill, line, width }: Drawing = drawings[name]
-    return (
-      <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} style={style} {...decorative}>
-        {fill ? <Path d={fill} fill={paint} fillRule="evenodd" /> : null}
-        {line ? (
-          <Path
-            d={line}
-            fill="none"
-            stroke={paint}
-            strokeWidth={width}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-      </Svg>
-    )
-  }
+  const { box = '0 0 24 24', paths }: Drawing = icons[name]
   return (
-    <Svg width={size} height={size} viewBox="0 0 256 256" style={style} {...decorative}>
-      <Path d={icons[name]} fill={paint} />
+    <Svg width={size} height={size} viewBox={box} style={style} {...decorative}>
+      {paths.map(([path, rule]) => (
+        <Path key={path} d={path} fill={tint ?? colors[color]} fillRule={rule} />
+      ))}
     </Svg>
   )
 })

@@ -43,7 +43,7 @@ interface Props {
 /** QuotedMessage is the message another one answers: a bar in its author's colour, their name and three lines. */
 export function QuotedMessage({ quote, conversation, original, compact, onPress, style }: Props) {
   const styles = useStyles()
-  const { colors } = useTheme()
+  const { colors, sent } = useTheme()
   const me = useAgent()?.id
   const ofOffice = quote.from === 'agent'
   const name = ofOffice
@@ -57,7 +57,8 @@ export function QuotedMessage({ quote, conversation, original, compact, onPress,
     ? t(quote.missing ? 'conversation.reply.missing' : 'conversation.message.deleted')
     : quote.text || quote.file_name || media?.label || t('conversation.whatsapp.unsupportedPreview')
   const formatted = !gone && quote.text
-  const color = personColor(name, ofOffice && me !== undefined && quote.user_id === me)
+  const own = ofOffice && me !== undefined && quote.user_id === me
+  const color = sent ? 'foreground' : personColor(name, own)
   const picture =
     quote.media === 'image' || quote.media === 'sticker'
       ? listedFiles(original?.attachments).find(isPicture)

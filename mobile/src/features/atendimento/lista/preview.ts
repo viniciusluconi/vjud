@@ -127,11 +127,14 @@ function fileOf(
   if (channel === 'email' && hasText) return { sign: { icon: 'attach-file-rounded' } }
   if (isStickerMessage([file], hasText))
     return { sign: { icon: 'sticker-outline-rounded' }, text: t('conversation.media.sticker') }
-  if (isPicture(file)) return { sign: { icon: 'photo-camera-rounded' } }
-  if (isVideo(file)) return { sign: { icon: 'smart-display-rounded' } }
+  if (isPicture(file)) return { sign: { icon: 'image-outline-rounded' } }
+  if (isVideo(file)) return { sign: { icon: 'smart-display-outline-rounded' } }
   if (isAudio(file))
     return { sign: { icon: isVoiceMessage(file) ? 'mic-rounded' : 'headphones-outline-rounded' } }
-  return { sign: { icon: 'draft-rounded' }, text: hasText ? undefined : file_name || undefined }
+  return {
+    sign: { icon: 'description-outline-rounded' },
+    text: hasText ? undefined : file_name || undefined
+  }
 }
 
 // ---------------------------------------------------------------- drafts

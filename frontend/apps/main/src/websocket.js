@@ -70,6 +70,7 @@ export class WebSocketClient {
     this.lastPong = Date.now()
     this.setupPing()
     this.flushMessageQueue()
+    this.convStore.fetchConversationMarks()
     if (wasReconnect) {
       // RESUB!
       const uuids = this.convStore.conversations.data?.map(c => c.uuid) || []
@@ -152,6 +153,7 @@ export class WebSocketClient {
         },
         // New notification.
         [WS_EVENT.CONVERSATION_PIN]: () => this.convStore.applyConversationPin(data.data),
+        [WS_EVENT.CONVERSATION_MARKS]: () => this.convStore.applyConversationMarks(data.data),
         [WS_EVENT.CONVERSATION_DELETED]: () => this.convStore.removeConversation(data.data.uuid),
         [WS_EVENT.NEW_NOTIFICATION]: () => {
           this.notificationStore.addNotification(data.data)

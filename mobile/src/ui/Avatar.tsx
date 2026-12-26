@@ -40,12 +40,12 @@ export function Avatar({ name, uri, size = 40, group, assistant, presence, style
           styles.circle,
           {
             borderRadius: size / 2,
-            backgroundColor: assistant ? colors.primary : colors[surface]
+            backgroundColor: assistant ? colors.brand : colors[surface]
           }
         ]}
       >
         {assistant ? (
-          <Icon name="smart-toy-outline-rounded" size={icon} color="primaryForeground" />
+          <Icon name="smart-toy-outline-rounded" size={icon} color="successForeground" />
         ) : (
           <Icon name={group ? 'group-rounded' : 'person-rounded'} size={icon} color={content} />
         )}

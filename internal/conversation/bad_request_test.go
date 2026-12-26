@@ -32,7 +32,7 @@ func TestMalformedRequestsAreNotServerErrors(t *testing.T) {
 		t.Errorf("malformed UUID: got %v", err)
 	}
 	list := func(orderBy, filters string) error {
-		_, err := m.GetReadableConversationsList(1, nil, []string{models.AllConversations}, false, "", orderBy, filters, 1, 30)
+		_, err := m.GetReadableConversationsList(1, nil, []string{models.AllConversations}, ListScope{}, "", orderBy, filters, 1, 30)
 		return err
 	}
 	if err := list("", ""); err != nil {

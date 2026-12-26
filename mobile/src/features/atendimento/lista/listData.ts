@@ -13,6 +13,7 @@ import type {
 import { useSession } from '@/session/store'
 import { conversationKeys, inboxesQuery } from '../queries'
 import { askLastMessages } from './lastMessages'
+import { marksOf } from './marks'
 import type { ListKind, ListRef, OpenList } from './lists'
 
 // What is read of a list and how it is put together. Everything loaded stays in one page: with each message
@@ -29,6 +30,8 @@ const REFRESH = 120_000
 const PATHS: Record<ListKind, (id?: number) => string> = {
   all: () => '/conversations/all',
   unread: () => '/conversations/all',
+  favorites: () => '/conversations/all',
+  archived: () => '/conversations/all',
   assigned: () => '/conversations/assigned',
   unassigned: () => '/conversations/unassigned',
   mentioned: () => '/conversations/mentioned',
@@ -62,6 +65,8 @@ async function readPage({ list, inbox }: OpenList, page: number, signal?: AbortS
       order_by: 'conversations.last_message_at',
       order: 'desc',
       unread: list.kind === 'unread' || undefined,
+      favorites: list.kind === 'favorites' || undefined,
+      archived: list.kind === 'archived' || undefined,
       filters: inbox ? JSON.stringify([filter]) : undefined
     },
     signal
@@ -156,7 +161,10 @@ export type RowItem = Pick<
   | 'assigned_team_id'
   | 'tags'
 > & {
-  contact: Pick<ConversationListItem['contact'], 'first_name' | 'email' | 'avatar_url'> & {
+  contact: Pick<
+    ConversationListItem['contact'],
+    'id' | 'enabled' | 'first_name' | 'email' | 'avatar_url'
+  > & {
     last_name: string | null
   }
   inbox_channel: Channel | null
@@ -195,10 +203,16 @@ export const inOrder = (rows: ConversationListItem[]): ConversationListItem[] =>
 
 /**
  * belongs tells whether a conversation is part of a list, as far as the app can know: only the server
- * decides on the mentions and on the filters of a view.
+ * decides on the mentions and on the filters of a view. What the person archived is only in the list of that and in
+ * those of who takes care of it.
  */
 export function belongs(row: Belonging, list: ListRef, me: number | undefined): boolean {
-  if (list.kind === 'unread') return row.unread_message_count > 0
+  const marks = marksOf(row.uuid)
+  // Until the marks are read, the server's answer is what counts.
+  if (list.kind === 'archived') return marks?.archived ?? true
+  if (list.kind === 'favorites') return !marks || (marks.favorite && !marks.archived)
+  if (list.kind === 'all') return !marks?.archived
+  if (list.kind === 'unread') return row.unread_message_count > 0 && !marks?.archived
   if (list.kind === 'assigned') return row.assigned_user_id === me
   if (list.kind === 'unassigned') return !row.assigned_user_id && !row.assigned_team_id
   if (list.kind === 'team') return row.assigned_team_id === list.id && !row.assigned_user_id
@@ -207,7 +221,7 @@ export function belongs(row: Belonging, list: ListRef, me: number | undefined): 
 
 type Belonging = Pick<
   ConversationListItem,
-  'assigned_user_id' | 'assigned_team_id' | 'unread_message_count'
+  'uuid' | 'assigned_user_id' | 'assigned_team_id' | 'unread_message_count'
 >
 
 /** cameBy tells whether a conversation is of an inbox: a row brings the inbox's name and channel, and not its id. */

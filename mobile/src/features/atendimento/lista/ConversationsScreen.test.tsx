@@ -49,6 +49,7 @@ const rafael = {
 /** What the screen reads besides the list. */
 const OFFICE = {
   'GET /api/v1/ai/threads': [],
+  'GET /api/v1/conversations/marks': [],
   [COUNTS]: { unread: 0 },
   'GET /api/v1/drafts': [],
   'GET /api/v1/settings/general': {},
@@ -533,7 +534,54 @@ describe('the menu of a conversation', () => {
     ])
     await screen.findByRole('button', { name: /^Marcos/ })
     await holdRow('Marcos')
+    expect(openOptions()).toEqual([
+      'Arquivar conversa',
+      'Silenciar notificações',
+      'Fixar conversa',
+      'Marcar como não lida',
+      'Adicionar aos favoritos'
+    ])
+  })
+
+  test('does not offer the marks of a server that has none', async () => {
+    await open(
+      {
+        [ALL]: conversationPage([person('a', 'Marcos')]),
+        'GET /api/v1/conversations/marks': () => {
+          throw new Refusal(404, 'Conversa não encontrada')
+        }
+      },
+      ['conversations:read', 'conversations:read_all']
+    )
+    await screen.findByRole('button', { name: /^Marcos/ })
+    await holdRow('Marcos')
     expect(openOptions()).toEqual(['Fixar conversa', 'Marcar como não lida'])
+  })
+
+  test('archives and mutes for the person only', async () => {
+    const marks = { conversation_uuid: 'a', favorite: false, archived: false, muted_until: null }
+    const answers = [
+      { ...marks, muted_until: '9999-01-01T00:00:00Z' },
+      { ...marks, archived: true }
+    ]
+    const asked = await open({
+      [ALL]: conversationPage([person('a', 'Marcos'), person('b', 'Maria')]),
+      'PUT /api/v1/conversations/a/marks': () => answers.shift()
+    })
+    await screen.findByRole('button', { name: /^Marcos/ })
+    await holdRow('Marcos')
+    await choose('Silenciar notificações')
+    await userEvent.press(await screen.findByRole('button', { name: 'Sempre' }))
+    await screen.findByRole('button', { name: /^Marcos.*Notificações silenciadas$/ })
+    await holdRow('Marcos')
+    await choose('Arquivar conversa')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Marcos/ })).toBeNull())
+    expect(rowOf('Maria')).toBeOnTheScreen()
+    expect(asked.filter(({ what }) => what.endsWith('/a/marks')).map(({ body }) => body)).toEqual([
+      { mute: 'always' },
+      { archived: true }
+    ])
+    expect(screen.getByRole('button', { name: 'Arquivadas' })).toBeOnTheScreen()
   })
 
   test('pins at once, and takes it back when the server refuses', async () => {

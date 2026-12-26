@@ -385,7 +385,7 @@ const useStyles = createStyles((colors) => ({
     borderColor: colors.border,
     backgroundColor: colors.card
   },
-  selected: { width: 58, height: 58, borderWidth: 3, borderColor: colors.primary },
+  selected: { width: 58, height: 58, borderWidth: 3, borderColor: colors.chatAccent },
   failed: { borderColor: colors.destructive },
   fillBox: { width: '100%', height: '100%' },
   veil: {

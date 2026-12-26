@@ -73,6 +73,14 @@
           {{ t('conversation.filter.unread') }}
           <span v-if="unreadCount" class="text-xs font-normal tabular-nums">{{ unreadCount }}</span>
         </button>
+        <button
+          type="button"
+          :class="CHIP_CLASS"
+          :aria-pressed="favoritesOnly"
+          @click="favoritesOnly ? showAll() : conversationStore.showFavorites()"
+        >
+          {{ t('conversation.filter.favorites') }}
+        </button>
         <button v-if="shownList" type="button" :class="CHIP_CLASS" aria-pressed="true" @click="showAll">
           <component :is="shownList.icon" class="!size-4" aria-hidden="true" />
           <span class="max-w-48 truncate">{{ shownList.name }}</span>
@@ -107,6 +115,21 @@
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2 pt-[7px]"
       @scroll.passive="loadNearEnd"
     >
+      <!-- WhatsApp's way into the archived chats, over all of them. -->
+      <button
+        v-if="!isSearching && showsAll && conversationStore.archivedCount"
+        type="button"
+        class="mb-1 flex h-12 w-full items-center gap-[15px] rounded-lg pl-[13px] pr-[15px] text-left text-base text-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring can-hover:hover:bg-[var(--chat-hover)]"
+        data-testid="archived-conversations"
+        @click="conversationStore.showList({ type: CONVERSATION_LIST_TYPE.ARCHIVED })"
+      >
+        <span class="flex w-12 shrink-0 justify-center text-muted-foreground">
+          <IconArchive class="size-5" aria-hidden="true" />
+        </span>
+        <span class="min-w-0 flex-1 truncate">{{ t('conversation.archived') }}</span>
+        <span class="text-xs tabular-nums text-muted-foreground">{{ conversationStore.archivedCount }}</span>
+      </button>
+
       <!-- The AI assistants' conversations with the team stay pinned first. They are in no inbox or other list. -->
       <AIThreadRows v-if="!isSearching && (showsAll || unreadOnly)" :unread-only="unreadOnly" />
 
@@ -114,7 +137,7 @@
         v-if="showEmpty"
         key="empty"
         class="px-4 py-8"
-        :title="unreadOnly ? t('conversation.noUnread') : t('conversation.noConversationsFound')"
+        :title="t(emptyTitle)"
         :icon="unreadOnly ? IconMarkChatRead : IconInbox"
       >
         <Button v-if="!showsAll" type="button" variant="link" class="mt-2" @click="showAll">
@@ -255,6 +278,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useIntersectionObserver, useNow } from '@vueuse/core'
 import IconAdd from '~icons/material-symbols/add-outline-rounded'
+import IconArchive from '~icons/material-symbols/archive-outline-rounded'
 import IconFeedback from '~icons/material-symbols/feedback-outline-rounded'
 import IconInbox from '~icons/material-symbols/inbox-outline-rounded'
 import IconMarkChatRead from '~icons/material-symbols/mark-chat-read-outline-rounded'
@@ -284,6 +308,7 @@ import { useConversationLists } from '@/composables/useConversationLists'
 import { useEmitter } from '@/composables/useEmitter'
 import { useKeyboardShortcutsDialog } from '@/composables/useKeyboardShortcutsDialog'
 import { CHANNEL_ICONS } from '@/constants/channelIcons'
+import { CONVERSATION_LIST_TYPE } from '@/constants/conversation'
 import { EMITTER_EVENTS } from '@/constants/emitterEvents'
 import EmptyList from '@/features/conversation/list/ConversationEmptyList.vue'
 import ConversationBulkActionToolbar from '@/features/conversation/list/ConversationBulkActionToolbar.vue'
@@ -345,7 +370,16 @@ const inboxChips = computed(() =>
 )
 const unreadOnly = computed(() => conversationStore.conversations.unreadOnly)
 const { shown: shownList } = useConversationLists()
-const showsAll = computed(() => !selectedInboxID.value && !unreadOnly.value && !shownList.value)
+const favoritesOnly = computed(() => conversationStore.conversations.listType === CONVERSATION_LIST_TYPE.FAVORITES)
+const showsAll = computed(
+  () => !selectedInboxID.value && !unreadOnly.value && !favoritesOnly.value && !shownList.value
+)
+const emptyTitle = computed(() => {
+  if (unreadOnly.value) return 'conversation.noUnread'
+  if (favoritesOnly.value) return 'conversation.noFavorites'
+  if (shownList.value?.type === CONVERSATION_LIST_TYPE.ARCHIVED) return 'conversation.noArchived'
+  return 'conversation.noConversationsFound'
+})
 const showAll = () => conversationStore.setListInbox(null)
 const unreadCount = computed(() => {
   const count = conversationStore.sidebarCounts.unread

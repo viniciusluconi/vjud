@@ -176,12 +176,22 @@ type ConversationListItem struct {
 
 // ConversationListContact represents contact info in conversation list views
 type ConversationListContact struct {
+	ID        int         `db:"id" json:"id"`
+	Enabled   bool        `db:"enabled" json:"enabled"`
 	CreatedAt time.Time   `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time   `db:"updated_at" json:"updated_at"`
 	FirstName string      `db:"first_name" json:"first_name"`
 	LastName  string      `db:"last_name" json:"last_name"`
 	Email     null.String `db:"email" json:"email"`
 	AvatarURL null.String `db:"avatar_url" json:"avatar_url"`
+}
+
+// ConversationMarks is what one agent marked on a conversation, only for themselves.
+type ConversationMarks struct {
+	ConversationUUID string    `db:"conversation_uuid" json:"conversation_uuid"`
+	Favorite         bool      `db:"favorite" json:"favorite"`
+	Archived         bool      `db:"archived" json:"archived"`
+	MutedUntil       null.Time `db:"muted_until" json:"muted_until"`
 }
 
 // ConversationRef is a lightweight (id, uuid) reference to a conversation.

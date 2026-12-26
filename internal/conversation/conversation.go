@@ -393,6 +393,9 @@ type queries struct {
 	PinConversation                     *sqlx.Stmt `query:"pin-conversation"`
 	UnpinConversation                   *sqlx.Stmt `query:"unpin-conversation"`
 	GetPinnedConversationUUIDs          *sqlx.Stmt `query:"get-pinned-conversation-uuids"`
+	SetConversationMarks                *sqlx.Stmt `query:"set-conversation-marks"`
+	GetConversationMarks                *sqlx.Stmt `query:"get-conversation-marks"`
+	GetConversationMutedUserIDs         *sqlx.Stmt `query:"get-conversation-muted-user-ids"`
 	RemoveConversationAssignee          *sqlx.Stmt `query:"remove-conversation-assignee"`
 
 	// Draft queries.
@@ -830,23 +833,23 @@ func (c *Manager) GetViewConversationsList(viewingUserID, userID int, teamIDs []
 	return c.GetConversations(viewingUserID, userID, teamIDs, listType, order, orderBy, filters, page, pageSize)
 }
 
-// GetReadableConversationsList retrieves the conversations of the lists an agent may read, or only the ones with
-// something they have not read, with optional filtering, ordering, and pagination.
-func (c *Manager) GetReadableConversationsList(agentID int, teamIDs []int, listTypes []string, unreadOnly bool, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
-	return c.listConversations(agentID, agentID, teamIDs, listTypes, unreadOnly, order, orderBy, filters, page, pageSize)
+// GetReadableConversationsList retrieves the conversations of the lists an agent may read, within the scope they
+// chose, with optional filtering, ordering, and pagination.
+func (c *Manager) GetReadableConversationsList(agentID int, teamIDs []int, listTypes []string, scope ListScope, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
+	return c.listConversations(agentID, agentID, teamIDs, listTypes, scope.where(), order, orderBy, filters, page, pageSize)
 }
 
 // GetConversations retrieves conversations list based on user ID, type, and optional filtering, ordering, and pagination.
 // viewingUserID is used to calculate per-agent unread counts.
 func (c *Manager) GetConversations(viewingUserID, userID int, teamIDs []int, listTypes []string, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
-	return c.listConversations(viewingUserID, userID, teamIDs, listTypes, false /** unreadOnly **/, order, orderBy, filters, page, pageSize)
+	return c.listConversations(viewingUserID, userID, teamIDs, listTypes, "" /** scope **/, order, orderBy, filters, page, pageSize)
 }
 
-func (c *Manager) listConversations(viewingUserID, userID int, teamIDs []int, listTypes []string, unreadOnly bool, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
+func (c *Manager) listConversations(viewingUserID, userID int, teamIDs []int, listTypes []string, scope string, order, orderBy, filters string, page, pageSize int) ([]models.ConversationListItem, error) {
 	var conversations = make([]models.ConversationListItem, 0)
 
 	// Make the query.
-	query, qArgs, err := c.makeConversationsListQuery(viewingUserID, userID, teamIDs, listTypes, unreadOnly, c.q.GetConversations, order, orderBy, page, pageSize, filters)
+	query, qArgs, err := c.makeConversationsListQuery(viewingUserID, userID, teamIDs, listTypes, scope, c.q.GetConversations, order, orderBy, page, pageSize, filters)
 	if err != nil {
 		c.lo.Error("error making conversations query", "error", err)
 		return conversations, envelope.NewError(envelope.InputError, c.i18n.T("globals.messages.invalidFilters"), nil)
@@ -1477,7 +1480,7 @@ func (m *Manager) NotifyAssignment(userIDs []int, conversation models.Conversati
 }
 
 // NotifyNewReply notifies the assigned agent, or everyone who can read a conversation nobody took, and the other
-// participating agents of an incoming message.
+// participating agents of an incoming message. Who muted the conversation is not told.
 func (m *Manager) NotifyNewReply(conversation models.Conversation, message models.Message, reopened bool) {
 	assigneeType, assigneeTmpl, assigneeTitleKey := nmodels.NotificationTypeNewReply, template.TmplNewReply, "notification.newReply"
 	if reopened && conversation.AssignedUserID.Valid {
@@ -1489,13 +1492,13 @@ func (m *Manager) NotifyNewReply(conversation models.Conversation, message model
 			nType:      assigneeType,
 			tmpl:       assigneeTmpl,
 			title:      cmp.Or(conversation.Contact.FullName(), m.i18n.Ts(assigneeTitleKey, "referenceNumber", conversation.ReferenceNumber)),
-			recipients: m.replyNotificationAssignee(conversation, message.SenderID, assigneeType),
+			recipients: m.withoutMuted(conversation.ID, m.replyNotificationAssignee(conversation, message.SenderID, assigneeType)),
 		},
 		{
 			nType:      nmodels.NotificationTypeNewReplyParticipating,
 			tmpl:       template.TmplNewReplyParticipating,
 			title:      cmp.Or(conversation.Contact.FullName(), m.i18n.Ts("notification.newReply", "referenceNumber", conversation.ReferenceNumber)),
-			recipients: m.replyNotificationParticipants(conversation, message.SenderID),
+			recipients: m.withoutMuted(conversation.ID, m.replyNotificationParticipants(conversation, message.SenderID)),
 		},
 	}
 	if !slices.ContainsFunc(groups, func(g replyNotificationGroup) bool { return len(g.recipients) > 0 }) {
@@ -2239,7 +2242,7 @@ func (c *Manager) getConversationTags(uuid string) ([]string, error) {
 }
 
 // makeConversationsListQuery filters tickets once for counting and pagination before loading page details.
-func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs []int, listTypes []string, unreadOnly bool, baseQuery, order, orderBy string, page, pageSize int, filtersJSON string) (string, []any, error) {
+func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs []int, listTypes []string, scope, baseQuery, order, orderBy string, page, pageSize int, filtersJSON string) (string, []any, error) {
 	includeMentions := slices.Contains(listTypes, models.MentionedConversations)
 	qArgs := []any{viewingUserID, includeMentions}
 
@@ -2266,10 +2269,7 @@ func (c *Manager) makeConversationsListQuery(viewingUserID, userID int, teamIDs 
 		return "", nil, err
 	}
 
-	where := listTypeWhereClause(conditions)
-	if unreadOnly {
-		where += unreadByViewer
-	}
+	where := listTypeWhereClause(conditions) + scope
 	pageBase := fmt.Sprintf(c.q.GetConversationsPageBase, orderBy, where)
 	return dbutil.BuildCountedPaginatedQuery(baseQuery, pageBase, qArgs, dbutil.PaginationOptions{
 		Order:        order,

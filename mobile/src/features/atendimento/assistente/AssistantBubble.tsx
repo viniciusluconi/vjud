@@ -5,7 +5,6 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import type { AIThreadMessage, UUID } from '@/api/types/atendimento'
 import { t } from '@/i18n'
 import { Icon, type IconName } from '@/icons/Icon'
-import { personColor } from '@/lib/avatar'
 import { useToday } from '@/lib/clock'
 import { clockTime } from '@/lib/dates'
 import { haptics } from '@/lib/haptics'
@@ -18,7 +17,7 @@ import {
   type ThreadMeta,
   type ThreadOutcome
 } from '@/shared/atendimento'
-import { createStyles, space, withAlpha, type TextColor } from '@/theme'
+import { BubbleTheme, createStyles, space, withAlpha, type TextColor } from '@/theme'
 import { fonts } from '@/theme/typography'
 import { showMenu, WithMenu, type MenuItem } from '@/ui/menus'
 import { Text, type TextProps } from '@/ui/Text'
@@ -110,12 +109,7 @@ export function AssistantBubble({
               style={actions.length > 0 && { width: column }}
             >
               {first && !fromAI && !mine ? (
-                <Text
-                  weight="semibold"
-                  color={personColor(message.author_name)}
-                  numberOfLines={1}
-                  style={styles.author}
-                >
+                <Text weight="semibold" numberOfLines={1} style={styles.author}>
                   {message.author_name}
                 </Text>
               ) : null}
@@ -300,7 +294,9 @@ function Confirmation({ meta }: { meta: ThreadMeta }) {
       <Line weight="semibold">{t('aiThread.section.message')}</Line>
       {meta.parts?.map((part, index) => (
         <View key={index} style={styles.part}>
-          <WhatsAppText text={part} />
+          <BubbleTheme side="out">
+            <WhatsAppText text={part} />
+          </BubbleTheme>
         </View>
       ))}
     </View>

@@ -54,7 +54,7 @@ export function AssistantHeader({ assistant, thread, onOpenItems }: Props) {
               <View style={styles.badge}>
                 <Text
                   weight="semibold"
-                  color="primaryForeground"
+                  color="unreadForeground"
                   tabular
                   allowFontScaling={false}
                   style={styles.count}
@@ -82,7 +82,7 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: space(1),
     borderRadius: 999,
-    backgroundColor: colors.primary
+    backgroundColor: colors.unread
   },
   count: { fontSize: 10, lineHeight: 13 }
 }))

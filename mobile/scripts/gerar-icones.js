@@ -1,18 +1,18 @@
-// Writes src/icons/icons.generated.ts with the drawings of the icons the app uses. They are the ones of Phosphor, the open
-// package closest to WhatsApp's own, but the person and the group of who has no photo, which WhatsApp takes from Material
-// Symbols, and the ones in desenhos.js, drawn after its iPhone app. The screens name them as the web does (`~icons/material-symbols/<name>`), and
-// `icones.json` says which one each is. The script looks for the names in the app's own source: a new icon needs its line
-// there and in src/icons/symbols.ts, which has the iPhone's symbol of it for the system's menus. Then: `npm run icones`.
+// Writes src/icons/icons.generated.ts with the drawings of the icons the app uses. They are the ones of WhatsApp Business
+// Web, kept in whatsapp.json by the name it gives them, and, for what WhatsApp has no icon of, such as a gavel, the ones of
+// Material Symbols, the set that WhatsApp's are drawn after. The screens name them as the web does
+// (`~icons/material-symbols/<name>`), and `icones.json` says which of WhatsApp's each one is. The script looks for the
+// names in the app's own source: a new icon needs its line in src/icons/symbols.ts, which has the iPhone's symbol of it for
+// the system's menus. Then: `npm run icones`.
 const fs = require('fs')
 const path = require('path')
 
 const SOURCE = path.resolve(__dirname, '../src')
 const OUTPUT = path.join(SOURCE, 'icons/icons.generated.ts')
 
-const collection = require('@iconify-json/ph/icons.json')
 const material = require('@iconify-json/material-symbols/icons.json')
+const whatsapp = require('./whatsapp.json')
 const names = require('./icones.json')
-const drawings = require('./desenhos')
 
 function* sourceFiles(folder) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
@@ -23,47 +23,21 @@ function* sourceFiles(folder) {
   }
 }
 
-const box = (x, y, width, height, r) =>
-  `M${x + r} ${y}h${width - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${height - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${width - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${height - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`
-/** The same turned the other way, which leaves a hole in what it is in. */
-const hole = (x, y, width, height, r) =>
-  `M${x + r} ${y}a${r} ${r} 0 0 0 -${r} ${r}v${height - 2 * r}a${r} ${r} 0 0 0 ${r} ${r}h${width - 2 * r}a${r} ${r} 0 0 0 ${r} -${r}v-${height - 2 * r}a${r} ${r} 0 0 0 -${r} -${r}z`
+/** ofMaterial finds an icon of the package, which has some by the name of one drawn the same. */
+const ofMaterial = (name) => material.icons[name] ?? material.icons[material.aliases[name]?.parent]
 
-/** The package's keyboard has lines in the place of the keys, which cannot be told at this size. */
-const KEYBOARD = [
-  box(16, 48, 224, 160, 44),
-  hole(32, 64, 192, 128, 28),
-  ...[92, 122].flatMap((y) => [62, 100, 138, 176].map((x) => box(x, y, 18, 18, 4))),
-  box(72, 154, 112, 16, 8)
-].join('')
-
-/** Who has no photo. */
-const PEOPLE = ['person-rounded', 'group-rounded']
-
-/** enlarged takes a path from Material's square of 24 to one of 256. The ones used have no arcs, whose flags are not sizes. */
-const enlarged = (path) =>
-  path.replace(/-?\d*\.?\d+/g, (number) => ` ${Number(((number * 256) / 24).toFixed(2))}`)
-
-/** drawing gives an icon as one SVG path, in a square of 256. Every icon of the packages is a single filled shape. */
+/** drawing gives an icon as SVG paths, each with its fill rule when it is not the usual one, and its box when not of 24. */
 function drawing(name) {
-  if (name === 'keyboard-outline-rounded') return KEYBOARD
-  const person = PEOPLE.includes(name)
-  const icon = person ? material.icons[name] : collection.icons[names[name]]
-  const match = /^<path fill="currentColor" d="([^"]+)"\/>$/.exec(icon.body)
+  if (name in names) return whatsapp[names[name]]
+  const match = /^<path fill="currentColor" d="([^"]+)"\/>$/.exec(ofMaterial(name).body)
   if (!match) throw new Error(`The icon ${name} is not a single path`)
-  return person ? enlarged(match[1]) : match[1]
+  return { paths: [[match[1]]] }
 }
 
-/** described writes one of desenhos.js, painted, drawn with a pen or both. */
-const described = ({ box = 24, fill, line, width }) =>
-  `{\n${[
-    `    box: ${box}`,
-    fill && `    fill:\n      '${fill}'`,
-    line && `    line:\n      '${line}'`,
-    line && `    width: ${width}`
-  ]
-    .filter(Boolean)
-    .join(',\n')}\n  }`
+const described = ({ box, paths }) =>
+  `{\n${box ? `    box: '${box}',\n` : ''}    paths: [\n${paths
+    .map((path) => `      [${path.map((part) => `'${part}'`).join(', ')}]`)
+    .join(',\n')}\n    ]\n  }`
 
 function usedIcons() {
   const used = new Set()
@@ -71,8 +45,8 @@ function usedIcons() {
     for (const [, name] of fs
       .readFileSync(file, 'utf8')
       .matchAll(/['"]([a-z0-9]+(?:-[a-z0-9]+)*-rounded)['"]/g)) {
-      if (!PEOPLE.includes(name) && !(name in drawings) && !(names[name] in collection.icons))
-        throw new Error(`${path.relative(SOURCE, file)}: "${name}" is not in icones.json`)
+      if (!(names[name] in whatsapp) && !ofMaterial(name))
+        throw new Error(`${path.relative(SOURCE, file)}: there is no icon "${name}"`)
       used.add(name)
     }
   }
@@ -80,20 +54,15 @@ function usedIcons() {
 }
 
 const generate = () =>
-  '// Generated by scripts/gerar-icones.js from @iconify-json/ph (Phosphor, MIT) and @iconify-json/material-symbols\n' +
-  '// (Material Symbols, Apache 2.0).\n' +
+  '// Generated by scripts/gerar-icones.js from scripts/whatsapp.json and @iconify-json/material-symbols (Material Symbols,\n' +
+  '// Apache 2.0).\n' +
   '// Do not edit: run `npm run icones`.\n\n' +
+  '/** Each has its paths, with the fill rule of the ones that need it, and its box when it is not `0 0 24 24`. */\n' +
   `export const icons = {\n${usedIcons()
-    .filter((name) => !(name in drawings))
-    .map((name) => `  '${name}':\n    '${drawing(name)}'`)
-    .join(',\n')}\n} as const\n\n` +
-  '/** The ones of scripts/desenhos.js, each in a square of its own. */\n' +
-  `export const drawings = {\n${usedIcons()
-    .filter((name) => name in drawings)
-    .map((name) => `  '${name}': ${described(drawings[name])}`)
+    .map((name) => `  '${name}': ${described(drawing(name))}`)
     .join(',\n')}\n} as const\n`
 
-module.exports = { OUTPUT, generate, drawing }
+module.exports = { OUTPUT, generate }
 
 if (require.main === module) {
   fs.writeFileSync(OUTPUT, generate())

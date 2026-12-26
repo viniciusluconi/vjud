@@ -1,6 +1,6 @@
 // Writes src/theme/values.generated.ts from the web's own theme: the CSS variables of main.scss and the
-// scales of tailwind.config.cjs. The only colours typed by hand are the few below, in which WhatsApp's iPhone app
-// is not as its web, and src/theme/values.test.ts fails when the web changes and this file was not run again.
+// scales of tailwind.config.cjs. The only colours typed by hand are the ones below, read in WhatsApp Business
+// Web, and src/theme/values.test.ts fails when the web changes and this file was not run again.
 const fs = require('fs')
 const path = require('path')
 
@@ -12,35 +12,94 @@ const OUTPUT = path.resolve(__dirname, '../src/theme/values.generated.ts')
 const REM = 16
 
 /**
- * What WhatsApp has on the iPhone in other colours than on the web: the black of the dark theme, lines that are seen
- * over any surface, the page behind groups of rows, what is chosen among others, a recording that was heard, and what
- * the "+" beside the field opens.
+ * What the app has in other colours than the panel. They were read in WhatsApp Business Web: what is pressed or chosen is
+ * nearly black, or white in the dark theme, and a conversation has the blue theme.
  */
 const PHONE = {
   light: {
     border: 'rgba(0, 0, 0, 0.1)',
-    page: '#f4f4f4',
-    chosen: '#d9fdd3',
-    chosenForeground: '#15603e',
-    chatAudioPlayed: '#4d9fff',
-    chatAudioDot: '#4d9fff',
-    attachCamera: '#3b4249',
-    tray: '#f4f4f4',
+    ring: '#171616',
+    primary: '#171616',
+    primaryForeground: '#ffffff',
+    tonal: '#f1eeeb',
+    tonalForeground: '#262524',
+    unread: '#25d366',
+    unreadForeground: '#ffffff',
+    canvas: '#ffffff',
+    chatWallpaper: '#ffffff',
+    chatBubbleIn: '#eeeeee',
+    chatBubbleOut: '#2a91fd',
+    chatNotice: 'rgba(238, 238, 238, 0.9)',
+    chatAccent: '#2a91fd',
+    chatAccentForeground: '#ffffff',
+    chatAudioPlayed: '#2a91fd',
+    chatAudioDot: '#2a91fd',
+    page: '#f7f5f3',
+    chosen: '#f1eeeb',
+    chosenForeground: '#262524',
+    chosenBorder: 'rgba(0, 0, 0, 0.2)',
+    attachGrey: '#3a5564',
+    tray: '#f7f5f3',
     trayButton: '#ffffff',
     grabber: '#b3b3b3'
   },
   dark: {
-    background: '#0a0a0a',
     border: 'rgba(255, 255, 255, 0.1)',
+    ring: '#fafafa',
+    primary: '#fafafa',
+    primaryForeground: '#0a0a0a',
+    tonal: '#242626',
+    tonalForeground: '#f4f4f4',
+    unread: '#25d366',
+    unreadForeground: '#0a0a0a',
+    canvas: '#161717',
+    chatWallpaper: '#161717',
+    chatBubbleIn: '#242626',
+    chatBubbleOut: '#06478d',
+    chatNotice: '#1d1f1f',
+    chatAccent: '#007bfc',
+    chatAccentForeground: '#ffffff',
+    chatAudioPlayed: '#53a6fd',
+    chatAudioDot: '#53a6fd',
     card: '#1d1f1f',
-    page: '#0a0a0a',
-    chosen: '#103529',
-    chosenForeground: '#d9fdd3',
-    attachCamera: '#bdbdbd',
-    tray: '#1d1f1f',
-    trayButton: '#2e2f2f',
+    page: '#161717',
+    chosen: '#242626',
+    chosenForeground: '#f4f4f4',
+    chosenBorder: 'rgba(255, 255, 255, 0.1)',
+    attachGrey: '#bdbdbd',
+    tray: '#161717',
+    trayButton: '#242626',
     grabber: '#5e6060'
   }
+}
+
+/** On a bubble that was sent everything is white. */
+const sentColors = (quiet) => ({
+  foreground: '#ffffff',
+  foregroundLighter: quiet,
+  mutedForeground: quiet,
+  primary: '#ffffff',
+  primaryText: '#ffffff',
+  brand: '#ffffff',
+  link: '#ffffff',
+  success: '#ffffff',
+  successText: '#ffffff',
+  destructive: '#ffffff',
+  destructiveText: '#ffffff',
+  warningText: '#ffffff',
+  border: 'rgba(255, 255, 255, 0.3)',
+  muted: 'rgba(0, 0, 0, 0.2)',
+  chatHoverStrong: 'rgba(0, 0, 0, 0.2)',
+  chatQuote: 'rgba(0, 0, 0, 0.2)',
+  chatTickRead: '#ffffff',
+  chatAudioPlayed: '#ffffff',
+  chatAudioDot: '#ffffff'
+})
+
+/** What changes inside a bubble. The quiet white is WhatsApp's, at 0.8, over the blue of each theme. */
+const BUBBLES = {
+  in: { light: { link: '#2a91fd' }, dark: { link: '#2a91fd' } },
+  out: { light: sentColors('#d4e9ff'), dark: sentColors('#cddae8') }
 }
 
 const camel = (name) => name.replace(/-+([a-z0-9])/g, (_, letter) => letter.toUpperCase())
@@ -155,10 +214,6 @@ function formatColor([r, g, b, a]) {
   return `rgba(${channels.join(', ')}, ${+a.toFixed(3)})`
 }
 
-/** over is what is seen of a colour that lets part of another one through, on it. */
-const over = ([r, g, b, a], ground) =>
-  [r, g, b].map((channel, index) => channel * a + ground[index] * (1 - a)).concat(1)
-
 /** loadTailwind runs the web's Tailwind file with stand-ins for its plugins, which the app does not install. */
 function loadTailwind(source) {
   const module = { exports: {} }
@@ -199,11 +254,8 @@ function readColors(variables, tailwindColors) {
     const color = parseColor(value, variables)
     if (color) colors[camel(name)] = formatColor(color)
   }
-  // The drawing behind a conversation is a tinted picture here, and a tint is not see-through everywhere.
-  const [doodle, wallpaper] = ['chat-doodle', 'chat-wallpaper'].map((name) =>
-    parseColor(variables[name], variables)
-  )
-  colors.chatDoodle = formatColor(over(doodle, wallpaper))
+  // The panel's drawing behind a conversation is not in the app.
+  delete colors.chatDoodle
   return colors
 }
 
@@ -233,6 +285,7 @@ function readTheme(scss, tailwind) {
       light: { ...readColors(variables.light, extend.colors), ...PHONE.light },
       dark: { ...readColors(variables.dark, extend.colors), ...PHONE.dark }
     },
+    bubbles: BUBBLES,
     radius: readRadius(extend.borderRadius, variables.light),
     easing: Object.fromEntries(
       Object.entries(extend.transitionTimingFunction).map(([name, value]) => [name, curve(value)])

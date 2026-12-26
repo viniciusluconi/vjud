@@ -8,7 +8,16 @@ import { teamLabel } from '../labels'
 
 // Which lists of conversations the person may open, and which one is on the screen.
 
-export type ListKind = 'all' | 'unread' | 'assigned' | 'unassigned' | 'mentioned' | 'team' | 'view'
+export type ListKind =
+  | 'all'
+  | 'unread'
+  | 'favorites'
+  | 'archived'
+  | 'assigned'
+  | 'unassigned'
+  | 'mentioned'
+  | 'team'
+  | 'view'
 
 /** Names a list. A team's and a view's have its id. */
 export interface ListRef {
@@ -28,6 +37,7 @@ const INBOXES: { kind: ListKind; permission: string; name: TextKey; short?: Text
   // Everything the person may read, whoever takes care of it.
   { kind: 'all', permission: 'conversations:read', name: 'conversation.filter.all' },
   { kind: 'unread', permission: 'conversations:read', name: 'conversation.filter.unread' },
+  { kind: 'favorites', permission: 'conversations:read', name: 'conversation.filter.favorites' },
   {
     kind: 'assigned',
     permission: 'conversations:read_assigned',
@@ -39,7 +49,8 @@ const INBOXES: { kind: ListKind; permission: string; name: TextKey; short?: Text
     permission: 'conversations:read_unassigned',
     name: 'app.list.unassigned'
   },
-  { kind: 'mentioned', permission: 'conversations:read', name: 'conversation.mentions' }
+  { kind: 'mentioned', permission: 'conversations:read', name: 'conversation.mentions' },
+  { kind: 'archived', permission: 'conversations:read', name: 'conversation.archived' }
 ]
 
 /** inboxLists gives the lists every office has, those the person may read. */

@@ -131,6 +131,12 @@
               </TooltipTrigger>
               <TooltipContent>{{ ownerLabel }}</TooltipContent>
             </Tooltip>
+            <IconNotificationsOff
+              v-if="conversationStore.isMuted(conversation.uuid)"
+              class="size-5 shrink-0 text-muted-foreground"
+              role="img"
+              :aria-label="t('conversation.muted')"
+            />
             <!-- WhatsApp's pin sits at the end of the row, beside the unread count. -->
             <IconKeep
               v-if="conversation.pinned"
@@ -171,6 +177,7 @@
                     kind="dropdown"
                     :conversation="conversation"
                     :selectable="selectable"
+                    @block="askToBlock"
                     @delete="confirmingDelete = true"
                   />
                 </DropdownMenuContent>
@@ -185,10 +192,28 @@
       <ConversationRowMenu
         :conversation="conversation"
         :selectable="selectable"
+        @block="askToBlock"
         @delete="confirmingDelete = true"
       />
     </ContextMenuContent>
   </ContextMenu>
+
+  <AlertDialog v-model:open="confirmingBlock">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{{ blocking ? t('contact.blockContact') : t('contact.unblockContact') }}</AlertDialogTitle>
+        <AlertDialogDescription>
+          {{ blocking ? t('contact.blockConfirm') : t('contact.unblockConfirm') }}
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{{ t('globals.messages.cancel') }}</AlertDialogCancel>
+        <AlertDialogAction :variant="blocking ? 'destructive' : 'default'" @click="handleBlock">
+          {{ blocking ? t('globals.messages.block') : t('globals.messages.unblock') }}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 
   <!-- WhatsApp asks before a chat is deleted; here it goes for every agent. -->
   <AlertDialog :open="confirmingDelete" @update:open="(open) => (confirmingDelete = open)">
@@ -216,6 +241,7 @@ import IconExpandMore from '~icons/material-symbols/expand-more-rounded'
 import IconGroup from '~icons/material-symbols/group-outline-rounded'
 import IconHowToReg from '~icons/material-symbols/how-to-reg-outline-rounded'
 import IconKeep from '~icons/material-symbols/keep-outline-rounded'
+import IconNotificationsOff from '~icons/material-symbols/notifications-off-outline-rounded'
 import { Avatar, AvatarFallback, AvatarImage } from '@shared-ui/components/ui/avatar'
 import {
   ContextMenu,
@@ -283,6 +309,27 @@ const canSelect = computed(() => canBulkAct.value && props.selectable)
 const emitter = useEmitter()
 const confirmingDelete = ref(false)
 const deleting = ref(false)
+
+const confirmingBlock = ref(false)
+// What was asked, which the question still shows while it fades out after the contact changed.
+const blocking = ref(true)
+const askToBlock = () => {
+  blocking.value = props.conversation.contact.enabled
+  confirmingBlock.value = true
+}
+const handleBlock = async () => {
+  try {
+    await conversationStore.setContactBlocked(props.conversation.contact.id, blocking.value)
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      description: t(blocking.value ? 'contact.blockedSuccessfully' : 'contact.unblockedSuccessfully')
+    })
+  } catch (error) {
+    emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
+      variant: 'destructive',
+      description: handleHTTPError(error).message
+    })
+  }
+}
 
 const handleDelete = async () => {
   deleting.value = true

@@ -2,29 +2,47 @@ import { api } from '@/api/client'
 import { agentsQuery } from '@/api/people'
 import { tellFailure } from '@/api/failure'
 import { queryClient } from '@/api/queries'
-import type { ConversationPinState, ConversationReadState } from '@/api/types/atendimento'
-import { t } from '@/i18n'
+import type {
+  ConversationMarks,
+  ConversationPinState,
+  ConversationReadState
+} from '@/api/types/atendimento'
+import { t, type TextKey } from '@/i18n'
 import type { IconName } from '@/icons/Icon'
 import { fullMoment } from '@/lib/dates'
 import { fullName } from '@/lib/text'
 import { confirm, showMenu, type MenuItem } from '@/ui/menus'
 import type { SwipeAction } from '@/ui/SwipeRow'
+import { confirmBlock, toggleBlock } from '@/features/contatos/actions'
 import { assignAgent, assignTeam, chooseAgent, chooseTags, chooseTeam, setTags } from '../actions'
 import { searchKey } from '../busca/queries'
 import { conversationKeys, patchConversation } from '../queries'
 import type { RowItem } from './listData'
-import { applyRead, removeConversation } from './live'
+import { applyMarks, applyRead, removeConversation } from './live'
+import { isMuted, type Marks } from './marks'
 
 // What the person may do to a conversation from the list: by holding the row, by swiping it, or with
 // VoiceOver's actions.
 
 export interface RowAction {
-  id: 'pin' | 'unread' | 'tags' | 'agent' | 'team' | 'select' | 'delete'
+  id:
+    | 'archive'
+    | 'mute'
+    | 'favorite'
+    | 'block'
+    | 'pin'
+    | 'unread'
+    | 'tags'
+    | 'agent'
+    | 'team'
+    | 'select'
+    | 'delete'
   label: string
   /** What it changes, as it is now. */
   hint?: string
   icon: IconName
   run: () => void
+  destructive?: boolean
 }
 
 const path = (uuid: string) => `/api/v1/conversations/${uuid}`
@@ -53,6 +71,34 @@ async function setPinned({ uuid, pinned: before }: RowItem) {
 
 const markUnread = async ({ uuid }: RowItem) =>
   applyRead(await api.put<ConversationReadState>(`${path(uuid)}/mark-unread`))
+
+type MuteTime = '8h' | '1w' | 'always'
+
+const mark = async (
+  { uuid }: RowItem,
+  change: { archived?: boolean; favorite?: boolean; mute?: MuteTime | 'off' }
+) => applyMarks(await api.put<ConversationMarks>(`${path(uuid)}/marks`, change))
+
+const MUTE_TIMES: [MuteTime, TextKey][] = [
+  ['8h', 'conversation.muteFor8h'],
+  ['1w', 'conversation.muteFor1w'],
+  ['always', 'conversation.muteAlways']
+]
+
+const chooseMute = (row: RowItem) =>
+  showMenu({
+    title: t('conversation.mute'),
+    items: MUTE_TIMES.map(([mute, label]) => ({
+      label: t(label),
+      onPress: () => void attempt(() => mark(row, { mute }))
+    }))
+  })
+
+/** changeBlock blocks the contact, or takes the block off, asking first. */
+async function changeBlock(contact: { id: number; enabled: boolean }) {
+  if (!(await confirmBlock(contact))) return
+  await toggleBlock(contact)
+}
 
 async function tag({ uuid, tags }: RowItem) {
   const chosen = await chooseTags(tags)
@@ -105,6 +151,8 @@ interface RowPerson {
   permissions: string[]
   /** The name of the team that takes care of the conversation. */
   team?: string
+  /** What the person marked on it. Nothing of it is offered while it is not known. */
+  marks?: Marks
   /** Begins to select several, with this one. */
   select?: () => void
 }
@@ -114,10 +162,36 @@ interface RowPerson {
  * such as whether it is pinned, is not offered. All that changes comes in the arguments, or the row would keep it as it
  * was when it was first drawn.
  */
-export function rowActions(row: RowItem, { permissions, team, select }: RowPerson): RowAction[] {
+export function rowActions(
+  row: RowItem,
+  { permissions, team, marks, select }: RowPerson
+): RowAction[] {
   const can = (permission: string) => permissions.includes(permission)
   const canRead = can('conversations:read')
+  const { id: contact, enabled } = row.contact
   const actions: (RowAction | false | undefined)[] = [
+    canRead &&
+      marks && {
+        id: 'archive',
+        label: marks.archived ? t('conversation.unarchive') : t('conversation.archive'),
+        icon: marks.archived ? 'unarchive-outline-rounded' : 'archive-outline-rounded',
+        run: () => void attempt(() => mark(row, { archived: !marks.archived }))
+      },
+    canRead &&
+      marks &&
+      (isMuted(marks)
+        ? {
+            id: 'mute',
+            label: t('conversation.unmute'),
+            icon: 'notifications-outline-rounded',
+            run: () => void attempt(() => mark(row, { mute: 'off' }))
+          }
+        : {
+            id: 'mute',
+            label: t('conversation.mute'),
+            icon: 'notifications-off-outline-rounded',
+            run: () => void chooseMute(row)
+          }),
     canRead &&
       row.pinned !== undefined && {
         id: 'pin',
@@ -131,6 +205,13 @@ export function rowActions(row: RowItem, { permissions, team, select }: RowPerso
         label: t('globals.messages.markAsUnread'),
         icon: 'mark-email-unread-outline-rounded',
         run: () => void attempt(() => markUnread(row))
+      },
+    canRead &&
+      marks && {
+        id: 'favorite',
+        label: marks.favorite ? t('conversation.unfavorite') : t('conversation.favorite'),
+        icon: marks.favorite ? 'heart-broken-outline-rounded' : 'favorite-outline-rounded',
+        run: () => void attempt(() => mark(row, { favorite: !marks.favorite }))
       },
     can('conversations:update_tags') && {
       id: 'tags',
@@ -160,8 +241,18 @@ export function rowActions(row: RowItem, { permissions, team, select }: RowPerso
         icon: 'check-circle-outline-rounded',
         run: select
       },
+    can('contacts:block') &&
+      contact !== undefined &&
+      enabled !== undefined && {
+        id: 'block',
+        label: t(enabled ? 'contact.blockContact' : 'contact.unblockContact'),
+        icon: 'block-outline-rounded',
+        destructive: enabled,
+        run: () => void attempt(() => changeBlock({ id: contact, enabled }))
+      },
     can('conversations:delete') && {
       id: 'delete',
+      destructive: true,
       label: t('conversation.deleteChat'),
       icon: 'delete-outline-rounded',
       run: () => void attempt(() => remove(row))
@@ -170,12 +261,16 @@ export function rowActions(row: RowItem, { permissions, team, select }: RowPerso
   return actions.filter((action) => Boolean(action)) as RowAction[]
 }
 
-/** menuOf gives them as the entries of a menu, with the one that destroys apart, at the end. */
-export const menuOf = (actions: RowAction[]) =>
-  actions.flatMap(({ id, label, hint, icon, run }): (MenuItem | 'separator')[] => {
-    const item = { label, hint, icon, destructive: id === 'delete', onPress: run }
-    return id === 'delete' && actions.length > 1 ? ['separator', item] : [item]
-  })
+/** menuOf gives them as the entries of a menu, with blocking and deleting apart, at the end. */
+export function menuOf(actions: RowAction[]) {
+  const last = actions.findIndex(({ id }) => id === 'block' || id === 'delete')
+  return actions.flatMap(
+    ({ label, hint, icon, destructive, run }, index): (MenuItem | 'separator')[] => {
+      const item = { label, hint, icon, destructive, onPress: run }
+      return index === last && index > 0 ? ['separator', item] : [item]
+    }
+  )
+}
 
 /**
  * swipesOf gives what a swipe uncovers at each side of a row, from the edge of the screen inwards: at the right, who

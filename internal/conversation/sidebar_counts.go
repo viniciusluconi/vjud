@@ -109,7 +109,7 @@ func (c *Manager) countUnread(ctx context.Context, userID int, teamIDs []int, li
 	if err == nil {
 		var count int
 		query := fmt.Sprintf("SELECT COUNT(*) FROM (SELECT 1 FROM conversations WHERE TRUE %s %s LIMIT %d) capped",
-			listTypeWhereClause(conditions), unreadByViewer, sidebarCountsScanCap)
+			listTypeWhereClause(conditions), ListScope{Unread: true}.where(), sidebarCountsScanCap)
 		if err = c.db.GetContext(ctx, &count, query, args...); err == nil {
 			return count, nil
 		}

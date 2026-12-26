@@ -17,6 +17,7 @@ import type { useViews } from '../visualizacoes/views'
 import { FILTER_ROOM } from './FilterButton'
 import { INBOX_ICONS } from './InboxFilter'
 import { countsQuery } from './listData'
+import { hasArchived, marksQuery } from './marks'
 import {
   chooseInbox,
   chooseList,
@@ -45,7 +46,15 @@ export function ListChips({ list, inbox, views: { canManage, own, shared }, hasF
   const styles = useStyles()
   const agent = useAgent()
   const { scroller, view, placed } = useInSight(keyOf(list), hasFilter ? FILTER_ROOM : MARGIN)
+  const { data: marks } = useScreenQuery({ ...marksQuery, enabled: useCan('conversations:read') })
   const { data: counts } = useScreenQuery({ ...countsQuery, enabled: useCan('conversations:read') })
+
+  /** An older server has no marks, and the archived ones only take a place when there is one. */
+  const isOffered = ({ list: other }: ListOption) =>
+    isSameList(other, list) ||
+    (other.kind === 'favorites'
+      ? marks !== undefined
+      : other.kind !== 'archived' || hasArchived(marks))
 
   const chip = ({ list: other, name, short }: ListOption, onLongPress?: () => void) => {
     const active = isSameList(other, list)
@@ -85,7 +94,7 @@ export function ListChips({ list, inbox, views: { canManage, own, shared }, hasF
           onPress={() => chooseInbox(null)}
         />
       ) : null}
-      {[...inboxLists(agent), ...teamLists(agent)].map((option) => (
+      {[...inboxLists(agent).filter(isOffered), ...teamLists(agent)].map((option) => (
         <View key={keyOf(option.list)} onLayout={placed(keyOf(option.list))}>
           {chip(option)}
         </View>

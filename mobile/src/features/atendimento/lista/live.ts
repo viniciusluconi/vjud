@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { queryClient } from '@/api/queries'
 import type {
   ConversationListItem,
+  ConversationMarks,
   ConversationPinState,
   ConversationReadState,
   Message,
@@ -31,6 +32,7 @@ import {
   withRows,
   type ListData
 } from './listData'
+import { marksQuery, rememberMarks } from './marks'
 import {
   forgetChoice,
   mayRead,
@@ -132,6 +134,16 @@ export function applyRead(state: ConversationReadState) {
   if (state.is_unread) setUnread(row, Math.max(1, row.unread_message_count))
   else if (row.last_message_at && Date.parse(row.last_message_at) <= Date.parse(seenAt))
     setUnread(row, 0)
+}
+
+/** applyMarks takes the person's marks on a conversation, made here or on another device, and puts it in its lists. */
+export function applyMarks(marks: ConversationMarks) {
+  const { conversation_uuid: uuid, archived } = marks
+  rememberMarks(marks)
+  if (archived) patchConversation(uuid, { pinned: false })
+  const row = findRow(uuid)
+  if (row) forEachList((data, open) => withRow(data, open, row))
+  void queryClient.invalidateQueries({ queryKey: countsQuery.queryKey })
 }
 
 interface NewMessage {
@@ -254,6 +266,7 @@ export function watchConversations() {
         patchConversation(uuid, { pinned })
       })
     ),
+    listen('conversation_marks', (marks) => soon(() => applyMarks(marks))),
     listen('conversation_deleted', ({ uuid }) =>
       soon(() => {
         removeConversation(uuid)
@@ -268,6 +281,7 @@ export function watchConversations() {
         void queryClient.invalidateQueries({ queryKey: [...conversationKeys.lists, 'mentioned'] })
     }),
     listen('reconnected', () => {
+      void queryClient.invalidateQueries({ queryKey: marksQuery.queryKey })
       void queryClient.invalidateQueries({ queryKey: conversationKeys.lists })
       void queryClient.invalidateQueries({ queryKey: countsQuery.queryKey })
     }),

@@ -450,6 +450,19 @@ CREATE TABLE conversation_pins (
 );
 CREATE INDEX index_conversation_pins_on_conversation_id ON conversation_pins(conversation_id);
 
+-- What each agent marked on a conversation, only for themselves, as WhatsApp's chat menu does.
+DROP TABLE IF EXISTS conversation_marks CASCADE;
+CREATE TABLE conversation_marks (
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE CASCADE,
+	favorite BOOLEAN NOT NULL DEFAULT false,
+	archived BOOLEAN NOT NULL DEFAULT false,
+	muted_until TIMESTAMPTZ,
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	PRIMARY KEY (user_id, conversation_id)
+);
+CREATE INDEX index_conversation_marks_on_conversation_id ON conversation_marks(conversation_id);
+
 DROP TABLE IF EXISTS media CASCADE;
 CREATE TABLE media (
 	id SERIAL PRIMARY KEY,

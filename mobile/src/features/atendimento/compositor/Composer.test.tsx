@@ -163,7 +163,7 @@ describe('who may write', () => {
     screen.getByText('Nota privada')
     expect(screen.queryByRole('button', { name: 'Resposta' })).toBeNull()
     await press('Mais')
-    await screen.findByRole('button', { name: 'Aplicar macro' })
+    await screen.findByRole('button', { name: 'Respostas rápidas' })
     for (const name of ['Enviar modelo', 'Gerar resposta', 'Resposta']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
@@ -426,7 +426,7 @@ describe('what comes ready', () => {
       }
     })
     await type('Rascunho meu')
-    await choose('Aplicar macro')
+    await choose('Respostas rápidas')
     await fireEvent.press(await screen.findByRole('button', { name: 'Encerrar' }))
     await screen.findByText('Adicionar etiquetas: encerrado')
     await waitFor(() =>
@@ -586,7 +586,7 @@ describe('e-mail', () => {
   test('closed, it also changes to a private note, and says so', async () => {
     await open({ conversation: mail })
     await press('Mais')
-    await screen.findByRole('button', { name: 'Aplicar macro' })
+    await screen.findByRole('button', { name: 'Respostas rápidas' })
     // It is always written in the full editor, and no template goes by e-mail.
     for (const name of ['Enviar modelo', 'Expandir']) {
       expect(screen.queryByRole('button', { name })).toBeNull()

@@ -78,7 +78,7 @@ function Light({ id, kind }: Pick<Flash, 'id' | 'kind'>) {
       pointerEvents="none"
       style={[
         kind === 'quoted'
-          ? [styles.quoted, { backgroundColor: withAlpha(colors.primary, 0.14) }]
+          ? [styles.quoted, { backgroundColor: withAlpha(colors.chatAccent, 0.14) }]
           : [
               styles.found,
               { backgroundColor: withAlpha(colors.warning, scheme === 'dark' ? 0.2 : 0.35) }

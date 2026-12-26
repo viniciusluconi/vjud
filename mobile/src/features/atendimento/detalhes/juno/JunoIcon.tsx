@@ -13,7 +13,7 @@ export function JunoIcon({ size = 24 }: { size?: number }) {
   const { colors } = useTheme()
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32" {...decorative}>
-      <Path d={MOON} fill={colors.primary} fillRule="evenodd" />
+      <Path d={MOON} fill={colors.brand} fillRule="evenodd" />
       <Path d={STAR} fill={colors.warning} />
     </Svg>
   )

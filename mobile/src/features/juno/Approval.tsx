@@ -5,8 +5,7 @@ import type { JunoApproval } from '@/api/types/juno'
 import { t } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { haptics } from '@/lib/haptics'
-import { createStyles, space } from '@/theme'
-import { shadows } from '@/theme/effects'
+import { BubbleTheme, createStyles, space } from '@/theme'
 import { Text } from '@/ui/Text'
 import { toast } from '@/ui/toast'
 import { bubble } from '../atendimento/conversa/Bubble'
@@ -61,7 +60,9 @@ export function Approval({ approval: { id, reason, items } }: { approval: JunoAp
             ))}
             {text ? (
               <View style={styles.message}>
-                <WhatsAppText text={text} size="sm" />
+                <BubbleTheme side="out">
+                  <WhatsAppText text={text} size="sm" />
+                </BubbleTheme>
               </View>
             ) : null}
           </View>
@@ -103,8 +104,7 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: 6,
     borderRadius: cardRadius,
     borderCurve: 'continuous',
-    backgroundColor: colors.chatBubbleOut,
-    boxShadow: shadows.bubble
+    backgroundColor: colors.chatBubbleOut
   },
   // From side to side, down to the end of the bubble.
   choices: { marginHorizontal: -paddingHorizontal, marginBottom: -paddingVertical }

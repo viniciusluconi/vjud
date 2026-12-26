@@ -11,6 +11,7 @@ export const WS_EVENT = {
     CONVERSATION_READ: 'conversation_read',
     AGENT_AVAILABILITY_UPDATE: 'agent_availability_update',
     CONVERSATION_PIN: 'conversation_pin',
+    CONVERSATION_MARKS: 'conversation_marks',
     CONVERSATION_DELETED: 'conversation_deleted',
     AI_THREAD_MESSAGE: 'ai_thread_message',
     AI_THREAD_MESSAGE_UPDATE: 'ai_thread_message_update',

@@ -48,6 +48,8 @@ SELECT
     conversations.uuid,
     conversations.reference_number,
     conversations.waiting_since,
+    users.id as "contact.id",
+    users.enabled as "contact.enabled",
     users.created_at as "contact.created_at",
     users.updated_at as "contact.updated_at",
     users.first_name as "contact.first_name",
@@ -198,6 +200,8 @@ SELECT
     conversations.uuid,
     conversations.reference_number,
     conversations.waiting_since,
+    users.id as "contact.id",
+    users.enabled as "contact.enabled",
     users.created_at as "contact.created_at",
     users.updated_at as "contact.updated_at",
     users.first_name as "contact.first_name",
@@ -968,6 +972,27 @@ FROM conversation_pins cp
 JOIN conversations c ON c.id = cp.conversation_id
 WHERE cp.user_id = $1
 ORDER BY cp.created_at;
+
+-- name: set-conversation-marks
+-- $3 = favorite and $4 = archived, null to keep. $5 = whether the mute changes, to $6.
+INSERT INTO conversation_marks (user_id, conversation_id, favorite, archived, muted_until)
+SELECT $1, id, COALESCE($3::boolean, false), COALESCE($4::boolean, false), CASE WHEN $5::boolean THEN $6::timestamptz END
+FROM conversations WHERE uuid = $2
+ON CONFLICT (user_id, conversation_id) DO UPDATE SET
+    favorite = COALESCE($3::boolean, conversation_marks.favorite),
+    archived = COALESCE($4::boolean, conversation_marks.archived),
+    muted_until = CASE WHEN $5::boolean THEN $6::timestamptz ELSE conversation_marks.muted_until END,
+    updated_at = NOW()
+RETURNING (SELECT uuid FROM conversations WHERE id = conversation_id) AS conversation_uuid, favorite, archived, muted_until;
+
+-- name: get-conversation-marks
+SELECT c.uuid AS conversation_uuid, mk.favorite, mk.archived, mk.muted_until
+FROM conversation_marks mk
+JOIN conversations c ON c.id = mk.conversation_id
+WHERE mk.user_id = $1 AND (mk.favorite OR mk.archived OR mk.muted_until > NOW());
+
+-- name: get-conversation-muted-user-ids
+SELECT user_id FROM conversation_marks WHERE conversation_id = $1 AND muted_until > NOW();
 
 -- MESSAGE queries.
 -- name: delete-message

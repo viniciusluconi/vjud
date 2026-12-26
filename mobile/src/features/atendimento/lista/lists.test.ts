@@ -28,8 +28,10 @@ test('offers only the lists the person may read, written shorter than they are r
   expect(names(inboxLists(agent('conversations:read', 'conversations:read_assigned')))).toEqual([
     ['Tudo', 'Tudo'],
     ['Não lidas', 'Não lidas'],
+    ['Favoritas', 'Favoritas'],
     ['Minhas', 'Minha caixa de entrada'],
-    ['Menções', 'Menções']
+    ['Menções', 'Menções'],
+    ['Arquivadas', 'Arquivadas']
   ])
   expect(teamLists(agent('conversations:read'))).toEqual([])
   expect(names(teamLists(agent('conversations:read_team_inbox')))).toEqual([

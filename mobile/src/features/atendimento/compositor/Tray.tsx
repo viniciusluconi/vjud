@@ -52,13 +52,13 @@ export const fileItems = (onChoose: TrayActions['onChoose']): TrayItem[] => [
   },
   {
     icon: 'photo-camera-rounded',
-    color: 'attachCamera',
+    color: 'attachPink',
     label: t('app.composer.camera'),
     onPress: () => onChoose('camera')
   },
   {
-    icon: 'draft-rounded',
-    color: 'attachSky',
+    icon: 'description-rounded',
+    color: 'attachPurple',
     label: t('conversation.attach.document'),
     onPress: () => onChoose('document')
   },
@@ -97,14 +97,14 @@ export function itemsOf(
     canReply &&
       canNote && {
         icon: isNote ? 'chat-bubble-rounded' : 'lock-rounded',
-        color: isNote ? 'attachTeal' : 'attachPurple',
+        color: isNote ? 'attachTeal' : 'attachGrey',
         label: isNote ? t('globals.terms.reply', 1) : t('globals.terms.privateNote', 1),
         disabled: generating,
         onPress: () => composer.switchTo(isNote ? 'reply' : 'private_note')
       },
     !isNote && {
       icon: 'auto-awesome-rounded',
-      color: 'attachPink',
+      color: 'attachSky',
       label: t('app.composer.aiReply'),
       name: t('replyBox.generateReply'),
       disabled: generating,
