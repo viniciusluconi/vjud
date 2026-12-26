@@ -487,6 +487,7 @@
 import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import { ref, watch, computed, nextTick } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -912,5 +913,5 @@ const onSubmit = form.handleSubmit(async (values) => {
     author_id: values.author_id ? Number(values.author_id) : null,
     translation_of_id: props.translationSource?.id || undefined
   })
-})
+}, revealFormError)
 </script>

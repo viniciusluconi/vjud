@@ -75,6 +75,7 @@
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { ref, watch, computed, provide } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Spinner } from '@shared-ui/components/ui/spinner'
@@ -208,7 +209,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   }
 
   props.submitForm(payload)
-})
+}, revealFormError)
 
 watch(
   () => props.initialValues,

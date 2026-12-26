@@ -181,6 +181,7 @@
 <script setup>
 import { ref, watch, computed, nextTick } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -369,5 +370,5 @@ const fetchAvailableParents = async () => {
 
 const onSubmit = form.handleSubmit(async (values) => {
   props.submitForm({ ...values, parent_id: values.parent_id ? values.parent_id : null })
-})
+}, revealFormError)
 </script>

@@ -179,6 +179,7 @@
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
 import { Button } from '@shared-ui/components/ui/button/index.js'
@@ -536,7 +537,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     formLoading.value = false
   }
-})
+}, revealFormError)
 </script>
 
 <style scoped>

@@ -157,6 +157,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { format } from 'date-fns'
 import { useI18n } from 'vue-i18n'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { AvatarUpload } from '@shared-ui/components/ui/avatar'
 import { Button } from '@shared-ui/components/ui/button'
@@ -316,7 +317,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     formLoading.value = false
   }
-})
+}, revealFormError)
 
 async function onUpload(file) {
   try {

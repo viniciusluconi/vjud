@@ -28,6 +28,7 @@ import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from '@/features/admin/context-links/formSchema.js'
 
@@ -77,7 +78,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     formLoading.value = false
   }
-})
+}, revealFormError)
 
 const isNewForm = computed(() => !props.id)
 

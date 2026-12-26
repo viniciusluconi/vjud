@@ -54,6 +54,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, provide } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import {
   Dialog,
   DialogContent,
@@ -185,7 +186,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     isSubmitting.value = false
   }
-})
+}, revealFormError)
 
 watch(
   () => view.value,

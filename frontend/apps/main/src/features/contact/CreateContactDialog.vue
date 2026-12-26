@@ -17,6 +17,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@shared-ui/components/ui/dialog'
 import ContactForm from './ContactForm.vue'
@@ -65,5 +66,5 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     loading.value = false
   }
-})
+}, revealFormError)
 </script>

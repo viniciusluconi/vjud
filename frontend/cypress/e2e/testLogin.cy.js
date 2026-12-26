@@ -151,8 +151,8 @@ describe('Login Component', () => {
         cy.contains('button', 'Sign in').click()
 
         // Check if loading state is shown
-        cy.contains('Logging in...').should('be.visible')
-        cy.get('.animate-spin').should('be.visible')
+        cy.get('button[aria-label="Logging in..."]').should('be.visible')
+            .find('.animate-spinner').should('be.visible')
 
         // Wait for API call to finish
         cy.wait('@slowLogin')

@@ -170,6 +170,7 @@ import ActionBox from '@/features/admin/automation/ActionBox.vue'
 import api from '@main/api'
 import { Checkbox } from '@shared-ui/components/ui/checkbox'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from '@main/features/admin/automation/formSchema.js'
 import { EMITTER_EVENTS } from '@main/constants/emitterEvents.js'
@@ -332,7 +333,7 @@ const form = useForm({
 
 const onSubmit = form.handleSubmit(async (values) => {
   handleSave(values)
-})
+}, revealFormError)
 
 const handleSave = async (values) => {
   const validationError = getRulesValidationError()

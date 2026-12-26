@@ -1,5 +1,5 @@
 <template>
-  <form @submit="onSubmit" novalidate class="space-y-6 w-full">
+  <form ref="formEl" @submit="onSubmit" novalidate class="space-y-6 w-full">
     <Tabs v-model="activeTab" class="w-full">
       <AdminToolbar>
         <template #left>
@@ -17,7 +17,7 @@
 
       <div class="mt-8">
         <div v-show="activeTab === 'general'">
-          <Accordion type="single" collapsible v-model="activeSection" class="w-full">
+          <Accordion type="single" collapsible :model-value="activeSection" class="w-full" @update:model-value="toggleSection">
             <AccordionItem value="basics" data-section="basics">
               <AccordionTrigger class="text-base">{{
                 $t('globals.terms.general')
@@ -286,7 +286,7 @@
         </div>
 
         <div v-show="activeTab === 'appearance'">
-          <Accordion type="single" collapsible v-model="activeSection" class="w-full">
+          <Accordion type="single" collapsible :model-value="activeSection" class="w-full" @update:model-value="toggleSection">
             <AccordionItem value="appearance" data-section="appearance">
               <AccordionTrigger class="text-base">{{ $t('globals.terms.theme') }}</AccordionTrigger>
               <AccordionContent force-mount class="space-y-8 pt-2">
@@ -715,7 +715,7 @@
         </div>
 
         <div v-show="activeTab === 'content'">
-          <Accordion type="single" collapsible v-model="activeSection" class="w-full">
+          <Accordion type="single" collapsible :model-value="activeSection" class="w-full" @update:model-value="toggleSection">
             <AccordionItem value="messages" data-section="messages">
               <AccordionTrigger class="text-base">{{
                 $t('admin.inbox.livechat.tabs.messages')
@@ -1016,6 +1016,7 @@
                         </p>
                         <p
                           v-if="showHomeAppsError && incompleteHomeApps"
+                          role="alert"
                           class="text-sm text-destructive flex items-start gap-1.5"
                         >
                           <IconWarning class="size-4 shrink-0 mt-0.5" />
@@ -1071,7 +1072,7 @@
         </div>
 
         <div v-show="activeTab === 'conversations'">
-          <Accordion type="single" collapsible v-model="activeSection" class="w-full">
+          <Accordion type="single" collapsible :model-value="activeSection" class="w-full" @update:model-value="toggleSection">
             <AccordionItem value="features" data-section="features">
               <AccordionTrigger class="text-base">{{
                 $t('globals.terms.features')
@@ -1443,7 +1444,7 @@
         </div>
 
         <div v-show="activeTab === 'setup'">
-          <Accordion type="single" collapsible v-model="activeSection" class="w-full">
+          <Accordion type="single" collapsible :model-value="activeSection" class="w-full" @update:model-value="toggleSection">
             <AccordionItem value="installation" data-section="installation">
               <AccordionTrigger class="text-base">{{
                 $t('admin.inbox.livechat.tabs.installation')
@@ -1623,6 +1624,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { watch, computed, ref, inject, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useForm } from 'vee-validate'
+import { keepInPlace, revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import {
   createFormSchema,
@@ -1687,8 +1689,9 @@ const MIN_CONTRAST = 2
 const HEX_COLOR = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i
 // Widget page background shown when no explicit header color is set (mirrors --background in main.scss).
 const WIDGET_BG = { light: '#ffffff', dark: '#1a1a1e' }
-const DEFAULT_COLOR = '#1DAA61'
-const DEFAULT_GRADIENT_END = '#15603E'
+// In lower case, as the browser's colour field gives them back.
+const DEFAULT_COLOR = '#1daa61'
+const DEFAULT_GRADIENT_END = '#15603e'
 const DEFAULT_LAUNCHER_ICON_SCALE = 100
 const MASKED_SECRET = '••••••••••'
 
@@ -1799,6 +1802,12 @@ const activeTab = ref(
 )
 const activeSection = ref(legacySection || '')
 watch(activeTab, (tab) => router.replace({ query: { ...route.query, tab } }))
+
+const formEl = ref(null)
+const toggleSection = (section) =>
+  keepInPlace(formEl.value?.querySelector(`[data-section="${section}"]`), () => {
+    activeSection.value = section
+  })
 
 const openSection = (section) => {
   activeTab.value = SECTION_TAB[section]
@@ -2250,7 +2259,7 @@ const showOfficeHours = (shown, handleChange) => {
 }
 
 const onSubmit = form.handleSubmit(
-  async (values) => {
+  async (values, sent) => {
     showCampaignErrors.value = false
     values.config.trusted_domains = textareaToLines(values.config.trusted_domains)
     values.config.visitors.quick_replies = textareaToLines(values.config.visitors.quick_replies)
@@ -2265,7 +2274,7 @@ const onSubmit = form.handleSubmit(
         variant: 'destructive',
         description: t('admin.inbox.livechat.homeApps.incomplete')
       })
-      return
+      return revealFormError(sent)
     }
     values.config.home_apps = homeApps.value.filter((item) => !isHomeAppEmpty(item))
 
@@ -2289,20 +2298,23 @@ const onSubmit = form.handleSubmit(
 
     await props.submitForm(values)
   },
-  ({ errors }) => {
-    const firstKey = Object.keys(errors)[0]
+  (failed) => {
+    const firstKey = Object.keys(failed.errors)[0]
     if (!firstKey) return
     if (firstKey.startsWith('config.branding.')) {
       editingTheme.value = firstKey.split('.')[2] === 'dark' ? 'dark' : 'light'
     }
+    if (firstKey.startsWith('config.visitors.')) selectedUserTab.value = 'visitors'
+    if (firstKey.startsWith('config.users.')) selectedUserTab.value = 'users'
     const match = FIELD_SECTION.find(
       ([prefix]) => firstKey === prefix || firstKey.startsWith(prefix)
     )
     if (match) openSection(match[1])
     if (firstKey.startsWith('config.campaign')) {
       showCampaignErrors.value = true
-      nextTick(() => campaignsRef.value?.showInvalidField(firstKey))
+      return nextTick(() => campaignsRef.value?.showInvalidField(firstKey))
     }
+    return revealFormError(failed)
   }
 )
 

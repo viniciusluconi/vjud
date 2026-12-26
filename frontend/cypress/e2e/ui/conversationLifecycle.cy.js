@@ -527,7 +527,7 @@ describe('Conversation lifecycle', () => {
         cy.contains('reply-image.png').should('be.visible')
       }
       checkDraft()
-      cy.get('.box button[aria-label="Collapse"]').click()
+      cy.get('.chat-composer button[aria-label="Collapse"]').click()
       cy.window().its('localStorage').invoke('getItem', 'replyBoxMinimized').should('eq', 'true')
       cy.reload()
       cy.wait('@loadMessages')
@@ -536,7 +536,7 @@ describe('Conversation lifecycle', () => {
       cy.contains('button', content).click()
       checkDraft()
       cy.window().its('localStorage').invoke('getItem', 'replyBoxMinimized').should('eq', 'false')
-      cy.get('.box button[aria-label="Collapse"]').next('button').click()
+      cy.get('.chat-composer button[aria-label="Collapse"]').next('button').click()
       cy.get('[role="dialog"]').should('be.visible')
       checkDraft()
       cy.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
@@ -547,7 +547,7 @@ describe('Conversation lifecycle', () => {
       if (copies.bcc) {
         cy.contains('button', /^BCC$/).click()
         recipientRow(/^BCC$/).find('input').type(copies.bcc)
-        cy.get('.box button[aria-label="Collapse"]').click()
+        cy.get('.chat-composer button[aria-label="Collapse"]').click()
         cy.contains('button', content).click()
         recipientRow(/^BCC$/).find('input').should('have.value', copies.bcc)
       }

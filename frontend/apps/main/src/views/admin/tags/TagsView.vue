@@ -88,6 +88,7 @@ import {
   DialogTrigger
 } from '@shared-ui/components/ui/dialog/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from '@/features/admin/tags/formSchema.js'
 import { useEmitter } from '@/composables/useEmitter.js'
@@ -175,5 +176,5 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     isLoading.value = false
   }
-})
+}, revealFormError)
 </script>

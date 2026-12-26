@@ -917,6 +917,7 @@ const AUTH_HINT_CLASS = '!mt-2 flex items-start gap-1.5 text-xs text-muted-foreg
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed, nextTick, ref } from 'vue'
 import { useFieldArray, useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema, FROM_NAME_TEMPLATE_VARS } from './formSchema.js'
 import {
@@ -1189,18 +1190,13 @@ const onSubmit = form.handleSubmit(
   async (values) => {
     await props.submitForm(values)
   },
-  async ({ errors }) => {
-    const keys = Object.keys(errors)
+  (failed) => {
+    const keys = Object.keys(failed.errors)
     const invalidSections = keys.map(getFieldSection).filter(Boolean)
     openSections.value = [...new Set([...openSections.value, ...invalidSections])]
     if (keys.some((key) => IMAP_ADVANCED_FIELDS.includes(key))) imapAdvanced.value = 'advanced'
     if (keys.some((key) => SMTP_ADVANCED_FIELDS.includes(key))) smtpAdvanced.value = 'advanced'
-    await nextTick()
-    const invalidField = [...(formEl.value?.querySelectorAll('[aria-invalid="true"]') || [])].find(
-      (field) => field.getClientRects().length
-    )
-    invalidField?.focus()
-    invalidField?.scrollIntoView({ block: 'center' })
+    return revealFormError(failed)
   }
 )
 

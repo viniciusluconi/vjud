@@ -4,7 +4,7 @@
       type="button"
       class="flex w-full items-center justify-between py-4 text-sm font-semibold"
       :aria-expanded="open"
-      @click="emit('toggle')"
+      @click="emit('toggle', $event.currentTarget)"
     >
       {{ title }}
       <IconExpandMore

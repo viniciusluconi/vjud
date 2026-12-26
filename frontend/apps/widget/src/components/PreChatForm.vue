@@ -256,6 +256,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -399,7 +400,7 @@ const submitForm = handleSubmit((values) => {
     formData: filteredValues,
     message: props.handoffMode ? '' : messageText.value.trim()
   })
-})
+}, revealFormError)
 
 // Get options for list fields
 const getFieldOptions = (field) => {

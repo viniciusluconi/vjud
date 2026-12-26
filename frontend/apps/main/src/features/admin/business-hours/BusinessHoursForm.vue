@@ -175,6 +175,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { ref, watch, reactive, computed, nextTick } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
@@ -314,7 +315,7 @@ const onSubmit = form.handleSubmit((values) => {
     holidays: [...holidays]
   }
   props.submitForm(finalValues)
-})
+}, revealFormError)
 
 const initializeFromValues = (values) => {
   if (!values) return

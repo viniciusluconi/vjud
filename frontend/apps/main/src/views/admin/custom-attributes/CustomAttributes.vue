@@ -81,6 +81,7 @@ import { createColumns } from '@main/features/admin/custom-attributes/dataTableC
 import CustomAttributesForm from '@/features/admin/custom-attributes/CustomAttributesForm.vue'
 import { Button } from '@shared-ui/components/ui/button'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from '@main/features/admin/custom-attributes/formSchema.js'
 import LoadingOverlay from '@main/components/layout/LoadingOverlay.vue'
@@ -202,7 +203,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     isLoading.value = false
   }
-})
+}, revealFormError)
 
 watch(
   appliesTo,

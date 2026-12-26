@@ -208,6 +208,7 @@
 import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import {
   createFormSchema,
@@ -296,7 +297,7 @@ const csatEnabled = computed(() => form.values.csat_enabled)
 
 const onSubmit = form.handleSubmit(async (values) => {
   await props.submitForm(values)
-})
+}, revealFormError)
 
 watch(
   () => props.initialValues,

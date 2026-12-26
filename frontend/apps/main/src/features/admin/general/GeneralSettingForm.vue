@@ -195,6 +195,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, ref, onMounted } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import {
@@ -307,7 +308,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     formLoading.value = false
   }
-})
+}, revealFormError)
 
 // Watch for changes in initialValues and update the form.
 watch(

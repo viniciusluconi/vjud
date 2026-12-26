@@ -288,6 +288,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, onMounted, ref, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import { Checkbox } from '@shared-ui/components/ui/checkbox/index.js'
@@ -423,7 +424,7 @@ const onSubmit = form.handleSubmit((values) => {
     values.availability_status = 'online'
   }
   props.submitForm(values)
-})
+}, revealFormError)
 
 const generateAPIKey = async () => {
   if (!props.initialValues?.id) return

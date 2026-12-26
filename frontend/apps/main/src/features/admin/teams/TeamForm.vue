@@ -147,6 +147,7 @@ import SwitchField from '@shared-ui/components/SwitchField.vue'
 import { ref, watch, onMounted, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createTeamFormSchema } from './teamFormSchema.js'
 import {
@@ -231,7 +232,7 @@ const onSubmit = form.handleSubmit((values) => {
     business_hours_id: values.business_hours_id > 0 ? values.business_hours_id : null,
     sla_policy_id: values.sla_policy_id > 0 ? values.sla_policy_id : null
   })
-})
+}, revealFormError)
 
 watch(
   () => props.initialValues,

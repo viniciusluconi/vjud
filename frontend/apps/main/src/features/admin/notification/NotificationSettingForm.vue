@@ -191,6 +191,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, ref, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import {
@@ -249,7 +250,7 @@ const onSmtpSubmit = smtpForm.handleSubmit(async (values) => {
   } finally {
     isLoading.value = false
   }
-})
+}, revealFormError)
 
 // Watch for changes in initialValues and update the form.
 watch(

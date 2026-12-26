@@ -258,6 +258,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { Card, CardHeader, CardContent } from '@shared-ui/components/ui/card'
 import { watch, computed, useId } from 'vue'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema'
 import { Button } from '@shared-ui/components/ui/button'
@@ -389,7 +390,7 @@ const onSubmit = form.handleSubmit((values) => {
     }))
   }
   props.submitForm(payload)
-})
+}, revealFormError)
 
 // watch(
 //   () => form.errors,

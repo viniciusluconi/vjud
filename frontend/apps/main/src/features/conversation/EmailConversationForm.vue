@@ -281,6 +281,7 @@ const RECIPIENT_TOGGLE_CLASS = 'shrink-0 px-2 text-muted-foreground'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import {
   FormControl,
@@ -549,7 +550,7 @@ const createConversation = form.handleSubmit(async (values) => {
   } finally {
     loading.value = false
   }
-})
+}, revealFormError)
 
 watch(
   () => conversationStore.getMacro(MACRO_CONTEXT.NEW_CONVERSATION).id,

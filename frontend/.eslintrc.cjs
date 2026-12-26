@@ -26,5 +26,9 @@ module.exports = {
   ],
   parserOptions: {
     ecmaVersion: 'latest'
+  },
+  rules: {
+    // A name the template uses and the script never defines only fails when that part of the screen is drawn.
+    'vue/no-undef-properties': ['error', { ignores: ['/^\\$/'] }]
   }
 }

@@ -1,5 +1,5 @@
 <template>
-  <form ref="formEl" @submit="onSubmit" novalidate class="space-y-6 w-full">
+  <form @submit="onSubmit" novalidate class="space-y-6 w-full">
     <Tabs v-model="activeTab" class="w-full">
       <AdminToolbar>
         <template #left>
@@ -190,7 +190,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.brand')"
             :open="openSection === 'brand'"
-            @toggle="toggleSection('brand')"
+            @toggle="toggleSection('brand', $event)"
           >
             <FormField v-slot="{ componentField }" name="theme.favicon">
               <FormItem>
@@ -275,7 +275,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.header')"
             :open="openSection === 'header'"
-            @toggle="toggleSection('header')"
+            @toggle="toggleSection('header', $event)"
           >
             <FormField v-slot="{ componentField }" name="theme.header.heading">
               <FormItem>
@@ -388,7 +388,7 @@
           <CollapsibleSection
             :title="t('globals.terms.announcement')"
             :open="openSection === 'announcement'"
-            @toggle="toggleSection('announcement')"
+            @toggle="toggleSection('announcement', $event)"
           >
             <FormField v-slot="{ componentField }" name="theme.announcement.text">
               <FormItem>
@@ -429,7 +429,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.landingPage')"
             :open="openSection === 'landing'"
-            @toggle="toggleSection('landing')"
+            @toggle="toggleSection('landing', $event)"
           >
             <FormField v-slot="{ componentField }" name="theme.layout.collections">
               <FormItem>
@@ -559,7 +559,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.articlePage')"
             :open="openSection === 'article'"
-            @toggle="toggleSection('article')"
+            @toggle="toggleSection('article', $event)"
           >
             <FormField v-slot="{ value, handleChange }" name="theme.article.hide_toc">
               <FormItem class="flex items-center gap-2 space-y-0">
@@ -596,7 +596,7 @@
           <CollapsibleSection
             :title="t('globals.terms.footer')"
             :open="openSection === 'footer'"
-            @toggle="toggleSection('footer')"
+            @toggle="toggleSection('footer', $event)"
           >
             <Tabs :model-value="editingScheme" @update:model-value="editingScheme = $event">
               <AdminToolbar>
@@ -710,7 +710,7 @@
           <CollapsibleSection
             :title="t('helpCenter.styling.customCode')"
             :open="openSection === 'code'"
-            @toggle="toggleSection('code')"
+            @toggle="toggleSection('code', $event)"
           >
             <Alert>
               <IconInfo class="h-4 w-4" />
@@ -765,8 +765,9 @@
 import ImageUrlInput from '@/components/ImageUrlInput.vue'
 import AdminToolbar from '@main/layouts/admin/AdminToolbar.vue'
 import FormGrid from '@shared-ui/components/FormGrid.vue'
-import { watch, computed, ref, inject, onMounted, nextTick } from 'vue'
+import { watch, computed, ref, inject, onMounted } from 'vue'
 import { useForm, useFieldArray } from 'vee-validate'
+import { keepInPlace, revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { Button } from '@shared-ui/components/ui/button'
 import { Input } from '@shared-ui/components/ui/input'
@@ -939,13 +940,13 @@ const toFormValues = (hc) => ({
   }
 })
 
-const formEl = ref(null)
 const activeTab = ref('general')
 const openSection = ref('brand')
 
-const toggleSection = (key) => {
-  openSection.value = openSection.value === key ? null : key
-}
+const toggleSection = (key, title) =>
+  keepInPlace(title, () => {
+    openSection.value = openSection.value === key ? null : key
+  })
 
 const form = useForm({
   validationSchema: toTypedSchema(createHelpCenterFormSchema(t)),
@@ -1025,8 +1026,8 @@ const onSubmit = form.handleSubmit(
   async (values) => {
     props.submitForm(toPayload(values))
   },
-  async ({ errors }) => {
-    const firstKey = Object.keys(errors)[0]
+  (failed) => {
+    const firstKey = Object.keys(failed.errors)[0]
     const match =
       firstKey &&
       FIELD_LOCATION.find(([prefix]) => firstKey === prefix || firstKey.startsWith(prefix))
@@ -1037,8 +1038,7 @@ const onSubmit = form.handleSubmit(
     } else if (firstKey) {
       activeTab.value = 'general'
     }
-    await nextTick()
-    formEl.value?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
+    return revealFormError(failed)
   }
 )
 

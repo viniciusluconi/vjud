@@ -201,6 +201,21 @@ describe('Live chat inbox form layout', () => {
     cy.get('@updateInbox.all').should('have.length', 0)
   })
 
+  it('shows the tab of the audience with the error', () => {
+    cy.intercept('PUT', `**/api/v1/inboxes/${inboxId}`).as('updateInbox')
+
+    cy.visit(`${listPath}/${inboxId}/edit`)
+    cy.openInboxSection('Users')
+    cy.audienceTab('Users', 'Users').click()
+    cy.get('textarea[name="config.users.quick_replies"]').clear()
+    cy.get('textarea[name="config.users.quick_replies"]').type('a\nb\nc\nd\ne\nf\ng')
+    cy.audienceTab('Users', 'Visitors').click()
+
+    cy.get('button[type="submit"]').click()
+    cy.get('[data-audience="users"]').contains('Add up to 6 quick replies.').should('be.visible')
+    cy.get('@updateInbox.all').should('have.length', 0)
+  })
+
   it('shows the inbox uuid in the installation and identity snippets', () => {
     cy.api('GET', `/api/v1/inboxes/${inboxId}`).then(({ body }) => {
       const uuid = body.data.uuid

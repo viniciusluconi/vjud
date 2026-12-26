@@ -227,8 +227,11 @@ import IconAdd from '~icons/material-symbols/add-outline-rounded'
 import IconClose from '~icons/material-symbols/close-outline-rounded'
 import IconDragIndicator from '~icons/material-symbols/drag-indicator-outline-rounded'
 import Draggable from 'vuedraggable'
+import { useI18n } from 'vue-i18n'
+import { attributeTypeLabel } from '@/features/admin/custom-attributes/attributeTypes'
 import api from '@/api'
 
+const { t } = useI18n()
 const reducedMotion = usePreferredReducedMotion()
 
 const prechatConfig = defineModel({

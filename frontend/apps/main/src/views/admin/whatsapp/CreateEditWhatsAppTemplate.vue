@@ -333,6 +333,7 @@ const SECTION_CLASS = 'box p-4 space-y-4'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useI18n } from 'vue-i18n'
 import IconAdd from '~icons/material-symbols/add-outline-rounded'
@@ -545,7 +546,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   } finally {
     isLoading.value = false
   }
-})
+}, revealFormError)
 
 onMounted(async () => {
   try {

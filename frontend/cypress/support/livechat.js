@@ -412,15 +412,17 @@ Cypress.Commands.add('openInboxSection', (section) => {
   cy.inboxSection(section).find('[role="region"]').should('be.visible')
 })
 
-// Branding and launcher both carry this switch, only the open section's one is visible.
+// Several sections carry the same switches and only one is open at a time. Not by ':visible': Cypress scrolls what it
+// clicks to the top, and the label above it leaves the screen.
+const openSection = () => cy.get('form [data-section][data-state="open"]')
+
 Cypress.Commands.add('editBrandingTheme', (label) =>
-  cy.get('form').find('[role="tab"]').filter(':visible').contains(label).click()
+  openSection().contains('[role="tab"]', label).click()
 )
 
 Cypress.Commands.add('switchField', (title) =>
-  cy
-    .get('form')
-    .contains('p:visible', new RegExp(`^\\s*${title}\\s*$`))
+  openSection()
+    .contains('p', new RegExp(`^\\s*${title}\\s*$`))
     .parent()
     .find('button[role="switch"]')
 )

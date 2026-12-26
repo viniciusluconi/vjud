@@ -72,6 +72,7 @@ import FormGrid from '@shared-ui/components/FormGrid.vue'
 import { watch, computed } from 'vue'
 import { Button } from '@shared-ui/components/ui/button/index.js'
 import { useForm } from 'vee-validate'
+import { revealFormError } from '@shared-ui/utils/inView'
 import { toTypedSchema } from '@vee-validate/zod'
 import { createFormSchema } from './formSchema.js'
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
@@ -121,7 +122,7 @@ const form = useForm({
 
 const onSubmit = form.handleSubmit((values) => {
   props.submitForm(values)
-})
+}, revealFormError)
 
 const isOutgoingTemplate = computed(() => {
   return props.initialValues?.type === 'email_outgoing'
