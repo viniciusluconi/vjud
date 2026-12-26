@@ -81,6 +81,10 @@ func TestSystemUserToken(t *testing.T) {
 				case "/U1/applications":
 					metaError(w, 400, "already installed", 100)
 				case "/U1/access_tokens":
+					if r.URL.Query().Get("appsecret_proof") != sign([]byte(testToken), "SECRET") {
+						metaError(w, 400, "(#100) This method must be called with appsecret_proof.", 100)
+						return
+					}
 					writeJSON(w, 200, map[string]string{"access_token": "permanent"})
 				default:
 					writeJSON(w, 200, map[string]bool{"success": true})
@@ -98,6 +102,26 @@ func TestSystemUserToken(t *testing.T) {
 				t.Fatalf("unexpected calls %q", got)
 			}
 		})
+	}
+}
+
+func TestSystemUserTokenRefused(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet:
+			writeJSON(w, 200, map[string]any{"data": []any{map[string]string{"id": "U1", "name": "Atende"}}})
+		case strings.HasSuffix(r.URL.Path, "/applications"):
+			metaError(w, 400, "the app cannot be installed", 10)
+		case strings.HasSuffix(r.URL.Path, "/access_tokens"):
+			metaError(w, 400, "the app is not installed", 100)
+		default:
+			writeJSON(w, 200, map[string]bool{"success": true})
+		}
+	})
+	_, err := c.SystemUserToken(context.Background(), testAccount(), "APP", "B1", "Atende")
+	refused, ok := errors.AsType[*MetaAPIError](err)
+	if !ok || refused.Error() != "the app is not installed" || !strings.Contains(err.Error(), "the app cannot be installed") {
+		t.Fatalf("expected both of Meta's refusals, got %v", err)
 	}
 }
 

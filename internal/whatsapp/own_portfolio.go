@@ -157,14 +157,14 @@ func (c *Client) SystemUserToken(ctx context.Context, acc Account, appID, busine
 		return "", fmt.Errorf("assigning system user to waba: %w", err)
 	}
 	// Fails when the app is installed already. When it is not, the token call below says why.
-	if err := c.postGraph(ctx, acc, userID+"/applications", map[string]any{"business_app": appID}, nil); err != nil {
-		c.lo.Debug("installing app on system user", "error", err)
-	}
+	installErr := c.postGraph(ctx, acc, userID+"/applications", map[string]any{"business_app": appID}, nil)
 	var out struct {
 		AccessToken string `json:"access_token"`
 	}
-	if err := c.postGraph(ctx, acc, userID+"/access_tokens", map[string]any{"business_app": appID, "scope": strings.Join(LoginScopes, ",")}, &out); err != nil {
-		return "", fmt.Errorf("generating system user token: %w", err)
+	// This is the one call Meta always refuses without the proof of the app secret.
+	path := userID + "/access_tokens?appsecret_proof=" + sign([]byte(acc.AccessToken), acc.AppSecret)
+	if err := c.postGraph(ctx, acc, path, map[string]any{"business_app": appID, "scope": strings.Join(LoginScopes, ",")}, &out); err != nil {
+		return "", fmt.Errorf("generating system user token (installing the app before it: %v): %w", installErr, err)
 	}
 	if out.AccessToken == "" {
 		return "", errors.New("no access token in meta response")
@@ -178,7 +178,8 @@ func (c *Client) postGraph(ctx context.Context, acc Account, path string, payloa
 		return err
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("decoding %s: %w", path, err)
+		edge, _, _ := strings.Cut(path, "?")
+		return fmt.Errorf("decoding %s: %w", edge, err)
 	}
 	return nil
 }
