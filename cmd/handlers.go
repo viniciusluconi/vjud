@@ -454,6 +454,8 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/whatsapp/templates/sync", perm(handleSyncWhatsAppTemplates, "inboxes:manage"))
 	g.GET("/api/v1/whatsapp/embedded-signup", perm(handleGetEmbeddedSignupConfig, "inboxes:manage"))
 	g.POST("/api/v1/whatsapp/embedded-signup", perm(handleEmbeddedSignup, "inboxes:manage"))
+	g.POST("/api/v1/whatsapp/portfolio-numbers", perm(handleListPortfolioNumbers, "inboxes:manage"))
+	g.POST("/api/v1/whatsapp/portfolio-numbers/connect", perm(handleConnectPortfolioNumber, "inboxes:manage"))
 	g.GET("/api/v1/settings/whatsapp-embedded-signup", perm(handleGetEmbeddedSignupSettings, "general_settings:manage"))
 	g.PUT("/api/v1/settings/whatsapp-embedded-signup", perm(handleUpdateEmbeddedSignupSettings, "general_settings:manage"))
 

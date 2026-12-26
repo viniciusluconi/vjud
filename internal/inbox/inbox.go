@@ -599,6 +599,16 @@ func (m *Manager) MergeWhatsAppSecrets(current, update json.RawMessage) (json.Ra
 			}
 		}
 	}
+	// How the number was connected is not in the form, so it survives an edit that keeps the number.
+	if currentCfg["phone_number_id"] == updateCfg["phone_number_id"] {
+		for _, fieldName := range []string{"business_app", "number_webhook"} {
+			if existing, ok := currentCfg[fieldName]; ok {
+				if _, sent := updateCfg[fieldName]; !sent {
+					updateCfg[fieldName] = existing
+				}
+			}
+		}
+	}
 	merged, err := json.Marshal(updateCfg)
 	if err != nil {
 		m.lo.Error("error marshalling whatsapp merged config", "error", err)

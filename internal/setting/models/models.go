@@ -37,6 +37,8 @@ type WhatsAppEmbeddedSignup struct {
 	AppID     string `json:"whatsapp.embedded_signup.app_id"`
 	AppSecret string `json:"whatsapp.embedded_signup.app_secret"`
 	ConfigID  string `json:"whatsapp.embedded_signup.config_id"`
+	// Facebook Login for Business configuration for numbers of the portfolio that owns the app.
+	LoginConfigID string `json:"whatsapp.embedded_signup.login_config_id"`
 }
 
 type Settings struct {
