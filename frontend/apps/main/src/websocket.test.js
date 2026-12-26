@@ -10,7 +10,8 @@ const { conversationStore, connectionStore, aiThreadStore, junoStore } = vi.hois
     conversation: { data: { uuid: 'conversation-a' } },
     refreshMessagesAfterReconnect: vi.fn(),
     fetchFirstPageConversations: vi.fn(),
-    fetchSidebarCounts: vi.fn()
+    fetchSidebarCounts: vi.fn(),
+    fetchConversationMarks: vi.fn()
   },
   connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() },
   aiThreadStore: { viewing: 0, fetchThreads: vi.fn(), fetchMessages: vi.fn() },
