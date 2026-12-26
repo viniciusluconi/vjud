@@ -49,8 +49,13 @@ const MANY_VALUES_KEYS = {
     [OPERATOR.CONTAINS]: 'filter.containsAnyOf',
     [OPERATOR.NOT_CONTAINS]: 'filter.containsNoneOf'
 }
-export const operatorLabel = (op, t, manyValues = true) => {
-    const key = (manyValues && MANY_VALUES_KEYS[op]) || OPERATOR_LABEL_KEYS[op]
+const DATE_KEYS = {
+    [OPERATOR.GREATER_THAN]: 'filter.operator.after',
+    [OPERATOR.LESS_THAN]: 'filter.operator.before'
+}
+export const operatorLabel = (op, t, type) => {
+    const own = { [FIELD_TYPE.MULTI_SELECT]: MANY_VALUES_KEYS, [FIELD_TYPE.DATE]: DATE_KEYS }[type]
+    const key = own?.[op] || OPERATOR_LABEL_KEYS[op]
     return key ? t(key) : op
 }
 

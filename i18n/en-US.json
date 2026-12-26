@@ -1277,6 +1277,8 @@
   "filter.addGroup": "Add group",
   "filter.containsAnyOf": "contains any of",
   "filter.containsNoneOf": "contains none of",
+  "filter.operator.after": "after",
+  "filter.operator.before": "before",
   "filter.operator.between": "between",
   "filter.operator.contains": "contains",
   "filter.operator.equals": "equals",

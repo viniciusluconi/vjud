@@ -148,7 +148,7 @@ const fieldEntity = computed(() => fieldConfig.value?.entity || '')
 const fieldType = computed(() => fieldConfig.value?.type || '')
 
 // "contains any of" only applies to multi-value fields; single-value text stays "contains"
-const opLabel = (op) => operatorLabel(op, t, fieldType.value === FIELD_TYPE.MULTI_SELECT)
+const opLabel = (op) => operatorLabel(op, t, fieldType.value)
 
 const isEmptyValue = (v) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)

@@ -1793,7 +1793,7 @@ const props = defineProps({
   }
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const legacySection = LEGACY_TAB_SECTION[route.query.tab]
@@ -1889,7 +1889,7 @@ window.Libredesk.hide();
 window.Libredesk.toggle();
 window.Libredesk.isVisible();
 
-window.Libredesk.setLanguage('en-US');
+window.Libredesk.setLanguage('${locale.value}');
 window.Libredesk.trackEvent('checkout_started');
 
 window.Libredesk.setUser('SIGNED_JWT_TOKEN');
@@ -1976,8 +1976,8 @@ const form = useForm({
       website_url: '',
       theme: 'light',
       show_powered_by: true,
-      language: 'en-US',
-      fallback_language: 'en-US',
+      language: locale.value,
+      fallback_language: locale.value,
       branding: {
         light: defaultBranding('light'),
         dark: defaultBranding('dark')

@@ -1,6 +1,7 @@
 package automation
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -197,15 +198,11 @@ func (e *Engine) evaluateRule(rule models.RuleDetail, conversation cmodels.Conve
 			return false
 		}
 		if ok {
-			// Convert the value to a string for comparison, Handle different types of values, really not required but just to be safe.
 			switch v := val.(type) {
 			case string:
 				valueToCompare = v
-			case int:
-				valueToCompare = strconv.Itoa(v)
-			// Float type does not exist in the custom attributes.
 			case float64:
-				valueToCompare = strconv.FormatInt(int64(v), 10)
+				valueToCompare = strconv.FormatFloat(v, 'f', -1, 64)
 			case bool:
 				valueToCompare = strconv.FormatBool(v)
 			default:
@@ -301,13 +298,9 @@ func (e *Engine) evaluateRule(rule models.RuleDetail, conversation cmodels.Conve
 	case models.RuleOperatorNotSet:
 		conditionMet = len(valueToCompare) == 0
 	case models.RuleOperatorGreaterThan:
-		value1, _ := strconv.Atoi(valueToCompare)
-		value2, _ := strconv.Atoi(rule.Value)
-		conditionMet = value1 > value2
+		conditionMet = compareValues(valueToCompare, rule.Value) > 0
 	case models.RuleOperatorLessThan:
-		value1, _ := strconv.Atoi(valueToCompare)
-		value2, _ := strconv.Atoi(rule.Value)
-		conditionMet = value1 < value2
+		conditionMet = compareValues(valueToCompare, rule.Value) < 0
 	case models.RuleOperatorStartsWith:
 		conditionMet = strings.HasPrefix(valueToCompare, rule.Value)
 	default:
@@ -316,6 +309,18 @@ func (e *Engine) evaluateRule(rule models.RuleDetail, conversation cmodels.Conve
 	}
 	e.lo.Debug("conversation automation rule status", "has_met", conditionMet, "conversation_uuid", conversation.UUID)
 	return conditionMet
+}
+
+// compareValues orders two days or two numbers. Text that is neither counts as 0.
+func compareValues(value, ruleValue string) int {
+	day, err := time.Parse(time.DateOnly, value[:min(len(value), len(time.DateOnly))])
+	ruleDay, ruleErr := time.Parse(time.DateOnly, ruleValue)
+	if err == nil && ruleErr == nil {
+		return day.Compare(ruleDay)
+	}
+	number, _ := strconv.ParseFloat(value, 64)
+	ruleNumber, _ := strconv.ParseFloat(ruleValue, 64)
+	return cmp.Compare(number, ruleNumber)
 }
 
 func evaluateRecipientRule(recipients []string, rule models.RuleDetail) bool {

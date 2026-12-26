@@ -48,7 +48,7 @@
             <SelectContent>
               <SelectGroup>
                 <SelectItem v-for="op in getFieldOperators(modelFilter)" :key="op" :value="op">
-                  {{ operatorLabel(op, t, getFieldType(modelFilter) === FIELD_TYPE.MULTI_SELECT) }}
+                  {{ operatorLabel(op, t, getFieldType(modelFilter)) }}
                 </SelectItem>
               </SelectGroup>
             </SelectContent>

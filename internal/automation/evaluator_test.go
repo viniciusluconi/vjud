@@ -976,7 +976,7 @@ func TestCustomAttributeTypes(t *testing.T) {
 					{
 						LogicalOp: models.OperatorOR,
 						Rules: []models.RuleDetail{
-							{Field: "score", Operator: models.RuleOperatorEquals, Value: "98", FieldType: models.FieldTypeContactCustomAttribute},
+							{Field: "score", Operator: models.RuleOperatorEquals, Value: "98.5", FieldType: models.FieldTypeContactCustomAttribute},
 						},
 					},
 				},
@@ -990,7 +990,7 @@ func TestCustomAttributeTypes(t *testing.T) {
 		mockStore.appliedActions = nil
 		mockStore.callCount = 0
 		engine.evalConversationRules(rules, conversation, nil)
-		assert.Equal(t, 1, mockStore.callCount, "Float custom attribute should be converted to int for comparison")
+		assert.Equal(t, 1, mockStore.callCount, "Float custom attribute should keep its decimals")
 	})
 
 	t.Run("Boolean comparison", func(t *testing.T) {
@@ -1693,7 +1693,7 @@ func TestGreaterThanOperator_EqualValueIsStrict(t *testing.T) {
 	assert.Equal(t, 0, equal, "greater than is strict, equal value should not match")
 }
 
-// Atoi failures fall back to 0 on either side; pins current behavior.
+// Text that is not a number counts as 0 on either side; pins current behavior.
 func TestNumericOperators_NonNumericValues(t *testing.T) {
 	conv := createTestConversation(func(c *cmodels.Conversation) {
 		c.Subject = null.StringFrom("hello")
@@ -1708,6 +1708,31 @@ func TestNumericOperators_NonNumericValues(t *testing.T) {
 		Field: models.ConversationSubject, Operator: models.RuleOperatorLessThan, Value: "5", FieldType: models.FieldTypeConversationField,
 	})
 	assert.Equal(t, 1, lt, "non-numeric compares as 0, 0 < 5 is true")
+}
+
+func TestCustomAttributeOrder(t *testing.T) {
+	conv := createTestConversation(func(c *cmodels.Conversation) {
+		c.Contact.CustomAttributes = json.RawMessage(`{"due": "2026-03-10", "seen": "2026-03-10T15:04:05Z", "score": 10.5}`)
+	})
+	for _, tt := range []struct {
+		field, operator, value string
+		want                   int
+	}{
+		{"due", models.RuleOperatorGreaterThan, "2026-03-09", 1},
+		{"due", models.RuleOperatorGreaterThan, "2026-03-10", 0},
+		{"due", models.RuleOperatorLessThan, "2026-04-01", 1},
+		{"due", models.RuleOperatorLessThan, "2026-03-10", 0},
+		{"seen", models.RuleOperatorGreaterThan, "2026-03-09", 1},
+		{"seen", models.RuleOperatorGreaterThan, "2026-03-10", 0},
+		{"score", models.RuleOperatorGreaterThan, "10", 1},
+		{"score", models.RuleOperatorLessThan, "10.6", 1},
+		{"score", models.RuleOperatorEquals, "10.5", 1},
+	} {
+		got := runSingleRule(t, conv, models.RuleDetail{
+			Field: tt.field, Operator: tt.operator, Value: tt.value, FieldType: models.FieldTypeContactCustomAttribute,
+		})
+		assert.Equal(t, tt.want, got, "%s %s %s", tt.field, tt.operator, tt.value)
+	}
 }
 
 func TestStartsWithOperator_CaseSensitive(t *testing.T) {

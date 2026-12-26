@@ -82,7 +82,7 @@
                       :key="key"
                       :value="op"
                     >
-                      {{ operatorLabel(op, t) }}
+                      {{ operatorLabel(op, t, inputType(index) === 'date' ? 'date' : 'multi-select') }}
                     </SelectItem>
                   </SelectGroup>
                 </SelectContent>

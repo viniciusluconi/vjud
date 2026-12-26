@@ -1312,6 +1312,8 @@
   "filter.addGroup": "Adicionar grupo",
   "filter.containsAnyOf": "contém qualquer um de",
   "filter.containsNoneOf": "não contém nenhum de",
+  "filter.operator.after": "depois de",
+  "filter.operator.before": "antes de",
   "filter.operator.between": "entre",
   "filter.operator.contains": "contém",
   "filter.operator.equals": "é igual a",
