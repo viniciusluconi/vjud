@@ -118,7 +118,9 @@ func (c *Client) ListPortfolioNumbers(ctx context.Context, acc Account) ([]Portf
 		return out, err
 	})
 	out, numbersErr := readEach(accounts, func(a PortfolioNumber) ([]PortfolioNumber, error) {
-		numbers, err := c.ListPhoneNumbers(ctx, Account{WABAID: a.WABAID, AccessToken: acc.AccessToken, AppSecret: acc.AppSecret, APIVersion: acc.APIVersion})
+		acc := acc
+		acc.WABAID = a.WABAID
+		numbers, err := c.ListPhoneNumbers(ctx, acc)
 		out := make([]PortfolioNumber, len(numbers))
 		for i, n := range numbers {
 			out[i] = a
@@ -218,7 +220,6 @@ func (c *Client) generateSystemUserToken(ctx context.Context, acc Account, appID
 			if refused, ok := errors.AsType[*MetaAPIError](err); ok {
 				// 1 and 2 are Meta's codes for a failure of its own, to be tried again.
 				passing = passing || refused.Code == 1 || refused.Code == 2
-				err = fmt.Errorf("%w (code %d, subcode %d, trace %s: %s)", err, refused.Code, refused.Subcode, refused.FBTraceID, refused.Message)
 			}
 			errs = append(errs, fmt.Errorf("%s: %w", route.edge, err))
 		}
@@ -260,8 +261,7 @@ func (c *Client) SubscribeNumberWebhook(ctx context.Context, acc Account, callba
 
 // ClearAccountWebhook keeps the app subscribed to the WABA and gives its webhook back to the app's own address.
 func (c *Client) ClearAccountWebhook(ctx context.Context, acc Account) error {
-	_, err := c.doRequest(ctx, http.MethodPost, fmt.Sprintf("%s/%s/%s/subscribed_apps", c.baseURL, acc.Version(), acc.WABAID), nil, acc)
-	return err
+	return c.postGraph(ctx, acc, acc.WABAID+"/subscribed_apps", nil, nil)
 }
 
 // ClearNumberWebhook gives the number's webhook back to the account's or the app's address.

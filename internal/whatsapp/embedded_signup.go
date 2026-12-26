@@ -24,8 +24,6 @@ type PhoneNumber struct {
 	PlatformType       string `json:"platform_type"`
 }
 
-const phoneNumberFields = "id,display_phone_number,verified_name,is_on_biz_app,platform_type"
-
 // OnCloudAPI is false when Meta says the number is not on the Cloud API, so it can neither send nor receive here.
 func (p PhoneNumber) OnCloudAPI() bool {
 	return p.PlatformType == "" || p.PlatformType == "CLOUD_API"
@@ -49,7 +47,7 @@ func (c *Client) ExchangeCode(ctx context.Context, version, appID, appSecret, co
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("calling meta api: %w", err)
+		return "", unreached(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
@@ -73,21 +71,7 @@ func (c *Client) ExchangeCode(ctx context.Context, version, appID, appSecret, co
 
 // ListPhoneNumbers returns the phone numbers of the account's WABA.
 func (c *Client) ListPhoneNumbers(ctx context.Context, acc Account) ([]PhoneNumber, error) {
-	return listGraph[PhoneNumber](ctx, c, acc, acc.WABAID+"/phone_numbers", phoneNumberFields)
-}
-
-// GetPhoneNumber returns the details of the account's phone number.
-func (c *Client) GetPhoneNumber(ctx context.Context, acc Account) (PhoneNumber, error) {
-	endpoint := fmt.Sprintf("%s/%s/%s?fields=%s", c.baseURL, acc.Version(), acc.PhoneNumberID, phoneNumberFields)
-	body, err := c.doRequest(ctx, http.MethodGet, endpoint, nil, acc)
-	if err != nil {
-		return PhoneNumber{}, err
-	}
-	var out PhoneNumber
-	if err := json.Unmarshal(body, &out); err != nil {
-		return PhoneNumber{}, fmt.Errorf("decoding phone number: %w", err)
-	}
-	return out, nil
+	return listGraph[PhoneNumber](ctx, c, acc, acc.WABAID+"/phone_numbers", "id,display_phone_number,verified_name,is_on_biz_app,platform_type")
 }
 
 // RequestSMBAppSync asks Meta to send the WhatsApp Business app contacts or

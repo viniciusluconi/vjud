@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -30,12 +31,16 @@ func TestAccountVersion(t *testing.T) {
 }
 
 func TestMetaAPIErrorMessage(t *testing.T) {
-	if got := (&MetaAPIError{Message: "internal"}).Error(); got != "internal" {
+	if got := (&MetaAPIError{Message: "internal"}).UserText(); got != "internal" {
 		t.Fatalf("expected the message, got %q", got)
 	}
 	// The user message is what an agent should see when Meta provides one.
-	if got := (&MetaAPIError{Message: "internal", UserMsg: "for the agent"}).Error(); got != "for the agent" {
+	refused := &MetaAPIError{Message: "internal", UserMsg: "for the agent", Code: 100, Subcode: 33, FBTraceID: "ABC"}
+	if got := refused.UserText(); got != "for the agent" {
 		t.Fatalf("expected the user message, got %q", got)
+	}
+	if got, want := refused.Error(), "internal (code 100, subcode 33, trace ABC): for the agent"; got != want {
+		t.Fatalf("expected %q for the log, got %q", want, got)
 	}
 }
 
@@ -865,6 +870,26 @@ func TestDoRequestTransportFailure(t *testing.T) {
 	}
 }
 
+func TestTransportFailureHidesSecrets(t *testing.T) {
+	c, srv := testClient(t, func(w http.ResponseWriter, r *http.Request) {})
+	srv.Close()
+	_, exchange := c.ExchangeCode(context.Background(), "", "APP", "app-secret", "one-time-code")
+	check := c.CheckLoginToken(context.Background(), "", "APP", "app-secret", "person-token")
+	for name, err := range map[string]error{"exchanging the code": exchange, "checking the login": check} {
+		if err == nil || !strings.Contains(err.Error(), srv.URL) {
+			t.Fatalf("%s: expected a transport error with the address, got %v", name, err)
+		}
+		for _, secret := range []string{"app-secret", "one-time-code", "person-token"} {
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("%s: %q is in the error: %v", name, secret, err)
+			}
+		}
+		if _, ok := errors.AsType[net.Error](err); !ok {
+			t.Errorf("%s: expected still a network error, got %T", name, err)
+		}
+	}
+}
+
 func TestDoRequestUnbuildableRequest(t *testing.T) {
 	c := New(testLogger())
 	c.SetBaseURL("http://\x7f invalid")
@@ -895,8 +920,8 @@ func TestParseMetaError(t *testing.T) {
 		if me.StatusCode != 400 || me.Code != 100 || me.Subcode != 2494010 || me.Type != "OAuthException" || me.FBTraceID != "ABC" {
 			t.Fatalf("unexpected error: %+v", me)
 		}
-		if me.Error() != "Template does not exist" {
-			t.Fatalf("expected the user message, got %q", me.Error())
+		if me.UserText() != "Template does not exist" {
+			t.Fatalf("expected the user message, got %q", me.UserText())
 		}
 	})
 

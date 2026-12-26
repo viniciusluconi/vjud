@@ -179,12 +179,8 @@ func (c *Client) SubscribeWebhook(ctx context.Context, acc Account, callbackURL,
 	if err := c.ClearAccountWebhook(ctx, acc); err != nil {
 		return fmt.Errorf("subscribing app to waba: %w", err)
 	}
-	endpoint := fmt.Sprintf("%s/%s/%s/subscribed_apps", c.baseURL, acc.Version(), acc.WABAID)
-	payload := map[string]any{
-		"override_callback_uri": callbackURL,
-		"verify_token":          verifyToken,
-	}
-	if _, err := c.doRequest(ctx, http.MethodPost, endpoint, payload, acc); err != nil {
+	payload := map[string]string{"override_callback_uri": callbackURL, "verify_token": verifyToken}
+	if err := c.postGraph(ctx, acc, acc.WABAID+"/subscribed_apps", payload, nil); err != nil {
 		return fmt.Errorf("overriding waba callback: %w", err)
 	}
 	return nil
@@ -478,7 +474,7 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body an
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("calling meta api: %w", err)
+		return nil, unreached(err)
 	}
 	defer resp.Body.Close()
 	respBody, readErr := io.ReadAll(resp.Body)
@@ -491,6 +487,15 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body an
 		return respBody, metaErr
 	}
 	return respBody, nil
+}
+
+// unreached wraps a failed call to Meta. The error of net/http has the whole address, whose query can hold
+// a token or the app's secret, so the query is left out.
+func unreached(err error) error {
+	if failed, ok := errors.AsType[*url.Error](err); ok {
+		failed.URL, _, _ = strings.Cut(failed.URL, "?")
+	}
+	return fmt.Errorf("calling meta api: %w", err)
 }
 
 func parseMetaError(statusCode int, respBody []byte) error {

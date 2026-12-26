@@ -3,6 +3,7 @@ package whatsapp
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -223,7 +224,17 @@ func (a Account) Version() string {
 	return a.APIVersion
 }
 
+// Error is for the log: what Meta said, with the codes its support asks for.
 func (e *MetaAPIError) Error() string {
+	text := fmt.Sprintf("%s (code %d, subcode %d, trace %s)", e.Message, e.Code, e.Subcode, e.FBTraceID)
+	if e.UserMsg != "" {
+		text += ": " + e.UserMsg
+	}
+	return text
+}
+
+// UserText is what to show to a person: Meta's text for them, when it sends one.
+func (e *MetaAPIError) UserText() string {
 	if e.UserMsg != "" {
 		return e.UserMsg
 	}
