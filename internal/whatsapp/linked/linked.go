@@ -102,6 +102,8 @@ type session struct {
 	client *whatsmeow.Client
 	// deliver is the client's SendMessage, or a fake in the tests.
 	deliver func(ctx context.Context, to types.JID, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
+	// picture is the client's GetProfilePictureInfo, or a fake in the tests.
+	picture func(ctx context.Context, jid types.JID, params *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error)
 	state   string
 	qr      string
 	err     string
@@ -159,6 +161,9 @@ func New(stop context.Context, db *sqlx.DB, lo *logf.Logger) (*Manager, error) {
 	}
 	if _, err := db.ExecContext(ctx, healthSchema); err != nil {
 		return nil, fmt.Errorf("creating whatsapp number health tables: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, pictureSchema); err != nil {
+		return nil, fmt.Errorf("creating whatsapp profile picture table: %w", err)
 	}
 	h, err := newHealth(healthDB{ctx: ctx, db: db}, lo, time.Now)
 	if err != nil {
@@ -250,9 +255,9 @@ func (m *Manager) connect(inboxID int, s *session) {
 func (m *Manager) newSession(inboxID int, dev *store.Device) *session {
 	cli := whatsmeow.NewClient(dev, waLogger{lo: m.lo})
 	cli.EnableAutoReconnect = true
-	// Messages reach Libredesk through Meta's webhooks; the device only sends.
+	// Messages reach Libredesk through Meta's webhooks; the device only sends, and sees the profile pictures.
 	cli.ManualHistorySyncDownload = true
-	s := &session{client: cli, deliver: cli.SendMessage, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
+	s := &session{client: cli, deliver: cli.SendMessage, picture: cli.GetProfilePictureInfo, jids: map[string]types.JID{}, numbers: map[string]string{}, missing: map[string]time.Time{}}
 	cli.AddEventHandler(func(evt any) { m.handleEvent(inboxID, s, evt) })
 	return s
 }
@@ -312,6 +317,8 @@ func (m *Manager) handleEvent(inboxID int, s *session, evt any) {
 		m.stop(s, "auth token refresh failed")
 	case *events.Receipt:
 		m.handleReceipt(e)
+	case *events.Picture:
+		m.pictureChanged(e)
 	}
 }
 

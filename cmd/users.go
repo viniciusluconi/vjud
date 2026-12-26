@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"mime/multipart"
 	"path/filepath"
 	"slices"
@@ -534,6 +535,22 @@ func validateAvatarFile(r *fastglue.Request, files []*multipart.FileHeader) erro
 // uploadsPath is where uploaded files are served from.
 const uploadsPath = "/uploads/"
 
+// storeAvatar keeps a picture of a user, reduced, and returns its address. The user is not changed.
+func storeAvatar(app *App, userID int, fileName, contentType string, file io.ReadSeeker, private bool) (string, error) {
+	resized, err := image.Downscale(image.AvatarMaxDim, file)
+	if err != nil {
+		app.lo.Debug("error downscaling avatar", "user_id", userID, "error", err)
+		return "", envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.fileTypeisNotAnImage"), nil)
+	}
+	media, err := app.media.UploadAndInsert(fileName, contentType, "", null.StringFrom(mmodels.ModelUser), null.IntFrom(userID),
+		resized, resized.Len(), null.String{}, []byte("{}"), private)
+	if err != nil {
+		app.lo.Error("error uploading file", "user_id", userID, "error", err)
+		return "", envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.errorUploadingFile"), nil)
+	}
+	return uploadsPath + media.UUID, nil
+}
+
 // uploadUserAvatar uploads the user avatar.
 func uploadUserAvatar(r *fastglue.Request, user models.User, files []*multipart.FileHeader) error {
 	var app = r.Context.(*App)
@@ -553,24 +570,11 @@ func uploadUserAvatar(r *fastglue.Request, user models.User, files []*multipart.
 	srcFileName := stringutil.SanitizeFilename(fileHeader.Filename)
 	srcContentType := fileHeader.Header.Get("Content-Type")
 
-	resized, err := image.Downscale(image.AvatarMaxDim, file)
-	if err != nil {
-		app.lo.Debug("error downscaling avatar", "user_id", user.ID, "error", err)
-		return envelope.NewError(envelope.InputError, app.i18n.T("globals.messages.fileTypeisNotAnImage"), nil)
-	}
-	srcFileSize := resized.Len()
-
-	linkedModel := null.StringFrom(mmodels.ModelUser)
-	linkedID := null.IntFrom(user.ID)
-	disposition := null.NewString("", false)
-	contentID := ""
-	meta := []byte("{}")
 	// Agent and AI assistant avatars are public: both appear as authors on the help center.
 	private := user.Type != models.UserTypeAgent && user.Type != models.UserTypeAIAssistant
-	media, err := app.media.UploadAndInsert(srcFileName, srcContentType, contentID, linkedModel, linkedID, resized, srcFileSize, disposition, meta, private)
+	url, err := storeAvatar(app, user.ID, srcFileName, srcContentType, file, private)
 	if err != nil {
-		app.lo.Error("error uploading file", "user_id", user.ID, "error", err)
-		return envelope.NewError(envelope.GeneralError, app.i18n.T("globals.messages.errorUploadingFile"), nil)
+		return err
 	}
 
 	// Delete current avatar. A picture that ships with the app is not an upload.
@@ -581,7 +585,7 @@ func uploadUserAvatar(r *fastglue.Request, user models.User, files []*multipart.
 		}
 	}
 
-	if err := app.user.UpdateAvatar(user.ID, uploadsPath+media.UUID); err != nil {
+	if err := app.user.UpdateAvatar(user.ID, url); err != nil {
 		return sendErrorEnvelope(r, err)
 	}
 	app.user.InvalidateAgentCache(user.ID)
